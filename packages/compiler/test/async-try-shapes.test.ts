@@ -14,7 +14,7 @@ export default function Report() @{
 	</section>
 }
 `;
-	const result = await compileTsrxModule({ filename: 'src/Report.tsrx', source, symbols: [] });
+	const result = await compileTsrxModule({ filename: 'src/Report.tsui', source, symbols: [] });
 	return [
 		...result.semanticGraph.diagnostics,
 		...result.publicRenderModule.diagnostics,
@@ -24,7 +24,7 @@ export default function Report() @{
 }
 
 test('@try needs @pending or @catch after it, and either one alone is enough', async () => {
-	expect((await codesFor('@try { <p>{report.total}</p> }')).join()).toContain('TSRX1010');
+	expect((await codesFor('@try { <p>{report.total}</p> }')).join()).toContain('TSUI1010');
 	expect(await codesFor('@try { <p>{report.total}</p> } @pending { <p>…</p> }')).toEqual([]);
 	expect(
 		await codesFor('@try { <p>{report.total}</p> } @catch (error) { <p>{error.message}</p> }'),
@@ -34,9 +34,9 @@ test('@try needs @pending or @catch after it, and either one alone is enough', a
 test.each([
 	['by its name', '{ session }', 'session'],
 	['renamed', '{ session as store }', 'store'],
-])('a pattern on a shared() imported %s from its .tsrx file takes its values', async (_name, imported, call) => {
+])('a pattern on a shared() imported %s from its .tsui file takes its values', async (_name, imported, call) => {
 	const owner = await compileTsrxModule({
-		filename: 'src/session.tsrx',
+		filename: 'src/session.tsui',
 		source: `import { computed, shared, state } from '@markless/core';
 import { load } from './load.ts';
 export const session = shared(() => {
@@ -49,15 +49,15 @@ export const session = shared(() => {
 	});
 	const codes = async (markup: string) => {
 		const { semanticGraph } = await compileTsrxModule({
-			filename: 'src/Page.tsrx',
-			source: `import ${imported} from './session.tsrx';
+			filename: 'src/Page.tsui',
+			source: `import ${imported} from './session.tsui';
 export default function Page() @{
 	const { stock, user: { name } } = ${call}();
 	<main>${markup}</main>
 }
 `,
 			symbols: [],
-			importedModuleInterfaces: { './session.tsrx': owner.moduleGraphInterface },
+			importedModuleInterfaces: { './session.tsui': owner.moduleGraphInterface },
 		});
 		return semanticGraph.diagnostics.map((diagnostic) => diagnostic.code);
 	};
@@ -69,7 +69,7 @@ export default function Page() @{
 test('a shared async value shown outside @try stops the build, read directly or through a computed', async () => {
 	const codes = async (markup: string, more = '') => {
 		const { semanticGraph } = await compileTsrxModule({
-			filename: 'src/Page.tsrx',
+			filename: 'src/Page.tsui',
 			source: `import { computed, shared } from '@markless/core';
 import { load } from './load.ts';
 const session = shared(() => {
@@ -117,13 +117,13 @@ test.each([
 		'<ul>@for (const row of report.rows; key row.id) { <li>{row.id}</li> }</ul>',
 		'MARKLESS_ASYNC_BOUNDARY_REQUIRED',
 	],
-	// TSRX 0.13 rejects an arm that does not follow its @try, so the parser names these two.
+	// TSUI 0.13 rejects an arm that does not follow its @try, so the parser names these two.
 	[
 		'@pending after @catch',
 		'@try { <p>{report.total}</p> } @catch { <p>x</p> } @pending { <p>y</p> }',
-		'@tsrx/yuku reported: TSRX1012: `@pending` must come right after an `@try` block. To write it as text, write `&#64;pending`.',
+		'@markless/yuku reported: TSUI1012: `@pending` must come right after an `@try` block. To write it as text, write `&#64;pending`.',
 	],
-	['@catch after an element', '<p>x</p> @catch { <p>y</p> }', '@tsrx/yuku reported: TSRX1012: `@catch` must come right after an `@try` or `@pending` block. To write it as text, write `&#64;catch`.'],
+	['@catch after an element', '<p>x</p> @catch { <p>y</p> }', '@markless/yuku reported: TSUI1012: `@catch` must come right after an `@try` or `@pending` block. To write it as text, write `&#64;catch`.'],
 	[
 		'an escaped @pending after @catch',
 		'@try { <p>{report.total}</p> } @catch { <p>x</p> } &#64;pending { <p>y</p> }',
@@ -181,7 +181,7 @@ export default function Shelf() @{
 	</ol>
 }
 `;
-	const result = await compileTsrxModule({ filename: 'src/Shelf.tsrx', source, symbols: [] });
+	const result = await compileTsrxModule({ filename: 'src/Shelf.tsui', source, symbols: [] });
 	const refused = result.semanticGraph.diagnostics.filter(
 		(diagnostic) => diagnostic.code === 'MARKLESS_ASYNC_BOUNDARY_REQUIRED',
 	);

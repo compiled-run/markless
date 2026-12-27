@@ -1,11 +1,11 @@
 import { afterEach, beforeEach, expect, test } from 'vitest';
 import { cleanup, render, renderSSR } from '../src/index.ts';
-import { MenuPage } from './family-after-reset/menu-page.tsrx';
-import { ModalPage } from './family-after-reset/modal-page.tsrx';
-import { PopoverPage } from './family-after-reset/popover-page.tsrx';
-import { SelectPage } from './family-after-reset/select-page.tsrx';
+import { MenuPage } from './family-after-reset/menu-page.tsui';
+import { ModalPage } from './family-after-reset/modal-page.tsui';
+import { PopoverPage } from './family-after-reset/popover-page.tsui';
+import { SelectPage } from './family-after-reset/select-page.tsui';
 import { service } from './family-after-reset/service.ts';
-import { TabsPage } from './family-after-reset/tabs-page.tsrx';
+import { TabsPage } from './family-after-reset/tabs-page.tsui';
 
 // A @markless/ui family in a header keeps working after the `@try` below it fails and `reset` recovers it.
 const errors: unknown[] = [];

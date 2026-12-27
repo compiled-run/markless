@@ -1,0 +1,8 @@
+import { state } from '@markless/core';
+
+export default function StartsEmpty() @{
+	let items = state<string[]>([]);
+	<main>
+		<ul data-list="button">@for (const item of items; key item) { <li>{item}</li> } @empty { <li><button type="button" data-refill onClick={() => (items = ['B'])}>None, refill</button></li> }</ul>
+	</main>
+}

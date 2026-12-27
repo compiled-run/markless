@@ -8,7 +8,7 @@ export {
 	ModalTrigger as trigger,
 	modalState,
 	modalState as state,
-} from './modal.tsrx';
+} from './modal.tsui';
 export type {
 	ModalBackdropProps,
 	ModalCloseProps,

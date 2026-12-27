@@ -1,7 +1,7 @@
 import { afterEach, expect, test } from 'vitest';
 import { userEvent } from 'vitest/browser';
 import { cleanup, render, renderSSR } from '../../src/index.ts';
-import TaskPane from './if-compare.tsrx';
+import TaskPane from './if-compare.tsui';
 
 afterEach(cleanup);
 

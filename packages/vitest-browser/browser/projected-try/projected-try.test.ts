@@ -1,6 +1,6 @@
 import { afterEach, expect, test } from 'vitest';
 import { cleanup, render, renderSSR } from '../../src/index.ts';
-import { StaticPage } from './static-page.tsrx';
+import { StaticPage } from './static-page.tsui';
 
 afterEach(() => cleanup());
 
@@ -31,7 +31,7 @@ test.each([
 
 // A redrawn arm carries projected markup as static HTML, so dev refuses projected handlers or state reads (pinned in bundler/test/dev-projection-live-arm.test.ts).
 test('live projected children inside a child @try are refused by the dev server', async () => {
-	const response = await fetch(`${new URL('./live-page.tsrx', import.meta.url).href}?import`);
+	const response = await fetch(`${new URL('./live-page.tsui', import.meta.url).href}?import`);
 	expect(response.status).toBe(500);
-	await expect(import('./live-page.tsrx')).rejects.toThrow(/Failed to fetch dynamically imported module/);
+	await expect(import('./live-page.tsui')).rejects.toThrow(/Failed to fetch dynamically imported module/);
 });

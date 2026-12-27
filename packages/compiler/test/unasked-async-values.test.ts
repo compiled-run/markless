@@ -4,7 +4,7 @@ import { compileTsrxModule } from '../src/index.ts';
 async function refused(markup: string, body = '') {
 	const source = `import { computed, state } from '@markless/core';
 import { load } from './load.ts';
-import { Total } from './total.tsrx';
+import { Total } from './total.tsui';
 export default function Page() @{
 	const visits = computed(async () => load());
 	let copied = state(0);
@@ -13,7 +13,7 @@ export default function Page() @{
 	<main>${markup}</main>
 }
 `;
-	const result = await compileTsrxModule({ filename: 'src/Page.tsrx', source, symbols: [] });
+	const result = await compileTsrxModule({ filename: 'src/Page.tsui', source, symbols: [] });
 	expect(result.semanticGraph.diagnostics.filter((diagnostic) => diagnostic.severity === 'error')).toEqual([]);
 	return result.symbolModules.diagnostics
 		.filter((diagnostic) => diagnostic.code === 'MARKLESS_ASYNC_BOUNDARY_REQUIRED')

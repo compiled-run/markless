@@ -1,0 +1,55 @@
+{
+	"event": "build-storage-snake-save",
+	"range": [120, 450],
+	"takes": [
+		{
+			"take": "a",
+			"says": "Written to card: three fast data ticks then one short E6 confirm beep, about 230 ms, the length of the ACCESS light's blink",
+			"vary": { "pitch": 0.1, "gain": 0.5 },
+			"layers": [
+				{ "synth": { "kind": "tone", "wave": "square", "freq": 2637, "length": 12 }, "filters": [{ "type": "highpass", "freq": 600 }, { "type": "lowpass", "freq": 4200 }], "env": { "attack": 0.5, "hold": 8, "decay": 6 }, "gain": -6 },
+				{ "synth": { "kind": "tone", "wave": "square", "freq": 2637, "length": 12 }, "at": 34, "filters": [{ "type": "highpass", "freq": 600 }, { "type": "lowpass", "freq": 4200 }], "env": { "attack": 0.5, "hold": 8, "decay": 6 }, "gain": -6 },
+				{ "synth": { "kind": "tone", "wave": "square", "freq": 2637, "length": 12 }, "at": 68, "filters": [{ "type": "highpass", "freq": 600 }, { "type": "lowpass", "freq": 4200 }], "env": { "attack": 0.5, "hold": 8, "decay": 6 }, "gain": -6 },
+				{
+					"synth": { "kind": "tone", "wave": "square", "freq": 1319, "length": 130 },
+					"at": 105,
+					"filters": [{ "type": "highpass", "freq": 450 }, { "type": "lowpass", "freq": 3200 }],
+					"env": { "attack": 1, "hold": 70, "decay": 60 }
+				}
+			],
+			"bus": { "tail": -44, "fade": 20 }
+		},
+		{
+			"take": "b",
+			"says": "Saved chime: two rising square-wave notes, C6 then G6, 60 and 150 ms, a handheld's 'saved' beep",
+			"vary": { "pitch": 0.1, "gain": 0.5 },
+			"layers": [
+				{
+					"synth": { "kind": "tone", "wave": "square", "freq": 1047, "length": 60 },
+					"filters": [{ "type": "highpass", "freq": 450 }, { "type": "lowpass", "freq": 3200 }],
+					"env": { "attack": 1, "hold": 45, "decay": 15 }
+				},
+				{
+					"synth": { "kind": "tone", "wave": "square", "freq": 1568, "length": 150 },
+					"at": 70,
+					"filters": [{ "type": "highpass", "freq": 450 }, { "type": "lowpass", "freq": 3200 }],
+					"env": { "attack": 1, "hold": 70, "decay": 80 }
+				}
+			],
+			"bus": { "tail": -44, "fade": 20 }
+		},
+		{
+			"take": "c",
+			"says": "Card chatter: four 8 ms bursts of band-limited noise, like data clocking onto the card, then a small click as it finishes, about 180 ms, no tone",
+			"vary": { "gain": 0.5, "at": 2 },
+			"layers": [
+				{ "synth": { "kind": "noise", "length": 9 }, "filters": [{ "type": "bandpass", "freq": 3200, "q": 1.2 }], "env": { "attack": 0.5, "hold": 6, "decay": 3 }, "gain": -2 },
+				{ "synth": { "kind": "noise", "length": 9 }, "at": 30, "filters": [{ "type": "bandpass", "freq": 3200, "q": 1.2 }], "env": { "attack": 0.5, "hold": 6, "decay": 3 }, "gain": -2 },
+				{ "synth": { "kind": "noise", "length": 9 }, "at": 60, "filters": [{ "type": "bandpass", "freq": 3200, "q": 1.2 }], "env": { "attack": 0.5, "hold": 6, "decay": 3 }, "gain": -2 },
+				{ "synth": { "kind": "noise", "length": 9 }, "at": 90, "filters": [{ "type": "bandpass", "freq": 3200, "q": 1.2 }], "env": { "attack": 0.5, "hold": 6, "decay": 3 }, "gain": -2 },
+				{ "synth": { "kind": "click", "width": 0.3, "length": 3 }, "at": 150, "filters": [{ "type": "lowpass", "freq": 4000 }], "gain": 0 }
+			],
+			"bus": { "tail": -44, "fade": 10 }
+		}
+	]
+}

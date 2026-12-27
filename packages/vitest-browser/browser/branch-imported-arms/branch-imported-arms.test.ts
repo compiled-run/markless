@@ -1,7 +1,7 @@
 import { afterEach, expect, test } from 'vitest';
 import { cleanup, render, renderSSR } from '../../src/index.ts';
-import { BranchImportedIfPage } from './if-page.tsrx';
-import { BranchImportedArmsPage } from './page.tsrx';
+import { BranchImportedIfPage } from './if-page.tsui';
+import { BranchImportedArmsPage } from './page.tsui';
 
 // Components imported from another file, with state of their own or a value
 // derived from a changing prop, inside @switch/@if: the branch renders them

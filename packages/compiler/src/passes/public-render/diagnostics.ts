@@ -1,4 +1,4 @@
-import type { Node } from 'yuku';
+import type { Node } from '@markless/yuku/yuku';
 import { sourceSpan } from '../../ast/source.ts';
 import type { CompilerDiagnostic } from '../../diagnostics.ts';
 import type { StaleChildrenBranch } from '../row-mint.ts';
@@ -395,11 +395,7 @@ function refusalCause(
 				message: refusal.lastRowChanges
 					? `When \`${testSource}\` changes, only the last row of this @for over ${itemName} changes, and the other rows keep showing ${content}.`
 					: `When \`${testSource}\` or a value it shows changes, every row of this @for over ${itemName} keeps showing ${content}.`,
-				suggestion: `Move the ${branchLabel} into a component of its own, pass it what it reads as props, and render that component inside <${componentName}>.${
-					refusal.worksAround
-						? ` Or put the ${branchLabel} around <${componentName}>, with a <${componentName}> in each arm, which starts fresh each time the arm changes.`
-						: ''
-				}`,
+				suggestion: `Move the ${branchLabel} into a component of its own, pass it what it reads as props, and render that component inside <${componentName}>.`,
 			};
 		}
 		case 'component-root-boundary':
@@ -507,7 +503,7 @@ export function repeatBindingNameConflictDiagnostic(input: {
 	};
 }
 
-// Spec 01-tsrx-host-contract: children are an opaque compiler-owned template
+// Spec 01-tsui-host-contract: children are an opaque compiler-owned template
 // projection. Inspecting or transforming them React-style is diagnosed.
 export function childrenOpacityDiagnostic(input: {
 	readonly node: Node;
@@ -598,7 +594,7 @@ export function noRenderableRootDiagnostic(input: {
 		phase: 'public-render',
 		title: 'No renderable component root was found',
 		message:
-			'No component with a TSRX template root was found, so the compiled module would render nothing.',
+			'No component with a TSUI template root was found, so the compiled module would render nothing.',
 		why: 'The render module anchors one root component structure and its locators for resume; without a template root there is nothing to anchor.',
 		primarySpan: sourceSpan(input.node, input.filename),
 		passId: 'public-render-plan',
@@ -606,7 +602,7 @@ export function noRenderableRootDiagnostic(input: {
 		suggestions: [
 			{
 				message:
-					'Export a TSRX component with an @{...} template body, or pass an explicit compiled component artifact when multiple roots exist.',
+					'Export a TSUI component with an @{...} template body, or pass an explicit compiled component artifact when multiple roots exist.',
 			},
 		],
 		docsUrl: 'https://markless.dev/errors/MARKLESS_PUBLIC_RENDER_ROOT_UNSUPPORTED',

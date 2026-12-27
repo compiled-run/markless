@@ -1,4 +1,4 @@
-// A `.tsrx` that calls a sibling's state helper can only be compiled once that
+// A `.tsui` that calls a sibling's state helper can only be compiled once that
 // sibling's module graph interface is supplied, so every caller of the pipeline
 // that compiles a module in isolation links its siblings through here first.
 import { readFile } from 'node:fs/promises';
@@ -7,14 +7,9 @@ import {
 	compileTsrxModuleLinkArtifact,
 	type ModuleGraphInterfaceArtifact,
 } from '@markless/compiler';
-import { moduleIdFor } from '../module-id.ts';
+import { isMarklessSourceFile } from '@markless/compiler/source-files';
+import { learnModuleId, moduleIdFor } from '../module-id.ts';
 import { isRelativeImport as isRelative, pathname } from '../virtual-ids.ts';
-
-const TSRX_MODULE = /\.tsrx$/;
-
-export function isTsrxModule(file: string): boolean {
-	return TSRX_MODULE.test(file);
-}
 
 // Resolves one of a module's own import specifiers, normally the build's
 // `this.resolve`. `undefined` means "not ours" and the specifier is imported
@@ -35,6 +30,8 @@ export type LinkedModuleInterfaces = {
 	clear(): void;
 };
 
+const textOf = (file: string) => readFile(file, 'utf8').catch(() => undefined);
+
 export function createLinkedModuleInterfaces(): LinkedModuleInterfaces {
 	let interfaces = new Map<string, Promise<ModuleGraphInterfaceArtifact>>();
 
@@ -43,14 +40,15 @@ export function createLinkedModuleInterfaces(): LinkedModuleInterfaces {
 		const known = interfaces.get(sourceFile);
 		if (known) return known;
 		const started = readFile(sourceFile, 'utf8').then(
-			async (source) =>
-				(
-					await compileTsrxModuleLinkArtifact({
-						filename: sourceFile,
-						moduleId: moduleIdFor(sourceFile, root),
-						source,
-					})
-				).moduleGraphInterface,
+			async (source) => {
+				await learnModuleId(sourceFile, root, textOf);
+				const linked = await compileTsrxModuleLinkArtifact({
+					filename: sourceFile,
+					moduleId: moduleIdFor(sourceFile, root),
+					source,
+				});
+				return linked.moduleGraphInterface;
+			},
 		);
 		interfaces.set(sourceFile, started);
 		return started;
@@ -59,6 +57,7 @@ export function createLinkedModuleInterfaces(): LinkedModuleInterfaces {
 	return {
 		interfaceFor,
 		async importedInterfacesFor(file, source, resolve, root) {
+			await learnModuleId(file, root, textOf);
 			const linked = await compileTsrxModuleLinkArtifact({
 				filename: file,
 				moduleId: moduleIdFor(file, root),
@@ -68,7 +67,7 @@ export function createLinkedModuleInterfaces(): LinkedModuleInterfaces {
 				(
 					await Promise.all(
 						linked.moduleImports
-							.filter((moduleImport) => isTsrxModule(moduleImport.source))
+							.filter((moduleImport) => isMarklessSourceFile(moduleImport.source))
 							.map(async (moduleImport) => {
 								const imported =
 									(await resolve(moduleImport.source, file)) ??

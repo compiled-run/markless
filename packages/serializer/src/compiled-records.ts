@@ -3,10 +3,10 @@ export {
 	compiledRecordSet,
 	createCompiledRecordTable,
 	type CompiledRecordTable,
-} from './protocol-compiled-records-encode.ts';
+} from './records/compiled-encode.ts';
 export {
 	fillCompiledRecords,
 	type CompiledRecordRefs,
 	type CompiledRecordSource,
 	type RecordSet,
-} from './protocol-compiled-records.ts';
+} from './records/compiled.ts';

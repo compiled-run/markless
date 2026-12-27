@@ -1638,7 +1638,7 @@
           "column": 531718,
           "samples": 1,
           "microseconds": 1068,
-          "source": "cked`)||(await(async t=>{if(e.graph.read(`shared:node_modules/@markless/ui/src/accordion/accordion.tsrx#accordionState/state:accordion`,[`disabled`]))"
+          "source": "cked`)||(await(async t=>{if(e.graph.read(`shared:node_modules/@markless/ui/src/accordion/accordion.tsui#accordionState/state:accordion`,[`disabled`]))"
         }
       ]
     },

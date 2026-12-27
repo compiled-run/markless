@@ -24,7 +24,7 @@ import {
 	recordProof,
 	WIDTH,
 } from './kit-proof.ts';
-import KitProof from './kit-proof.tsrx';
+import KitProof from './kit-proof.tsui';
 import { lineInk } from './sketch.ts';
 
 const UNIT: Projection = { origin: [0, 0], scale: 1 };

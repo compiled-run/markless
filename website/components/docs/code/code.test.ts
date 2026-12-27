@@ -1,11 +1,12 @@
-import { describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { compileFiles, entryFile } from './compile.ts';
 import { firstSentence } from './editor.ts';
 import { exportTarget, runtimeImportCall } from './frame-runtime.ts';
 import { blockStyles, createLinker, moduleKey, type LinkHost } from './link.ts';
 import type { CompiledModule } from './protocol.ts';
 import { nodeSourceHost } from './node-sources.ts';
-import { groupProblems } from './problems.ts';
+import { groupProblems, problemNote } from './problems.ts';
+import { BUILD_STATUS_DELAY_MS, buildStatus } from './session.ts';
 
 const host = nodeSourceHost();
 
@@ -114,17 +115,17 @@ function textHost(): LinkHost & { readonly made: string[] } {
 }
 
 describe('compileFiles', () => {
-	it('compiles the .tsrx entry, its virtual modules, its styles and a stripped .ts helper', async () => {
+	it('compiles the .tsui entry, its virtual modules, its styles and a stripped .ts helper', async () => {
 		const outcome = await compileFiles(
 			[
-				{ name: 'Panel.tsrx', code: panel },
+				{ name: 'Panel.tsui', code: panel },
 				{ name: 'math.ts', code: math },
 			],
 			'test',
 			host,
 		);
 		if (!outcome.ok) throw new Error(JSON.stringify(outcome.diagnostics));
-		expect(outcome.entry).toBe('/code/Panel.tsrx');
+		expect(outcome.entry).toBe('/code/Panel.tsui');
 		const ids = outcome.modules.map((module) => module.id);
 		expect(ids).toContain('/code/math.ts');
 		expect(outcome.modules.find((module) => module.id === '/code/math.ts')?.code).not.toContain(
@@ -141,7 +142,7 @@ describe('compileFiles', () => {
 	it('marks the modules the compiler wrote, so the frame runs them before the component mounts', async () => {
 		const outcome = await compileFiles(
 			[
-				{ name: 'Panel.tsrx', code: panel },
+				{ name: 'Panel.tsui', code: panel },
 				{ name: 'math.ts', code: math },
 			],
 			'test',
@@ -154,13 +155,13 @@ describe('compileFiles', () => {
 		expect(loadedLater.length).toBeGreaterThan(0);
 		for (const site of loadedLater)
 			expect(outcome.modules.find((module) => module.id === site.specifier)?.generated).toBe(true);
-		for (const id of ['/code/Panel.tsrx', '/code/math.ts'])
+		for (const id of ['/code/Panel.tsui', '/code/math.ts'])
 			expect(outcome.modules.find((module) => module.id === id)?.generated).toBeUndefined();
 	});
 
 	it('reports a build error with the file, line and column it names', async () => {
 		const outcome = await compileFiles(
-			[{ name: 'Panel.tsrx', code: panel.replace('state(1)', '1') }],
+			[{ name: 'Panel.tsui', code: panel.replace('state(1)', '1') }],
 			'test',
 			host,
 		);
@@ -169,13 +170,13 @@ describe('compileFiles', () => {
 		const stale = outcome.diagnostics.find((problem) =>
 			problem.message.startsWith('MARKLESS_STATE_STALE_LOCAL_WRITE'),
 		);
-		expect(stale).toMatchObject({ file: 'Panel.tsrx', line: 9 });
+		expect(stale).toMatchObject({ file: 'Panel.tsui', line: 9 });
 		expect(stale?.column).toBeGreaterThan(1);
 	});
 
 	it('reports a syntax error and a broken helper against their own files', async () => {
 		const syntax = await compileFiles(
-			[{ name: 'Panel.tsrx', code: panel.replace('</section>', '') }],
+			[{ name: 'Panel.tsui', code: panel.replace('</section>', '') }],
 			'test',
 			host,
 		);
@@ -183,7 +184,7 @@ describe('compileFiles', () => {
 		if (!syntax.ok) expect(syntax.diagnostics[0]?.message).toMatch(/^MARKLESS_PARSE_ERROR/);
 		const helper = await compileFiles(
 			[
-				{ name: 'Panel.tsrx', code: panel },
+				{ name: 'Panel.tsui', code: panel },
 				{ name: 'math.ts', code: 'export const = ;' },
 			],
 			'test',
@@ -193,11 +194,11 @@ describe('compileFiles', () => {
 		if (!helper.ok) expect(helper.diagnostics[0]?.file).toBe('math.ts');
 	});
 
-	it('asks for a .tsrx entry when a block has none', async () => {
+	it('asks for a .tsui entry when a block has none', async () => {
 		expect(entryFile([{ name: 'a.ts', code: '' }])).toBeUndefined();
 		const outcome = await compileFiles([{ name: 'a.ts', code: 'export {};' }], 'test', host);
 		expect(outcome.ok).toBe(false);
-		if (!outcome.ok) expect(outcome.diagnostics[0]?.message).toMatch(/one \.tsrx file/);
+		if (!outcome.ok) expect(outcome.diagnostics[0]?.message).toMatch(/one \.tsui file/);
 	});
 });
 
@@ -215,7 +216,7 @@ async function linkEveryModule(
 describe('components from another file or package', () => {
 	it('links an @markless/ui family imported from the package', async () => {
 		const outcome = await compileFiles(
-			[{ name: 'faq.tsrx', code: faq('@markless/ui', 'accordion') }],
+			[{ name: 'faq.tsui', code: faq('@markless/ui', 'accordion') }],
 			'test',
 			host,
 		);
@@ -223,7 +224,7 @@ describe('components from another file or package', () => {
 		const { links, entry } = await linkEveryModule(outcome);
 		expect(entry.code).toMatch(/renderData: marklessPrerenderData/);
 		const ids = outcome.modules.map((module) => module.id);
-		expect(ids.some((id) => id.endsWith('/accordion/accordion.tsrx?markless-symbols'))).toBe(
+		expect(ids.some((id) => id.endsWith('/accordion/accordion.tsui?markless-symbols'))).toBe(
 			true,
 		);
 		for (const code of links.made) expect(code).not.toMatch(/\bimport\s*\(/);
@@ -231,26 +232,26 @@ describe('components from another file or package', () => {
 
 	it("reports a family subpath import with the compiler's own fix", async () => {
 		const outcome = await compileFiles(
-			[{ name: 'faq.tsrx', code: faq('@markless/ui/accordion', 'accordion') }],
+			[{ name: 'faq.tsui', code: faq('@markless/ui/accordion', 'accordion') }],
 			'test',
 			host,
 		);
 		expect(outcome.ok).toBe(false);
 		if (!outcome.ok)
 			expect(outcome.diagnostics[0]).toMatchObject({
-				file: 'faq.tsrx',
+				file: 'faq.tsui',
 				line: 1,
 				message: expect.stringMatching(/^MARKLESS_UI_IMPORT_SHAPE/),
 			});
 	});
 
-	it('links a child component from a second .tsrx file of the block', async () => {
+	it('links a child component from a second .tsui file of the block', async () => {
 		const outcome = await compileFiles(
 			[
 				{
-					name: 'Counter.tsrx',
+					name: 'Counter.tsui',
 					code: `import { state } from '@markless/core';
-import Shown from './Shown.tsrx';
+import Shown from './Shown.tsui';
 
 export default function Counter() @{
 	let count = state(0);
@@ -262,7 +263,7 @@ export default function Counter() @{
 `,
 				},
 				{
-					name: 'Shown.tsrx',
+					name: 'Shown.tsui',
 					code: `export default function Shown({ value }: { value: number }) @{
 	<output>{value}</output>
 }
@@ -278,11 +279,61 @@ export default function Counter() @{
 	});
 });
 
+describe('a block with pages/ and api/ files', () => {
+	it('compiles every page and endpoint in its folder and leaves the router to the frame', async () => {
+		const outcome = await compileFiles(
+			[
+				{ name: 'pages/index.tsui', code: 'export default function Home() @{\n\t<a href="/racers/mo">Mo</a>\n}\n' },
+				{
+					name: 'pages/racers/[name].tsui',
+					code: "import { navigate } from '@markless/router';\n\nexport default function Racer({ params }: { params: { name: string } }) @{\n\t<button onClick={() => navigate('/')}>{params.name}</button>\n}\n",
+				},
+				{ name: 'api/laps.post.ts', code: 'export default function ({ request }: { request: Request }) {\n\treturn new Response(request.method);\n}\n' },
+			],
+			'test',
+			host,
+		);
+		if (!outcome.ok) throw new Error(JSON.stringify(outcome.diagnostics));
+		expect(outcome.entry).toBe('/code/pages/index.tsui');
+		expect(outcome.codeDir).toBe('/code/');
+		const ids = outcome.modules.map((module) => module.id);
+		expect(ids).toEqual(expect.arrayContaining(['/code/pages/racers/[name].tsui', '/code/api/laps.post.ts']));
+		expect(outcome.modules.find((module) => module.id === '/code/api/laps.post.ts')?.code).not.toContain(': Request');
+		const external = outcome.modules.flatMap((module) => module.imports.map((site) => site.specifier));
+		expect(external).toContain('@markless/router');
+		expect(ids).not.toContain('@markless/router');
+	});
+});
+
+describe('a block with middleware/ files', () => {
+	it('compiles each middleware file, and a page whose body reads http.locals, as the frame runs them', async () => {
+		const outcome = await compileFiles(
+			[
+				{
+					name: 'pages/index.tsui',
+					code: "import type { PageProps } from '@markless/router';\n\nexport default function Home({ http }: PageProps<{}, { user?: string }>) @{\n\t<p>Hello {http.locals.user}</p>\n}\n",
+				},
+				{
+					name: 'middleware/user.ts',
+					code: "import type { MiddlewareHttpContext } from '@markless/router';\n\nexport default function user(http: MiddlewareHttpContext<{ user?: string }>) {\n\thttp.locals.user = 'ada';\n}\n",
+				},
+			],
+			'test',
+			host,
+		);
+		if (!outcome.ok) throw new Error(JSON.stringify(outcome.diagnostics));
+		const middleware = outcome.modules.find((module) => module.id === '/code/middleware/user.ts');
+		expect(middleware?.code).toContain('http.locals.user = "ada"');
+		expect(middleware?.code).not.toContain('MiddlewareHttpContext');
+		expect(outcome.modules.map((module) => module.id)).toContain('/code/pages/index.tsui');
+	});
+});
+
 describe('createLinker', () => {
 	it('rewrites every reachable specifier to a URL, runtime imports included, and collects styles', async () => {
 		const outcome = await compileFiles(
 			[
-				{ name: 'Panel.tsrx', code: panel },
+				{ name: 'Panel.tsui', code: panel },
 				{ name: 'math.ts', code: math },
 			],
 			'test',
@@ -304,11 +355,11 @@ describe('createLinker', () => {
 		const outcome = await compileFiles(
 			[
 				{
-					name: 'Page.tsrx',
-					code: "import Card from './Card.tsrx';\n\nexport default function Page() @{\n\t<Card />\n}\n",
+					name: 'Page.tsui',
+					code: "import Card from './Card.tsui';\n\nexport default function Page() @{\n\t<Card />\n}\n",
 				},
 				{
-					name: 'Card.tsrx',
+					name: 'Card.tsui',
 					code: 'export default function Card() @{\n\t<p class="card">card<style>.card { color: plum; }</style></p>\n}\n',
 				},
 			],
@@ -330,7 +381,7 @@ describe('createLinker', () => {
 		});
 		const modules: CompiledModule[] = [
 			{
-				id: '/code/App.tsrx',
+				id: '/code/App.tsui',
 				kind: 'script',
 				code,
 				imports: [
@@ -342,7 +393,7 @@ describe('createLinker', () => {
 			{ id: '/code/a.ts', kind: 'script', code: 'export default 1;', imports: [] },
 		];
 		const links = textHost();
-		await createLinker(modules, links).url('/code/App.tsrx');
+		await createLinker(modules, links).url('/code/App.tsui');
 		expect(links.made).toEqual([
 			'export default 1;',
 			'import a from "mod:0"; import b from "mod:0"; const later = load("/code/a.ts");',
@@ -351,7 +402,7 @@ describe('createLinker', () => {
 
 	it('routes every import(), computed ones included, through the host so no virtual id is fetched raw', async () => {
 		const outcome = await compileFiles(
-			[{ name: 'badge-counter.tsrx', code: badgeCounter }],
+			[{ name: 'badge-counter.tsui', code: badgeCounter }],
 			'test',
 			host,
 		);
@@ -382,8 +433,8 @@ describe('createLinker', () => {
 
 	it('imports the runtime through a loader every later run can still call', async () => {
 		for (const [name, code] of [
-			['slide-dots.tsrx', slideDots],
-			['shopping-list.tsrx', shoppingList],
+			['slide-dots.tsui', slideDots],
+			['shopping-list.tsui', shoppingList],
 		] as const) {
 			const outcome = await compileFiles([{ name, code }], 'test', host);
 			if (!outcome.ok) throw new Error(JSON.stringify(outcome.diagnostics));
@@ -413,13 +464,13 @@ describe('createLinker', () => {
 		const host = textHost();
 		const missing: CompiledModule[] = [
 			{
-				id: 'A.tsrx',
+				id: 'A.tsui',
 				kind: 'script',
 				code: 'import "./b.ts";',
 				imports: [{ start: 7, end: 15, specifier: './b.ts', dynamic: false }],
 			},
 		];
-		await expect(createLinker(missing, host).url('A.tsrx')).rejects.toThrow(
+		await expect(createLinker(missing, host).url('A.tsui')).rejects.toThrow(
 			/Cannot import "\.\/b\.ts"/,
 		);
 		const cycle: CompiledModule[] = [
@@ -439,10 +490,27 @@ describe('createLinker', () => {
 		await expect(createLinker(cycle, host).url('a.ts')).rejects.toThrow(/cycle/);
 	});
 
+	it('links a module two others ask for at the same time', async () => {
+		const asks = (id: string): CompiledModule => ({
+			id,
+			kind: 'script',
+			code: 'import "shared.ts";',
+			imports: [{ start: 7, end: 18, specifier: 'shared.ts', dynamic: false }],
+		});
+		const shared: CompiledModule = {
+			id: 'shared.ts',
+			kind: 'script',
+			code: 'import "@markless/core";',
+			imports: [{ start: 7, end: 23, specifier: '@markless/core', dynamic: false }],
+		};
+		const linker = createLinker([asks('a.ts'), asks('b.ts'), shared], textHost());
+		await expect(Promise.all([linker.url('a.ts'), linker.url('b.ts')])).resolves.toHaveLength(2);
+	});
+
 	it("reads a module id with or without the bundler's \\0 mark as the same module", () => {
 		expect(
-			['\0virtual:markless:payload:A.tsrx', 'virtual:markless:payload:A.tsrx'].map(moduleKey),
-		).toEqual(Array(2).fill('virtual:markless:payload:A.tsrx'));
+			['\0virtual:markless:payload:A.tsui', 'virtual:markless:payload:A.tsui'].map(moduleKey),
+		).toEqual(Array(2).fill('virtual:markless:payload:A.tsui'));
 		expect(moduleKey('/code/a.ts?markless-symbols')).toBe('/code/a.ts?markless-symbols');
 	});
 });
@@ -464,7 +532,7 @@ describe('exportTarget', () => {
 describe('problem display', () => {
 	it('groups one message reported on several lines', () => {
 		const at = (line: number, message = 'M: one.') => ({
-			file: 'A.tsrx',
+			file: 'A.tsui',
 			line,
 			column: 1,
 			message,
@@ -482,5 +550,61 @@ describe('problem display', () => {
 		);
 		expect(firstSentence('No full stop')).toBe('No full stop');
 		expect(firstSentence('Reads a.b first. Then more.')).toBe('Reads a.b first.');
+	});
+
+	const problem = (message: string, detail?: string) => ({ file: 'A.tsui', line: 2, column: 1, message, detail });
+
+	it('puts the message first and keeps the code link and the detail in one note to open', () => {
+		const note = problemNote(groupProblems([problem('MARKLESS_X_Y: Cannot write.', 'Because. Do this.')])[0]!);
+		expect(note.message).toBe('Cannot write.');
+		expect(note.more).toEqual({ detail: 'Because. Do this.', code: 'MARKLESS_X_Y' });
+	});
+
+	it('opens nothing when a problem has neither a detail nor a code', () => {
+		expect(problemNote(groupProblems([problem('Unexpected token.')])[0]!).more).toBeUndefined();
+		expect(problemNote(groupProblems([problem('MARKLESS_X_Y: Cannot write.')])[0]!).more).toEqual({ code: 'MARKLESS_X_Y' });
+		expect(problemNote(groupProblems([problem('Unexpected token.', 'Close the tag.')])[0]!).more).toEqual({ detail: 'Close the tag.' });
+	});
+});
+
+describe('the build status', () => {
+	afterEach(() => vi.useRealTimers());
+
+	it('says a build is running only once it has run past the delay', () => {
+		vi.useFakeTimers();
+		const box = { textContent: 'Not built' };
+		const status = buildStatus(box);
+		status.building();
+		expect(box.textContent).toBe('');
+		vi.advanceTimersByTime(BUILD_STATUS_DELAY_MS - 1);
+		expect(box.textContent).toBe('');
+		vi.advanceTimersByTime(1);
+		expect(box.textContent).toBe('Compiling…');
+	});
+
+	it('never shows for a build that finishes sooner', () => {
+		vi.useFakeTimers();
+		const box = { textContent: '' };
+		const status = buildStatus(box);
+		status.building();
+		vi.advanceTimersByTime(BUILD_STATUS_DELAY_MS - 10);
+		status.settle('');
+		vi.advanceTimersByTime(BUILD_STATUS_DELAY_MS);
+		expect(box.textContent).toBe('');
+	});
+
+	it('starts the delay over when a newer build starts', () => {
+		vi.useFakeTimers();
+		const box = { textContent: '' };
+		const status = buildStatus(box);
+		status.building();
+		vi.advanceTimersByTime(BUILD_STATUS_DELAY_MS - 10);
+		status.building();
+		vi.advanceTimersByTime(BUILD_STATUS_DELAY_MS - 10);
+		expect(box.textContent).toBe('');
+		vi.advanceTimersByTime(10);
+		expect(box.textContent).toBe('Compiling…');
+		status.settle('Not built');
+		expect(box.textContent).toBe('Not built');
 	});
 });

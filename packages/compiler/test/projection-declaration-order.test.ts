@@ -37,7 +37,7 @@ ${body.split('NAME').join('Second')}
 
 async function compile(source: string) {
 	const compiled = await compileTsrxModule({
-		filename: 'src/spike.tsrx',
+		filename: 'src/spike.tsui',
 		source,
 		buildId: 'build',
 		resolverId: 'resolver',

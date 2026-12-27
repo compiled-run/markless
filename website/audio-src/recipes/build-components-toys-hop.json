@@ -1,0 +1,68 @@
+{
+	"event": "build-components-toys-hop",
+	"range": [40, 300],
+	"takes": [
+		{
+			"take": "a",
+			"says": "Tin frog lands: a real light tin knock, unpitched, cut to 120 ms, once each time the frog lands from a hop",
+			"vary": { "pitch": 0.6, "gain": 1 },
+			"layers": [
+				{
+					"files": ["impact/impactTin_medium_000.ogg", "impact/impactTin_medium_002.ogg", "impact/impactTin_medium_003.ogg"],
+					"trim": [0, 130],
+					"filters": [{ "type": "highpass", "freq": 200 }],
+					"env": { "attack": 0.3, "decay": 120 },
+					"gain": 0
+				}
+			],
+			"bus": { "tail": -46, "fade": 12 }
+		},
+		{
+			"take": "b",
+			"says": "Heavier landing: the same real tin knock three semitones down, 140 ms, a fuller thump than the mouse's feet",
+			"vary": { "pitch": 0.6, "gain": 1 },
+			"layers": [
+				{
+					"files": ["impact/impactTin_medium_000.ogg", "impact/impactTin_medium_002.ogg", "impact/impactTin_medium_003.ogg"],
+					"pitch": -3,
+					"trim": [0, 150],
+					"filters": [{ "type": "highpass", "freq": 150 }],
+					"env": { "attack": 0.3, "decay": 140 },
+					"gain": 0
+				}
+			],
+			"bus": { "tail": -46, "fade": 12 }
+		},
+		{
+			"take": "c",
+			"says": "Thin metal: a real light metal tap two semitones up, cut to 100 ms, the tin feet of a small toy",
+			"vary": { "pitch": 0.6, "gain": 1 },
+			"layers": [
+				{
+					"files": ["impact/impactMetal_light_000.ogg", "impact/impactMetal_light_001.ogg", "impact/impactMetal_light_002.ogg"],
+					"pitch": 2,
+					"trim": [0, 110],
+					"filters": [{ "type": "highpass", "freq": 300 }],
+					"env": { "attack": 0.3, "decay": 100 },
+					"gain": 0
+				}
+			],
+			"bus": { "tail": -46, "fade": 12 }
+		},
+		{
+			"take": "d",
+			"says": "Wind-up step, lighter: one step of a real wind-up drum robot four semitones up, cut to 150 ms",
+			"vary": { "pitch": 0.5, "gain": 1 },
+			"layers": [
+				{
+					"files": ["freesound/652735.mp3@2698+150", "freesound/652735.mp3@3084+150", "freesound/652735.mp3@3491+150"],
+					"pitch": 4,
+					"filters": [{ "type": "highpass", "freq": 150 }],
+					"env": { "attack": 0.3, "hold": 30, "decay": 120 },
+					"gain": 0
+				}
+			],
+			"bus": { "tail": -46, "fade": 15 }
+		}
+	]
+}

@@ -20,7 +20,7 @@ export const accountState = shared(() => {
 }${scope});
 `;
 
-const avatar = `import { accountState } from './account.tsrx';
+const avatar = `import { accountState } from './account.tsui';
 export function Avatar() @{
 	const account = accountState();
 	<span>{account.name}</span>
@@ -29,8 +29,8 @@ export function Avatar() @{
 
 async function compileAvatar(scope: string) {
 	const [, compiled] = await compileTsrxModulesWithInterfaces([
-		{ filename: 'src/account.tsrx', source: account(scope), importSource: './account.tsrx' },
-		{ filename: 'src/avatar.tsrx', source: avatar },
+		{ filename: 'src/account.tsui', source: account(scope), importSource: './account.tsui' },
+		{ filename: 'src/avatar.tsui', source: avatar },
 	]);
 	expect(errors(compiled!)).toEqual([]);
 	return compiled!;
@@ -39,7 +39,7 @@ async function compileAvatar(scope: string) {
 test('an app-scoped shared() cell an imported reader declares is a page cell', async () => {
 	for (const scope of ['', ", { scope: 'app' }", ", { scope: 'container' }"])
 		expect(pageCellIds(await compileAvatar(scope), 'Avatar')).toEqual([
-			'shared:src/account.tsrx#accountState/state:user',
+			'shared:src/account.tsui#accountState/state:user',
 		]);
 });
 
@@ -49,7 +49,7 @@ test('a subtree-scoped shared() cell is not a page cell', async () => {
 
 test('a storage() cell is a page cell and a state() cell is not', async () => {
 	const compiled = await compileTsrxModule({
-		filename: 'src/lamp.tsrx',
+		filename: 'src/lamp.tsui',
 		source: `import { state, storage } from '@markless/core';
 export function Lamp() @{
 	let glow = storage('room', 'off');
@@ -67,7 +67,7 @@ export function Lamp() @{
 
 test('a component with no page cell carries no list', async () => {
 	const compiled = await compileTsrxModule({
-		filename: 'src/plain.tsrx',
+		filename: 'src/plain.tsui',
 		source: `import { state } from '@markless/core';
 export function Plain() @{
 	const taps = state({ n: 0 });
@@ -84,10 +84,10 @@ export function Plain() @{
 
 test('a component reading the definition directly by name lists the same page cell', async () => {
 	const [, compiled] = await compileTsrxModulesWithInterfaces([
-		{ filename: 'src/account.tsrx', source: account(''), importSource: './account.tsrx' },
+		{ filename: 'src/account.tsui', source: account(''), importSource: './account.tsui' },
 		{
-			filename: 'src/avatar.tsrx',
-			source: `import { accountState } from './account.tsrx';
+			filename: 'src/avatar.tsui',
+			source: `import { accountState } from './account.tsui';
 export function Avatar() @{
 	<span>{accountState.name}</span>
 }
@@ -95,5 +95,5 @@ export function Avatar() @{
 		},
 	]);
 	expect(errors(compiled!)).toEqual([]);
-	expect(pageCellIds(compiled!, 'Avatar')).toEqual(['shared:src/account.tsrx#accountState/state:user']);
+	expect(pageCellIds(compiled!, 'Avatar')).toEqual(['shared:src/account.tsui#accountState/state:user']);
 });

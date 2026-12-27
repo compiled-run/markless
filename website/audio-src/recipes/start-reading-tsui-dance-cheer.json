@@ -1,0 +1,51 @@
+{
+	"event": "start-reading-tsui-dance-cheer",
+	"range": [
+		1700,
+		2700
+	],
+	"takes": [
+		{
+			"take": "a",
+			"says": "A small crowd round the dance floor: a real handful of people cheering and clapping at once, 2.5 s, as long as the confetti falls",
+			"vary": {
+				"pitch": 0.3,
+				"gain": 1
+			},
+			"layers": [
+				{
+					"files": [
+						"freesound/752709.mp3@0+2500"
+					],
+					"filters": [
+						{
+							"type": "highpass",
+							"freq": 120
+						}
+					],
+					"env": {
+						"points": [
+							[
+								0,
+								1
+							],
+							[
+								1700,
+								0.85
+							],
+							[
+								2500,
+								0
+							]
+						]
+					},
+					"gain": 0
+				}
+			],
+			"bus": {
+				"tail": -46,
+				"fade": 120
+			}
+		}
+	]
+}

@@ -1,5 +1,8 @@
 import { expect, test } from 'vitest';
-import { analyzeModuleFunctionWrites, compileTsrxModule } from '../src/index.ts';
+import { analyzeModuleFunctionExports, compileTsrxModule } from '../src/index.ts';
+
+const writesOf = (input: Parameters<typeof analyzeModuleFunctionExports>[0]) =>
+	analyzeModuleFunctionExports(input).writes;
 import type { ModuleFunctionWrites } from '../src/artifacts.ts';
 
 // A handler that hands state to a function which changes it in place marks the
@@ -35,7 +38,7 @@ export function handOff(holder: { part: object; other: number }) {
 `;
 
 test('a module function is read for the paths it writes below each argument', () => {
-	expect(analyzeModuleFunctionWrites({ filename: 'src/helpers.ts', source: helpers })).toEqual({
+	expect(writesOf({ filename: 'src/helpers.ts', source: helpers })).toEqual({
 		setLabel: { parameters: [[{ path: ['label'] }], []] },
 		append: { parameters: [[{ path: [] }], []] },
 		describe: { parameters: [[]] },
@@ -47,7 +50,7 @@ test('a module function is read for the paths it writes below each argument', ()
 });
 
 test('a copy into a new object or array, or a value handed back, is followed rather than counted as a write', () => {
-	const facts = analyzeModuleFunctionWrites({
+	const facts = writesOf({
 		filename: 'src/lists.ts',
 		source: `export function asList(input: string | readonly string[]) {
 	if (typeof input !== 'string') return input;
@@ -91,7 +94,7 @@ export function tally(seed: Record<string, number>, keys: string[]) {
 });
 
 test('a value stored somewhere the analysis cannot follow is assumed written whole', () => {
-	const facts = analyzeModuleFunctionWrites({
+	const facts = writesOf({
 		filename: 'src/keep.ts',
 		source: `const kept: object[] = [];
 export function keep(value: object) { kept.push(value); }
@@ -126,7 +129,7 @@ async function compile(
 	importedFunctionWrites?: Record<string, ModuleFunctionWrites>,
 ) {
 	return compileTsrxModule({
-		filename: 'src/Board.tsrx',
+		filename: 'src/Board.tsui',
 		source,
 		symbols: [],
 		...(importedFunctionWrites ? { importedFunctionWrites } : {}),
@@ -146,7 +149,7 @@ function diagnostics(result: Compiled, code: string) {
 }
 
 const facts = {
-	'./helpers.ts': analyzeModuleFunctionWrites({ filename: 'src/helpers.ts', source: helpers }),
+	'./helpers.ts': writesOf({ filename: 'src/helpers.ts', source: helpers }),
 };
 
 test('a call to an imported helper marks exactly the paths the helper writes', async () => {
@@ -274,7 +277,7 @@ test('a handler local, a scalar and a reading platform call are left alone', asy
 });
 
 test('a callback handed by name, the array a callback is handed, and an alias of two paths are all followed', () => {
-	const facts = analyzeModuleFunctionWrites({
+	const facts = writesOf({
 		filename: 'src/walk.ts',
 		source: `function stamp(entry: { seen: boolean }) {
 	entry.seen = true;
@@ -362,7 +365,7 @@ export function Board() @{
 });
 
 test('a mapped array, a seedless reduce, and an argument after a spread inside a helper are followed', () => {
-	const facts = analyzeModuleFunctionWrites({
+	const facts = writesOf({
 		filename: 'src/more.ts',
 		source: `export function bumpFirst(rows: { hits: number }[]) {
 	const kept = rows.map((row) => row);
@@ -403,7 +406,7 @@ test('state handed through a type assertion is still marked', async () => {
 });
 
 test('a loop target, a value changed through the object it was stored in, and an unknown reader method are caught', () => {
-	const facts = analyzeModuleFunctionWrites({
+	const facts = writesOf({
 		filename: 'src/edges.ts',
 		source: `export function cycle(slot: { current: string }, items: string[]) {
 	for (slot.current of items);
@@ -430,7 +433,7 @@ export function firstLines(view: { size: number }, lines: string[]) {
 });
 
 test('a toSorted comparator that changes the elements it compares is followed', () => {
-	const facts = analyzeModuleFunctionWrites({
+	const facts = writesOf({
 		filename: 'src/sorted.ts',
 		source: `export function rankInline(rows: { seen: boolean }[]) {
 	return rows.toSorted((a, b) => {
@@ -455,4 +458,53 @@ export function rankPlain(rows: { n: number }[]) {
 		rankNamed: { parameters: [[{ path: [] }]] },
 		rankPlain: { parameters: [[]] },
 	});
+});
+
+test('a call inside a function of the component marks what the called function writes', async () => {
+	const inBody = (attribute: string) =>
+		compile(
+			`import { state } from '@markless/core';
+import { setLabel } from './helpers.ts';
+export default function Board() @{
+	let card = state({ label: 'a', size: 1 });
+	function rename() { setLabel(card, 'b'); }
+	<main><button onClick={${attribute}}>{card.label}</button></main>
+}`,
+			facts,
+		);
+	for (const attribute of ['rename', '() => rename()'])
+		expect(handler(await inBody(attribute))).toMatch(
+			/marklessChanged\(context\.graph, \[\[\s*"state:card",\s*\[\s*"label"\s*\]\s*\]\], setLabel\(/,
+		);
+});
+
+test('a function of the component that only renders gets no warning and ships no mark', async () => {
+	const result = await compile(`import { state } from '@markless/core';
+import { format } from 'some-package';
+export default function Board() @{
+	let card = state({ label: 'a', size: 1 });
+	function shown() { return format(card); }
+	<main><button onClick={() => (card.label = 'b')}>{shown()}</button></main>
+}`);
+	expect(diagnostics(result, 'MARKLESS_CALL_WRITES_ASSUMED')).toEqual([]);
+	expect(JSON.stringify(result.symbolModules)).not.toContain('marklessChanged');
+});
+
+test('a function of the component that sorts a copy does not change the state it copied', async () => {
+	const inBody = async (statement: string) =>
+		(
+			await compile(`import { state } from '@markless/core';
+export default function Table() @{
+	let rows = state([{ n: 2 }, { n: 1 }]);
+	let first = state(0);
+	function show() { ${statement} }
+	<main><button onClick={() => { const shown = show(); first = shown ? shown[0].n : 0; }}>{first}</button></main>
+}`)
+		).stateLowering.writes.filter((write) => write.passedTo);
+
+	expect(await inBody('return Array.from(rows).reverse();')).toEqual([]);
+	expect(await inBody('return Array.from(rows).sort((a, b) => a.n - b.n);')).toEqual([]);
+	// The copy holds the state's own items, so changing those still counts.
+	expect(await inBody('Array.from(rows).forEach((row) => { row.n++; });')).toHaveLength(1);
+	expect(await inBody('const copy = Array.from(rows).reverse(); copy[0].n++;')).toHaveLength(1);
 });

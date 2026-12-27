@@ -1,13 +1,13 @@
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
-import { flatNav, flatUiNav } from '../../nav.ts';
+import { allUiPages, flatNav } from '../../nav.ts';
 import { BUTTON_MARKS, ICONS } from './ink-icons.ts';
 import { drawing, inkSprite, logoArt, rings } from './ink-logos.ts';
 import { INK_MARKS } from './ink-marks.ts';
 
 const art = drawing();
-const logo = readFileSync(new URL('./ink-logo.tsrx', import.meta.url), 'utf8');
-const agents = readFileSync(new URL('./agent-logos.tsrx', import.meta.url), 'utf8');
+const logo = readFileSync(new URL('./ink-logo.tsui', import.meta.url), 'utf8');
+const agents = readFileSync(new URL('./agent-logos.tsui', import.meta.url), 'utf8');
 
 describe('ink logos', () => {
 	it('draws the coding agents Markless Migrate sets up, the frameworks it moves apps from, the checks it runs and its own mark, each with tone, hatching and ink', () => {
@@ -30,7 +30,7 @@ describe('ink logos', () => {
 });
 
 describe('page marks', () => {
-	const pages = [...flatNav, ...flatUiNav];
+	const pages = [...flatNav, ...allUiPages];
 
 	it('gives every docs page its own mark', () => {
 		const icons = pages.map((page) => page.icon);
@@ -55,7 +55,7 @@ export const art: LogoArt = ${JSON.stringify(logoArt(art), null, '\t')};
 	});
 
 	it('freezes the page marks into one sprite the sidebar and page titles link into (run with -u after editing)', async () => {
-		const marks = [...new Set([...flatNav, ...flatUiNav].map((page) => page.icon!)), ...BUTTON_MARKS];
+		const marks = [...new Set([...flatNav, ...allUiPages].map((page) => page.icon!)), ...BUTTON_MARKS];
 		await expect(inkSprite(marks, art)).toMatchFileSnapshot(`../../public/${INK_MARKS}`);
 	});
 });

@@ -1,7 +1,7 @@
-import type { JSXCodeBlock } from '@tsrx/yuku';
-import type { FunctionParameter, JSXSpreadAttribute, Node } from 'yuku';
-import { is } from 'yuku/utils';
-import { componentExportPath, linkedComponentTarget } from '../link/component-target.ts';
+import type { JSXCodeBlock } from '@markless/yuku';
+import type { FunctionParameter, JSXSpreadAttribute, Node } from '@markless/yuku/yuku';
+import { is } from '@markless/yuku/yuku/utils';
+import { componentExportedAs, componentExportPath, componentImport, linkedComponentTarget } from '../link/component-target.ts';
 import { isEventAttribute, normalizeEventName } from '../../ast/events.ts';
 import { getIdentifierName, isFunctionNode, unwrapTypeAssertion } from '../../ast/nodes.ts';
 import {
@@ -45,6 +45,7 @@ import { constantPropValue } from './constant-props.ts';
 import { repeatRowBindsName } from './collect-repeat.ts';
 import { readsRowItem, rowItemRead } from './row-item-read.ts';
 import { tagRenderedProp } from './prop-tag.ts';
+import { tagNamesValue, tagTarget } from './tag-target.ts';
 import { resolveSharedInstanceGraphPath } from './collect-shared.ts';
 import {
 	type GraphReadScope,
@@ -67,6 +68,8 @@ import {
 	memberTagPartMissingDiagnostic,
 	memberTagUnresolvedDiagnostic,
 	componentTagUnresolvedDiagnostic,
+	componentPickedTagDiagnostic,
+	componentValueTagDiagnostic,
 	componentPropTagDiagnostic,
 } from './diagnostics.ts';
 import type { SemanticGraphWalk, WalkState } from './types.ts';
@@ -169,6 +172,14 @@ function bodyMaterializedReads(block: JSXCodeBlock, state: WalkState): ReadonlyA
 const tagNamesBinding = (node: ElementNode, state: WalkState): boolean =>
 	resolvedSymbolAt(state.semantic(), getElementTagNode(node).start) !== null;
 
+/** Whether the tag names a constant of the module. */
+function moduleValueTag(node: ElementNode, state: WalkState): boolean {
+	const tagName = getElementTagName(node);
+	const module = state.semantic();
+	const declared = tagName ? module.rootScope.find(tagName)?.id : undefined;
+	return declared !== undefined && resolvedSymbolAt(module, getElementTagNode(node).start) === declared;
+}
+
 /** Records the edge a component tag opens and returns its id; null for a host tag. */
 export function collectComponentEdge(
 	node: ElementNode,
@@ -180,10 +191,11 @@ export function collectComponentEdge(
 	if (!state.currentComponentName) return null;
 
 	// A member tag off a local object names that object's component directly.
-	const localTarget = state.memberTagTargets.get(tagName) ?? tagName;
+	const localTarget = tagTarget(node, tagName, state);
 	const link = resolveImportedChildComponent(localTarget, state);
 	const childComponentName = link.childComponentName;
 	const importSource = link.importSource;
+	const renderedProp = importSource.importSource ? undefined : tagRenderedProp(getElementTagNode(node), state);
 	if (isMemberTagName(childComponentName) && !importSource.importSource) {
 		state.graph.diagnostics.push(
 			memberTagUnresolvedDiagnostic({
@@ -197,18 +209,25 @@ export function collectComponentEdge(
 		state.graph.diagnostics.push(
 			componentTagUnresolvedDiagnostic({ tagName, node, filename: state.filename }),
 		);
-	} else if (link.missingPart && (isMemberTagName(tagName) || link.missingPart.certain)) {
+	} else if (!importSource.importSource && !renderedProp && tagNamesValue(node, state)) {
+		state.graph.diagnostics.push(
+			moduleValueTag(node, state)
+				? componentValueTagDiagnostic({ tagName, node, filename: state.filename })
+				: componentPickedTagDiagnostic({ tagName, node, filename: state.filename }),
+		);
+	} else if (link.missingPart && (isMemberTagName(localTarget) || link.missingPart.certain)) {
 		state.graph.diagnostics.push(
 			memberTagPartMissingDiagnostic({
 				tagName,
 				partName: link.missingPart.partName,
 				importSource: link.missingPart.importSource,
 				served: link.missingPart.served,
+				isOtherValue: link.missingPart.isOtherValue,
 				node,
 				filename: state.filename,
 			}),
 		);
-	} else if (isMemberTagName(tagName) && link.nestedPart) {
+	} else if (isMemberTagName(localTarget) && link.nestedPart) {
 		state.graph.diagnostics.push(
 			memberTagNestedPartDiagnostic({
 				tagName,
@@ -221,7 +240,6 @@ export function collectComponentEdge(
 		);
 	}
 
-	const renderedProp = importSource.importSource ? undefined : tagRenderedProp(getElementTagNode(node), state);
 	if (renderedProp?.[0] !== undefined)
 		state.graph.diagnostics.push(
 			componentPropTagDiagnostic({
@@ -796,6 +814,8 @@ export function resolveImportedChildComponent(
 		readonly importSource: string;
 		readonly served: ReadonlyArray<string>;
 		readonly certain: boolean;
+		/** The module does export this name, as a value that is not a component it declares. */
+		readonly isOtherValue: boolean;
 	};
 	readonly nestedPart?: {
 		readonly surfacePath: ReadonlyArray<string>;
@@ -822,11 +842,23 @@ export function resolveImportedChildComponent(
 		};
 	}
 
+	const missingPart = (partName: string) => ({
+		partName,
+		importSource: importSource.importSource!,
+		served: servedComponentNames(moduleInterface),
+		isOtherValue:
+			moduleInterface.otherExports?.includes(exportPath.length > 1 ? 'default' : partName) === true,
+		// A plain module can export a component this compiler never sees; one that serves components of its own cannot.
+		certain:
+			moduleInterface.render.components.length > 0 &&
+			!moduleInterface.exports.some((entry) => entry.exportName === partName) &&
+			!moduleInterface.reexports?.some((entry) => ['*', partName].includes(entry.exportName)),
+	});
 	if (exportPath.length !== 1) {
 		// The module surface IS the default export, so a default import spends its
 		// first segment reaching the surface rather than walking into it.
 		const surfacePath = exportPath[0] === 'default' ? exportPath.slice(1) : exportPath;
-		// A module that serves components of its own is a compiled .tsrx surface,
+		// A module that serves components of its own is a compiled .tsui surface,
 		// and that surface is flat. A plain barrel serves none, so a path it has
 		// not linked yet stays deferred instead of failing for compile order.
 		if (surfacePath.length > 1 && moduleInterface.render.components.length > 0) {
@@ -839,27 +871,27 @@ export function resolveImportedChildComponent(
 				},
 			};
 		}
-		return unresolved;
+		// `export default { Row: Card }` stands where the surface would, and names no component to the build.
+		const [partName] = surfacePath;
+		return surfacePath.length === 1 && moduleInterface.otherExports?.includes('default')
+			? { ...unresolved, missingPart: missingPart(partName!) }
+			: unresolved;
 	}
-	const declared = moduleInterface.render.components.find(
-		(candidate) => candidate.exportName === exportPath[0],
-	);
-	if (declared) return { childComponentName: declared.componentName, importSource };
+	const declared = componentExportedAs(moduleInterface, exportPath[0]!);
+	if (declared)
+		return {
+			childComponentName: declared.componentName,
+			importSource:
+				declared.exportName === exportPath[0] &&
+				(importSource.importKind !== 'namespace' || declared.exportName === declared.componentName)
+					? importSource
+					: { importSource: importSource.importSource, ...componentImport(declared) },
+		};
 	// The module answered and does not serve this name, so the miss is a fact
 	// rather than a link that has not happened yet.
 	return {
 		...unresolved,
-		missingPart: {
-			partName: exportPath[0]!,
-			importSource: importSource.importSource,
-			served: servedComponentNames(moduleInterface),
-			// A plain module can export a component this compiler never sees; one that serves components of its own cannot.
-			certain:
-				moduleInterface.render.components.length > 0 &&
-				!moduleInterface.otherExports?.includes(exportPath[0]!) &&
-				!moduleInterface.exports.some((entry) => entry.exportName === exportPath[0]) &&
-				!moduleInterface.reexports?.some((entry) => ['*', exportPath[0]].includes(entry.exportName)),
-		},
+		missingPart: missingPart(exportPath[0]!),
 	};
 }
 
@@ -961,7 +993,7 @@ function servedComponentNames(
 	moduleInterface: WalkState['importedModuleInterfaces'][string],
 ): ReadonlyArray<string> {
 	return moduleInterface.render.components.flatMap((candidate) =>
-		candidate.exportName ? [candidate.exportName] : [],
+		[candidate.exportName, ...(candidate.otherExportNames ?? [])].filter((name) => name !== undefined),
 	);
 }
 

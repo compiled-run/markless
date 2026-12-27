@@ -33,9 +33,11 @@ jobs:
         runs-on: ${{ github.event_name == 'merge_group' && (contains(format(' {0} ', vars.MERGE_QUEUE_RUNNER_JOBS), ' agent-files ') && vars.MERGE_QUEUE_RUNNER || vars.MERGE_QUEUE_LINUX_RUNNER) || 'ubuntu-26.04' }}
         timeout-minutes: 10
         steps:
+            # Two commits: the source rules check and the release checks below compare with the merge's first parent.
             - uses: actions/checkout@v4
               with:
                   persist-credentials: false
+                  fetch-depth: 2
 
             - uses: pnpm/action-setup@v4
               with:
@@ -70,9 +72,47 @@ jobs:
             - name: Check that production packages know no library
               run: node scripts/ci/library-neutral.mjs
 
+            # "No dependence on Node" and "Strict types" in .ruler/AGENTS.md: no changed file may have more than at the base.
+            - name: Check that packages/*/src gains no Node use and no loose types
+              env:
+                  # Not set in the commit hook and ci:local, where the script finds the base itself.
+                  BASE: ${{ github.event.merge_group.base_sha || 'HEAD^1' }}
+              run: |
+                  if [ "${BASE:-HEAD^1}" != 'HEAD^1' ]; then git fetch --no-tags --depth=1 origin "$BASE"; fi
+                  node scripts/ci/source-rules.mjs ${BASE:+--base "$BASE"}
+
+            # Markless files end in .tsui and its parser and tools are @markless packages, checked on paths, manifests and the yuku project graph.
+            - name: Check that no .tsrx file and no @tsrx package is left
+              run: node scripts/ci/tsui-only.mjs
+
             # The website's build reads the committed error pages; only its dev server regenerates them.
             - name: Check the website's error pages match the error codes in packages/*/src
               run: pnpm docs:errors:check
+
+            # A release runs these two after its tag exists, too late to stop for a manifest. An unreadable base runs them.
+            - name: Decide whether a package manifest or a release script changed
+              id: release-files
+              if: github.event_name != 'push'
+              env:
+                  BASE: ${{ github.event.merge_group.base_sha || 'HEAD^1' }}
+              run: |
+                  git cat-file -e "$BASE^{commit}" 2>/dev/null || git fetch --no-tags --depth=1 origin "$BASE" || true
+                  changed=true
+                  if git diff --quiet "$BASE" HEAD -- ':(glob)**/package.json' pnpm-workspace.yaml scripts/release; then changed=false; fi
+                  echo "changed=$changed" >> "$GITHUB_OUTPUT"
+                  echo "a package manifest or a release script changed since $BASE: $changed"
+
+            - name: Build the packages as a release does
+              if: steps.release-files.outputs.changed == 'true'
+              run: pnpm build
+
+            - name: Check that every release package is ready to publish
+              if: steps.release-files.outputs.changed == 'true'
+              run: node scripts/release/verify-publish-ready.mjs --all
+
+            - name: Check the tarballs a release would upload
+              if: steps.release-files.outputs.changed == 'true'
+              run: node scripts/release/verify-packed-manifests.mjs
 
     # Fast static gate in front of the 30-minute `test` job, so type red kills
     # the run in seconds instead of half an hour. tsc is the gate of record;
@@ -114,7 +154,7 @@ jobs:
             - name: Validate the CI workflow structure
               run: node scripts/ci/check-workflow.mjs .github/workflows/ci.yml
 
-            # TypeScript 7.1 over the root and website/, reading .tsrx through @tsrx/content-mapper.
+            # TypeScript 7.1 over the root and website/, reading .tsui through @markless/compiler.
             - name: Typecheck
               run: pnpm typecheck
 
@@ -946,8 +986,9 @@ jobs:
                       demos/music-player-ssr/.witness/receipts
 
     # The docs site's own boxes, against its dev server: they read the site's pages
-    # and components, so copy and markup edits that strand them fail here. About
-    # 30 seconds of boxes. Not part of the receipt set: they write no analyzer receipts.
+    # and components, so copy and markup edits that strand them fail here. Two
+    # runners: on one, 17.5 minutes of dev boxes on a slow machine left the build box
+    # no time (2026-12-25). Not part of the receipt set: they write no analyzer receipts.
     website-boxes:
         runs-on: ubuntu-26.04
         outputs:
@@ -958,6 +999,10 @@ jobs:
             # The lane probe reads the merge queue's CI run for this commit.
             actions: read
         timeout-minutes: 20
+        strategy:
+            fail-fast: false
+            matrix:
+                shard: [pages, sounds]
         env:
             PLAYWRIGHT_BROWSERS_PATH: ${{ github.workspace }}-ms-playwright
             NPM_CONFIG_AUDIT: 'false'
@@ -1023,7 +1068,7 @@ jobs:
 
             # The website tooling tests ride this lane: its key hashes website/ and the UI API manifest they read.
             - name: Run website tooling tests
-              if: steps.lane.outputs.run == 'true'
+              if: steps.lane.outputs.run == 'true' && matrix.shard == 'pages'
               run: pnpm --dir website exec vp test run --config vitest.tooling.config.ts
 
             - name: Warm the runner's Chrome before the first timed launch
@@ -1032,28 +1077,17 @@ jobs:
 
             - name: Run website boxes
               if: steps.lane.outputs.run == 'true'
-              run: node scripts/ci/memory-watch.mjs -- pnpm --dir website test:boxes
+              run: node scripts/ci/memory-watch.mjs -- pnpm --dir website test:boxes --shard=${{ matrix.shard }}
 
             # A failed box's receipt (its click and request timeline, each request's timings and initiator frames) is the only evidence of what it saw.
             - name: Upload the box receipts of a failed run
               if: steps.lane.outputs.run == 'true' && failure()
               uses: actions/upload-artifact@v4
               with:
-                  name: box-receipts-website
+                  name: box-receipts-website-${{ matrix.shard }}
                   path: website/.witness/receipts/
                   include-hidden-files: true
                   retention-days: 14
-
-            - name: Mark the website box lane complete
-              if: steps.lane.outputs.run == 'true'
-              run: echo ok > website-boxes-completed.txt
-
-            - name: Save the website box lane marker
-              if: steps.lane.outputs.run == 'true'
-              uses: actions/cache/save@v4
-              with:
-                  key: ${{ steps.lane.outputs.key }}
-                  path: website-boxes-completed.txt
 
     # The deterministic performance guards (scripts/benchmarks/perf-guards):
     # bytes, fetch rounds, requests and executed code on production builds of
@@ -1297,6 +1331,7 @@ jobs:
                   GH_TOKEN: ${{ github.token }}
               run: |
                   for lane in unit browser boxes-bundler boxes-router boxes-music-player boxes-music-player-ssr website-boxes perf-guards demo-boxes build-scale build-warnings receipts; do echo ok > "$lane-completed.txt"; done
+                  echo 'unit=success unit-budget=success' > unit-completed.txt
                   names=$(gh api "repos/${GITHUB_REPOSITORY}/actions/runs/${{ needs.lanes.outputs.queue_run }}/artifacts?per_page=100" --jq '[.artifacts[].name] | join(" ")')
                   echo "artifacts=$names" >> "$GITHUB_OUTPUT"
 
@@ -1480,6 +1515,7 @@ jobs:
                   if [ -n "$BASE" ] && git cat-file -e "$BASE^{commit}" 2>/dev/null; then
                     git diff --name-only --diff-filter=AMR "$BASE" HEAD > "$RUNNER_TEMP/changed-files.txt"
                     echo "$(wc -l < "$RUNNER_TEMP/changed-files.txt") files changed against $BASE"
+                    git show "$BASE:scripts/ci/unit-budget.json" > "$RUNNER_TEMP/base-unit-budget.json"
                   fi
 
             # The run is compared with main's median over its last landed runs, under the committed anchors' ceiling.
@@ -1488,21 +1524,28 @@ jobs:
                   GH_TOKEN: ${{ github.token }}
               run: node scripts/ci/unit-budget.mjs main --out "$RUNNER_TEMP/unit-budget-main"
 
+            # Each shard looks the marker up for itself, so another run's marker can appear between two of them. Read once, after all of them.
+            - name: Read the unit lane's green marker, for shards that skipped on it
+              uses: actions/cache/restore@v4
+              with:
+                  key: ${{ needs.unit.outputs.key }}
+                  path: unit-completed.txt
+
             - name: Check the unit shards against their CPU and memory budget
               run: |
                   changed=()
-                  if [ -f "$RUNNER_TEMP/changed-files.txt" ]; then changed=(--changed "$RUNNER_TEMP/changed-files.txt"); fi
-                  node scripts/ci/unit-budget.mjs check --measurements "$RUNNER_TEMP/unit-budget" --main "$RUNNER_TEMP/unit-budget-main" "${changed[@]}"
+                  if [ -f "$RUNNER_TEMP/changed-files.txt" ]; then changed=(--changed "$RUNNER_TEMP/changed-files.txt" --base-budget "$RUNNER_TEMP/base-unit-budget.json"); fi
+                  node scripts/ci/unit-budget.mjs check --measurements "$RUNNER_TEMP/unit-budget" --main "$RUNNER_TEMP/unit-budget-main" --marker unit-completed.txt "${changed[@]}"
 
     save-lane-markers:
-        needs: [unit, unit-budget, browser]
+        needs: [unit, unit-budget, browser, website-boxes]
         if: always()
         runs-on: ${{ github.event_name == 'merge_group' && vars.MERGE_QUEUE_RUNNER || 'ubuntu-26.04' }}
         timeout-minutes: 5
         steps:
             - name: Mark the unit lane complete
               if: needs.unit.outputs.run == 'true' && needs.unit.result == 'success' && needs.unit-budget.result == 'success'
-              run: echo ok > unit-completed.txt
+              run: echo 'unit=${{ needs.unit.result }} unit-budget=${{ needs.unit-budget.result }}' > unit-completed.txt
 
             - name: Save the unit lane marker
               if: needs.unit.outputs.run == 'true' && needs.unit.result == 'success' && needs.unit-budget.result == 'success'
@@ -1521,6 +1564,17 @@ jobs:
               with:
                   key: ${{ needs.browser.outputs.key }}
                   path: browser-completed.txt
+
+            - name: Mark the website box lane complete
+              if: needs.website-boxes.outputs.run == 'true' && needs.website-boxes.result == 'success'
+              run: echo ok > website-boxes-completed.txt
+
+            - name: Save the website box lane marker
+              if: needs.website-boxes.outputs.run == 'true' && needs.website-boxes.result == 'success'
+              uses: actions/cache/save@v4
+              with:
+                  key: ${{ needs.website-boxes.outputs.key }}
+                  path: website-boxes-completed.txt
 
     # The required status check. It holds the name branch protection already
     # points at, and it is red unless every lane above went green or hit its
@@ -2071,6 +2125,7 @@ jobs:
                   set -euo pipefail
                   mkdir -p "$MARKLESS_CI_TEMP/markless-jsfb"
                   digest() {
+                    node "$MARKLESS_REPO_ROOT/scripts/benchmarks/prepare-jsfb-markless.mjs" --jsfb-root "$JSFB_ROOT" --built-by "$1" >&2
                     MARKLESS_REPO_ROOT="$1" node --input-type=module -e "import { rebuildFrameworks } from './cli/rebuild-build-single.js'; if (!rebuildFrameworks(['keyed/markless'], true)) process.exit(1);" >&2
                     node "$MARKLESS_REPO_ROOT/scripts/benchmarks/jsfb-bundle-digest.mjs" digest frameworks/keyed/markless/dist "$1"
                   }
@@ -2112,6 +2167,7 @@ jobs:
                   run_side() {
                     side="$1"; bench="$2"; repo_root="$3"; results_dir="$4"; traces_dir="$5"
                     rm -rf webdriver-ts/results webdriver-ts/traces
+                    node "$MARKLESS_REPO_ROOT/scripts/benchmarks/prepare-jsfb-markless.mjs" --jsfb-root "$JSFB_ROOT" --built-by "$repo_root"
                     MARKLESS_REPO_ROOT="$repo_root" node --input-type=module -e "import { rebuildFrameworks } from './cli/rebuild-build-single.js'; if (!rebuildFrameworks(['keyed/markless'], true)) process.exit(1);"
                     CHROME_BIN="$(command -v google-chrome || command -v google-chrome-stable || command -v chromium-browser || echo /usr/bin/google-chrome)"
                     MARKLESS_REPO_ROOT="$repo_root" npm run bench -- \

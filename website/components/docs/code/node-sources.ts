@@ -2,6 +2,7 @@
 // from the repository, and the bundler's file system is the real one.
 import { mkdirSync, rmSync, writeFileSync } from 'node:fs';
 import { readFile } from 'node:fs/promises';
+import { dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import type { SourceHost } from './bundle-host.ts';
 import { packageFile } from './package-exports.ts';
@@ -31,7 +32,9 @@ export function nodeSourceHost(folder?: string): SourceHost {
 			block.clear();
 			for (const file of files) {
 				block.set(`${codeDir}${file.name}`, file.code);
-				if (folder) writeFileSync(`${codeDir}${file.name}`, file.code);
+				if (!folder) continue;
+				mkdirSync(dirname(`${codeDir}${file.name}`), { recursive: true });
+				writeFileSync(`${codeDir}${file.name}`, file.code);
 			}
 		},
 		async read(path) {

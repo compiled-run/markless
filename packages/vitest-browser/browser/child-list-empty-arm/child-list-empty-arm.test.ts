@@ -1,7 +1,7 @@
 import { afterEach, expect, test } from 'vitest';
 import { cleanup, render, renderSSR } from '../../src/index.ts';
-import { ArmPage } from './arm-page.tsrx';
-import { Page } from './page.tsrx';
+import { ArmPage } from './arm-page.tsui';
+import { Page } from './page.tsui';
 
 // A component's list, filled and emptied, shows its @empty words from the component's own values, not the page's.
 

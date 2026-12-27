@@ -25,7 +25,7 @@ export default function Family() @{
 `;
 
 test('a sibling read spelled as a call is refused, naming both cells', async () => {
-	const compiled = await compileOne('src/family.tsrx', CALL);
+	const compiled = await compileOne('src/family.tsui', CALL);
 	const refusals = callRefusals(compiled);
 
 	expect(refusals.length).toBe(1);
@@ -41,7 +41,7 @@ test('a sibling read spelled as a call is refused, naming both cells', async () 
 });
 
 test('the refusal names both emissions it stands in front of', async () => {
-	const compiled = await compileOne('src/family.tsrx', CALL);
+	const compiled = await compileOne('src/family.tsui', CALL);
 	expect(callRefusals(compiled)[0]!.artifactKeys).toEqual(['publicRenderModule', 'symbolModules']);
 });
 
@@ -63,7 +63,7 @@ export default function Family() @{
 `;
 
 test('every link of a chain that calls its sibling is named, not just the first', async () => {
-	const compiled = await compileOne('src/family.tsrx', CHAIN_CALL);
+	const compiled = await compileOne('src/family.tsui', CHAIN_CALL);
 	const said = callRefusals(compiled).map((item) => item.title);
 
 	expect(said.length).toBe(2);
@@ -85,7 +85,7 @@ export default function Panel() @{
 `;
 
 test('a component-local sibling call is refused too', async () => {
-	const compiled = await compileOne('src/panel.tsrx', LOCAL_CALL);
+	const compiled = await compileOne('src/panel.tsui', LOCAL_CALL);
 	expect(callRefusals(compiled).length).toBe(1);
 	// The shape the refusal stands in front of: the served body calls the local
 	// that already holds the derived value.
@@ -93,7 +93,7 @@ test('a component-local sibling call is refused too', async () => {
 });
 
 const CONSUMER = `
-import { box } from './family.tsrx';
+import { box } from './family.tsui';
 
 export default function Page() @{
 	const b = box();
@@ -103,8 +103,8 @@ export default function Page() @{
 
 test('a module that copies a sibling-calling factory expression refuses it too', async () => {
 	const [definer, consumer] = await compileAll([
-		{ filename: 'src/family.tsrx', source: CALL, importSource: './family.tsrx' },
-		{ filename: 'src/consumer.tsrx', source: CONSUMER },
+		{ filename: 'src/family.tsui', source: CALL, importSource: './family.tsui' },
+		{ filename: 'src/consumer.tsui', source: CONSUMER },
 	]);
 
 	expect(callRefusals(definer!).length).toBe(1);
@@ -137,7 +137,7 @@ export default function Dial() @{
 `;
 
 test('a helper called on a sibling cell value is not refused', async () => {
-	const compiled = await compileOne('src/dial.tsrx', HELPER_CALL);
+	const compiled = await compileOne('src/dial.tsui', HELPER_CALL);
 	expect(errors(compiled)).toEqual([]);
 });
 
@@ -163,6 +163,6 @@ export default function Family() @{
 `;
 
 test('a call of a local function inside the expression is left alone', async () => {
-	const compiled = await compileOne('src/family.tsrx', SHADOWED_CALL);
+	const compiled = await compileOne('src/family.tsui', SHADOWED_CALL);
 	expect(callRefusals(compiled)).toEqual([]);
 });

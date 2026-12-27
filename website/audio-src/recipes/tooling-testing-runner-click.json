@@ -1,0 +1,16 @@
+{
+	"event": "tooling-testing-runner-click",
+	"range": [300, 600],
+	"takes": [
+		{
+			"take": "a",
+			"says": "The test's click: a Button Sounds MX Master 3 button pressed as the drawn pointer pushes Buy milk down, and let go 300 ms later as it comes back up",
+			"vary": { "pitch": 0.4, "gain": 1 },
+			"layers": [
+				{ "files": ["buttons/mx-master-3#down1", "buttons/mx-master-3#down2", "buttons/mx-master-3#down3"], "trim": [0, 120], "env": { "attack": 0.3, "hold": 40, "decay": 80 }, "gain": 0 },
+				{ "files": ["buttons/mx-master-3#up1", "buttons/mx-master-3#up2", "buttons/mx-master-3#up3"], "at": 300, "trim": [0, 160], "env": { "attack": 0.3, "hold": 40, "decay": 120 }, "gain": -3 }
+			],
+			"bus": { "tail": -46, "fade": 15 }
+		}
+	]
+}

@@ -1,0 +1,22 @@
+import { computed, state } from '@markless/core';
+
+function Leaf({ size }: { size: string }) @{
+	<i class={size}>leaf</i>
+}
+
+/** A list whose rows are numbered from 0, as those of every other instance are. */
+export function List({ name, items, marked }: { name: string; items: string[]; marked: boolean }) @{
+	let rows = state(items.map((text, id) => ({ id, text })));
+	const shown = computed(() => rows.map((row, at) => ({ ...row, at })));
+	<ul data-list={name}>
+		@for (const row of shown; key row.id) {
+			<li>
+				<input name={`${name}.${row.at}`} value={row.text} />
+				@if (marked) {
+					<b>marked</b>
+				}
+				<button type="button" onClick={() => (rows = rows.filter((one) => one.id !== row.id))}><Leaf size="small" /></button>
+			</li>
+		}
+	</ul>
+}

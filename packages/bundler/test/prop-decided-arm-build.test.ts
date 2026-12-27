@@ -20,11 +20,11 @@ afterEach(async () => {
 });
 
 const files = {
-	'icon.tsrx': `export function Icon({ tone }: { readonly tone: string }) @{
+	'icon.tsui': `export function Icon({ tone }: { readonly tone: string }) @{
 	<i class={tone}>icon</i>
 }
 `,
-	'panel.tsrx': `import { Icon } from './icon.tsrx';
+	'panel.tsui': `import { Icon } from './icon.tsui';
 
 export function Panel({ open, tone }: { readonly open: boolean; readonly tone: string }) @{
 	<section>
@@ -37,7 +37,7 @@ export function Panel({ open, tone }: { readonly open: boolean; readonly tone: s
 };
 
 const app = (body: string, extra = '') => `import { state } from '@markless/core';
-import { Panel } from './panel.tsrx';
+import { Panel } from './panel.tsui';
 ${extra}
 export function App() @{
 	let shown = state(false);
@@ -59,9 +59,9 @@ async function build(root: string, sources: Readonly<Record<string, string>> = {
 	);
 	await writeFile(
 		join(directory, 'src/main.ts'),
-		"import { render } from '@markless/core';\nimport { App } from './root.tsrx';\nawait render(App, { target: document.querySelector('#app')! });\n",
+		"import { render } from '@markless/core';\nimport { App } from './root.tsui';\nawait render(App, { target: document.querySelector('#app')! });\n",
 	);
-	for (const [file, source] of Object.entries({ ...files, ...sources, 'root.tsrx': root }))
+	for (const [file, source] of Object.entries({ ...files, ...sources, 'root.tsui': root }))
 		await writeFile(join(directory, 'src', file), source);
 	// Whether each client pass shipped the flip that renders a prop-decided arm.
 	const passes: boolean[] = [];
@@ -98,8 +98,8 @@ test('a caller passing state has the arm rendered in the browser, in one client 
 });
 
 test('a caller handing the prop on from one that passes state does too', async () => {
-	const passes = await build(app('<Middle open={shown} />', "import { Middle } from './middle.tsrx';"), {
-		'middle.tsrx': `import { Panel } from './panel.tsrx';
+	const passes = await build(app('<Middle open={shown} />', "import { Middle } from './middle.tsui';"), {
+		'middle.tsui': `import { Panel } from './panel.tsui';
 
 export function Middle({ open }: { readonly open: boolean }) @{
 	<div><Panel open={open} tone="red" /></div>
@@ -119,9 +119,9 @@ test('a caller in a keyed row passing state from outside the row does too', asyn
 test('a caller only a dynamic import reaches does too', async () => {
 	const passes = await build(app('<Panel open={true} tone="red" />'), {
 		'main.ts':
-			"import { render } from '@markless/core';\nimport { App } from './root.tsrx';\nimport { more } from './more.ts';\nawait render(App, { target: document.querySelector('#app')! });\nvoid more();\n",
-		'more.ts': "export const more = async () => (await import('./late.tsrx')).Late;\n",
-		'late.tsrx': app('<Panel open={shown} tone="green" />').replace('function App', 'function Late'),
+			"import { render } from '@markless/core';\nimport { App } from './root.tsui';\nimport { more } from './more.ts';\nawait render(App, { target: document.querySelector('#app')! });\nvoid more();\n",
+		'more.ts': "export const more = async () => (await import('./late.tsui')).Late;\n",
+		'late.tsui': app('<Panel open={shown} tone="green" />').replace('function App', 'function Late'),
 	});
 	expect(passes).toEqual([true]);
 });
@@ -130,8 +130,8 @@ test('a caller found only through code that waited for its own callers builds th
 	const passes = await build(
 		app('<Panel open={true} tone="red" /><button onClick={() => more()}>more</button>', "import { more } from './more.ts';"),
 		{
-			'more.ts': "export const more = async () => (await import('./late.tsrx')).Late;\n",
-			'late.tsrx': app('<Panel open={shown} tone="green" />').replace('function App', 'function Late'),
+			'more.ts': "export const more = async () => (await import('./late.tsui')).Late;\n",
+			'late.tsui': app('<Panel open={shown} tone="green" />').replace('function App', 'function Late'),
 		},
 	);
 	expect(passes).toEqual([false, true]);
@@ -154,7 +154,7 @@ test.each([
 
 test('content projected into a component of the same file is still refused, as it is under a test over state', async () => {
 	const projected = {
-		'panel.tsrx': `import type { Children } from '@markless/core';
+		'panel.tsui': `import type { Children } from '@markless/core';
 
 function Frame({ children }: { readonly children?: Children }) @{
 	<div>{children}</div>
@@ -177,8 +177,8 @@ export function Panel({ open }: { readonly open: boolean; readonly tone: string 
 test('a component none of whose changed props decide an @if compiles to the same client code', async () => {
 	const compile = (changingProps?: Readonly<Record<string, ReadonlyArray<string>>>) =>
 		transformTsrxModule({
-			filename: '/workspace/app/src/panel.tsrx',
-			source: files['panel.tsrx'].replace("import { Icon } from './icon.tsrx';", 'function Icon({ tone }) @{ let n = state(0); <i class={tone} onClick={() => n++}>{n}</i> }').replace(/^/, "import { state } from '@markless/core';\n"),
+			filename: '/workspace/app/src/panel.tsui',
+			source: files['panel.tsui'].replace("import { Icon } from './icon.tsui';", 'function Icon({ tone }) @{ let n = state(0); <i class={tone} onClick={() => n++}>{n}</i> }').replace(/^/, "import { state } from '@markless/core';\n"),
 			environment: 'client',
 			...(changingProps && { changingProps }),
 		});

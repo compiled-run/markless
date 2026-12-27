@@ -8,7 +8,7 @@ export type ParseCacheFixture = {
 export const COMPILING_FIXTURES: ReadonlyArray<ParseCacheFixture> = [
 	{
 		name: 'state-handlers-and-computed',
-		filename: 'src/ParseCacheState.tsrx',
+		filename: 'src/ParseCacheState.tsui',
 		source: `import { computed, state } from '@markless/core';
 export function App() @{
 	let count = state(0);
@@ -20,7 +20,7 @@ export function App() @{
 	},
 	{
 		name: 'repeat-branch-and-boundary',
-		filename: 'src/ParseCacheMarkup.tsrx',
+		filename: 'src/ParseCacheMarkup.tsui',
 		source: `import { computed, state } from '@markless/core';
 export function App() @{
 	let entries = state([{ code: 'a', title: 'Alpha' }]);
@@ -36,7 +36,7 @@ export function App() @{
 	},
 	{
 		name: 'element-handle-and-behavior',
-		filename: 'src/ParseCacheBehavior.tsrx',
+		filename: 'src/ParseCacheBehavior.tsui',
 		source: `import { element, state } from '@markless/core';
 const install = (label) => (host) => { host.dataset.label = label; };
 export function App() @{
@@ -48,7 +48,7 @@ export function App() @{
 	},
 	{
 		name: 'same-module-child',
-		filename: 'src/ParseCacheChild.tsrx',
+		filename: 'src/ParseCacheChild.tsui',
 		source: `import { state } from '@markless/core';
 function Badge({ active }) @{ <span>@if (active) { <em>Live</em> } @else { <em>Idle</em> }</span> }
 export function App() @{ let active = state(true); <main><Badge active={active} /></main> }
@@ -64,22 +64,22 @@ export function App() @{ let active = state(true); <main><Badge active={active} 
 export const TEMPLATE_AS_VALUE_FIXTURES: ReadonlyArray<ParseCacheFixture> = [
 	{
 		name: 'declaration-initializer',
-		filename: 'src/ParseCacheRefusalDeclaration.tsrx',
+		filename: 'src/ParseCacheRefusalDeclaration.tsui',
 		source: `export function App() @{ const held = <p>no</p>; <main>{held}</main> }`,
 	},
 	{
 		name: 'state-initial-value',
-		filename: 'src/ParseCacheRefusalState.tsrx',
+		filename: 'src/ParseCacheRefusalState.tsui',
 		source: `import { state } from '@markless/core'; export function App() @{ let held = state(<p>no</p>); <main>x</main> }`,
 	},
 	{
 		name: 'computed-body',
-		filename: 'src/ParseCacheRefusalComputed.tsrx',
+		filename: 'src/ParseCacheRefusalComputed.tsui',
 		source: `import { computed } from '@markless/core'; export function App() @{ const held = computed(() => <p>no</p>); <main>x</main> }`,
 	},
 	{
 		name: 'collection-call-argument',
-		filename: 'src/ParseCacheRefusalPush.tsrx',
+		filename: 'src/ParseCacheRefusalPush.tsui',
 		source: `import { state } from '@markless/core'; export function App() @{ let rows = state([]); <button onClick={() => rows.push(<p>no</p>)}>go</button> }`,
 	},
 ];

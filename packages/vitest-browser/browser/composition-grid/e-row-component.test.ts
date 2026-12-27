@@ -1,9 +1,9 @@
 import { beforeEach, test } from 'vitest';
 import { render, renderSSR } from '../../src/index.ts';
-import RowPairPage from './e-row-pair-page.tsrx';
-import RowPartsPage from './e-row-parts-page.tsrx';
-import RowsPage from './e-rows-page.tsrx';
-import SortedPage from './e-sorted-page.tsrx';
+import RowPairPage from './e-row-pair-page.tsui';
+import RowPartsPage from './e-row-parts-page.tsui';
+import RowsPage from './e-rows-page.tsui';
+import SortedPage from './e-sorted-page.tsui';
 import { installServer, resetServer, type Board } from './grid-server.ts';
 import { fullTimeline, type Shape } from './timeline.ts';
 

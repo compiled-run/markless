@@ -87,10 +87,10 @@ describe('document navigation detection', () => {
 		const plugins = router({ nitro: false }).flat(Infinity) as Plugin[];
 		const plugin = plugins.find((item) => item.name === 'markless-router:routes')!;
 		const load = typeof plugin.load === 'function' ? plugin.load : plugin.load!.handler;
-		const serverSource = load.call(
+		const serverSource = await load.call(
 			{} as never,
 			'\0virtual:markless-router/server-entry',
-		) as string;
+		);
 		const optionsSource = await load.call({} as never, '\0virtual:markless-router/options');
 		expect(serverSource).toContain('documentNavigation,');
 		expect(optionsSource).toContain('export const documentNavigation = "client";');
@@ -103,13 +103,13 @@ describe('document handler detection', () => {
 export default function Document({ children }) @{
 	<Html><head></head><body onClick={(event) => event.target.setAttribute('data-clicked', 'yes')}>{children}</body></Html>
 }`;
-		expect(documentHandlerError(source, '/app/document.tsrx')).toMatch(
-			/^MARKLESS_ROUTER_DOCUMENT_HANDLERS_UNSUPPORTED: \/app\/document\.tsrx sets onClick on <body>/,
+		expect(documentHandlerError(source, '/app/document.tsui')).toMatch(
+			/^MARKLESS_ROUTER_DOCUMENT_HANDLERS_UNSUPPORTED: \/app\/document\.tsui sets onClick on <body>/,
 		);
 		expect(
 			documentHandlerError(
 				source.replace('<body onClick', '<body><div onKeyDown').replace('{children}</body>', '{children}</div></body>'),
-				'/app/document.tsrx',
+				'/app/document.tsui',
 			),
 		).toContain('sets onKeyDown on <div>');
 	});
@@ -118,10 +118,10 @@ export default function Document({ children }) @{
 		expect(
 			documentHandlerError(
 				'export default function Document({ children }) @{ <html><body class="x">{children}</body></html> }',
-				'/app/document.tsrx',
+				'/app/document.tsui',
 			),
 		).toBeUndefined();
-		expect(documentHandlerError(undefined, '/app/document.tsrx')).toBeUndefined();
+		expect(documentHandlerError(undefined, '/app/document.tsui')).toBeUndefined();
 	});
 });
 
@@ -133,26 +133,26 @@ describe('Link clicks under a URL-dependent document', () => {
 			navigationEntryPath: '/navigation.js',
 			documentModuleLoader: undefined,
 			routeSsrModulePreloads: {
-				'pages/index.tsrx': ['/index-ssr.js'],
-				'pages/next.tsrx': ['/next-ssr.js'],
+				'pages/index.tsui': ['/index-ssr.js'],
+				'pages/next.tsui': ['/next-ssr.js'],
 			},
 			routeModulePreloads: {
-				'pages/index.tsrx': ['/index-nav.js'],
-				'pages/next.tsrx': ['/next-nav.js'],
+				'pages/index.tsui': ['/index-nav.js'],
+				'pages/next.tsui': ['/next-nav.js'],
 			},
 			pageModuleLoaders: {
-				'pages/index.tsrx': async () => ({
+				'pages/index.tsui': async () => ({
 					default: {
 						renderSsr: () => ({
 							html: '<a href="/next" data-markless-router-link>Next</a>',
 						}),
 					},
 				}),
-				'pages/next.tsrx': async () => ({
+				'pages/next.tsui': async () => ({
 					default: { renderSsr: () => ({ html: '<h1>Next page</h1>' }) },
 				}),
 			},
-			routeFileIds: ['/pages/index.tsrx', '/pages/next.tsrx'],
+			routeFileIds: ['/pages/index.tsui', '/pages/next.tsui'],
 		});
 		const server = createServer(async (request, response) => {
 			const path = request.url ?? '/';

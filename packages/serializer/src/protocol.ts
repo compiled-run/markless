@@ -1,5 +1,5 @@
 import { ASYNC_BOUNDARY_ARM } from './async-boundary-arm.ts';
-import type { SerializedRecord } from './value.ts';
+import type { SerializedRecord } from './value/value.ts';
 import {
 	ASYNC_PROTOCOL_VERSION,
 	PROTOCOL_EVENT_ACTION_KIND,
@@ -7,7 +7,7 @@ import {
 	PROTOCOL_VISIBLE_EVENT_NAME,
 	protocolStateVersion,
 	STORAGE_PROTOCOL_VERSION,
-} from './protocol-constants.ts';
+} from './protocol/constants.ts';
 
 export {
 	ASYNC_BOUNDARY_ARM,
@@ -30,25 +30,25 @@ export {
 	protocolInstanceSegment,
 	protocolProjectionSegment,
 	protocolRowSegment,
-} from './protocol-constants.ts';
-export { PROTOCOL_CONTAINER_HOST_NODE_ID } from './protocol-page-markers.ts';
+} from './protocol/constants.ts';
+export { PROTOCOL_CONTAINER_HOST_NODE_ID } from './protocol/page-markers.ts';
 // The comment in front of a text: it keeps `{children}` and the text beside it two text nodes, and one with a name finds its text again.
 export const protocolTextMark = (mark = ''): string => `<!--${mark}-->`;
 export {
 	PROTOCOL_STATE_PATCH_SCRIPT_TYPE,
 	PROTOCOL_STREAMED_ARM_SCRIPT_TYPE,
-} from './protocol-stream-scripts.ts';
+} from './protocol/stream-scripts.ts';
 export {
 	protocolBoundSymbolBase,
 	protocolBoundSymbolBaseEnd,
 	protocolBoundSymbolPrefix,
 	protocolBoundSymbolSegment,
-} from './protocol-constants.ts';
+} from './protocol/constants.ts';
 export {
 	PROTOCOL_DECLARATIVE_SHADOW_ROOT_ATTRIBUTE,
 	PROTOCOL_RAW_TEXT_TAGS,
 	PROTOCOL_TEMPLATE_CONTENT_TAG,
-} from './protocol-detached-content.ts';
+} from './protocol/detached-content.ts';
 export {
 	constantSyncPolicyCode,
 	formatEventHostEntries,
@@ -66,7 +66,7 @@ export {
 	syncPolicyNeverActs,
 	type ProtocolConstantSyncPolicyCode,
 	type ProtocolEventHostEntry,
-} from './protocol-event-host.ts';
+} from './protocol/event-host.ts';
 
 export const PROTOCOL_SHARED_SCOPES = ['app', 'container', 'subtree'] as const;
 export type ProtocolSharedScope = (typeof PROTOCOL_SHARED_SCOPES)[number];
@@ -481,6 +481,7 @@ export type ProtocolRowTemplateArm = {
 };
 
 export type ProtocolRowTemplateBranchSlot = {
+	/** Empty for a branch the row hands a component as children: it is found by its markers, wherever the component puts it. */
 	readonly path: ReadonlyArray<number>;
 	readonly branchId: string;
 	readonly armTests?: ReadonlyArray<unknown>;
@@ -606,7 +607,8 @@ export type ProtocolViewPayload = {
 		 * repeat's record by host keeps or moves this one with it.
 		 *
 		 * `parentHostPath` walks from an enclosing row's root to this repeat's parent,
-		 * ROW-ROOT-relative like `rowEvents[].hostPath`. `itemPath` is present when
+		 * ROW-ROOT-relative like `rowEvents[].hostPath`; `[]` in a `rowRange` row is the
+		 * element the row itself stands in. `itemPath` is present when
 		 * the collection is a path on the enclosing row's item (`group.items`); the
 		 * collection then reads the outermost enclosing collection with a `'*'`
 		 * segment for each enclosing row (`['*', 'items']`), which reads nothing on
@@ -852,6 +854,8 @@ export type ProtocolViewPayload = {
 			readonly itemPropName?: string;
 			readonly slotPath?: ReadonlyArray<number>;
 			readonly rowChunkId?: string;
+			/** The row holds an `@if` a new item can change that the row's own `branchSlots` do not reach, such as one inside a component. */
+			readonly swapsContent?: true;
 		};
 		readonly rowElementHandles?: ReadonlyArray<{
 			readonly hostPath: ProtocolElementAddress;

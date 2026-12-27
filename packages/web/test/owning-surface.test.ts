@@ -39,11 +39,11 @@ const page = surface(
 			hosts: ['h2'],
 			edges: [
 				{ childComponentName: 'List' },
-				{ childComponentName: 'List', importSource: './list.tsrx' },
+				{ childComponentName: 'List', importSource: './list.tsui' },
 			],
 		},
 	},
-	{ './list.tsrx': imported },
+	{ './list.tsui': imported },
 );
 
 test("an imported child is found through its import, not the page's component of that name", () => {
@@ -51,12 +51,18 @@ test("an imported child is found through its import, not the page's component of
 	expect(childEdgeSurface(page, own!)).toBe(page);
 	expect(childEdgeSurface(page, other!)).toBe(imported);
 	expect(childSurfaceOf(page)).toBe(page);
-	expect(childSurfaceOf(page, './list.tsrx')).toBe(imported);
+	expect(childSurfaceOf(page, './list.tsui')).toBe(imported);
 });
 
 test('a list is owned by the module that rendered its host when two modules share the name', () => {
 	expect(marklessOwningSurface(page, 'List', 'c0:h1')?.surface).toBe(page);
 	const other = marklessOwningSurface(page, 'List', 'c1:h1');
+	expect(other?.surface).toBe(imported);
+	expect(other?.symbolPrefix).toBe('c1:');
+});
+
+test('a list in the row of another list is owned by the instance that rendered its host', () => {
+	const other = marklessOwningSurface(page, 'List', 'r:0:c1:h1');
 	expect(other?.surface).toBe(imported);
 	expect(other?.symbolPrefix).toBe('c1:');
 });
@@ -74,14 +80,14 @@ test('the parts a widget projects bring the element handles of the module each c
 	const root = {
 		name: 'Page',
 		edges: [
-			{ id: 'e0', childComponentName: 'Root', importSource: './dialog.tsrx' },
-			{ id: 'e1', childComponentName: 'Title', importSource: './dialog.tsrx' },
+			{ id: 'e0', childComponentName: 'Root', importSource: './dialog.tsui' },
+			{ id: 'e1', childComponentName: 'Title', importSource: './dialog.tsui' },
 			{ id: 'e2', childComponentName: 'Title' },
 		],
 	};
 	const placing = {
 		components: { Page: root, Title: { name: 'Title', boundElementHandles: ['page/element:own'] } },
-		imports: { './dialog.tsrx': part('Title', 'dialog/element:title') },
+		imports: { './dialog.tsui': part('Title', 'dialog/element:title') },
 		renderData: {
 			chunks: [
 				{

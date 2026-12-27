@@ -162,10 +162,26 @@ describe.each([
 		await page.close();
 	});
 
+	test("letters typed into a component's field before its code is there all reach the state its callback writes", async () => {
+		const page = await browser!.newPage();
+		const scripts = await hold(page, (url) => url.pathname.endsWith('.js'));
+		await page.goto(`${server!.origin}/field`, { waitUntil: 'commit' });
+		await page.focus('[data-name]');
+		await page.keyboard.type('Anna');
+		await scripts.release();
+		await expect.poll(() => page.textContent('[data-kept]')).toBe('Anna');
+		expect(await page.inputValue('[data-name]')).toBe('Anna');
+		await page.close();
+	});
+
 	test('another page starts fresh', async () => {
 		const page = await browser!.newPage();
 		const answers = await hold(page, pages);
 		await page.goto(`${server!.origin}/?q=mug`);
+		// The field's own search, sent 60 ms after a letter, is a newer request and would win over page two.
+		await page.evaluate(() => {
+			document.querySelector<HTMLFormElement>('[data-form]')!.requestSubmit = () => {};
+		});
 		await page.click('[data-to-two]');
 		await answers.asked();
 		await page.fill('[data-q]', 'typed late');

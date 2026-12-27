@@ -4,7 +4,7 @@ import {
 } from '../../artifact-helpers/addressed-hosts.ts';
 import { parseModule } from '../../js-ast.ts';
 import type { PublicRenderModuleInput } from '../../artifacts.ts';
-import type { JSXElement, Node } from 'yuku';
+import type { JSXElement, Node } from '@markless/yuku/yuku';
 import { walkNode, type FunctionNode } from '../../ast/nodes.ts';
 import {
 	getElementAttributes,

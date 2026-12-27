@@ -4,7 +4,7 @@ import { describeChange, nextName, START } from './idcard-model.ts';
 import { drawing } from './idcard.ts';
 
 const cardArt = drawing();
-const piece = readFileSync(new URL('./idcard-anatomy.tsrx', import.meta.url), 'utf8');
+const piece = readFileSync(new URL('./idcard-anatomy.tsui', import.meta.url), 'utf8');
 
 describe('an ID card wired field by field', () => {
 	it('keeps one person and names each change', () => {

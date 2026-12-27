@@ -12,12 +12,12 @@ export const box = shared(() => {
 `;
 
 async function serverRender(source: string) {
-	const box = await compileTsrxModule({ filename: 'src/box.tsrx', source: BOX, symbols: [] });
+	const box = await compileTsrxModule({ filename: 'src/box.tsui', source: BOX, symbols: [] });
 	const compiled = await compileTsrxModule({
-		filename: 'src/Page.tsrx',
+		filename: 'src/Page.tsui',
 		source,
 		symbols: [],
-		importedModuleInterfaces: { './box.tsrx': box.moduleGraphInterface },
+		importedModuleInterfaces: { './box.tsui': box.moduleGraphInterface },
 	});
 	const ssr = compiled.publicRenderModule.ssrModuleSource
 		.replace(
@@ -25,7 +25,7 @@ async function serverRender(source: string) {
 			(_match, helper: string) =>
 				`from '${new URL(`../src/fns/${helper}.ts`, import.meta.url).href}'`,
 		)
-		.replace('"./box.tsrx"', JSON.stringify(asModule('export const box = undefined;')));
+		.replace('"./box.tsui"', JSON.stringify(asModule('export const box = undefined;')));
 	const module = [
 		`const payloadState = ${JSON.stringify(compiled.protocolState)};`,
 		`const payloadView = ${JSON.stringify(compiled.protocolView)};`,
@@ -44,7 +44,7 @@ test.each(['own', 'other'])(
 	async (name) => {
 		const html = await serverRender(`
 import { state } from '@markless/core';
-import { box } from './box.tsrx';
+import { box } from './box.tsui';
 
 export default function Page() @{
 	let ${name} = state(['a', 'b']);

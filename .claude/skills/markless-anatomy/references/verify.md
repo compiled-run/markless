@@ -10,7 +10,7 @@ From `website/`:
 ```sh
 pnpm test run components/figures       # the model, page pins, determinism and the freeze
 pnpm test run components/figures -u    # after a geometry change: rewrite <name>.art.ts, then read its diff
-pnpm run typecheck                     # the site's TSRX-aware check
+pnpm run typecheck                     # the site's TSUI-aware check
 ```
 
 From the repository root: `pnpm run typecheck` and `pnpm ci:local --affected`.

@@ -1187,7 +1187,7 @@ export function App() @{
 	<main><Child label="trace" onTrace={(payload) => observed = payload.count} /><output>{observed}</output></main>
 }
 `;
-	await withCompiledCaptureDispatch('src/CaptureDispatch.tsrx', source, async (result) => {
+	await withCompiledCaptureDispatch('src/CaptureDispatch.tsui', source, async (result) => {
 		const registeredRecord = result.output.view.events.find(
 			(record) => record.hostNodeId === 'c0:h0' && record.eventName === 'click',
 		)!;
@@ -1240,7 +1240,7 @@ export default function CaptureSlotSiblings() @{
 }
 `;
 	await withCompiledCaptureDispatch(
-		'src/CaptureSlotSiblings.tsrx',
+		'src/CaptureSlotSiblings.tsui',
 		source,
 		async ({ compiled, loadedIds, output, runtime }) => {
 			const childHandler = compiled.captureAnalysis.extractedSymbols.find(
@@ -1322,7 +1322,7 @@ export default function CaptureSlotSiblings() @{
 test('compiled sibling keyed child rows dispatch through their instance callback route', async () => {
 	const source = `
 import { state } from '@markless/core';
-import { RowList } from './row-list.tsrx';
+import { RowList } from './row-list.tsui';
 
 export default function KeyedChildSiblings() @{
 	let firstRows = state([{ id: 'first', label: 'First cedar' }]);
@@ -1338,7 +1338,7 @@ export default function KeyedChildSiblings() @{
 }
 `;
 	await withCompiledCaptureDispatch(
-		'src/KeyedChildSiblings.tsrx',
+		'src/KeyedChildSiblings.tsui',
 		source,
 		async ({ output, runtime }) => {
 			const repeats = output.view.keyedRepeats ?? [];
@@ -1360,8 +1360,8 @@ export default function KeyedChildSiblings() @{
 		{
 			imports: [
 				{
-					specifier: './row-list.tsrx',
-					filename: 'src/row-list.tsrx',
+					specifier: './row-list.tsui',
+					filename: 'src/row-list.tsui',
 					source: `
 export function RowList({ rows, onPick }) @{
 	<ul>
@@ -1394,7 +1394,7 @@ export default function MusicPlayer() @{
 }
 `;
 	await withCompiledCaptureDispatch(
-		'src/MusicPlayer.tsrx',
+		'src/MusicPlayer.tsui',
 		source,
 		async ({ compiled, loadedIds, output, runtime }) => {
 			const updateSymbol = compiled.captureAnalysis.extractedSymbols.find(
@@ -1439,7 +1439,7 @@ export default function Explorer() @{
 }
 `;
 	await withCompiledCaptureDispatch(
-		'src/Explorer.tsrx',
+		'src/Explorer.tsui',
 		source,
 		async ({ output, runtime }) => {
 			const classUpdates = output.view.domUpdates.filter(
@@ -1466,8 +1466,8 @@ export default function Explorer() @{
 test('compiled parent state updates a composed child direct-value attribute after dispatch', async () => {
 	const source = `
 import { state } from '@markless/core';
-import { Song } from './song.tsrx';
-import { Player } from './player.tsrx';
+import { Song } from './song.tsui';
+import { Player } from './player.tsui';
 
 export default function MusicPlayer() @{
 	let playerCommand = state('cue');
@@ -1495,7 +1495,7 @@ export default function MusicPlayer() @{
 }
 `;
 	await withCompiledCaptureDispatch(
-		'src/DirectValueChild.tsrx',
+		'src/DirectValueChild.tsui',
 		source,
 		async ({ output, runtime }) => {
 			const button = descendants(output.root, 'BUTTON')[0]!;
@@ -1521,10 +1521,10 @@ export default function MusicPlayer() @{
 			expectResolver: false,
 			imports: [
 				{
-					specifier: './song.tsrx',
-					filename: 'src/song.tsrx',
+					specifier: './song.tsui',
+					filename: 'src/song.tsui',
 					source: `
-import { YouTubePlayer } from './youtube-player.tsrx';
+import { YouTubePlayer } from './youtube-player.tsui';
 
 export function Song({ currentSong, isPlaying, playerCommand, playerCommandVersion }) @{
 	<article>
@@ -1544,8 +1544,8 @@ export function Song({ currentSong, isPlaying, playerCommand, playerCommandVersi
 `,
 					imports: [
 						{
-							specifier: './youtube-player.tsrx',
-							filename: 'src/youtube-player.tsrx',
+							specifier: './youtube-player.tsui',
+							filename: 'src/youtube-player.tsui',
 							source: `
 export function YouTubePlayer({ isPlaying, playerCommand, playerCommandVersion, track }) @{
 	<div
@@ -1561,8 +1561,8 @@ export function YouTubePlayer({ isPlaying, playerCommand, playerCommandVersion, 
 					],
 				},
 				{
-					specifier: './player.tsrx',
-					filename: 'src/player.tsrx',
+					specifier: './player.tsui',
+					filename: 'src/player.tsui',
 					source: `
 export function Player({ onPlayToggle }) @{
 	<button type="button" onClick={() => onPlayToggle()}>Play</button>
@@ -1577,7 +1577,7 @@ export function Player({ onPlayToggle }) @{
 test('resumed parent state updates a composed child direct-value attribute after dispatch', async () => {
 	const source = `
 import { state } from '@markless/core';
-import { Song } from './resume-song.tsrx';
+import { Song } from './resume-song.tsui';
 
 export default function ResumedMusicPlayer() @{
 	let command = state('cue');
@@ -1590,10 +1590,10 @@ export default function ResumedMusicPlayer() @{
 `;
 	const imports: ReadonlyArray<CaptureDispatchImport> = [
 		{
-			specifier: './resume-song.tsrx',
-			filename: 'src/resume-song.tsrx',
+			specifier: './resume-song.tsui',
+			filename: 'src/resume-song.tsui',
 			source: `
-import { CommandHost } from './command-host.tsrx';
+import { CommandHost } from './command-host.tsui';
 
 export function Song({ command, highlighted }) @{
 	<article>
@@ -1604,8 +1604,8 @@ export function Song({ command, highlighted }) @{
 `,
 			imports: [
 				{
-					specifier: './command-host.tsrx',
-					filename: 'src/command-host.tsrx',
+					specifier: './command-host.tsui',
+					filename: 'src/command-host.tsui',
 					source: `
 export function CommandHost({ command }) @{
 	<div class="youtube-frame-host" data-command={command}></div>
@@ -1616,7 +1616,7 @@ export function CommandHost({ command }) @{
 		},
 	];
 	await withCompiledCaptureResume(
-		'src/ResumedDirectValueChild.tsrx',
+		'src/ResumedDirectValueChild.tsui',
 		source,
 		imports,
 		async ({ root, runtime }) => {
@@ -1659,7 +1659,7 @@ export default function Dashboard() @{
 }
 `;
 	await withCompiledCaptureDispatch(
-		'src/AlternateValueTargets.tsrx',
+		'src/AlternateValueTargets.tsui',
 		source,
 		async ({ output, runtime }) => {
 			const button = descendants(output.root, 'BUTTON')[0]!;
@@ -1679,7 +1679,7 @@ export default function Dashboard() @{
 test('compiled static children projection composes without classifying the projection as an unmapped child prop update', async () => {
 	const source = `
 import { state } from '@markless/core';
-import { Card } from './card.tsrx';
+import { Card } from './card.tsui';
 
 export default function ProjectedCard() @{
 	let note = state('none');
@@ -1691,7 +1691,7 @@ export default function ProjectedCard() @{
 }
 `;
 	await withCompiledCaptureDispatch(
-		'src/ProjectedCard.tsrx',
+		'src/ProjectedCard.tsui',
 		source,
 		async ({ output, runtime }) => {
 			const projected = descendants(output.root, 'P')[0]!;
@@ -1706,8 +1706,8 @@ export default function ProjectedCard() @{
 			expectResolver: false,
 			imports: [
 				{
-					specifier: './card.tsrx',
-					filename: 'src/card.tsrx',
+					specifier: './card.tsui',
+					filename: 'src/card.tsui',
 					source: `
 export function Card({ children }) @{
 	<section class="card">{children}</section>
@@ -1722,7 +1722,7 @@ export function Card({ children }) @{
 test('compiled child branch remaps its parent-prop test read and flips after dispatch', async () => {
 	const source = `
 import { state } from '@markless/core';
-import { StatusBadge } from './status-badge.tsrx';
+import { StatusBadge } from './status-badge.tsui';
 
 export default function Dashboard() @{
 	let streaming = state(true);
@@ -1733,7 +1733,7 @@ export default function Dashboard() @{
 }
 `;
 	await withCompiledCaptureDispatch(
-		'src/Dashboard.tsrx',
+		'src/Dashboard.tsui',
 		source,
 		async ({ output, runtime }) => {
 			const button = descendants(output.root, 'BUTTON')[0]!;
@@ -1753,8 +1753,8 @@ export default function Dashboard() @{
 			expectResolver: false,
 			imports: [
 				{
-					specifier: './status-badge.tsrx',
-					filename: 'src/status-badge.tsrx',
+					specifier: './status-badge.tsui',
+					filename: 'src/status-badge.tsui',
 					source: `
 export function StatusBadge({ active }) @{
 	<span class="badge">
@@ -1781,7 +1781,7 @@ export default function Dashboard() @{
 }
 `;
 	await withCompiledCaptureDispatch(
-		'src/ConstantBadge.tsrx',
+		'src/ConstantBadge.tsui',
 		source,
 		async ({ output }) => {
 			expect(descendants(output.root, 'EM').map(renderedText)).toEqual(['Live']);
@@ -1823,7 +1823,7 @@ export default function CaptureSlotNested() @{
 }
 `;
 	await withCompiledCaptureDispatch(
-		'src/CaptureSlotNested.tsrx',
+		'src/CaptureSlotNested.tsui',
 		source,
 		async ({ compiled, loadedIds, output, runtime }) => {
 			const childHandler = compiled.captureAnalysis.extractedSymbols.find(
@@ -1871,12 +1871,12 @@ export function LibrarySong({ song, onSelect }) @{
 }
 `;
 	const child = await compileTsrxModule({
-		filename: 'src/LibrarySong.tsrx',
+		filename: 'src/LibrarySong.tsui',
 		source: childSource,
 		symbols: [],
 	});
 	const childTransform = await transformTsrxModule({
-		filename: 'src/LibrarySong.tsrx',
+		filename: 'src/LibrarySong.tsui',
 		source: childSource,
 		environment: 'client',
 		executionLog: 'never',
@@ -1898,9 +1898,9 @@ export function LibrarySong({ song, onSelect }) @{
 		captureSymbol: childHandler,
 	};
 	const library = await compileTsrxModule({
-		filename: 'src/Library.tsrx',
+		filename: 'src/Library.tsui',
 		source: `
-import { LibrarySong } from './LibrarySong.tsrx';
+import { LibrarySong } from './LibrarySong.tsui';
 
 export function Library({ songOne, onSelectOne }) @{
 	<LibrarySong song={songOne} onSelect={onSelectOne} />
@@ -1916,7 +1916,7 @@ export function Library({ songOne, onSelectOne }) @{
 	)!;
 	const appSource = `
 import { state } from '@markless/core';
-import { Library } from './Library.tsrx';
+import { Library } from './Library.tsui';
 
 export function App() @{
 	let song = state({ name: 'Imported cedar' });
@@ -1935,12 +1935,12 @@ export function App() @{
 		captureSymbol: forwarded,
 	};
 	const app = await compileTsrxModule({
-		filename: 'src/App.tsrx',
+		filename: 'src/App.tsui',
 		source: appSource,
 		symbols: [appInput],
 	});
 	const appTransform = await transformTsrxModule({
-		filename: 'src/App.tsrx',
+		filename: 'src/App.tsui',
 		source: appSource,
 		symbols: [appInput],
 		environment: 'client',
@@ -3015,7 +3015,7 @@ test('renderToString serializes runtime-attached async snapshots into valid payl
 	// into graph envelopes (the browser threw MARKLESS_PAYLOAD_INVALID on
 	// first interaction otherwise — caught by the browser matrix).
 	const { assertProtocolStatePayload } =
-		await import('../../serializer/src/protocol-validation.ts');
+		await import('../../serializer/src/protocol/validation.ts');
 	expect(() =>
 		assertProtocolStatePayload(
 			decodeProtocolPayloadLists('markless/state', JSON.parse(stateJson!)),
@@ -3359,8 +3359,8 @@ test('renderToString emits ordered modulepreload links before interactive payloa
 
 test('renderToString uses compiled artifact modulepreloads by default', async () => {
 	const html = await renderToString({
-		modulePreloads: [{ href: '/src/App.tsrx?import', fetchPriority: 'high' }],
-		resumeModuleUrl: '/src/App.tsrx?import',
+		modulePreloads: [{ href: '/src/App.tsui?import', fetchPriority: 'high' }],
+		resumeModuleUrl: '/src/App.tsui?import',
 		renderSsr: () => ({
 			html: '<button type="button">Count 0</button>',
 			state: createProtocolStatePayload({ cells: [] }),
@@ -3369,7 +3369,7 @@ test('renderToString uses compiled artifact modulepreloads by default', async ()
 	});
 
 	expect(html).toContain(
-		'<link rel="modulepreload" href="/src/App.tsrx?import" crossorigin="anonymous" fetchpriority="high">',
+		'<link rel="modulepreload" href="/src/App.tsui?import" crossorigin="anonymous" fetchpriority="high">',
 	);
 });
 
@@ -3456,7 +3456,7 @@ test('renderToString applies the executable nonce to the storage seed', async ()
 
 test('the server transform carries reachable storage seeds as structured artifact metadata', async () => {
 	const transformed = await transformTsrxModule({
-		filename: 'src/Settings.tsrx',
+		filename: 'src/Settings.tsui',
 		source: `
 import { storage } from '@markless/core';
 export const theme = storage('theme-mode', 'light');
@@ -3475,7 +3475,7 @@ export function Settings() @{
 	expect(transformed.code).not.toContain('localStorage.getItem');
 
 	const unused = await transformTsrxModule({
-		filename: 'src/UnusedSettings.tsrx',
+		filename: 'src/UnusedSettings.tsui',
 		source: `
 import { storage } from '@markless/core';
 export const theme = storage('theme-mode', 'light');
@@ -4498,7 +4498,7 @@ test('render self-wakes pending CSR async boundaries only after the render settl
 });
 
 test('SSR renders module-const repeat rows beside a state-driven list', async () => {
-	const filename = 'src/static-nav.tsrx';
+	const filename = 'src/static-nav.tsui';
 	const source = `
 import { state } from '@markless/core';
 

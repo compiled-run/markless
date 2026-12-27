@@ -1,7 +1,7 @@
 import { afterEach, expect, test } from 'vitest';
 import { cleanup, render, renderSSR } from '../src/index.ts';
-import Framed from './arm-handler-instance-props/framed.tsrx';
-import Page from './arm-handler-instance-props/page.tsrx';
+import Framed from './arm-handler-instance-props/framed.tsui';
+import Page from './arm-handler-instance-props/page.tsui';
 
 afterEach(() => cleanup());
 

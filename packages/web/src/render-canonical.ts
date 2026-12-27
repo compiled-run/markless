@@ -8,6 +8,8 @@ type StoragePlaneHost = {
 	readonly __marklessStoragePlane?: () => Promise<typeof import('./fns/storage-plane.ts')>;
 };
 
+declare const __MARKLESS_BLOCK_CANCELS__: boolean;
+
 const scopeIndexByTarget = new Map<RenderTarget, number>();
 
 // A second live root on the page mints its element() ids under a segment of its own.
@@ -28,7 +30,7 @@ export async function renderCanonicalClientOutput(
 	target: RenderTarget,
 	elementIdScope: string = elementIdScopeFor(target),
 ): Promise<CsrRenderOutput> {
-	const ownerDocument = (target as { readonly ownerDocument?: Document }).ownerDocument ??
+	const ownerDocument = target.ownerDocument ??
 		(typeof document === 'undefined' ? undefined : document);
 	if (!ownerDocument) {
 		throw new TypeError('Canonical client rendering requires a DOM document.');
@@ -46,7 +48,7 @@ export async function renderCanonicalClientOutput(
 		const output = await (
 			await import('./prerender/evaluator.ts')
 		).renderPrerenderDataSurface(surface, loadSymbol, component.props);
-		return clientOutputFromHtml(ownerDocument, output.html, {
+		return clientOutputFromHtml(ownerDocument, output, {
 			state: output.state,
 			view: output.view,
 			loadSymbol,
@@ -55,14 +57,14 @@ export async function renderCanonicalClientOutput(
 	}
 	if (!component.renderSsr) {
 		throw new TypeError(
-			'render(App) requires a compiled TSRX artifact with a canonical render surface.',
+			'render(App) requires a compiled TSUI artifact with a canonical render surface.',
 		);
 	}
 	const output = await component.renderSsr(undefined, {
 		...(elementIdScope ? { elementIdScope } : {}),
 		...(await (globalThis as StoragePlaneHost).__marklessStoragePlane?.())?.savedStorageRenderContext,
 	});
-	return clientOutputFromHtml(ownerDocument, output.html, {
+	return clientOutputFromHtml(ownerDocument, output, {
 		state: output.state,
 		view: output.view,
 		loadSymbol: component.loadSymbol,
@@ -71,22 +73,24 @@ export async function renderCanonicalClientOutput(
 
 function clientOutputFromHtml(
 	ownerDocument: Document,
-	html: string,
-	records: Pick<CsrRenderOutput, 'state' | 'view' | 'loadSymbol' | 'renderData'>,
+	output: Pick<CsrRenderOutput, 'structure'> & { readonly html: string },
+	records: Pick<CsrRenderOutput, 'state' | 'view' | 'loadSymbol' | 'renderData' | 'structure'>,
 ): CsrRenderOutput {
+	if (typeof __MARKLESS_BLOCK_CANCELS__ === 'undefined' || __MARKLESS_BLOCK_CANCELS__)
+		records.structure = output.structure;
 	const template = ownerDocument.createElement('template');
-	template.innerHTML = html;
+	template.innerHTML = output.html;
 	const root =
 		template.content.childNodes.length === 1
 			? template.content.firstChild
 			: template.content;
 	if (!root) throw new Error('MARKLESS_CANONICAL_CLIENT_ROOT_MISSING');
 	return {
-		root: root as unknown as ResumeDomElement,
+		root: root as ResumeDomElement,
 		...records,
 		liveHostNodes: records.view
 			? materializeDomLocators(
-					root as unknown as ResumeDomElement,
+					root as ResumeDomElement,
 					records.view.locators,
 				)
 			: undefined,

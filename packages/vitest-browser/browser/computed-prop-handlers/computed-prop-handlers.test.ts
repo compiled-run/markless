@@ -1,7 +1,7 @@
 import { afterEach, expect, test } from 'vitest';
 import { cleanup, render, renderSSRPhased } from '../../src/index.ts';
 import { renderProgressiveSSR, resetExecutedModules } from '../support/progressive-helpers.ts';
-import ClosePage from './close-page.tsrx';
+import ClosePage from './close-page.tsui';
 
 afterEach(async () => {
 	resetExecutedModules();

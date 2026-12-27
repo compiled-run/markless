@@ -6,7 +6,7 @@ const proven = (count: number): SetupReason[] =>
 	Array.from({ length: count }, (_, index) => ({ basis: 'proven', text: `reason ${index}` }));
 const checked: SetupReason = { basis: 'checked', text: 'the run failed' };
 const report = (reasons: readonly SetupReason[]) =>
-	reportedDecision({ call: 'store()', chosen: false, reasons }, 'page.tsrx', 7);
+	reportedDecision({ call: 'store()', chosen: false, reasons }, 'page.tsui', 7);
 
 test('a call that reaches a whole library lists its first reasons and counts the rest', () => {
 	const reported = report([...proven(36_843), checked]);
@@ -20,7 +20,7 @@ test('a call with few reasons lists all of them and counts none', () => {
 		call: 'store()',
 		chosen: false,
 		reasons: [...proven(20), checked],
-		file: 'page.tsrx',
+		file: 'page.tsui',
 		start: 7,
 	});
 });

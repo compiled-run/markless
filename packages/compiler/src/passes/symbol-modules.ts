@@ -25,7 +25,7 @@ import {
 	type UnaryExpression,
 	type UnaryOperator,
 	type UpdateOperator,
-} from 'yuku';
+} from '@markless/yuku/yuku';
 import {
 	PROTOCOL_GLOBAL_EVENT_ENTER,
 	protocolGlobalEvent,
@@ -56,6 +56,8 @@ import type {
 	SemanticGraphInput,
 	SemanticMarkupChunk,
 	SemanticMarkupSlot,
+	SelectedOptionOperands,
+	SelectedOptionPart,
 	SemanticGraphDependency,
 	SemanticModuleImport,
 	BuildResultCall,
@@ -113,7 +115,7 @@ import {
 import { isClassInstanceValue } from './semantic-graph/collect-state.ts';
 import { memberReadPath } from './semantic-graph/composite-reads.ts';
 import { asyncRunnerScopeNames } from './capture-semantics.ts';
-import { componentsSeedingShared, componentsWithLiveShared, componentsWithWidgets } from './semantic-graph/idle-records.ts';
+import { componentsSeedingShared, componentsWithLiveShared, componentsWithRows, componentsWithWidgets } from './semantic-graph/idle-records.ts';
 import { importedEdgeComponent } from './link/component-target.ts';
 import { readRoot } from './semantic-graph/collect-expressions.ts';
 import { createSourceMemo, moduleSemantics } from './semantic-graph/shared-ast.ts';
@@ -188,7 +190,7 @@ import {
 	boundaryArmRendersInBrowserDiagnostic,
 	branchArmRendersInBrowserDiagnostic,
 } from './arm-renders-in-browser.ts';
-import { isIdentifierName } from 'yuku/utils';
+import { isIdentifierName } from '@markless/yuku/yuku/utils';
 import { mentionsName } from '../artifact-helpers/names.ts';
 import { callbackCalleeIn, captureSlotReadInContext } from './capture-analysis.ts';
 import { prerenderInterfacesComplete } from './link/interfaces-complete.ts';
@@ -312,7 +314,7 @@ export function emitSymbolModules(input: SymbolModulesInput): SymbolModulesArtif
 	);
 	const branchArms = renderBranchArms(input, asyncComputedNodeIds);
 	const boundaryArmsById = renderBoundaryArms(input.renderData, asyncComputedNodeIds);
-	const sourceFileName = input.source?.filename ?? 'markless-module.tsrx';
+	const sourceFileName = input.source?.filename ?? 'markless-module.tsui';
 	const authoredSource = input.source?.source ?? '';
 	const timerGlobals = quietTurnGlobals(input.source);
 	const emittedModules: GeneratedSymbolModule[] = input.symbolResolver.symbols.flatMap(
@@ -1135,14 +1137,17 @@ function unresolvedGraphReferences(
 					: {}),
 			}));
 
-		// A module binding of the same name hides the gap: the copy would read that one instead.
+		// A module binding of the same name, or a local of the handler a method is copied into, hides the gap: the copy would read that one instead.
 		const factoryLocals = factoryLocalsOf(symbol, semanticGraph).filter(
 			(name) =>
 				!functionLocals.has(name) &&
 				!graphNames.has(name) &&
 				!aliasNames.has(name) &&
 				!sharedInstanceNames.has(name) &&
-				(free.has(name) || moduleDeclaredNames.has(name) || moduleImportNames.has(name)),
+				(free.has(name) ||
+					moduleDeclaredNames.has(name) ||
+					moduleImportNames.has(name) ||
+					copiesSharedMethods(symbol)),
 		);
 		if (factoryLocals.length > 0)
 			return [
@@ -1205,7 +1210,11 @@ function unresolvedGraphReferences(
 	});
 }
 
-/** The factory locals a symbol's `shared()` code reads: a method copied into a handler, or a computed of the factory. */
+function copiesSharedMethods(symbol: PlannedSymbol | undefined): boolean {
+	return symbol?.kind === 'event-handler' || symbol?.kind === 'callback-prop' || symbol?.kind === 'behavior';
+}
+
+/** The factory locals a symbol's `shared()` code reads: a method copied into a handler, or a computed or start value of the factory. */
 function factoryLocalsOf(
 	symbol: PlannedSymbol | undefined,
 	semanticGraph: SymbolModulesInput['semanticGraph'],
@@ -1213,7 +1222,12 @@ function factoryLocalsOf(
 	if (symbol?.kind === 'event-handler' || symbol?.kind === 'callback-prop')
 		return symbol.inlinedFactoryLocals ?? [];
 	if (symbol?.kind === 'behavior') return symbol.graphAccess?.inlinedFactoryLocals ?? [];
-	if (symbol?.kind !== 'sync-computed-derive' && symbol?.kind !== 'async-computed-runner') return [];
+	if (
+		symbol?.kind !== 'sync-computed-derive' &&
+		symbol?.kind !== 'async-computed-runner' &&
+		symbol?.kind !== 'state-initializer'
+	)
+		return [];
 	return semanticGraph?.graphBindings.find(({ id }) => id === symbol.graphNodeId)?.factoryLocals ?? [];
 }
 
@@ -1321,15 +1335,16 @@ function unresolvedGraphReferenceDiagnostic(
 
 function factoryLocalReferenceDiagnostic(reference: UnresolvedGraphReference): SymbolModulesDiagnostic {
 	const name = reference.name;
+	const reader = reference.kind === 'state-initializer' ? 'start value' : 'method or computed';
 	return {
 		code: SYMBOL_MODULE_UNRESOLVED_GRAPH_REFERENCE_CODE,
 		severity: 'error',
 		phase: 'public-render',
 		passId: 'symbol-modules',
 		artifactKeys: ['symbolModules'],
-		title: `A shared() method or computed reads "${name}", a local of the shared() callback`,
+		title: `A shared() ${reader} reads "${name}", a local of the shared() callback`,
 		message: `The emitted ${reference.kind} module for ${reference.symbolId} runs code of a shared() callback that reads "${name}", a local of that callback. The callback itself does not run again in the browser, so "${name}" has no value there.`,
-		why: 'A method or computed of a shared() definition runs in the browser from state, props of its call and module values. A plain local of the callback exists only while the callback runs.',
+		why: 'A method, computed or start value of a shared() definition runs in the browser from state, props of its call and module values. A plain local of the callback exists only while the callback runs.',
 		suggestions: [
 			{
 				message: `Move "${name}" to module scope if it never changes, or keep it in state() if it does.`,
@@ -1713,6 +1728,7 @@ function renderBranchArms(
 					symbolId: symbol.id,
 					...(armSeedsShared(input, branch) && { seedsShared: true as const }),
 					...(armShowsKeptAsync(input, branch) && { showsKeptAsync: true as const }),
+					...(armDrawsRows(input, branch) && { drawsRows: true as const }),
 				});
 				const warning =
 					site && input.semanticGraph
@@ -1814,6 +1830,7 @@ function renderBranchArms(
 						}),
 						...(seedsShared && { seedsShared: true as const }),
 						...(armShowsKeptAsync(input, branch) && { showsKeptAsync: true as const }),
+						...(armDrawsRows(input, branch) && { drawsRows: true as const }),
 						...(emptyArms.length > 0 && { emptyArms }),
 						...(rendersForCaller && { decidedByProps: true as const }),
 					});
@@ -1886,6 +1903,17 @@ function armShowsKeptAsync(input: SymbolModulesInput, branch: RenderDataBranch):
 	return (
 		[...armSlots(input.renderData?.chunks ?? [], branch.armChunkIds)].some((slot) => slot.kind === 'async') ||
 		armRenders(input, branch, live, (component) => component.liveShared === true)
+	);
+}
+
+// Whether any arm draws a list, itself or through a component it renders.
+function armDrawsRows(input: SymbolModulesInput, branch: RenderDataBranch): boolean {
+	const semanticGraph = input.semanticGraph;
+	if (!semanticGraph) return false;
+	const drawing = componentsWithRows(semanticGraph, input.source?.importedModuleInterfaces);
+	return (
+		[...armSlots(input.renderData?.chunks ?? [], branch.armChunkIds)].some((slot) => slot.kind === 'repeat') ||
+		armRenders(input, branch, drawing, (component) => component.rows === true)
 	);
 }
 
@@ -2121,8 +2149,13 @@ function renderChunkParts(
 		for (const slot of chunk.slots.filter(
 			(candidate) => candidate.staticIndex === staticIndex,
 		)) {
-			// A rebuilt select takes its value from its own `value` write, not from its options.
-			if (slot.kind === 'attribute' && slot.selectedOption) continue;
+			if (slot.kind === 'attribute' && slot.selectedOption) {
+				const selected = selectedOptionPart(slot.selectedOption, scope, asyncComputedNodeIds);
+				if (!selected || (child?.imported && selected.selected.some((operand) => 'read' in operand)))
+					return refuse('a <select> it holds compares its options with a value that cannot be recomputed');
+				parts.push(selected);
+				continue;
+			}
 			if (slot.kind === 'text' && slot.residue.kind === 'graph-read') {
 				const scoped = scopedPropPart(scope, slot.residue.graphNodeId, slot.residue.path);
 				if (scoped === 'unsupported')
@@ -2184,6 +2217,7 @@ function renderChunkParts(
 					| { text: string }
 					| { read: { graphNodeId: string; path: ReadonlyArray<string> } }
 					| { itemPath: ReadonlyArray<string> }
+					| SelectedPart
 					| RowAttributePart
 				> = [];
 				// A boundary's update module rebuilds row markup but wires no row handler.
@@ -2202,7 +2236,20 @@ function renderChunkParts(
 					for (const rowSlot of row.slots.filter(
 						(candidate) => candidate.staticIndex === rowIndex,
 					)) {
-						if (rowSlot.kind === 'attribute' && rowSlot.selectedOption) continue;
+						if (rowSlot.kind === 'attribute' && rowSlot.selectedOption) {
+							const selected = selectedOptionPart(
+								rowSlot.selectedOption,
+								scope,
+								asyncComputedNodeIds,
+							);
+							if (!selected)
+								return renderedHere(
+									'a <select> inside it compares its options with a value that cannot be recomputed',
+									'the @for block it holds',
+								);
+							rowParts.push(selected);
+							continue;
+						}
 						if (
 							rowAttributes &&
 							rowSlot.kind === 'attribute' &&
@@ -2376,6 +2423,42 @@ function renderChunkParts(
 		}
 	}
 	return parts;
+}
+
+/** What tells an option drawn with the arm that its select's value names it, or null when a flip cannot read one side. */
+function selectedOptionPart(
+	operands: SelectedOptionOperands,
+	scope: ArmPropScope | undefined,
+	asyncComputedNodeIds: ReadonlySet<string>,
+): SelectedPart | null {
+	const selected: SelectedOptionPart[] = [];
+	for (const operand of operands) {
+		if ('literal' in operand) {
+			selected.push(operand);
+			continue;
+		}
+		if (operand.kind === 'repeat-item') {
+			selected.push({ itemPath: operand.path });
+			continue;
+		}
+		if (operand.kind !== 'graph-read') return null;
+		const constant = scopedPropConstant(scope, operand.graphNodeId, operand.path);
+		if (constant) {
+			selected.push({ literal: String(constant.value) });
+			continue;
+		}
+		const scoped = scopedPropPart(scope, operand.graphNodeId, operand.path);
+		if (scoped !== null && (scoped === 'unsupported' || !('read' in scoped))) return null;
+		selected.push(
+			scoped ?? {
+				read: {
+					graphNodeId: operand.graphNodeId,
+					path: browserReadPath(operand.graphNodeId, operand.path, asyncComputedNodeIds),
+				},
+			},
+		);
+	}
+	return { selected };
 }
 
 // `el={handle}` alone leaves no slot behind and flips fine; what a flip cannot
@@ -2687,7 +2770,7 @@ function renderChunkHostIds(
 								(candidate): candidate is string => candidate !== undefined,
 							)
 						: slot.kind === 'child-component'
-							? [slot.childTemplateId]
+							? [slot.childTemplateId, ...(slot.projectionChunkId ? [slot.projectionChunkId] : [])]
 							: slot.kind === 'dynamic-host'
 								? [slot.childChunkId]
 								: [];
@@ -3009,7 +3092,7 @@ function domLocatorNode(hostNodeId: string): Expression {
  *
  * A shared node object would appear at two places in one tree, which prints the
  * same but makes the tree a graph rather than a tree — every walker over it
- * (the TSRX assertion included) would then have to decide whether a second
+ * (the TSUI assertion included) would then have to decide whether a second
  * visit is a cycle.
  */
 function domUpdateValueNode(): Expression {
@@ -4881,9 +4964,11 @@ export function buildBranchUpdateEmission(input: BranchUpdateEmissionInput): Emi
 	const hasAttributeParts = arms.arms.some((arm) => arm.some((part) => 'attribute' in part));
 	const hasRowAttributeParts = armsHaveRowAttributeParts(arms.arms);
 	const hasRawParts = armsHaveRawParts(arms.arms);
+	const hasSelectedParts = armsHaveSelectedParts(arms.arms);
 
 	const body: ProgramStatement[] = [
 		...(hasRawParts ? [projectionHtmlImportNode()] : []),
+		...(hasSelectedParts ? [selectedHtmlImportNode()] : []),
 		...(hasAttributeParts || hasRowAttributeParts
 			? [
 					moduleImportNode({
@@ -4927,6 +5012,7 @@ export function buildBranchUpdateEmission(input: BranchUpdateEmissionInput): Emi
 							hasRepeatParts,
 							hasAttributeParts,
 							hasRawParts,
+							hasSelectedParts,
 						),
 					),
 					returnStatementNode(
@@ -4946,6 +5032,7 @@ export function buildBranchUpdateEmission(input: BranchUpdateEmissionInput): Emi
 						'marklessBranchText',
 						hasEmptyRepeatParts,
 						hasRowAttributeParts,
+						hasSelectedParts,
 					),
 				]
 			: []),
@@ -5014,8 +5101,10 @@ export function buildAsyncBoundaryUpdateEmission(
 		: armRecordsAt();
 	const hasRawParts = armsHaveRawParts(input.arms.arms);
 	const hasRowAttributeParts = armsHaveRowAttributeParts(input.arms.arms);
+	const hasSelectedParts = armsHaveSelectedParts(input.arms.arms);
 	const body: ProgramStatement[] = [
 		...(hasRawParts ? [projectionHtmlImportNode()] : []),
+		...(hasSelectedParts ? [selectedHtmlImportNode()] : []),
 		...(hasRowAttributeParts
 			? [
 					moduleImportNode({
@@ -5086,6 +5175,7 @@ export function buildAsyncBoundaryUpdateEmission(
 							hasRepeatParts,
 							false,
 							hasRawParts,
+							hasSelectedParts,
 						),
 					),
 					returnStatementNode(
@@ -5105,6 +5195,7 @@ export function buildAsyncBoundaryUpdateEmission(
 						'marklessBoundaryText',
 						hasEmptyRepeatParts,
 						hasRowAttributeParts,
+						hasSelectedParts,
 					),
 				]
 			: []),
@@ -5234,6 +5325,8 @@ function boundaryArmRecordsFunctionNode(): FunctionDeclaration {
  * paths are already character-identical apart from the escaper name; a shared
  * builder means a future change cannot drift them apart silently.
  */
+type SelectedPart = { selected: ReadonlyArray<SelectedOptionPart> };
+
 type RowAttributePart = {
 	attribute: {
 		name: string;
@@ -5253,11 +5346,46 @@ function armsHaveRowAttributeParts(
 	);
 }
 
+/** Whether an arm draws an option its select's value may choose, in a list or beside one. */
+function armsHaveSelectedParts(
+	arms: ReadonlyArray<ReadonlyArray<PublicRenderPlanBranchArmPart>>,
+): boolean {
+	return arms.some((arm) =>
+		arm.some(
+			(part) =>
+				'selected' in part ||
+				('repeat' in part && part.repeat.rowParts.some((row) => 'selected' in row)),
+		),
+	);
+}
+
+const selectedHtmlImportNode = () =>
+	moduleImportNode({
+		kind: 'named',
+		localName: 'marklessSelectedHtml',
+		source: '@markless/web/fns/selected-html',
+	});
+
+/** `part.selected ? marklessSelectedHtml(part.selected, graph) : otherwise` */
+function selectedOr(
+	part: string,
+	graph: Expression,
+	item: ReadonlyArray<Expression>,
+	otherwise: Expression,
+): Expression {
+	return conditionalNode(
+		memberChainNode(`${part}.selected`),
+		callNode(identifierNode('marklessSelectedHtml'), [memberChainNode(`${part}.selected`), graph, ...item]),
+		otherwise,
+	);
+}
+
 function armPartsHtmlExpression(
 	escaperName: string,
 	hasRepeatParts: boolean,
 	hasAttributeParts = false,
 	hasRawParts = false,
+	hasSelectedParts = false,
 ): Expression {
 	const partRead = (): Expression =>
 		callNode(memberChainNode('context.graph.read'), [
@@ -5292,7 +5420,7 @@ function armPartsHtmlExpression(
 			)
 		: escapedRead;
 
-	const nonTextPart = hasAttributeParts
+	const valuePart = hasAttributeParts
 		? conditionalNode(
 				binaryNode('!==', memberChainNode('part.attribute'), identifierNode('undefined')),
 				callNode(identifierNode('marklessAttributeHtml'), [
@@ -5306,6 +5434,9 @@ function armPartsHtmlExpression(
 				readOrRows,
 			)
 		: readOrRows;
+	const nonTextPart = hasSelectedParts
+		? selectedOr('part', memberChainNode('context.graph'), [], valuePart)
+		: valuePart;
 
 	return callNode(
 		memberNode(
@@ -5427,6 +5558,7 @@ function branchRowsFunctionNode(
 	escaperName = 'marklessBranchText',
 	withEmpty = false,
 	withAttributes = false,
+	withSelected = false,
 ): FunctionDeclaration {
 	const walkItem = (path: string): Expression =>
 		callNode(memberChainNode(`${path}.reduce`), [
@@ -5455,7 +5587,7 @@ function branchRowsFunctionNode(
 		),
 	);
 
-	const rowExpression = withAttributes
+	const attributeRow = withAttributes
 		? conditionalNode(
 				binaryNode('!==', memberChainNode('row.attribute'), identifierNode('undefined')),
 				callNode(identifierNode('marklessAttributeHtml'), [
@@ -5477,6 +5609,9 @@ function branchRowsFunctionNode(
 				valueRow,
 			)
 		: valueRow;
+	const rowExpression = withSelected
+		? selectedOr('row', identifierNode('graph'), [identifierNode('item')], attributeRow)
+		: attributeRow;
 	const rowHtml = callNode(
 		memberNode(
 			callNode(memberChainNode('repeat.rowParts.map'), [
@@ -6082,6 +6217,7 @@ export type EventHandlerEmissionInput = {
 const EVENT_SCALAR_LEAF_MARKER = ' scalar leaf marker: context.graph.update({ ';
 
 const FIELD_AT_EVENT_FN = 'marklessFieldAtEvent';
+const SUBMIT_ONCE_FN = 'marklessSubmitOnce';
 const NOTE_FIELD_WRITES_FN = 'marklessNoteFieldWrites';
 
 /** The one import a scalar-leaf module carries. */
@@ -6347,6 +6483,15 @@ export function buildEventHandlerEmission(
 						}),
 					]
 				: []),
+			...(symbol.kind === 'event-handler' && symbol.submitsOnce
+				? [
+						moduleImportNode({
+							kind: 'named' as const,
+							localName: SUBMIT_ONCE_FN,
+							source: '@markless/web/fns/submit-once',
+						}),
+					]
+				: []),
 			...(symbol.notesFieldWrites
 				? [
 						moduleImportNode({
@@ -6357,7 +6502,7 @@ export function buildEventHandlerEmission(
 					]
 				: []),
 			exportNamedDeclarationNode(
-				fieldAtEventFunctionNode(exportName, isAsync, [
+				wrappedHandlerFunctionNode(exportName, isAsync, [
 					...(navigation ? [afterNavigateStatement(navigation.localName)] : []),
 					...(readsAfterWrite
 						? [readsAfterWriteStatement(readsAfterWrite, input.captureSlots)]
@@ -6581,32 +6726,37 @@ function eventHandlerFunctionNode(
 	});
 }
 
-// `function name(context) { return marklessFieldAtEvent(context, (context) => { ... }) }`.
-function fieldAtEventFunctionNode(
+// `function name(context) { return marklessFieldAtEvent(context, (context) => { ... }) }`, inside `marklessSubmitOnce` for an async submit.
+function wrappedHandlerFunctionNode(
 	name: string,
 	isAsync: boolean,
 	statements: ReadonlyArray<BodyStatement>,
 	symbol: EventHandlerSymbol,
 ): FunctionDeclaration {
-	if (!symbol.seesFieldAtEvent) return eventHandlerFunctionNode(name, isAsync, statements, symbol);
-	return functionDeclarationNode(
-		name,
-		['context'],
-		[
-			returnStatementNode(
-				callNode(identifierNode(FIELD_AT_EVENT_FN), [
-					symbol.notesFieldWrites
-						? callNode(identifierNode(NOTE_FIELD_WRITES_FN), [identifierNode('context')])
-						: identifierNode('context'),
-					b.ArrowFunctionExpression({
-						async: isAsync,
-						params: [identifierNode('context')],
-						body: blockStatementNode(eventHandlerBody(statements, symbol)),
-					}),
-				]),
-			),
-		],
-	);
+	const submitsOnce = symbol.kind === 'event-handler' && symbol.submitsOnce;
+	if (!symbol.seesFieldAtEvent && !submitsOnce)
+		return eventHandlerFunctionNode(name, isAsync, statements, symbol);
+	const context = identifierNode('context');
+	const handler = b.ArrowFunctionExpression({
+		async: isAsync,
+		params: [context],
+		body: blockStatementNode(eventHandlerBody(statements, symbol)),
+	});
+	const atEvent = symbol.seesFieldAtEvent
+		? callNode(identifierNode(FIELD_AT_EVENT_FN), [
+				symbol.notesFieldWrites
+					? callNode(identifierNode(NOTE_FIELD_WRITES_FN), [context])
+					: context,
+				handler,
+			])
+		: undefined;
+	const call = submitsOnce
+		? callNode(identifierNode(SUBMIT_ONCE_FN), [
+				context,
+				atEvent ? b.ArrowFunctionExpression({ params: [context], body: atEvent }) : handler,
+			])
+		: atEvent!;
+	return functionDeclarationNode(name, ['context'], [returnStatementNode(call)]);
 }
 
 // The relay's carrier says whether this owner still hears the browser's event; the handler then runs on that event.
@@ -7177,20 +7327,29 @@ function asyncIfAwaited(fn: FunctionNode): FunctionNode {
 	return awaits ? { ...fn, async: true } : fn;
 }
 
+function passesStateTo(
+	call: CallExpression,
+	passedTo: NonNullable<LoweredStateWrite['passedTo']>,
+	source: string,
+): boolean {
+	const argument = call.arguments[passedTo.argumentIndex];
+	return (
+		!!argument &&
+		valueNodeText(argument, source) === passedTo.argument &&
+		valueNodeText(call.callee, source) === passedTo.callee
+	);
+}
+
 // The call runs as authored, then each path it wrote is marked changed before the handler reads on.
 function passedStateCallNode(node: Node, rewrite: EventHandlerRewrite): Expression | null {
 	const chain = node.type === 'ChainExpression' ? node : null;
 	const call = chain ? chain.expression : node;
 	if (call.type !== 'CallExpression') return null;
-	const args = call.arguments;
 	const claimed = new Set<string>();
 	const writes = (rewrite.symbol.writes ?? []).filter((write) => {
 		const passedTo = write.passedTo;
 		if (!passedTo || rewrite.claimedWrites.has(write)) return false;
-		const argument = args[passedTo.argumentIndex];
-		if (!argument || valueNodeText(argument, rewrite.source) !== passedTo.argument)
-			return false;
-		if (valueNodeText(call.callee, rewrite.source) !== passedTo.callee) return false;
+		if (!passesStateTo(call, passedTo, rewrite.source)) return false;
 		const key = `${passedTo.argumentIndex}:${write.graphNodeId}:${JSON.stringify(write.path)}:${JSON.stringify(write.row?.itemPath ?? null)}`;
 		if (claimed.has(key)) return false;
 		claimed.add(key);
@@ -8209,7 +8368,11 @@ function eventWriteArgumentNodes(node: CallExpression, rewrite: EventHandlerRewr
  * every value routed here was already falling through to the read rewrite.
  */
 function eventWriteValueNode(node: Expression, rewrite: EventHandlerRewrite): Expression {
-	if (hasNode(node, isFunctionNode) || containsWriteExpression(node))
+	if (
+		hasNode(node, isFunctionNode) ||
+		containsWriteExpression(node) ||
+		containsRecordedCall(node, rewrite)
+	)
 		return rewriteEventHandlerNode(node, undefined, rewrite);
 
 	return (
@@ -8231,6 +8394,21 @@ function containsWriteExpression(root: Node): boolean {
 	return hasNode(
 		root,
 		({ type }) => type === 'AssignmentExpression' || type === 'UpdateExpression',
+	);
+}
+
+// Whether a value changes state by a call or a `delete`, as in `draft = sent.pop()`. An updater's own call runs on the value handed to it.
+function containsRecordedCall(root: Node, rewrite: EventHandlerRewrite): boolean {
+	if (rewrite.writeValueInput.updaterRead) return false;
+	return (rewrite.symbol.writes ?? []).some(
+		(write) =>
+			(write.operation === 'call' || write.operation === 'delete' || write.passedTo) &&
+			hasNode(root, (node) =>
+				write.passedTo
+					? node.type === 'CallExpression' &&
+						passesStateTo(node, write.passedTo, rewrite.source)
+					: eventWriteNodeMatches(node, write, rewrite.source),
+			),
 	);
 }
 

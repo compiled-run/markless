@@ -1,0 +1,10 @@
+import Root from './projected-state-root.tsui';
+import Trigger from './projected-state-trigger.tsui';
+
+export default function ProjectedStatePage() @{
+	<section data-projected-page>
+		<Root>
+			<Trigger />
+		</Root>
+	</section>
+}

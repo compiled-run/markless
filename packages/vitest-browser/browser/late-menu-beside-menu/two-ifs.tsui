@@ -1,0 +1,21 @@
+import { state } from '@markless/core';
+import ColourMenu from './colour-menu.tsui';
+import Mark from './mark.tsui';
+
+export default function TwoIfs() @{
+	let names = state([] as readonly string[]);
+
+	<section>
+		<button type="button" onClick={() => (names = ['one'])}>More</button>
+		<div>
+			@if (names.length > 0) {
+				<ColourMenu />
+			}
+		</div>
+		<div>
+			@if (names.length > 0) {
+				<button type="button"><Mark name="fold" /></button>
+			}
+		</div>
+	</section>
+}

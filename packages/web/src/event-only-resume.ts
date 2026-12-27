@@ -22,7 +22,7 @@ export type {
 
 export async function resumeEventOnlyFromPayloadDocument(
 	input: ResumeEventOnlyFromPayloadDocumentInput,
-): Promise<EventOnlyResumeContainer> {
+): Promise<EventOnlyResumeContainer | undefined> {
 	const mode = leanResumeMode(input.runtimeDemandMap);
 	if (mode === 'scalar' || (mode === 'mixed' && input.eventRecord)) {
 		const { resumeScalarCoreEventFromPayloadDocument } =
@@ -39,10 +39,10 @@ export async function resumeEventOnlyFromPayloadDocument(
 
 async function resumeFullEventOnly(
 	input: ResumeEventOnlyFromPayloadDocumentInput,
-): Promise<EventOnlyResumeContainer> {
+): Promise<EventOnlyResumeContainer | undefined> {
 	if (input.loadFullResume) {
 		await input.loadFullResume(input);
-		return undefined as unknown as EventOnlyResumeContainer;
+		return undefined;
 	}
 	input.root.__asyncResumeRuntimeStarted = true;
 	const { resumeFromPayloadDocument } = await import('./payload.ts');
@@ -64,7 +64,7 @@ async function resumeFullEventOnly(
 		// nothing here is the routing defect the refusal exists for.
 		ignoreUnmatched: input.eventRecord == null,
 	});
-	return undefined as unknown as EventOnlyResumeContainer;
+	return undefined;
 }
 
 type LeanResumeMode = 'none' | 'scalar' | 'row' | 'mixed';

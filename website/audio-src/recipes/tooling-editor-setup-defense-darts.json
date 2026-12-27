@@ -1,0 +1,20 @@
+{
+	"event": "tooling-editor-setup-defense-darts",
+	"range": [60, 200],
+	"loudness": -4,
+	"takes": [
+		{
+			"take": "a",
+			"says": "The crossbow looses a dart: a real bowstring release, the short twang and the dart leaving, about 120 ms",
+			"vary": { "pitch": 0.6, "gain": 1 },
+			"layers": [
+				{
+					"files": ["freesound/394185.mp3@80+120", "freesound/394179.mp3@80+200", "freesound/394185.mp3@80+120"],
+					"filters": [{ "type": "highpass", "freq": 180 }],
+					"env": { "points": [[0, 1], [70, 0.6], [120, 0]] }
+				}
+			],
+			"bus": { "tail": -46, "fade": 30 }
+		}
+	]
+}

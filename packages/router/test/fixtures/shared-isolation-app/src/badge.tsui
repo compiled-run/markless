@@ -1,0 +1,6 @@
+import { viewer } from './viewer.tsui';
+
+export default function Badge() @{
+	const v = viewer();
+	<p data-badge>{v.name}</p>
+}

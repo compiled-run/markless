@@ -1,9 +1,9 @@
 import { afterEach, beforeEach, expect, test } from 'vitest';
 import { cleanup, render, renderSSR } from '../../src/index.ts';
 import { aborted, loads, resetLoads, settleAll, waitingFor } from './api.ts';
-import NestedRowsPage from './nested-rows-page.tsrx';
-import OwnedRowsPage from './owned-rows-page.tsrx';
-import PlainRowsPage from './plain-rows-page.tsrx';
+import NestedRowsPage from './nested-rows-page.tsui';
+import OwnedRowsPage from './owned-rows-page.tsui';
+import PlainRowsPage from './plain-rows-page.tsui';
 
 // A component in a @for row runs only while its row stands: a removed row's values stop, and a returning key starts fresh.
 beforeEach(resetLoads);

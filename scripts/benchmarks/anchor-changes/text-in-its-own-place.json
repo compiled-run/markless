@@ -5,7 +5,7 @@
 			"path": [
 				"modules",
 				"@fixtures/vite-csr",
-				"serializer/protocol-page-markers"
+				"serializer/protocol/page-markers"
 			],
 			"delta": 7,
 			"reason": "a text beside other content is found by the comment in front of it: its key in the record table and its name among the comments a page does not count",
@@ -72,7 +72,7 @@
 			"path": [
 				"modules",
 				"@fixtures/vite-plus",
-				"serializer/protocol-page-markers"
+				"serializer/protocol/page-markers"
 			],
 			"delta": 7,
 			"reason": "a text beside other content is found by the comment in front of it: its key in the record table and its name among the comments a page does not count",
@@ -139,7 +139,7 @@
 			"surface": "perf-guards",
 			"path": [
 				"runtimeModules",
-				"serializer/protocol-page-markers"
+				"serializer/protocol/page-markers"
 			],
 			"delta": 7,
 			"reason": "text beside components, fragments and children now follows its value: such a write finds its own text by the comment in front of it, and texts that never changed before get a write",
@@ -149,7 +149,7 @@
 			"surface": "perf-guards",
 			"path": [
 				"runtimeModules",
-				"serializer/protocol-record-keys"
+				"serializer/records/keys"
 			],
 			"delta": 5,
 			"reason": "text beside components, fragments and children now follows its value: such a write finds its own text by the comment in front of it, and texts that never changed before get a write",

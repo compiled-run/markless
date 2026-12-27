@@ -2,9 +2,10 @@ import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { AGENTS, ASK, breaks, CHECK, CHECKS, COLS, completesAt, describe as say, FOOTERS, ghostFor, inputRows, interrupt, invalidAt, labelOf, pickAgent, PLAN, print, printAll, printing, reportOf, ROUTES, ROWS, screen, sent, servedBy, session, showsFooter, START, submit, SWITCH, tour, tourAgent, TOUR_START, type Run, transcript } from './model.ts';
 import { drawing } from './migrate.ts';
+import { compactArt } from '../ink/compact-path.ts';
 
 const scene = drawing();
-const piece = readFileSync(new URL('./migrate-anatomy.tsrx', import.meta.url), 'utf8');
+const piece = readFileSync(new URL('./migrate-anatomy.tsui', import.meta.url), 'utf8');
 const page = readFileSync(new URL('../../../pages/start/migrate.mdx', import.meta.url), 'utf8');
 
 const finish = (run: Run) => {
@@ -170,7 +171,7 @@ describe('the migrate figure', () => {
 	});
 
 	it('is placed on the migrate page', () => {
-		expect(page).toContain("import MigrateAnatomy from '../../components/figures/migrate/migrate-anatomy.tsrx';");
+		expect(page).toContain("import MigrateAnatomy from '../../components/figures/migrate/migrate-anatomy.tsui';");
 		expect(page).toContain('<MigrateAnatomy />');
 	});
 
@@ -186,7 +187,7 @@ describe('frozen art', () => {
 		const module = `// Written by migrate.test.ts from migrate.ts. Run \`vp test -u\` to refresh.
 import type { drawing } from './migrate.ts';
 
-export const art: ReturnType<typeof drawing> = ${JSON.stringify(scene, null, '\t')};
+export const art: ReturnType<typeof drawing> = ${JSON.stringify(compactArt(scene), null, '\t')};
 `;
 		await expect(module).toMatchFileSnapshot('./migrate.art.ts');
 	});

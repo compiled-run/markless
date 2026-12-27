@@ -18,7 +18,7 @@ import { MODULE_INSTANCE_DIVERGENT_HANDLERS_CODE } from '../src/passes/symbol-mo
  * a symbol module is fetched when a handler fires, not at load.
  */
 
-async function handlerModule(source: string, filename = 'src/Probe.tsrx'): Promise<string> {
+async function handlerModule(source: string, filename = 'src/Probe.tsui'): Promise<string> {
 	const result = await compileTsrxModule({ filename, source, symbols: [] });
 	const handler = result.symbolModules.modules.find((module) => module.kind === 'event-handler');
 	expect(handler, 'compile produced no event-handler symbol module').toBeDefined();
@@ -200,12 +200,12 @@ class Nav {
 `;
 
 async function diagnosticCodes(source: string): Promise<ReadonlyArray<string>> {
-	const result = await compileTsrxModule({ filename: 'src/Probe.tsrx', source, symbols: [] });
+	const result = await compileTsrxModule({ filename: 'src/Probe.tsui', source, symbols: [] });
 	return collectTsrxModuleDiagnostics(result).map((diagnostic) => diagnostic.code);
 }
 
 async function refusal(source: string, code: string) {
-	const result = await compileTsrxModule({ filename: 'src/Probe.tsrx', source, symbols: [] });
+	const result = await compileTsrxModule({ filename: 'src/Probe.tsui', source, symbols: [] });
 	const diagnostic = collectTsrxModuleDiagnostics(result).find((entry) => entry.code === code);
 	expect(diagnostic, `no ${code} diagnostic`).toBeDefined();
 	// Build-blocking, not advisory: these shapes produce output that throws.

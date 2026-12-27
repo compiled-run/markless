@@ -1,5 +1,5 @@
-import type { Expression, Node } from 'yuku';
-import { is } from 'yuku/utils';
+import type { ClassDeclaration, Expression, Node } from '@markless/yuku/yuku';
+import { is } from '@markless/yuku/yuku/utils';
 import {
 	analyzeModule,
 	parseModule,
@@ -8,7 +8,7 @@ import {
 	type Program,
 } from '../../js-ast.ts';
 
-/** Scopes, bindings and references for one TSRX module, as the analyzer reports them. */
+/** Scopes, bindings and references for one TSUI module, as the analyzer reports them. */
 export type ModuleSemantics = AnalyzedModule;
 import type { FunctionNode } from '../../ast/nodes.ts';
 
@@ -33,6 +33,11 @@ export function ownedProgram(owner: object, source: string, filename: string): P
 	return ast;
 }
 
+type SourceMemo<Value> = {
+	(filename: string, source: string, compute: () => Value): Value;
+	forget(source: string): void;
+};
+
 /**
  * A memo for a function whose whole answer is determined by `(filename, source)`.
  * Only plain data may be memoized through it — the entries outlive the compile
@@ -42,13 +47,11 @@ export function ownedProgram(owner: object, source: string, filename: string): P
  * Bounded, least-recently-used first out: a build compiles each module under
  * several query variants, far apart in time.
  */
-export function createSourceMemo<Value>(
-	limit = 4,
-): (filename: string, source: string, compute: () => Value) => Value {
+export function createSourceMemo<Value>(limit = 4): SourceMemo<Value> {
 	// Keyed by the source string itself, whose hash the engine caches on it: a joined key was rebuilt and rehashed per call.
 	const entries = new Map<string, Map<string, Value>>();
 	let size = 0;
-	return (filename, source, compute) => {
+	const memo = (filename: string, source: string, compute: () => Value) => {
 		const byFile = entries.get(source);
 		if (byFile?.has(filename)) {
 			entries.delete(source);
@@ -69,6 +72,11 @@ export function createSourceMemo<Value>(
 		}
 		return value;
 	};
+	memo.forget = (source: string) => {
+		size -= entries.get(source)?.size ?? 0;
+		entries.delete(source);
+	};
+	return memo;
 }
 
 const moduleSemanticsMemo = createSourceMemo<ModuleSemantics>(256);
@@ -78,6 +86,10 @@ export function moduleSemantics(source: string, filename: string): ModuleSemanti
 	return moduleSemanticsMemo(filename, source, () =>
 		analyzeModule(source, parserLanguageFor(filename)),
 	);
+}
+
+export function forgetModuleSemantics(source: string): void {
+	moduleSemanticsMemo.forget(source);
 }
 
 export type ModuleBinding = ModuleSemantics['bindings'][number];
@@ -141,6 +153,35 @@ export function soleDefinition(
 	return declared && declarations.length === 1 && !references.some(({ isWrite }) => isWrite)
 		? declaredValue(declared, semantic)
 		: null;
+}
+
+type ModuleOrigin = { readonly specifier: string; readonly name: string };
+
+/** The module an export passes on a name of, and that name: `*` for the whole module; undefined for one this module declares. */
+export function exportOrigin(
+	{ fromName, kind, local, specifier }: ModuleSemantics['exports'][number],
+	semantic: ModuleSemantics,
+): ModuleOrigin | undefined {
+	if (specifier !== null) return { specifier, name: kind === 'reExport' ? (fromName ?? '*') : '*' };
+	return local ? importOrigin(local, semantic) : undefined;
+}
+
+/** The module a name is imported from, and what it is called there: `*` for the whole module. */
+export function importOrigin(
+	binding: ModuleBinding,
+	semantic: ModuleSemantics,
+): ModuleOrigin | undefined {
+	const entry = semantic.imports.find(({ local, typeOnly }) => local === binding && !typeOnly);
+	return entry && { specifier: entry.specifier, name: entry.kind === 'named' ? (entry.name ?? '*') : '*' };
+}
+
+/** The class declaration a name stands for; null for any other binding. */
+export function declaredClass(
+	{ declarations: [name] }: ModuleBinding,
+	semantic: ModuleSemantics,
+): ClassDeclaration | null {
+	const parent = name && semantic.parentOf(name);
+	return parent?.type === 'ClassDeclaration' && parent.id === name ? parent : null;
 }
 
 /** A node with the casts and parentheses around it, which leave it the same value, and what holds the result. */

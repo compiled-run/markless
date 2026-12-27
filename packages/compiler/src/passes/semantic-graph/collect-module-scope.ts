@@ -1,4 +1,4 @@
-import type { BindingPattern, Expression, ProgramStatement } from 'yuku';
+import type { BindingPattern, Expression, ProgramStatement } from '@markless/yuku/yuku';
 import { getIdentifierName } from '../../ast/nodes.ts';
 import { expressionSource, expressionSourceOrFallback } from '../../ast/source.ts';
 import { declarationOf } from '../../ast/tsrx.ts';

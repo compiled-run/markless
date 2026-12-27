@@ -2,7 +2,7 @@ import { expect, test } from 'vitest';
 import { collectTsrxModuleDiagnostics, compileTsrxModule } from '../src/index.ts';
 
 const compile = (source: string) =>
-	compileTsrxModule({ filename: 'src/Shelf.tsrx', source, symbols: [] });
+	compileTsrxModule({ filename: 'src/Shelf.tsui', source, symbols: [] });
 
 const page = (collection: string, rest: string) => `import { state } from '@markless/core';
 
@@ -55,6 +55,32 @@ for (const [name, arm] of Object.entries(arms))
 				written.symbolModules.modules.map((module) => module.source),
 			);
 		});
+
+const wired = {
+	'a handler': '<li><button onClick={() => (books = tips)}>None</button></li>',
+	'an attach': '<li attach={(li) => li.focus()}>None</li>',
+	'a chosen class': "<li class={open ? 'on' : 'off'}>None</li>",
+	'a style object': "<li style={{ color: tips[0] }}>None</li>",
+};
+
+for (const [name, arm] of Object.entries(wired))
+	test(`an @empty arm with ${name} compiles as an @if after the list that counts a Set by its size`, async () => {
+		const lowered = await compile(page('books', ` @empty {\n\t\t\t\t${arm}\n\t\t\t}`));
+		const written = await compile(
+			page('books', `\n\t\t\t@if (!(books?.length ?? books?.size ?? books)) {\n\t\t\t\t${arm}\n\t\t\t}`),
+		);
+		expect(collectTsrxModuleDiagnostics(lowered).filter((each) => each.severity === 'error')).toEqual([]);
+		expect(lowered.protocolView).toEqual(written.protocolView);
+		expect(lowered.renderData.branches).toHaveLength(1);
+	});
+
+test('an @empty arm holding a spread stays on its list, because an @if cannot rebuild a spread', async () => {
+	const result = await compile(
+		page('books', ' @empty {\n\t\t\t\t<li {...{ title: tips[0] }}><button onClick={() => (books = tips)}>None</button></li>\n\t\t\t}'),
+	);
+	expect(collectTsrxModuleDiagnostics(result).filter((each) => each.severity === 'error')).toEqual([]);
+	expect(result.renderData.branches).toEqual([]);
+});
 
 test('an @empty arm of a list that is a whole @if arm names that placement when it holds a component', async () => {
 	const result = await compile(`import { state } from '@markless/core';

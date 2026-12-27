@@ -1,8 +1,8 @@
 import { afterEach, expect, test } from 'vitest';
 import { cleanup, render } from '../src/index.ts';
-import ImportedPage from './fixtures/capture-slot-imported-page.tsrx';
-import NestedPage from './fixtures/capture-slot-nested.tsrx';
-import SiblingPage from './fixtures/capture-slot-siblings.tsrx';
+import ImportedPage from './fixtures/capture-slot-imported-page.tsui';
+import NestedPage from './fixtures/capture-slot-nested.tsui';
+import SiblingPage from './fixtures/capture-slot-siblings.tsui';
 
 afterEach(() => cleanup());
 

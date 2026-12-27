@@ -19,7 +19,7 @@ import { router } from '@markless/router/vite';
 
 export default { plugins: [markless(), router()] };
 `,
-	'document.tsrx': `import type { Children } from '@markless/core';
+	'document.tsui': `import type { Children } from '@markless/core';
 import { Html } from '@markless/router';
 
 export default function Document({ children }: { readonly children?: Children }) @{
@@ -31,7 +31,7 @@ export default function Document({ children }: { readonly children?: Children })
 	</Html>
 }
 `,
-	'pages/boxed.tsrx': `import type { Children } from '@markless/core';
+	'pages/boxed.tsui': `import type { Children } from '@markless/core';
 import { state } from '@markless/core';
 
 function Box({ children }: { readonly children?: Children }) @{
@@ -50,7 +50,7 @@ export default function Boxed() @{
 	</main>
 }
 `,
-	'pages/shapes.tsrx': `import type { Children } from '@markless/core';
+	'pages/shapes.tsui': `import type { Children } from '@markless/core';
 import { state } from '@markless/core';
 
 function Frame({ children }: { readonly children?: Children }) @{

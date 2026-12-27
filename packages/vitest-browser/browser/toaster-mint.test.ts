@@ -1,6 +1,6 @@
 import { expect, test } from 'vitest';
 import { cleanup, renderSSR } from '../src/index.ts';
-import App from './fixtures/toaster-mint-page.tsrx';
+import App from './fixtures/toaster-mint-page.tsui';
 
 const toasts = (container: Element): Element[] =>
 	Array.from(container.querySelectorAll('[ui-toast]'));

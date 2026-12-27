@@ -3,6 +3,7 @@ import { mkdir } from 'node:fs/promises';
 import { resolve } from 'node:path';
 import { box } from '@async/witness';
 import { chromium, expect } from '@playwright/test';
+import { unwatched } from '../../scripts/test-utils/unwatched-box.ts';
 
 const COMMAND = /<CommandStrip command="([^"]+)"/.exec(
 	readFileSync(new URL('../pages/start/migrate.mdx', import.meta.url), 'utf8'),
@@ -15,9 +16,7 @@ export default box(
 		modes: ['dev'],
 	},
 	async ({ pipeline, receipt }) => {
-		const server = await pipeline.dev({
-			config: (config) => ({ ...config, server: { ...config.server, watch: null } }),
-		});
+		const server = await pipeline.dev({ config: unwatched });
 		const origin = new URL(server.url).origin;
 		const directory = resolve(process.env.MARKLESS_MIGRATE_COPY_EVIDENCE ?? '.witness/migrate-copy-command');
 		await mkdir(directory, { recursive: true });
@@ -84,6 +83,23 @@ export default box(
 			}
 			await button.click();
 			await expect(status).toHaveText('Copied to your clipboard');
+
+			// A page's first press on a navbar button loads its code, so its handler runs after the reader has moved on to Copy.
+			for (const toggle of ['[data-theme-toggle]', '[data-sound-toggle]']) {
+				await page.reload({ waitUntil: 'networkidle' });
+				const pressed = page.locator(`${toggle}:visible`);
+				const label = (await pressed.getAttribute('aria-label'))!;
+				await pressed.evaluate((element) => {
+					(element as HTMLElement).focus();
+					(element as HTMLElement).click();
+					document.querySelector<HTMLElement>('.command-strip button.copy')!.focus();
+				});
+				await expect(page.locator(`${toggle}:visible`)).not.toHaveAttribute('aria-label', label);
+				await page.waitForTimeout(1_000);
+				await expect(button, `${label} leaves the focus the reader moved`).toBeFocused();
+				await page.keyboard.press(' ');
+				await expect(status).toHaveText('Copied to your clipboard');
+			}
 			expect(errors).toEqual([]);
 			receipt.note(JSON.stringify({ command: COMMAND, screenshots: directory }));
 			await receipt.capture('setup command copies by Enter, Space and click in light and dark themes, then reverts');

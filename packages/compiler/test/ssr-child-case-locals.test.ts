@@ -21,7 +21,7 @@ export function App() @{
 	</section>
 }
 `;
-	const result = await compileTsrxModule({ filename: 'src/App.tsrx', source, symbols: [] });
+	const result = await compileTsrxModule({ filename: 'src/App.tsui', source, symbols: [] });
 	const emitted = result.publicRenderModule.ssrModuleSource ?? '';
 	const start = emitted.indexOf('case "component-edge:0":{');
 	expect(start).toBeGreaterThan(-1);

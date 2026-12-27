@@ -5,13 +5,12 @@ import { compileToVolarMappings } from '../src/editor.ts';
 
 const require = createRequire(import.meta.url);
 
-// @tsrx/content-mapper resolves the tsconfig `tsrx.compiler` declaration and requires this
-// subpath: the only seam through which it reaches the Markless compiler.
-test('the editor compiler entry compiles TSRX the way the content mapper reaches it', () => {
+// The TSUI language server resolves the tsconfig `tsrx.compiler` declaration and requires this subpath.
+test('the editor compiler entry compiles TSUI the way the TSUI language server reaches it', () => {
 	const entry = require('@markless/compiler/editor') as { compileToVolarMappings: typeof compileToVolarMappings };
 	const compiled = entry.compileToVolarMappings(
 		'export function App() @{ <span>ok</span> }',
-		join(process.cwd(), 'packages/core/src/App.tsrx'),
+		join(process.cwd(), 'packages/core/src/App.tsui'),
 		{ loose: true },
 	);
 
@@ -20,11 +19,11 @@ test('the editor compiler entry compiles TSRX the way the content mapper reaches
 	expect(compiled.mappings.length).toBeGreaterThan(0);
 });
 
-// A `<` that cannot open a tag is literal markup text in TSRX but a malformed tag in TSX, so the
+// A `<` that cannot open a tag is literal markup text in TSUI but a malformed tag in TSX, so the
 // generated document carries the entity, and only the mapping over that text grows.
 test('escapes a literal less-than in markup text and keeps every other mapping on its own text', () => {
 	const source = `export function App() @{\n\t<span><3 <= x</span>\n}`;
-	const compiled = compileToVolarMappings(source, join(process.cwd(), 'packages/core/src/LessThanText.tsrx'));
+	const compiled = compileToVolarMappings(source, join(process.cwd(), 'packages/core/src/LessThanText.tsui'));
 
 	expect(compiled.code).toContain('<span>&lt;3 &lt;= x</span>');
 	expect(compiled.code).not.toMatch(/<span><3/);

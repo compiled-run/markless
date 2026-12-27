@@ -1,0 +1,13 @@
+import { state } from '@markless/core';
+import Panel from './panel.tsui';
+
+export default function PanelPage() @{
+	let name = state('');
+
+	<main>
+		<button type="button" onClick={() => (name = 'one')}>Open</button>
+		@if (name !== '') {
+			<Panel name={name} />
+		}
+	</main>
+}

@@ -8,15 +8,15 @@ import { callBuildStart, callLoad, callResolveId, callTransform } from './helper
 // is still linking its children.
 test('a resolver id resolves while its owner is still linking, and its load serves the final publication', async () => {
 	const plugin = marklessClient();
-	const pageFilename = '/workspace/app/pages/live-feed.tsrx';
-	const childFilename = '/workspace/app/components/UpdateSummary.tsrx';
+	const pageFilename = '/workspace/app/pages/live-feed.tsui';
+	const childFilename = '/workspace/app/components/UpdateSummary.tsui';
 	const childSource = `import { computed } from '@markless/core';
 export function UpdateSummary({ updates, weight }) @{
 	const weightedCount = computed(() => updates.length * weight);
 	<p data-weighted-count>Weighted count {weightedCount}</p>
 }`;
 	const pageSource = `import { state } from '@markless/core';
-import { UpdateSummary } from '../components/UpdateSummary.tsrx';
+import { UpdateSummary } from '../components/UpdateSummary.tsui';
 export default function LiveFeed() @{
 	let weight = state(2);
 	let updates = state([{ id: 'atlas' }, { id: 'beacon' }, { id: 'cedar' }]);
@@ -25,7 +25,7 @@ export default function LiveFeed() @{
 	const resolverId = `virtual:markless:resolver:${encodeURIComponent(pageFilename)}`;
 	const resumeId = `virtual:markless:resume:${encodeURIComponent(pageFilename)}`;
 	const resolveImport = vi.fn(async (specifier: string) =>
-		specifier === '../components/UpdateSummary.tsrx' ? { id: childFilename } : null,
+		specifier === '../components/UpdateSummary.tsui' ? { id: childFilename } : null,
 	);
 	let resolvedWhileLinking: unknown;
 	let loadedWhileLinking: Promise<unknown> | undefined;
@@ -51,13 +51,13 @@ export default function LiveFeed() @{
 
 test('a resolver whose owner never published a final compile is refused, not served provisionally', async () => {
 	const plugin = marklessClient();
-	const pageFilename = '/workspace/app/pages/broken-feed.tsrx';
-	const childFilename = '/workspace/app/components/Missing.tsrx';
-	const pageSource = `import { Missing } from '../components/Missing.tsrx';
+	const pageFilename = '/workspace/app/pages/broken-feed.tsui';
+	const childFilename = '/workspace/app/components/Missing.tsui';
+	const pageSource = `import { Missing } from '../components/Missing.tsui';
 export default function BrokenFeed() @{ <main><Missing /></main> }`;
 	const resolverId = `virtual:markless:resolver:${encodeURIComponent(pageFilename)}`;
 	const resolveImport = vi.fn(async (specifier: string) =>
-		specifier === '../components/Missing.tsrx' ? { id: childFilename } : null,
+		specifier === '../components/Missing.tsui' ? { id: childFilename } : null,
 	);
 	const load = vi.fn(async () => {
 		throw new Error('CHILD_LOAD_FAILED');

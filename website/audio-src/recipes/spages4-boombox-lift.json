@@ -1,0 +1,20 @@
+{
+	"event": "spages4-boombox-lift",
+	"range": [300, 700],
+	"loudness": -4,
+	"takes": [
+		{
+			"take": "a",
+			"says": "Lift: a hollow plastic case picked up by its handle, the handle knocking in its posts and the case rattling, from a real handling recording",
+			"vary": { "gain": 0 },
+			"layers": [
+				{
+					"files": ["freesound/454115.mp3@26632+530", "freesound/454115.mp3@32237+450", "freesound/454115.mp3@40892+450"],
+					"filters": [{ "type": "highpass", "freq": 100 }],
+					"env": { "points": [[0, 1], [380, 1], [480, 0]] }
+				}
+			],
+			"bus": { "tail": -50, "fade": 40 }
+		}
+	]
+}

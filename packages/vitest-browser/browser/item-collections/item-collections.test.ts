@@ -1,23 +1,23 @@
 import { userEvent } from 'vite-plus/test/browser';
 import { afterEach, expect, test } from 'vitest';
 import { cleanup, render, renderSSR } from '../../src/index.ts';
-import ArmPage from './ic-arm-page.tsrx';
-import ComposedPage from './ic-composed-page.tsrx';
-import ComposedPartPage from './ic-composed-part-page.tsrx';
-import FlatPage from './ic-flat-page.tsrx';
-import KeyedPage from './ic-keyed-page.tsrx';
-import MutatingPage from './ic-mutating-page.tsrx';
-import NestedFlatPage from './ic-nested-flat-page.tsrx';
-import StaticPage from './ic-static-page.tsrx';
-import StepPage from './ic-step-page.tsrx';
-import TwoInstancesPage from './ic-two-instances-page.tsrx';
+import ArmPage from './ic-arm-page.tsui';
+import ComposedPage from './ic-composed-page.tsui';
+import ComposedPartPage from './ic-composed-part-page.tsui';
+import FlatPage from './ic-flat-page.tsui';
+import KeyedPage from './ic-keyed-page.tsui';
+import MutatingPage from './ic-mutating-page.tsui';
+import NestedFlatPage from './ic-nested-flat-page.tsui';
+import StaticPage from './ic-static-page.tsui';
+import StepPage from './ic-step-page.tsui';
+import TwoInstancesPage from './ic-two-instances-page.tsui';
 
 // The general rule every widget family with a repeated part owes, in one place:
 // an item's position is its place in the family's own collection, in document
 // order, and NOBODY authors it. The family works it out.
 //
 // The item derives it: `computed(() => w.itemEls.indexOf(mine))` in
-// ic-widget.tsrx, which is the one derive-time element() handle read the
+// ic-widget.tsui, which is the one derive-time element() handle read the
 // compiler admits. `ui-pos` is written by that derivation and by nothing else -
 // `survey()` walks the same roster from a handler and only REPORTS what it
 // finds, so a row asserting positions is asserting the derivation.

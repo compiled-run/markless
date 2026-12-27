@@ -7,7 +7,7 @@ Markless Router maps files under top-level `pages/` to URL routes.
 Supported page extensions:
 
 ```txt
-.tsrx
+.tsui
 .mdx
 ```
 
@@ -21,14 +21,14 @@ Unsupported page extensions:
 Required mappings:
 
 ```txt
-pages/index.tsrx          -> /
-pages/index.mdx           -> / if pages/index.tsrx is absent
-pages/about.tsrx          -> /about
+pages/index.tsui          -> /
+pages/index.mdx           -> / if pages/index.tsui is absent
+pages/about.tsui          -> /about
 pages/docs.mdx            -> /docs
-pages/blog/[slug].tsrx    -> /blog/:slug
+pages/blog/[slug].tsui    -> /blog/:slug
 pages/docs/[...slug].mdx  -> /docs/**
-pages/404.tsrx or .mdx    -> unmatched page requests, status 404
-pages/500.tsrx or .mdx    -> unhandled page rendering errors, status 500
+pages/404.tsui or .mdx    -> unmatched page requests, status 404
+pages/500.tsui or .mdx    -> unhandled page rendering errors, status 500
 ```
 
 A page's `params` hold the address decoded, as React Router and TanStack Router
@@ -43,18 +43,18 @@ give the same values, the phone hosts decode a `[name]` param the same way, and
 a typed link built from
 `params` encodes each value back, so the value round-trips.
 
-Route conflict rules are extension-neutral. `pages/docs.tsrx` and
+Route conflict rules are extension-neutral. `pages/docs.tsui` and
 `pages/docs.mdx` both map to `/docs`, so the router must fail with a direct
 conflict error.
 
 `api/` and `middleware/` are top-level request lifecycle folders. A page file
-(`.tsrx` or `.mdx`) under `pages/api/` is a page like any other, so
-`pages/api/index.tsrx` answers `/api` beside the endpoints in `api/`; other
+(`.tsui` or `.mdx`) under `pages/api/` is a page like any other, so
+`pages/api/index.tsui` answers `/api` beside the endpoints in `api/`; other
 modules beside it stay page code. Under `/api` only those pages answer, never a
 root catch-all page. One address answered by both a page and an endpoint that
 takes GET (a file with no method suffix, or `.get`/`.head`) fails the build
 with a `Route conflict:` error naming both files; an endpoint for another
-method, such as `api/contact.post.ts` beside `pages/api/contact.tsrx`, leaves
+method, such as `api/contact.post.ts` beside `pages/api/contact.tsui`, leaves
 the page its GET.
 
 A request file's default export is the function the router wraps. It may be
@@ -83,6 +83,24 @@ starts with `MARKLESS_ROUTER_CROSS_SITE_WRITE_REFUSED`. Middleware still runs
 first. The check runs only on the server and adds nothing to the browser.
 There is no option to trust another origin: such a site writes through its own
 server.
+
+A relative address a page gives to `fetch` while it renders on the server, as in
+`computed(async () => (await fetch('/api/todos')).json())`, resolves against the
+page's address, as in the browser. The server answers it from its own routes
+without a network request, also while a page streams, is rendered at build time
+or runs on the dev server. The visitor's `Cookie`, `Authorization` and
+`Accept-Language` headers go along, unless the call sets them itself or asks for
+`credentials: 'omit'`; no other header of the visitor does, and none goes to
+another origin. A `Set-Cookie` in the answer does not reach the visitor. Inside
+an endpoint or middleware, and in an app without Nitro, a relative address is
+refused as Node refuses it.
+
+The build decides this from the analysis. In each of the app's own modules that
+uses the global `fetch`, the page server binds that name to the router's; the
+global itself is not replaced. So `globalThis.fetch('/…')` and a `fetch` inside
+an installed package are refused as before. Only when a page reaches such a
+module do pages render inside the router's `fetch`; an app whose endpoints alone
+fetch, or that never does, gets nothing. The dev server always has it.
 
 ## Page placement
 
@@ -227,7 +245,7 @@ http.response.status    the page response status (defaults to the route status)
 http.response.headers   headers added to the page response
 ```
 
-Example, `pages/invoices/[id].tsrx`:
+Example, `pages/invoices/[id].tsui`:
 
 ```tsrx
 import type { PageProps } from '@markless/router';
@@ -350,7 +368,7 @@ URL itself answers the whole document.
   out in the same header and varies on it. The text goes back in before anything
   reads the answer, so the swap sees the page as it is served whole. An answer
   that leaves out a text the document does not hold loads the page as a document.
-  An app whose `document.tsrx` writes no such text in its head ships none of the
+  An app whose `document.tsui` writes no such text in its head ships none of the
   code for this.
 - A fragment carries no early event capture: the document it lands in finished
   loading.
@@ -562,7 +580,7 @@ and the props the next page passes flow into it.
   handles, branches, async content, lists or DOM updates, except the update that places its
   `{children}` and updates of attributes whose values come from its props alone), it marks the
   component's root element with `data-markless-keep="<hash>"` (`PROTOCOL_KEEP_ATTRIBUTE` in
-  `packages/serializer/src/protocol-keep.ts`). The hash covers the component's markup without the
+  `packages/serializer/src/protocol/keep.ts`). The hash covers the component's markup without the
   children the page passed and without the values of those prop-set attributes, so equal hashes are
   equal bytes but for those values.
 - A component with state of its own is marked the same way when nothing its state drives can add,
@@ -633,5 +651,5 @@ browser only and throws `MARKLESS_ROUTER_NAVIGATE_SERVER` on the server.
 
 The router package may integrate with an HTTP runtime through an adapter, but
 shared route manifesting and request-file parsing must stay runtime-agnostic.
-Renderer work must consume Markless compiled `.tsrx` artifacts; it must not
+Renderer work must consume Markless compiled `.tsui` artifacts; it must not
 reintroduce TSX, client component re-execution, VDOM, or app-authored client/server entry ceremony.

@@ -1,0 +1,21 @@
+{
+	"event": "concepts-async-claw-aim",
+	"range": [80, 250],
+	"loudness": -6,
+	"takes": [
+		{
+			"take": "a",
+			"says": "Gantry step: 150 ms of the same real small geared motor as the claw's descent, pitched up, for the claw sliding one column along its rail (its 150 ms move)",
+			"vary": { "pitch": 0.6, "gain": 1 },
+			"layers": [
+				{
+					"files": ["freesound/568479.mp3@200+170", "freesound/568479.mp3@600+170", "freesound/568479.mp3@1000+170"],
+					"pitch": 3,
+					"filters": [{ "type": "highpass", "freq": 200 }, { "type": "lowpass", "freq": 6000 }],
+					"env": { "points": [[0, 0], [15, 0.9], [120, 0.7], [160, 0]] }
+				}
+			],
+			"bus": { "tail": -46, "fade": 15 }
+		}
+	]
+}

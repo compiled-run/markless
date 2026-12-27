@@ -30,22 +30,39 @@ type ImportedVitePreloadHelper = {
 
 const PRELOADED_IMPORT_BODIES = ['import(', 'Promise.resolve().then(', '(async()=>'];
 
-// A registry pack load: `load("./pack.js","<loader>",()=>import("./pack.js"))`.
-const PACK_LOAD_BODY_RE = new RegExp(
-	`[$A-Z_a-z][$\\w]*\\(\\s*(["'\`])[^"'\`]+\\1\\s*,\\s*(["'\`])${PACK_LOADER_PREFIX.replaceAll('$', '\\$')}[$\\w]+\\2\\s*,\\s*\\(\\)\\s*=>\\s*import\\(`,
+// The arguments of a registry pack load: `("./pack.js","<loader>",()=>import("./pack.js"))`.
+const PACK_LOAD_ARGUMENTS_RE = new RegExp(
+	`\\(\\s*(["'\`])[^"'\`]+\\1\\s*,\\s*(["'\`])${PACK_LOADER_PREFIX.replaceAll('$', '\\$')}[$\\w]+\\2\\s*,\\s*\\(\\)\\s*=>\\s*import\\(`,
 	'y',
 );
 
-// A same-chunk pack load: `resident(<loader>)`.
-const RESIDENT_LOAD_BODY_RE = new RegExp(
-	`[$A-Z_a-z][$\\w]*\\(\\s*${PACK_LOADER_PREFIX.replaceAll('$', '\\$')}[$\\w]+\\s*\\)`,
+// The argument of a same-chunk pack load: `(<loader>)`.
+const RESIDENT_LOAD_ARGUMENTS_RE = new RegExp(
+	`\\(\\s*${PACK_LOADER_PREFIX.replaceAll('$', '\\$')}[$\\w]+\\s*\\)`,
 	'y',
 );
+
+const LOADER_NAME_RE = /[$A-Z_a-z][$\w]*/y;
 
 function startsWithPackLoad(code: string, start: number): boolean {
-	PACK_LOAD_BODY_RE.lastIndex = start;
-	RESIDENT_LOAD_BODY_RE.lastIndex = start;
-	return PACK_LOAD_BODY_RE.test(code) || RESIDENT_LOAD_BODY_RE.test(code);
+	const loaderEnd = packLoaderEnd(code, start);
+	if (loaderEnd < 0) return false;
+	PACK_LOAD_ARGUMENTS_RE.lastIndex = loaderEnd;
+	RESIDENT_LOAD_ARGUMENTS_RE.lastIndex = loaderEnd;
+	return PACK_LOAD_ARGUMENTS_RE.test(code) || RESIDENT_LOAD_ARGUMENTS_RE.test(code);
+}
+
+// A pack load calls the loader by name, or as the function itself where the minifier put a loader used once.
+function packLoaderEnd(code: string, start: number): number {
+	if (code[start] === '(') return closingBracket(code, start) + 1 || -1;
+	if (code.startsWith('function(', start)) {
+		const parametersEnd = closingBracket(code, start + 'function'.length);
+		if (parametersEnd < 0) return -1;
+		const body = skipSpaces(code, parametersEnd + 1);
+		return code[body] === '{' ? closingBracket(code, body) + 1 || -1 : -1;
+	}
+	LOADER_NAME_RE.lastIndex = start;
+	return LOADER_NAME_RE.test(code) ? LOADER_NAME_RE.lastIndex : -1;
 }
 
 const IMPORT_DECLARATION_CANDIDATE_RE = /\bimport\s*\{[\s\S]*?\}\s*from\s*["'][^"']+["'];?/g;
@@ -69,8 +86,10 @@ function stripDirectEmptyPreloadWrappers(code: string): string {
 		const wrapper = findEmptyPreloadWrapper(code, callStart, bodyStart);
 		if (!wrapper) continue;
 
+		const body = code.slice(bodyStart, wrapper.firstArgumentEnd);
 		next += code.slice(cursor, callStart);
-		next += code.slice(bodyStart, wrapper.firstArgumentEnd);
+		// Where a statement starts, a bare `function(` would declare one.
+		next += body.startsWith('function(') ? `(${body})` : body;
 		cursor = wrapper.callEnd + 1;
 		wrapperRE.lastIndex = cursor;
 		changed = true;
@@ -140,6 +159,16 @@ function findEmptyPreloadWrapper(
 }
 
 function findTopLevelComma(code: string, start: number): number {
+	const end = endOfTopLevel(code, start, ',');
+	return code[end] === ',' ? end : -1;
+}
+
+function closingBracket(code: string, open: number): number {
+	return endOfTopLevel(code, open + 1);
+}
+
+// The first `stop` outside any bracket opened after `start`, or the bracket that closes the one `start` is in.
+function endOfTopLevel(code: string, start: number, stop?: string): number {
 	let depth = 1;
 	let quote: string | null = null;
 	let escaped = false;
@@ -169,10 +198,10 @@ function findTopLevelComma(code: string, start: number): number {
 		}
 		if (char === ')' || char === ']' || char === '}') {
 			depth--;
-			if (depth === 0) return -1;
+			if (depth === 0) return index;
 			continue;
 		}
-		if (char === ',' && depth === 1) return index;
+		if (char === stop && depth === 1) return index;
 	}
 
 	return -1;

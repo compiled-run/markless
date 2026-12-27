@@ -20,7 +20,7 @@ const builder = await createBuilder({
 		ssr: {
 			build: {
 				outDir: resolve(outDir, 'server'),
-				rolldownOptions: { input: resolve(fixture, 'src/root.tsrx') },
+				rolldownOptions: { input: resolve(fixture, 'src/root.tsui') },
 			},
 		},
 	},

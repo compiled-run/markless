@@ -5,7 +5,7 @@ import type { FoundDefects } from './shared-app.ts';
 // in its arms; the components passed to the layout as children keep their attribute updates on a built page.
 export const layoutChildren: FoundDefects = {
 	files: {
-		'lib/Pick.tsrx': `import { state } from '@markless/core';
+		'lib/Pick.tsui': `import { state } from '@markless/core';
 
 function Glyph({ cls }: { cls?: string }) @{
 	<i class={cls ? 'glyph ' + cls : 'glyph'}>*</i>
@@ -23,8 +23,8 @@ export function Pick({ icon }: { icon?: boolean }) @{
 	</span>
 }
 `,
-		'lib/Frame.tsrx': `import type { Children } from '@markless/core';
-import { Pick } from './Pick.tsrx';
+		'lib/Frame.tsui': `import type { Children } from '@markless/core';
+import { Pick } from './Pick.tsui';
 
 export function Frame({ children }: { children?: Children }) @{
 	<div>
@@ -33,7 +33,7 @@ export function Frame({ children }: { children?: Children }) @{
 	</div>
 }
 `,
-		'lib/Toggle.tsrx': `import { state } from '@markless/core';
+		'lib/Toggle.tsui': `import { state } from '@markless/core';
 
 export function Toggle() @{
 	let open = state(false);
@@ -44,8 +44,8 @@ export function Toggle() @{
 	</div>
 }
 `,
-		'pages/framed.tsrx': `import { Frame } from '../lib/Frame.tsrx';
-import { Toggle } from '../lib/Toggle.tsrx';
+		'pages/framed.tsui': `import { Frame } from '../lib/Frame.tsui';
+import { Toggle } from '../lib/Toggle.tsui';
 
 export default function Framed() @{
 	<Frame>

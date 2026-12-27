@@ -468,7 +468,7 @@ test('formatCompilerArtifactDump creates human-readable pass artifact snapshots'
 
 test('compileTsrxModule validates and returns the default pass graph', async () => {
 	const result = await compileTsrxModule({
-		filename: 'src/App.tsrx',
+		filename: 'src/App.tsui',
 		source,
 		symbols: [
 			{

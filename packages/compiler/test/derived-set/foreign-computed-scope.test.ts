@@ -48,8 +48,8 @@ async function compileWithFamily(consumer: string) {
 			source: CONSUMER_HELPERS,
 			importSource: './consumer-helpers.ts',
 		},
-		{ filename: 'src/family.tsrx', source: FAMILY, importSource: './family.tsrx' },
-		{ filename: 'src/consumer.tsrx', source: consumer },
+		{ filename: 'src/family.tsui', source: FAMILY, importSource: './family.tsui' },
+		{ filename: 'src/consumer.tsui', source: consumer },
 	]);
 	return { family: results[2]!, consumer: results.at(-1)! };
 }
@@ -75,7 +75,7 @@ test('the defining module still serves its own factory computed', async () => {
 
 test('a consumer reading a cell built on the family import compiles and carries it', async () => {
 	const { consumer } = await compileWithFamily(`
-import { box } from './family.tsrx';
+import { box } from './family.tsui';
 
 export default function Page() @{
 	const b = box();
@@ -91,7 +91,7 @@ export default function Page() @{
 
 test('a module constant the copied expression names travels with it', async () => {
 	const { consumer } = await compileWithFamily(`
-import { box } from './family.tsrx';
+import { box } from './family.tsui';
 
 export default function Page() @{
 	const b = box();
@@ -112,7 +112,7 @@ export default function Page() @{
 // consumer's function.
 test('a consumer binding of the same name from another origin refuses, naming both', async () => {
 	const { consumer } = await compileWithFamily(`
-import { box } from './family.tsrx';
+import { box } from './family.tsui';
 import { shout } from './consumer-helpers.ts';
 
 export default function Page() @{
@@ -128,7 +128,7 @@ export default function Page() @{
 	const said = captured.map((item) => `${item.title}\n${item.message}`).join('\n');
 	expect(said).toContain('"shout"');
 	expect(said).toContain('"loud"');
-	expect(said).toContain('src/family.tsrx');
+	expect(said).toContain('src/family.tsui');
 	expect(said).toContain('./consumer-helpers.ts');
 	expect(said).toContain('matched against it by name alone');
 	expect(captured[0]?.title).toContain('cannot be read from another module yet');
@@ -141,7 +141,7 @@ export default function Page() @{
 // unchanged - and carries nothing with it.
 test('a self-contained cell is still readable from another module', async () => {
 	const { consumer } = await compileWithFamily(`
-import { box } from './family.tsrx';
+import { box } from './family.tsui';
 
 export default function Page() @{
 	const b = box();
@@ -160,7 +160,7 @@ export default function Page() @{
 // nothing about it can go out of scope.
 test('reading a state cell across modules is untouched', async () => {
 	const { consumer } = await compileWithFamily(`
-import { box } from './family.tsrx';
+import { box } from './family.tsui';
 
 export default function Page() @{
 	const b = box();

@@ -1,0 +1,197 @@
+{
+	"event": "curtain-quick-change",
+	"range": [
+		100,
+		400
+	],
+	"takes": [
+		{
+			"take": "a",
+			"says": "Rings on the rail: real plastic curtain rings clacking along a rod, about 255 ms; the booth curtain sliding shut (200 ms) or open again after the 600 ms scramble",
+			"vary": {
+				"pitch": 0.5,
+				"gain": 1
+			},
+			"layers": [
+				{
+					"files": [
+						"freesound/272034.mp3@355+260",
+						"freesound/272034.mp3@495+260",
+						"freesound/272034.mp3@630+260"
+					],
+					"filters": [
+						{
+							"type": "highpass",
+							"freq": 200
+						}
+					],
+					"env": {
+						"points": [
+							[
+								0,
+								0.8
+							],
+							[
+								30,
+								1
+							],
+							[
+								200,
+								0.8
+							],
+							[
+								260,
+								0
+							]
+						]
+					}
+				}
+			],
+			"bus": {
+				"tail": -46,
+				"fade": 20
+			}
+		},
+		{
+			"take": "b",
+			"says": "Fast shower curtain: a real curtain yanked across in one go, the fastest stretch, 235 to 260 ms",
+			"vary": {
+				"pitch": 0.5,
+				"gain": 1
+			},
+			"layers": [
+				{
+					"files": [
+						"freesound/202014.mp3@530+260",
+						"freesound/202014.mp3@600+240",
+						"freesound/202014.mp3@560+260"
+					],
+					"filters": [
+						{
+							"type": "highpass",
+							"freq": 200
+						}
+					],
+					"env": {
+						"points": [
+							[
+								0,
+								0.6
+							],
+							[
+								40,
+								1
+							],
+							[
+								200,
+								0.8
+							],
+							[
+								260,
+								0
+							]
+						]
+					}
+				}
+			],
+			"bus": {
+				"tail": -46,
+				"fade": 20
+			}
+		},
+		{
+			"take": "c",
+			"says": "Fabric only: a real cloth curtain swept across, no rings, the softest take, about 255 ms",
+			"vary": {
+				"pitch": 0.5,
+				"gain": 1
+			},
+			"layers": [
+				{
+					"files": [
+						"freesound/51140.mp3@360+260",
+						"freesound/51140.mp3@480+260",
+						"freesound/51140.mp3@540+260"
+					],
+					"filters": [
+						{
+							"type": "highpass",
+							"freq": 180
+						}
+					],
+					"env": {
+						"points": [
+							[
+								0,
+								0
+							],
+							[
+								40,
+								1
+							],
+							[
+								200,
+								0.8
+							],
+							[
+								260,
+								0
+							]
+						]
+					}
+				}
+			],
+			"bus": {
+				"tail": -46,
+				"fade": 20
+			}
+		},
+		{
+			"take": "d",
+			"says": "Long rod slide: a real curtain sliding on a metal rod, the last stretch where it stops, about 255 ms",
+			"vary": {
+				"pitch": 0.5,
+				"gain": 1
+			},
+			"layers": [
+				{
+					"files": [
+						"freesound/345102.mp3@1180+260",
+						"freesound/345102.mp3@1290+260",
+						"freesound/345102.mp3@990+260"
+					],
+					"filters": [
+						{
+							"type": "highpass",
+							"freq": 250
+						}
+					],
+					"env": {
+						"points": [
+							[
+								0,
+								0.7
+							],
+							[
+								30,
+								1
+							],
+							[
+								220,
+								0.8
+							],
+							[
+								260,
+								0
+							]
+						]
+					}
+				}
+			],
+			"bus": {
+				"tail": -46,
+				"fade": 20
+			}
+		}
+	]
+}

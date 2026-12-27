@@ -35,28 +35,28 @@ export function GateRoot({ children, ...rest }: { readonly children?: unknown })
 
 async function ssrSourceOf(source: string) {
 	const child = await compileTsrxModule({
-		filename: 'src/parts.tsrx',
+		filename: 'src/parts.tsui',
 		source: parts,
 		symbols: [],
 	});
 	const result = await compileTsrxModule({
-		filename: 'src/App.tsrx',
+		filename: 'src/App.tsui',
 		source,
 		symbols: [],
-		importedModuleInterfaces: { './parts.tsrx': child.moduleGraphInterface },
+		importedModuleInterfaces: { './parts.tsui': child.moduleGraphInterface },
 	});
 	return result.publicRenderModule.ssrModuleSource;
 }
 
-const CELL_ID = 'shared:src/parts.tsrx#gateState/state:gate';
-const COMPUTED_ID = 'shared:src/parts.tsrx#gateState/computed:cells';
+const CELL_ID = 'shared:src/parts.tsui#gateState/state:gate';
+const COMPUTED_ID = 'shared:src/parts.tsui#gateState/computed:cells';
 
 // The consumer derives its collection from the instance cell, and nothing else
 // in its markup names that cell. Without the seed it derived from undefined.
 test('a component whose only read is a repeat collection seeds the cell it derives from', async () => {
 	const ssr = await ssrSourceOf(`
 import { computed } from '@markless/core';
-import { GateRoot, gateState } from './parts.tsrx';
+import { GateRoot, gateState } from './parts.tsui';
 
 function Rows() @{
 	const gate = gateState();
@@ -80,7 +80,7 @@ export function App() @{
 // it, not merely seed what it reads. Nothing derived it and no row was served.
 test('a component repeating over a shared computed emits that derive', async () => {
 	const ssr = await ssrSourceOf(`
-import { GateRoot, gateState } from './parts.tsrx';
+import { GateRoot, gateState } from './parts.tsui';
 
 function Rows() @{
 	const gate = gateState();
@@ -99,7 +99,7 @@ export function App() @{
 // Pay-per-use: a component with no repeat seeds exactly what it seeded before.
 test('a component with no repeat gains no seed from this', async () => {
 	const ssr = await ssrSourceOf(`
-import { GateRoot, gateState } from './parts.tsrx';
+import { GateRoot, gateState } from './parts.tsui';
 
 function Label() @{
 	<p>fixed</p>

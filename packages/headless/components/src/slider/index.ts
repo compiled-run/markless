@@ -6,7 +6,7 @@ export {
 	SliderValueLabel as valuelabel,
 	sliderState,
 	sliderState as state,
-} from './slider.tsrx';
+} from './slider.tsui';
 export type {
 	SliderInstanceState,
 	SliderLabelProps,

@@ -1,8 +1,8 @@
 import { afterEach, expect, test, vi } from 'vitest';
 import { cleanup, render, renderSSR } from '../../src/index.ts';
 import { answer, requested, resetCalls } from './gate.ts';
-import JoinedOrders from './orders-joined.tsrx';
-import Orders from './orders.tsrx';
+import JoinedOrders from './orders-joined.tsui';
+import Orders from './orders.tsui';
 import {
 	fakeClock,
 	intervalStarted,
@@ -27,7 +27,10 @@ const twoOrders = [
 ];
 
 async function pollsOnlyWhileTheTabShows(firstLoadInBrowser: boolean) {
-	if (firstLoadInBrowser) answer('orders');
+	if (firstLoadInBrowser) {
+		await until(() => requested('orders'), 1);
+		answer('orders');
+	}
 	await until(orders, ['Tall mug']);
 	const before = requested('orders');
 	const loudness = watchLoudness();
@@ -70,6 +73,7 @@ test('CSR: a poll that lands while the last one is still out replaces it, and th
 	resetCalls({ ignoreAbort: true });
 	fakeClock();
 	await render(Orders);
+	await until(() => requested('orders'), 1);
 	answer('orders');
 	await until(orders, ['Tall mug']);
 	await vi.advanceTimersByTimeAsync(5_000);

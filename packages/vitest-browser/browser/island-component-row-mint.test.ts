@@ -1,6 +1,6 @@
 import { afterEach, expect, test } from 'vitest';
 import { cleanup, renderCsrIslands, renderSSRIslands } from '../src/index.ts';
-import { App } from './fixtures/component-row-mint.tsrx';
+import { App } from './fixtures/component-row-mint.tsui';
 
 // A component row minted after resume renders off the page's render-data
 // surface, and a composed page's only such surface is the one its resume entry

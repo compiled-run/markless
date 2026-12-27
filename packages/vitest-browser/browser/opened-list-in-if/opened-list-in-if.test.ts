@@ -1,7 +1,7 @@
 import { afterEach, expect, test } from 'vitest';
 import { cleanup, render, renderSSR } from '../../src/index.ts';
-import Page from './page.tsrx';
-import TryPage from './try-page.tsrx';
+import Page from './page.tsui';
+import TryPage from './try-page.tsui';
 
 // A component that a press puts into the page keeps the rows of a list inside its own @if up to date.
 afterEach(() => cleanup());

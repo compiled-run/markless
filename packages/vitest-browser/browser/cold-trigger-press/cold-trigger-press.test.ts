@@ -2,11 +2,11 @@ import { page, userEvent } from 'vite-plus/test/browser';
 import { afterEach, beforeAll, expect, test } from 'vitest';
 import { cleanup, render, renderSSR } from '../../src/index.ts';
 import { parkPointerBeforeMount, watchForThrows } from '../demand-load-replay/counting.ts';
-import ClientPressPage from './client-press-page.tsrx';
-import ColdPressPage from './cold-press-page.tsrx';
-import HoldPressPage from './hold-press-page.tsrx';
-import HoverPressPage from './hover-press-page.tsrx';
-import WarmupPage from './warmup-page.tsrx';
+import ClientPressPage from './client-press-page.tsui';
+import ColdPressPage from './cold-press-page.tsui';
+import HoldPressPage from './hold-press-page.tsui';
+import HoverPressPage from './hover-press-page.tsui';
+import WarmupPage from './warmup-page.tsui';
 
 // A person's FIRST press on a step button of a served page is the gesture the
 // focus-primed preload never covered: `click`/`pointerdown` are not key events,

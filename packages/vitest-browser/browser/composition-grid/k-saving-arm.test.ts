@@ -1,11 +1,11 @@
 import { beforeEach, expect, test } from 'vitest';
 import { render, renderSSR } from '../../src/index.ts';
 import { boardRequest, installServer, refuse, release, resetServer, saveRequest, waitingRequests } from './grid-server.ts';
-import ArmTryPage from './k-arm-try-page.tsrx';
-import CatchArmPage from './k-catch-arm-page.tsrx';
-import SavingArmPage from './k-saving-arm-page.tsrx';
-import SavingNestedPage from './k-saving-nested-page.tsrx';
-import SavingShownPage from './k-saving-shown-page.tsrx';
+import ArmTryPage from './k-arm-try-page.tsui';
+import CatchArmPage from './k-catch-arm-page.tsui';
+import SavingArmPage from './k-saving-arm-page.tsui';
+import SavingNestedPage from './k-saving-nested-page.tsui';
+import SavingShownPage from './k-saving-shown-page.tsui';
 import { lines } from './timeline.ts';
 
 // A save's handler opens an @if holding a component from another file, inside the @try whose value the save reloads,
@@ -109,7 +109,8 @@ for (const [mode, mount] of [
 			await answer(saveRequest('a'));
 			await answer(boardRequest('a', 0));
 			await expect.poll(() => lines(), poll).toContain('row: a saved 1');
-			expect(lines()).not.toContain('saving: a');
+			// The handler closes its arm once the save has answered, which can be after the saved row shows.
+			await expect.poll(() => lines(), poll).not.toContain('saving: a');
 		}));
 }
 

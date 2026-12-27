@@ -36,13 +36,14 @@ function sent(send: ReturnType<typeof vi.fn>) {
 
 function devServer(
 	filename: string,
-	options: { recheckMs?: number; loadedNowhere?: boolean; configure?: boolean } = {},
+	options: { recheckMs?: number; loadedNowhere?: boolean; configure?: boolean; module?: object; compiledText?: string } = {},
 ) {
 	const send = vi.fn();
 	const moduleGraph = {
 		getModuleById: vi.fn(),
 		invalidateModule: vi.fn(),
 		...(options.loadedNowhere ? { getModulesByFile: () => new Set() } : {}),
+		...(options.module ? { getModulesByFile: () => new Set([options.module]) } : {}),
 	};
 	const client = { config: { consumer: 'client' }, hot: { send }, moduleGraph };
 	const ssr = { config: { consumer: 'server' }, moduleGraph };
@@ -52,6 +53,9 @@ function devServer(
 		base: '/',
 		clientEnvironment: 'client',
 		enabled: true,
+		...(options.compiledText === undefined
+			? {}
+			: { texts: { textOf: async () => options.compiledText, changed: () => {} } }),
 		...(options.recheckMs === undefined ? {} : { invalidSourceRecheckMs: options.recheckMs }),
 	});
 	const configure = () =>
@@ -86,7 +90,7 @@ function devServer(
 	return { hmr, send, client, httpServer, watcher, configure, save, report };
 }
 
-const missingFile = '/markless-hmr-lifecycle/src/App.tsrx';
+const missingFile = '/markless-hmr-lifecycle/src/App.tsui';
 
 describe('HMR invalid-source recovery (characterisation)', () => {
 	afterEach(() => {
@@ -157,7 +161,7 @@ describe('HMR invalid-source recovery (characterisation)', () => {
 			expect(await save(valid)).toEqual([]);
 		});
 
-		test('errors with ids that are not .tsrx files are reported but never polled', async () => {
+		test('errors with ids that are not .tsui files are reported but never polled', async () => {
 			fakeIntervals();
 			const { report, send } = devServer(missingFile);
 			report('navigation:unknown');
@@ -170,7 +174,7 @@ describe('HMR invalid-source recovery (characterisation)', () => {
 	describe('recheck poller', () => {
 		async function fixture(name: string) {
 			const root = await mkdtemp(join(tmpdir(), `markless-hmr-lifecycle-${name}-`));
-			return { root, filename: join(root, 'App.tsrx') };
+			return { root, filename: join(root, 'App.tsui') };
 		}
 
 		test('recovers a broken file fixed on disk without a save: clear, then one reload, then the poller stops', async () => {
@@ -214,6 +218,27 @@ describe('HMR invalid-source recovery (characterisation)', () => {
 			} finally {
 				setIntervalSpy.mockRestore();
 				clearIntervalSpy.mockRestore();
+				await rm(root, { force: true, recursive: true });
+			}
+		});
+
+		test('a reported file whose text did not change is not reloaded, and is cleared once it compiled again', async () => {
+			const { root, filename } = await fixture('linked');
+			try {
+				// Valid alone: only the compile together with the files it imports refuses it.
+				await writeFile(filename, valid);
+				const module: { transformResult: object | null } = { transformResult: null };
+				const { report, send } = devServer(filename, { recheckMs: 10, module, compiledText: valid });
+				report(filename);
+				send.mockClear();
+				await new Promise((done) => setTimeout(done, 100));
+				expect(send).not.toHaveBeenCalled();
+
+				module.transformResult = {};
+				await vi.waitFor(() => expect(sent(send)).toEqual([CLEAR]));
+				await new Promise((done) => setTimeout(done, 50));
+				expect(sent(send)).toEqual([CLEAR]);
+			} finally {
 				await rm(root, { force: true, recursive: true });
 			}
 		});

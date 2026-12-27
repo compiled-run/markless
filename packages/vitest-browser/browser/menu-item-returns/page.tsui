@@ -1,0 +1,15 @@
+import { computed, state } from '@markless/core';
+import { ACTS } from './acts.ts';
+import More from './More.tsui';
+
+export default function Page() @{
+	let isShort = state(false);
+	let isHeld = state(false);
+	const acts = computed(() => ACTS.filter((each) => !isShort || each.id !== 'send'));
+
+	<main>
+		<button type="button" id="turn" onClick={() => { isShort = !isShort; }}>Turn</button>
+		<button type="button" id="hold" onClick={() => { isHeld = !isHeld; }}>Hold</button>
+		<More acts={acts} isHeld={isHeld} />
+	</main>
+}

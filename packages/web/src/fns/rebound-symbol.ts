@@ -128,7 +128,7 @@ function reboundAt(
 				const scopedTo = (path: string) =>
 					path ? scope(Object.assign((context: ResumeSymbolContext) => bound(context), { marklessCalls }), path) : run;
 				const placedSymbol: ResumeSymbol = (context) => {
-					const graph = (context.graph as unknown as MarklessScopedGraph | undefined)?.marklessPageGraph ?? context.graph;
+					const graph = (context.graph as MarklessScopedGraph | undefined)?.marklessPageGraph ?? context.graph;
 					// A graph that says which row its writer stands in places the bound row itself, so the row is not spelled twice.
 					const placed = (graph as { readonly marklessRowHostPath?: string } | undefined)?.marklessRowHostPath;
 					return scopedTo(placed ? withoutRows(outer) : outer)({ ...context, ...(graph ? { graph } : {}) });

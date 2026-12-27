@@ -7,7 +7,7 @@ export {
 	PopoverTrigger as trigger,
 	popoverState,
 	popoverState as state,
-} from './popover.tsrx';
+} from './popover.tsui';
 export type {
 	PopoverCloseProps,
 	PopoverContentProps,

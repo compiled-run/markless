@@ -49,9 +49,9 @@ const files: Record<string, string> = {
 	return \`painted \${word}\`;
 }
 `,
-	'pages/rows.tsrx': rowsPage("[{ id: 1, label: 'row 1' }]"),
-	'pages/empty-rows.tsrx': rowsPage('[]'),
-	'pages/defaults.tsrx': `import { state } from '@markless/core';
+	'pages/rows.tsui': rowsPage("[{ id: 1, label: 'row 1' }]"),
+	'pages/empty-rows.tsui': rowsPage('[]'),
+	'pages/defaults.tsui': `import { state } from '@markless/core';
 
 function Label({ text = 'none' }: { readonly text?: string }) @{
 	<p data-testid="label">{text}</p>
@@ -76,8 +76,8 @@ export default function Defaults() @{
 	</main>
 }
 `,
-	'pages/painted.tsrx': paintedPage(true),
-	'pages/painted-served.tsrx': paintedPage(false),
+	'pages/painted.tsui': paintedPage(true),
+	'pages/painted-served.tsui': paintedPage(false),
 };
 
 function tests({ visit }: SharedApp) {

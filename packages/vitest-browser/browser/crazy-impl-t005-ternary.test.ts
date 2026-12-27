@@ -1,6 +1,6 @@
 import { afterEach, expect, test } from 'vitest';
 import { cleanup, renderSSR } from '../src/index.ts';
-import Ternary from './fixtures/crazy-impl-t005-ternary.tsrx';
+import Ternary from './fixtures/crazy-impl-t005-ternary.tsui';
 
 afterEach(() => cleanup());
 

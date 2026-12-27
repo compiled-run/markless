@@ -40,7 +40,7 @@ jobs:
               with:
                   node-version: 24
             - id: key
-              run: echo "key=ios-host-tests-passed-$(node packages/mobile/src/harness/host-tests-key.ts)" >> "$GITHUB_OUTPUT"
+              run: echo "key=ios-host-tests-passed-$(node packages/mobile/src/harness/checks/host-tests-key.ts)" >> "$GITHUB_OUTPUT"
             - id: passed
               uses: actions/cache/restore@v4
               with:
@@ -65,7 +65,7 @@ jobs:
                   node-version: 24
                   cache: pnpm
             - id: key
-              run: echo "key=ios-host-tests-passed-$(node packages/mobile/src/harness/host-tests-key.ts)" >> "$GITHUB_OUTPUT"
+              run: echo "key=ios-host-tests-passed-$(node packages/mobile/src/harness/checks/host-tests-key.ts)" >> "$GITHUB_OUTPUT"
             - name: Install dependencies
               run: pnpm install --frozen-lockfile
             - name: The iOS host's tests on a simulator

@@ -4,7 +4,7 @@ import type {
 	JSXIfExpression,
 	JSXSwitchExpression,
 	JSXTryExpression,
-} from '@tsrx/yuku';
+} from '@markless/yuku';
 import {
 	walk,
 	type ArrayPattern,
@@ -19,8 +19,8 @@ import {
 	type Node,
 	type ObjectPattern,
 	type TSTypeAnnotation,
-} from 'yuku';
-import { is } from 'yuku/utils';
+} from '@markless/yuku/yuku';
+import { is } from '@markless/yuku/yuku/utils';
 import {
 	type Program,
 	parseModule,
@@ -149,7 +149,7 @@ const mapEnd = '\0/markless-map\0';
 
 export function compileTsrxForTypeService(
 	source: string,
-	filename = 'module.tsrx',
+	filename = 'module.tsui',
 	options: TsrxTypeServiceOptions = {},
 ): MarklessTsrxTypeServiceResult {
 	const errors: MarklessCompileError[] = [];
@@ -182,7 +182,7 @@ export function compileTsrxForTypeService(
 export const compile_to_volar_mappings = compileTsrxForTypeService;
 
 // The CSS parser's own diagnostic codes; a `<style>` whose sheet it rejects comes back as a plain element holding its text.
-const CSS_PARSE_CODE = /^TSRX3\d{3}:/;
+const CSS_PARSE_CODE = /^TSUI3\d{3}:/;
 
 /**
  * A half-typed stylesheet must not cost the editor the whole file: a CSS parse error inside a
@@ -225,7 +225,7 @@ export function isCamelCaseAttributeSpelling(name: string): boolean {
  */
 export function collectTsrxAuthorWarnings(
 	source: string,
-	filename = 'module.tsrx',
+	filename = 'module.tsui',
 ): ReadonlyArray<CompilerDiagnostic> {
 	let semanticGraph: ReturnType<typeof buildSemanticGraphSync>;
 	try {
@@ -255,12 +255,16 @@ export function collectTsrxAuthorWarnings(
 	);
 }
 
-export type TsrxRefreshHover = { readonly start: number; readonly end: number; readonly text: string };
+export type TsrxRefreshHover = {
+	readonly start: number;
+	readonly end: number;
+	readonly text: string;
+};
 
 /** Editor hovers on each `@try` and async read saying what a refresh does, from the facts the runtime's busy marks follow. */
 export function collectTsrxRefreshHovers(
 	source: string,
-	filename = 'module.tsrx',
+	filename = 'module.tsui',
 ): ReadonlyArray<TsrxRefreshHover> {
 	let graph: ReturnType<typeof buildSemanticGraphSync>;
 	let program: Program;
@@ -274,7 +278,12 @@ export function collectTsrxRefreshHovers(
 	const inputsOf = asyncRefreshInputs(graph);
 	const hovers: TsrxRefreshHover[] = [];
 	for (const boundary of boundaries) {
-		const text = refreshText(boundary.values.map((value) => value.name), boundary.inputs.map((input) => input.name), tagsOf(boundary.busy), 'block');
+		const text = refreshText(
+			boundary.values.map((value) => value.name),
+			boundary.inputs.map((input) => input.name),
+			tagsOf(boundary.busy),
+			'block',
+		);
 		if (boundary.keywordSpan && text)
 			hovers.push({ start: boundary.keywordSpan.start, end: boundary.keywordSpan.end, text });
 	}
@@ -288,7 +297,12 @@ export function collectTsrxRefreshHovers(
 			const busy = boundaries.flatMap((boundary) =>
 				boundary.busy.filter((element) => element.values.includes(binding.id)),
 			);
-			const text = refreshText([binding.name], inputsOf(binding.id).map((input) => input.name), tagsOf(busy), 'value');
+			const text = refreshText(
+				[binding.name],
+				inputsOf(binding.id).map((input) => input.name),
+				tagsOf(busy),
+				'value',
+			);
 			if (text) hovers.push({ start: identifier.start, end: identifier.end, text });
 		});
 	}
@@ -302,7 +316,9 @@ function tagsOf(busy: AsyncRefreshBoundary['busy']): ReadonlyArray<string> {
 const code = (name: string) => `\`${name}\``;
 function listed(names: ReadonlyArray<string>, joiner: 'and' | 'or'): string {
 	const quoted = names.map(code);
-	return quoted.length < 2 ? (quoted[0] ?? '') : `${quoted.slice(0, -1).join(', ')} ${joiner} ${quoted.at(-1)}`;
+	return quoted.length < 2
+		? (quoted[0] ?? '')
+		: `${quoted.slice(0, -1).join(', ')} ${joiner} ${quoted.at(-1)}`;
 }
 
 function refreshText(
@@ -315,8 +331,14 @@ function refreshText(
 	const named = listed(values, 'and');
 	if (inputs.length === 0)
 		return `${named} ${values.length > 1 ? 'read' : 'reads'} no state or prop, so ${values.length > 1 ? 'they run' : 'it runs'} once and never ${values.length > 1 ? 'refresh' : 'refreshes'}. To refresh it, read a counter in its recipe (\`let reload = state(0)\`) and bump it.`;
-	const kept = subject === 'block' ? 'this block keeps its content' : `the block keeps showing the current ${named}`;
-	const marks = busyTags.length > 0 ? ` and marks ${busyTags.map((tag) => code(`<${tag}>`)).join(', ')} busy` : '';
+	const kept =
+		subject === 'block'
+			? 'this block keeps its content'
+			: `the block keeps showing the current ${named}`;
+	const marks =
+		busyTags.length > 0
+			? ` and marks ${busyTags.map((tag) => code(`<${tag}>`)).join(', ')} busy`
+			: '';
 	const here = subject === 'block' ? 'Text here' : 'Text';
 	return `When ${listed(inputs, 'or')} ${inputs.length > 1 ? 'change' : 'changes'}, ${named} ${values.length > 1 ? 'run' : 'runs'} again: ${kept}${marks} until the new result lands. ${here} that reads ${listed(values, 'or')} keeps the ${listed(inputs, 'and')} it was fetched with.`;
 }
@@ -327,7 +349,8 @@ function visitReads(component: Node, visit: (identifier: Identifier) => void): v
 		Identifier(node, path) {
 			const { parent, key } = path;
 			path.skip();
-			if (parent?.type === 'MemberExpression' && key === 'property' && !parent.computed) return;
+			if (parent?.type === 'MemberExpression' && key === 'property' && !parent.computed)
+				return;
 			if (parent?.type === 'Property' && key === 'key' && !parent.computed) return;
 			visit(node);
 		},
@@ -407,7 +430,10 @@ function destructuredProps(fn: FunctionNode): DestructuredProps | null {
 const namesProps = (fn: FunctionNode): boolean =>
 	hasNode(fn, (node) => node.type === 'Identifier' && node.name === 'props');
 
-function emitPropsParameter({ param, pattern, annotation }: DestructuredProps, source: string): string {
+function emitPropsParameter(
+	{ param, pattern, annotation }: DestructuredProps,
+	source: string,
+): string {
 	return `props${sourceSliceRange(pattern, source, annotation.start, pattern.end)}${sourceSliceRange(param, source, pattern.end, param.end)}`;
 }
 
@@ -418,36 +444,42 @@ function emitPropsPattern({ pattern, annotation }: DestructuredProps, source: st
 function emitTsrxCodeBlock({ body, render: output }: JSXCodeBlock, source: string): string {
 	const statements = body.map((statement) => emitPlainStatement(statement, source));
 	const render = output ? emitTemplateNode(output, source) : '';
-	// A construct or `{expression}` render is a JSX child, so it needs a fragment to be returned.
-	const markup = output?.type === 'JSXElement' || output?.type === 'JSXFragment';
+	// A construct, `{expression}` or `<{tag}>` render is a JSX child, so it needs a fragment to be returned.
+	const markup =
+		output?.type === 'JSXFragment' || (output?.type === 'JSXElement' && !dynamicTagOf(output));
 	const renderStatement = render ? `return ${markup ? render : `<>${render}</>`};` : '';
 	return ['{', ...statements, renderStatement, '}'].filter(Boolean).join('\n');
 }
 
-function emitPlainStatement(statement: Node, source: string): string {
+const emitPlainStatement = (statement: Node, source: string): string =>
+	emitAroundTemplates(statement, source, 'full')?.trim() ?? sourceSlice(statement, source);
+
+/** Code with each template in it written as the expression TypeScript reads; null when it has none. */
+function emitAroundTemplates(node: Node, source: string, profile: MappingProfile): string | null {
 	const replacements: Array<{
 		readonly start: number;
 		readonly end: number;
 		readonly text: string;
 	}> = [];
-	collectPlainStatementTemplateReplacements(statement, source, replacements);
-	if (replacements.length === 0) return sourceSlice(statement, source);
+	collectPlainStatementTemplateReplacements(node, source, replacements);
+	if (replacements.length === 0) return null;
 
 	let text = '';
-	let cursor = statement.start;
+	let cursor = node.start;
 	for (const replacement of replacements.sort((left, right) => left.start - right.start)) {
-		text += sourceSliceRange(statement, source, cursor, replacement.start);
+		text += sourceSliceRange(node, source, cursor, replacement.start, profile);
 		text += replacement.text;
 		cursor = replacement.end;
 	}
-	text += sourceSliceRange(statement, source, cursor, statement.end);
-	return text.trim();
+	return text + sourceSliceRange(node, source, cursor, node.end, profile);
 }
 
 function emitTemplateNode(node: Node, source: string): string {
 	switch (node.type) {
 		case 'JSXElement':
-			return emitElement(node, source);
+			return dynamicTagOf(node)
+				? `{${emitElement(node, source)}}`
+				: emitElement(node, source);
 		case 'JSXStyleElement':
 			return '';
 		case 'JSXFragment':
@@ -468,9 +500,15 @@ function emitTemplateNode(node: Node, source: string): string {
 	}
 }
 
-function emitElement(node: JSXElement, source: string): string {
+function dynamicTagOf(node: JSXElement): JSXExpressionContainer | null {
 	const tag = getElementTagNode(node);
-	if (tag.type === 'JSXExpressionContainer') return emitDynamicElement(node, tag, source);
+	return tag.type === 'JSXExpressionContainer' ? tag : null;
+}
+
+/** The element as an expression. */
+function emitElement(node: JSXElement, source: string): string {
+	const tag = dynamicTagOf(node);
+	if (tag) return emitDynamicElement(node, tag, source);
 	const output = emitOpeningElement(node.openingElement, source);
 	if (node.openingElement.selfClosing) return output;
 	const closing = node.closingElement ? emitClosingElement(node.closingElement, source) : '';
@@ -514,7 +552,14 @@ function emitAttribute(attribute: JSXAttributeItem, source: string): string {
 	if (value.type !== 'Literal') return text;
 	const raw = source.slice(value.start, value.end);
 	return (raw.startsWith('"') || raw.startsWith("'")) && raw.length >= 2
-		? text + markOverlay(value.start + 1, raw.length - 2, raw.length - 1, raw.length - 2, 'value')
+		? text +
+				markOverlay(
+					value.start + 1,
+					raw.length - 2,
+					raw.length - 1,
+					raw.length - 2,
+					'value',
+				)
 		: text;
 }
 
@@ -547,7 +592,7 @@ function emitDynamicElement(
 	const rest = openingElement.selfClosing
 		? ''
 		: `${emitTemplateChildren(children, source)}</__Tag>`;
-	return `{((__Tag) => <__Tag${attributes}${rest})(${emitValue(tag.expression, source)})}`;
+	return `((__Tag) => <__Tag${attributes}${rest})(${emitValue(tag.expression, source)})`;
 }
 
 function emitChildCodeBlockExpression(node: JSXCodeBlock, source: string): string {
@@ -679,6 +724,7 @@ function emitArmItems(items: ReadonlyArray<Node>, source: string): ArmParts {
 }
 
 const emitValue = (node: Node, source: string): string =>
+	emitAroundTemplates(node, source, 'value') ??
 	sourceSliceRange(node, source, node.start, node.end, 'value');
 
 function emitKeywordAt(
@@ -714,8 +760,9 @@ function emitTemplateExpression(node: TemplateNode, source: string): string {
 		case 'JSXCodeBlock':
 			return emitChildCodeBlockExpression(node, source);
 		case 'JSXElement':
+			return emitElement(node, source);
 		case 'JSXFragment':
-			return emitTemplateNode(node, source);
+			return emitFragment(node, source);
 		case 'JSXStyleElement':
 			return 'null';
 		default:
@@ -771,7 +818,7 @@ function finalizeSourceMapMarkers(codeWithMarkers: string): {
 } {
 	let code = '';
 	const mappings: TsrxCodeMapping[] = [];
-	for (let index = 0; index < codeWithMarkers.length; ) {
+	for (let index = 0; index < codeWithMarkers.length;) {
 		if (!codeWithMarkers.startsWith(mapStart, index)) {
 			code += codeWithMarkers[index++];
 			continue;
@@ -1003,7 +1050,8 @@ function collectSourceMappingSpans(
 		if (childEnd <= start || childSpan.sourceOffset >= end) continue;
 		spans.push(...collectSourceMappingSpans(child, source, start, end));
 	}
-	if (span && isTagNode(node)) spans.push(...tagPunctuationSpans(span, spans, source, start, end));
+	if (span && isTagNode(node))
+		spans.push(...tagPunctuationSpans(span, spans, source, start, end));
 	return spans;
 }
 
@@ -1029,7 +1077,10 @@ function tagPunctuationSpans(
 	const tagEnd = Math.min(tag.sourceOffset + tag.text.length, end);
 	for (const span of [...inner].sort((left, right) => left.sourceOffset - right.sourceOffset)) {
 		if (span.sourceOffset > cursor) {
-			gaps.push({ sourceOffset: cursor, text: source.slice(cursor, Math.min(span.sourceOffset, tagEnd)) });
+			gaps.push({
+				sourceOffset: cursor,
+				text: source.slice(cursor, Math.min(span.sourceOffset, tagEnd)),
+			});
 		}
 		cursor = Math.max(cursor, span.sourceOffset + span.text.length);
 	}

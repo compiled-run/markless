@@ -8,7 +8,7 @@ import {
 // A @for row that reads page state but ships no row template keeps its served value forever, so the compiler says so instead.
 
 async function compile(source: string) {
-	const compiled = await compileTsrxModule({ filename: 'src/Page.tsrx', source, symbols: [] });
+	const compiled = await compileTsrxModule({ filename: 'src/Page.tsui', source, symbols: [] });
 	return {
 		compiled,
 		errors: compiled.publicRenderPlan.diagnostics
@@ -184,7 +184,7 @@ test('a state list whose row has a value between two nested lists says it can ne
 			"let picked = state('a');",
 			"let picked = state('a');\n\tlet ROWS = state(START);",
 		);
-	const compiled = await compileTsrxModule({ filename: 'src/Page.tsrx', source, symbols: [] });
+	const compiled = await compileTsrxModule({ filename: 'src/Page.tsui', source, symbols: [] });
 	const growth = compiled.publicRenderPlan.diagnostics.filter(
 		(entry) => entry.code === KEYED_REPEAT_ROW_MINT_UNSUPPORTED_CODE,
 	);
@@ -210,7 +210,7 @@ test('a value that reads only props names them, so the build checks every caller
 		'export function Page() @{',
 		'export function Page({ label }) @{',
 	);
-	const compiled = await compileTsrxModule({ filename: 'src/Page.tsrx', source, symbols: [] });
+	const compiled = await compileTsrxModule({ filename: 'src/Page.tsui', source, symbols: [] });
 	expect(
 		compiled.publicRenderPlan.diagnostics
 			.filter((entry) => entry.code === KEYED_REPEAT_ROW_VALUE_UNPAINTED_CODE)

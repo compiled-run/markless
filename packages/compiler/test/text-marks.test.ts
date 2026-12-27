@@ -1,11 +1,11 @@
 import { expect, test } from 'vitest';
 import { compileTsrxModule } from '../src/index.ts';
 
-const compile = (body: string, filename = 'src/Page.tsrx') =>
+const compile = (body: string, filename = 'src/Page.tsui') =>
 	compileTsrxModule({
 		filename,
 		source: `import { state } from '@markless/core';
-import { Card } from './card.tsrx';
+import { Card } from './card.tsui';
 function Icon() @{ <i>+</i> }
 export default function Page(props: { title: string }) @{
 	let count = state(0);
@@ -54,11 +54,11 @@ test('a title that only props can change is judged by who passes them', async ()
 test('two files name the same place by different marks', async () => {
 	const marks = async (filename: string) =>
 		markup(await compile(`<Card>{count}<Icon />${go}</Card>`, filename)).match(/<!--t:[^>]+-->/g);
-	const [one, other] = [await marks('src/One.tsrx'), await marks('src/Two.tsrx')];
+	const [one, other] = [await marks('src/One.tsui'), await marks('src/Two.tsui')];
 	expect(one).toHaveLength(1);
 	expect(other).toHaveLength(1);
 	expect(one).not.toEqual(other);
-	expect(await marks('src/One.tsrx')).toEqual(one);
+	expect(await marks('src/One.tsui')).toEqual(one);
 });
 
 test('text in a component that is the page root is followed, or refused as in any other element', async () => {

@@ -3,7 +3,7 @@ import { compileTsrxModule } from '../src/index.ts';
 
 // A destructured @for loop name reads each of its names off one row item the compiler names.
 async function compile(source: string) {
-	return compileTsrxModule({ filename: 'src/rows.tsrx', source, symbols: [] });
+	return compileTsrxModule({ filename: 'src/rows.tsui', source, symbols: [] });
 }
 
 for (const [header, key, keyPath, aliases] of [

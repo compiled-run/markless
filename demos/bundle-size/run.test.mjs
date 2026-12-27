@@ -5,7 +5,7 @@ import { splitChunkBytes, validateBundleSizeResult } from './run.mjs';
 
 test('bundle-size splits a packed chunk by attributed bytes, runtime and glue as framework', () => {
 	const split = splitChunkBytes({ raw: 1000, gzip: 400, brotli: 300 }, [
-		['author', 'src/root.tsrx', 200],
+		['author', 'src/root.tsui', 200],
 		['glue', 'vite/preload-helper.js', 100],
 		['runtime', 'web/render', 500],
 		['third-party', 'npm:lodash', 200],

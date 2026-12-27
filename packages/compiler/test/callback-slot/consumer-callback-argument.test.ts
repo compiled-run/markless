@@ -27,7 +27,7 @@ export function InnerRoot({ checked = false, onChange, children }) @{
 }`;
 
 const BOX_SOURCE = `import { shared, state } from '@markless/core';
-import { InnerRoot } from './inner.tsrx';
+import { InnerRoot } from './inner.tsui';
 export const boxState = shared(
 	() => {
 		const box = state({ checked: false });
@@ -52,7 +52,7 @@ export function BoxRoot({ checked = false, onChange, children }) @{
 }`;
 
 const APP_SOURCE = `import { state } from '@markless/core';
-import { BoxRoot } from './box.tsrx';
+import { BoxRoot } from './box.tsui';
 export function App() @{
 	let seen = state('none');
 	<main>
@@ -79,12 +79,12 @@ function unansweredDispatchers(compiled: Compiled): ReadonlyArray<Extracted> {
 
 async function compileStack() {
 	const inner = await compileTsrxModule({
-		filename: 'src/inner.tsrx',
+		filename: 'src/inner.tsui',
 		source: INNER_SOURCE,
 		symbols: [],
 	});
 	const box = await compileTsrxModule({
-		filename: 'src/box.tsrx',
+		filename: 'src/box.tsui',
 		source: BOX_SOURCE,
 		symbols: unansweredDispatchers(inner).map((captureSymbol, index) => ({
 			id: `imported:inner:${index}`,
@@ -96,7 +96,7 @@ async function compileStack() {
 		})),
 	});
 	const app = await compileTsrxModule({
-		filename: 'src/App.tsrx',
+		filename: 'src/App.tsui',
 		source: APP_SOURCE,
 		symbols: unansweredDispatchers(box).map((captureSymbol, index) => ({
 			id: `imported:box:${index}`,

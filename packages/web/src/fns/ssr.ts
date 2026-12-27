@@ -19,6 +19,7 @@ import type {
 	ComposeChildOutput,
 	ComposeGraphProps,
 	ComposeGraphRead,
+	ComposeGraphText,
 	ComposeMappedKeyedRepeat,
 	ComposeRowTemplate,
 	ComposeStateDraft,
@@ -48,6 +49,7 @@ import type {
 	ProtocolBranchArmSeed,
 	ProtocolBranchIdrefSite,
 	ProtocolComposedGraphProp,
+	ProtocolViewPayload,
 } from '@markless/serializer';
 
 // SSR composition works on DRAFT payload records: the shapes the protocol
@@ -153,6 +155,7 @@ type SsrChildOutput = ComposeChildOutput & {
 	readonly view?: SsrViewDraft;
 	readonly externalSymbolIds?: ReadonlyArray<string>;
 	readonly propEvents?: ReadonlyArray<SsrPropEvent>;
+	readonly structureTokens?: ReadonlyArray<unknown>;
 };
 type SsrChildComponent = {
 	readonly renderSsr?: ((
@@ -911,10 +914,10 @@ export function marklessSsrAttachSnapshots<T extends ComposeStateDraft>(
 		),
 	});
 }
-export function marklessSsrMergeBranches(
-	payloadBranches: ReadonlyArray<SsrBranchRecord> | undefined,
+export function marklessSsrMergeBranches<Branch extends { readonly id: string }>(
+	payloadBranches: ReadonlyArray<Branch> | undefined,
 	runtimeBranches: ReadonlyArray<SsrBranchArmSelection>,
-) {
+): Branch[] {
 	const servedById = new Map(runtimeBranches.map((branch) => [branch.id, branch]));
 	return (payloadBranches ?? []).map((branch) => {
 		const served = servedById.get(branch.id);
@@ -1341,19 +1344,21 @@ function marklessSsrComposedView(
 		{ locators, events, domUpdates, behaviors, elementHandles, keyedRepeats },
 		idPrefix,
 	);
+	const composedView: SsrViewDraft = {
+		...view,
+		locators,
+		events,
+		domUpdates,
+		keyedRepeats,
+		behaviors,
+		elementHandles,
+		branches: composedBranches,
+		asyncBoundaries: armizedBoundaries,
+		...(Object.keys(asyncRunners).length > 0 ? { asyncRunners } : {}),
+	};
 	return {
-		view: {
-			...view,
-			locators,
-			events,
-			domUpdates,
-			keyedRepeats,
-			behaviors,
-			elementHandles,
-			branches: composedBranches,
-			asyncBoundaries: armizedBoundaries,
-			...(Object.keys(asyncRunners).length > 0 ? { asyncRunners } : {}),
-		},
+		// The drafts are complete here: from now on this is the view the page is served.
+		view: composedView as SsrViewDraft & ProtocolViewPayload,
 		elementCount: structure.elementCount,
 		externalSymbolIds: [...externalSymbolIds],
 	};
@@ -1665,7 +1670,7 @@ function marklessSsrChildServed(
 /** A child's write as this page files it: a text of this page's own, shown by the child, brings its own write. */
 function marklessComposedDomUpdates<T extends object>(
 	update: T,
-	mapped: ComposeGraphRead | ReadonlyArray<ComposeGraphRead>,
+	mapped: ComposeGraphText | ReadonlyArray<ComposeGraphText>,
 	hostNodeId: string,
 	symbolId: string | undefined,
 ) {
@@ -1673,7 +1678,7 @@ function marklessComposedDomUpdates<T extends object>(
 		...update,
 		...read,
 		hostNodeId,
-		...((writer ?? symbolId) ? { symbolId: (writer ?? symbolId) as string } : {}),
+		...((writer ?? symbolId) ? { symbolId: writer ?? symbolId } : {}),
 	}));
 }
 

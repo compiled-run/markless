@@ -10,9 +10,9 @@ import type { PrerenderDataDefinition, PrerenderDataSurface } from '../../src/pr
 // so the client pass has to reach it too — through every composed link down to
 // the child's own `children`, whether or not that link roots a widget.
 
-const OUTER = 'shared:src/nested.tsrx#outerState';
+const OUTER = 'shared:src/nested.tsui#outerState';
 const OUTER_NODE = `${OUTER}/state:outer`;
-const NESTED = 'shared:src/nested.tsrx#nestedState';
+const NESTED = 'shared:src/nested.tsui#nestedState';
 
 function rooting(name: string, definitionId: string): PrerenderDataDefinition {
 	return {

@@ -1,7 +1,7 @@
 import { afterEach, expect, test } from 'vitest';
 import { cleanup, render } from '../src/index.ts';
-import AviaryFault from './fixtures/chained-async-aviary-fault.tsrx';
-import QuarryConfluence from './fixtures/chained-async-quarry-confluence.tsrx';
+import AviaryFault from './fixtures/chained-async-aviary-fault.tsui';
+import QuarryConfluence from './fixtures/chained-async-quarry-confluence.tsui';
 
 afterEach(() => cleanup());
 

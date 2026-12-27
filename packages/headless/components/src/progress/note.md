@@ -15,7 +15,7 @@ value that early: the compiler refuses such a placement with
 module, and every consumer of this family imports the part, so that placement is
 not refused here — it silently leaves the bar on its percentage, which is why there
 is no scenario for it and why the guard in `valueText` checks for a string. A
-measurement passed as a `children` prop stays live: `scenarios/measurement.tsrx`
+measurement passed as a `children` prop stays live: `scenarios/measurement.tsui`
 changes it from a click and the bar follows even when the value label is the only
 reader. What does not follow is the value label's own projection of those children
 when it sits inside an `@if` arm: the arm-update symbol reads the part-local prop

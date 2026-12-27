@@ -60,6 +60,30 @@ test('a component found behind one that waited gets a round of its own', async (
 	gate.close();
 });
 
+test('a module that waits for the callers goes after every round of theirs, and holds nothing twice', async () => {
+	const { gate, log, wait } = await gateOver();
+	wait('form', gate.afterCallers('form', resolve));
+	wait('panel', gate.delay('panel', resolve, { compiled: false }));
+	wait('runtime', gate.hold('runtime', resolve));
+	gate.parsed(module('entry', 'form', 'panel', 'runtime'), resolve);
+	await turn();
+	expect(log).toEqual(['relink', 'panel']);
+	gate.parsed(module('panel', 'icon'), resolve);
+	await turn();
+	expect(log).toEqual(['relink', 'panel']);
+	gate.parsed(module('icon'), resolve);
+	await turn();
+	expect(log).toEqual(['relink', 'panel', 'form']);
+	wait('inner form', gate.afterCallers('inner form', resolve));
+	gate.parsed(module('form', 'inner form'), resolve);
+	await turn();
+	expect(log).toEqual(['relink', 'panel', 'form', 'inner form']);
+	gate.parsed(module('inner form'), resolve);
+	await turn();
+	expect(log).toEqual(['relink', 'panel', 'form', 'inner form', 'parts', 'runtime']);
+	gate.close();
+});
+
 test('a module nobody reports parsed holds the rest only until the graph is quiet', async () => {
 	const { gate, log, wait } = await gateOver();
 	wait('panel', gate.delay('panel', resolve, { compiled: false }));

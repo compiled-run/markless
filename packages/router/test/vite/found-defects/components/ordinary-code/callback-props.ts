@@ -13,7 +13,7 @@ export const callbackProps: readonly OrdinaryPage[] = [
 		id: 'callback-next-line',
 		says: "a callback prop's write is there on the caller's next line",
 		files: {
-			'child.tsrx': child(
+			'child.tsui': child(
 				'onBump, total',
 				'readonly onBump: () => void; readonly total: number',
 				`let seen = state(-1);
@@ -24,7 +24,7 @@ export const callbackProps: readonly OrdinaryPage[] = [
 			),
 		},
 		page: `import { state } from '@markless/core';
-import { Child } from './child.tsrx';
+import { Child } from './child.tsui';
 
 export default function Page() @{
 	let total = state(0);
@@ -41,7 +41,7 @@ export default function Page() @{
 		id: 'callback-answers',
 		says: "a callback prop's answer is a value, in an array method and in an if",
 		files: {
-			'child.tsrx': child(
+			'child.tsui': child(
 				'fmt, keep',
 				'readonly fmt: (n: number) => string; readonly keep: (n: number) => boolean',
 				`let seen = state('-');
@@ -56,7 +56,7 @@ export default function Page() @{
 			),
 		},
 		page: `import { state } from '@markless/core';
-import { Child } from './child.tsrx';
+import { Child } from './child.tsui';
 
 export default function Page() @{
 	let least = state(2);
@@ -70,7 +70,7 @@ export default function Page() @{
 		id: 'callback-throws',
 		says: 'a callback prop that throws is caught where it was called',
 		files: {
-			'child.tsrx': child(
+			'child.tsui': child(
 				'check',
 				'readonly check: () => void',
 				`let seen = state('-');
@@ -84,7 +84,7 @@ export default function Page() @{
 			),
 		},
 		page: `import { state } from '@markless/core';
-import { Child } from './child.tsrx';
+import { Child } from './child.tsui';
 const refuse = (reason: string) => { throw new Error(reason); };
 
 export default function Page() @{
@@ -99,7 +99,7 @@ export default function Page() @{
 		id: 'callback-async',
 		says: "the statement after a callback prop nobody awaited runs before that callback's later writes",
 		files: {
-			'child.tsrx': child(
+			'child.tsui': child(
 				'onSave, onNext',
 				'readonly onSave: () => Promise<number>; readonly onNext: () => void',
 				`let got = state(0);
@@ -111,7 +111,7 @@ export default function Page() @{
 			),
 		},
 		page: `import { state } from '@markless/core';
-import { Child } from './child.tsrx';
+import { Child } from './child.tsui';
 
 export default function Page() @{
 	let steps = state([] as string[]);
@@ -139,13 +139,13 @@ export default function Page() @{
 		id: 'callback-two-files',
 		says: 'a callback prop handed on through two components answers its caller at once',
 		files: {
-			'child.tsrx': child(
+			'child.tsui': child(
 				'ask',
 				'readonly ask: (n: number) => number',
 				`let seen = state(0);
 	<button type="button" data-t="go" onClick={() => { seen = ask(seen + 1); }}>{seen}</button>`,
 			),
-			'between.tsrx': `import { Child } from './child.tsrx';
+			'between.tsui': `import { Child } from './child.tsui';
 
 export function Between({ ask }: { readonly ask: (n: number) => number }) @{
 	<p><Child ask={(n) => ask(n) * 2} /></p>
@@ -153,7 +153,7 @@ export function Between({ ask }: { readonly ask: (n: number) => number }) @{
 `,
 		},
 		page: `import { state } from '@markless/core';
-import { Between } from './between.tsrx';
+import { Between } from './between.tsui';
 
 export default function Page() @{
 	let calls = state(0);

@@ -1,7 +1,8 @@
 import { connect } from 'node:net';
 import { reportClientBuildProgress } from '../../../src/vite/separate-client-build.ts';
 
-reportClientBuildProgress(20);
+// Idle is under 1% of the interval, and a report itself costs about 0.3 ms: reporting every 20 ms, an idle child looks busy.
+reportClientBuildProgress(process.argv[2] === 'stall' ? 250 : 20);
 if (process.argv[2] === 'busy') {
 	const until = performance.now() + 1_000;
 	while (performance.now() < until) {
@@ -24,8 +25,7 @@ if (process.argv[2] === 'long-step') {
 	process.exit(0);
 }
 if (process.argv[2] === 'blocked') {
-	// Like a wait on a lock nobody frees: a few reports, then the event loop never turns and nothing works.
-	await new Promise((resolve) => setTimeout(resolve, 100));
+	// Like a wait on a lock nobody frees: the event loop never turns and nothing works.
 	Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0);
 }
 // Like a file watcher a plugin left open: it holds the process, and the awaited build never settles.

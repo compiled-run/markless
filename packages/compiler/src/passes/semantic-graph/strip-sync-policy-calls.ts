@@ -1,5 +1,5 @@
-import { walk, type Node, type Program } from 'yuku';
-import { is } from 'yuku/utils';
+import { walk, type Node, type Program } from '@markless/yuku/yuku';
+import { is } from '@markless/yuku/yuku/utils';
 import { isFunctionNode, type FunctionNode } from '../../ast/nodes.ts';
 import { parseJavaScriptModule } from '../../js-ast.ts';
 import type {

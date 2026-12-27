@@ -8,6 +8,7 @@ import {
 	type YukuModule,
 	type YukuSymbol,
 } from './analyzer.ts';
+import { isMarklessSourceFile } from '../../../compiler/src/source-files.ts';
 
 export type PropEntry = {
 	name: string;
@@ -45,7 +46,7 @@ const collectSources = (): Map<string, string> => {
 			withFileTypes: true,
 		})) {
 			if (!entry.isFile()) continue;
-			if (!entry.name.endsWith('.ts') && !entry.name.endsWith('.tsrx')) continue;
+			if (!entry.name.endsWith('.ts') && !isMarklessSourceFile(entry.name)) continue;
 			if (NON_SOURCE.test(entry.name)) continue;
 			const path = `${familyDir}/${entry.name}`;
 			sources.set(path, readSource(path));
@@ -327,9 +328,9 @@ const familyParts = (analyzer: YukuAnalyzer, familyDir: string): PartEntry[] => 
 	for (const entry of [...index.exports].sort((a, b) => a.node.start - b.node.start)) {
 		if (entry.typeOnly || entry.kind === 'star' || !entry.name || !entry.fromName) continue;
 		const target = entry.resolvedFile;
-		// A part is a component, and a component is authored in TSRX. The plain
+		// A part is a component, and a component is authored in TSUI. The plain
 		// `.ts` helpers a family also re-exports are not parts.
-		if (!target || !target.path?.endsWith('.tsrx')) continue;
+		if (!target || !target.path || !isMarklessSourceFile(target.path)) continue;
 		const resolved = exportedSymbol(analyzer, target, entry.fromName);
 		if (!resolved || resolved.node.type !== 'FunctionDeclaration') continue;
 		if (seenComponents.has(resolved.node)) continue;

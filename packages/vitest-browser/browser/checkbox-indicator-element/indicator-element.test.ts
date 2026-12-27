@@ -1,6 +1,6 @@
 import { afterEach, expect, test } from 'vitest';
 import { cleanup, render, renderSSR } from '../../src/index.ts';
-import { Boxes } from './indicator-element.tsrx';
+import { Boxes } from './indicator-element.tsui';
 
 // The indicator shows its children only while the box is ticked, and those
 // children may be elements (an icon, a styled span), not just text.

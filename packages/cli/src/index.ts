@@ -1,8 +1,10 @@
 import { findNodeAtLocation, parseTree } from 'jsonc-parser';
+import { isMarklessSourceFile } from '@markless/compiler/source-files';
 import { basename, dirname, normalize, resolve } from 'pathe';
 import { withoutTrailingSlash } from 'ufo';
 import {
 	AGENT_NOTE_COPY,
+	AGENTS_COMMAND,
 	AGENT_REGISTRY,
 	ALL_WRITABLE_AGENTS,
 	addAgentSkills,
@@ -26,7 +28,8 @@ import {
 	workspaceJoinNote,
 	type EnclosingWorkspace,
 } from './workspace.ts';
-import { pnpmWorkspaceYaml } from './pnpm-settings.ts';
+import { pnpmWorkspaceYaml, switchToPnpmReadme } from './pnpm-settings.ts';
+import { YARN_SETTINGS_FILE, releaseAgeNote, yarnReadsReleaseAge } from './release-age.ts';
 import { tsrxLinters, withTsrxLinters } from './tsrx-lint.ts';
 import { STARTER_DEV_PORTS } from './starter-ports.ts';
 
@@ -66,12 +69,12 @@ export const STARTER_CHOICES = [
 	{
 		value: 'minimal',
 		label: 'Learn Markless',
-		hint: 'A small TSRX counter app. Best first project.',
+		hint: 'A small TSUI counter app. Best first project.',
 	},
 	{
 		value: 'app',
 		label: 'Build an app',
-		hint: 'A routed app with document.tsrx plus 404 and 500 pages.',
+		hint: 'A routed app with document.tsui plus 404 and 500 pages.',
 	},
 	{
 		value: 'docs',
@@ -87,11 +90,11 @@ export const STARTER_CHOICES = [
 
 export const EDITOR_CHOICES = [
 	{ value: 'vscode', label: 'VS Code', hint: 'Also Cursor and Windsurf.' },
-	{ value: 'zed', label: 'Zed', hint: '' },
+	{ value: 'zed', label: 'Zed', hint: 'Writes no editor settings yet.' },
 	{ value: 'none', label: 'Other', hint: 'Writes no editor settings.' },
 ] as const satisfies readonly Choice<Editor>[];
 
-const EDITOR_SETTINGS_DIRECTORIES = { vscode: '.vscode/', zed: '.zed/' } as const;
+const EDITOR_SETTINGS_DIRECTORIES = { vscode: '.vscode/' } as const;
 
 /** Picks the editor whose integrated terminal is running this setup, falling back to VS Code. */
 export function detectEditor(env: ProgramRuntime['env']): Editor {
@@ -450,6 +453,10 @@ export class CreateProgram {
 		if (enclosing && joinsWorkspace({ enclosing, workspace: options.workspace })) {
 			await joinEnclosingWorkspace(enclosing, runtime);
 		}
+		if (enclosing && !standsAlone({ enclosing, workspace: options.workspace })) {
+			const note = await releaseAgeNote(enclosing, runtime);
+			if (note) runtime.stdout?.write(note);
+		}
 
 		if (options.install) {
 			await installDependencies(options, targetDir, runtime);
@@ -473,6 +480,11 @@ export class CreateProgram {
 	async run(args: readonly string[], runtime: ProgramRuntime): Promise<void> {
 		if (args[0] === 'agents') {
 			await this.runAgentsCommand(args.slice(1), runtime);
+			return;
+		}
+		if (args[0] === 'upgrade') {
+			const { runUpgradeCommand } = await import('./upgrade-tsui/command.ts');
+			await runUpgradeCommand(args.slice(1), runtime);
 			return;
 		}
 		const input = this.validate(args, runtime);
@@ -675,7 +687,7 @@ async function promptForAgents(
 	const found = await findInstalledAgents(runtime);
 	if (found.length === 0) {
 		runtime.stdout?.write(
-			'○  No coding agents found on this machine — skipping agent setup.\n   (Add one later with: npx markless agents add)\n',
+			`○  No coding agents found on this machine — skipping agent setup.\n   (Add one later with: ${AGENTS_COMMAND} add)\n`,
 		);
 		return [];
 	}
@@ -815,18 +827,28 @@ async function writeStarter(
 	runtime: ProgramRuntime,
 ): Promise<void> {
 	const fs = runtime.fs;
-	const files = await starterFiles(options, fs);
 	const manager = options.packageManager;
 	const alone = standsAlone({
 		enclosing: options.enclosingWorkspace,
 		workspace: options.workspace,
 	});
+	const files = await starterFiles(options, alone, fs);
 	const manifest = files.find((file) => file.path === 'package.json')!;
 	if (manager === 'pnpm' && alone) {
 		files.push({
 			path: 'pnpm-workspace.yaml',
 			contents: pnpmWorkspaceYaml(runtime.env, tsrxLinters(manifest.contents)),
 		});
+	}
+	if (manager === 'yarn' && alone && yarnReadsReleaseAge(runtime.env)) {
+		files.push(YARN_SETTINGS_FILE);
+	}
+	if (manager === 'npm' && alone) {
+		const readme = files.find((file) => file.path === 'README.md')!;
+		files[files.indexOf(readme)] = {
+			...readme,
+			contents: readme.contents + switchToPnpmReadme(tsrxLinters(manifest.contents)),
+		};
 	}
 	files[files.indexOf(manifest)] = {
 		...manifest,
@@ -844,12 +866,14 @@ async function writeStarter(
 
 async function starterFiles(
 	options: CreateOptions & { readonly editor: Editor },
+	alone: boolean,
 	fs: ProgramFileSystem,
 ): Promise<StarterFile[]> {
 	const directories = [
 		new URL('common/', TEMPLATE_ROOT),
 		new URL(`formats/${options.format}/`, TEMPLATE_ROOT),
 		...starterTemplateDirectories(options.starter),
+		...(alone ? [] : [new URL('workspace/', TEMPLATE_ROOT)]),
 	];
 	const files = (
 		await Promise.all(directories.map((directory) => readTemplateDirectory(directory, fs)))
@@ -865,6 +889,7 @@ async function starterFiles(
 	const renderedFiles = renderTemplateFiles(files, {
 		devUrl: `http://localhost:${STARTER_DEV_PORTS[options.starter]}`,
 		install: `${options.packageManager} install`,
+		lintNote: alone ? '' : ' (in this workspace, `vp lint` typed by hand skips `.tsui`)',
 		marklessVersion: await marklessVersion(fs),
 		packageName: packageName(options.target),
 		run: `${options.packageManager} run`,
@@ -876,7 +901,7 @@ async function starterFiles(
 	);
 }
 
-const TYPE_CHECKED_FILE = /\.(?:ts|tsrx)$/;
+const isTypeCheckedFile = (path: string) => path.endsWith('.ts') || isMarklessSourceFile(path);
 
 // tsconfig `include` lists the template's own entry, then each top-level file or folder the starter writes TypeScript into, and nothing it does not write.
 // `pages` counts even when every page is MDX: nothing imports a page, so one added later is checked only from here.
@@ -887,7 +912,7 @@ function withTypeCheckedPaths(tsconfig: string, files: readonly StarterFile[]): 
 		.filter(
 			(file) =>
 				file.path.startsWith('pages/') ||
-				(TYPE_CHECKED_FILE.test(file.path) && !file.path.startsWith('scripts/')),
+				(isTypeCheckedFile(file.path) && !file.path.startsWith('scripts/')),
 		)
 		.map((file) => file.path.split('/')[0]!);
 	const include = [...new Set(written)].toSorted((left, right) => left.localeCompare(right));
@@ -1135,6 +1160,7 @@ ${config.description}
 
 Usage:
   create-markless <target> [--yes]
+  create-markless upgrade tsui [folder] [--dry] [--allow-dirty] [--skip <folder>]
 
 Options:
   --yes, -y          Use defaults

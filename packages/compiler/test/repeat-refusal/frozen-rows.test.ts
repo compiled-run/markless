@@ -33,7 +33,7 @@ export function DayList() @{
 `;
 
 test('a module-const collection whose row reads a state cell is lifted onto the graph', async () => {
-	const compiled = await compile('src/frozen-state.tsrx', moduleConstStateRow);
+	const compiled = await compile('src/frozen-state.tsui', moduleConstStateRow);
 
 	expect(errors(compiled)).toEqual([]);
 	expect(compiled.semanticGraph.keyedRepeats[0]?.collectionGraphNodeId).toMatch(/^computed:/);
@@ -41,7 +41,7 @@ test('a module-const collection whose row reads a state cell is lifted onto the 
 
 test('a module-const collection whose row reads a shared-instance computed is lifted', async () => {
 	const compiled = await compile(
-		'src/frozen-shared.tsrx',
+		'src/frozen-shared.tsui',
 		`
 import { shared, state, computed } from '@markless/core';
 
@@ -70,7 +70,7 @@ export function DayList() @{
 
 test('an imported collection whose row reads a prop is lifted', async () => {
 	const compiled = await compile(
-		'src/frozen-prop.tsrx',
+		'src/frozen-prop.tsui',
 		`
 import { WEEKDAYS } from './weekdays.ts';
 
@@ -90,7 +90,7 @@ export function DayList({ locale }: { locale: string }) @{
 
 test('a reactive read recombined with the row item is lifted too', async () => {
 	const compiled = await compile(
-		'src/frozen-composite.tsrx',
+		'src/frozen-composite.tsui',
 		`
 import { state } from '@markless/core';
 
@@ -113,7 +113,7 @@ export function DayList() @{
 
 test('a module-const collection with static rows still compiles', async () => {
 	const compiled = await compile(
-		'src/static-rows.tsrx',
+		'src/static-rows.tsui',
 		`
 import { state } from '@markless/core';
 
@@ -140,7 +140,7 @@ export function DayList() @{
 
 test('a module-const collection whose row only reads the item still compiles', async () => {
 	const compiled = await compile(
-		'src/item-only.tsrx',
+		'src/item-only.tsui',
 		`
 const WEEKDAYS = ['mon', 'tue'];
 
@@ -160,7 +160,7 @@ export function DayList() @{
 
 test('a state-backed collection with reactive rows still compiles', async () => {
 	const compiled = await compile(
-		'src/reactive-rows.tsrx',
+		'src/reactive-rows.tsui',
 		`
 import { state } from '@markless/core';
 
@@ -181,7 +181,7 @@ export function DayList() @{
 
 test('a handler read inside a frozen row is not a refusal', async () => {
 	const compiled = await compile(
-		'src/handler-read.tsrx',
+		'src/handler-read.tsui',
 		`
 import { state } from '@markless/core';
 
@@ -203,7 +203,7 @@ export function DayList() @{
 
 test('a nested repeat over the row item does not trip the refusal', async () => {
 	const compiled = await compile(
-		'src/nested-static.tsrx',
+		'src/nested-static.tsui',
 		`
 const GROUPS = [
 	{ id: 'a', items: ['x', 'y'] },
@@ -228,7 +228,7 @@ export function List() @{
 
 test('a reactive read in a nested row lifts the outer module-const collection', async () => {
 	const compiled = await compile(
-		'src/nested-reactive.tsrx',
+		'src/nested-reactive.tsui',
 		`
 import { state } from '@markless/core';
 
@@ -254,7 +254,7 @@ export function List() @{
 
 test('a collection built from a first-render-only body local is still refused, with the fix', async () => {
 	const compiled = await compile(
-		'src/frozen-let.tsrx',
+		'src/frozen-let.tsui',
 		`
 import { state } from '@markless/core';
 
@@ -286,7 +286,7 @@ export function DayList() @{
 
 test('a module-const collection nested in another row is still refused, with the fix', async () => {
 	const compiled = await compile(
-		'src/frozen-nested-const.tsrx',
+		'src/frozen-nested-const.tsui',
 		`
 import { state } from '@markless/core';
 

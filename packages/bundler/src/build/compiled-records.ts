@@ -28,7 +28,7 @@ export function recordsOwner(id: string): string | undefined {
 const RECORDS_WRITER_MODULES: ReadonlySet<string> = new Set([
 	'web/fns/compiled-records',
 	'serializer/compiled-records',
-	'serializer/protocol-compiled-records',
+	'serializer/records/compiled',
 ]);
 
 /** The code that writes a page's named records out: only a page moved to in place runs it. */

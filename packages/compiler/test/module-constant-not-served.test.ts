@@ -43,7 +43,7 @@ function liftedIds(compiled: Awaited<ReturnType<typeof compile>>, sources: Reado
 
 test('an imported constant an arm shows or a list repeats is not served into the page', async () => {
 	const compiled = await compile(
-		'src/Drawing.tsrx',
+		'src/Drawing.tsui',
 		`
 import { state } from '@markless/core';
 import { art } from './drawing.art.ts';
@@ -77,7 +77,7 @@ export function Drawing() @{
 
 test('an arm value that also reads a prop is still served', async () => {
 	const compiled = await compile(
-		'src/Tagged.tsrx',
+		'src/Tagged.tsui',
 		`
 import { state } from '@markless/core';
 import { art } from './drawing.art.ts';

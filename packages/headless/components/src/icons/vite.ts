@@ -1,3 +1,7 @@
+import {
+	isMarklessSourceFile,
+	MARKLESS_SOURCE_ENDING_PATTERN,
+} from '@markless/compiler/source-files';
 import type { Plugin } from 'vite';
 import { CollectionLoader, installedPrefixes } from './collection-loader.ts';
 import { packName } from './naming.ts';
@@ -7,7 +11,7 @@ import { transformTsrx } from './transform/tsrx.ts';
 
 export type { IconPackOptions, IconsOptions } from './options.ts';
 
-export const ICON_SOURCE_ID = /\.(?:tsrx|mdx)(?:$|[?#])/;
+export const ICON_SOURCE_ID = new RegExp(`\\.(?:${MARKLESS_SOURCE_ENDING_PATTERN}|mdx)(?:$|[?#])`);
 
 export function icons(input: IconsOptions = {}): Plugin {
 	const options = resolveOptions(input);
@@ -31,7 +35,7 @@ export function icons(input: IconsOptions = {}): Plugin {
 }
 
 /**
- * The plugin's rewrite without Vite: each icon tag in a `.tsrx` or `.mdx` source becomes its inline `<svg>`, for a build
+ * The plugin's rewrite without Vite: each icon tag in a `.tsui` or `.mdx` source becomes its inline `<svg>`, for a build
  * that reads sources itself (a phone app's).
  */
 export function iconSourceTransform(
@@ -49,7 +53,7 @@ export function iconSourceTransform(
 		if (last?.code !== code) {
 			const warnings: string[] = [];
 			const diagnostic = (message: string) => warnings.push(message);
-			const transformed = filename.endsWith('.tsrx')
+			const transformed = isMarklessSourceFile(filename)
 				? transformTsrx(code, filename, options, loader, diagnostic)
 				: filename.endsWith('.mdx')
 					? transformMdx(code, filename, options, loader, diagnostic)

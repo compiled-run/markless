@@ -47,7 +47,7 @@ export default function App() @{
 /** Every byte the compiler hands the bundler for the browser: the module and all its generated modules. */
 async function emittedClientBytes(source) {
 	const result = await transformTsrxModule({
-		filename: '/construct-glue/src/App.tsrx',
+		filename: '/construct-glue/src/App.tsui',
 		source,
 		environment: 'client',
 	});

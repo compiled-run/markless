@@ -1,6 +1,6 @@
 import { afterEach, expect, test } from 'vitest';
 import { cleanup, render, renderSSR } from '../../src/index.ts';
-import { OpenTasks } from './open-tasks.tsrx';
+import { OpenTasks } from './open-tasks.tsui';
 
 afterEach(cleanup);
 

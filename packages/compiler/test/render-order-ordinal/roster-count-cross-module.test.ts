@@ -42,9 +42,9 @@ async function compileChain(...modules: ReadonlyArray<Module>) {
 /** The module deriving the count is always compiled last, so it links the rest. */
 function root(source: string): Module {
 	return {
-		filename: 'src/IcRoot.tsrx',
+		filename: 'src/IcRoot.tsui',
 		source: ROOT_PRELUDE + source,
-		importSource: './IcRoot.tsrx',
+		importSource: './IcRoot.tsui',
 	};
 }
 
@@ -65,16 +65,16 @@ function propSpendsFor(
 test("a module publishes which of its components' props are spent", async () => {
 	const [label] = await compileChain(
 		{
-			filename: 'src/IcLabel.tsrx',
+			filename: 'src/IcLabel.tsui',
 			source: `
 export function IcLabel({ total, caption }) @{
 	<span data-label ui-last={total - 1}>{caption}</span>
 }
 `,
-			importSource: './IcLabel.tsrx',
+			importSource: './IcLabel.tsui',
 		},
 		root(`
-import { IcLabel } from './IcLabel.tsrx';
+import { IcLabel } from './IcLabel.tsui';
 
 export function IcRoot() @{
 	const w = ic();
@@ -99,17 +99,17 @@ export function IcRoot() @{
 test('a count printed in an imported child stays legal', async () => {
 	const [, rootResult] = await compileChain(
 		{
-			filename: 'src/IcLabel.tsrx',
+			filename: 'src/IcLabel.tsui',
 			source: `
 export function IcLabel({ total }) @{
 	<span data-label ui-max={total}>{total}</span>
 }
 `,
-			importSource: './IcLabel.tsrx',
+			importSource: './IcLabel.tsui',
 		},
 		root(`
 import { computed } from '@markless/core';
-import { IcLabel } from './IcLabel.tsrx';
+import { IcLabel } from './IcLabel.tsui';
 
 export function IcRoot() @{
 	const w = ic();
@@ -130,17 +130,17 @@ export function IcRoot() @{
 test("a count spent in an imported child's attribute is refused", async () => {
 	const [, rootResult] = await compileChain(
 		{
-			filename: 'src/IcLabel.tsrx',
+			filename: 'src/IcLabel.tsui',
 			source: `
 export function IcLabel({ total }) @{
 	<span data-label ui-last={total - 1}>{total}</span>
 }
 `,
-			importSource: './IcLabel.tsrx',
+			importSource: './IcLabel.tsui',
 		},
 		root(`
 import { computed } from '@markless/core';
-import { IcLabel } from './IcLabel.tsrx';
+import { IcLabel } from './IcLabel.tsui';
 
 export function IcRoot() @{
 	const w = ic();
@@ -164,17 +164,17 @@ export function IcRoot() @{
 test("a count spent in an imported child's text is refused", async () => {
 	const [, rootResult] = await compileChain(
 		{
-			filename: 'src/IcLabel.tsrx',
+			filename: 'src/IcLabel.tsui',
 			source: `
 export function IcLabel({ total }) @{
 	<span data-label>{\`\${total - 1} left\`}</span>
 }
 `,
-			importSource: './IcLabel.tsrx',
+			importSource: './IcLabel.tsui',
 		},
 		root(`
 import { computed } from '@markless/core';
-import { IcLabel } from './IcLabel.tsrx';
+import { IcLabel } from './IcLabel.tsui';
 
 export function IcRoot() @{
 	const w = ic();
@@ -195,7 +195,7 @@ export function IcRoot() @{
 test('a derive off the prop in an imported child is refused, naming prop and child', async () => {
 	const [, rootResult] = await compileChain(
 		{
-			filename: 'src/IcLabel.tsrx',
+			filename: 'src/IcLabel.tsui',
 			source: `
 import { computed } from '@markless/core';
 
@@ -205,11 +205,11 @@ export function IcLabel({ total }) @{
 	<span data-label ui-last={last}>{total}</span>
 }
 `,
-			importSource: './IcLabel.tsrx',
+			importSource: './IcLabel.tsui',
 		},
 		root(`
 import { computed } from '@markless/core';
-import { IcLabel } from './IcLabel.tsrx';
+import { IcLabel } from './IcLabel.tsui';
 
 export function IcRoot() @{
 	const w = ic();
@@ -231,17 +231,17 @@ export function IcRoot() @{
 test('a renamed prop is refused under the name the imported child gave it', async () => {
 	const [, rootResult] = await compileChain(
 		{
-			filename: 'src/IcLabel.tsrx',
+			filename: 'src/IcLabel.tsui',
 			source: `
 export function IcLabel({ max }) @{
 	<span data-label ui-last={max - 1}>{max}</span>
 }
 `,
-			importSource: './IcLabel.tsrx',
+			importSource: './IcLabel.tsui',
 		},
 		root(`
 import { computed } from '@markless/core';
-import { IcLabel } from './IcLabel.tsrx';
+import { IcLabel } from './IcLabel.tsui';
 
 export function IcRoot() @{
 	const w = ic();
@@ -267,28 +267,28 @@ export function IcRoot() @{
 test('a count passed two module edges down is refused where it is spent', async () => {
 	const [count, label, rootResult] = await compileChain(
 		{
-			filename: 'src/IcCount.tsrx',
+			filename: 'src/IcCount.tsui',
 			source: `
 export function IcCount({ shown }) @{
 	<b data-count ui-last={shown - 1}>{shown}</b>
 }
 `,
-			importSource: './IcCount.tsrx',
+			importSource: './IcCount.tsui',
 		},
 		{
-			filename: 'src/IcLabel.tsrx',
+			filename: 'src/IcLabel.tsui',
 			source: `
-import { IcCount } from './IcCount.tsrx';
+import { IcCount } from './IcCount.tsui';
 
 export function IcLabel({ total }) @{
 	<span data-label><IcCount shown={total} /></span>
 }
 `,
-			importSource: './IcLabel.tsrx',
+			importSource: './IcLabel.tsui',
 		},
 		root(`
 import { computed } from '@markless/core';
-import { IcLabel } from './IcLabel.tsrx';
+import { IcLabel } from './IcLabel.tsui';
 
 export function IcRoot() @{
 	const w = ic();
@@ -321,17 +321,17 @@ export function IcRoot() @{
 test('a count stringified into an imported child prop is not routed', async () => {
 	const [, rootResult] = await compileChain(
 		{
-			filename: 'src/IcLabel.tsrx',
+			filename: 'src/IcLabel.tsui',
 			source: `
 export function IcLabel({ label }) @{
 	<span data-label ui-label={label + '!'}>{label}</span>
 }
 `,
-			importSource: './IcLabel.tsrx',
+			importSource: './IcLabel.tsui',
 		},
 		root(`
 import { computed } from '@markless/core';
-import { IcLabel } from './IcLabel.tsrx';
+import { IcLabel } from './IcLabel.tsui';
 
 export function IcRoot() @{
 	const w = ic();
@@ -349,17 +349,17 @@ export function IcRoot() @{
 test('an ordinary value passed to the same spending child is not refused', async () => {
 	const [, rootResult] = await compileChain(
 		{
-			filename: 'src/IcLabel.tsrx',
+			filename: 'src/IcLabel.tsui',
 			source: `
 export function IcLabel({ total }) @{
 	<span data-label ui-last={total - 1}>{total}</span>
 }
 `,
-			importSource: './IcLabel.tsrx',
+			importSource: './IcLabel.tsui',
 		},
 		root(`
 import { computed } from '@markless/core';
-import { IcLabel } from './IcLabel.tsrx';
+import { IcLabel } from './IcLabel.tsui';
 
 export function IcRoot() @{
 	const w = ic();
@@ -377,7 +377,7 @@ export function IcRoot() @{
 test('a handler spend in an imported child is not published as a spend', async () => {
 	const [label, rootResult] = await compileChain(
 		{
-			filename: 'src/IcLabel.tsrx',
+			filename: 'src/IcLabel.tsui',
 			source: `
 export function IcLabel({ total, onPick }) @{
 	<button
@@ -388,11 +388,11 @@ export function IcLabel({ total, onPick }) @{
 	>{total}</button>
 }
 `,
-			importSource: './IcLabel.tsrx',
+			importSource: './IcLabel.tsui',
 		},
 		root(`
 import { computed } from '@markless/core';
-import { IcLabel } from './IcLabel.tsrx';
+import { IcLabel } from './IcLabel.tsui';
 
 export function IcRoot() @{
 	const w = ic();

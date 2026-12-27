@@ -1,0 +1,15 @@
+import { Link } from '@markless/router';
+import Counter from '../lib/counter.tsui';
+import { StylePicker } from '../lib/style.tsui';
+
+export default function A() @{
+	<>
+		<main data-page="a">
+			<title>A</title>
+			<h1>A</h1>
+			<StylePicker />
+			<Link href="/b" data-to-b>To B</Link>
+		</main>
+		<Counter />
+	</>
+}

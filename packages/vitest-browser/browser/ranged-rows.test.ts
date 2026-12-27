@@ -1,6 +1,6 @@
 import { afterEach, expect, test } from 'vitest';
 import { cleanup, render, renderSSR } from '../src/index.ts';
-import RangedRowsPage from './ranged-rows/page.tsrx';
+import RangedRowsPage from './ranged-rows/page.tsui';
 
 // Keyed rows that are not one element live between row comments and are reordered, added, removed and rebuilt as whole ranges.
 afterEach(() => cleanup());

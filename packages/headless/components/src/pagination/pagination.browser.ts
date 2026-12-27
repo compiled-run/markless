@@ -2,15 +2,15 @@ import { render, renderSSR } from '@markless/vitest-browser';
 import { page, userEvent } from 'vite-plus/test/browser';
 import { expect, test } from 'vitest';
 import { pageRange } from './pagination-range.ts';
-import Basic from './scenarios/basic.tsrx';
-import Clamped from './scenarios/clamped.tsrx';
-import Disabled from './scenarios/disabled.tsrx';
-import Links from './scenarios/links.tsrx';
-import Products from './scenarios/products.tsrx';
-import SinglePage from './scenarios/single-page.tsrx';
-import TwoWidgets from './scenarios/two-widgets.tsrx';
-import WithOnChange from './scenarios/with-onchange.tsrx';
-import WithoutOnChange from './scenarios/without-onchange.tsrx';
+import Basic from './scenarios/basic.tsui';
+import Clamped from './scenarios/clamped.tsui';
+import Disabled from './scenarios/disabled.tsui';
+import Links from './scenarios/links.tsui';
+import Products from './scenarios/products.tsui';
+import SinglePage from './scenarios/single-page.tsui';
+import TwoWidgets from './scenarios/two-widgets.tsui';
+import WithOnChange from './scenarios/with-onchange.tsui';
+import WithoutOnChange from './scenarios/without-onchange.tsui';
 
 // The page number lives on the ITEM in every scenario; the control inside it takes
 // none.

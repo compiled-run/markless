@@ -1,0 +1,5 @@
+import Root from './hidden.tsui';
+
+export default function Page() @{
+	<Root />
+}

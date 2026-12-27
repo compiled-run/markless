@@ -14,7 +14,7 @@ function messageFor(
 		itemName: 'item',
 		refusal,
 		node,
-		filename: 'page.tsrx',
+		filename: 'page.tsui',
 	}).message;
 }
 
@@ -65,7 +65,7 @@ test('the diagnostic carries the single owner-adjustable severity and its own co
 		itemName: 'item',
 		refusal: { kind: 'unfillable-read', read: 'shout(tags)' },
 		node,
-		filename: 'page.tsrx',
+		filename: 'page.tsui',
 	});
 	expect(diagnostic.code).toBe(KEYED_REPEAT_ROW_MINT_UNSUPPORTED_CODE);
 	expect(diagnostic.severity).toBe(KEYED_REPEAT_ROW_MINT_UNSUPPORTED_SEVERITY);

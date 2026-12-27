@@ -2,8 +2,8 @@ import { box } from '@async/witness';
 import { MARKLESS_DEV_PAGE_EDIT_EVENT } from '../../bundler/src/dev-error/index.ts';
 
 const FIXTURE = 'fixtures/router';
-const TIDES = `${FIXTURE}/pages/tides.tsrx`;
-const REEFS = `${FIXTURE}/pages/reefs.tsrx`;
+const TIDES = `${FIXTURE}/pages/tides.tsui`;
+const REEFS = `${FIXTURE}/pages/reefs.tsui`;
 const WAIT = { timeoutMs: 20_000 };
 const PAGE_EDIT = { client: { hmr: 'none' as const, messages: [MARKLESS_DEV_PAGE_EDIT_EVENT] } };
 

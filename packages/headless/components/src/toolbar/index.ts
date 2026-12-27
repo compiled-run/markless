@@ -5,7 +5,7 @@ export {
 	toolbarItemState as itemstate,
 	toolbarState,
 	toolbarState as state,
-} from './toolbar.tsrx';
+} from './toolbar.tsui';
 export type {
 	ToolbarInstanceState,
 	ToolbarItemInstanceState,

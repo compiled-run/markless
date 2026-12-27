@@ -22,7 +22,7 @@ export function Root({ children }) @{
 }
 `;
 
-const readers = `import { desk, sel } from './family.tsrx';
+const readers = `import { desk, sel } from './family.tsui';
 
 export function Label() @{
 	<b>widget</b>
@@ -42,12 +42,12 @@ export function ContainerReader() @{
 `;
 
 async function readerCells() {
-	const defining = await compileTsrxModule({ filename: '/w/src/family.tsrx', source: family, symbols: [] });
+	const defining = await compileTsrxModule({ filename: '/w/src/family.tsui', source: family, symbols: [] });
 	const compiled = await compileTsrxModule({
-		filename: '/w/src/readers.tsrx',
+		filename: '/w/src/readers.tsui',
 		source: readers,
 		symbols: [],
-		importedModuleInterfaces: { './family.tsrx': defining.moduleGraphInterface },
+		importedModuleInterfaces: { './family.tsui': defining.moduleGraphInterface },
 	});
 	const cells = compiled.payloadScripts.state.cells.map((cell) => cell.graphNodeId);
 	const carried = (name: string) =>
@@ -66,5 +66,5 @@ test('a reader of a subtree-scoped value declared in another file carries none o
 
 test('a reader of a container-scoped value declared in another file carries its cell', async () => {
 	const { carried } = await readerCells();
-	expect(carried('ContainerReader')).toEqual(['shared:/w/src/family.tsrx#desk/state:value']);
+	expect(carried('ContainerReader')).toEqual(['shared:/w/src/family.tsui#desk/state:value']);
 });

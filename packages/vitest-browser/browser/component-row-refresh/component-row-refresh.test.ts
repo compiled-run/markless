@@ -1,11 +1,11 @@
 import { userEvent } from 'vite-plus/test/browser';
 import { afterEach, expect, test } from 'vitest';
 import { cleanup, render, renderSSR } from '../../src/index.ts';
-import Board from './crr-board.tsrx';
-import Gates from './crr-gates.tsrx';
-import Notes from './crr-notes.tsrx';
-import Page from './crr-page.tsrx';
-import Projection from './crr-projection.tsrx';
+import Board from './crr-board.tsui';
+import Gates from './crr-gates.tsui';
+import Notes from './crr-notes.tsui';
+import Page from './crr-page.tsui';
+import Projection from './crr-projection.tsui';
 
 afterEach(cleanup);
 

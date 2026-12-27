@@ -1,14 +1,14 @@
 import { decodePayloadScriptsFromDocument } from '@markless/web/payload';
 import { afterEach, expect, test } from 'vitest';
 import { cleanup, render, renderSSR } from '../src/index.ts';
-import Page from './fixtures/namespace-state-consumer.tsrx';
+import Page from './fixtures/namespace-state-consumer.tsui';
 
 // The ratified consumer surface: a component in another module reaches a
 // family's subtree-scoped shared definition through a plain .ts barrel with a
 // namespace-member call (`family.state()`), and reads a live cell off it.
 //
 // Two things have to hold at once. The compile has to resolve the member call
-// through the barrel's aliased re-export to the owning .tsrx's definition, so
+// through the barrel's aliased re-export to the owning .tsui's definition, so
 // the consumer's read lands on the same graph node the family's own parts read.
 // And the compiled family module has to keep the shared binding a real runtime
 // export, or the barrel's re-export fails to link at all.

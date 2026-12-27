@@ -1,4 +1,4 @@
-import { isIdentifierName } from 'yuku/utils';
+import { isIdentifierName } from '@markless/yuku/yuku/utils';
 
 // JavaScript names take letters of any script, so `\w` and `\b` cut `été` and `名前` apart.
 const NAME_CHARACTER = String.raw`[$\u200c\u200d\p{ID_Continue}]`;

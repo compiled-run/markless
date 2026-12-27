@@ -1,7 +1,7 @@
 import { afterEach, expect, test } from 'vitest';
 import { userEvent } from 'vitest/browser';
 import { cleanup, render, renderSSR } from '../../src/index.ts';
-import Page from './page.tsrx';
+import Page from './page.tsui';
 import { releaseAnswers, resetAnswers } from './answers.ts';
 
 // A prop read off an async value whose first key is also a snapshot field name (`status`) passes the value's field.

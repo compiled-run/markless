@@ -1,6 +1,6 @@
 import { afterEach, expect, test } from 'vitest';
 import { cleanup, render, renderSSR } from '../src/index.ts';
-import App from './fixtures/handler-body-local.tsrx';
+import App from './fixtures/handler-body-local.tsui';
 
 // A handler and a callback prop read body-local consts; the browser symbol
 // recomputes each const from its definition, since the component body never

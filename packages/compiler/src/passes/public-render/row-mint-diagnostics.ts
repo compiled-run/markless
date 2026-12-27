@@ -1,6 +1,6 @@
 import type { ProtocolRowTemplateSlotValue, ProtocolViewPayload } from '@markless/serializer';
-import type { JSXForExpression, JSXIfExpression, JSXSwitchExpression } from '@tsrx/yuku';
-import type { Node, Program } from 'yuku';
+import type { JSXForExpression, JSXIfExpression, JSXSwitchExpression } from '@markless/yuku';
+import type { Node, Program } from '@markless/yuku/yuku';
 import { rootNamesIn } from '../../artifact-helpers/names.ts';
 import { walkNode } from '../../ast/nodes.ts';
 import {
@@ -135,8 +135,9 @@ export function collectKeyedRepeatRowMintDiagnostics(input: {
 			});
 			return;
 		}
+		const constantShape = shapeDecidedBy?.length === 0;
 		const rangeRefusal =
-			shapeDecidedBy?.length === 0 || !repeat.rowRange
+			!repeat.rowRange || (constantShape && !nestedRowsHandleEvents(repeat, input.semanticGraph))
 				? null
 				: rowRangeRefusal(input.semanticGraph, repeat.id);
 		if (rangeRefusal) {
@@ -162,7 +163,7 @@ export function collectKeyedRepeatRowMintDiagnostics(input: {
 					node,
 					filename: input.filename,
 				}),
-				...shapeChecked,
+				...(constantShape ? {} : shapeChecked),
 			});
 			return;
 		}
@@ -191,6 +192,21 @@ export function collectKeyedRepeatRowMintDiagnostics(input: {
 					...(decidedByProps ? { decidedByProps: { ...decidedByProps, warns: true as const } } : {}),
 				});
 		};
+		if (record?.fixed && record.rowRange)
+			for (const { decidedByProps, ...value } of constantListValues(
+				repeat,
+				input.semanticGraph,
+				input.importedModuleInterfaces,
+			))
+				diagnostics.push({
+					...keyedRepeatRowValueUnpaintedDiagnostic({
+						itemName: rowItemLabel(repeat),
+						...value,
+						node,
+						filename: input.filename,
+					}),
+					...(decidedByProps ? { decidedByProps: { ...decidedByProps, warns: true as const } } : {}),
+				});
 		if (record?.rowTemplate ?? record?.rowComponent ?? record?.fixed) {
 			if (!record?.rowComponent?.rowChunkId) warnTextBesideNodes();
 			return;
@@ -291,6 +307,22 @@ export function collectKeyedRepeatRowMintDiagnostics(input: {
 }
 
 type Repeat = SemanticGraphArtifact['keyedRepeats'][number];
+
+// Whether a list nested with another handles an event in its rows or theirs.
+function nestedRowsHandleEvents(
+	repeat: Repeat,
+	graph: SemanticGraphArtifact,
+	within = repeat.enclosingRepeatId !== undefined,
+): boolean {
+	const inner = graph.keyedRepeats.filter((each) => each.enclosingRepeatId === repeat.id);
+	if (!within && inner.length === 0) return false;
+	const chunk = graph.markup.chunks.find((each) => each.id === `repeat:${repeat.id}:row`);
+	const hosts = new Set(chunk?.hosts.map((host) => host.hostNodeId));
+	return (
+		graph.events.some((event) => hosts.has(event.hostNodeId)) ||
+		inner.some((each) => nestedRowsHandleEvents(each, graph, true))
+	);
+}
 
 // Rows of a fixed list that the browser never has to find: nothing in them is wired, picked or kept current.
 function rowsStandAsServed(
@@ -704,7 +736,6 @@ function rowMintRefusal(input: {
 	if (composes && chunk.slots.some((slot) => slot.kind === 'repeat' && slot.emptyTemplateId))
 		return { kind: 'nested-construct', label: 'a nested @for with an @empty block' };
 	for (const slot of chunk.slots) {
-		if (slot.kind === 'attribute' && slot.selectedOption) continue;
 		if (slot.kind === 'text' || slot.kind === 'attribute') {
 			if (stepsAfterNestedRows(chunk, slot.coordinate.path, slot.kind === 'text') === null)
 				return { kind: 'between-lists' };

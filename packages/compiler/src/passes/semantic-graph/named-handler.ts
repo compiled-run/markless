@@ -1,4 +1,4 @@
-import type { Expression, Identifier, Node } from 'yuku';
+import type { Expression, Identifier, Node } from '@markless/yuku/yuku';
 import { isFunctionNode, unwrapTypeAssertion, type FunctionNode } from '../../ast/nodes.ts';
 import { expressionSource } from '../../ast/source.ts';
 import { resolvedSymbolAt } from './collect-expressions.ts';

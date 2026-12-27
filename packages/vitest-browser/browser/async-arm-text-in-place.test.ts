@@ -1,7 +1,7 @@
 import { expect, test } from 'vitest';
 import { render, renderSSR } from '../src/index.ts';
-import PageHead from './async-arm-text-in-place/page-head.tsrx';
-import ChildUnderIf from './async-arm-text-in-place/child-under-if.tsrx';
+import PageHead from './async-arm-text-in-place/page-head.tsui';
+import ChildUnderIf from './async-arm-text-in-place/child-under-if.tsui';
 
 // Text in a @try arm refreshes its own text node: arm elements keep identity and focus, and surrounding anchors stay put.
 

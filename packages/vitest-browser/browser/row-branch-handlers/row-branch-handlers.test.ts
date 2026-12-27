@@ -1,8 +1,8 @@
 import { cleanup, render, renderSSR } from '@markless/vitest-browser';
 import { afterEach, expect, test } from 'vitest';
-import BranchRootRowsPage from './branch-root-rows-page.tsrx';
-import ComponentRowsPage from './component-rows-page.tsrx';
-import EditRowsPage from './edit-rows-page.tsrx';
+import BranchRootRowsPage from './branch-root-rows-page.tsui';
+import ComponentRowsPage from './component-rows-page.tsui';
+import EditRowsPage from './edit-rows-page.tsui';
 
 // An @if inside an @for row keeps its handlers on every row, through each flip, after resume as after a client render.
 afterEach(() => cleanup());

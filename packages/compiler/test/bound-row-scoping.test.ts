@@ -59,7 +59,7 @@ test('a bound row inside a keyed repeat names each edge by its host and instance
 	] as const) {
 		const { compiled } = await compileLinked([
 			{
-				file: `/k/${part}.tsrx`,
+				file: `/k/${part}.tsui`,
 				source: `
 import { state } from '@markless/core';
 export function Frame({ children }) @{
@@ -72,10 +72,10 @@ export function ${part}({ value, onPick }) @{
 `,
 			},
 			{
-				file: `/k/page-${part}.tsrx`,
+				file: `/k/page-${part}.tsui`,
 				source: `
 import { state } from '@markless/core';
-import { Frame, ${part} } from './${part}.tsrx';
+import { Frame, ${part} } from './${part}.tsui';
 function ${items}({ list }) @{
 	<div>
 		@for (const ${key} of list; key ${key}) {
@@ -89,12 +89,12 @@ export default function Page() @{
 }
 `,
 				edges: {
-					'component-edge:0': `/k/${part}.tsrx`,
-					'component-edge:1': `/k/${part}.tsrx`,
+					'component-edge:0': `/k/${part}.tsui`,
+					'component-edge:1': `/k/${part}.tsui`,
 				},
 			},
 		]);
-		const page = compiled.get(`/k/page-${part}.tsrx`)!;
+		const page = compiled.get(`/k/page-${part}.tsui`)!;
 		const row = page.captureAnalysis.boundResolverRows!.find((candidate) =>
 			candidate.ancestry.some((entry) => entry.keyedRepeatScopeIds.length > 0),
 		)!;
@@ -134,11 +134,11 @@ test('only a resolver holding a keyed bound row places rows per dispatch', () =>
 	const flat = emitSymbolResolverModule({ symbols, boundSymbols: [row] });
 
 	expect(keyed).toContain(
-		"import { marklessRowBoundCallbackId, marklessRowBoundGraphNodeId, marklessRowBoundPath } from '@markless/web/fns/row-bound-path';",
+		"import { marklessRowBoundId, marklessRowBoundGraphNodeId, marklessRowBoundPath } from '@markless/web/fns/row-bound-path';",
 	);
 	expect(keyed).toContain('marklessRowBoundPath(bound, context.graph)');
 	expect(keyed).toContain(
-		'marklessRowBoundCallbackId(bound, context.graph, route.callbackSymbolId)',
+		'marklessRowBoundId(bound, context.graph, route.callbackSymbolId)',
 	);
 	expect(flat).toContain('(context.graph?.marklessInstancePath || "") + route.callbackSymbolId');
 	expect(keyed).toContain('"rowPieces":[["c1:","c1:p2:",0],["c0:","c0:",1]]');
@@ -149,7 +149,7 @@ test('only a resolver holding a keyed bound row places rows per dispatch', () =>
 test('a derive reads the prop of the component that declared it when module-mates share the prop name', async () => {
 	const { compiled } = await compileLinked([
 		{
-			file: '/d/chain.tsrx',
+			file: '/d/chain.tsui',
 			source: `
 import { computed } from '@markless/core';
 import { twice } from './twice.ts';
@@ -167,7 +167,7 @@ export default function Outer({ seed }) @{
 `,
 		},
 	]);
-	const chain = compiled.get('/d/chain.tsrx')!;
+	const chain = compiled.get('/d/chain.tsui')!;
 	const derive = chain.captureAnalysis.extractedSymbols.find(
 		(symbol) => symbol.kind === 'sync-computed-derive' && symbol.source.includes('twice(seed)'),
 	)!;
@@ -182,7 +182,7 @@ export default function Outer({ seed }) @{
 test('a derive whose prop passes through a module is bound by the module that owns the value', async () => {
 	const { compiled, linked } = await compileLinked([
 		{
-			file: '/p/leaf.tsrx',
+			file: '/p/leaf.tsui',
 			source: `
 import { computed } from '@markless/core';
 import { summed } from './sum.ts';
@@ -193,10 +193,10 @@ export default function Leaf({ base, seed }) @{
 `,
 		},
 		{
-			file: '/p/relay.tsrx',
+			file: '/p/relay.tsui',
 			source: `
 import { computed } from '@markless/core';
-import Leaf from './leaf.tsrx';
+import Leaf from './leaf.tsui';
 import { summed } from './sum.ts';
 function Hop({ seed }) @{
 	const base = computed(() => summed(100, seed));
@@ -206,24 +206,24 @@ export default function Relay({ seed }) @{
 	<Hop seed={seed} />
 }
 `,
-			edges: { 'component-edge:0': '/p/leaf.tsrx' },
+			edges: { 'component-edge:0': '/p/leaf.tsui' },
 		},
 		{
-			file: '/p/page.tsrx',
+			file: '/p/page.tsui',
 			source: `
 import { state } from '@markless/core';
-import Relay from './relay.tsrx';
+import Relay from './relay.tsui';
 export default function Page() @{
 	let seed = state(1);
 	<main><button onClick={() => seed++}>b</button><Relay seed={seed} /></main>
 }
 `,
-			edges: { 'component-edge:0': '/p/relay.tsrx' },
+			edges: { 'component-edge:0': '/p/relay.tsui' },
 		},
 	]);
-	const page = compiled.get('/p/page.tsrx')!;
+	const page = compiled.get('/p/page.tsui')!;
 	const republished = linked
-		.get('/p/page.tsrx')!
+		.get('/p/page.tsui')!
 		.symbols.filter((claim) => claim.id.includes(':bound:'));
 	// Both derives reach the page as rows the relay republished, owned by the relay's root.
 	expect(
@@ -253,7 +253,7 @@ export default function Page() @{
 test('a module exporting several components offers a claim only to the edge placing its owner', async () => {
 	const { compiled, linked } = await compileLinked([
 		{
-			file: '/m/parts.tsrx',
+			file: '/m/parts.tsui',
 			source: `
 import { state } from '@markless/core';
 function Knob({ onTurn }) @{
@@ -268,10 +268,10 @@ export function Badge({ label, onTap }) @{
 `,
 		},
 		{
-			file: '/m/page.tsrx',
+			file: '/m/page.tsui',
 			source: `
 import { state } from '@markless/core';
-import { Badge, Panel } from './parts.tsrx';
+import { Badge, Panel } from './parts.tsui';
 export default function Page() @{
 	let last = state('');
 	<main>
@@ -281,12 +281,12 @@ export default function Page() @{
 	</main>
 }
 `,
-			edges: { 'component-edge:0': '/m/parts.tsrx', 'component-edge:1': '/m/parts.tsrx' },
+			edges: { 'component-edge:0': '/m/parts.tsui', 'component-edge:1': '/m/parts.tsui' },
 		},
 	]);
-	const page = compiled.get('/m/page.tsrx')!;
+	const page = compiled.get('/m/page.tsui')!;
 	expect(
-		linked.get('/m/page.tsrx')!.symbols.find((claim) => claim.ownerComponentName === 'Knob'),
+		linked.get('/m/page.tsui')!.symbols.find((claim) => claim.ownerComponentName === 'Knob'),
 	).toEqual(expect.objectContaining({ moduleComponentNames: ['Knob', 'Panel', 'Badge'] }));
 	// Knob renders only inside Panel: its claim binds as Panel's republished row, under Knob's place in Panel, and never on Badge's edge.
 	expect(

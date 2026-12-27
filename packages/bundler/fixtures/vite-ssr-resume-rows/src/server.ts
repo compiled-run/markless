@@ -1,7 +1,7 @@
 import { renderToString, type RenderToStringOptions } from '@markless/core';
-import Keyed from './keyed.tsrx';
-import Slots8 from './slots-8.tsrx';
-import Slots16 from './slots-16.tsrx';
+import Keyed from './keyed.tsui';
+import Slots8 from './slots-8.tsui';
+import Slots16 from './slots-16.tsui';
 
 export const pages = { Keyed, Slots8, Slots16 };
 

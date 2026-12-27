@@ -20,7 +20,7 @@ ${indent}}`;
 
 /** Where the generated module for one demo's code panel is written. */
 export function codePanelPath(root: string, family: string, stem: string): string {
-	return `${root.replace(/\/$/, '')}/${GENERATED_DIR}/${family}__${stem}__code.tsrx`;
+	return `${root.replace(/\/$/, '')}/${GENERATED_DIR}/${family}__${stem}__code.tsui`;
 }
 
 export function codePanelName(family: string, stem: string): string {
@@ -29,7 +29,7 @@ export function codePanelName(family: string, stem: string): string {
 
 /** Where the generated module for one demo's example card is written. */
 export function examplePath(root: string, family: string, stem: string): string {
-	return `${root.replace(/\/$/, '')}/${GENERATED_DIR}/${family}__${stem}__example.tsrx`;
+	return `${root.replace(/\/$/, '')}/${GENERATED_DIR}/${family}__${stem}__example.tsui`;
 }
 
 export function exampleName(family: string, stem: string): string {

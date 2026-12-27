@@ -1,4 +1,4 @@
-import type { JSXIfExpression } from '@tsrx/yuku';
+import type { JSXIfExpression } from '@markless/yuku';
 import type {
 	JSXAttribute,
 	JSXAttributeItem,
@@ -7,8 +7,8 @@ import type {
 	JSXSpreadAttribute,
 	Node,
 	ObjectExpression,
-} from 'yuku';
-import { is } from 'yuku/utils';
+} from '@markless/yuku/yuku';
+import { is } from '@markless/yuku/yuku/utils';
 import { shortHash } from '../../artifact-helpers/short-hash.ts';
 import {
 	PROTOCOL_PROP_GRAPH_NODE_PREFIX,
@@ -807,7 +807,7 @@ function refuseUnroutedExpression(expression: Node, target: string, state: WalkS
 	walkNode(expression, (node) => {
 		// Markup values and writes each have their own diagnostic.
 		if (
-			/^(?:JSX|Element$|Fragment$|TSRX|AssignmentExpression$|UpdateExpression$)/.test(
+			/^(?:JSX|Element$|Fragment$|TSUI|AssignmentExpression$|UpdateExpression$)/.test(
 				String(node.type),
 			)
 		)
@@ -1994,7 +1994,10 @@ function collectAttribute(
 
 	if (attributeName === 'attach') {
 		if (expressionValue) {
-			if (state.currentComponentName) state.attachComponentNames.add(state.currentComponentName);
+			if (state.currentComponentName) {
+				state.attachComponentNames.add(state.currentComponentName);
+				if (state.currentKeyedRepeatScopeIds.length > 0) state.rowAttachComponentNames.add(state.currentComponentName);
+			}
 			const readsBefore = state.graph.stateReads.length;
 			collectExpressionReads(expressionValue, state);
 			const behaviors = behaviorExpressions(expressionValue).map((behavior) => ({
@@ -2101,16 +2104,12 @@ function collectAttribute(
 	if (conditionalClass) {
 		// A test that is not a plain graph read resolves to no graph node later, so
 		// without this computed the whole record is dropped and the class never moves.
-		const composite = collectCompositeTemplateExpression(
-			conditionalClass.test,
-			state,
-			TEMPLATE_READ_OPTIONS,
-		);
+		const composite = attributeComposite(conditionalClass.test, state);
 		if (expressionValue) collectRowLocalReads(expressionValue, state);
 		state.graph.templateReads.push({
 			...rowScope(state),
 			hostNodeId,
-			source: expressionSource(conditionalClass.test, state.source),
+			...templateReadSource(composite, conditionalClass.test, state),
 			...(NATIVE_FACTS ? expressionField(conditionalClass.test, state) : {}),
 			sourceSpan: sourceSpan(conditionalClass.test, state.filename),
 			target: conditionalClass.target,
@@ -2172,11 +2171,7 @@ function collectAttribute(
 			return;
 		}
 		// A recombined value resolves to no graph node, so without this nothing subscribes it.
-		const composite =
-			collectCompositeTemplateExpression(expressionValue, state, TEMPLATE_READ_OPTIONS) ??
-			liftArmModuleValue(expressionValue, state) ??
-			liftArmShownValue(expressionValue, state) ??
-			liftRenderLocalComposite(expressionValue, state, TEMPLATE_READ_OPTIONS);
+		const composite = attributeComposite(expressionValue, state);
 		if (
 			!composite &&
 			refuseUnroutedExpression(expressionValue, `Attribute \`${attributeName}\``, state)
@@ -2199,6 +2194,15 @@ function collectAttribute(
 		});
 		walk(expressionValue, state);
 	}
+}
+
+function attributeComposite(value: Node, state: WalkState) {
+	return (
+		collectCompositeTemplateExpression(value, state, TEMPLATE_READ_OPTIONS) ??
+		liftArmModuleValue(value, state) ??
+		liftArmShownValue(value, state) ??
+		liftRenderLocalComposite(value, state, TEMPLATE_READ_OPTIONS)
+	);
 }
 
 /**
@@ -3160,6 +3164,7 @@ function carriedBehaviorFunction(
 		leaveCaptureOwned: true,
 		leaveRowItems: true,
 		inlineFunctions: true,
+		refuseLets: true,
 	});
 	if (inlined.kind !== 'inlined') {
 		if (ownReadsLower) refuseBehaviorRenderLocal(fn, inlined.name, state);

@@ -1,6 +1,18 @@
 import { dirname, join, normalize } from 'pathe';
 import { RolldownMagicString, type Plugin } from 'rolldown';
-import { parseChunkCode } from './chunk-ast.ts';
+import {
+	walk,
+	type Expression,
+	type Identifier,
+	type ImportExpression,
+	type ModuleExportName,
+	type Node,
+	type SourceFile,
+	type Span,
+	type Visitors,
+} from '@markless/yuku/yuku';
+import { isIdentifierName, unwrap } from '@markless/yuku/yuku/utils';
+import { moduleExportName, parseChunkCode, staticSpecifier } from './chunk-ast.ts';
 import { everyChunkArrived, watchRenderChunkFailures } from './render-barrier.ts';
 import { runChunkTask } from './chunk-workers.ts';
 import { PACK_LOAD, PACK_LOADER_PREFIX } from './pack-loader-names.ts';
@@ -29,8 +41,6 @@ export type ShortNamePlan = {
 };
 
 type Edit = { readonly start: number; readonly end: number; readonly source: string };
-type Syntax = { type?: string; start: number; end: number; [key: string]: unknown };
-type Span = { readonly start: number; readonly end: number };
 type NameSpan = Span & { readonly name: string };
 type Reference = {
 	readonly chunk: string;
@@ -97,75 +107,43 @@ const RESERVED = new Set(
 );
 
 export function shortNameChunkFacts(fileName: string, code: string): ShortNameChunkFacts {
-	const parsed = parseChunkCode(fileName, code);
-	if (parsed.errors.length) return { errors: true };
+	const { file, program, errors } = parseChunkCode(fileName, code);
+	if (errors.length) return { errors: true };
 	const imports: Extract<ShortNameChunkFacts, { errors: false }>['imports'][number][] = [];
 	const exports: Extract<ShortNameChunkFacts, { errors: false }>['exports'][number][] = [];
-	const pins: string[] = [];
-	for (const node of parsed.program.body as unknown as Syntax[]) {
-		if (node.type === 'ImportDeclaration' || node.type === 'ExportAllDeclaration') {
+	for (const node of program.body) {
+		if (node.type === 'ExportAllDeclaration')
+			imports.push({ source: node.source.value, exportAll: true, specifiers: [] });
+		else if (node.type === 'ImportDeclaration')
 			imports.push({
-				source: sourceOf(node),
-				exportAll: node.type === 'ExportAllDeclaration',
-				specifiers:
-					node.type === 'ExportAllDeclaration'
-						? []
-						: ((node.specifiers as Syntax[] | undefined) ?? []).map((specifier) => {
-								if (specifier.type !== 'ImportSpecifier') return undefined;
-								const imported = specifier.imported as Syntax;
-								return {
-									name: nameOf(imported),
-									start: imported.start,
-									end: imported.end,
-									shorthand: imported.start === (specifier.local as Syntax).start,
-								};
-							}),
+				source: node.source.value,
+				exportAll: false,
+				specifiers: node.specifiers.map((specifier) =>
+					specifier.type === 'ImportSpecifier'
+						? {
+								...nameSpan(specifier.imported),
+								shorthand: specifier.imported.start === specifier.local.start,
+							}
+						: undefined,
+				),
 			});
-			continue;
-		}
-		if (node.type === 'ExportDefaultDeclaration') {
-			pins.push('default');
-			continue;
-		}
-		if (node.type !== 'ExportNamedDeclaration') continue;
-		if (node.declaration) {
-			pins.push(...declaredNames(node.declaration as Syntax));
-			continue;
-		}
-		exports.push({
-			source: node.source ? sourceOf(node) : undefined,
-			reExport: !!node.source,
-			clause: { start: node.start, end: node.end },
-			specifiers: (node.specifiers as Syntax[]).map((specifier) => {
-				const local = specifier.local as Syntax;
-				const exported = specifier.exported as Syntax;
-				return {
-					local: { name: nameOf(local), start: local.start, end: local.end },
-					exported: { name: nameOf(exported), start: exported.start, end: exported.end },
+		else if (node.type === 'ExportNamedDeclaration' && !node.declaration)
+			exports.push({
+				source: node.source?.value,
+				reExport: !!node.source,
+				clause: { start: node.start, end: node.end },
+				specifiers: node.specifiers.map(({ local, exported }) => ({
+					local: nameSpan(local),
+					exported: nameSpan(exported),
 					shorthand: local.start === exported.start,
-				};
-			}),
-		});
-	}
-	const words = new Set<string>();
-	const strings: string[] = [];
-	const dynamicImports: { source: string; members: NameSpan[] | undefined }[] = [];
-	scanReads(
-		parsed.program as unknown as Syntax,
-		words,
-		(source, members) => {
-			dynamicImports.push({
-				source,
-				members: members?.map((node) => ({
-					name: node.name as string,
-					start: node.start,
-					end: node.end,
 				})),
 			});
-		},
-		strings,
+	}
+	// A declaration's own names, which no clause can rename.
+	const pins = file.exports.flatMap(({ node, name, specifier }) =>
+		node.type !== 'ExportSpecifier' && specifier === null && name !== null ? [name] : [],
 	);
-	return { errors: false, imports, pins, exports, dynamicImports, words: [...words], strings };
+	return { errors: false, imports, pins, exports, ...scanReads(file) };
 }
 
 export function planShortExportNames(
@@ -350,7 +328,7 @@ export function planShortExportNames(
 				.map((other) => {
 					const local = code.get(fileName)!.slice(other.local.start, other.local.end);
 					const name = names.get(other.name) ?? other.name;
-					const exported = /^[A-Za-z_$][\w$]*$/.test(name) ? name : JSON.stringify(name);
+					const exported = isIdentifierName(name) ? name : JSON.stringify(name);
 					return local === exported ? local : `${local} as ${exported}`;
 				});
 			edit(fileName, {
@@ -556,11 +534,6 @@ function targetOf(
 	return source === undefined ? undefined : resolveChunk(importer, source, chunks);
 }
 
-function sourceOf(node: Syntax): string | undefined {
-	const value = (node.source as { value?: unknown } | undefined)?.value;
-	return typeof value === 'string' ? value : undefined;
-}
-
 function resolveChunk(
 	importer: string,
 	specifier: string,
@@ -571,203 +544,141 @@ function resolveChunk(
 	return chunks.has(target) ? target : undefined;
 }
 
-function nameOf(node: Syntax): string {
-	return node.type === 'Identifier' ? (node.name as string) : String(node.value);
-}
-
-function declaredNames(declaration: Syntax): string[] {
-	if (declaration.type === 'VariableDeclaration')
-		return (declaration.declarations as Syntax[]).flatMap((item) =>
-			bindingNames(item.id as Syntax),
-		);
-	const id = declaration.id as Syntax | null | undefined;
-	return id ? [id.name as string] : [];
-}
-
-function bindingNames(pattern: Syntax): string[] {
-	if (pattern.type === 'Identifier') return [pattern.name as string];
-	if (pattern.type === 'ObjectPattern')
-		return (pattern.properties as Syntax[]).flatMap((property) =>
-			bindingNames(
-				(property.type === 'RestElement' ? property.argument : property.value) as Syntax,
-			),
-		);
-	if (pattern.type === 'ArrayPattern')
-		return (pattern.elements as (Syntax | null)[]).flatMap((element) =>
-			element ? bindingNames(element) : [],
-		);
-	if (pattern.type === 'AssignmentPattern') return bindingNames(pattern.left as Syntax);
-	if (pattern.type === 'RestElement') return bindingNames(pattern.argument as Syntax);
-	return [];
+function nameSpan(node: ModuleExportName): NameSpan {
+	return { name: moduleExportName(node), start: node.start, end: node.end };
 }
 
 // Names code can read by spelling (member and object keys, strings), and the chunks import() hands out.
 // Imports the packer wrote itself only ever call a pack loader, so their targets do not escape.
 function scanReads(
-	root: Syntax,
-	words: Set<string>,
-	// Members: the names Rolldown's `import(x).then(m=>(m.init(),m.name))` reads; otherwise the chunk escapes.
-	imports: (source: string, members: Syntax[] | undefined) => void,
-	strings: string[],
-): void {
-	// A node's parent and grandparent travel with it: an import is classified by those two alone.
-	const pending: [unknown, Syntax | undefined, Syntax | undefined][] = [[root, undefined, undefined]];
-	while (pending.length) {
-		const [item, parent, grandparent] = pending.pop()!;
-		if (!item || typeof item !== 'object') continue;
-		if (Array.isArray(item)) {
-			for (const child of item) pending.push([child, parent, grandparent]);
-			continue;
-		}
-		const syntax = item as Syntax;
-		if (typeof syntax.type !== 'string') continue;
-		switch (syntax.type) {
-			case 'ImportDeclaration':
-			case 'ExportAllDeclaration':
-				continue;
-			case 'ExportNamedDeclaration':
-				pending.push([syntax.declaration, syntax, parent]);
-				continue;
-			case 'ImportExpression': {
-				const source = syntax.source as Syntax;
-				const value =
-					source.type === 'Literal'
-						? source.value
-						: source.type === 'TemplateLiteral' &&
-							  !(source.expressions as unknown[]).length
-							? ((source.quasis as Syntax[])[0]?.value as { cooked?: string })?.cooked
-							: undefined;
-				if (typeof value === 'string' && !packerImport(syntax, parent, grandparent))
-					imports(value, namespaceReads(syntax, parent, grandparent));
-				if (typeof value !== 'string') pending.push([source, syntax, parent]);
-				pending.push([syntax.options, syntax, parent]);
-				continue;
-			}
-			case 'CallExpression':
-				if (
-					(syntax.callee as Syntax).type === 'Identifier' &&
-					(syntax.callee as Syntax).name === PACK_LOAD
-				) {
-					pending.push([(syntax.arguments as Syntax[])[2], syntax, parent]);
-					continue;
-				}
-				break;
-			case 'MemberExpression':
-			case 'Property':
-			case 'MethodDefinition':
-			case 'PropertyDefinition':
-			case 'AccessorProperty': {
-				const key = (syntax.property ?? syntax.key) as Syntax | undefined;
-				if (key?.type === 'Identifier' && !syntax.computed) words.add(key.name as string);
-				break;
-			}
-			case 'Literal':
-				if (typeof syntax.value === 'string') {
-					collectWords(syntax.value, words);
-					strings.push(syntax.value);
-				}
-				continue;
-			case 'TemplateElement': {
-				const text = String((syntax.value as { raw?: string }).raw ?? '');
-				collectWords(text, words);
-				strings.push(text);
-				continue;
-			}
-		}
-		for (const key in syntax) {
-			const value = syntax[key];
-			if (key !== 'type' && value && typeof value === 'object')
-				pending.push([value, syntax, parent]);
-		}
-	}
+	file: SourceFile,
+): Pick<Extract<ShortNameChunkFacts, { errors: false }>, 'dynamicImports' | 'words' | 'strings'> {
+	const words = new Set<string>();
+	const strings: string[] = [];
+	const dynamicImports: { source: string; members: NameSpan[] | undefined }[] = [];
+	const text = (value: string) => {
+		collectWords(value, words);
+		strings.push(value);
+	};
+	const key = (node: Node, computed: boolean) => {
+		if (node.type === 'Identifier' && !computed) words.add(node.name);
+	};
+	const visitors: Visitors = {
+		ImportDeclaration(_, context) {
+			context.skip();
+		},
+		ExportAllDeclaration(_, context) {
+			context.skip();
+		},
+		ExportNamedDeclaration({ declaration }, context) {
+			context.skip();
+			if (declaration) walk(declaration, visitors);
+		},
+		ImportExpression(node, context) {
+			context.skip();
+			const source = staticSpecifier(node.source);
+			if (source === undefined) walk(node.source, visitors);
+			else if (!packerImport(file, node))
+				dynamicImports.push({ source, members: namespaceReads(file, node)?.map(nameSpan) });
+			if (node.options) walk(node.options, visitors);
+		},
+		CallExpression(node, context) {
+			if (!callsPackLoad(node)) return;
+			context.skip();
+			if (node.arguments[2]) walk(node.arguments[2], visitors);
+		},
+		MemberExpression: (node) => key(node.property, node.computed),
+		Property: (node) => key(node.key, node.computed),
+		MethodDefinition: (node) => key(node.key, node.computed),
+		PropertyDefinition: (node) => key(node.key, node.computed),
+		AccessorProperty: (node) => key(node.key, node.computed),
+		Literal({ value }) {
+			if (typeof value === 'string') text(value);
+		},
+		TemplateElement: ({ value }) => text(value.raw),
+	};
+	walk(file.program, visitors);
+	return { dynamicImports, words: [...words], strings };
 }
 
-function namespaceReads(
-	node: Syntax,
-	parent: Syntax | undefined,
-	grandparent: Syntax | undefined,
-): Syntax[] | undefined {
+function callsPackLoad(node: Node | null): boolean {
+	return (
+		node?.type === 'CallExpression' &&
+		node.callee.type === 'Identifier' &&
+		node.callee.name === PACK_LOAD
+	);
+}
+
+// The callback `import(x).then(<callback>)` runs, when it is the call's only argument.
+function thenCallback(file: SourceFile, node: ImportExpression): Node | undefined {
+	const member = file.parentOf(node);
 	if (
-		parent?.type !== 'MemberExpression' ||
-		parent.object !== node ||
-		parent.computed ||
-		(parent.property as Syntax).name !== 'then' ||
-		grandparent?.type !== 'CallExpression' ||
-		grandparent.callee !== parent ||
-		(grandparent.arguments as Syntax[]).length !== 1
+		member?.type !== 'MemberExpression' ||
+		member.computed ||
+		member.property.type !== 'Identifier' ||
+		member.property.name !== 'then'
 	)
 		return undefined;
-	const callback = (grandparent.arguments as Syntax[])[0]!;
-	const params = callback.params as Syntax[] | undefined;
-	if (
-		callback.type !== 'ArrowFunctionExpression' ||
-		params?.length !== 1 ||
-		params[0]!.type !== 'Identifier'
-	)
+	const call = file.parentOf(member);
+	return call?.type === 'CallExpression' && call.callee === member && call.arguments.length === 1
+		? call.arguments[0]
+		: undefined;
+}
+
+// The names Rolldown's `import(x).then(m=>(m.init(),m.name))` reads; undefined when the chunk escapes.
+function namespaceReads(file: SourceFile, node: ImportExpression): Identifier[] | undefined {
+	const callback = thenCallback(file, node);
+	if (callback?.type !== 'ArrowFunctionExpression' || callback.params.length !== 1)
 		return undefined;
-	const namespace = params[0]!.name;
-	let body = callback.body as Syntax;
-	while (body.type === 'ParenthesizedExpression') body = body.expression as Syntax;
-	const reads: Syntax[] = [];
-	for (const expression of body.type === 'SequenceExpression'
-		? (body.expressions as Syntax[])
-		: [body]) {
-		const member =
-			expression.type === 'CallExpression' && !(expression.arguments as Syntax[]).length
-				? (expression.callee as Syntax)
+	const [param] = callback.params;
+	if (param?.type !== 'Identifier' || callback.body.type === 'BlockStatement') return undefined;
+	const body = unwrap(callback.body);
+	const reads: Identifier[] = [];
+	for (const expression of body.type === 'SequenceExpression' ? body.expressions : [body]) {
+		const member: Expression =
+			expression.type === 'CallExpression' && !expression.arguments.length
+				? expression.callee
 				: expression;
 		if (
 			member.type !== 'MemberExpression' ||
 			member.computed ||
-			(member.object as Syntax).type !== 'Identifier' ||
-			(member.object as Syntax).name !== namespace
+			member.object.type !== 'Identifier' ||
+			member.object.name !== param.name ||
+			member.property.type !== 'Identifier'
 		)
 			return undefined;
-		reads.push(member.property as Syntax);
+		reads.push(member.property);
 	}
 	return reads;
 }
 
-function packerImport(
-	node: Syntax,
-	parent: Syntax | undefined,
-	grandparent: Syntax | undefined,
-): boolean {
+function packerImport(file: SourceFile, node: ImportExpression): boolean {
+	const parent = file.parentOf(node);
+	const grandparent = parent && file.parentOf(parent);
 	// load("./pack.js","<loader>",()=>import("./pack.js"))
-	if (
-		parent?.type === 'ArrowFunctionExpression' &&
-		grandparent?.type === 'CallExpression' &&
-		(grandparent.callee as Syntax).type === 'Identifier' &&
-		(grandparent.callee as Syntax).name === PACK_LOAD
-	)
-		return true;
+	if (parent?.type === 'ArrowFunctionExpression') return callsPackLoad(grandparent);
 	// import("./pack.js").then(module=>module.<loader>())
-	if (
-		parent?.type === 'MemberExpression' &&
-		parent.object === node &&
-		(parent.property as Syntax).name === 'then' &&
-		grandparent?.type === 'CallExpression'
-	) {
-		const callback = (grandparent.arguments as Syntax[])[0];
-		const call =
-			callback?.type === 'ArrowFunctionExpression' ? (callback.body as Syntax) : undefined;
-		const callee = call?.type === 'CallExpression' ? (call.callee as Syntax) : undefined;
+	const callback = thenCallback(file, node);
+	if (callback) {
+		const call = callback.type === 'ArrowFunctionExpression' ? callback.body : undefined;
+		const callee = call?.type === 'CallExpression' ? call.callee : undefined;
 		return (
-			(grandparent.arguments as Syntax[]).length === 1 &&
 			callee?.type === 'MemberExpression' &&
 			!callee.computed &&
-			String((callee.property as Syntax).name).startsWith(PACK_LOADER_PREFIX)
+			callee.property.type === 'Identifier' &&
+			callee.property.name.startsWith(PACK_LOADER_PREFIX)
 		);
 	}
 	// for(const pack of[import("./a.js"),...])pack.catch(()=>{})
 	if (parent?.type === 'ArrayExpression' && grandparent?.type === 'ForOfStatement') {
-		const body = grandparent.body as Syntax;
-		const call = body.type === 'ExpressionStatement' ? (body.expression as Syntax) : undefined;
-		const callee = call?.type === 'CallExpression' ? (call.callee as Syntax) : undefined;
+		const { body } = grandparent;
+		const call = body.type === 'ExpressionStatement' ? body.expression : undefined;
+		const callee = call?.type === 'CallExpression' ? call.callee : undefined;
 		return (
 			callee?.type === 'MemberExpression' &&
-			(callee.property as Syntax).name === 'catch' &&
-			(callee.object as Syntax).type === 'Identifier'
+			callee.property.type === 'Identifier' &&
+			callee.property.name === 'catch' &&
+			callee.object.type === 'Identifier'
 		);
 	}
 	return false;

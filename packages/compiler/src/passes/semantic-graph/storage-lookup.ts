@@ -1,5 +1,5 @@
-import { walk, type Node } from 'yuku';
-import { is } from 'yuku/utils';
+import { walk, type Node } from '@markless/yuku/yuku';
+import { is } from '@markless/yuku/yuku/utils';
 import { isFunctionExpressionNode, unwrapTypeAssertion } from '../../ast/nodes.ts';
 import { expressionSource } from '../../ast/source.ts';
 import type {

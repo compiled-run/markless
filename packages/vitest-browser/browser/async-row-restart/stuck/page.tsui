@@ -1,0 +1,8 @@
+import Wrapper from './Wrapper.tsui';
+
+export default function Home() @{
+	<main>
+		<Wrapper name="a" />
+		<Wrapper name="b" />
+	</main>
+}

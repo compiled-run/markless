@@ -43,8 +43,8 @@ async function compileConsumer(consumer: string) {
 			source: CONSUMER_HELPERS,
 			importSource: './consumer-helpers.ts',
 		},
-		{ filename: 'src/family.tsrx', source: FAMILY, importSource: './family.tsrx' },
-		{ filename: 'src/consumer.tsrx', source: consumer },
+		{ filename: 'src/family.tsui', source: FAMILY, importSource: './family.tsui' },
+		{ filename: 'src/consumer.tsui', source: consumer },
 	]);
 	return results.at(-1)!;
 }
@@ -61,7 +61,7 @@ function refusals(compiled: Awaited<ReturnType<typeof compileConsumer>>) {
 
 test('an import of the same name from another file is refused, naming both', async () => {
 	const compiled = await compileConsumer(`
-import { box } from './family.tsrx';
+import { box } from './family.tsui';
 import { shout } from './consumer-helpers.ts';
 
 export default function Page() @{
@@ -76,14 +76,14 @@ export default function Page() @{
 	expect(refusals(compiled).length).toBeGreaterThan(0);
 	expect(said).toContain('"shout"');
 	expect(said).toContain('"loud"');
-	expect(said).toContain('src/family.tsrx');
+	expect(said).toContain('src/family.tsui');
 	expect(said).toContain('./consumer-helpers.ts');
 	expect(said).toContain('matched against it by name alone');
 });
 
 test('a module-scope declaration of the same name in the reading file is refused', async () => {
 	const compiled = await compileConsumer(`
-import { box } from './family.tsrx';
+import { box } from './family.tsui';
 
 const SUFFIX = '?';
 
@@ -103,7 +103,7 @@ export default function Page() @{
 
 test('a carry that lands refuses nothing', async () => {
 	const compiled = await compileConsumer(`
-import { box } from './family.tsrx';
+import { box } from './family.tsui';
 
 export default function Page() @{
 	const b = box();
@@ -122,7 +122,7 @@ export default function Page() @{
 test('a name the definition record cannot explain is refused rather than left free', async () => {
 	const results = await compileTsrxModulesWithInterfaces([
 		{
-			filename: 'src/unrecorded.tsrx',
+			filename: 'src/unrecorded.tsui',
 			source: `
 import { shared, state, computed } from '@markless/core';
 
@@ -137,12 +137,12 @@ export default function Dial() @{
 	<div data-dial>{d.named}</div>
 }
 `,
-			importSource: './unrecorded.tsrx',
+			importSource: './unrecorded.tsui',
 		},
 		{
-			filename: 'src/reader.tsrx',
+			filename: 'src/reader.tsui',
 			source: `
-import { dial } from './unrecorded.tsrx';
+import { dial } from './unrecorded.tsui';
 
 export default function Page() @{
 	const d = dial();

@@ -1,6 +1,6 @@
 import { expect, test } from 'vitest';
-import { protocolInstanceSegment } from '../../serializer/src/protocol-constants.ts';
-import { protocolRowSegment } from '../../serializer/src/protocol-instance-path.ts';
+import { protocolInstanceSegment } from '../../serializer/src/protocol/constants.ts';
+import { protocolRowSegment } from '../../serializer/src/protocol/instance-path.ts';
 import { marklessComposerInstancePath } from '../src/fns/instance-scope.ts';
 
 // A root a @for row places is composed by the module that wrote the @for; the row

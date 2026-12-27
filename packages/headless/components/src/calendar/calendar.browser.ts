@@ -2,17 +2,18 @@ import { render, renderSSR } from '@markless/vitest-browser';
 import axe from 'axe-core';
 import { page, userEvent } from 'vite-plus/test/browser';
 import { expect, test } from 'vitest';
-import Basic from './scenarios/basic.tsrx';
-import BookingForm from './scenarios/booking-form.tsrx';
-import Bounded from './scenarios/bounded.tsrx';
-import Controlled from './scenarios/controlled.tsrx';
-import Locked from './scenarios/locked.tsrx';
-import Multiple from './scenarios/multiple.tsrx';
-import Popup from './scenarios/popup.tsrx';
-import PopupWithDateBox from './scenarios/popup-with-datebox.tsrx';
-import Range from './scenarios/range.tsrx';
-import RangePopup from './scenarios/range-popup.tsrx';
-import WeekStart from './scenarios/week-start.tsrx';
+import Basic from './scenarios/basic.tsui';
+import BookingForm from './scenarios/booking-form.tsui';
+import Bounded from './scenarios/bounded.tsui';
+import Controlled from './scenarios/controlled.tsui';
+import Locked from './scenarios/locked.tsui';
+import DrawnDays from './scenarios/multi-embed.tsui';
+import Multiple from './scenarios/multiple.tsui';
+import Popup from './scenarios/popup.tsui';
+import PopupWithDateBox from './scenarios/popup-with-datebox.tsui';
+import Range from './scenarios/range.tsui';
+import RangePopup from './scenarios/range-popup.tsui';
+import WeekStart from './scenarios/week-start.tsui';
 
 const Root = page.getByTestId('root');
 const Content = page.getByTestId('content');
@@ -398,6 +399,26 @@ test('SSR: PageDown crosses the month and takes the focus with it', async () => 
 		})
 		.toBe('2026-08-14');
 });
+
+for (const mode of MODES) {
+	test(`${mode}: a day the consumer left out never takes the focus off the calendar`, async () => {
+		if (mode === 'CSR') await render(DrawnDays);
+		else await renderSSR(DrawnDays);
+		const focused = () => document.activeElement?.getAttribute('data-testid');
+
+		page.getByTestId('day-2026-08-14').element().focus();
+		await userEvent.keyboard('{ArrowRight}');
+		await userEvent.keyboard('{ArrowLeft}');
+		await expect.poll(focused, { timeout: 5000 }).toBe('day-2026-08-13');
+
+		// September draws none of these days, so the month itself holds the focus.
+		await userEvent.keyboard('{PageDown}');
+		await expect.poll(focused, { timeout: 5000 }).toBe('content');
+		await userEvent.keyboard('{PageUp}');
+		await expect.poll(focused, { timeout: 5000 }).toBe('day-2026-08-13');
+		await expect.poll(() => el(Content).hasAttribute('tabindex'), { timeout: 5000 }).toBe(false);
+	});
+}
 
 test('CSR: Shift with the page keys steps a year', async () => {
 	await render(Basic);

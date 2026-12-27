@@ -1,0 +1,10 @@
+import { InstanceCollisionPart } from './instance-collision-part.tsui';
+import { InstanceCollisionRoot } from './instance-collision-root.tsui';
+
+export default function InstanceCollisionPage() @{
+	<section data-collision-page>
+		<InstanceCollisionRoot>
+			<InstanceCollisionPart />
+		</InstanceCollisionRoot>
+	</section>
+}

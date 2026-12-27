@@ -11,9 +11,10 @@ import { startFixtureDev, type FixtureDevServer } from '../support/fixture-dev.t
 import { emptyList } from './rows-in-browser/empty-list.ts';
 import { rowUpdates } from './rows-in-browser/row-updates.ts';
 import { readComputed } from './rows-in-browser/read-computed.ts';
+import { selectOptions } from './rows-in-browser/select-options.ts';
 import { pollIn, type BrowserName, type Mode, type RowSet } from './rows-in-browser/rows-app.ts';
 
-const rowSets: readonly RowSet[] = [emptyList, readComputed, rowUpdates];
+const rowSets: readonly RowSet[] = [emptyList, readComputed, selectOptions, rowUpdates];
 
 // A keyed row that no row template or single-component build covers is rendered in the browser whole when the list gains it: it lands in place, wires its handlers and bindings, and its nested rows grow.
 const packagesRoot = resolve(import.meta.dirname, '../../..');
@@ -178,7 +179,7 @@ const pageSource = (
 	name: string,
 	shape: Shape,
 ) => `import { computed, shared, state } from '@markless/core';
-import { Badge, Cell, Chip, Counter, Icon, Tag } from '../src/parts.tsrx';
+import { Badge, Cell, Chip, Counter, Icon, Tag } from '../src/parts.tsui';
 import { loadNote } from '../src/notes.ts';
 
 type Item = { readonly id: string; readonly t: string; readonly kind: string; readonly tags: ReadonlyArray<string> };
@@ -212,7 +213,7 @@ ${shape.head ?? ''}
 `;
 
 const board = `import { state } from '@markless/core';
-import { Counter, Icon } from './parts.tsrx';
+import { Counter, Icon } from './parts.tsui';
 
 type Item = { readonly id: string; readonly t: string; readonly tags: ReadonlyArray<string> };
 
@@ -240,8 +241,8 @@ export async function loadItems(asks: number): Promise<ReadonlyArray<Item>> {
 `;
 
 const ownedPages: Record<string, string> = {
-	'pages/opened.tsrx': `import { state } from '@markless/core';
-import { Badge, Counter } from '../src/parts.tsrx';
+	'pages/opened.tsui': `import { state } from '@markless/core';
+import { Badge, Counter } from '../src/parts.tsui';
 
 const FIXED = [{ id: 'x', t: 'X' }, { id: 'y', t: 'Y' }];
 
@@ -282,8 +283,8 @@ export default function OpenedPage() @{
 	</main>
 }
 `,
-	'pages/composed.tsrx': `import { state } from '@markless/core';
-import { Board } from '../src/board.tsrx';
+	'pages/composed.tsui': `import { state } from '@markless/core';
+import { Board } from '../src/board.tsui';
 
 export default function ComposedPage() @{
 	let items = state([{ id: 'i0', t: 'I0', tags: ['i0-1'] }]);
@@ -296,8 +297,8 @@ export default function ComposedPage() @{
 	</main>
 }
 `,
-	'pages/refetched.tsrx': `import { computed, state } from '@markless/core';
-import { Counter, Icon } from '../src/parts.tsrx';
+	'pages/refetched.tsui': `import { computed, state } from '@markless/core';
+import { Counter, Icon } from '../src/parts.tsui';
 import { loadItems } from '../src/items.ts';
 
 export default function RefetchedPage() @{
@@ -323,8 +324,8 @@ export default function RefetchedPage() @{
 	</main>
 }
 `,
-	'pages/constant.tsrx': `import { computed, state } from '@markless/core';
-import { Counter, Icon } from '../src/parts.tsrx';
+	'pages/constant.tsui': `import { computed, state } from '@markless/core';
+import { Counter, Icon } from '../src/parts.tsui';
 
 const groups = [
 	{ id: 'a', t: 'A', tags: ['a-1', 'a-2'] },
@@ -380,16 +381,16 @@ import { ui } from '@markless/ui/vite';
 
 export default { plugins: [ui(), markless(), router()] };
 `,
-		'document.tsrx': document,
-		'src/parts.tsrx': parts,
+		'document.tsui': document,
+		'src/parts.tsui': parts,
 		'src/notes.ts': notes,
-		'src/board.tsrx': board,
+		'src/board.tsui': board,
 		'src/items.ts': items,
 		...ownedPages,
 		...Object.assign({}, ...rowSets.map((set) => set.files)),
 	};
 	for (const [name, shape] of Object.entries(shapes))
-		files[`pages/${name}.tsrx`] = pageSource(pageName(name), shape);
+		files[`pages/${name}.tsui`] = pageSource(pageName(name), shape);
 	for (const [path, source] of Object.entries(files)) {
 		await mkdir(dirname(join(root, path)), { recursive: true });
 		await writeFile(join(root, path), source);

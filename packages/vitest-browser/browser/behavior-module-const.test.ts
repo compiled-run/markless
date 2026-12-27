@@ -1,6 +1,6 @@
 import { afterEach, expect, test } from 'vitest';
 import { cleanup, render, renderSSR } from '../src/index.ts';
-import App from './fixtures/behavior-module-const.tsrx';
+import App from './fixtures/behavior-module-const.tsui';
 
 // An `attach={...}` behavior that reads a module-scope declaration.
 //

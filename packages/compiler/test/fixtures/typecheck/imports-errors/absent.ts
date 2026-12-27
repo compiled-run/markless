@@ -1,3 +1,3 @@
-import { Gone } from './gone.tsrx';
+import { Gone } from './gone.tsui';
 
 export const gone = Gone;

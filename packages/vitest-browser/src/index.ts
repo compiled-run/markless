@@ -136,7 +136,7 @@ export function renderSSR(
 		'renderSSR(Component) was not transformed. Add testSSR() from ' +
 			'@markless/vitest-browser/ssr-plugin to the browser test project plugins ' +
 			'(before the markless plugin). v1 supports renderSSR(Component) with a ' +
-			'component imported from a separate .tsrx module and no props.',
+			'component imported from a separate .tsui module and no props.',
 	);
 }
 
@@ -155,7 +155,7 @@ export function renderSSRIslands(
 		'renderSSRIslands([Component, Component]) was not transformed. Add testSSR() from ' +
 			'@markless/vitest-browser/ssr-plugin to the browser test project plugins ' +
 			'(before the markless plugin). v1 supports an inline array of component ' +
-			'identifiers imported from separate .tsrx modules and no props.',
+			'identifiers imported from separate .tsui modules and no props.',
 	);
 }
 
@@ -172,7 +172,7 @@ export function renderSSRPhased(
 		'renderSSRPhased(Component) was not transformed. Add testSSR() from ' +
 			'@markless/vitest-browser/ssr-plugin to the browser test project plugins ' +
 			'(before the markless plugin). v1 supports renderSSRPhased(Component) with a ' +
-			'component imported from a separate .tsrx module and no props.',
+			'component imported from a separate .tsui module and no props.',
 	);
 }
 
@@ -189,7 +189,7 @@ export function renderStreamShell(
 		'renderStreamShell(Component) was not transformed. Add testSSR() from ' +
 			'@markless/vitest-browser/ssr-plugin to the browser test project plugins ' +
 			'(before the markless plugin). v1 supports renderStreamShell(Component) with a ' +
-			'component imported from a separate .tsrx module and no props.',
+			'component imported from a separate .tsui module and no props.',
 	);
 }
 
@@ -205,7 +205,7 @@ export function renderStream(
 		'renderStream(Component) was not transformed. Add testSSR() from ' +
 			'@markless/vitest-browser/ssr-plugin to the browser test project plugins ' +
 			'(before the markless plugin). v1 supports renderStream(Component) with a ' +
-			'component imported from a separate .tsrx module and no props.',
+			'component imported from a separate .tsui module and no props.',
 	);
 }
 
@@ -231,7 +231,7 @@ export function renderServerHTML(
 
 	const mounted: MountedContainer = {
 		container: container as BrowserRenderElement,
-		document: document as unknown as BrowserRenderDocument,
+		document: document as BrowserRenderDocument,
 		removeOnCleanup: options.container === undefined,
 	};
 	mountedContainers.set(mounted.container, mounted);
@@ -280,7 +280,9 @@ export async function cleanup(): Promise<void> {
 	}
 	// The next test starts as a freshly loaded document would: no live shared() instances.
 	if (typeof document !== 'undefined')
-		delete (document as unknown as Record<string, unknown>)[PROTOCOL_SHARED_INSTANCES_PROPERTY];
+		delete (document as Document & { [PROTOCOL_SHARED_INSTANCES_PROPERTY]?: unknown })[
+			PROTOCOL_SHARED_INSTANCES_PROPERTY
+		];
 }
 
 function setupContainer(options: BrowserRenderOptions): MountedContainer & {
@@ -344,7 +346,7 @@ function destroyContainer(mounted: MountedContainer): void {
 }
 
 function serverRuntimeRoots(container: BrowserRenderElement): HTMLElement[] {
-	const root = container as unknown as HTMLElement;
+	const root = container as HTMLElement;
 	const roots =
 		typeof root.querySelectorAll === 'function'
 			? Array.from(root.querySelectorAll<HTMLElement>('[data-async-container]'))
@@ -357,7 +359,7 @@ function serverRuntimeRoots(container: BrowserRenderElement): HTMLElement[] {
 
 function globalDocument(): BrowserRenderDocument {
 	if (typeof document !== 'undefined') {
-		return document as unknown as BrowserRenderDocument;
+		return document as BrowserRenderDocument;
 	}
 
 	throw new Error(

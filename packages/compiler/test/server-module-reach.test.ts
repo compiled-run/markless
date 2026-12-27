@@ -5,7 +5,7 @@ const SERVER = './server/reads.ts';
 
 async function reach(source: string, serverModuleImports: readonly string[] = [SERVER]) {
 	const compiled = await compileTsrxModule({
-		filename: 'pages/report.tsrx',
+		filename: 'pages/report.tsui',
 		source,
 		symbols: [],
 		serverModuleImports,
@@ -211,7 +211,7 @@ export default function Report() @{
 `;
 	const verdict = async (prop: string) => {
 		const { serverModuleReach } = await compileTsrxModule({
-			filename: 'pages/report.tsrx',
+			filename: 'pages/report.tsui',
 			source: page(prop),
 			symbols: [],
 			serverModuleImports: [SERVER],
@@ -252,7 +252,7 @@ export default function Report() @{
 
 test('an async value with no input on a page with a handler reloads from the page, so its runner never ships', async () => {
 	const compiled = await compileTsrxModule({
-		filename: 'pages/report.tsrx',
+		filename: 'pages/report.tsui',
 		source: `
 import { computed, state } from '@markless/core';
 import { totalFor } from '${SERVER}';
@@ -316,7 +316,7 @@ test('a component that uses a shared() holding a server read asks the page after
 			source,
 			symbols: [],
 			serverModuleImports: [SERVER],
-			...(stores && { importedModuleInterfaces: { './stores.tsrx': stores.moduleGraphInterface } }),
+			...(stores && { importedModuleInterfaces: { './stores.tsui': stores.moduleGraphInterface } }),
 		});
 	const page = (head: string, body: string, value: string) => `
 import { computed, shared, state } from '@markless/core';
@@ -338,11 +338,11 @@ export const direct = shared(() => { ${read} return { total }; });
 export const through = shared(() => { const inner = direct(); return { total: computed(() => inner.total) }; });
 export const plain = shared(() => { const total = state(1); return { total }; });`;
 	const stores = await compile(
-		'src/stores.tsrx',
+		'src/stores.tsui',
 		`import { computed, shared, state } from '@markless/core';\n${load}${definitions}`,
 	);
 	const verdict = async (source: string) => {
-		const compiled = await compile('src/report.tsrx', source, stores);
+		const compiled = await compile('src/report.tsui', source, stores);
 		return {
 			asks: compiled.moduleGraphInterface.render.components.flatMap((component) =>
 				component.asksPage ? [component.componentName] : [],
@@ -355,11 +355,11 @@ export const plain = shared(() => { const total = state(1); return { total }; })
 	expect(own.asks).toEqual(['Report']);
 	expect(own.reloads).toBe(1);
 	for (const name of ['direct', 'through']) {
-		const imported = `import { ${name} } from './stores.tsrx';`;
+		const imported = `import { ${name} } from './stores.tsui';`;
 		expect(await verdict(page(imported, `const store = ${name}();`, 'store.total')), name).toEqual(own);
 	}
 	expect(await verdict(page(load + definitions, 'const store = direct();', 'store.total'))).toEqual(own);
-	const plain = await verdict(page(`import { plain } from './stores.tsrx';`, 'const store = plain();', 'store.total'));
+	const plain = await verdict(page(`import { plain } from './stores.tsui';`, 'const store = plain();', 'store.total'));
 	expect([plain.asks, plain.reloads]).toEqual([[], 0]);
 });
 
@@ -392,7 +392,7 @@ const ADDRESS_PROPS = [
 
 async function pageReach(source: string, options: { routeRoot?: boolean } = {}) {
 	const compiled = await compileTsrxModule({
-		filename: 'pages/report.tsrx',
+		filename: 'pages/report.tsui',
 		source,
 		symbols: [],
 		serverModuleImports: [SERVER],
