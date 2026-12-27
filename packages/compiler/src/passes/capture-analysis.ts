@@ -197,8 +197,9 @@ export function analyzeCaptures(input: CaptureAnalysisInput): CaptureAnalysisArt
 
 			// A child's symbol was written in the child's own file.
 			if (index >= localSymbols.length) return [];
+			const writtenIn = componentWrittenIn(input.symbolResolver.symbols[index], input.semanticGraph);
 			return componentScopeBindings.flatMap((binding) =>
-				freeNames.has(binding.name) && mayReach(symbol, binding) ? [unsupportedCaptureDiagnostic(symbol, binding)] : [],
+				freeNames.has(binding.name) && mayReach(symbol.owner?.componentName ?? writtenIn, binding) ? [unsupportedCaptureDiagnostic(symbol, binding)] : [],
 			);
 		}),
 		...classInstanceValueDiagnostics(input.semanticGraph),
@@ -224,10 +225,33 @@ function writtenInOwnRow(symbol: PlannedSymbol, input: CaptureAnalysisInput): tr
 		: undefined;
 }
 
+function componentWrittenIn(symbol: PlannedSymbol, graph: CaptureAnalysisInput['semanticGraph']): string | undefined {
+	switch (symbol.kind) {
+		case 'event-handler':
+			return graph.events.find(
+				(event) => event.hostNodeId === symbol.hostNodeId && event.eventName === symbol.eventName,
+			)?.componentName;
+		case 'callback-prop':
+			return graph.componentEdges.find((edge) => edge.id === symbol.componentEdgeId)?.parentComponentName;
+		case 'dom-update':
+			return graph.templateReads.find(
+				(read) => read.hostNodeId === symbol.hostNodeId && read.source === symbol.source,
+			)?.componentName;
+		case 'behavior':
+			return graph.behaviors.find((behavior) => behavior.hostNodeId === symbol.hostNodeId)?.componentName;
+		case 'branch-update':
+			return graph.branchSites.find((site) => site.id === symbol.branchSiteId)?.componentName;
+		case 'shared-seed':
+			return symbol.componentName;
+		case 'async-boundary-update':
+			return undefined;
+		default:
+			return graph.graphBindings.find((binding) => binding.id === symbol.graphNodeId)?.componentName;
+	}
+}
+
 // A component's symbol cannot close over a local of another component's body.
-function mayReach(
-	symbol: CaptureAnalysisArtifact['extractedSymbols'][number], { componentName }: SemanticLocalBinding): boolean {
-	const owner = symbol.owner?.componentName;
+function mayReach(owner: string | undefined, { componentName }: SemanticLocalBinding): boolean {
 	return owner === undefined || componentName === undefined || owner === componentName;
 }
 
