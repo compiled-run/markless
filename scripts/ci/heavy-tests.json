@@ -163,6 +163,7 @@
 		"packages/router/test/vite/dev-edit-constant-slice.test.ts",
 		"packages/router/test/vite/dev-edit-shared-helper.test.ts",
 		"packages/router/test/vite/dev-late-file.test.ts",
+		"packages/router/test/vite/dev-mdx-save.test.ts",
 		"packages/router/test/vite/dev-worker-gap.test.ts",
 		"packages/router/test/vite/dev-worker-start.test.ts",
 		"packages/router/test/vite/document-components.test.ts",
