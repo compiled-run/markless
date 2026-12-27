@@ -30,7 +30,7 @@ env:
 
 jobs:
     agent-files:
-        runs-on: ${{ github.event_name == 'merge_group' && (contains(format(' {0} ', vars.MERGE_QUEUE_RUNNER_JOBS), ' agent-files ') && vars.MERGE_QUEUE_RUNNER || vars.MERGE_QUEUE_LINUX_RUNNER) || 'ubuntu-26.04' }}
+        runs-on: ${{ github.event_name == 'merge_group' && (contains(format(' {0} ', vars.MERGE_QUEUE_RUNNER_JOBS), ' agent-files ') && vars.MERGE_QUEUE_RUNNER || contains(format(' {0} ', vars.MERGE_QUEUE_LINUX_JOBS), ' agent-files ') && vars.MERGE_QUEUE_LINUX_RUNNER) || 'ubuntu-26.04' }}
         timeout-minutes: 10
         steps:
             # Two commits: the source rules check and the release checks below compare with the merge's first parent.
@@ -119,7 +119,7 @@ jobs:
     # `vp check --no-fmt` adds the lint stage (fmt is excluded: the tree has
     # pre-existing formatting drift that is scheduled separately).
     typecheck:
-        runs-on: ${{ github.event_name == 'merge_group' && (contains(format(' {0} ', vars.MERGE_QUEUE_RUNNER_JOBS), ' typecheck ') && vars.MERGE_QUEUE_RUNNER || vars.MERGE_QUEUE_LINUX_RUNNER) || 'ubuntu-26.04' }}
+        runs-on: ${{ github.event_name == 'merge_group' && (contains(format(' {0} ', vars.MERGE_QUEUE_RUNNER_JOBS), ' typecheck ') && vars.MERGE_QUEUE_RUNNER || contains(format(' {0} ', vars.MERGE_QUEUE_LINUX_JOBS), ' typecheck ') && vars.MERGE_QUEUE_LINUX_RUNNER) || 'ubuntu-26.04' }}
         timeout-minutes: 10
         env:
             NPM_CONFIG_AUDIT: 'false'
@@ -501,7 +501,7 @@ jobs:
     # The real-Chromium browser and @markless/ui projects, each in jobs of its own. Both run their files one at a
     # time: about 1,430 s of files for browser and 680 s for ui, so four and two jobs end at about the same time.
     browser:
-        runs-on: ${{ github.event_name == 'merge_group' && vars.MERGE_QUEUE_LINUX_RUNNER || 'ubuntu-26.04' }}
+        runs-on: ${{ github.event_name == 'merge_group' && contains(format(' {0} ', vars.MERGE_QUEUE_LINUX_JOBS), ' browser ') && vars.MERGE_QUEUE_LINUX_RUNNER || 'ubuntu-26.04' }}
         outputs:
             run: ${{ steps.lane.outputs.run }}
             key: ${{ steps.lane.outputs.key }}
@@ -1097,7 +1097,7 @@ jobs:
     # with the box lanes; docs/ci-process.md has the measured cost.
     perf-guards:
         name: perf-guards (${{ matrix.part }})
-        runs-on: ${{ github.event_name == 'merge_group' && vars.MERGE_QUEUE_LINUX_RUNNER || 'ubuntu-26.04' }}
+        runs-on: ${{ github.event_name == 'merge_group' && contains(format(' {0} ', vars.MERGE_QUEUE_LINUX_JOBS), ' perf-guards ') && vars.MERGE_QUEUE_LINUX_RUNNER || 'ubuntu-26.04' }}
         outputs:
             run: ${{ steps.lane.outputs.run }}
             key: ${{ steps.lane.outputs.key }}
@@ -1807,7 +1807,7 @@ jobs:
     # gets its own toolchain and its own 20 minutes instead of slowing the main
     # suite. `test` needs it, so a failure stops the merge.
     package-manager-matrix:
-        runs-on: ${{ github.event_name == 'merge_group' && vars.MERGE_QUEUE_LINUX_RUNNER || 'ubuntu-26.04' }}
+        runs-on: ${{ github.event_name == 'merge_group' && contains(format(' {0} ', vars.MERGE_QUEUE_LINUX_JOBS), ' package-manager-matrix ') && vars.MERGE_QUEUE_LINUX_RUNNER || 'ubuntu-26.04' }}
         timeout-minutes: 20
         env:
             # Turns the matrix file on. Without it every lane is skipped.
@@ -1871,7 +1871,7 @@ jobs:
     # build artifact against scripts/benchmarks/build-scale/budgets.json, and the built server answers.
     build-scale:
         if: github.event_name != 'pull_request'
-        runs-on: ${{ github.event_name == 'merge_group' && vars.MERGE_QUEUE_LINUX_RUNNER || 'ubuntu-26.04' }}
+        runs-on: ${{ github.event_name == 'merge_group' && contains(format(' {0} ', vars.MERGE_QUEUE_LINUX_JOBS), ' build-scale ') && vars.MERGE_QUEUE_LINUX_RUNNER || 'ubuntu-26.04' }}
         outputs:
             run: ${{ steps.lane.outputs.run }}
             key: ${{ steps.lane.outputs.key }}
@@ -1927,7 +1927,7 @@ jobs:
     # (scripts/ci/browser-output-scan.mjs); the starters are held to the same in the unit lane.
     build-warnings:
         if: github.event_name != 'pull_request'
-        runs-on: ${{ github.event_name == 'merge_group' && vars.MERGE_QUEUE_LINUX_RUNNER || 'ubuntu-26.04' }}
+        runs-on: ${{ github.event_name == 'merge_group' && contains(format(' {0} ', vars.MERGE_QUEUE_LINUX_JOBS), ' build-warnings ') && vars.MERGE_QUEUE_LINUX_RUNNER || 'ubuntu-26.04' }}
         outputs:
             run: ${{ steps.lane.outputs.run }}
             key: ${{ steps.lane.outputs.key }}
@@ -1979,7 +1979,7 @@ jobs:
                   path: build-warnings-completed.txt
 
     changes:
-        runs-on: ${{ github.event_name == 'merge_group' && (contains(format(' {0} ', vars.MERGE_QUEUE_RUNNER_JOBS), ' changes ') && vars.MERGE_QUEUE_RUNNER || vars.MERGE_QUEUE_LINUX_RUNNER) || 'ubuntu-26.04' }}
+        runs-on: ${{ github.event_name == 'merge_group' && (contains(format(' {0} ', vars.MERGE_QUEUE_RUNNER_JOBS), ' changes ') && vars.MERGE_QUEUE_RUNNER || contains(format(' {0} ', vars.MERGE_QUEUE_LINUX_JOBS), ' changes ') && vars.MERGE_QUEUE_LINUX_RUNNER) || 'ubuntu-26.04' }}
         timeout-minutes: 10
         permissions:
             contents: read

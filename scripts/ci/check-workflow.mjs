@@ -540,17 +540,21 @@ if (isCiSuite && !jobNames.includes(PLAYWRIGHT_JOB)) {
 	}
 	// A self-hosted runner is reachable only from a merge_group run; the runner's own job-started hook refuses the rest.
 	const HOSTED_RUNNER = /^(ubuntu|macos|windows)-[0-9a-z.-]+$/;
-	const QUEUE_RUNNER =
-		/^\$\{\{ github\.event_name == 'merge_group' && (?:(?:contains\(format\(' \{0\} ', vars\.MERGE_QUEUE_RUNNER_JOBS\), ' ([a-z0-9-]+) '\) && )?vars\.MERGE_QUEUE_RUNNER|\(contains\(format\(' \{0\} ', vars\.MERGE_QUEUE_RUNNER_JOBS\), ' ([a-z0-9-]+) '\) && vars\.MERGE_QUEUE_RUNNER \|\| vars\.MERGE_QUEUE_LINUX_RUNNER\)|vars\.MERGE_QUEUE_LINUX_RUNNER) \|\| '(ubuntu-[0-9.]+)' \}\}$/;
+	const LISTED = (list) => String.raw`contains\(format\(' \{0\} ', vars\.${list}\), ' [a-z0-9-]+ '\) && `;
+	const MINIS = `(?:${LISTED('MERGE_QUEUE_RUNNER_JOBS')})?vars\\.MERGE_QUEUE_RUNNER`;
+	const PC = `${LISTED('MERGE_QUEUE_LINUX_JOBS')}vars\\.MERGE_QUEUE_LINUX_RUNNER`;
+	const QUEUE_RUNNER = new RegExp(
+		String.raw`^\$\{\{ github\.event_name == 'merge_group' && (?:${MINIS}|${PC}|\(${MINIS} \|\| ${PC}\)) \|\| 'ubuntu-[0-9.]+' \}\}$`,
+	);
 	for (const name of jobNames) {
 		const runsOn = jobs[name]?.['runs-on'];
 		if (typeof runsOn === 'string' && HOSTED_RUNNER.test(runsOn)) continue;
-		const queue = typeof runsOn === 'string' ? QUEUE_RUNNER.exec(runsOn) : null;
-		const listedAs = queue?.[1] ?? queue?.[2];
+		const queue = typeof runsOn === 'string' && QUEUE_RUNNER.test(runsOn);
+		const listedAs = queue ? [...runsOn.matchAll(/, ' ([a-z0-9-]+) '\)/g)].map((match) => match[1]) : [];
 		if (!queue)
-			fail(`Job \`${name}\` runs on \`${JSON.stringify(runsOn)}\`; use a GitHub-hosted image, or a merge_group-only MERGE_QUEUE_RUNNER or MERGE_QUEUE_LINUX_RUNNER expression with a hosted fallback.`);
-		else if (listedAs !== undefined && listedAs !== name)
-			fail(`Job \`${name}\` routes by MERGE_QUEUE_RUNNER_JOBS under the name \`${listedAs}\`; use its own job name.`);
+			fail(`Job \`${name}\` runs on \`${JSON.stringify(runsOn)}\`; use a GitHub-hosted image, or a merge_group-only MERGE_QUEUE_RUNNER or MERGE_QUEUE_LINUX_JOBS expression with a hosted fallback.`);
+		for (const listed of listedAs.filter((each) => each !== name))
+			fail(`Job \`${name}\` is routed to a self-hosted runner under the name \`${listed}\`; use its own job name.`);
 		// A self-hosted job user has no sudo and its system packages are installed once by the runner's owner.
 		for (const step of queue ? stepsOf(name) : []) {
 			if (/\bsudo\b|playwright install-deps|playwright-packages\.sh/.test(String(step.run ?? '')) && !String(step.if ?? '').includes("runner.environment == 'github-hosted'"))
