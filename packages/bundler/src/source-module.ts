@@ -293,6 +293,8 @@ export function emitSourceModule(input: {
 	readonly rendersBehaviors?: boolean;
 	readonly rendersRowBehaviors?: boolean;
 	readonly behaviorCallbacks?: boolean;
+	/** The events cancelled from inside a block of this module or a component it renders (the analyzer's `blockCancels`). */
+	readonly blockCancels?: ReadonlyArray<string>;
 	// An imported component fills rows through its render-data reader.
 	readonly linkedRowSlotReaders?: boolean;
 	readonly linkedRowComponents?: boolean;
@@ -991,6 +993,7 @@ function clientRowMintLoader(input: {
 	readonly rendersBehaviors?: boolean;
 	readonly rendersRowBehaviors?: boolean;
 	readonly behaviorCallbacks?: boolean;
+	readonly blockCancels?: ReadonlyArray<string>;
 }): string | null {
 	const mint = demandsRowComponentMint(input.runtimeDemandMap)
 		? emitRowComponentMintLoaderInstall(input)
@@ -1010,6 +1013,7 @@ function clientRowMintLoader(input: {
 		rowBranchesLoader(input.runtimeDemandMap, input.linkedRowBranches, input.linkedEmptyArmSlots, undefined, input.linkedRowTextRuns),
 		rowBehaviorsLoader(input.runtimeDemandMap, input.rendersRowBehaviors, input.behaviorCallbacks),
 		behaviorsLoader(input.runtimeDemandMap, input.rendersBehaviors, input.behaviorCallbacks),
+		lateCancelInstall(input.blockCancels),
 	].filter((line): line is string => line !== null);
 	return lines.length > 0 ? lines.join('\n') : null;
 }

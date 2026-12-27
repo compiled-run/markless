@@ -52,6 +52,7 @@
 	"tests": [
 		"packages/bundler/test/arm-flip-same-task.test.ts",
 		"packages/bundler/test/browser-node-guard.test.ts",
+		"packages/bundler/test/browser-only-late-cancel.test.ts",
 		"packages/bundler/test/build-directory-independence.test.ts",
 		"packages/bundler/test/build-emit-burst.test.ts",
 		"packages/bundler/test/bundle-size-symbol-table.test.ts",
@@ -124,8 +125,8 @@
 		"packages/bundler/test/transform-memos-released.test.ts",
 		"packages/cli/test/starter-build.test.ts",
 		"packages/cli/test/starter-packed-install.test.ts",
-		"packages/mobile/test/harness/app-server.test.ts",
 		"packages/mobile/test/harness/android-release-build.test.ts",
+		"packages/mobile/test/harness/app-server.test.ts",
 		"packages/mobile/test/harness/release-build.test.ts",
 		"packages/router/test/navigate-promise.test.ts",
 		"packages/router/test/page-fetch-build.test.ts",

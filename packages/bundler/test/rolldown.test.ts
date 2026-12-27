@@ -123,7 +123,7 @@ describe('TSUI Rolldown plugin structure', () => {
 		).toMatchObject({
 			preserveEntrySignatures: 'strict',
 		});
-		// The server serves every page, so it always joins row keys, works out nested lists read from an expression, runs row attach, reads a fresh widget's seeds and skips rows it cannot build.
+		// The server serves every page, so it always joins row keys, works out nested lists read from an expression, runs row attach, reads a fresh widget's seeds, skips rows it cannot build and cancels in time from a block.
 		const serverDefine = {
 			transform: {
 				define: {
@@ -133,6 +133,7 @@ describe('TSUI Rolldown plugin structure', () => {
 					__MARKLESS_FRESH_SHARED_SEEDS__: 'true',
 					__MARKLESS_UNBUILT_ROWS__: 'true',
 					__MARKLESS_ARM_WIDGETS__: 'true',
+					__MARKLESS_BLOCK_CANCELS__: 'true',
 				},
 			},
 		};
@@ -150,6 +151,7 @@ describe('TSUI Rolldown plugin structure', () => {
 					__MARKLESS_FRESH_SHARED_SEEDS__: 'false',
 					__MARKLESS_UNBUILT_ROWS__: 'false',
 					__MARKLESS_ARM_WIDGETS__: 'false',
+					__MARKLESS_BLOCK_CANCELS__: 'false',
 				},
 			},
 		});

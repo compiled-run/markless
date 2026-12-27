@@ -356,6 +356,7 @@ export type MarklessRolldownPluginApi = {
 	clientBuildFact: (file: string) => string | undefined;
 	unbuiltRows: () => boolean;
 	armWidgets: (linksNext?: boolean) => boolean;
+	blockCancels: () => boolean;
 	changingProps: () => ReadonlyMap<string, ChangingProps>;
 	runtimeDemandSources: () => Iterable<{
 		readonly source: string;

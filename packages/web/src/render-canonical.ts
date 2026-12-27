@@ -8,6 +8,8 @@ type StoragePlaneHost = {
 	readonly __marklessStoragePlane?: () => Promise<typeof import('./fns/storage-plane.ts')>;
 };
 
+declare const __MARKLESS_BLOCK_CANCELS__: boolean;
+
 const scopeIndexByTarget = new Map<RenderTarget, number>();
 
 // A second live root on the page mints its element() ids under a segment of its own.
@@ -46,7 +48,7 @@ export async function renderCanonicalClientOutput(
 		const output = await (
 			await import('./prerender/evaluator.ts')
 		).renderPrerenderDataSurface(surface, loadSymbol, component.props);
-		return clientOutputFromHtml(ownerDocument, output.html, {
+		return clientOutputFromHtml(ownerDocument, output, {
 			state: output.state,
 			view: output.view,
 			loadSymbol,
@@ -62,7 +64,7 @@ export async function renderCanonicalClientOutput(
 		...(elementIdScope ? { elementIdScope } : {}),
 		...(await (globalThis as StoragePlaneHost).__marklessStoragePlane?.())?.savedStorageRenderContext,
 	});
-	return clientOutputFromHtml(ownerDocument, output.html, {
+	return clientOutputFromHtml(ownerDocument, output, {
 		state: output.state,
 		view: output.view,
 		loadSymbol: component.loadSymbol,
@@ -71,11 +73,13 @@ export async function renderCanonicalClientOutput(
 
 function clientOutputFromHtml(
 	ownerDocument: Document,
-	html: string,
-	records: Pick<CsrRenderOutput, 'state' | 'view' | 'loadSymbol' | 'renderData'>,
+	output: Pick<CsrRenderOutput, 'structure'> & { readonly html: string },
+	records: Pick<CsrRenderOutput, 'state' | 'view' | 'loadSymbol' | 'renderData' | 'structure'>,
 ): CsrRenderOutput {
+	if (typeof __MARKLESS_BLOCK_CANCELS__ === 'undefined' || __MARKLESS_BLOCK_CANCELS__)
+		records.structure = output.structure;
 	const template = ownerDocument.createElement('template');
-	template.innerHTML = html;
+	template.innerHTML = output.html;
 	const root =
 		template.content.childNodes.length === 1
 			? template.content.firstChild
