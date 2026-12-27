@@ -3,6 +3,7 @@ import { runtimeModuleIdsOf } from './bundle-graph.ts';
 /** The code a handler reads its form field with. */
 export const FIELD_SPECIFIERS: ReadonlyArray<string> = [
 	'@markless/web/fns/field-at-event',
+	'@markless/web/fns/field-follows',
 	'@markless/web/fns/field-writes',
 ];
 
