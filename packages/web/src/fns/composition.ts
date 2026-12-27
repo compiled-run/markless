@@ -831,19 +831,20 @@ export function marklessComposedSyncPolicy<T>(
 ): T {
 	if (!policy || typeof policy !== 'object' || !(instancePath || graphProps?.length))
 		return policy;
-	const condition = policy as { readonly type?: string; readonly graphNodeId?: unknown };
-	if (condition.type === 'graph-truthy' && typeof condition.graphNodeId === 'string') {
-		const mapped = marklessCsrRemapChildGraph(
-			{
-				graphNodeId: condition.graphNodeId,
-				path: (condition as { readonly path?: ReadonlyArray<string> }).path ?? [],
-			},
-			graphProps,
-			instancePath,
-		);
-		return mapped
-			? ({ ...condition, graphNodeId: mapped.graphNodeId, path: mapped.path } as T)
-			: policy;
+	const condition = policy as Partial<ComposeGraphRead> & { readonly type?: string };
+	if (condition.type === 'graph-truthy') {
+		const read = { path: [], ...condition } as ComposeGraphRead;
+		const name = marklessCompositionPropName(read.graphNodeId, read.path);
+		// No payload carries a function, and a prop with no live source is read from the child's own stored props.
+		return (
+			graphProps?.some((prop) => prop.name === name && prop.kind === 'callback')
+				? { type: 'constant-truthy', value: !('equals' in condition) }
+				: {
+						...read,
+						graphNodeId: marklessComposedGraphNodeId(read.graphNodeId, instancePath),
+						...marklessCsrRemapChildGraph(read, graphProps, instancePath),
+					}
+		) as T;
 	}
 	if (Array.isArray(policy))
 		return policy.map((item) =>

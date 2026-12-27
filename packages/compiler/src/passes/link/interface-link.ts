@@ -415,7 +415,7 @@ function linkedRenderDataBranchSymbolSource(input: {
 	].join('\n');
 }
 
-// What stands around the arm stays on the page as it is. Written out here: a runtime module would load on pages without such an @if.
+// What stands around the arm stays on the page as it is.
 const ARM_ALONE_DATA =
 	'{ ...marklessPrerenderData, keepsShown: true, renderData: { ...marklessPrerenderData.renderData, chunks: marklessPrerenderData.renderData.chunks.map((chunk) => ({ ...chunk, slots: chunk.slots.filter((_, at) => !marklessOutside[chunk.id]?.includes(at)) })) } }';
 

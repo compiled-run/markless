@@ -5,6 +5,16 @@ export type * from './type-service.ts';
 export { collectTsrxModuleDiagnostics } from './collect-diagnostics.ts';
 export { derivesFromPageQuery, propsDeciding, rowsDecidedBy } from './artifact-helpers/prop-deciders.ts';
 export { propDecidedArm, type KnownPropValue } from './artifact-helpers/prop-test.ts';
+export {
+	authoredLine,
+	mapToAuthored,
+	movedOrigin,
+	printedOrigins,
+	takeAuthoredMarks,
+	type AuthoredOrigin,
+	type AuthoredPositions,
+	type AuthoredSourceMap,
+} from './authored-positions.ts';
 export { DEBUGGING_PLAYBOOK_HINT } from './debugging-playbook.ts';
 export { compileTsrxModule } from './compile-module.ts';
 export { ELEMENT_ONLY_ATTRIBUTE_MISPLACED_CODE } from './passes/semantic-graph/element-only-attributes.ts';

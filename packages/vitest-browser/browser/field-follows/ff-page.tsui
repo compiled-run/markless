@@ -1,0 +1,26 @@
+import { computed, state } from '@markless/core';
+
+export default function FieldFollowsPage() @{
+	let clamped = state(5);
+	let raw = state(5);
+	let word = state('a');
+	let short = state('abc');
+	let on = state(true);
+	let rows = state([{ id: 1, n: 5 }, { id: 2, n: 6 }]);
+	const limited = computed(() => Math.min(10, raw));
+
+	<section>
+		<input data-case="clamped" value={clamped} onInput={(event) => (clamped = Math.min(10, Number(event.currentTarget.value)))} />
+		<input data-case="computed" value={limited} onInput={(event) => (raw = Number(event.currentTarget.value))} />
+		<input data-case="inline" value={Math.min(10, raw)} onInput={(event) => (raw = Number(event.currentTarget.value))} />
+		<textarea data-case="word" value={word} onInput={(event) => (word = event.currentTarget.value.trim())} />
+		<input data-case="refused" value={short} onInput={(event) => {
+			if (event.currentTarget.value.length <= 3) short = event.currentTarget.value;
+		}} />
+		<input data-case="kept-on" type="checkbox" checked={on} onChange={(event) => (on = event.currentTarget.checked || true)} />
+		@for (const row of rows; key row.id) {
+			<input data-case={'row-' + row.id} value={row.n} onInput={(event) => (row.n = Math.min(10, Number(event.currentTarget.value)))} />
+		}
+		<output>{clamped + ' ' + raw + ' ' + word + ' ' + short + ' ' + on}</output>
+	</section>
+}
