@@ -91,7 +91,7 @@ export function createModuleSources(
 }
 
 /** The string a `?raw` module exports. */
-function defaultExportText(code: string): string | undefined {
+export function defaultExportText(code: string): string | undefined {
 	for (const statement of parseSync('raw.js', code).program.body) {
 		if (statement.type !== 'ExportDefaultDeclaration') continue;
 		const value = statement.declaration;
