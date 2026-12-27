@@ -33,16 +33,25 @@ const throttleCpu: BrowserCommand<[rate: number]> = async ({ page }, rate) => {
 	await (await cpuSessions.get(page)!).send('Emulation.setCPUThrottlingRate', { rate });
 };
 
+const asked = new Map<string, Promise<void>>();
+
 // Serves modules whose URL holds `part` late, the way a first visit finds them cold; 0 ms ends it.
 const serveLate: BrowserCommand<[part: string, ms: number]> = async ({ page }, part, ms) => {
 	const matches = `**/*${part}*`;
 	await page.unroute(matches);
-	if (ms > 0)
+	if (ms > 0) {
+		const { promise, resolve: ask } = Promise.withResolvers<void>();
+		asked.set(part, promise);
 		await page.route(matches, async (route) => {
+			ask();
 			await new Promise((resolve) => setTimeout(resolve, ms));
 			await route.continue();
 		});
+	}
 };
+
+// Waits until the page has asked for a module `serveLate` holds back.
+const askedForLate: BrowserCommand<[part: string]> = async (_context, part) => asked.get(part);
 
 // Browser test project for @markless/vitest-browser. Runs the CSR + SSR
 // resume harness tests in a real headless Chromium through the vite-plus
@@ -63,7 +72,7 @@ export default defineProject({
 			headless: true,
 			provider: playwright(),
 			instances: [{ browser: 'chromium' }],
-			commands: { parkPointer, serveLate, throttleCpu },
+			commands: { parkPointer, serveLate, askedForLate, throttleCpu },
 		},
 	},
 });
