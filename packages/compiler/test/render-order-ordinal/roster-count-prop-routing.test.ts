@@ -29,7 +29,7 @@ export const ic = shared(
 `;
 
 async function compile(source: string) {
-	return compileTsrxModule({ filename: 'src/Ic.tsrx', source: PRELUDE + source, symbols: [] });
+	return compileTsrxModule({ filename: 'src/Ic.tsui', source: PRELUDE + source, symbols: [] });
 }
 
 function refusals(result: Awaited<ReturnType<typeof compile>>) {
@@ -338,7 +338,7 @@ export function IcRoot() @{
  */
 test('a count passed to a child whose module was not linked says nothing', async () => {
 	const result = await compile(`
-import { IcLabel } from './IcLabel.tsrx';
+import { IcLabel } from './IcLabel.tsui';
 
 export function IcRoot() @{
 	const w = ic();

@@ -1,3 +1,4 @@
+import { builtinModules } from 'node:module';
 import { mkdir, mkdtemp, realpath, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'pathe';
@@ -495,9 +496,9 @@ test('a chain through browser-run code names that code, what runs it, and how to
 		'client',
 		[{ kind: 'server-env', importer: '/app/server/reads.ts', names: ['API_KEY'] }],
 		() => [
-			{ id: '/app/pages/report.tsrx', dynamic: false },
+			{ id: '/app/pages/report.tsui', dynamic: false },
 			{
-				id: '\0virtual:markless:symbol:%2Fapp%2Fpages%2Freport.tsrx:symbol%3A2',
+				id: '\0virtual:markless:symbol:%2Fapp%2Fpages%2Freport.tsui:symbol%3A2',
 				dynamic: true,
 			},
 			{ id: '/app/server/reads.ts', dynamic: false },
@@ -559,6 +560,8 @@ describe('server env reads', () => {
 		'export const mode = process.env.NODE_ENV;',
 		"export const key = typeof process !== 'undefined' ? process.env.API_KEY : undefined;",
 		"process.env.API_KEY = 'set';",
+		"[process.env.API_KEY] = ['set'];",
+		"for (process.env.API_KEY of ['set']);",
 		'export function own(process) { return process.env.API_KEY; }',
 	])('%s is not a read', (code) => {
 		expect(serverEnvReads(code)).toEqual([]);
@@ -849,4 +852,11 @@ describe('the guard judges what the browser keeps, through any shape of re-expor
 						else expectFailure(message, rule, shape);
 					});
 		}
+});
+
+test('every module Node offers without a `node:` prefix counts as a Node built-in, and no other bare name does', () => {
+	const bare = builtinModules.filter((name) => !name.includes(':'));
+	expect(bare.filter((name) => !isNodeBuiltinSpecifier(name))).toEqual([]);
+	for (const name of ['node:sqlite', 'bun:test']) expect(isNodeBuiltinSpecifier(name)).toBe(true);
+	for (const name of ['fsevents', 'events-lite', 'url-join', './fs']) expect(isNodeBuiltinSpecifier(name)).toBe(false);
 });

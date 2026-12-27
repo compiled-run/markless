@@ -20,12 +20,12 @@ export function Card({ entry }: { entry: { label: string } }) @{
 
 async function compileProp(tag: 'Shelf' | 'Card', prop: string, expression: string) {
 	const results = await compileTsrxModulesWithInterfaces([
-		{ filename: 'src/child.tsrx', source: CHILD, importSource: './child.tsrx' },
+		{ filename: 'src/child.tsui', source: CHILD, importSource: './child.tsui' },
 		{
-			filename: 'src/parent.tsrx',
+			filename: 'src/parent.tsui',
 			source: `
 import { state } from '@markless/core';
-import { Card, Shelf } from './child.tsrx';
+import { Card, Shelf } from './child.tsui';
 
 export function Parent() @{
 	let loaded = state<{ id: string }[] | null>(null);

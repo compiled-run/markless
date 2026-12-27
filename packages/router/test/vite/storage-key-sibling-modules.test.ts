@@ -18,7 +18,7 @@ const files: Record<string, string> = {
 	return light.toUpperCase();
 }
 `,
-	'lib/Lamp.tsrx': `import { state, storage } from '@markless/core';
+	'lib/Lamp.tsui': `import { state, storage } from '@markless/core';
 import { loud } from './loud.ts';
 
 export default function Lamp() @{
@@ -34,7 +34,7 @@ export default function Lamp() @{
 	</div>
 }
 `,
-	'lib/Window.tsrx': `import { computed, state, storage } from '@markless/core';
+	'lib/Window.tsui': `import { computed, state, storage } from '@markless/core';
 import { loud } from './loud.ts';
 
 export default function Window() @{
@@ -52,8 +52,8 @@ export default function Window() @{
 	</div>
 }
 `,
-	'pages/both.tsrx': `import Lamp from '../lib/Lamp.tsrx';
-import Window from '../lib/Window.tsrx';
+	'pages/both.tsui': `import Lamp from '../lib/Lamp.tsui';
+import Window from '../lib/Window.tsui';
 
 export default function Both() @{
 	<main>
@@ -62,9 +62,9 @@ export default function Both() @{
 	</main>
 }
 `,
-	'pages/later.tsrx': `import { state } from '@markless/core';
-import Lamp from '../lib/Lamp.tsrx';
-import Window from '../lib/Window.tsrx';
+	'pages/later.tsui': `import { state } from '@markless/core';
+import Lamp from '../lib/Lamp.tsui';
+import Window from '../lib/Window.tsui';
 
 export default function Later() @{
 	let open = state(false);
@@ -78,8 +78,8 @@ export default function Later() @{
 	</main>
 }
 `,
-	'pages/notes.mdx': `import Lamp from '../lib/Lamp.tsrx';
-import Window from '../lib/Window.tsrx';
+	'pages/notes.mdx': `import Lamp from '../lib/Lamp.tsui';
+import Window from '../lib/Window.tsui';
 
 <Lamp />
 

@@ -2,7 +2,7 @@ import { expect, test } from 'vitest';
 import { collectTsrxModuleDiagnostics, compileTsrxModule } from '../src/index.ts';
 
 async function warnings(source: string) {
-	const result = await compileTsrxModule({ filename: 'src/Choice.tsrx', source, symbols: [] });
+	const result = await compileTsrxModule({ filename: 'src/Choice.tsui', source, symbols: [] });
 	return collectTsrxModuleDiagnostics(result)
 		.filter((diagnostic) => diagnostic.severity === 'warning')
 		.map((diagnostic) => [diagnostic.code, diagnostic.suppressed === true]);

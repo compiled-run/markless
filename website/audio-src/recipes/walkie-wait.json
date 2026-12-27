@@ -1,0 +1,200 @@
+{
+	"event": "walkie-wait",
+	"range": [
+		800,
+		1600
+	],
+	"loudness": -14,
+	"takes": [
+		{
+			"take": "a",
+			"says": "Static bed, loops: 1.2 s of real radio static through the toy-radio band, very quiet, crossfaded end to start so it loops without a seam while a reply is pending (800 ms to 2.5 s); stop it when the reply lands",
+			"vary": {
+				"gain": 0
+			},
+			"layers": [
+				{
+					"files": [
+						"freesound/524204.mp3@700+1350",
+						"freesound/524204.mp3@2000+1350",
+						"freesound/524204.mp3@3300+1350"
+					],
+					"at": 0,
+					"filters": [
+						{
+							"type": "highpass",
+							"freq": 300
+						},
+						{
+							"type": "lowpass",
+							"freq": 3000
+						},
+						{
+							"type": "peak",
+							"freq": 1800,
+							"gain": 3,
+							"q": 1
+						}
+					],
+					"gain": 0
+				}
+			],
+			"bus": {
+				"tail": -80,
+				"fade": 0,
+				"loop": 150
+			}
+		},
+		{
+			"take": "b",
+			"says": "Crackling bed, loops: the same quiet static lower, with original sparse crackle pops on top, like the drawing's crackle marks",
+			"vary": {
+				"gain": 0
+			},
+			"layers": [
+				{
+					"files": [
+						"freesound/524204.mp3@700+1350",
+						"freesound/524204.mp3@2000+1350",
+						"freesound/524204.mp3@3300+1350"
+					],
+					"at": 0,
+					"filters": [
+						{
+							"type": "highpass",
+							"freq": 300
+						},
+						{
+							"type": "lowpass",
+							"freq": 3000
+						},
+						{
+							"type": "peak",
+							"freq": 1800,
+							"gain": 3,
+							"q": 1
+						}
+					],
+					"gain": -6
+				},
+				{
+					"synth": {
+						"kind": "crackle",
+						"density": 0.012,
+						"length": 1350
+					},
+					"filters": [
+						{
+							"type": "bandpass",
+							"freq": 1800,
+							"q": 0.8
+						}
+					],
+					"gain": 0
+				}
+			],
+			"bus": {
+				"tail": -80,
+				"fade": 0,
+				"loop": 150
+			}
+		},
+		{
+			"take": "c",
+			"says": "Breathing static, loops: real static that swells and sinks once per 1.2 s loop, as if the signal is coming and going",
+			"vary": {
+				"gain": 0
+			},
+			"layers": [
+				{
+					"files": [
+						"freesound/524204.mp3@700+1350",
+						"freesound/524204.mp3@2000+1350",
+						"freesound/524204.mp3@3300+1350"
+					],
+					"at": 0,
+					"filters": [
+						{
+							"type": "highpass",
+							"freq": 300
+						},
+						{
+							"type": "lowpass",
+							"freq": 3000
+						},
+						{
+							"type": "peak",
+							"freq": 1800,
+							"gain": 3,
+							"q": 1
+						}
+					],
+					"gain": 0,
+					"env": {
+						"points": [
+							[
+								0,
+								0.5
+							],
+							[
+								600,
+								1
+							],
+							[
+								1200,
+								0.5
+							],
+							[
+								1350,
+								0.55
+							]
+						]
+					}
+				}
+			],
+			"bus": {
+				"tail": -80,
+				"fade": 0,
+				"loop": 150
+			}
+		},
+		{
+			"take": "d",
+			"says": "Real walkie idle, loops: 1.2 s of a real walkie-talkie's own faint open-channel noise, the most natural and the least present",
+			"vary": {
+				"gain": 0
+			},
+			"layers": [
+				{
+					"files": [
+						"freesound/701330.mp3@400+1350",
+						"freesound/701330.mp3@1000+1350",
+						"freesound/701330.mp3@1600+1350"
+					],
+					"filters": [
+						{
+							"type": "highpass",
+							"freq": 300
+						},
+						{
+							"type": "lowpass",
+							"freq": 3000
+						},
+						{
+							"type": "peak",
+							"freq": 1800,
+							"gain": 3,
+							"q": 1
+						}
+					],
+					"gain": 0
+				}
+			],
+			"bus": {
+				"tail": -80,
+				"fade": 0,
+				"loop": 150
+			}
+		}
+	]
+}

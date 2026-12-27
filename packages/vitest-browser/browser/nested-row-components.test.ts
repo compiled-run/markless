@@ -1,10 +1,14 @@
 import { afterEach, expect, test } from 'vitest';
 import { cleanup, render, renderSSR } from '../src/index.ts';
-import FlatPage from './nested-row-components/flat.tsrx';
-import ImportedPage from './nested-row-components/imported.tsrx';
-import OuterReadsPage from './nested-row-components/outer-reads.tsrx';
-import RowedChainPage from './nested-row-components/rowed-chain.tsrx';
-import WrappedPage from './nested-row-components/wrapped.tsrx';
+import AddedPage from './nested-row-components/added.tsui';
+import BesidePage from './nested-row-components/beside-page.tsui';
+import FamilyRowsPage from './nested-row-components/family-page.tsui';
+import FlatPage from './nested-row-components/flat.tsui';
+import ImportedPage from './nested-row-components/imported.tsui';
+import InnerListPage from './nested-row-components/inner-list.tsui';
+import OuterReadsPage from './nested-row-components/outer-reads.tsui';
+import RowedChainPage from './nested-row-components/rowed-chain.tsui';
+import WrappedPage from './nested-row-components/wrapped.tsui';
 
 // A component placed inside nested keyed rows is one instance per row of every loop around it.
 afterEach(() => cleanup());
@@ -84,4 +88,89 @@ test('CSR: a component in a nested row shows the row around it', async () => {
 
 test('SSR: a component in a nested row shows the row around it', async () => {
 	await followsTheOuterRow(await renderSSR(OuterReadsPage));
+});
+
+async function addedRowHoldsAWidget(container: HTMLElement) {
+	container.querySelector<HTMLElement>('[data-add]')!.click();
+	await expect.poll(() => container.querySelectorAll('[data-row]').length).toBe(2);
+	container.querySelector<HTMLElement>('[data-entry="b"]')!.click();
+	await expect.poll(() => container.querySelector('[data-row="b"] [data-picked]')?.textContent).toBe('b');
+	expect(container.querySelector('[data-row="a"] [data-picked]')?.textContent).toBe('');
+	expect(
+		[...container.querySelectorAll('[aria-pressed]')].map((one) => one.getAttribute('aria-pressed')),
+	).toEqual(['false', 'true']);
+	expect(container.querySelector('[data-row="b"] [data-tool]')?.textContent).toBe('alone');
+}
+
+test('CSR: a row added later may hold a widget, and a part whose own widget is nowhere on the page', async () => {
+	await addedRowHoldsAWidget((await render(FamilyRowsPage)).container);
+});
+
+test('SSR: a row added later may hold a widget, and a part whose own widget is nowhere on the page', async () => {
+	await addedRowHoldsAWidget((await renderSSR(FamilyRowsPage)).container);
+});
+
+async function addedWidgetsLeaveTheOthersAlone(container: HTMLElement) {
+	const press = (selector: string) => container.querySelector<HTMLElement>(selector)!.click();
+	const labels = () => [...container.querySelectorAll('[data-choice]')].map((one) => one.textContent);
+	const current = () =>
+		[...container.querySelectorAll('[aria-current="true"]')].map((one) => one.getAttribute('data-choice'));
+	press('[data-add]');
+	await expect.poll(labels).toEqual(['ex', 'why', 'zed', 'zed']);
+	press('[data-grow]');
+	await expect.poll(labels).toEqual(['ex', 'why', 'double', 'zed', 'zed']);
+	press('[data-choice="w"]');
+	await expect.poll(current).toEqual(['w']);
+	press('li:last-child [data-choice="z"]');
+	await expect.poll(current).toEqual(['w', 'z']);
+	expect([...container.querySelectorAll('[data-picked]')].map((one) => one.textContent)).toEqual(['w', '', 'z']);
+}
+
+test('CSR: a widget in an added row leaves the parts of a widget beside the list with their own', async () => {
+	await addedWidgetsLeaveTheOthersAlone((await render(BesidePage)).container);
+});
+
+test('SSR: a widget in an added row leaves the parts of a widget beside the list with their own', async () => {
+	await addedWidgetsLeaveTheOthersAlone((await renderSSR(BesidePage)).container);
+});
+
+async function addedRowsStayApart(container: HTMLElement) {
+	container.querySelector<HTMLElement>('[data-add]')!.click();
+	await expect.poll(() => container.querySelectorAll('[data-press]').length).toBe(4);
+	await eachInstanceKeepsItsRows(container, 'data-press', 'press');
+	expect([...container.querySelectorAll('[data-seen]')].map((seen) => seen.textContent)).toEqual(
+		['a-x', 'a-y', 'b-x', 'b-y'].map((cell) => `press:${cell}`),
+	);
+}
+
+test('CSR: rows added later, each with its own list, keep their own state and props a component deeper', async () => {
+	await addedRowsStayApart((await render(AddedPage)).container);
+});
+
+test('SSR: rows added later, each with its own list, keep their own state and props a component deeper', async () => {
+	await addedRowsStayApart((await renderSSR(AddedPage)).container);
+});
+
+async function innerListReadsItsRow(container: HTMLElement) {
+	const said = () => container.querySelector('output')!.textContent;
+	const press = (selector: string) => container.querySelector<HTMLElement>(selector)!.click();
+	press('[data-add]');
+	await expect.poll(() => container.querySelectorAll('[data-choice="c-no"]').length).toBe(7);
+	for (const id of ['b', 'c', 'a', 'e'])
+		for (const button of container.querySelectorAll<HTMLElement>(`[data-choice="${id}-no"]`)) {
+			press('[data-clear]');
+			await expect.poll(said).toBe('');
+			button.click();
+			await expect.poll(said).toBe(`${id}:no`);
+		}
+	const last = [...container.querySelectorAll('[data-last]')].map((each) => each.textContent);
+	expect(last).toEqual([...Array(12).fill('no'), '', 'no']);
+}
+
+test('CSR: a list inside a component in a row reads that row in its handlers and callbacks', async () => {
+	await innerListReadsItsRow((await render(InnerListPage)).container);
+});
+
+test('SSR: a list inside a component in a row reads that row in its handlers and callbacks', async () => {
+	await innerListReadsItsRow((await renderSSR(InnerListPage)).container);
 });

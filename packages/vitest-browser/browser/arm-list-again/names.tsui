@@ -1,0 +1,7 @@
+export default function Names({ group }: { readonly group: { readonly key: string; readonly rows: readonly string[] } }) @{
+	<ul>
+		@for (const row of group.rows; key row) {
+			<li>{row}</li>
+		}
+	</ul>
+}

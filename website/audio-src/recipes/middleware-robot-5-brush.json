@@ -1,0 +1,42 @@
+{
+	"event": "middleware-robot-5-brush",
+	"range": [
+		200,
+		600
+	],
+	"takes": [
+		{
+			"take": "a",
+			"says": "The kettle robot's brush on the canvas: one real paintbrush stroke (BenDrain, Paint Brush 1), about 450 ms",
+			"vary": {
+				"pitch": 0.1,
+				"gain": 1
+			},
+			"layers": [
+				{
+					"files": [
+						"freesound/487810.mp3@850+450",
+						"freesound/487810.mp3@2250+450",
+						"freesound/487810.mp3@3000+450"
+					],
+					"env": {
+						"attack": 20,
+						"hold": 300,
+						"decay": 130
+					},
+					"gain": 0,
+					"filters": [
+						{
+							"type": "highpass",
+							"freq": 200
+						}
+					]
+				}
+			],
+			"bus": {
+				"tail": -46,
+				"fade": 40
+			}
+		}
+	]
+}

@@ -100,7 +100,7 @@ describe('markless chunking defaults', () => {
 		const groups = runtimeGroups();
 		expect(groups.has('markless-symbols')).toBe(false);
 		expect(
-			firstMatchingGroupName(groups, 'virtual:markless:symbol:/src/root.tsrx:symbol:0'),
+			firstMatchingGroupName(groups, 'virtual:markless:symbol:/src/root.tsui:symbol:0'),
 		).toBe(undefined);
 	});
 
@@ -133,21 +133,28 @@ describe('markless chunking defaults', () => {
 		expect(
 			groups
 				.get('markless-protocol-decode')
-				?.test?.test('/repo/packages/serializer/src/protocol-client.ts'),
+				?.test?.test('/repo/packages/serializer/src/protocol/client.ts'),
 		).toBe(true);
 	});
 
 	test('maps runtime graph planes to separate bounded groups', () => {
 		const groups = runtimeGroups();
 
-		for (const plane of ['core', 'collections', 'computed', 'async', 'scheduler', 'shared'])
+		for (const [plane, file] of [
+			['core', 'graph/core'],
+			['collections', 'graph/collections'],
+			['computed', 'graph/computed'],
+			['async', 'graph-async'],
+			['scheduler', 'graph/scheduler'],
+			['shared', 'graph/shared'],
+		])
 			expect(
 				groups
 					.get(`markless-runtime-graph-${plane}`)
-					?.test?.test(`/repo/packages/runtime/src/graph-${plane}.ts`),
+					?.test?.test(`/repo/packages/runtime/src/${file}.ts`),
 			).toBe(true);
 		expect(
-			groups.get('markless-graph')?.test?.test('/repo/packages/runtime/src/graph-core.ts'),
+			groups.get('markless-graph')?.test?.test('/repo/packages/runtime/src/graph/core.ts'),
 		).toBe(false);
 		expect(
 			groups.get('markless-graph')?.test?.test('/repo/packages/core/src/runtime/index.ts'),

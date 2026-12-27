@@ -7,7 +7,7 @@ import { compileTsrxModule } from '../src/index.ts';
 
 test('a rebuilt arm writes projected children as HTML and other reads as text', async () => {
 	const result = await compileTsrxModule({
-		filename: 'src/Mark.tsrx',
+		filename: 'src/Mark.tsui',
 		source: `
 import { state } from '@markless/core';
 

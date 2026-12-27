@@ -5,14 +5,14 @@ import { afterAll, beforeAll, vi } from 'vitest';
 import { launchBrowser } from '../../../../scripts/test-utils/browser.ts';
 import { startBuiltServer, type BuiltServer } from '../../../../scripts/test-utils/built-server.ts';
 import { startFixtureDev, type FixtureDevServer } from '../support/fixture-dev.ts';
-import { attachCallback } from './found-defects/attach-callback.ts';
-import { propDecidedArm } from './found-defects/prop-decided-arm.ts';
-import { saveFromArrow } from './found-defects/save-from-arrow.ts';
-import { widgetPerArm } from './found-defects/widget-per-arm.ts';
+import { attachCallback } from './found-defects/saves-and-branches/attach-callback.ts';
+import { propDecidedArm } from './found-defects/saves-and-branches/prop-decided-arm.ts';
+import { saveFromArrow } from './found-defects/saves-and-branches/save-from-arrow.ts';
+import { widgetPerArm } from './found-defects/saves-and-branches/widget-per-arm.ts';
 import { buildProduction, visitPage, writeSharedApp } from './found-defects/write-shared-app.ts';
 
-// One build serves these sets. They stay out of app-found-defects, whose build is already the largest of its shard and
-// must not need the runtime for shared() state in an @if, which these switch on.
+// One build serves these sets. They stay out of the other found-defects apps, which must not need the runtime for
+// shared() state in an @if, which these switch on.
 
 vi.setConfig({ testTimeout: 60_000 });
 

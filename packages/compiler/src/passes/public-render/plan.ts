@@ -1,6 +1,5 @@
 import { topLevelEffectDiagnostics } from './top-level-effects.ts';
 import { parseModule } from '../../js-ast.ts';
-import { type AnyNode } from '../../ast/nodes.ts';
 import type {
 	PublicRenderPlanArtifact,
 	PublicRenderPlanInput,
@@ -41,7 +40,7 @@ function definesOnlySharedState(graph: PublicRenderPlanInput['semanticGraph']): 
 // scopes. Render and resume facts are produced once by semantic-graph and
 // render-data; emitters must not rebuild a second AST projection here.
 export function planPublicRender(input: PublicRenderPlanInput): PublicRenderPlanArtifact {
-	const ast = parseModule(input.source.source, input.source.filename) as unknown as AnyNode;
+	const ast = parseModule(input.source.source, input.source.filename);
 	const conditionalRootDiagnostics = componentConditionalRootDiagnostics(
 		ast,
 		input.source.filename,
@@ -75,10 +74,7 @@ export function planPublicRender(input: PublicRenderPlanInput): PublicRenderPlan
 		return emptyPlan(repeatBindingConflictDiagnostics);
 	}
 	const undeclaredTemplateReadDiagnostics = collectUndeclaredTemplateReadDiagnostics({
-		ast,
-		component: selectedRoot.component,
 		filename: input.source.filename,
-		moduleImports: input.semanticGraph.moduleImports.map((item) => item.localName),
 		root: selectedRoot.root,
 		source: input.source.source,
 	});
@@ -93,7 +89,8 @@ export function planPublicRender(input: PublicRenderPlanInput): PublicRenderPlan
 	const boundaryRunners = resolveBoundaryRunners(input.semanticGraph);
 	const boundaryRunnerDiagnostics = input.semanticGraph.asyncBoundaries.flatMap(
 		(boundary) => {
-			const found = boundaryNodesByStart.get(boundary.keywordSpan?.start);
+			const found =
+				boundary.keywordSpan && boundaryNodesByStart.get(boundary.keywordSpan.start);
 			const resolution = boundaryRunners.get(boundary.id);
 			if (!found || !resolution) return [];
 			if (resolution.reads.length === 0 && resolution.unresolvedSources.length === 0)

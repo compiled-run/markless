@@ -27,6 +27,7 @@ import {
 	PROTOCOL_PROP_GRAPH_NODE_PREFIX,
 	PROTOCOL_PROPS_GRAPH_NODE_ID,
 } from '@markless/serializer';
+import { leadingName, mentionsName, rootNamesIn } from '../artifact-helpers/names.ts';
 import { sourceWithoutStringOrCommentText } from '../artifact-helpers/source-text.ts';
 import { findLast, resolveSharedInstanceGraphPath } from './semantic-graph/collect-shared.ts';
 
@@ -263,7 +264,7 @@ export function lowerStateAccess(input: StateLoweringInput): StateLoweringArtifa
 				continue;
 			}
 
-			if (isAllowedPlainLocalWrite(write, input.semanticGraph)) continue;
+			if (write.unshownBrowserObject || isAllowedPlainLocalWrite(write, input.semanticGraph)) continue;
 
 			diagnostics.push(unresolvedWriteDiagnostic(write, input.semanticGraph.filename));
 			continue;
@@ -895,8 +896,9 @@ function unresolvedWriteDiagnostic(
 		source: write.target,
 		suggestions: [
 			{
-				message:
-					'Declare the local before writing it, or move UI-changing values into state() so Markless can serialize and resume the update.',
+				message: memberExpression
+					? 'Keep the write as it is when the browser holds the value, as with document.cookie or a dataset. If the page shows the value, write it to state() as well.'
+					: 'Declare the local before writing it, or move UI-changing values into state() so Markless can serialize and resume the update.',
 			},
 		],
 		docsUrl: 'https://markless.dev/errors/MARKLESS_STATE_UNRESOLVED_WRITE',
@@ -908,7 +910,7 @@ function isMemberExpressionWriteTarget(target: string): boolean {
 	// syntax classification in state-lowering, where unresolved-write severity is owned.
 	const source = target.trim();
 	if (source.startsWith('{') || source.startsWith('[')) return false;
-	return source.includes('.') || /[$\w)]\s*\[/.test(source);
+	return source.includes('.') || /[$\p{ID_Continue})]\s*\[/u.test(source);
 }
 
 function staleLocalWriteDiagnostic(
@@ -1019,9 +1021,7 @@ function isUnloweredSharedSeed(
 	// Only code names things: a string's characters are text, so they are blanked
 	// before the scan. `${}` survives blanking because it is code.
 	const scanned = sourceWithoutStringOrCommentText(write.valueSource ?? '');
-	return [...scanned.matchAll(/(\.\s*)?\b[$A-Z_a-z][$\w]*\b/g)].some(
-		(match) => match[1] === undefined && !allowed.has(match[0].trim()),
-	);
+	return rootNamesIn(scanned).some((name) => !allowed.has(name));
 }
 
 // A nested, object or function prop default exists only where the body materializes the local, so any other read fails closed.
@@ -1056,7 +1056,7 @@ function escapedDefaultedPropDiagnostics(input: StateLoweringInput): StateLoweri
 					read.sourceSpan !== undefined &&
 					Number(componentRange[1]) <= read.sourceSpan.start &&
 					Number(componentRange[2]) >= read.sourceSpan.end &&
-					referencesIdentifier(read.source, binding.localName),
+					mentionsName(read.source, binding.localName),
 			),
 		];
 		const first = escaped[0];
@@ -1071,10 +1071,6 @@ function escapedDefaultedPropDiagnostics(input: StateLoweringInput): StateLoweri
 				]
 			: [];
 	});
-}
-
-function referencesIdentifier(source: string, name: string): boolean {
-	return new RegExp(`(^|[^$\\w.])${name}($|[^$\\w])`).test(source);
 }
 
 function escapedDefaultedPropDiagnostic(
@@ -1469,8 +1465,7 @@ function pathStartsWith(path: ReadonlyArray<string>, prefix: ReadonlyArray<strin
 }
 
 function graphPathRoot(source: string): string | null {
-	const match = /^\s*([$A-Z_a-z][$\w]*)/.exec(source);
-	return match?.[1] ?? null;
+	return leadingName(source) ?? null;
 }
 
 function hasDynamicBracketSegment(source: string): boolean {

@@ -1,7 +1,7 @@
 import { afterEach, expect, test } from 'vitest';
 import { cleanup, render, renderSSR } from '../src/index.ts';
-import Local from './fixtures/arm-element-text.tsrx';
-import Shared from './fixtures/arm-element-shared.tsrx';
+import Local from './fixtures/arm-element-text.tsui';
+import Shared from './fixtures/arm-element-shared.tsui';
 
 // Text inside an element a branch arm owns has to follow its value exactly like
 // text at the top of a component does. The failure this pins is a correctly

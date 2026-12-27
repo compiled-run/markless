@@ -1,8 +1,8 @@
 import { afterEach, beforeEach, expect, test } from 'vitest';
 import { cleanup, render, renderSSR } from '../../src/index.ts';
 import { answer, asked, fail, hold, release, reset } from '../matched-values/gates.ts';
-import { FocusKeep } from './focus-keep.tsrx';
-import { SameRequest } from './same-request.tsrx';
+import { FocusKeep } from './focus-keep.tsui';
+import { SameRequest } from './same-request.tsui';
 import { each, poll, text, underBusy } from './support.ts';
 
 // Witnesses for request sharing on one page and for focus, selection and scroll through a refresh.

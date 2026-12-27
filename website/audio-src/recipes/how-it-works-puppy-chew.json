@@ -1,0 +1,40 @@
+{
+	"event": "how-it-works-puppy-chew",
+	"range": [
+		500,
+		900
+	],
+	"takes": [
+		{
+			"take": "a",
+			"says": "The puppy chews the slipper: a real dog chewing (SecureSubset, Dog Chewing), about 800 ms",
+			"vary": {
+				"pitch": 0.12,
+				"gain": 1
+			},
+			"layers": [
+				{
+					"files": [
+						"freesound/817395.mp3@640+820"
+					],
+					"filters": [
+						{
+							"type": "highpass",
+							"freq": 120
+						}
+					],
+					"env": {
+						"attack": 6,
+						"hold": 550,
+						"decay": 250
+					},
+					"gain": 0
+				}
+			],
+			"bus": {
+				"tail": -48,
+				"fade": 30
+			}
+		}
+	]
+}

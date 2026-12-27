@@ -2,7 +2,7 @@ import { expect, test } from 'vitest';
 import { compileTsrxModule } from '../src/index.ts';
 
 async function errorsOf(source: string) {
-	const result = await compileTsrxModule({ filename: 'src/page.tsrx', symbols: [], source });
+	const result = await compileTsrxModule({ filename: 'src/page.tsui', symbols: [], source });
 	return [
 		...result.semanticGraph.diagnostics,
 		...result.publicRenderPlan.diagnostics,
@@ -52,7 +52,7 @@ const wrappers = {
 		tag: 'Toolbar',
 		imports: '',
 	},
-	imported: { declarations: '', tag: 'Pressable', imports: "import Pressable from './pressable.tsrx';" },
+	imported: { declarations: '', tag: 'Pressable', imports: "import Pressable from './pressable.tsui';" },
 };
 
 function page(handler: string, wrapper: (typeof wrappers)[keyof typeof wrappers]) {
@@ -96,7 +96,7 @@ test('inline control: async read under await', async () => {
 });
 
 async function adviceOf(source: string) {
-	const result = await compileTsrxModule({ filename: 'src/page.tsrx', symbols: [], source });
+	const result = await compileTsrxModule({ filename: 'src/page.tsui', symbols: [], source });
 	return result.captureAnalysis.diagnostics
 		.filter((diagnostic) => diagnostic.code === 'MARKLESS_CAPTURE_OPAQUE_PROP')
 		.flatMap((diagnostic) => diagnostic.suggestions?.map((suggestion) => suggestion.message) ?? []);

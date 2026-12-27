@@ -63,7 +63,7 @@ export function isStartupPack(group: string): boolean {
 	return !isMarklessDeferredPack(group) && !isMarklessNavigationPack(group);
 }
 
-export function planRoutePackGroups(input: {
+export async function planRoutePackGroups(input: {
 	readonly modules: ReadonlyMap<
 		string,
 		{
@@ -82,6 +82,8 @@ export function planRoutePackGroups(input: {
 			readonly size?: number;
 			// App source, as opposed to framework or dependency code: it changes with nearly every deploy.
 			readonly app?: boolean;
+			// A file the author wrote, not one the compiler made from it: an app import() of it asks for it to load only there.
+			readonly authored?: boolean;
 			// A style module: its pack's one stylesheet is linked by every route loading the pack.
 			readonly stylesheet?: boolean;
 			// Never joins a pack that a route not reaching it loads.
@@ -109,8 +111,8 @@ export function planRoutePackGroups(input: {
 	// Filled with the routes whose closure reaches each module; a route importing another route's root counts as reaching what that route reaches.
 	readonly moduleRoutes?: Map<string, ReadonlySet<string>>;
 	// Gzip bytes of these modules' code joined in order; without it, size estimates stand in.
-	readonly compressedBytes?: (ids: readonly string[]) => number;
-}): Map<string, string> {
+	readonly compressedBytes?: (ids: readonly string[]) => Promise<number>;
+}): Promise<Map<string, string>> {
 	const sources = new Map<string, string[]>();
 	for (const [id, module] of input.modules) {
 		if (!module.source || module.reachedFrom !== undefined) continue;
@@ -280,18 +282,22 @@ export function planRoutePackGroups(input: {
 		const landing = planned.filter((id) =>
 			[...(firstUse.get(id) ?? [])].some((route) => routes.has(route)),
 		);
-		if (revealPays(ids, landing, input.modules, input.compressedBytes, gzipKb)) continue;
+		if (await revealPays(ids, landing, input.modules, input.compressedBytes, gzipKb)) continue;
 		for (const id of ids) firstUse.set(id, reveal.get(id)!);
 		revealPacks.delete(key);
 	}
 	const renderIds = planned.filter((id) => !firstUse.has(id) && !reveal.has(id) && render.has(id));
 	const deferRender = deferralPays(gzipKb(renderIds));
 	if (!deferRender) for (const id of renderIds) firstUse.set(id, render.get(id)!);
-	const idleIds = planned.filter(
+	let idleIds = planned.filter(
 		(id) => !firstUse.has(id) && !reveal.has(id) && !render.has(id),
 	);
-	const deferIdle = deferralPays(gzipKb(idleIds));
-	if (!deferIdle) for (const id of idleIds) firstUse.set(id, owners.get(id)!);
+	if (!deferralPays(gzipKb(idleIds))) {
+		// The author's import() is a request to load later, so its code stays out of the landing at any size.
+		const asked = authoredLazyCode(input.modules, new Set(idleIds));
+		for (const id of idleIds) if (!asked.has(id)) firstUse.set(id, owners.get(id)!);
+		idleIds = idleIds.filter((id) => asked.has(id));
+	}
 
 	const ownKey = (id: string, routes: ReadonlySet<string>) =>
 		`${routeKey(routes)}${input.modules.get(id)?.pageOwn ? OWN_MARK : ''}`;
@@ -304,7 +310,8 @@ export function planRoutePackGroups(input: {
 		const routes = firstUse.get(id);
 		if (!routes) continue;
 		// A route pack carries only code no other route can reach; loading it elsewhere loads the route.
-		const foreign = [...owners.get(id)!].some((route) => !routes.has(route));
+		// Code several routes need lands in one file either way, so it is weighed as one: a small part of it adds no file.
+		const foreign = routes.size === 1 && [...owners.get(id)!].some((route) => !routes.has(route));
 		push(critical, `${ownKey(id, routes)}${foreign ? SHARED_MARK : ''}`, id);
 	}
 	const landingRoutes = new Set([...critical.keys()].flatMap(routesOf));
@@ -358,7 +365,7 @@ export function planRoutePackGroups(input: {
 			for (const id of ids) groups.set(id, name);
 		}
 	}
-	if (deferIdle) {
+	if (idleIds.length > 0) {
 		const deferred = new Map<string, string[]>();
 		for (const id of idleIds) push(deferred, ownKey(id, owners.get(id)!), id);
 		const reachingRoutes = new Set([...deferred.keys()].flatMap(routesOf));
@@ -818,6 +825,7 @@ const FRAMEWORK_PIECE = '~1';
 const ROUTE_KEY_SEPARATOR = '\n';
 const SHARED_MARK = '\t';
 const OWN_MARK = '\v';
+const GZIP_WINDOW_BYTES = 32 * 1024;
 
 function routeKey(routes: ReadonlySet<string>): string {
 	return [...routes].sort().join(ROUTE_KEY_SEPARATOR);
@@ -831,13 +839,13 @@ function routeSetId(key: string): string {
 	return hash.toString(36);
 }
 
-function revealPays(
+async function revealPays(
 	ids: readonly string[],
 	landing: readonly string[],
-	modules: ReadonlyMap<string, { readonly dependencies: readonly string[] }>,
-	compressedBytes: ((ids: readonly string[]) => number) | undefined,
+	modules: ReadonlyMap<string, { readonly size?: number; readonly dependencies: readonly string[] }>,
+	compressedBytes: ((ids: readonly string[]) => Promise<number>) | undefined,
 	gzipKb: (ids: readonly string[]) => number,
-): boolean {
+): Promise<boolean> {
 	if (!compressedBytes) return deferralPays(gzipKb(ids));
 	// The arm's file brings its static imports; those the landing does not hold download with it.
 	const held = new Set([...landing, ...ids]);
@@ -850,12 +858,18 @@ function revealPays(
 			imports.push(dependency);
 			pending.push(dependency);
 		}
-	return revealSplitPays({
-		armGzipBytes: compressedBytes(ids),
-		importsGzipBytes: imports.length ? compressedBytes(imports) : 0,
-		landingGzipBytes: compressedBytes(landing),
-		togetherGzipBytes: compressedBytes([...landing, ...ids]),
-	});
+	// Gzip looks back one window, so the landing's end tells what the arm adds to it.
+	let start = landing.length;
+	for (let size = 0; start > 0 && size < GZIP_WINDOW_BYTES; )
+		size += modules.get(landing[--start]!)?.size ?? 0;
+	const landingEnd = landing.slice(start);
+	const [armGzipBytes, importsGzipBytes, landingGzipBytes, togetherGzipBytes] = await Promise.all([
+		compressedBytes(ids),
+		imports.length ? compressedBytes(imports) : 0,
+		compressedBytes(landingEnd),
+		compressedBytes([...landingEnd, ...ids]),
+	]);
+	return revealSplitPays({ armGzipBytes, importsGzipBytes, landingGzipBytes, togetherGzipBytes });
 }
 
 // Route modules that code outside every route reaches, by static or lazy import, short of another route's root.
@@ -895,6 +909,32 @@ function push<K, V>(map: Map<K, V[]>, key: K, value: V) {
 	const values = map.get(key);
 	if (values) values.push(value);
 	else map.set(key, [value]);
+}
+
+/** The app code of `idle` that only an app module's import() of an authored file reaches. */
+function authoredLazyCode(
+	modules: Parameters<typeof planRoutePackGroups>[0]['modules'],
+	idle: ReadonlySet<string>,
+): Set<string> {
+	const asked = new Set<string>();
+	const pending: string[] = [];
+	for (const module of modules.values())
+		if (module.app)
+			for (const target of module.dynamicDependencies ?? [])
+				if (modules.get(target)?.authored) pending.push(target);
+	while (pending.length) {
+		const id = pending.pop()!;
+		const module = modules.get(id);
+		if (!module?.app || !idle.has(id) || asked.has(id)) continue;
+		asked.add(id);
+		pending.push(...module.dependencies, ...(module.dynamicDependencies ?? []));
+	}
+	// What the rest of the idle code imports statically goes where that code goes.
+	const beside = [...idle].filter((id) => !asked.has(id));
+	while (beside.length)
+		for (const dependency of modules.get(beside.pop()!)?.dependencies ?? [])
+			if (asked.delete(dependency)) beside.push(dependency);
+	return asked;
 }
 
 /**

@@ -61,7 +61,7 @@ test('router navigation chunk co-locates route imports with navigation', async (
 	}
 	expect(
 		[...closure].some((file) =>
-			/["']\/pages\/index\.tsrx["']:\(\)=>import\([`"'](?:\.\/chunk-[^`"']+\.js|@markless\/c\/[^`"']+)[`"']\)/.test(
+			/["']\/pages\/index\.tsui["']:\(\)=>import\([`"'](?:\.\/chunk-[^`"']+\.js|@markless\/c\/[^`"']+)[`"']\)/.test(
 				byFile.get(file) as string,
 			),
 		),

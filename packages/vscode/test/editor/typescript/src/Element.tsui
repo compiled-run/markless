@@ -1,0 +1,2 @@
+declare namespace JSX { interface IntrinsicElements { div: object } }
+export const element = ;

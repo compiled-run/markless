@@ -1,5 +1,6 @@
 import { normalize } from 'pathe';
 import { withoutLeadingSlash } from 'ufo';
+import { PACKED_MODULES } from '@markless/web/packed-modules';
 import type {
 	BundleGraphAdder,
 	PreloadGraphEntriesAdder,
@@ -212,25 +213,35 @@ function runtimeBundleNamesByModuleId(
 	const entries = new Map<string, string[]>();
 	for (const [bundleName, bundle] of Object.entries(manifest.bundles)) {
 		for (const origin of bundle.origins ?? []) {
-			const runtimeModuleId = runtimeModuleIdFromOrigin(origin);
-			if (!runtimeModuleId) continue;
-			entries.set(runtimeModuleId, [...(entries.get(runtimeModuleId) ?? []), bundleName]);
+			for (const runtimeModuleId of runtimeModuleIdsOf(origin))
+				entries.set(runtimeModuleId, [...(entries.get(runtimeModuleId) ?? []), bundleName]);
 		}
 	}
 	for (const [id, names] of entries) entries.set(id, names.sort());
 	return entries;
 }
 
-export function runtimeModuleIdFromOrigin(origin: string): string | undefined {
-	const normalized = normalizeManifestOrigin(origin);
-	for (const [prefix, marker] of [
-		['web', 'packages/web/src/'],
-		['core', 'packages/core/src/'],
-	] as const) {
-		const index = normalized.lastIndexOf(marker);
-		if (index === -1 || !normalized.endsWith('.ts')) continue;
-		return `${prefix}/${normalized.slice(index + marker.length, -'.ts'.length)}`;
+/** The runtime modules a file holds, by the ids the compiler's demand maps name: one per source file, or what a published file packs. */
+export function runtimeModuleIdsOf(origin: string): ReadonlyArray<string> {
+	const path = normalizeManifestOrigin(origin);
+	for (const name of ['web', 'core'] as const) {
+		const source = pathAfter(path, `packages/${name}/src/`);
+		if (source?.endsWith('.ts')) return [`${name}/${source.slice(0, -'.ts'.length)}`];
+		const published = pathAfter(path, `@markless/${name}/dist/`);
+		if (!published?.endsWith('.js')) continue;
+		// Core publishes each entry under its source path; web also shares files between entries, which its own table names.
+		const held =
+			name === 'core'
+				? [published.slice(0, -'.js'.length)]
+				: (PACKED_MODULES[published] ?? []);
+		return held.map((module) => `${name}/${module}`);
 	}
+	return [];
+}
+
+function pathAfter(path: string, marker: string): string | undefined {
+	const index = path.lastIndexOf(marker);
+	return index === -1 ? undefined : path.slice(index + marker.length);
 }
 
 function dynamicImportMarker(

@@ -21,8 +21,8 @@ export default function Page() @{
 async function build(scope: string) {
 	const directory = await realpath(await mkdtemp(join(tmpdir(), 'markless-shared-scope-')));
 	try {
-		await writeFile(join(directory, 'Page.tsrx'), page(scope));
-		await writeFile(join(directory, 'entry.js'), `export { default } from './Page.tsrx';\n`);
+		await writeFile(join(directory, 'Page.tsui'), page(scope));
+		await writeFile(join(directory, 'entry.js'), `export { default } from './Page.tsui';\n`);
 		const bundle = await rolldown({
 			input: join(directory, 'entry.js'),
 			external: [/^@markless\//],

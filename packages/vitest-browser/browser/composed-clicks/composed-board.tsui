@@ -1,0 +1,7 @@
+import Board from './board.tsui';
+
+export default function ComposedBoard() @{
+	<div data-page>
+		<Board />
+	</div>
+}

@@ -1,5 +1,7 @@
 # {{packageName}}
 
+It needs Node.js 22.22+, 24.11+ or 26+.
+
 Install the dependencies:
 
 ```sh
@@ -25,13 +27,13 @@ Format, lint and type-check everything, as CI would:
 {{run}} check
 ```
 
-Type-check every `.ts` and `.tsrx` file:
+Type-check every `.ts` and `.tsui` file:
 
 ```sh
 {{run}} typecheck
 ```
 
-Lint every `.ts` and `.tsrx` file:
+Lint every `.ts` and `.tsui` file:
 
 ```sh
 {{run}} lint

@@ -1,0 +1,7 @@
+import Reactions from '../components/reactions.tsui';
+
+export default function MapPage() @{
+	<main>
+		<Reactions />
+	</main>
+}

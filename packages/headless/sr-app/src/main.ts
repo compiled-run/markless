@@ -1,5 +1,5 @@
 import { render, type Component, type RenderTarget } from '@markless/core';
-import { Gallery } from './Gallery.tsrx';
+import { Gallery } from './Gallery.tsui';
 
 const target = document.querySelector<HTMLElement>('#app');
 if (!target) throw new Error('The screen reader gallery needs a #app element to mount into.');

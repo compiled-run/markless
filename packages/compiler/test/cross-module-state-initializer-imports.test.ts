@@ -1,6 +1,5 @@
 import { expect, test } from 'vitest';
 import { collectTsrxModuleDiagnostics } from '../src/index.ts';
-import { asNodes, type AnyNode } from '../src/ast/nodes.ts';
 import { parseJavaScriptModule } from '../src/js-ast.ts';
 import { collectModuleImports } from '../src/passes/semantic-graph/imports.ts';
 import { compileTsrxModulesWithInterfaces } from './multi-module-compile-support.ts';
@@ -10,8 +9,8 @@ import { compileTsrxModulesWithInterfaces } from './multi-module-compile-support
 // the same binding itself, the module must still import it once.
 
 function importedLocalNames(source: string): string[] {
-	const ast = parseJavaScriptModule(source, 'symbol.js') as unknown as AnyNode;
-	return collectModuleImports(asNodes(ast.body), new Set()).map((item) => item.localName);
+	const { body } = parseJavaScriptModule(source, 'symbol.js');
+	return collectModuleImports(body, new Set()).map((item) => item.localName);
 }
 
 async function compileConsumer(
@@ -33,7 +32,7 @@ test('a copied state initializer imports a binding the consumer also imports onc
 			importSource: './runtime.ts',
 		},
 		{
-			filename: 'src/store.tsrx',
+			filename: 'src/store.tsui',
 			source: `
 import { shared, state } from '@markless/core';
 import { START } from './runtime.ts';
@@ -43,13 +42,13 @@ export const createState = shared(() => {
 	return { ...t };
 }, { scope: 'app' });
 `,
-			importSource: './store.tsrx',
+			importSource: './store.tsui',
 		},
 		{
-			filename: 'src/picker.tsrx',
+			filename: 'src/picker.tsui',
 			source: `
 import { computed } from '@markless/core';
-import { createState } from './store.tsrx';
+import { createState } from './store.tsui';
 import { START } from './runtime.ts';
 
 export default function Picker() @{
@@ -74,7 +73,7 @@ test('an alternate-shaped consumer in another folder imports each shared binding
 			importSource: '../data/defaults.ts',
 		},
 		{
-			filename: 'lib/data/cart.tsrx',
+			filename: 'lib/data/cart.tsui',
 			source: `
 import { shared, state } from '@markless/core';
 import { CURRENCY, EMPTY_CART } from './defaults.ts';
@@ -84,12 +83,12 @@ export const useCart = shared(() => {
 	return { ...cart };
 }, { scope: 'app' });
 `,
-			importSource: '../data/cart.tsrx',
+			importSource: '../data/cart.tsui',
 		},
 		{
-			filename: 'lib/shop/summary.tsrx',
+			filename: 'lib/shop/summary.tsui',
 			source: `
-import { useCart } from '../data/cart.tsrx';
+import { useCart } from '../data/cart.tsui';
 import { EMPTY_CART, CURRENCY } from '../data/defaults.ts';
 
 export default function Summary() @{

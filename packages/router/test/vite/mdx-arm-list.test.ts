@@ -61,6 +61,9 @@ test('a write adds its row, before and after the arm closes and opens again', as
 	await page.close();
 }, 60_000);
 
+// The busy component's load in the browser waits for this, so its busy state lasts until the test has seen it.
+const answer = (page: Page) => page.evaluate(() => document.dispatchEvent(new Event('answer')));
+
 // A refresh marks busy a binding that reads the async value through a sync computed, in an island as on a page.
 for (const path of ['/page-busy', '/busy'])
 	test(`a refreshing @try marks its binding busy: ${path}`, async () => {
@@ -76,6 +79,7 @@ for (const path of ['/page-busy', '/busy'])
 		await expect.poll(total).toBe('1 -');
 		await page.click('[data-more]');
 		await expect.poll(total).toBe('1 true');
+		await answer(page);
 		await expect.poll(total).toBe('2 -');
 		expect(errors).toEqual([]);
 		await page.close();
@@ -95,6 +99,7 @@ test("two islands of one component: a refresh marks only its own island's bindin
 	await expect.poll(totals).toBe('1 -|1 -');
 	await page.locator('[data-more]').nth(1).click();
 	await expect.poll(totals).toBe('1 -|1 true');
+	await answer(page);
 	await expect.poll(totals).toBe('1 -|2 -');
 	expect(errors).toEqual([]);
 	await page.close();

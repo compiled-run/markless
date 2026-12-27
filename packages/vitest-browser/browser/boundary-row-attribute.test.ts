@@ -1,6 +1,6 @@
 import { cleanup, render, renderSSR } from '@markless/vitest-browser';
 import { afterEach, expect, test } from 'vitest';
-import BoundaryRowAttributes from './boundary-row-attribute-page.tsrx';
+import BoundaryRowAttributes from './boundary-row-attribute-page.tsui';
 
 afterEach(() => cleanup());
 

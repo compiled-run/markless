@@ -1,0 +1,33 @@
+{
+	"event": "concepts-async-planes-pin",
+	"range": [150, 450],
+	"takes": [
+		{
+			"take": "a",
+			"says": "Pinned and shut: a real thumbtack pressed into a board as plane 2 is pinned up, with the sash sliding down and a light wood knock at 190 ms as the window shuts (its 200 ms fall)",
+			"vary": { "pitch": 0.6, "gain": 1 },
+			"layers": [
+				{
+					"files": ["freesound/446634.mp3@20+120", "freesound/446634.mp3@170+120", "freesound/446634.mp3@370+120"],
+					"env": { "attack": 0.3, "hold": 10, "decay": 100 }
+				},
+				{
+					"files": ["freesound/565086.mp3@460+200", "freesound/565086.mp3@3700+200", "freesound/565086.mp3@460+200"],
+					"at": 10,
+					"reverse": true,
+					"filters": [{ "type": "highpass", "freq": 120 }],
+					"env": { "points": [[0, 0], [60, 0.8], [180, 1], [200, 0]] },
+					"gain": -6
+				},
+				{
+					"files": ["impact/impactWood_light_001.ogg", "impact/impactWood_light_003.ogg", "impact/impactWood_light_004.ogg"],
+					"at": 190,
+					"trim": [0, 160],
+					"env": { "attack": 0.3, "decay": 140 },
+					"gain": -3
+				}
+			],
+			"bus": { "tail": -46, "fade": 20 }
+		}
+	]
+}

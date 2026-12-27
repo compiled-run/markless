@@ -14,7 +14,7 @@ function edge(index: number, span: [number, number], importSource?: string): Sem
 		parentComponentName: 'Page',
 		childComponentName: `Child${index}`,
 		...(importSource ? { importSource } : {}),
-		sourceSpan: { filename: 'src/Page.tsrx', start: span[0], end: span[1] },
+		sourceSpan: { filename: 'src/Page.tsui', start: span[0], end: span[1] },
 		props: [],
 		children: { childCount: 0 },
 		branchScopeIds: [],
@@ -63,9 +63,9 @@ test('nested projection keeps one projected segment per enclosing component', ()
 // projected child's symbols to the component it was projected into.
 test('a compiled module publishes the instance path of every composed edge', async () => {
 	const result = await compileTsrxModule({
-		filename: 'src/Page.tsrx',
-		source: `import Root from './root.tsrx';
-import Trigger from './trigger.tsrx';
+		filename: 'src/Page.tsui',
+		source: `import Root from './root.tsui';
+import Trigger from './trigger.tsui';
 export default function Page() @{
 	<section>
 		<Root>
@@ -86,7 +86,7 @@ export default function Page() @{
 // Desk-to-Sheet edge keeps one row, so the second placement's full path routes on its own.
 test('a second placement of a same-module owner gets a route for its own instance path', async () => {
 	const compiled = await compileTsrxModule({
-		filename: 'src/Page.tsrx',
+		filename: 'src/Page.tsui',
 		source: `import { state } from '@markless/core';
 export default function Page() @{
 	<main>

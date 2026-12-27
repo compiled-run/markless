@@ -1,6 +1,6 @@
 import { cleanup, render, renderSSR } from '@markless/vitest-browser';
 import { afterEach, expect, test } from 'vitest';
-import PanelPage from './panel-page.tsrx';
+import PanelPage from './panel-page.tsui';
 
 afterEach(() => cleanup());
 

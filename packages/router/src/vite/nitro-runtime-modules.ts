@@ -1,23 +1,30 @@
 import type { Plugin } from 'vite';
 
-type External = string | RegExp;
+interface NitroBuiltins {
+	readonly name: 'nitro:builtins';
+	readonly resolveId: {
+		readonly filter: { readonly id: RegExp };
+		handler(id: string, importer: undefined, options: object): string | { readonly id: string };
+	};
+}
 
-// The deploy target's runtime modules (cloudflare:workers on Cloudflare) are the externals Nitro's preset gives its own environment.
+const isNitroBuiltins = (plugin: unknown): plugin is NitroBuiltins =>
+	(plugin as { name?: unknown } | null | undefined)?.name === 'nitro:builtins';
+
+// The deploy target's runtime modules (cloudflare:workers on Cloudflare) are those Nitro leaves under their own name in its own environment.
 export function targetRuntimeModulesPlugin(): Plugin {
-	let provided: readonly External[] = [];
-	const providedAtRunTime = (source: string) =>
-		provided.some((entry) =>
-			typeof entry === 'string' ? entry === source : entry.test(source),
-		);
+	let builtins: NitroBuiltins | undefined;
+	const providedAtRunTime = (source: string) => {
+		if (!builtins?.resolveId.filter.id.test(source)) return false;
+		const resolved = builtins.resolveId.handler(source, undefined, {});
+		return typeof resolved === 'object' && resolved.id === source;
+	};
 	return {
 		name: 'markless-router:target-runtime-modules',
 		apply: 'build',
 		configResolved(config) {
-			const external = config.environments.nitro?.build.rolldownOptions.external;
-			const entries = Array.isArray(external) ? external : external ? [external] : [];
-			provided = entries.filter(
-				(entry): entry is External => typeof entry === 'string' || entry instanceof RegExp,
-			);
+			const plugins: unknown = config.environments.nitro?.build.rolldownOptions.plugins;
+			builtins = Array.isArray(plugins) ? (plugins as unknown[]).find(isNitroBuiltins) : undefined;
 		},
 		resolveId(source, importer) {
 			const environment = this.environment;

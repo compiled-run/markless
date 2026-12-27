@@ -1,12 +1,12 @@
 import { page, userEvent } from 'vite-plus/test/browser';
 import { expect, test } from 'vitest';
 import { render, renderSSR } from '../../src/index.ts';
-import CallbackPage from './loop-callback-page.tsrx';
-import TabsHandlerPage from './tabs-loop-handler-page.tsrx';
-import TabsPage from './tabs-loop-page.tsrx';
-import TabsAncestorPage from './tabs-loop-ancestor-page.tsrx';
-import RadioPage from './radio-loop-page.tsrx';
-import CodeBlockPage from './code-block-page.tsrx';
+import CallbackPage from './loop-callback-page.tsui';
+import TabsHandlerPage from './tabs-loop-handler-page.tsui';
+import TabsPage from './tabs-loop-page.tsui';
+import TabsAncestorPage from './tabs-loop-ancestor-page.tsui';
+import RadioPage from './radio-loop-page.tsui';
+import CodeBlockPage from './code-block-page.tsui';
 
 const el = (testid: string) => page.getByTestId(testid).element() as HTMLElement;
 const selected = (testid: string) => el(testid).hasAttribute('ui-selected');
@@ -26,14 +26,14 @@ for (const mode of ['CSR', 'SSR'] as const) {
 				else await renderSSR(TabsHandlerPage);
 			} else if (mode === 'CSR') await render(TabsAncestorPage);
 			else await renderSSR(TabsAncestorPage);
-			expect(selected('trigger-one.tsrx')).toBe(true);
+			expect(selected('trigger-one.tsui')).toBe(true);
 			expect(el('panel-two.ts').hidden).toBe(true);
 
 			await userEvent.click(el('trigger-two.ts'));
 			await expect.poll(() => selected('trigger-two.ts')).toBe(true);
 			await expect.poll(() => el('panel-two.ts').hidden).toBe(false);
-			expect(selected('trigger-one.tsrx')).toBe(false);
-			expect(el('panel-one.tsrx').hidden).toBe(true);
+			expect(selected('trigger-one.tsui')).toBe(false);
+			expect(el('panel-one.tsui').hidden).toBe(true);
 
 			await userEvent.click(el('trigger-three.css'));
 			await expect.poll(() => selected('trigger-three.css')).toBe(true);
@@ -73,10 +73,10 @@ for (const mode of ['CSR', 'SSR'] as const) {
 		if (mode === 'CSR') await render(CodeBlockPage);
 		else await renderSSR(CodeBlockPage);
 		const tab = (name: string) => page.getByRole('tab', { name }).element() as HTMLElement;
-		expect(tab('a.tsrx').hasAttribute('ui-selected')).toBe(true);
+		expect(tab('a.tsui').hasAttribute('ui-selected')).toBe(true);
 		await userEvent.click(tab('b.ts'));
 		await expect.poll(() => tab('b.ts').hasAttribute('ui-selected')).toBe(true);
-		expect(tab('a.tsrx').hasAttribute('ui-selected')).toBe(false);
+		expect(tab('a.tsui').hasAttribute('ui-selected')).toBe(false);
 		await userEvent.click(tab('c.css'));
 		await expect.poll(() => tab('c.css').hasAttribute('ui-selected')).toBe(true);
 	});

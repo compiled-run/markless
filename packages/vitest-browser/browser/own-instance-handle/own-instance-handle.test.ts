@@ -1,8 +1,8 @@
 import { cleanup, render, renderSSR } from '@markless/vitest-browser';
 import { afterEach, beforeEach, expect, test } from 'vitest';
-import NestPage from './nest-page.tsrx';
-import OutsidePage from './outside-page.tsrx';
-import PairPage from './pair-page.tsrx';
+import NestPage from './nest-page.tsui';
+import OutsidePage from './outside-page.tsui';
+import PairPage from './pair-page.tsui';
 
 // A handler on the part that BINDS a subtree-scoped element() handle must reach
 // its own instance's element, at any nesting depth.

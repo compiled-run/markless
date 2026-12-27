@@ -1,6 +1,6 @@
+import type { Node } from '@markless/yuku/yuku';
 import { globalEventAlternative } from '../../ast/events.ts';
-import type { AnyNode } from '../../ast/nodes.ts';
-import { expressionSource, sourceSpan } from '../../ast/source.ts';
+import { expressionSource, sourceSpan, type SourceNode } from '../../ast/source.ts';
 import { DURABLE_ERROR_FIELDS, PROTOCOL_SHARED_SCOPES } from '@markless/serializer';
 import { DEBUGGING_PLAYBOOK_HINT } from '../../debugging-playbook.ts';
 import type {
@@ -19,7 +19,7 @@ import type { UnwiredReason } from './static-repeat-lift.ts';
 import type { PendingElementHandleIdref, WalkState } from './types.ts';
 
 export function uiImportShapeDiagnostic(input: {
-	readonly statement: AnyNode;
+	readonly statement: SourceNode;
 	readonly filename: string;
 	readonly source: string;
 	readonly importSource: string;
@@ -44,7 +44,7 @@ export function uiImportShapeDiagnostic(input: {
 
 export function storageKeyStaticDiagnostic(input: {
 	readonly argument: 'key' | 'fallback';
-	readonly call: AnyNode;
+	readonly call: SourceNode;
 	readonly filename: string;
 }): SemanticGraphDiagnostic {
 	const keyArgument = input.argument === 'key';
@@ -66,7 +66,7 @@ export function storageKeyStaticDiagnostic(input: {
 }
 
 export function storageExtraArgumentDiagnostic(input: {
-	readonly argument: AnyNode;
+	readonly argument: SourceNode;
 	readonly filename: string;
 }): SemanticGraphDiagnostic {
 	return semanticGraphDiagnostic({
@@ -82,7 +82,7 @@ export function storageExtraArgumentDiagnostic(input: {
 
 export function frameworkImportRequiredDiagnostic(
 	apiName: FrameworkApiName,
-	call: AnyNode,
+	call: SourceNode,
 	filename: string,
 	shadowedLocal?: boolean,
 	source = '',
@@ -92,8 +92,8 @@ export function frameworkImportRequiredDiagnostic(
 		return semanticGraphDiagnostic({
 			code: 'MARKLESS_FRAMEWORK_IMPORT_REQUIRED',
 			title: 'Framework API must be imported',
-			message: `\`${callSource}\` calls your local function \`${apiName}\`, but in \`.tsrx\` files \`${apiName}\` is a compiler-recognized markless API name. Rename the local function, or import the framework API from \`@markless/core\`.`,
-			why: 'The compiler recognizes `state`/`computed`/`element`/`shared`/`storage` by name in `.tsrx` reactive scopes so that graph ownership stays unambiguous for readers and tools.',
+			message: `\`${callSource}\` calls your local function \`${apiName}\`, but in \`.tsui\` files \`${apiName}\` is a compiler-recognized markless API name. Rename the local function, or import the framework API from \`@markless/core\`.`,
+			why: 'The compiler recognizes `state`/`computed`/`element`/`shared`/`storage` by name in `.tsui` reactive scopes so that graph ownership stays unambiguous for readers and tools.',
 			span: sourceSpan(call, filename),
 			suggestion: `Rename the helper (before: \`function ${apiName}(value) { ... }\` — after: \`function doubleValue(value) { ... }\`), or, if graph state was intended, delete the helper and add \`import { ${apiName} } from '@markless/core';\`.`,
 			docsUrl: 'https://markless.dev/errors/MARKLESS_FRAMEWORK_IMPORT_REQUIRED',
@@ -112,7 +112,7 @@ export function frameworkImportRequiredDiagnostic(
 		artifactKeys: ['semanticGraph'],
 		suggestions: [
 			{
-				message: `Add \`import { ${apiName} } from '@markless/core';\` to this .tsrx file.`,
+				message: `Add \`import { ${apiName} } from '@markless/core';\` to this .tsui file.`,
 			},
 		],
 		docsUrl: 'https://markless.dev/errors/MARKLESS_FRAMEWORK_IMPORT_REQUIRED',
@@ -123,7 +123,7 @@ export function frameworkApiAliasUnsupportedDiagnostic(input: {
 	readonly localName: string;
 	readonly apiName: FrameworkApiName;
 	readonly declarationKind: string;
-	readonly init: AnyNode;
+	readonly init: SourceNode;
 	readonly filename: string;
 }): SemanticGraphDiagnostic {
 	return semanticGraphDiagnostic({
@@ -142,7 +142,7 @@ export function nestedStateCreationDiagnostic(input: {
 	readonly outerApi: 'state' | 'computed';
 	readonly nestedApi: FrameworkApiName;
 	readonly name: string;
-	readonly init: AnyNode;
+	readonly init: SourceNode;
 	readonly filename: string;
 	readonly source: string;
 }): SemanticGraphDiagnostic {
@@ -169,7 +169,7 @@ export function nestedStateCreationDiagnostic(input: {
 
 export function computedDependencyCycleDiagnostic(input: {
 	readonly name: string;
-	readonly init: AnyNode;
+	readonly init: SourceNode;
 	readonly filename: string;
 	readonly source: string;
 }): SemanticGraphDiagnostic {
@@ -189,7 +189,7 @@ export function computedDependencyCycleDiagnostic(input: {
 export function computedReadsRenderLocalDiagnostic(input: {
 	readonly name: string;
 	readonly localName: string;
-	readonly init: AnyNode;
+	readonly init: SourceNode;
 	readonly filename: string;
 }): SemanticGraphDiagnostic {
 	return semanticGraphDiagnostic({
@@ -206,7 +206,7 @@ export function computedReadsRenderLocalDiagnostic(input: {
 export function handlerReadsRenderLocalDiagnostic(input: {
 	readonly handlerLabel: string;
 	readonly localName: string;
-	readonly handler: AnyNode;
+	readonly handler: SourceNode;
 	readonly filename: string;
 	// A handler named by the local itself, with the reason its function cannot be rebuilt.
 	readonly unroutable?: { readonly why: string; readonly rewrite: string };
@@ -229,7 +229,7 @@ export function handlerWritesRenderLocalDiagnostic(input: {
 	readonly localName: string;
 	readonly write: string;
 	readonly call?: boolean;
-	readonly handler: AnyNode;
+	readonly handler: SourceNode;
 	readonly filename: string;
 }): SemanticGraphDiagnostic {
 	const how = input.call
@@ -250,7 +250,7 @@ export function callbackPropArityUnsupportedDiagnostic(input: {
 	readonly propName: string;
 	readonly parameterCount: number;
 	readonly reason?: string;
-	readonly callback: AnyNode;
+	readonly callback: SourceNode;
 	readonly filename: string;
 }): SemanticGraphDiagnostic {
 	return semanticGraphDiagnostic({
@@ -269,7 +269,7 @@ export function componentPropExpressionUnsupportedDiagnostic(input: {
 	readonly propName: string;
 	readonly source: string;
 	readonly childComponentName: string;
-	readonly node: AnyNode;
+	readonly node: SourceNode;
 	readonly filename: string;
 }): SemanticGraphDiagnostic {
 	return semanticGraphDiagnostic({
@@ -287,7 +287,7 @@ export function componentPropExpressionUnsupportedDiagnostic(input: {
 export function templateExpressionUnsupportedDiagnostic(input: {
 	readonly target: string;
 	readonly source: string;
-	readonly node: AnyNode;
+	readonly node: SourceNode;
 	readonly filename: string;
 }): SemanticGraphDiagnostic {
 	return semanticGraphDiagnostic({
@@ -305,7 +305,7 @@ export function templateExpressionUnsupportedDiagnostic(input: {
 export function componentSpreadUnsupportedDiagnostic(input: {
 	readonly source: string;
 	readonly childComponentName: string;
-	readonly node: AnyNode;
+	readonly node: SourceNode;
 	readonly filename: string;
 }): SemanticGraphDiagnostic {
 	return semanticGraphDiagnostic({
@@ -322,7 +322,7 @@ export function componentSpreadUnsupportedDiagnostic(input: {
 
 export function componentTagUnresolvedDiagnostic(input: {
 	readonly tagName: string;
-	readonly node: AnyNode;
+	readonly node: SourceNode;
 	readonly filename: string;
 }): SemanticGraphDiagnostic {
 	return semanticGraphDiagnostic({
@@ -339,7 +339,7 @@ export function componentTagUnresolvedDiagnostic(input: {
 export function memberTagUnresolvedDiagnostic(input: {
 	readonly tagName: string;
 	readonly rootName: string;
-	readonly node: AnyNode;
+	readonly node: SourceNode;
 	readonly filename: string;
 }): SemanticGraphDiagnostic {
 	return semanticGraphDiagnostic({
@@ -348,7 +348,7 @@ export function memberTagUnresolvedDiagnostic(input: {
 		message: `Cannot resolve \`<${input.tagName} />\` because \`${input.rootName}\` is not imported in this file.`,
 		why: 'The compiler links a child component to the module it comes from at build time. Without an import it cannot find the component to render, and dropping the tag silently would delete the subtree.',
 		span: sourceSpan(input.node, input.filename),
-		suggestion: `Import the object that holds the component, for example \`import * as ${input.rootName} from './${input.rootName}.tsrx';\` or \`import { ${input.rootName} } from './${input.rootName}.ts';\`.`,
+		suggestion: `Import the object that holds the component, for example \`import * as ${input.rootName} from './${input.rootName}.tsui';\` or \`import { ${input.rootName} } from './${input.rootName}.ts';\`.`,
 		docsUrl: 'https://markless.dev/errors/MARKLESS_COMPONENT_TAG_UNRESOLVED',
 	});
 }
@@ -357,7 +357,7 @@ export function componentPropTagDiagnostic(input: {
 	readonly tagName: string;
 	readonly componentName: string;
 	readonly propName: string;
-	readonly node: AnyNode;
+	readonly node: SourceNode;
 	readonly filename: string;
 }): SemanticGraphDiagnostic {
 	return semanticGraphDiagnostic({
@@ -371,6 +371,42 @@ export function componentPropTagDiagnostic(input: {
 	});
 }
 
+export function componentPickedTagDiagnostic(input: {
+	readonly tagName: string;
+	readonly node: SourceNode;
+	readonly filename: string;
+}): SemanticGraphDiagnostic {
+	return semanticGraphDiagnostic({
+		code: 'MARKLESS_COMPONENT_TAG_UNRESOLVED',
+		title: 'Component tag must name one component, not one picked while the page renders',
+		message: `Cannot resolve \`<${input.tagName} />\` because \`${input.tagName}\` is picked while the page renders, so the build cannot tell which component it is.`,
+		why: 'The compiler links each tag to one component at build time, so the page loads only the code it draws. A choice or a lookup is only known when the code runs.',
+		span: sourceSpan(input.node, input.filename),
+		suggestion:
+			'Give each component its own tag and choose between the tags: `@if (wide) { <Card /> } @else { <Row /> }`, or `@switch` for more than two.',
+		docsUrl: 'https://markless.dev/errors/MARKLESS_COMPONENT_TAG_UNRESOLVED',
+	});
+}
+
+export function componentValueTagDiagnostic(input: {
+	readonly tagName: string;
+	readonly exportedFrom?: string;
+	readonly node: SourceNode;
+	readonly filename: string;
+}): SemanticGraphDiagnostic {
+	const holder = input.exportedFrom ? `\`${input.exportedFrom}\`` : 'this file';
+	return semanticGraphDiagnostic({
+		code: 'MARKLESS_COMPONENT_TAG_UNRESOLVED',
+		title: 'Component tag must name a component, not a value made from one',
+		message: `Cannot resolve \`<${input.tagName} />\` because ${holder} makes it with an expression, so the build cannot tell which component it is.`,
+		why: 'The compiler links each tag to one component at build time. The result of a function call, a choice or a lookup is only known when the code runs.',
+		span: sourceSpan(input.node, input.filename),
+		suggestion:
+			'Name the component itself (`export { Card as Row }` or `const Row = Card`), or write a component that renders it: `export function Row(props) @{ <Card {...props} /> }`.',
+		docsUrl: 'https://markless.dev/errors/MARKLESS_COMPONENT_TAG_UNRESOLVED',
+	});
+}
+
 // The module behind a member tag is linked, and it does not serve the part the
 // tag names. Emitting the tag anyway would compile to a named read off a module
 // that publishes no such export, which surfaces as a bundler MISSING_EXPORT or a
@@ -380,9 +416,12 @@ export function memberTagPartMissingDiagnostic(input: {
 	readonly partName: string;
 	readonly importSource: string;
 	readonly served: ReadonlyArray<string>;
-	readonly node: AnyNode;
+	readonly isOtherValue: boolean;
+	readonly node: SourceNode;
 	readonly filename: string;
 }): SemanticGraphDiagnostic {
+	if (input.isOtherValue)
+		return componentValueTagDiagnostic({ ...input, exportedFrom: input.importSource });
 	const served = input.served.length
 		? input.served.map((name) => `\`${name}\``).join(', ')
 		: 'no components';
@@ -390,14 +429,14 @@ export function memberTagPartMissingDiagnostic(input: {
 		code: 'MARKLESS_COMPONENT_TAG_UNRESOLVED',
 		title: 'Member component tag must name a component that module serves',
 		message: `Cannot resolve \`<${input.tagName} />\` because \`${input.importSource}\` does not export a component named \`${input.partName}\`.`,
-		why: `That module serves ${served}. A compiled .tsrx module publishes its components under the names it exports them as, so a tag naming anything else has no component to render, and emitting it anyway moves the failure to bundle time.`,
+		why: `That module serves ${served}. A compiled .tsui module publishes its components under the names it exports them as, so a tag naming anything else has no component to render, and emitting it anyway moves the failure to bundle time.`,
 		span: sourceSpan(input.node, input.filename),
 		suggestion: `Name one of the components \`${input.importSource}\` exports, or export \`${input.partName}\` from it.`,
 		docsUrl: 'https://markless.dev/errors/MARKLESS_COMPONENT_TAG_UNRESOLVED',
 	});
 }
 
-// A compiled .tsrx module serves its components from one flat map on its
+// A compiled .tsui module serves its components from one flat map on its
 // surface, keyed by the name it exports each under. A tag that walks two
 // segments into that surface names a place the map cannot hold, and composing
 // its last segment alone would render a different part without saying so.
@@ -406,7 +445,7 @@ export function memberTagNestedPartDiagnostic(input: {
 	readonly surfacePath: ReadonlyArray<string>;
 	readonly importSource: string;
 	readonly served: ReadonlyArray<string>;
-	readonly node: AnyNode;
+	readonly node: SourceNode;
 	readonly filename: string;
 }): SemanticGraphDiagnostic {
 	const served = input.served.length
@@ -473,7 +512,7 @@ export function childRepeatWithoutElementDiagnostic(input: {
 
 export function rowValueLocalUnfollowedDiagnostic(input: {
 	readonly localName: string;
-	readonly expression: AnyNode;
+	readonly expression: SourceNode;
 	readonly source: string;
 	readonly filename: string;
 }): SemanticGraphDiagnostic {
@@ -580,7 +619,7 @@ function semanticGraphDiagnostic(input: {
 export function moduleScopeGraphCreationDiagnostic(
 	name: string,
 	callName: 'state' | 'computed',
-	init: AnyNode | undefined,
+	init: SourceNode | undefined,
 	filename: string,
 ): SemanticGraphDiagnostic {
 	return {
@@ -605,7 +644,7 @@ export function moduleScopeGraphCreationDiagnostic(
 
 export function moduleScopeElementDiagnostic(
 	name: string,
-	init: AnyNode | undefined,
+	init: SourceNode | undefined,
 	filename: string,
 ): SemanticGraphDiagnostic {
 	return semanticGraphDiagnostic({
@@ -624,7 +663,7 @@ export function unstableStateCreationSiteDiagnostic(input: {
 	readonly name: string;
 	readonly apiName: 'state' | 'computed' | 'storage';
 	readonly site: 'computed' | 'handler' | 'branch' | 'arm' | 'loop' | 'row';
-	readonly init: AnyNode;
+	readonly init: SourceNode;
 	readonly filename: string;
 }): SemanticGraphDiagnostic {
 	const siteText = unstableCreationSiteText(input.site, input.name, input.apiName);
@@ -646,7 +685,7 @@ export function unstableStateCreationSiteDiagnostic(input: {
 export function helperStateReturnUnsupportedDiagnostic(input: {
 	readonly name: string;
 	readonly apiName: 'state' | 'computed' | 'storage';
-	readonly init: AnyNode;
+	readonly init: SourceNode;
 	readonly filename: string;
 }): SemanticGraphDiagnostic {
 	return {
@@ -672,7 +711,7 @@ export function helperStateReturnUnsupportedDiagnostic(input: {
 export function crossModuleHelperStateReturnUnsupportedDiagnostic(input: {
 	readonly helperName: string;
 	readonly sourceModule: string;
-	readonly init: AnyNode;
+	readonly init: SourceNode;
 	readonly filename: string;
 }): SemanticGraphDiagnostic {
 	return helperReturnUnsupportedDiagnostic({
@@ -688,7 +727,7 @@ export function crossModuleHelperStateReturnUnsupportedDiagnostic(input: {
 export function callWritesAssumedDiagnostic(input: {
 	readonly call: string;
 	readonly argument: string;
-	readonly node: AnyNode;
+	readonly node: SourceNode;
 	readonly filename: string;
 }): SemanticGraphDiagnostic {
 	return {
@@ -699,7 +738,7 @@ export function callWritesAssumedDiagnostic(input: {
 			why: 'The called function is looked up at run time, comes from a package, or passes the value on to code the compiler cannot read. Changes it makes before returning still reach the page; everything that reads the value updates, not only what changed.',
 			span: sourceSpan(input.node, input.filename),
 			suggestion:
-				'Call a function from a .ts or .tsrx file in this project so Markless can read which paths it writes, or write the state in the handler itself.',
+				'Call a function from a .ts or .tsui file in this project so Markless can read which paths it writes, or write the state in the handler itself.',
 			docsUrl: 'https://markless.dev/errors/MARKLESS_CALL_WRITES_ASSUMED',
 		}),
 		severity: 'info',
@@ -727,7 +766,7 @@ export function crossModuleStateImportDiagnostic(input: {
 export function unsupportedHelperStateReturnDiagnostic(input: {
 	readonly helperName: string;
 	readonly source: string;
-	readonly init: AnyNode;
+	readonly init: SourceNode;
 	readonly filename: string;
 	readonly reason?: string;
 }): SemanticGraphDiagnostic {
@@ -936,7 +975,7 @@ export function asyncBoundaryRequiredDiagnostic(
 		phase: 'semantic-graph',
 		title: 'Async computed reads need an async boundary',
 		message: `Cannot read ${computedLabel} "${read.source}" outside @try/@pending/@catch. Wrap the read in an async boundary.`,
-		why: 'Async computed values can be pending or rejected during initial render and resume. The runtime needs an explicit TSRX async boundary to render pending and error UI.',
+		why: 'Async computed values can be pending or rejected during initial render and resume. The runtime needs an explicit TSUI async boundary to render pending and error UI.',
 		primarySpan: read.sourceSpan,
 		passId: 'tsrx-semantic-graph',
 		artifactKeys: ['semanticGraph'],
@@ -1185,7 +1224,7 @@ export function typeStripParameterPropertyDiagnostic(input: {
 		severity: 'error',
 		phase: 'semantic-graph',
 		title: 'A constructor declares a field in its parameters',
-		message: `The constructor of ${input.className} declares the field "${input.parameterName}" in its parameter list (\`${input.source}\`). Markless turns .tsrx code into JavaScript only by removing types, and this form cannot be produced that way: its JavaScript equivalent is a field in the class body plus an assignment in the constructor, which removing types does not write.`,
+		message: `The constructor of ${input.className} declares the field "${input.parameterName}" in its parameter list (\`${input.source}\`). Markless turns .tsui code into JavaScript only by removing types, and this form cannot be produced that way: its JavaScript equivalent is a field in the class body plus an assignment in the constructor, which removing types does not write.`,
 		why: 'A TypeScript parameter property both declares a field and assigns it. With only the types removed it would be an ordinary parameter and the field would be gone, so the type remover refuses it.',
 		primarySpan: input.sourceSpan,
 		passId: 'tsrx-semantic-graph',
@@ -1203,7 +1242,7 @@ export function typeStripParameterPropertyDiagnostic(input: {
 export function templateAsValueDiagnostic(input: {
 	readonly siteSource: string;
 	readonly name?: string;
-	readonly node: AnyNode;
+	readonly node: SourceNode;
 	readonly filename: string;
 }): SemanticGraphDiagnostic {
 	const target = input.name ? ` in "${input.name}"` : '';
@@ -1578,18 +1617,15 @@ export function implicitFamilyScopeDiagnostic(input: {
 		severity: 'warning',
 		phase: 'semantic-graph',
 		title: 'shared() family has no declared scope',
-		message: `${input.componentNames.length} components in this module resolve shared() "${input.definitionName}" (${components}), which is the shape of a widget family, but no scope is declared so it has one copy for the whole app.`,
-		why: 'An app-scoped family gives every widget of that family on one page the same graph, so two of them move together. That is a real choice, but silence makes it a surprise.',
+		message: `${input.componentNames.length} components in this file use shared() "${input.definitionName}" (${components}), and it has no scope, so there is one copy for the whole app.`,
+		why: 'One copy is right when these components show the same value. It is wrong when they are the parts of a widget that a page uses twice, because both widgets then change together.',
 		primarySpan: input.span,
 		passId: 'tsrx-semantic-graph',
 		artifactKeys: ['semanticGraph'],
 		source: input.definitionName,
 		suggestions: [
 			{
-				message: `Add { scope: 'subtree' } to give each rendered widget its own graph.`,
-			},
-			{
-				message: `Write { scope: 'app' } explicitly to keep one graph shared across the app.`,
+				message: `Write { scope: 'app' } to keep one value for the whole app, as it works now: right for a score that one component changes and another shows. Write { scope: 'subtree' } to give each widget its own value: right for the parts inside one component, such as a menu's button and list, and wrong for components that stand side by side, which then stop sharing.`,
 			},
 		],
 		docsUrl: 'https://markless.dev/errors/MARKLESS_SHARED_FAMILY_SCOPE_IMPLICIT',
@@ -2185,7 +2221,7 @@ export function unsupportedRowElementHandleDiagnostic(
 }
 
 export function repeatKeyRequiredDiagnostic(input: {
-	readonly node: AnyNode;
+	readonly node: SourceNode;
 	readonly itemName: string;
 	readonly collectionSource: string;
 	readonly filename: string;
@@ -2210,7 +2246,7 @@ export function repeatKeyRequiredDiagnostic(input: {
 }
 
 export function repeatCollectionUnreadableDiagnostic(input: {
-	readonly node: AnyNode;
+	readonly node: SourceNode;
 	readonly itemName: string;
 	readonly filename: string;
 }): SemanticGraphDiagnostic {
@@ -2237,7 +2273,7 @@ export function repeatCollectionUnreadableDiagnostic(input: {
 // source of rows it could evaluate. The text is specific to the undeclared root
 // so the fix is the one the author actually needs.
 export function repeatCollectionUndeclaredDiagnostic(input: {
-	readonly node: AnyNode;
+	readonly node: SourceNode;
 	readonly itemName: string;
 	readonly collectionSource: string;
 	readonly rootName: string;
@@ -2261,7 +2297,7 @@ const REACTIVE_READ_NOUN = {
 } as const;
 
 export function repeatFrozenRowsDiagnostic(input: {
-	readonly node: AnyNode;
+	readonly node: SourceNode;
 	readonly itemName: string;
 	readonly collectionSource: string;
 	readonly rootName: string;
@@ -2282,7 +2318,7 @@ export function repeatFrozenRowsDiagnostic(input: {
 }
 
 export function repeatKeyIsIndexDiagnostic(input: {
-	readonly node: AnyNode;
+	readonly node: SourceNode;
 	readonly itemName: string;
 	readonly indexName: string;
 	readonly collectionSource: string;
@@ -2312,7 +2348,7 @@ export function repeatKeyIsIndexDiagnostic(input: {
 }
 
 export function repeatKeyUnstableDiagnostic(input: {
-	readonly keyNode: AnyNode;
+	readonly keyNode: SourceNode;
 	readonly itemName: string;
 	readonly collectionSource: string;
 	readonly keySource: string;
@@ -2338,7 +2374,7 @@ export function repeatKeyUnstableDiagnostic(input: {
 }
 
 export function repeatItemPatternUnsupportedDiagnostic(input: {
-	readonly pattern: AnyNode;
+	readonly pattern: SourceNode;
 	readonly patternSource: string;
 	readonly filename: string;
 }): SemanticGraphDiagnostic {
@@ -2363,7 +2399,7 @@ export function repeatItemPatternUnsupportedDiagnostic(input: {
 }
 
 export function detachedContentDynamicDiagnostic(
-	node: AnyNode,
+	node: SourceNode,
 	ownerTagName: string,
 	state: Pick<WalkState, 'filename' | 'source'>,
 ): SemanticGraphDiagnostic {
@@ -2393,7 +2429,7 @@ export function detachedContentDynamicDiagnostic(
 
 export function attachHostElementRequiredDiagnostic(
 	ownerTagName: string | null,
-	value: AnyNode,
+	value: SourceNode,
 	state: Pick<WalkState, 'filename' | 'source'>,
 ): SemanticGraphDiagnostic {
 	const source = expressionSource(value, state.source);
@@ -2412,7 +2448,7 @@ export function attachHostElementRequiredDiagnostic(
 		suggestions: [
 			{
 				message:
-					'Move attach={...} to a host element such as <canvas>, or make the component forward behavior to a known host element in its own TSRX body.',
+					'Move attach={...} to a host element such as <canvas>, or make the component forward behavior to a known host element in its own TSUI body.',
 			},
 		],
 		docsUrl: 'https://markless.dev/errors/MARKLESS_ATTACH_HOST_ELEMENT_REQUIRED',
@@ -2420,7 +2456,7 @@ export function attachHostElementRequiredDiagnostic(
 }
 
 export function rowBehaviorInputUnsupportedDiagnostic(
-	argument: AnyNode,
+	argument: SourceNode,
 	state: Pick<WalkState, 'filename' | 'source'>,
 ): SemanticGraphDiagnostic {
 	const source = expressionSource(argument, state.source);
@@ -2488,12 +2524,12 @@ export function overlayHostElementRequiredDiagnostic(input: {
 		why: 'Elevation is applied to a DOM element. A component is not a DOM locator and may render zero, one, or many host nodes, and overlay cannot be forwarded to one as a prop because its value must be a literal.',
 		span: input.span,
 		suggestion:
-			'Move overlay onto the host element that should be elevated, inside the component TSRX body.',
+			'Move overlay onto the host element that should be elevated, inside the component TSUI body.',
 		docsUrl: 'https://markless.dev/errors/MARKLESS_OVERLAY_HOST_ELEMENT_REQUIRED',
 	});
 }
 
-type AttributeDisciplineNode = { readonly node: AnyNode; readonly filename: string };
+type AttributeDisciplineNode = { readonly node: SourceNode; readonly filename: string };
 
 export function eventSpreadUnsupportedDiagnostic(
 	input: AttributeDisciplineNode & {
@@ -2559,7 +2595,7 @@ export function duplicateAttributeDiagnostic(input: {
 	readonly tagName: string | null;
 	readonly attributeName: string;
 	readonly spellings: ReadonlyArray<string>;
-	readonly duplicate: AnyNode;
+	readonly duplicate: SourceNode;
 	readonly filename: string;
 }): SemanticGraphDiagnostic {
 	const tag = input.tagName ? `<${input.tagName}>` : 'this element';
@@ -2593,7 +2629,7 @@ export function styleObjectUnsupportedDiagnostic(
 }
 
 function attributeDisciplineDiagnostic(
-	node: AnyNode,
+	node: SourceNode,
 	filename: string,
 	input: {
 		readonly code: SemanticGraphDiagnostic['code'];
@@ -2619,44 +2655,44 @@ function attributeDisciplineDiagnostic(
 	};
 }
 
-// TSRX parses `module server { ... }` blocks and identifier-source imports,
+// TSUI parses `module server { ... }` blocks and identifier-source imports,
 // but this host has not implemented server/client splitting. Decision draft:
-// specs/framework/08-deferred-decisions.md "TSRX Submodule Host Boundary".
+// docs/specs/framework/08-deferred-decisions.md "TSUI Submodule Host Boundary".
 export function submoduleUnsupportedDiagnostic(
 	kind: 'module-block' | 'identifier-import',
 	name: string,
-	node: AnyNode,
+	node: SourceNode,
 	filename: string,
 ): SemanticGraphDiagnostic {
 	return {
 		code: 'MARKLESS_SUBMODULE_UNSUPPORTED',
 		severity: 'error',
 		phase: 'semantic-graph',
-		title: 'TSRX submodules are not supported by this host yet',
+		title: 'TSUI submodules are not supported by this host yet',
 		message:
 			kind === 'module-block'
 				? `The submodule block "module ${name} { ... }" has no server/client boundary semantics in markless yet; its code runs wherever this module runs.`
 				: `The identifier-source import "import ... from ${name};" has no submodule resolution in markless yet; nothing is split out of the client bundle.`,
-		why: 'TSRX defines submodule syntax but defers boundary semantics to the host. Until markless implements splitting, treating this as supported would silently ship server-intended code to the client.',
+		why: 'TSUI defines submodule syntax but defers boundary semantics to the host. Until markless implements splitting, treating this as supported would silently ship server-intended code to the client.',
 		primarySpan: sourceSpan(node, filename),
 		passId: 'tsrx-semantic-graph',
 		artifactKeys: ['semanticGraph'],
 		suggestions: [
 			{
 				message:
-					'Move the code into a separate module with a string import specifier, or wait for the submodule host boundary decision in specs/framework/08-deferred-decisions.md.',
+					'Move the code into a separate module with a string import specifier, or wait for the submodule host boundary decision in docs/specs/framework/08-deferred-decisions.md.',
 			},
 		],
 		docsUrl: 'https://markless.dev/errors/MARKLESS_SUBMODULE_UNSUPPORTED',
 	};
 }
 
-// A plain `else` after an @if arm still parses: TSRX reads it as sibling markup
+// A plain `else` after an @if arm still parses: TSUI reads it as sibling markup
 // text plus a swallowed body, so the page renders the word "else" and the arm's
 // escaped source instead of the branch the author wrote. Nothing downstream can
 // recover the intent, so the spelling is refused at the graph.
 export function branchElseSpellingDiagnostic(input: {
-	readonly node: AnyNode;
+	readonly node: SourceNode;
 	readonly filename: string;
 }): SemanticGraphDiagnostic {
 	return {
@@ -2665,7 +2701,7 @@ export function branchElseSpellingDiagnostic(input: {
 		phase: 'semantic-graph',
 		title: 'A branch alternative is spelled `else` instead of `@else`',
 		message:
-			'This `else` follows an @if arm but is not written as `@else`, so it is not read as a branch at all. TSRX parses it as literal text next to the @if, and the block after it becomes a separate expression, so the page renders the word "else" followed by the arm\'s own source as escaped text.',
+			'This `else` follows an @if arm but is not written as `@else`, so it is not read as a branch at all. TSUI parses it as literal text next to the @if, and the block after it becomes a separate expression, so the page renders the word "else" followed by the arm\'s own source as escaped text.',
 		why: 'Markless branches are spelled with the `@` sigil — `@if`, `@else if`, `@else` — because that sigil is what tells the parser a construct starts here. Without it the parser has no branch to attach the alternative to, and the mistake is silent: the module compiles and ships visible garbage instead of failing.',
 		primarySpan: sourceSpan(input.node, input.filename),
 		passId: 'tsrx-semantic-graph',
@@ -2678,9 +2714,9 @@ export function branchElseSpellingDiagnostic(input: {
 	};
 }
 
-// TSRX reads arms in the order @try, @pending, @catch: an @pending after @catch ends the @try and parses as text plus a stray block.
+// TSUI reads arms in the order @try, @pending, @catch: an @pending after @catch ends the @try and parses as text plus a stray block.
 export function asyncArmOrderDiagnostic(input: {
-	readonly node: AnyNode;
+	readonly node: SourceNode;
 	readonly filename: string;
 }): SemanticGraphDiagnostic {
 	return {
@@ -2690,7 +2726,7 @@ export function asyncArmOrderDiagnostic(input: {
 		title: 'An `@pending` arm is written after `@catch`',
 		message:
 			'This `@pending` follows the @catch arm of an @try. The arms of an @try go in the order @try, @pending, @catch, so the @try ends at its @catch and this `@pending` is read as literal text, with the block after it as a separate expression.',
-		why: 'TSRX defines the order of the arms, and the parser has no @try left to attach a later `@pending` to. Building it anyway would put the word "@pending" and the arm\'s source on the page, with no waiting state.',
+		why: 'TSUI defines the order of the arms, and the parser has no @try left to attach a later `@pending` to. Building it anyway would put the word "@pending" and the arm\'s source on the page, with no waiting state.',
 		primarySpan: sourceSpan(input.node, input.filename),
 		passId: 'tsrx-semantic-graph',
 		artifactKeys: ['semanticGraph'],
@@ -2705,7 +2741,7 @@ export function asyncArmOrderDiagnostic(input: {
 }
 
 export function asyncCatchWithoutTryDiagnostic(input: {
-	readonly node: AnyNode;
+	readonly node: SourceNode;
 	readonly filename: string;
 }): SemanticGraphDiagnostic {
 	return {
@@ -2714,7 +2750,7 @@ export function asyncCatchWithoutTryDiagnostic(input: {
 		phase: 'semantic-graph',
 		title: 'An `@catch` is written without an `@try` before it',
 		message:
-			'This `@catch` follows an element, not an @try block, so it is not read as a catch arm. TSRX parses it as literal text, and the block after it as a separate expression, so the page would show the words "@catch" and render the block as ordinary content.',
+			'This `@catch` follows an element, not an @try block, so it is not read as a catch arm. TSUI parses it as literal text, and the block after it as a separate expression, so the page would show the words "@catch" and render the block as ordinary content.',
 		why: 'An `@catch` arm belongs to the `@try` block written directly before it. Without one there is no block for it to catch errors from, and building it anyway would ship visible text instead of failing.',
 		primarySpan: sourceSpan(input.node, input.filename),
 		passId: 'tsrx-semantic-graph',
@@ -2729,7 +2765,7 @@ export function asyncCatchWithoutTryDiagnostic(input: {
 	};
 }
 
-// A braced plain `else` after an @if arm stops the parser (TSRX1009), so it is named at the parse.
+// A braced plain `else` after an @if arm stops the parser (TSUI1009), so it is named at the parse.
 export function branchElseSpellingParseDiagnostic(input: {
 	readonly span: SourceSpan | undefined;
 	readonly parserMessage: string;
@@ -2737,7 +2773,7 @@ export function branchElseSpellingParseDiagnostic(input: {
 	return {
 		...branchElseSpellingDiagnostic({ node: {}, filename: input.span?.filename ?? '' }),
 		phase: 'parse',
-		message: `This \`else\` follows an @if arm but is not written as \`@else\`, so the parser cannot read it as the branch's alternative (@tsrx/yuku reported: ${input.parserMessage}).`,
+		message: `This \`else\` follows an @if arm but is not written as \`@else\`, so the parser cannot read it as the branch's alternative (@markless/yuku reported: ${input.parserMessage}).`,
 		primarySpan: input.span,
 	};
 }
@@ -2751,7 +2787,7 @@ export const BARE_ARM_INTERPOLATION_CODE = 'MARKLESS_BARE_ARM_INTERPOLATION' as 
 
 export function bareArmInterpolationDiagnostic(input: {
 	readonly expressionSource: string;
-	readonly node: AnyNode;
+	readonly node: SourceNode;
 	readonly filename: string;
 }): SemanticGraphDiagnostic {
 	const wrapped = `<>{${input.expressionSource}}</>`;
@@ -2780,7 +2816,7 @@ export function fallbackSpan(filename: string): SourceSpan {
 }
 
 export function repeatRowHandlersUnwiredDiagnostic(input: {
-	readonly node: AnyNode;
+	readonly node: SourceNode;
 	readonly itemName: string;
 	readonly collectionSource: string;
 	readonly handlerName: string;
@@ -2864,7 +2900,7 @@ export function catchErrorFieldLostDiagnostic(input: {
 	readonly reads: { readonly field: string } | { readonly whole: true } | { readonly instanceof: true };
 	// The component the value is passed to, when it is a prop.
 	readonly child?: string;
-	readonly node: AnyNode;
+	readonly node: SourceNode;
 	readonly filename: string;
 }): SemanticGraphDiagnostic {
 	const kept = [...DURABLE_ERROR_FIELDS].join(' and ');
@@ -2889,5 +2925,103 @@ export function catchErrorFieldLostDiagnostic(input: {
 					? `Pass <${child}> only what it shows, such as \`message={${binding}.message}\`, and put what the page needs into the message when you throw.`
 					: `Tell errors apart by \`${binding}.name\` instead, and set \`name\` in your error class.`,
 		docsUrl: 'https://markless.dev/errors/MARKLESS_CATCH_ERROR_FIELD_LOST',
+	});
+}
+
+export function sharedSetterDiagnostic(name: string, node: Node, filename: string): SemanticGraphDiagnostic {
+	return semanticGraphDiagnostic({
+		code: 'MARKLESS_SHARED_SETTER_UNSUPPORTED',
+		title: 'A shared() value cannot have a setter',
+		message: `This shared() returns \`set ${name}(…)\`, and assigning to it from a page would not run the setter.`,
+		why: 'A handler changes shared state through the state itself or through a method, which the build copies into the handler. An assignment has no call to copy.',
+		span: sourceSpan(node, filename),
+		suggestion: `Write a method instead, such as \`set${name[0]!.toUpperCase()}${name.slice(1)}(value) { … }\`, and call it. If the setter only assigns the state, return the state as \`${name}\` and assign that.`,
+		docsUrl: 'https://markless.dev/errors/MARKLESS_SHARED_SETTER_UNSUPPORTED',
+	});
+}
+
+export function sharedThisDiagnostic(
+	name: string,
+	getter: boolean,
+	node: Node,
+	filename: string,
+): SemanticGraphDiagnostic {
+	return semanticGraphDiagnostic({
+		code: 'MARKLESS_SHARED_THIS_UNSUPPORTED',
+		title: 'A shared() value has no this',
+		message: `\`${getter ? `get ${name}()` : `${name}()`}\` reads \`this\`, but its body is copied to where it is used, and there is no object there for \`this\` to be.`,
+		why: 'A page reads shared state by the names the shared() function declares. The object it returns is never made in the browser.',
+		span: sourceSpan(node, filename),
+		suggestion: 'Name the state itself: `count` for `this.count`, or a function declared in the shared() function for `this.add()`.',
+		docsUrl: 'https://markless.dev/errors/MARKLESS_SHARED_THIS_UNSUPPORTED',
+	});
+}
+
+export function sharedImportUnknownDiagnostic(
+	name: string,
+	imported: string,
+	node: Node,
+	filename: string,
+): SemanticGraphDiagnostic {
+	return semanticGraphDiagnostic({
+		code: 'MARKLESS_SHARED_IMPORT_UNKNOWN',
+		title: 'A shared() function returns an import the build knows no function for',
+		message: `This shared() returns the imported \`${imported}\`, and the build cannot tell whether it is a function to call or a value to show.`,
+		why: 'A returned function runs in a handler and a returned value is read by the page, so the two are built differently. The build sees the functions an imported file of the project exports itself, not those of a package or a file that passes them on.',
+		span: sourceSpan(node, filename),
+		suggestion: `For a function, write \`${name}: (...values) => ${imported}(...values)\`. For a value, write \`get ${name}() { return ${imported}; }\`.`,
+		docsUrl: 'https://markless.dev/errors/MARKLESS_SHARED_IMPORT_UNKNOWN',
+	});
+}
+
+export function sharedCallUnnamedDiagnostic(
+	name: string,
+	source: string,
+	span: SourceSpan | undefined,
+): SemanticGraphDiagnostic {
+	return semanticGraphDiagnostic({
+		code: 'MARKLESS_SHARED_CALL_UNBOUND',
+		title: 'a shared() call must be bound to a name',
+		message: `\`${source}\` is used where it is called, but a shared() value is followed only through a name of its own.`,
+		why: 'Reads and writes of a shared instance resolve through the name the call was bound to. A call used in place names nothing, so its page would fail when it is asked for.',
+		span,
+		suggestion: `Bind the call at the top of the component, \`const ${name}Instance = ${source};\`, and use \`${name}Instance\` here.`,
+		docsUrl: 'https://markless.dev/errors/MARKLESS_SHARED_CALL_UNBOUND',
+	});
+}
+
+export function sharedMethodInMarkupDiagnostic(
+	instance: string,
+	method: string,
+	where: 'body' | 'markup',
+	takesValues: boolean,
+	span: SourceSpan | undefined,
+): SemanticGraphDiagnostic {
+	return semanticGraphDiagnostic({
+		code: 'MARKLESS_SHARED_METHOD_IN_MARKUP',
+		title: 'Markup cannot call a method of a shared() value',
+		message: `${where === 'markup' ? 'Markup' : 'The component body'} calls \`${instance}.${method}(${takesValues ? '…' : ''})\`, but a method of a shared() value runs only from a handler.`,
+		why: 'The page has to know which state a value in its markup reads, so it can update that value alone. A call to a method does not say.',
+		span,
+		suggestion: takesValues
+			? `Declare \`${method}\` as a function outside shared() that takes the state it reads as well, and call that: \`${method}(${instance}.items, …)\`, with your own state for \`items\`.`
+			: `Return it as a getter, \`get ${method}() { … }\`, and read \`${instance}.${method}\` without calling it.`,
+		docsUrl: 'https://markless.dev/errors/MARKLESS_SHARED_METHOD_IN_MARKUP',
+	});
+}
+
+export function sharedReturnsTwiceDiagnostic(
+	name: string,
+	span: SourceSpan | undefined,
+): SemanticGraphDiagnostic {
+	return semanticGraphDiagnostic({
+		code: 'MARKLESS_SHARED_RETURNS_TWICE',
+		title: 'A shared() function must return in one place',
+		message: `shared() definition "${name}" returns in more than one place, and the build cannot tell which one a page gets.`,
+		why: 'What a shared() function returns is read while the page is built, so pages can be wired to its state and methods before any of it runs.',
+		span,
+		suggestion:
+			'Return one object at the end, and put the condition inside its methods or getters, where it is asked each time.',
+		docsUrl: 'https://markless.dev/errors/MARKLESS_SHARED_RETURNS_TWICE',
 	});
 }

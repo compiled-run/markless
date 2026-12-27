@@ -6,10 +6,10 @@ export function rawElementText(element: object): string | null {
 	const children = (element as { readonly children?: unknown }).children;
 	let text = '';
 	if (!Array.isArray(children)) return text;
-	for (const child of children as Array<{ type?: unknown; value?: unknown; source?: unknown }>) {
+	for (const child of children as Array<{ type?: unknown; raw?: unknown; source?: unknown }>) {
 		// A `<style>` holds its parsed sheet, which keeps the CSS as written.
 		if (child?.type === 'StyleSheet' && typeof child.source === 'string') text += child.source;
-		else if (child?.type === 'JSXText' && typeof child.value === 'string') text += child.value;
+		else if (child?.type === 'JSXText' && typeof child.raw === 'string') text += child.raw;
 		else return null;
 	}
 	return text;

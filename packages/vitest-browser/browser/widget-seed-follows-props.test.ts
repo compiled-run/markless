@@ -1,6 +1,6 @@
 import { afterEach, expect, test } from 'vitest';
 import { cleanup, render, renderSSR } from '../src/index.ts';
-import Page from './fixtures/wsf-page.tsrx';
+import Page from './fixtures/wsf-page.tsui';
 
 // T075g, the return leg: a composed child's edge prop is a graph reference, so
 // the enclosing instance's write has to re-run the child's own seed and land in

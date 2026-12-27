@@ -40,7 +40,7 @@ export function BoxTrigger({ children }) @{
 const UNBOUND_FAMILY_SOURCE = BOUND_FAMILY_SOURCE.replace('\tbox.onChange = onChange;\n', '');
 
 async function compileFamily(source: string) {
-	return compileTsrxModule({ filename: 'src/box.tsrx', source, symbols: [] });
+	return compileTsrxModule({ filename: 'src/box.tsui', source, symbols: [] });
 }
 
 function handlerModuleSource(compiled: Awaited<ReturnType<typeof compileFamily>>): string {
@@ -51,7 +51,7 @@ function handlerModuleSource(compiled: Awaited<ReturnType<typeof compileFamily>>
 
 /**
  * The module's code with its string literals blanked. Graph node ids carry the
- * authored file and binding names — `"shared:src/box.tsrx#boxState/state:box"` —
+ * authored file and binding names — `"shared:src/box.tsui#boxState/state:box"` —
  * so a bare name search over the raw source can never tell a lowered read from a
  * surviving reference.
  */
@@ -100,10 +100,10 @@ test('the rest of the inlined method still lowers around the folded dispatch', a
 	const handler = handlerModuleSource(await compileFamily(UNBOUND_FAMILY_SOURCE));
 
 	expect(handler).toContain(
-		'context.graph.write({ graphNodeId: "shared:src/box.tsrx#boxState/state:box", path: ["checked"]',
+		'context.graph.write({ graphNodeId: "shared:src/box.tsui#boxState/state:box", path: ["checked"]',
 	);
 	expect(handler).toContain(
-		'context.graph.read("shared:src/box.tsrx#boxState/state:box", ["checked"])',
+		'context.graph.read("shared:src/box.tsui#boxState/state:box", ["checked"])',
 	);
 });
 
@@ -142,7 +142,7 @@ test('a filled slot still lowers into its routed invoke', async () => {
 	const handler = handlerModuleSource(family);
 
 	expect(handler).toContain(
-		'marklessInvokeCallbackSlot(context, "shared:src/box.tsrx#boxState/slot:onChange"',
+		'marklessInvokeCallbackSlot(context, "shared:src/box.tsui#boxState/slot:onChange"',
 	);
 	expect(handler).not.toMatch(/\bbox\.onChange\b/);
 	expect(diagnosticCodes(family)).not.toContain('MARKLESS_CALLBACK_SLOT_UNBOUND');
@@ -161,7 +161,7 @@ test('one filled and one unfilled slot on the same definition are lowered separa
 	const handler = handlerModuleSource(family);
 
 	expect(handler).toContain(
-		'marklessInvokeCallbackSlot(context, "shared:src/box.tsrx#boxState/slot:onChange"',
+		'marklessInvokeCallbackSlot(context, "shared:src/box.tsui#boxState/slot:onChange"',
 	);
 	expect(handler).not.toMatch(/\bbox\.onSettle\b/);
 	expect(codeOutsideStrings(handler)).not.toMatch(/\bbox\b/);

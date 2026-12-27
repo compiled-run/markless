@@ -5,6 +5,7 @@ import { execFileSync, spawn } from 'node:child_process';
 import { createHash } from 'node:crypto';
 import {
 	appendFileSync,
+	existsSync,
 	mkdirSync,
 	mkdtempSync,
 	readdirSync,
@@ -16,9 +17,11 @@ import {
 import { tmpdir } from 'node:os';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { SHARED_WORKER_PROJECT, unitProjects } from './unit-projects.mjs';
 
 const repoRoot = resolve(dirname(fileURLToPath(import.meta.url)), '../..');
 const DEFAULT_BUDGET = join(repoRoot, 'scripts/ci/unit-budget.json');
+const DEFAULT_TIMES = join(repoRoot, 'scripts/ci/unit-times.json');
 const DEFAULT_HEAVY = join(repoRoot, 'scripts/ci/heavy-tests.json');
 // The line for memory a file keeps outside the build slot: over it, the file holds the slot for its run (docs/ci-process.md says what it guarantees).
 export const SLOT_HOLDER_MB = 1024;
@@ -35,21 +38,24 @@ const ARTIFACT_PATTERN = 'unit-budget-*';
 export const MAIN_RUNS = 10;
 
 const USAGE = `usage: node scripts/ci/unit-budget.mjs measure -- <command...>
-       node scripts/ci/unit-budget.mjs check --measurements <dir> [--main <dir>] [--budget <file>] [--heavy <file>] [--changed <file>]
+       node scripts/ci/unit-budget.mjs check --measurements <dir> [--main <dir>] [--budget <file>] [--heavy <file>] [--changed <file>] [--marker <file>] [--base-budget <file>]
        node scripts/ci/unit-budget.mjs main --out <dir> [--ref <git ref>]
        node scripts/ci/unit-budget.mjs drift --main <dir> [--budget <file>]
        node scripts/ci/unit-budget.mjs accept --from <run id | dir>... --reason "<why>" [--budget <file>]
        node scripts/ci/unit-budget.mjs margin --from <run id | dir>... --reason "<why>" [--budget <file>]
        node scripts/ci/unit-budget.mjs models --from <run id | dir>... --reason "<why>" [--budget <file>]
        node scripts/ci/unit-budget.mjs suite --from <run id | dir>... --reason "<why>" [--budget <file>]
-       node scripts/ci/unit-budget.mjs landed-margin --from <run id | dir>... [--landed <run id>...] --reason "<why>" [--budget <file>]
+       node scripts/ci/unit-budget.mjs landed-margin --from <run id | dir>... [--landed <run id>...] [--read-by <older budget file>] --reason "<why>" [--budget <file>]
+       node scripts/ci/unit-budget.mjs times --from <run id | dir>... [--out <file>]
 
   measure  runs the command; with MARKLESS_UNIT_BUDGET_OUT set (CI) it writes the process tree's
            CPU-seconds and sampled peak RSS there, for MARKLESS_UNIT_BUDGET_SHARD (Linux only)
   check    fails when the shards' CPU-seconds or their largest peak RSS is over budget: above main's
            median (--main, one folder a landed run) by more than the noise margin, or main's median itself above
            the ceiling, the committed anchor plus the margin. With no main, above the ceiling. Under main's band only warns. It
-           reports test files over the build-slot line and fails for one only when --changed lists it
+           reports test files over the build-slot line and fails for one only when --changed lists it.
+           With measurements missing it passes only when --marker shows these inputs passed the tests and this check
+           With --base-budget (the file before this change) it fails for a new suite file name that names no file
   main     downloads the unit budget measurements of main's last ${MAIN_RUNS} landed merge-queue runs (gh, GH_TOKEN)
   drift    warns when main's median has moved more than half the margin from the committed anchors
   accept   takes new anchors from CI artifacts (the median per shard over every attempt of the runs)
@@ -60,7 +66,9 @@ const USAGE = `usage: node scripts/ci/unit-budget.mjs measure -- <command...>
            each CPU model's CPU-s per unit of the suite's pace
   landed-margin derives the bands check gates a run's two suite readings by (CPU by its own test files, CPU per
            unit of test file time) from green merge-queue runs, each against the median of the ${MAIN_RUNS} before it
-           (of the --landed runs when given, as check compares a run with main's landed runs)`;
+           (of the --landed runs when given, as check compares a run with main's landed runs)
+  times    writes each long test file's median time to unit-times.json, by which unit-shards.ts divides the files
+           over the unit jobs. No anchor, reference or margin reads it`;
 
 const flags = (args, name) => {
 	const values = [];
@@ -447,6 +455,39 @@ export function latestPerShard(measurements) {
 	return byShard;
 }
 
+/** The shards of this run that uploaded no measurement; a shard's own name says how many there are. */
+export function missingShards(budget, measurements) {
+	const measured = new Set(measurements.map((m) => m.shard));
+	const [first] = measured;
+	const count = Number(first?.split('/')[1]);
+	const expected = count
+		? Array.from({ length: count }, (_, index) => `${index + 1}/${count}`)
+		: Object.keys(budget.anchors?.shards ?? {});
+	return expected.filter((shard) => !measured.has(shard));
+}
+
+/**
+ * The verdict when shards are missing. A shard skips when another run has marked its inputs green meanwhile, so the
+ * unit lane's marker, which names every check that passed, decides.
+ */
+export function judgeMissing(missing, marker) {
+	const shards = `unit shard${missing.length > 1 ? 's' : ''} ${missing.join(', ')} uploaded no measurement`;
+	const passed = new Set(marker?.trim().split(/\s+/));
+	if (marker !== null && passed.has('unit=success') && passed.has('unit-budget=success'))
+		return {
+			passes: true,
+			message: `${shards}: another run passed the unit tests and the unit budget on the same inputs while this one was going (green marker: ${marker.trim()}), so there is nothing left to measure`,
+		};
+	return {
+		passes: false,
+		message: `missing measurements: ${shards}, so this run's budget cannot be judged. ${
+			marker === null
+				? 'These inputs have no green marker, so the shard did not skip on one that is still there: its upload was lost, or the marker was removed since. Re-run all jobs'
+				: `The shard skipped because these inputs have a green marker, but it reads "${marker.trim()}" and does not show that the unit budget passed. Find which job saved it`
+		}`,
+	};
+}
+
 function validate(measurements, budget) {
 	const problems = [];
 	for (const measurement of measurements) {
@@ -496,11 +537,21 @@ const correctionOf = (budget) => ({
 const sameCorrection = (recorded, budget) =>
 	JSON.stringify(correctionOf({ models: recorded })) === JSON.stringify(correctionOf(budget));
 
-/** Which suite reference anchors were accepted with; null when the budget has none. */
-export const suiteKey = (budget) =>
-	budget.suite
-		? createHash('sha256').update(JSON.stringify(budget.suite)).digest('hex').slice(0, 12)
-		: null;
+/** Which suite reference's numbers anchors were accepted with, file names left out so a rename keeps it; null when the budget has none. */
+export const suiteKey = (budget) => {
+	if (!budget.suite) return null;
+	const files = Object.values(budget.suite.files ?? {}).sort((a, b) => a - b);
+	return createHash('sha256')
+		.update(JSON.stringify({ ...budget.suite, files }))
+		.digest('hex')
+		.slice(0, 12);
+};
+
+/** The suite reference's names that `base` did not have and that name no file. */
+export const newNamesWithoutFile = (budget, base, exists) =>
+	Object.keys(budget.suite?.files ?? {}).filter(
+		(file) => !Object.hasOwn(base.suite?.files ?? {}, file) && !exists(file),
+	);
 
 const MINIMUM_PACE_FILES = 20;
 const OWN_FILES = "CPU by the shards' own test files";
@@ -1174,7 +1225,8 @@ export function deriveMargin(budget, runs, reason, date = today(), minimumSample
  * The bands of the two suite readings, from landed runs in run order: each run's CPU by its own test files and its CPU
  * per unit of test file time, against the median of the `window` runs before it (of `landed` when given, as `check`
  * reads a run against main's landed runs).
- * Each band is the largest upward deviation seen. Derived against the committed anchors, which the second reading depends on.
+ * Each band is the largest upward deviation seen. Derived against the committed anchors, which the second reading depends on,
+ * or for runs from before the suite was divided over another number of shards, against `readBy`, the budget of that time.
  */
 export function deriveSuiteMargin(
 	budget,
@@ -1184,6 +1236,7 @@ export function deriveSuiteMargin(
 	window = MAIN_RUNS,
 	minimumRuns = 30,
 	landed = null,
+	readBy = budget,
 ) {
 	if (!reason?.trim())
 		throw new Error('landed-margin needs --reason "<one line: what the runs are>"');
@@ -1193,8 +1246,8 @@ export function deriveSuiteMargin(
 	for (const { source, measurements } of runs) {
 		const latest = latestPerShard(measurements);
 		if (!latest.size || validate([...latest.values()], budget).length) continue;
-		if (shardList(latest.keys()) !== shardList(Object.keys(budget.anchors.shards))) continue;
-		const counted = countShards(budget, latest);
+		if (shardList(latest.keys()) !== shardList(Object.keys(readBy.anchors.shards))) continue;
+		const counted = countShards(readBy, latest);
 		read.push({ run: [...latest.values()][0].run ?? source, work: counted.work, scale: counted.scale });
 	}
 	read.sort((a, b) => Number(a.run) - Number(b.run));
@@ -1378,6 +1431,7 @@ export function deriveSuite(
 	minimumMs = 100,
 	minimumSamples = 5,
 	neighbours = 8,
+	sharingWorkers = new Set(),
 ) {
 	if (!reason?.trim()) throw new Error('suite needs --reason "<one line: what the samples are>"');
 	const samples = runs
@@ -1389,7 +1443,8 @@ export function deriveSuite(
 			durations.set(file, [...(durations.get(file) ?? []), ms]);
 	const files = Object.fromEntries(
 		[...durations]
-			.filter(([, list]) => list.length >= minimumSamples && median(list) >= minimumMs)
+			// Which of the files that share a worker loads what they all use changes with their order, and its time with it.
+			.filter(([file, list]) => !sharingWorkers.has(file) && list.length >= minimumSamples && median(list) >= minimumMs)
 			.sort(([a], [b]) => a.localeCompare(b))
 			.map(([file, list]) => [file, Math.round(median(list))]),
 	);
@@ -1463,6 +1518,22 @@ export function deriveSuite(
 	};
 }
 
+/** Each test file's median milliseconds over the runs, for the files that take a second or more. */
+export function fileTimes(runs) {
+	const green = runs.flatMap((r) => r.measurements).filter((m) => m.exitCode === 0 && m.fileMs);
+	const durations = new Map();
+	for (const m of green)
+		for (const [file, ms] of Object.entries(m.fileMs))
+			durations.set(file, [...(durations.get(file) ?? []), ms]);
+	const files = Object.fromEntries(
+		[...durations]
+			.map(([file, list]) => [file, Math.round(median(list))])
+			.filter(([, ms]) => ms >= 1000)
+			.sort(([a], [b]) => a.localeCompare(b)),
+	);
+	return { runs: [...new Set(green.map((m) => m.run).filter(Boolean))].sort(), files };
+}
+
 async function main(argv) {
 	const separator = argv.indexOf('--');
 	const args = separator === -1 ? argv : argv.slice(0, separator);
@@ -1472,12 +1543,34 @@ async function main(argv) {
 		console.log(JSON.stringify(Array.from({ length: 3 }, calibrationRound)));
 		return 0;
 	}
+	if (command === 'times') {
+		const sources = listFlag(args, '--from');
+		if (!sources.length) throw new Error(USAGE);
+		const out = resolve(flags(args, '--out')[0] ?? DEFAULT_TIMES);
+		const times = fileTimes(collect(sources));
+		writeFileSync(out, `${JSON.stringify(times, null, '\t')}\n`);
+		console.log(`${out}: ${Object.keys(times.files).length} files, from ${times.runs.length} runs`);
+		return 0;
+	}
 	const budgetPath = resolve(flags(args, '--budget')[0] ?? DEFAULT_BUDGET);
 	const budget = readBudget(budgetPath);
 	if (command === 'check') {
 		const dir = flags(args, '--measurements')[0];
 		if (!dir) throw new Error(USAGE);
 		const measurements = readMeasurements(dir);
+		const missing = budget.anchors ? missingShards(budget, measurements) : [];
+		if (missing.length) {
+			const markerFile = flags(args, '--marker')[0];
+			const { passes, message } = judgeMissing(
+				missing,
+				markerFile && existsSync(markerFile) ? readFileSync(markerFile, 'utf8') : null,
+			);
+			if (process.env.GITHUB_STEP_SUMMARY)
+				appendFileSync(process.env.GITHUB_STEP_SUMMARY, `### Unit budget\n\n${message}\n`);
+			if (passes) console.log(`unit budget: ${message}`);
+			else console.error(`::error::${message}`);
+			return passes ? 0 : 1;
+		}
 		const heavy = JSON.parse(
 			readFileSync(resolve(flags(args, '--heavy')[0] ?? DEFAULT_HEAVY), 'utf8'),
 		);
@@ -1493,6 +1586,14 @@ async function main(argv) {
 			changed,
 			mainDir ? readMainRuns(mainDir) : null,
 		);
+		const baseFile = flags(args, '--base-budget')[0];
+		if (baseFile)
+			for (const file of newNamesWithoutFile(budget, readBudget(resolve(baseFile)), (name) =>
+				existsSync(join(repoRoot, name)),
+			))
+				result.failures.push(
+					`${file} is new under "suite.files" in scripts/ci/unit-budget.json but no such file exists; give the test file's new path`,
+				);
 		console.log(result.report);
 		for (const warning of result.warnings) console.log(`::warning::${warning}`);
 		if (process.env.GITHUB_STEP_SUMMARY)
@@ -1581,9 +1682,9 @@ async function main(argv) {
 				: command === 'models'
 					? deriveModels(budget, runs, reason)
 					: command === 'suite'
-						? deriveSuite(budget, runs, reason)
+						? deriveSuite(budget, runs, reason, undefined, undefined, undefined, undefined, new Set((await unitProjects(repoRoot)).find(({ name }) => name === SHARED_WORKER_PROJECT).files))
 						: command === 'landed-margin'
-							? deriveSuiteMargin(budget, runs, reason, undefined, undefined, undefined, args.includes('--landed') ? new Set(listFlag(args, '--landed')) : null)
+							? deriveSuiteMargin(budget, runs, reason, undefined, undefined, undefined, args.includes('--landed') ? new Set(listFlag(args, '--landed')) : null, args.includes('--read-by') ? readBudget(resolve(flags(args, '--read-by')[0])) : budget)
 							: deriveMargin(budget, runs, reason);
 		writeBudget(budgetPath, next);
 		const entry = next.history.at(-1);

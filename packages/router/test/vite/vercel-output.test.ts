@@ -52,9 +52,9 @@ test('the Vercel server function imports nothing it does not carry', async () =>
 
 test('Vercel serves each client chunk from a brotli copy written at the highest quality', async () => {
 	const staticDir = join(output, 'static');
-	const scripts = (await readdir(join(staticDir, MARKLESS_BUILD_PREFIX), { recursive: true })).filter(
-		(file) => /\.(?:js|css)$/.test(file),
-	);
+	const scripts = (
+		await readdir(join(staticDir, MARKLESS_BUILD_PREFIX), { recursive: true })
+	).filter((file) => /\.(?:js|css)$/.test(file));
 	expect(scripts.length).toBeGreaterThan(0);
 	for (const file of scripts) {
 		const original = await readFile(join(staticDir, MARKLESS_BUILD_PREFIX, file));
@@ -70,6 +70,7 @@ test('Vercel serves each client chunk from a brotli copy written at the highest 
 		routes: Array<{
 			src?: string;
 			dest?: string;
+			continue?: boolean;
 			has?: Array<{ type: string; key: string; value?: string }>;
 			headers?: Record<string, string>;
 		}>;
@@ -96,7 +97,15 @@ test('Vercel serves each client chunk from a brotli copy written at the highest 
 	expect(route.headers).toMatchObject({
 		'content-encoding': 'br',
 		'content-type': expect.stringMatching(/javascript/),
-		'cache-control': expect.stringContaining('immutable'),
 	});
+	const cached = config.routes
+		.slice(0, served)
+		.filter(
+			({ src, continue: goesOn }) =>
+				goesOn && src !== undefined && new RegExp(src).test(script),
+		);
+	expect(cached.map(({ headers }) => headers)).toEqual([
+		{ 'cache-control': expect.stringContaining('immutable') },
+	]);
 	expect(String(route.headers!.vary)).toMatch(/accept-encoding/i);
 });

@@ -11,7 +11,7 @@ import type {
 import type { ProtocolStatePayload, ProtocolViewPayload } from '@markless/serializer/protocol';
 import type { SerializedGraphPayload } from '../../../serializer/src/value-decode-client.ts';
 import type { ResumePayloadGraphInput } from '../payload-graph-construct.ts';
-import { protocolInstancePath, protocolRowSegment } from '../../../serializer/src/protocol-instance-path.ts';
+import { protocolInstancePath, protocolRowSegment } from '../../../serializer/src/protocol/instance-path.ts';
 import { asyncPlanes } from '../reconcile-plane-slot.ts';
 import type {
 	ResumeArmRange,
@@ -254,7 +254,7 @@ async function deserializeAsyncComputedSnapshot(
 	decode?: Decode,
 ) {
 	if (snapshot.status === 'idle') return snapshot;
-	decode ??= (await import('../../../serializer/src/value-decode-client-lazy.ts'))
+	decode ??= (await import('../../../serializer/src/value/decode-client-lazy.ts'))
 		.deserializeGraphValueForClient as Decode;
 	const decoded: Record<string, unknown> = {
 		...snapshot,
@@ -296,7 +296,6 @@ export type AsyncPlaneSlot = {
 
 // Busy marks: the per-element marks load with the first refresh over shown content.
 type Marks = typeof busyElements;
-type AfterAnchor = { __marklessAfter?: ResumeDomComment };
 
 let marks: Marks | undefined;
 let queued: Array<(marks: Marks) => void> | undefined;
@@ -336,14 +335,14 @@ export function apply(boundary: BusyBoundary): void {
 
 // The range after a boundary's kept @try content where a failed refresh draws its @catch; `open` creates it when missing.
 export function afterRange(boundary: ResumeAsyncBoundaryRecord, open: boolean): ResumeArmRange | undefined {
-	const end = boundary.endAnchor as unknown as ChildNode & AfterAnchor;
-	let start = end.__marklessAfter as unknown as ChildNode | undefined;
+	const end = boundary.endAnchor;
+	let start: Comment | undefined = end.__marklessAfter;
 	if (start?.parentNode !== end.parentNode) {
 		if (!open) return;
 		// The arm-branch prefix keeps page-level comment walks from counting it.
 		start = end.ownerDocument!.createComment('markless:arm-branch:after');
 		end.before(start);
-		end.__marklessAfter = start as unknown as ResumeDomComment;
+		end.__marklessAfter = start as ResumeDomComment;
 	}
 	return { id: `${boundary.id}:after`, startAnchor: end.__marklessAfter!, endAnchor: boundary.endAnchor };
 }

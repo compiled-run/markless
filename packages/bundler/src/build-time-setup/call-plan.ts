@@ -1,9 +1,11 @@
 import { createHash } from 'node:crypto';
 import type { CallReachResult } from '@markless/compiler';
-import { callReachWithFacts, fileHashOf } from '../hooks/call-reach.ts';
+import { callReachWithFacts } from '../hooks/call-reach.ts';
 import type { LinkResolveContext } from '../link-driver.ts';
+import type { ModuleSources } from '../module-sources.ts';
 import { TSRX_SOURCE_FILE } from '../virtual-ids.ts';
 import type { SetupCall } from './candidates.ts';
+import { fileHashOf } from './file-hash.ts';
 import { BUILD_CALL_EXPORT } from './local-function.ts';
 import { provenRefusals, readsNeedingRuns, type SetupReason } from './policy.ts';
 
@@ -36,6 +38,7 @@ export function setupCallLabel(call: SetupCall, place: string): string {
 /** The analysis's answer for one call: a plan to run it, or the proven reasons it stays in the browser. */
 export async function planCall(
 	context: LinkResolveContext,
+	sources: ModuleSources,
 	importer: string,
 	call: SetupCall,
 	display: (path: string) => string,
@@ -45,6 +48,7 @@ export async function planCall(
 		return [{ basis: 'proven', text: `${target.unresolved} does not resolve to a module file` }];
 	const { reach, factsOf } = await callReachWithFacts(
 		context,
+		sources,
 		target.entry,
 		target.exportName,
 		target.virtualSources,
@@ -80,7 +84,7 @@ export async function planCall(
 	};
 }
 
-// What a `.tsrx` module exports is compiled for the page; a run executes plain modules only.
+// What a `.tsui` module exports is compiled for the page; a run executes plain modules only.
 function componentModuleRefusals(
 	reach: CallReachResult,
 	display: (path: string) => string,
@@ -89,7 +93,7 @@ function componentModuleRefusals(
 		.filter((module) => TSRX_SOURCE_FILE.test(module))
 		.map((module) => ({
 			basis: 'proven',
-			text: `reaches ${display(module)}, a .tsrx module, which the run does not compile`,
+			text: `reaches ${display(module)}, a .tsui module, which the run does not compile`,
 		}));
 }
 

@@ -6,6 +6,7 @@ import { existsSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'no
 import { join, relative, resolve } from 'node:path';
 import { parseArgs } from 'node:util';
 import type { CompilerDiagnostic } from '@markless/compiler';
+import { isMarklessSourceFile, withoutMarklessEnding } from '@markless/compiler/source-files';
 import { buildRouteManifestFromFileIds } from '@markless/router';
 import {
 	appStyleExport,
@@ -45,7 +46,7 @@ function pageFiles(dir: string, under = 'pages'): string[] {
 	return readdirSync(join(dir, under), { withFileTypes: true }).flatMap((entry) =>
 		entry.isDirectory()
 			? pageFiles(dir, join(under, entry.name))
-			: entry.name.endsWith('.tsrx')
+			: isMarklessSourceFile(entry.name)
 				? [join(under, entry.name)]
 				: [],
 	);
@@ -88,11 +89,11 @@ export async function measureApp(app: string, styles = false): Promise<ScreenRes
 	// Dragon's answer for each styled screen that builds, by route pattern.
 	const styledBy = new Map<string, true | string>();
 	if (styles) {
-		// At the same path in every checkout, so an export made in another checkout is reused (style-export.ts).
+		// At the same path in every checkout, so an export made in another checkout is reused (style/export.ts).
 		const inputs = join(dir, MEASURE_STYLE_INPUTS);
 		rmSync(inputs, { recursive: true, force: true });
 		for (const input of build.styleInputs) {
-			const base = join(inputs, relative('pages', input.page).slice(0, -'.tsrx'.length));
+			const base = join(inputs, withoutMarklessEnding(relative('pages', input.page)));
 			try {
 				const { page, sheets } = appStyleRequests(base, input);
 				for (const request of [page, ...sheets]) await appStyleExport(request, app);

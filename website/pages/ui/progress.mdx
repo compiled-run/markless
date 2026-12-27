@@ -1,7 +1,7 @@
-import AnatomyTable from '../../components/docs/anatomy-table.tsrx';
-import SiteNavbar from '../../components/docs/navbar/site-navbar.tsrx';
-import Sidebar from '../../components/docs/sidebar.tsrx';
-import Callout from '../../components/docs/callout.tsrx';
+import AnatomyTable from '../../components/docs/anatomy-table.tsui';
+import SiteNavbar from '../../components/docs/navbar/site-navbar.tsui';
+import Sidebar from '../../components/docs/sidebar.tsui';
+import Callout from '../../components/docs/callout.tsui';
 
 <SiteNavbar />
 <Sidebar />
@@ -13,7 +13,7 @@ import Callout from '../../components/docs/callout.tsrx';
 `progress` is a progress bar. Use it to show how far along a task is, such as an export or an
 upload.
 
-```tsrx
+```tsui
 import { progress } from '@markless/ui';
 
 export default function Export() @{
@@ -82,7 +82,7 @@ to draw a moving stripe or a pulse.
 Text you write inside `progress.valuelabel` replaces the percentage. The bar also reports that text
 as `aria-valuetext`, so a screen reader reads your words.
 
-```tsrx
+```tsui
 <progress.valuelabel>30 of 100 rows</progress.valuelabel>
 ```
 

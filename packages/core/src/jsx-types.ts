@@ -1,4 +1,4 @@
-// The JSX contract in @markless/typescript-plugin owns these shapes; core only names them.
+// The JSX contract in @markless/compiler owns these shapes; core only names them.
 
 /** Anything that can sit in a component's `children` position. */
 export type Children = Markless.Child;
@@ -38,7 +38,7 @@ export type Seeded<Props, Keys extends keyof Props> = {
 };
 
 /**
- * A compiled TSRX component, as a value: what a `.tsrx` module's default export
+ * A compiled TSUI component, as a value: what a `.tsui` module's default export
  * is, what test harnesses mount, and what composition renders. The runtime's
  * internal contract stays internal; this is the name consumers see.
  */

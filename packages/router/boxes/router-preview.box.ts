@@ -4,7 +4,7 @@ import { marklessBuildManifestPath } from '../../bundler/src/build/build-manifes
 import { MARKLESS_BUNDLE_GRAPH } from '../../bundler/src/build/chunking.ts';
 import { planModulePreloadUrls } from '../../bundler/src/build/preload-plan.ts';
 import type { MarklessBundleGraph } from '../../bundler/src/types.ts';
-import { EVENT_ONLY_RESUMER_TARGET_BYTES } from '../../../poc/fixtures/proofs/resumer-script/src/resumer-source.mjs';
+import { EVENT_ONLY_RESUMER_TARGET_BYTES } from '../../bundler/test-support/resumer-budget.ts';
 import { evaluateRouterPreloadWindow, evaluateRouterRequests } from './analyzer-gate.ts';
 import { FRAGMENT_PATH_PREFIX } from '../src/vite/fragment-navigation.ts';
 import { moduleScriptsAreOnlyLinkBridge } from '../src/vite/runtime/link-bridge-module.ts';
@@ -92,6 +92,8 @@ export default box(
 			const settledAfterRequestCount =
 				(await page.networkRequests()).length - beforeNavigation;
 			const beforeMdxCounter = await page.networkRequests();
+			// A press drops a page still being fetched ahead, so the link in view has its page first.
+			await waitForFetchedPage(page, '/');
 			await page.click(MDX_COUNTER, WAIT);
 			await expect.page.text(page, MDX_COUNTER, 'MDX Count 1', WAIT);
 			const afterMdxCounter = await page.networkRequests();
@@ -255,12 +257,15 @@ async function waitForFetchedPage(page: NetworkRequestPage, path: string): Promi
 	while (Date.now() < deadline) {
 		const requests = await page.networkRequests();
 		const fetched = requests.some(
-			(request) => request.status === 200 && new URL(request.url).pathname === FRAGMENT_PATH_PREFIX + path,
+			(request) =>
+				request.status === 200 &&
+				request.failedReason === null &&
+				new URL(request.url).pathname === FRAGMENT_PATH_PREFIX + path,
 		);
 		if (fetched && requests.every((request) => request.endTimeMs !== null || request.failedReason !== null)) return;
 		await new Promise((resolve) => setTimeout(resolve, 50));
 	}
-	throw new Error(`Expected ${path} to be fetched when the pointer rests on its link.`);
+	throw new Error(`Expected ${path} to be fetched ahead of a press on its link.`);
 }
 
 function jsBuildRequests(

@@ -15,17 +15,17 @@ test(
 		const directory = await realpath(
 			await mkdtemp(join(tmpdir(), 'markless-server-link-race-')),
 		);
-		const page = join(directory, 'Page.tsrx');
-		const button = join(directory, 'Button.tsrx');
-		const icon = join(directory, 'Icon.tsrx');
+		const page = join(directory, 'Page.tsui');
+		const button = join(directory, 'Button.tsui');
+		const icon = join(directory, 'Icon.tsui');
 		await writeFile(
 			join(directory, 'entry.js'),
-			`export { Button } from './Button.tsrx';\nexport { Page } from './Page.tsrx';\n`,
+			`export { Button } from './Button.tsui';\nexport { Page } from './Page.tsui';\n`,
 		);
 		await writeFile(icon, `export function Icon() @{ <i>*</i> }\n`);
 		await writeFile(
 			button,
-			`import { Icon } from './Icon.tsrx';
+			`import { Icon } from './Icon.tsui';
 export function Button({ label, onPress }) @{
 	<button onClick={() => { onPress(label); }}><Icon />{label}</button>
 }
@@ -34,7 +34,7 @@ export function Button({ label, onPress }) @{
 		await writeFile(
 			page,
 			`import { state } from '@markless/core';
-import { Button } from './Button.tsrx';
+import { Button } from './Button.tsui';
 export function Page() @{
 	let pressed = state('none');
 	<main>
@@ -98,7 +98,7 @@ export function Page() @{
 			await build.generate({ format: 'es' });
 			expect(pageRows.map((row) => row.baseSymbolId)).toEqual([
 				expect.stringMatching(
-					new RegExp(`^imported:${encodeURIComponent('Button.tsrx')}:symbol:`),
+					new RegExp(`^imported:${encodeURIComponent('Button.tsui')}:symbol:`),
 				),
 			]);
 		} finally {

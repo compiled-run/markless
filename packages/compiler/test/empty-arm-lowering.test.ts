@@ -2,7 +2,7 @@ import { expect, test } from 'vitest';
 import { collectTsrxModuleDiagnostics, compileTsrxModule } from '../src/index.ts';
 
 const compile = (source: string) =>
-	compileTsrxModule({ filename: 'src/Shelf.tsrx', source, symbols: [] });
+	compileTsrxModule({ filename: 'src/Shelf.tsui', source, symbols: [] });
 
 const page = (collection: string, rest: string) => `import { state } from '@markless/core';
 

@@ -172,7 +172,7 @@ Everything below is measured on this tip, not assumed.
    unconditional call. Inherited from pagination.
 9. **`@if` cannot be a direct child of a component tag**, and a flipping arm
    holding a shared-instance part is `MARKLESS_BRANCH_ARM_UPDATE_UNSUPPORTED`.
-   `conditional-item.tsrx` therefore wraps its arm in a `<div>` and decides on a
+   `conditional-item.tsui` therefore wraps its arm in a `<div>` and decides on a
    module constant. **A navbar whose entries depend on whether a person is signed
    in is the everyday shape this cannot express yet.**
 

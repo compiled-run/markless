@@ -1,6 +1,6 @@
 import { afterEach, expect, test } from 'vitest';
 import { cleanup, render, renderSSR } from '../src/index.ts';
-import App from './fixtures/scoped-child-style.tsrx';
+import App from './fixtures/scoped-child-style.tsui';
 
 // A non-root component mints its own hash class onto its elements, so its <style> block has to reach the page too.
 afterEach(() => cleanup());

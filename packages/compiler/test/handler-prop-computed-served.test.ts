@@ -30,7 +30,7 @@ async function servedByPage(
 	source: string,
 	symbols: Parameters<typeof compileTsrxModule>[0]['symbols'] = [],
 ) {
-	const filename = 'src/page.tsrx';
+	const filename = 'src/page.tsui';
 	const result = await compileTsrxModule({ filename, source, symbols });
 	return [
 		...payloadServedComputedGraphNodeIds({ ...result, source: { filename, source } }, 'Page'),
@@ -45,14 +45,14 @@ test('a same-file child handler reading a computed prop makes the parent serve t
 
 test('an imported child handler reading a computed prop makes the parent serve the computed', async () => {
 	const child = await compileTsrxModule({
-		filename: 'src/sheet.tsrx',
+		filename: 'src/sheet.tsui',
 		source: handlerSheet,
 		symbols: [],
 	});
 	const handler = child.captureAnalysis.extractedSymbols.find(
 		(symbol) => symbol.kind === 'event-handler',
 	)!;
-	const served = await servedByPage(page(`import { Sheet } from './sheet.tsrx';`), [
+	const served = await servedByPage(page(`import { Sheet } from './sheet.tsui';`), [
 		{
 			id: 'imported:Sheet:symbol:0',
 			chunk: 'virtual:markless:symbol:Sheet:0',

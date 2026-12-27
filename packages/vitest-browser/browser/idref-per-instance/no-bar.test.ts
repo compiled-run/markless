@@ -1,6 +1,6 @@
 import { cleanup, render, renderSSR } from '@markless/vitest-browser';
 import { afterEach, expect, test } from 'vitest';
-import NoBarPage from './no-bar-page.tsrx';
+import NoBarPage from './no-bar-page.tsui';
 import { danglingIdrefs } from './idrefs.ts';
 
 // Bisect for nested-family: the same items with no enclosing widget above them.

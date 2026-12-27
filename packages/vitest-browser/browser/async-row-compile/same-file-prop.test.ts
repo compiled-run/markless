@@ -1,7 +1,7 @@
 import { afterEach, expect, test } from 'vitest';
 import { cleanup, render, renderSSR } from '../../src/index.ts';
 import { answer, asked, forgetRequests } from './gate.ts';
-import SameFileProp from './same-file-prop.tsrx';
+import SameFileProp from './same-file-prop.tsui';
 
 // A same-file child's async recipe reads a prop named like the parent's state, beside an attribute reading that state.
 afterEach(() => {

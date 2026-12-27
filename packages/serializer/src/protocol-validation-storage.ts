@@ -3,17 +3,17 @@ import {
 	invalidPayloadShapeError,
 	type DecodedPayloadScripts,
 	type EncodedPayloadScripts,
-} from './protocol-validation.ts';
-import { STORAGE_PROTOCOL_VERSION } from './protocol-constants.ts';
-import { isValidStorageKey } from './storage-key.ts';
+} from './protocol/validation.ts';
+import { STORAGE_PROTOCOL_VERSION } from './protocol/constants.ts';
+import { isValidStorageKey } from './storage/key.ts';
 
-export * from './protocol-validation.ts';
+export * from './protocol/validation.ts';
 
 export function decodePayloadScripts(input: EncodedPayloadScripts): DecodedPayloadScripts {
 	const decoded = decodePayloadScriptsWithVersion(input, true);
 	if (decoded.state.version !== STORAGE_PROTOCOL_VERSION) return decoded;
 	const cellIds = new Set(decoded.state.cells.map((cell) => cell.graphNodeId));
-	const storage = (decoded.state as unknown as Record<string, unknown>).storage;
+	const storage = (decoded.state as { readonly storage?: unknown }).storage;
 	if (!Array.isArray(storage))
 		throw invalidPayloadShapeError(
 			'markless/state',

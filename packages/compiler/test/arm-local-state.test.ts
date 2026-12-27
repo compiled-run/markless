@@ -41,7 +41,7 @@ export function Drawer({ title }: { title: string }) @{
 `;
 
 test('a literal-valued state() in an @if arm is an arm-scoped cell with a known starting value', async () => {
-	const graph = await buildSemanticGraph({ filename: 'src/Panel.tsrx', source: panelSource });
+	const graph = await buildSemanticGraph({ filename: 'src/Panel.tsui', source: panelSource });
 	expect(graph.diagnostics).toEqual([]);
 	expect(graph.graphBindings.find((binding) => binding.id === 'state:draft')).toMatchObject({
 		kind: 'state',
@@ -53,7 +53,7 @@ test('a literal-valued state() in an @if arm is an arm-scoped cell with a known 
 });
 
 test('the branch record carries the arm seed and the flip rebuilds the arm from compiled markup', async () => {
-	const result = await compileTsrxModule({ filename: 'src/Panel.tsrx', source: panelSource, symbols: [] });
+	const result = await compileTsrxModule({ filename: 'src/Panel.tsui', source: panelSource, symbols: [] });
 	expect(result.symbolModules.armEscalationCandidates ?? []).toEqual([]);
 	expect(result.protocolView.branches?.[0]).toEqual(
 		expect.objectContaining({
@@ -69,7 +69,7 @@ test('the branch record carries the arm seed and the flip rebuilds the arm from 
 
 test('an @else arm declaring an object-valued state seeds that arm', async () => {
 	const result = await compileTsrxModule({
-		filename: 'src/Drawer.tsrx',
+		filename: 'src/Drawer.tsui',
 		source: alternateSource,
 		symbols: [],
 	});
@@ -83,7 +83,7 @@ test('an @else arm declaring an object-valued state seeds that arm', async () =>
 
 test('a @switch case body declares arm-scoped state the same way', async () => {
 	const graph = await buildSemanticGraph({
-		filename: 'src/Mode.tsrx',
+		filename: 'src/Mode.tsui',
 		source: `
 import { state } from '@markless/core';
 export function Mode() @{
@@ -109,7 +109,7 @@ export function Mode() @{
 
 test('a starting value the compiler cannot read, or a declaration below the arm body, keeps the refusal', async () => {
 	const computedStart = await buildSemanticGraph({
-		filename: 'src/Panel.tsrx',
+		filename: 'src/Panel.tsui',
 		source: `
 import { state } from '@markless/core';
 export function Panel() @{
@@ -136,7 +136,7 @@ export function Panel() @{
 	expect(refusal?.suggestions?.[0]?.message).toContain('literal starting value');
 
 	const nestedStatement = await buildSemanticGraph({
-		filename: 'src/Panel.tsrx',
+		filename: 'src/Panel.tsui',
 		source: `
 import { state } from '@markless/core';
 export function Panel({ ready }: { ready: boolean }) @{
@@ -159,7 +159,7 @@ export function Panel({ ready }: { ready: boolean }) @{
 
 test('computed() in an arm body keeps the branch refusal and its own wording', async () => {
 	const graph = await buildSemanticGraph({
-		filename: 'src/Panel.tsrx',
+		filename: 'src/Panel.tsui',
 		source: `
 import { computed, state } from '@markless/core';
 export function Panel() @{
@@ -183,7 +183,7 @@ export function Panel() @{
 
 test('a state() in an @if nested in another arm is also seeded by the outer arm, which rebuilds it', async () => {
 	const result = await compileTsrxModule({
-		filename: 'src/Thread.tsrx',
+		filename: 'src/Thread.tsui',
 		source: `
 import { state } from '@markless/core';
 export function Thread() @{

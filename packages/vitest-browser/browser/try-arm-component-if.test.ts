@@ -1,11 +1,11 @@
 import { afterEach, expect, onTestFinished, test } from 'vitest';
 import { cleanup, render, renderSSR } from '../src/index.ts';
-import NestedElse from './try-arm-component-if/nested-else.tsrx';
-import NestedInline from './try-arm-component-if/nested-inline.tsrx';
-import Page from './try-arm-component-if/page.tsrx';
-import PanelPage from './try-arm-component-if/panel-page.tsrx';
-import SyncCatch from './try-arm-component-if/sync-catch.tsrx';
-import SyncTry from './try-arm-component-if/sync-try.tsrx';
+import NestedElse from './try-arm-component-if/nested-else.tsui';
+import NestedInline from './try-arm-component-if/nested-inline.tsui';
+import Page from './try-arm-component-if/page.tsui';
+import PanelPage from './try-arm-component-if/panel-page.tsui';
+import SyncCatch from './try-arm-component-if/sync-catch.tsui';
+import SyncTry from './try-arm-component-if/sync-try.tsui';
 
 // A component an @if opens inside an async @try keeps its own @if live: the
 // flip's commit rewires the branches its fresh range holds, the component's too.

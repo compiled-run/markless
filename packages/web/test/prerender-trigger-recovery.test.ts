@@ -5,7 +5,7 @@ import {
 	renderPayloadScripts,
 	type ProtocolViewPayload,
 } from '@markless/serializer';
-import { decodePayloadScripts } from '../../serializer/src/protocol-client-storage.ts';
+import { decodePayloadScripts } from '../../serializer/src/protocol/client-storage.ts';
 import { resumePrerenderTriggerGroup } from '../src/fns/prerender-trigger-resume.ts';
 import type { ResumeDomElement, ResumeDomEvent, ResumeSymbol } from '../src/resume-types.ts';
 

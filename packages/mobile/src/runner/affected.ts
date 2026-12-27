@@ -8,6 +8,7 @@ import {
 	RUN_ALL_PATHS,
 	type ProjectGraph,
 } from '../../../analyzer/test-support/project-graph.ts';
+import { marklessFileIn } from '../harness/markless-file.ts';
 import { proofsDir, repoRoot } from './bundle.ts';
 
 /** The modules every rung's run executes: each one's import closure is the toolchain. */
@@ -67,20 +68,19 @@ function closure(graph: ProjectGraph, entries: ReadonlyArray<string>) {
 	return { reached, unresolved };
 }
 
-/** A rung's entry modules: `App.tsrx`, or every page under `pages/` and the app's `document.tsrx`. */
+/** A rung's entry modules: `App.tsui`, or every page under `pages/` and the app's `document.tsui`. */
 function rungEntries(folder: string): string[] {
 	const dir = join(proofsDir, folder);
 	const rel = (file: string) => relative(repoRoot, file);
-	if (existsSync(join(dir, 'App.tsrx'))) return [rel(join(dir, 'App.tsrx'))];
+	const screen = marklessFileIn(dir, 'App');
+	if (screen !== undefined) return [rel(screen)];
 	const pages = existsSync(join(dir, 'pages'))
 		? readdirSync(join(dir, 'pages'), { recursive: true, withFileTypes: true })
 				.filter((entry) => entry.isFile())
 				.map((entry) => rel(join(entry.parentPath, entry.name)))
 		: [];
-	return [
-		...pages,
-		...(existsSync(join(dir, 'document.tsrx')) ? [rel(join(dir, 'document.tsrx'))] : []),
-	];
+	const document = marklessFileIn(dir, 'document');
+	return [...pages, ...(document === undefined ? [] : [rel(document)])];
 }
 
 export async function affectedRungs(

@@ -1,8 +1,10 @@
 import { spawn } from 'node:child_process';
 import { createServer } from 'node:net';
 import { resolve } from 'pathe';
+import { SMALL_YOUNG_HEAP } from './fixture-build.ts';
 
 export const FIXTURE_DEV_READY = 'markless fixture dev server at';
+export const FIXTURE_DEV_REMOVED = 'markless fixture dev server saw the removal of';
 
 export type FixtureDevServer = {
 	readonly origin: string;
@@ -10,6 +12,8 @@ export type FixtureDevServer = {
 	output(): string;
 	/** Reports a file the test wrote to the dev server's watcher, as Vite's own watcher would. */
 	changed(file: string): void;
+	/** Resolves once the dev server's watcher has reported that this file is gone. */
+	removed(file: string): Promise<void>;
 	close(): Promise<void>;
 };
 
@@ -33,6 +37,7 @@ export async function startFixtureDev(
 	const proc = spawn(
 		process.execPath,
 		[
+			SMALL_YOUNG_HEAP,
 			resolve(import.meta.dirname, 'fixture-dev-child.ts'),
 			root,
 			String(port),
@@ -42,10 +47,16 @@ export async function startFixtureDev(
 	);
 	const exited = new Promise<void>((done) => proc.once('exit', () => done()));
 	let output = '';
+	const removals = new Map<string, () => void>();
 	return new Promise((done, fail) => {
 		let ready = false;
 		const read = (chunk: Buffer) => {
 			output += chunk;
+			for (const [line, seen] of removals) {
+				if (!output.includes(line)) continue;
+				removals.delete(line);
+				seen();
+			}
 			if (ready) return;
 			const line = output.split('\n').find((text) => text.startsWith(FIXTURE_DEV_READY));
 			if (!line) return;
@@ -54,6 +65,8 @@ export async function startFixtureDev(
 				origin: line.slice(FIXTURE_DEV_READY.length + 1).trim(),
 				output: () => output,
 				changed: (file) => void proc.stdin.write(`${file}\n`),
+				removed: (file) =>
+					new Promise((seen) => removals.set(`${FIXTURE_DEV_REMOVED} ${file}\n`, seen)),
 				close: async () => {
 					proc.stdin.end();
 					await exited;

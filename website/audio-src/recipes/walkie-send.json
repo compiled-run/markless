@@ -1,0 +1,219 @@
+{
+	"event": "walkie-send",
+	"range": [
+		25,
+		600
+	],
+	"takes": [
+		{
+			"take": "a",
+			"says": "Real roger beep: a walkie-talkie's end-of-message beep with its squelch, about 150 ms, on release, when your line appears",
+			"vary": {
+				"gain": 1
+			},
+			"layers": [
+				{
+					"files": [
+						"freesound/321906.mp3@0+300"
+					],
+					"gain": 0
+				}
+			],
+			"bus": {
+				"filters": [
+					{
+						"type": "highpass",
+						"freq": 300
+					},
+					{
+						"type": "lowpass",
+						"freq": 3000
+					},
+					{
+						"type": "peak",
+						"freq": 1800,
+						"gain": 3,
+						"q": 1
+					}
+				],
+				"tail": -46,
+				"fade": 15
+			}
+		},
+		{
+			"take": "b",
+			"says": "Sign-off squelch: the real 'kssh' a radio makes when the key is let go, about 100 ms, no beep",
+			"vary": {
+				"pitch": 0.4,
+				"gain": 1
+			},
+			"layers": [
+				{
+					"files": [
+						"freesound/524205.mp3@96+110",
+						"freesound/760245.mp3@254+120",
+						"freesound/524205.mp3@96+110"
+					],
+					"env": {
+						"attack": 0.2,
+						"hold": 20,
+						"decay": 100
+					},
+					"gain": 0
+				}
+			],
+			"bus": {
+				"filters": [
+					{
+						"type": "highpass",
+						"freq": 300
+					},
+					{
+						"type": "lowpass",
+						"freq": 3000
+					},
+					{
+						"type": "peak",
+						"freq": 1800,
+						"gain": 3,
+						"q": 1
+					}
+				],
+				"tail": -46,
+				"fade": 15
+			}
+		},
+		{
+			"take": "c",
+			"says": "Made roger beep: an original two-step beep, 1.4 kHz then 1 kHz, 60 ms each, distorted through the toy-radio band, then 80 ms of real static",
+			"vary": {
+				"pitch": 0.2,
+				"gain": 1
+			},
+			"layers": [
+				{
+					"synth": {
+						"kind": "tone",
+						"wave": "square",
+						"freq": 1400,
+						"length": 60
+					},
+					"env": {
+						"attack": 2,
+						"hold": 50,
+						"decay": 15
+					},
+					"gain": 0
+				},
+				{
+					"synth": {
+						"kind": "tone",
+						"wave": "square",
+						"freq": 1000,
+						"length": 60
+					},
+					"at": 62,
+					"env": {
+						"attack": 2,
+						"hold": 50,
+						"decay": 15
+					},
+					"gain": 0
+				},
+				{
+					"files": [
+						"freesound/524204.mp3@1500+90",
+						"freesound/524204.mp3@2800+90",
+						"freesound/524204.mp3@4100+90"
+					],
+					"at": 124,
+					"filters": [
+						{
+							"type": "highpass",
+							"freq": 300
+						},
+						{
+							"type": "lowpass",
+							"freq": 3000
+						},
+						{
+							"type": "peak",
+							"freq": 1800,
+							"gain": 3,
+							"q": 1
+						}
+					],
+					"gain": -6,
+					"env": {
+						"attack": 0.5,
+						"decay": 85
+					}
+				}
+			],
+			"bus": {
+				"drive": 1.5,
+				"filters": [
+					{
+						"type": "highpass",
+						"freq": 300
+					},
+					{
+						"type": "lowpass",
+						"freq": 3000
+					},
+					{
+						"type": "peak",
+						"freq": 1800,
+						"gain": 3,
+						"q": 1
+					}
+				],
+				"tail": -46,
+				"fade": 15
+			}
+		},
+		{
+			"take": "d",
+			"says": "Transmission off: a real end-of-transmission burst from a second radio recording, longer and rougher, about 200 ms",
+			"vary": {
+				"pitch": 0.4,
+				"gain": 1
+			},
+			"layers": [
+				{
+					"files": [
+						"freesound/47646.mp3@150+200",
+						"freesound/47646.mp3@150+200",
+						"freesound/760245.mp3@0+150"
+					],
+					"env": {
+						"attack": 0.3,
+						"hold": 40,
+						"decay": 170
+					},
+					"gain": 0
+				}
+			],
+			"bus": {
+				"filters": [
+					{
+						"type": "highpass",
+						"freq": 300
+					},
+					{
+						"type": "lowpass",
+						"freq": 3000
+					},
+					{
+						"type": "peak",
+						"freq": 1800,
+						"gain": 3,
+						"q": 1
+					}
+				],
+				"tail": -46,
+				"fade": 15
+			}
+		}
+	]
+}

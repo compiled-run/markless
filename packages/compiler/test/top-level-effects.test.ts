@@ -3,7 +3,7 @@ import { collectTsrxModuleDiagnostics, compileTsrxModule } from '../src/index.ts
 
 async function refusals(top: string) {
 	const compiled = await compileTsrxModule({
-		filename: 'src/page.tsrx',
+		filename: 'src/page.tsui',
 		symbols: [],
 		source: `${top}
 export default function Page() @{ <main>page</main> }
@@ -55,7 +55,7 @@ test('a top-level statement that uses a shared() name stops the build', async ()
 
 test('a refused top-level statement is in no emitted module', async () => {
 	const compiled = await compileTsrxModule({
-		filename: 'src/page.tsrx',
+		filename: 'src/page.tsui',
 		symbols: [],
 		source: `import { limit } from './setup.ts';
 export const config: { max?: number } = {};
@@ -73,7 +73,7 @@ export default function Page() @{ <button onClick={() => { config.max; }}>page</
 
 test('an import that takes nothing runs on the server, and the build says the browser does not run it', async () => {
 	const page = (top: string) => compileTsrxModule({
-		filename: 'src/page.tsrx',
+		filename: 'src/page.tsui',
 		symbols: [],
 		source: `${top}\nexport default function Page() @{ <main>page</main> }\n`,
 	});

@@ -8,7 +8,7 @@ export {
 	accordionItemState as itemstate,
 	accordionState,
 	accordionState as state,
-} from './accordion.tsrx';
+} from './accordion.tsui';
 export type {
 	AccordionItemContentProps,
 	AccordionItemLabelProps,

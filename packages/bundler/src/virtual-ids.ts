@@ -1,5 +1,6 @@
 // Knows rolldown's id conventions: the `?markless-*` query surface, the `virtual:markless:*`
 // prefixes, their predicates and normalizers, and the id constructors.
+import { MARKLESS_SOURCE_ID } from '@markless/compiler/source-files';
 import { isAbsolute, resolve } from 'pathe';
 import { joinURL, parsePath, withQuery, withoutLeadingSlash } from 'ufo';
 import { MARKLESS_BUILD_PREFIX } from './build/chunking.ts';
@@ -17,7 +18,7 @@ import {
 	MARKLESS_SERVED_RENDER_DATA_QUERY,
 } from './served-render-data.ts';
 
-export const TSRX_SOURCE_FILE = /\.tsrx(?:[?#].*)?$/;
+export const TSRX_SOURCE_FILE = MARKLESS_SOURCE_ID;
 /** A request that exports its file as a string or URL (`?raw`, `?url`, `?inline`), never runs it. */
 export const STRING_EXPORT_QUERY = /[?&](?:raw|url|inline)(?:&|=|$)/;
 const MARKLESS_SYMBOL_SOURCE_QUERY_RE = /[?&]markless-symbols(?:[&#]|$)/;
@@ -56,7 +57,7 @@ export function virtualModuleSourceForLoad(
 }
 
 // Always the /@fs/<absolute> form, even for sources under the Vite root: a
-// root-relative source URL (e.g. /pages/r/[repo]/index.tsrx?import) collides
+// root-relative source URL (e.g. /pages/r/[repo]/index.tsui?import) collides
 // with the app's own route space on framework dev servers (nitro routes it
 // and 404s), which kills the first full-resume wake in dev. Vite serves
 // /@fs URLs for any allowed path and resolves them to the same module-graph
@@ -292,7 +293,7 @@ export function normalizeVirtualId(id: string) {
 	const bare = id.startsWith('\0') ? id.slice(1) : id;
 	if (!bare.startsWith(MARKLESS_VIRTUAL_PREFIX)) return bare;
 	// Markless virtual ids embed the encodeURIComponent'd source path and END
-	// in .tsrx, so dev requests arrive mangled twice: Vite's import analysis
+	// in .tsui, so dev requests arrive mangled twice: Vite's import analysis
 	// appends `?import` as if they were assets, and the /@id middleware
 	// decodeURI()s the path — %2F survives (reserved) but %5B/%5D decode to
 	// raw brackets, so ids for pages like pages/r/[repo] come in

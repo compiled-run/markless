@@ -1,0 +1,9 @@
+import { Card } from './card.tsui';
+
+export function StaticPage() @{
+	<main>
+		<Card>
+			<span data-projected>Projected <em>entry</em></span>
+		</Card>
+	</main>
+}

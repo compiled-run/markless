@@ -1,0 +1,33 @@
+{
+	"event": "middleware-gate-r6-3-throw",
+	"range": [
+		120,
+		260
+	],
+	"takes": [
+		{
+			"take": "a",
+			"says": "A gi sleeve snapping out as a hand is thrown: a real clothing whoosh (JonasTisell), the cloth's quick swish",
+			"vary": {
+				"pitch": 0.3,
+				"gain": 1
+			},
+			"layers": [
+				{
+					"files": [
+						"freesound/496188.mp3@0+190"
+					],
+					"env": {
+						"attack": 4,
+						"hold": 90,
+						"decay": 90
+					}
+				}
+			],
+			"bus": {
+				"tail": -45,
+				"fade": 60
+			}
+		}
+	]
+}

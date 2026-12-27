@@ -1,4 +1,4 @@
-import { gzipSync } from 'node:zlib';
+import { plannedCode } from './runtime-parts.ts';
 import type { Plugin } from 'rolldown';
 import { isAbsolute, relative } from 'pathe';
 import { isRecordsWriter, recordsOwner } from './compiled-records.ts';
@@ -8,6 +8,7 @@ import { entryReachableModuleIds } from './bundle-graph.ts';
 import { lazyModuleFacadesPlugin } from './lazy-module-facades.ts';
 import { isPageOwnRuntime } from './page-own-runtime.ts';
 import { withoutMachinePaths } from './machine-paths.ts';
+import { gzipBytes } from './gzip-bytes.ts';
 import { shortExportNamesPlugin } from './short-export-names.ts';
 import { packTopLevelPlugin } from './pack-top-level.ts';
 import { dynamicImportersOf, isPlannedCoLocation } from './planned-co-location.ts';
@@ -21,6 +22,7 @@ import {
 	computeInteractionClosures,
 	interactionClosuresAsset,
 	type InteractionDemandSource,
+	isAuthoredLazyImport,
 	type RouteInteractionClosures,
 	type UnreachableChildren,
 } from './interaction-closures.ts';
@@ -80,8 +82,6 @@ export function nativePackingPlugins(
 	// Whether a module id is a stylesheet; Vite owns that convention, so only its adapter passes it.
 	isStylesheet?: (id: string) => boolean,
 	styleOrder?: (source: string) => Iterable<string> | undefined,
-	// The file a module stands for, when the build made it a file module (recorded on the module's meta).
-	fileModuleOf?: (meta: Readonly<Record<string, unknown>> | undefined) => FileModule | undefined,
 	// Whether Vite loaded the module as one of its asset types; its emitted file is found by source path at generate time.
 	isViteAssetModule?: (meta: Readonly<Record<string, unknown>> | undefined) => boolean,
 ): NativePackingPlugin[] {
@@ -92,7 +92,6 @@ export function nativePackingPlugins(
 	let routeSets = new Map<string, ReadonlyArray<string>>();
 	let eagerLazyRoutes = new Map<string, ReadonlyArray<string>>();
 	let closures: RouteInteractionClosures[] | undefined;
-	let fileModules = new Map<string, FileModule>();
 	let viteAssetModules = new Set<string>();
 	let partitioned = false;
 	let dynamicImporters = new Map<string, readonly string[]>();
@@ -122,7 +121,6 @@ export function nativePackingPlugins(
 				routeSets = new Map();
 				eagerLazyRoutes = new Map();
 				closures = undefined;
-				fileModules = new Map();
 				viteAssetModules = new Set();
 				partitioned = false;
 				dynamicImporters = new Map();
@@ -140,6 +138,7 @@ export function nativePackingPlugins(
 						handler?: boolean;
 						size?: number;
 						app?: boolean;
+						authored?: boolean;
 						stylesheet?: boolean;
 						reExportsOnly?: boolean;
 						pageOwn?: boolean;
@@ -158,9 +157,7 @@ export function nativePackingPlugins(
 				for (const [, id] of reachable.sort(([a, idA], [b, idB]) => (a === b ? (idA < idB ? -1 : 1) : a < b ? -1 : 1))) {
 					const info = this.getModuleInfo(id);
 					if (!info || ('isExternal' in info && info.isExternal)) continue;
-					const file = fileModuleOf?.(info.meta);
-					if (file) fileModules.set(id, file);
-					else if (isViteAssetModule?.(info.meta)) viteAssetModules.add(id);
+					if (isViteAssetModule?.(info.meta)) viteAssetModules.add(id);
 					const handlerSource = sourceForSymbolVirtualImporter(id);
 					const eventSource =
 						handlerSource ??
@@ -175,7 +172,7 @@ export function nativePackingPlugins(
 					// Full render data only a client render imports is no sibling of its source: a page that runs the source's handlers never loads it.
 					const clientRenderOnly =
 						isRenderDataSourceRequest(id) && !isServedRenderDataRequest(id);
-					weighed.set(id, withoutMachinePaths(info.code ?? '', root()));
+					weighed.set(id, withoutMachinePaths(plannedCode(info) ?? '', root()));
 					modules.set(id, {
 						firstEvent:
 							!!eventSource ||
@@ -193,6 +190,7 @@ export function nativePackingPlugins(
 						reachedFrom: renderDataReachedFromQuery(id),
 						size: weighed.get(id)!.length,
 						app: isAppModule(id, root()),
+						authored: isAuthoredLazyImport(id),
 						stylesheet: isStylesheet?.(id) ?? false,
 						reExportsOnly: isReExportDoor(info),
 						pageOwn: isPageOwnRuntime(id),
@@ -248,10 +246,10 @@ export function nativePackingPlugins(
 				});
 				// Entry-rooted builds resolve symbols through their source's symbol chunk, so their first use counts as unknown.
 				partitioned = routeSources.size > 0;
-				groups = planRoutePackGroups({
+				groups = await planRoutePackGroups({
 					modules,
 					routes,
-					compressedBytes: (ids) => gzipSync(ids.map((id) => weighed.get(id) ?? '').join('\n')).length,
+					compressedBytes: (ids) => gzipBytes(ids.map((id) => weighed.get(id) ?? '').join('\n')),
 					routeSets,
 					eagerLazyRoutes,
 					moduleRoutes,
@@ -328,6 +326,9 @@ export function nativePackingPlugins(
 					minifyInternalExports: false,
 					codeSplitting: {
 						...output.codeSplitting,
+						// The groups below take the code no page reaches. One takes only what it names: with all that code imports, an
+						// entry that is no page would load the rest of the group for the one module it shares with it.
+						includeDependenciesRecursively: false,
 						groups: [
 							{
 								debugName: 'markless-native-packs',
@@ -350,9 +351,12 @@ export function nativePackingPlugins(
 					for (const consumer of route.consumers)
 						for (const id of consumer.modules)
 							if (!moduleHashes.has(id)) moduleHashes.set(id, '');
+				const viteFiles = new Map(viteFileModules(root(), viteAssetModules, bundle));
 				// An empty hash means the code was not available: a reader must treat that module as changed.
 				for (const id of moduleHashes.keys()) {
-					const code = this.getModuleInfo(id)?.code;
+					const info = this.getModuleInfo(id);
+					// An emitted file's code is a placeholder Rolldown numbers in load order; the file's name carries its content.
+					const code = viteFiles.get(id)?.fileName ?? (info && plannedCode(info));
 					moduleHashes.set(id, typeof code === 'string' ? await codeHash(code) : '');
 				}
 				const stylesheetRoutes = new Map<string, readonly string[]>();
@@ -379,10 +383,7 @@ export function nativePackingPlugins(
 					if (chunk.type === 'chunk' && !chunk.moduleIds.length && chunk.facadeModuleId)
 						add(chunk.facadeModuleId, chunk.fileName);
 				const files = trackedFilesRecord({
-					fileModules: new Map([
-						...fileModules,
-						...viteFileModules(root(), viteAssetModules, bundle),
-					]),
+					fileModules: viteFiles,
 					closures,
 				});
 				if (files)

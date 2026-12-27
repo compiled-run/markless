@@ -1,14 +1,14 @@
 import { expect, test } from 'vitest';
 import { render, renderSSR } from '../src/index.ts';
-import IfSyncDeriveOne from './async-playground/if-sync-derive-one.tsrx';
-import IfSyncDeriveTwo from './async-playground/if-sync-derive-two.tsrx';
-import IfSyncDeriveThree from './async-playground/if-sync-derive-three.tsrx';
-import RowsCatchOne from './async-playground/rows-catch-one.tsrx';
-import RowsCatchTwo from './async-playground/rows-catch-two.tsrx';
-import RowsCatchThree from './async-playground/rows-catch-three.tsrx';
-import ArmTextOne from './async-playground/arm-text-one.tsrx';
-import ArmTextTwo from './async-playground/arm-text-two.tsrx';
-import ArmTextThree from './async-playground/arm-text-three.tsrx';
+import IfSyncDeriveOne from './async-playground/if-sync-derive-one.tsui';
+import IfSyncDeriveTwo from './async-playground/if-sync-derive-two.tsui';
+import IfSyncDeriveThree from './async-playground/if-sync-derive-three.tsui';
+import RowsCatchOne from './async-playground/rows-catch-one.tsui';
+import RowsCatchTwo from './async-playground/rows-catch-two.tsui';
+import RowsCatchThree from './async-playground/rows-catch-three.tsui';
+import ArmTextOne from './async-playground/arm-text-one.tsui';
+import ArmTextTwo from './async-playground/arm-text-two.tsui';
+import ArmTextThree from './async-playground/arm-text-three.tsui';
 import { userEvent } from 'vitest/browser';
 
 // The converted TanStack Query playground's shapes, at one to three components deep.

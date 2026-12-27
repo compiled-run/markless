@@ -1,0 +1,13 @@
+import Picker from './arg-try-rows.tsui';
+
+function Sheet() @{
+	<aside>
+		<Picker />
+	</aside>
+}
+
+export default function Store() @{
+	<div>
+		<Sheet />
+	</div>
+}

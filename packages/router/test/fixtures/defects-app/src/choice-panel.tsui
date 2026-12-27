@@ -1,0 +1,5 @@
+import { ChoiceArm } from './choice-arm.tsui';
+
+export function ChoicePanel({ name, onPick }: { readonly name: string; readonly onPick: (id: string) => void }) @{
+	<div><ChoiceArm name={name} onPick={onPick} /></div>
+}

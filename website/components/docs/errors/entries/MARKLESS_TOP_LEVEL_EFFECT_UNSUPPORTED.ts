@@ -11,11 +11,11 @@ export const entry: ErrorEntry = {
 	description: 'This code never runs in the browser: a Markless build error.',
 	printed: [
 		'MARKLESS_TOP_LEVEL_EFFECT_UNSUPPORTED: This code never runs in the browser',
-		'A .tsrx file is not loaded as one module. The server and the browser each get only the components, handlers and values they use, together with the top-level code those touch.',
+		'A .tsui file is not loaded as one module. The server and the browser each get only the components, handlers and values they use, together with the top-level code those touch.',
 		'https://markless.dev/errors/MARKLESS_TOP_LEVEL_EFFECT_UNSUPPORTED',
 	],
 	structured: true,
-	why: 'A .tsrx file is not loaded as one module. The server and the browser each get only the components, handlers and values they use, together with the top-level code those touch.',
+	why: 'A .tsui file is not loaded as one module. The server and the browser each get only the components, handlers and values they use, together with the top-level code those touch.',
 	sources: [
 		{
 			id: 'f0',

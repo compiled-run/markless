@@ -23,7 +23,7 @@ export function Reader({ item, note }: { item?: unknown; note?: unknown }) @{
 }
 `;
 
-const page = (markup: string, body = '', imports = `import { Reader } from './reader.tsrx';`) => `
+const page = (markup: string, body = '', imports = `import { Reader } from './reader.tsui';`) => `
 import { computed, shared, state, storage } from '@markless/core';
 import { stockOf } from '${SERVER}';
 ${imports}
@@ -34,7 +34,7 @@ export default function Page({ url, params, other }) @{
 }
 `;
 
-// The reason the build gives for refusing the read in reader.tsrx, or 'asks the page'. Files compile in the order given.
+// The reason the build gives for refusing the read in reader.tsui, or 'asks the page'. Files compile in the order given.
 async function verdict(
 	files: Readonly<Record<string, string>>,
 	/** Per file, the ids of modules Markless generated that import it, given the app's root. */
@@ -42,7 +42,7 @@ async function verdict(
 ): Promise<string> {
 	const root = realpathSync(mkdtempSync(join(tmpdir(), 'markless-child-reads-')));
 	roots.push(root);
-	const all: Record<string, string> = { 'reader.tsrx': reader, 'stock.ts': 'export {}', ...files };
+	const all: Record<string, string> = { 'reader.tsui': reader, 'stock.ts': 'export {}', ...files };
 	const registry = new PropFlowRegistry();
 	const interfaces: Record<string, never> = {};
 	const importers = new Map<string, string[]>();
@@ -55,7 +55,7 @@ async function verdict(
 			const target = resolve(root, specifier);
 			importers.set(target, [...(importers.get(target) ?? []), file]);
 		}
-		if (!name.endsWith('.tsrx')) continue;
+		if (!name.endsWith('.tsui')) continue;
 		const isPage = name.startsWith('page');
 		const transformed = await transformTsrxModule({
 			filename: file,
@@ -81,7 +81,7 @@ async function verdict(
 			transformed.propFlow!,
 			new Map(
 				transformed.propFlow!.edges.flatMap((edge) =>
-					edge.importSource ? [[edge.id, resolve(root, edge.importSource.replace('barrel.ts', 'reader.tsrx'))] as const] : [],
+					edge.importSource ? [[edge.id, resolve(root, edge.importSource.replace('barrel.ts', 'reader.tsui'))] as const] : [],
 				),
 			),
 		);
@@ -108,7 +108,7 @@ test.each([
 	['a path param', page('<Reader item={params.id} />')],
 	['the whole address', page('<Reader item={url} />')],
 	['a computed over the address', page('<Reader item={tab} />', `const tab = computed(() => Number(url.searchParams.get('tab') ?? '1'));`)],
-	['the address through functions of the file', page('<Reader item={tab} />', `const tab = computed(() => tabOf(url));`, `import { Reader } from './reader.tsrx';\nconst FIRST = Math.max(1, 0);\nconst tabOf = (from) => Number(read(from) ?? FIRST);\nfunction read(from) { return from ? from.searchParams.get('tab') : read(null); }`)],
+	['the address through functions of the file', page('<Reader item={tab} />', `const tab = computed(() => tabOf(url));`, `import { Reader } from './reader.tsui';\nconst FIRST = Math.max(1, 0);\nconst tabOf = (from) => Number(read(from) ?? FIRST);\nfunction read(from) { return from ? from.searchParams.get('tab') : read(null); }`)],
 	['text built from the address', page('<Reader item={`item-${params.id}`} />')],
 	['a number read from the address in the component body', page('<Reader item={id} />', 'const id = Number(params.id);')],
 	['every path param, spread', page('<Reader {...params} />')],
@@ -117,7 +117,7 @@ test.each([
 	['a field of each row of a loaded list', page(inTry('@for (const entry of rows; key entry.id) { <Reader item={entry.name} /> }'), LOADED)],
 	['browser state in a prop the read does not use', page('<><Reader item="a" note={open} /><button onClick={() => open++}>x</button></>', 'let open = state(0);')],
 ])('a caller that passes %s: the read asks the page', async (_, source) => {
-	expect(await verdict({ 'page.tsrx': source })).toBe('asks the page');
+	expect(await verdict({ 'page.tsui': source })).toBe('asks the page');
 });
 
 const CHANGES = 'which the browser can change';
@@ -130,49 +130,49 @@ test.each([
 	['the address next to state()', page('<><Reader item={params.id + open} /><button onClick={() => open++}>x</button></>', 'let open = state(0);'), '`params.id + open`', CHANGES],
 	['a loaded value that depends on state()', page(`<>${inTry('<Reader item={row.id} />')}<button onClick={() => open++}>x</button></>`, 'let open = state(0); const row = computed(async () => (await fetch(`/api/${open}`)).json());'), '`row.id`', CHANGES],
 	['rows of a list that depends on state()', page(`<>${inTry('@for (const entry of rows; key entry.id) { <Reader item={entry.id} /> }')}<button onClick={() => open++}>x</button></>`, 'let open = state(0); const rows = computed(async () => (await fetch(`/api/${open}`)).json());'), '`entry.id`', CHANGES],
-	['shared() state', page('<Reader item={picked.id} />', 'const picked = usePicked();', `import { Reader } from './reader.tsrx';\nconst usePicked = shared(() => { const view = state({ id: 1 }); return { ...view, pick() { view.id++; } }; });`), '`picked.id`', CHANGES],
+	['shared() state', page('<Reader item={picked.id} />', 'const picked = usePicked();', `import { Reader } from './reader.tsui';\nconst usePicked = shared(() => { const view = state({ id: 1 }); return { ...view, pick() { view.id++; } }; });`), '`picked.id`', CHANGES],
 	['storage()', page('<Reader item={theme} />', `let theme = storage('theme', 'light');`), '`theme`', CHANGES],
 	['the result of a call', page('<Reader item={stockOf()} />'), '`stockOf()`', UNTRACED],
 	['a value read from the browser', page('<Reader item={width} />', 'const width = computed(() => (typeof window === "undefined" ? 0 : window.innerWidth));'), '`window`', UNTRACED],
-	['a random value from a function of the file', page('<Reader item={drawn} />', 'const drawn = computed(() => pick());', `import { Reader } from './reader.tsrx';\nfunction pick() { return roll() + 1; }\nfunction roll() { return Math.random(); }`), '`Math`', UNTRACED],
-	['a value a function of the file changes', page('<Reader item={next} />', 'const next = computed(() => count());', `import { Reader } from './reader.tsrx';\nlet calls = 0;\nfunction count() { calls += 1; return calls; }`), '`calls`', UNTRACED],
+	['a random value from a function of the file', page('<Reader item={drawn} />', 'const drawn = computed(() => pick());', `import { Reader } from './reader.tsui';\nfunction pick() { return roll() + 1; }\nfunction roll() { return Math.random(); }`), '`Math`', UNTRACED],
+	['a value a function of the file changes', page('<Reader item={next} />', 'const next = computed(() => count());', `import { Reader } from './reader.tsui';\nlet calls = 0;\nfunction count() { calls += 1; return calls; }`), '`calls`', UNTRACED],
 	['another prop of the page', page('<Reader item={other} />'), '`other`', 'which is not the page address'],
 ])('a caller that passes %s: refused, naming the caller and what it passes', async (_, source, passed, why) => {
-	const reason = await verdict({ 'page.tsrx': source });
-	expect(reason).toContain('<Page> in page.tsrx');
+	const reason = await verdict({ 'page.tsui': source });
+	expect(reason).toContain('<Page> in page.tsui');
 	expect(reason).toContain(passed);
 	expect(reason).toContain(why);
 });
 
 const section = (pass: string) => `
-import { Reader } from './reader.tsrx';
+import { Reader } from './reader.tsui';
 
 export function Section(props: { item?: unknown; id?: unknown }) @{
 	<section><Reader ${pass} /></section>
 }
 `;
-const SECTION = `import { Section } from './section.tsrx';`;
+const SECTION = `import { Section } from './section.tsui';`;
 
 test('a prop handed on through a component between: its own callers decide', async () => {
 	for (const pass of ['item={props.id}', '{...props}']) {
 		const known = page('<Section id={params.id} item="a" />', '', SECTION);
-		expect(await verdict({ 'section.tsrx': section(pass), 'page.tsrx': known }), pass).toBe('asks the page');
+		expect(await verdict({ 'section.tsui': section(pass), 'page.tsui': known }), pass).toBe('asks the page');
 		const reason = await verdict({
-			'section.tsrx': section(pass),
-			'page.tsrx': known,
-			'page-b.tsrx': page('<><Section id={open} item={open} /><button onClick={() => open++}>x</button></>', 'let open = state(0);', SECTION),
+			'section.tsui': section(pass),
+			'page.tsui': known,
+			'page-b.tsui': page('<><Section id={open} item={open} /><button onClick={() => open++}>x</button></>', 'let open = state(0);', SECTION),
 		});
-		expect(reason, pass).toContain('<Section> in section.tsrx hands it its own prop');
-		expect(reason, pass).toContain('<Page> in page-b.tsrx passes it `open`');
+		expect(reason, pass).toContain('<Section> in section.tsui hands it its own prop');
+		expect(reason, pass).toContain('<Page> in page-b.tsui passes it `open`');
 	}
 });
 
 test.each([
-	['uses it as a value in markup code', { 'page.tsrx': page('<Reader item="a" />', '', `import { Reader } from './reader.tsrx';\nexport const views = { stock: Reader };`) }, 'page.tsrx uses it outside markup'],
-	['imports the whole module', { 'page.tsrx': page('<Reader item="a" />', '', `import { Reader } from './reader.tsrx';\nimport * as parts from './reader.tsrx';\nexport const all = parts;`) }, 'page.tsrx uses it outside markup'],
-	['uses it in a plain module', { 'page.tsrx': page('<Reader item="a" />'), 'mount.ts': `import { Reader } from './reader.tsrx';\nexport const mount = [Reader];` }, 'mount.ts uses it outside markup'],
-	['uses it in a plain module, through a file that re-exports it', { 'barrel.ts': `export { Reader as Stock } from './reader.tsrx';`, 'page.tsrx': page('<Reader item="a" />'), 'mount.ts': `import { Stock } from './barrel.ts';\nexport const mount = [Stock];` }, 'mount.ts uses it outside markup'],
-	['loads it on demand', { 'page.tsrx': page('<Reader item="a" />'), 'later.ts': `export const later = () => import('./reader.tsrx');` }, 'later.ts uses it outside markup'],
+	['uses it as a value in markup code', { 'page.tsui': page('<Reader item="a" />', '', `import { Reader } from './reader.tsui';\nexport const views = { stock: Reader };`) }, 'page.tsui uses it outside markup'],
+	['imports the whole module', { 'page.tsui': page('<Reader item="a" />', '', `import { Reader } from './reader.tsui';\nimport * as parts from './reader.tsui';\nexport const all = parts;`) }, 'page.tsui uses it outside markup'],
+	['uses it in a plain module', { 'page.tsui': page('<Reader item="a" />'), 'mount.ts': `import { Reader } from './reader.tsui';\nexport const mount = [Reader];` }, 'mount.ts uses it outside markup'],
+	['uses it in a plain module, through a file that re-exports it', { 'barrel.ts': `export { Reader as Stock } from './reader.tsui';`, 'page.tsui': page('<Reader item="a" />'), 'mount.ts': `import { Stock } from './barrel.ts';\nexport const mount = [Stock];` }, 'mount.ts uses it outside markup'],
+	['loads it on demand', { 'page.tsui': page('<Reader item="a" />'), 'later.ts': `export const later = () => import('./reader.tsui');` }, 'later.ts uses it outside markup'],
 	['never renders it', {}, 'the build sees no component that renders <Reader>'],
 ] as const)('a build where a file %s: refused, because a caller may be unseen', async (_, files, why) => {
 	expect(await verdict(files)).toContain(why);
@@ -180,20 +180,20 @@ test.each([
 
 test('a module Markless generated for the page imports the component a block of the page renders deeper: it hides no caller', async () => {
 	const files = {
-		'section.tsrx': section('item={props.id}'),
-		'page.tsrx': page('@if (open) { <Section id="a" /> } @else { <button onClick={() => (open = true)}>x</button> }', 'let open = state(false);', `import { Section } from './section.tsrx';`),
+		'section.tsui': section('item={props.id}'),
+		'page.tsui': page('@if (open) { <Section id="a" /> } @else { <button onClick={() => (open = true)}>x</button> }', 'let open = state(false);', `import { Section } from './section.tsui';`),
 	};
-	const drawsBlock = (root: string) => ({ 'reader.tsrx': [`\0${symbolVirtualModuleId(join(root, 'page.tsrx'), 'symbol:1')}`] });
+	const drawsBlock = (root: string) => ({ 'reader.tsui': [`\0${symbolVirtualModuleId(join(root, 'page.tsui'), 'symbol:1')}`] });
 	expect(await verdict(files, drawsBlock)).toBe('asks the page');
 });
 
 test('a file that only re-exports the component, and one that uses its neighbours, hide no caller', async () => {
 	expect(
 		await verdict({
-			'reader.tsrx': `${reader}\nexport const unit = 'pcs';`,
-			'barrel.ts': `export * from './reader.tsrx';`,
-			'units.ts': `import { unit } from './reader.tsrx';\nexport const units = [unit];`,
-			'page.tsrx': page('<Reader item="a" />', '', `import { Reader } from './barrel.ts';`),
+			'reader.tsui': `${reader}\nexport const unit = 'pcs';`,
+			'barrel.ts': `export * from './reader.tsui';`,
+			'units.ts': `import { unit } from './reader.tsui';\nexport const units = [unit];`,
+			'page.tsui': page('<Reader item="a" />', '', `import { Reader } from './barrel.ts';`),
 		}),
 	).toBe('asks the page');
 });

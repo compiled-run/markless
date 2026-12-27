@@ -22,12 +22,12 @@ export default box(
 		const page = await browser.visit('/');
 		await expect.page.text(page, '[data-counter]', '0', WAIT);
 
-		const firstChange = await project.edit(`${FIXTURE}/src/root.tsrx`, {
+		const firstChange = await project.edit(`${FIXTURE}/src/root.tsui`, {
 			replace: ['count++', 'count = count + 1'],
 		});
 		await expect.edit(firstChange, { client: { hmr: 'full-reload' } }, WAIT);
 		await sleep(250);
-		const secondChange = await project.edit(`${FIXTURE}/src/root.tsrx`, {
+		const secondChange = await project.edit(`${FIXTURE}/src/root.tsui`, {
 			replace: ['count = count + 1', 'count = count + 2'],
 		});
 		await expect.edit(secondChange, { client: { hmr: 'full-reload' } }, WAIT);

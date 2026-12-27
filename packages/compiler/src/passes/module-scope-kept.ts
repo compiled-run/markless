@@ -1,10 +1,10 @@
-import type { Node } from 'yuku';
+import type { CallExpression, Expression, Node } from '@markless/yuku/yuku';
 import type { PlainExportsArtifact, SemanticModuleImport } from '../artifacts.ts';
-import { walkNode, type AnyNode } from '../ast/nodes.ts';
+import { hasNode } from '../ast/nodes.ts';
 import { valueModuleImports } from './semantic-graph/imports.ts';
 import { isClassInstanceValue } from './semantic-graph/collect-state.ts';
 import { namesMutatedInModule } from './semantic-graph/constant-values.ts';
-import { createSourceMemo, moduleSemantics, ownedModuleAst } from './semantic-graph/shared-ast.ts';
+import { createSourceMemo, declaredValue, moduleSemantics, type ModuleSemantics } from './semantic-graph/shared-ast.ts';
 import { stripAuthoredStatements } from './public-render/authored-strip.ts';
 import { emitValueImport, moduleScopeDeclarations } from './public-render/shared.ts';
 
@@ -45,16 +45,15 @@ function moduleScopeFacts(source: string, filename: string): ModuleScopeFacts {
 			return { names: declaration.names, reads, importLocals, source: declaration.source };
 		});
 		const declared = new Set(entries.flatMap((entry) => entry.names));
-		const mutated = namesMutatedInModule(ownedModuleAst(module, source, filename));
+		const mutated = namesMutatedInModule(module.program);
 		const changing = new Set([...mutated].filter((name) => declared.has(name)));
 		for (const reference of module.references)
 			if (reference.isWrite && reference.binding?.scope === root && declared.has(reference.name))
 				changing.add(reference.name);
 		const created = new Set<string>();
 		for (const name of declared) {
-			const declarator = root.find(name)?.declarations[0];
-			const parent = declarator && (module.parentOf(declarator) as Node | null);
-			const init = (parent as { readonly init?: AnyNode | null } | null | undefined)?.init;
+			const declared = root.find(name)?.declarations[0];
+			const init = declared && declaredValue(declared, module);
 			if (init && (isClassInstanceValue(init, () => module) || holdsOwnState(init)))
 				changing.add(name);
 			if (init?.type === 'CallExpression' && !callsGlobal(init, module)) created.add(name);
@@ -72,22 +71,15 @@ function moduleScopeFacts(source: string, filename: string): ModuleScopeFacts {
 }
 
 // `{ n: 0, bump() { this.n += 1; } }`: its methods can change it.
-function holdsOwnState(init: AnyNode): boolean {
-	let found = false;
-	if (init.type === 'ObjectExpression')
-		walkNode(init, (node) => {
-			found ||= node.type === 'ThisExpression';
-		});
-	return found;
-}
+const holdsOwnState = (init: Node): boolean =>
+	init.type === 'ObjectExpression' && hasNode(init, ({ type }) => type === 'ThisExpression');
 
 // `Object.freeze(…)`, `Number(…)`: nothing a file declares or imports made the value.
-function callsGlobal(call: AnyNode, module: ReturnType<typeof moduleSemantics>): boolean {
-	let callee = call.callee as AnyNode | undefined;
-	while (callee?.type === 'MemberExpression') callee = callee.object as AnyNode | undefined;
+function callsGlobal(call: CallExpression, module: ModuleSemantics): boolean {
+	let callee: Expression = call.callee;
+	while (callee.type === 'MemberExpression') callee = callee.object;
 	return (
-		callee?.type === 'Identifier' &&
-		module.references.some((reference) => reference.node.start === callee.start && !reference.binding)
+		callee.type === 'Identifier' && !module.referenceOf(callee)?.binding
 	);
 }
 

@@ -22,7 +22,7 @@ export default function Page() @{
 `;
 
 async function attributeRead(attribute: string) {
-	const result = await compileTsrxModule({ filename: 'src/page.tsrx', source: page(attribute), symbols: [] });
+	const result = await compileTsrxModule({ filename: 'src/page.tsui', source: page(attribute), symbols: [] });
 	const read = result.semanticGraph.templateReads.find((candidate) => candidate.target?.kind === 'attribute');
 	const computed = result.semanticGraph.graphBindings.find((binding) => binding.id === read?.computedGraphNodeId);
 	const errors = [

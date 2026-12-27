@@ -4,7 +4,7 @@ import { changedSlots, describeSongs, landing, nextSong, START, trackClass } fro
 import { drawing } from './jcard.ts';
 
 const jcardArt = drawing();
-const piece = readFileSync(new URL('./jcard-anatomy.tsrx', import.meta.url), 'utf8');
+const piece = readFileSync(new URL('./jcard-anatomy.tsui', import.meta.url), 'utf8');
 
 describe('a J-card track list wired line by line', () => {
 	it('adds, moves and re-inks only the lines that changed', () => {

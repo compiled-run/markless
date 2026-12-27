@@ -126,7 +126,7 @@ async function compile(
 	importedFunctionWrites?: Record<string, ModuleFunctionWrites>,
 ) {
 	return compileTsrxModule({
-		filename: 'src/Board.tsrx',
+		filename: 'src/Board.tsui',
 		source,
 		symbols: [],
 		...(importedFunctionWrites ? { importedFunctionWrites } : {}),
@@ -455,4 +455,53 @@ export function rankPlain(rows: { n: number }[]) {
 		rankNamed: { parameters: [[{ path: [] }]] },
 		rankPlain: { parameters: [[]] },
 	});
+});
+
+test('a call inside a function of the component marks what the called function writes', async () => {
+	const inBody = (attribute: string) =>
+		compile(
+			`import { state } from '@markless/core';
+import { setLabel } from './helpers.ts';
+export default function Board() @{
+	let card = state({ label: 'a', size: 1 });
+	function rename() { setLabel(card, 'b'); }
+	<main><button onClick={${attribute}}>{card.label}</button></main>
+}`,
+			facts,
+		);
+	for (const attribute of ['rename', '() => rename()'])
+		expect(handler(await inBody(attribute))).toMatch(
+			/marklessChanged\(context\.graph, \[\[\s*"state:card",\s*\[\s*"label"\s*\]\s*\]\], setLabel\(/,
+		);
+});
+
+test('a function of the component that only renders gets no warning and ships no mark', async () => {
+	const result = await compile(`import { state } from '@markless/core';
+import { format } from 'some-package';
+export default function Board() @{
+	let card = state({ label: 'a', size: 1 });
+	function shown() { return format(card); }
+	<main><button onClick={() => (card.label = 'b')}>{shown()}</button></main>
+}`);
+	expect(diagnostics(result, 'MARKLESS_CALL_WRITES_ASSUMED')).toEqual([]);
+	expect(JSON.stringify(result.symbolModules)).not.toContain('marklessChanged');
+});
+
+test('a function of the component that sorts a copy does not change the state it copied', async () => {
+	const inBody = async (statement: string) =>
+		(
+			await compile(`import { state } from '@markless/core';
+export default function Table() @{
+	let rows = state([{ n: 2 }, { n: 1 }]);
+	let first = state(0);
+	function show() { ${statement} }
+	<main><button onClick={() => { const shown = show(); first = shown ? shown[0].n : 0; }}>{first}</button></main>
+}`)
+		).stateLowering.writes.filter((write) => write.passedTo);
+
+	expect(await inBody('return Array.from(rows).reverse();')).toEqual([]);
+	expect(await inBody('return Array.from(rows).sort((a, b) => a.n - b.n);')).toEqual([]);
+	// The copy holds the state's own items, so changing those still counts.
+	expect(await inBody('Array.from(rows).forEach((row) => { row.n++; });')).toHaveLength(1);
+	expect(await inBody('const copy = Array.from(rows).reverse(); copy[0].n++;')).toHaveLength(1);
 });

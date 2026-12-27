@@ -17,7 +17,7 @@ import {
  * a symbol module is fetched when a handler fires, not at load.
  */
 
-async function handlerModule(source: string, filename = 'src/Probe.tsrx'): Promise<string> {
+async function handlerModule(source: string, filename = 'src/Probe.tsui'): Promise<string> {
 	const result = await compileTsrxModule({ filename, source, symbols: [] });
 	const handler = result.symbolModules.modules.find((module) => module.kind === 'event-handler');
 	expect(handler, 'compile produced no event-handler symbol module').toBeDefined();
@@ -199,12 +199,12 @@ class Nav {
 `;
 
 async function diagnosticCodes(source: string): Promise<ReadonlyArray<string>> {
-	const result = await compileTsrxModule({ filename: 'src/Probe.tsrx', source, symbols: [] });
+	const result = await compileTsrxModule({ filename: 'src/Probe.tsui', source, symbols: [] });
 	return collectTsrxModuleDiagnostics(result).map((diagnostic) => diagnostic.code);
 }
 
 async function refusal(source: string, code: string) {
-	const result = await compileTsrxModule({ filename: 'src/Probe.tsrx', source, symbols: [] });
+	const result = await compileTsrxModule({ filename: 'src/Probe.tsui', source, symbols: [] });
 	const diagnostic = collectTsrxModuleDiagnostics(result).find((entry) => entry.code === code);
 	expect(diagnostic, `no ${code} diagnostic`).toBeDefined();
 	// Build-blocking, not advisory: these shapes produce output that throws.
@@ -319,7 +319,7 @@ export function App() @{
 // Each handler module is loaded on its own, so a copy per module would be one instance per handler.
 test('two handlers import one copy of a module-scope instance', async () => {
 	const { symbolModules } = await compileTsrxModule({
-		filename: 'src/Probe.tsrx',
+		filename: 'src/Probe.tsui',
 		symbols: [],
 		source: `
 import { state } from '@markless/core';
@@ -346,7 +346,7 @@ export function App() @{
 
 test('one handler keeps its own copy of a module-scope instance', async () => {
 	const { symbolModules } = await compileTsrxModule({
-		filename: 'src/Probe.tsrx',
+		filename: 'src/Probe.tsui',
 		symbols: [],
 		source: `
 import { state } from '@markless/core';
@@ -366,7 +366,7 @@ export function App() @{
 
 test('a value nothing in the file changes is copied, however many handlers read it', async () => {
 	const { symbolModules } = await compileTsrxModule({
-		filename: 'src/Probe.tsrx',
+		filename: 'src/Probe.tsui',
 		symbols: [],
 		source: `
 import { state } from '@markless/core';

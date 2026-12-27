@@ -1,4 +1,4 @@
-import { asNodes, type AnyNode } from '../../ast/nodes.ts';
+import type { ImportDeclaration, Program, ProgramStatement } from '@markless/yuku/yuku';
 import { sourceSpan } from '../../ast/source.ts';
 import type { CompilerDiagnostic } from '../../diagnostics.ts';
 import { refusedTopLevelStatements, type TopLevelStatementRefusal } from './shared.ts';
@@ -6,15 +6,15 @@ import { collectStylesheetImports } from './style-scopes.ts';
 
 const TOP_LEVEL_EFFECT_CODE = 'MARKLESS_TOP_LEVEL_EFFECT_UNSUPPORTED' as const;
 
-/** Module-level code that runs only for its effect: a .tsrx file is split into parts, and no part would run it. */
+/** Module-level code that runs only for its effect: a .tsui file is split into parts, and no part would run it. */
 export function topLevelEffectDiagnostics(
-	ast: AnyNode,
+	ast: Program,
 	source: string,
 	filename: string,
 ): ReadonlyArray<CompilerDiagnostic> {
 	return [
 		// A shared() name read outside every component has its own message.
-		...refusedTopLevelStatements(asNodes(ast.body), source, filename).flatMap(({ statement, refusal }) =>
+		...refusedTopLevelStatements(ast.body, source, filename).flatMap(({ statement, refusal }) =>
 			refusal.reason === 'shared'
 				? []
 				: [diagnostic(statement, filename, 'error', ...refusalText(refusal.reason, refusal.name))],
@@ -61,18 +61,18 @@ function refusalText(
 }
 
 /** `import './setup.ts'`: a file imported only to run it. */
-export function effectImports(ast: AnyNode): ReadonlyArray<{ readonly statement: AnyNode; readonly request: string }> {
+export function effectImports(ast: Program): ReadonlyArray<{ readonly statement: ImportDeclaration; readonly request: string }> {
 	const stylesheets = new Set(collectStylesheetImports(ast));
-	return asNodes(ast.body).flatMap((statement) => {
+	return ast.body.flatMap((statement) => {
 		if (statement.type !== 'ImportDeclaration' || statement.importKind === 'type') return [];
-		if (asNodes(statement.specifiers).length > 0) return [];
-		const request = (statement.source as AnyNode | undefined)?.value;
-		return typeof request === 'string' && !stylesheets.has(request) ? [{ statement, request }] : [];
+		if (statement.specifiers.length > 0) return [];
+		const request = statement.source.value;
+		return !stylesheets.has(request) ? [{ statement, request }] : [];
 	});
 }
 
 function diagnostic(
-	node: AnyNode,
+	node: ProgramStatement,
 	filename: string,
 	severity: CompilerDiagnostic['severity'],
 	message: string,
@@ -84,7 +84,7 @@ function diagnostic(
 		phase: 'public-render',
 		title: 'This code never runs in the browser',
 		message,
-		why: 'A .tsrx file is not loaded as one module. The server and the browser each get only the components, handlers and values they use, together with the top-level code those touch.',
+		why: 'A .tsui file is not loaded as one module. The server and the browser each get only the components, handlers and values they use, together with the top-level code those touch.',
 		primarySpan: sourceSpan(node, filename),
 		passId: 'public-render-plan',
 		artifactKeys: ['publicRenderPlan'],

@@ -1,12 +1,12 @@
 import { renderToString, type SsrRenderable } from '@markless/core';
 import { describe, expect, it } from 'vitest';
-import Code from './code.tsrx';
+import Code from './code.tsui';
 
 // The compiled module is an SSR artifact; its editor type is the authored component.
 const render = (props: Record<string, unknown>) =>
 	renderToString(Code as unknown as SsrRenderable, { props });
 
-const block = (code: string) => ({ files: [{ name: 'app.tsrx', code }], panes: [] });
+const block = (code: string) => ({ files: [{ name: 'app.tsui', code }], panes: [] });
 
 const all = (html: string, pattern: RegExp): string[] => [...(html.match(pattern) ?? [])];
 
@@ -50,13 +50,13 @@ describe('the playground split', () => {
 	it('keeps the file tabs outside the resizable group and the editor panes inside the code panel', async () => {
 		const html = await render({
 			files: [
-				{ name: 'app.tsrx', code: 'export default function App() @{ <p>Hi</p> }' },
-				{ name: 'card.tsrx', code: 'export default function Card() @{ <p>Card</p> }' },
+				{ name: 'app.tsui', code: 'export default function App() @{ <p>Hi</p> }' },
+				{ name: 'card.tsui', code: 'export default function Card() @{ <p>Card</p> }' },
 			],
-			panes: ['app.tsrx', 'card.tsrx'].map((name, index) => ({
+			panes: ['app.tsui', 'card.tsui'].map((name, index) => ({
 				name,
-				stem: name.replace('.tsrx', ''),
-				ext: '.tsrx',
+				stem: name.replace('.tsui', ''),
+				ext: '.tsui',
 				tab: index === 0 ? 'first' : name,
 				code: '',
 				lines: [],
@@ -71,6 +71,17 @@ describe('the playground split', () => {
 		const panes = [...html.matchAll(/role="tabpanel"/g)].map((match) => match.index ?? -1);
 		expect(panes).toHaveLength(2);
 		for (const at of panes) expect(at > codePanel && at < divider).toBe(true);
+	});
+
+	it('starts no boot download at load: its boot URLs wait in links with no rel', async () => {
+		const links = all(await render(block('export default function App() @{ <p>Hi</p> }')), /<link\b[^>]*>/g);
+		const warm = links.filter((link) => link.includes('data-code-warm'));
+		expect(warm.length).toBeGreaterThan(0);
+		for (const link of warm) expect(link).not.toMatch(/\brel=/);
+		const hrefOf = (link: string) => link.match(/\bhref="([^"]+)"/)?.[1];
+		const bootUrls = new Set(warm.map(hrefOf));
+		expect(links.filter((link) => link.includes('rel=') && bootUrls.has(hrefOf(link)))).toEqual([]);
+		expect(links.filter((link) => link.includes('rel="prefetch"'))).toEqual([]);
 	});
 
 	it('names each block’s panels apart, since the names become element ids', async () => {

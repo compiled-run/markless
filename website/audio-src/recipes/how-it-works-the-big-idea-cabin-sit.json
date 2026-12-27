@@ -1,0 +1,42 @@
+{
+	"event": "how-it-works-the-big-idea-cabin-sit",
+	"range": [
+		150,
+		500
+	],
+	"takes": [
+		{
+			"take": "a",
+			"says": "Sitting down: three real sit-downs on a padded leather sofa, the thump into the cushion and its creak",
+			"vary": {
+				"pitch": 0.8,
+				"gain": 1
+			},
+			"layers": [
+				{
+					"files": [
+						"freesound/397847.mp3@40000+400",
+						"freesound/397847.mp3@48520+380",
+						"freesound/397847.mp3@58840+420"
+					],
+					"filters": [
+						{
+							"type": "highpass",
+							"freq": 60
+						}
+					],
+					"env": {
+						"attack": 1,
+						"hold": 200,
+						"decay": 200
+					},
+					"gain": 0
+				}
+			],
+			"bus": {
+				"tail": -46,
+				"fade": 20
+			}
+		}
+	]
+}

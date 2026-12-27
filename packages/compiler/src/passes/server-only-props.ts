@@ -15,6 +15,10 @@ import type {
 } from '../artifacts.ts';
 import type { SourceSpan } from '../diagnostics.ts';
 import { createSymbolSourceSemanticsReader } from './capture-semantics.ts';
+import { rowsDecidedBy } from '../artifact-helpers/prop-deciders.ts';
+import { rowRenderChunkIds } from './row-chunk-plan.ts';
+import { createResidueDependencyReader } from './public-render/residue-dependencies.ts';
+import { componentAstsForResidueReaders, residueReadsAny } from './public-render/residue-reader.ts';
 import { ssrPropCellSeedsForCell } from './public-render/prop-cell-seed.ts';
 
 export const SERVER_ONLY_PROPS_PASS_ID = 'server-only-props' as const;
@@ -43,7 +47,11 @@ export function checkServerOnlyProps(input: PublicRenderModuleInput): ServerOnly
 	const diagnostics = declared.flatMap((prop) => {
 		const component = serverOnlyComponent(input, prop);
 		if (!component) return [];
-		const reads = [...symbolReads(input, component), ...payloadSeedReads(input, component)];
+		const reads = [
+			...symbolReads(input, component),
+			...payloadSeedReads(input, component),
+			...rowReads(input, component),
+		];
 		const seen = new Set<string>();
 		return reads.flatMap((read) => {
 			const key = read.symbolId ?? `${read.role}:${read.source}`;
@@ -201,6 +209,65 @@ function payloadSeedReads(
 			span: declaration?.sourceSpan,
 		},
 	];
+}
+
+// What a list the page can change evaluates for every row it builds: branch tests and the props of row components.
+function rowReads(input: PublicRenderModuleInput, component: ServerOnlyComponent): BrowserRead[] {
+	const { componentName } = component;
+	const chunks = new Map(input.renderData.chunks.map((chunk) => [chunk.id, chunk]));
+	const inRows = new Set<string>();
+	const visit = (chunkId: string): void => {
+		const chunk = chunks.get(chunkId);
+		if (!chunk || chunk.componentName !== componentName || inRows.has(chunkId)) return;
+		inRows.add(chunkId);
+		for (const slot of chunk.slots) {
+			if (slot.kind === 'branch') slot.armTemplateIds.forEach(visit);
+			if (slot.kind === 'child-component' && slot.projectionChunkId)
+				visit(slot.projectionChunkId);
+		}
+	};
+	const changing = new Set(
+		input.semanticGraph.keyedRepeats.flatMap((repeat) =>
+			rowsDecidedBy(repeat, input.semanticGraph) === null ? [repeat.id] : [],
+		),
+	);
+	for (const repeat of input.renderData.repeats)
+		if (changing.has(repeat.repeatId)) rowRenderChunkIds(repeat.rowChunkId).forEach(visit);
+	if (inRows.size === 0) return [];
+	const ast = componentAstsForResidueReaders(input.source.source, input.source.filename).get(
+		componentName,
+	);
+	const readDependencies = createResidueDependencyReader();
+	const reads = (source: string) =>
+		residueReadsAny(input, componentName, ast, source, component.taintedNames, readDependencies);
+	const slots = [...inRows].flatMap((chunkId) => chunks.get(chunkId)!.slots);
+	return slots.flatMap((slot): BrowserRead[] => {
+		if (slot.kind === 'branch') {
+			const site = input.semanticGraph.branchSites.find(({ id }) => id === slot.branchSiteId);
+			return site && reads(site.armIndexSource ?? site.testSource)
+				? [
+						{
+							role: `the ${site.kind === 'if' ? '@if' : '@switch'} of a row the browser builds`,
+							source: site.testSource,
+							span: site.keywordSpan,
+						},
+					]
+				: [];
+		}
+		if (slot.kind !== 'child-component') return [];
+		const edge = input.semanticGraph.componentEdges.find(({ id }) => id === slot.componentEdgeId);
+		return (edge?.props ?? []).flatMap((prop) =>
+			prop.kind === 'opaque' && prop.source && reads(prop.source)
+				? [
+						{
+							role: `a prop of a component in a row the browser builds`,
+							source: prop.source,
+							span: edge!.sourceSpan,
+						},
+					]
+				: [],
+		);
+	});
 }
 
 function ownedBy(

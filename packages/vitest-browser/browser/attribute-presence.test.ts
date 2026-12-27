@@ -1,6 +1,6 @@
 import { afterEach, expect, test } from 'vitest';
 import { cleanup, render, renderSSR } from '../src/index.ts';
-import App from './fixtures/attribute-presence.tsrx';
+import App from './fixtures/attribute-presence.tsui';
 
 // An attribute whose value is undefined or false is absent, not empty: the
 // name only reaches the DOM when the value says the attribute is present.

@@ -8,6 +8,7 @@ import { tmpdir } from 'node:os';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { consoleOwnerUid, consoleSessionProblem } from './console-session.mjs';
+import { nodeBuildProblem, runningNode, workflowNodeMajors } from './node-build.mjs';
 import { recordPass, workingTree } from './pass-record.mjs';
 
 const scriptPath = fileURLToPath(import.meta.url);
@@ -45,7 +46,6 @@ const JOB_POLICY = {
 	'ci.yml': {
 		'agent-files': { mode: 'fast' },
 		typecheck: { mode: 'fast' },
-		'typecheck-ts7': { mode: 'fast' },
 		// MARKLESS_CI_JSON_REPORT_DIR adds a JSON reporter beside the default one; the tests that run are unchanged.
 		unit: { mode: 'fast', vitestJsonReport: true, testSelection: true, opensWindows: true },
 		'unit-budget': {
@@ -53,7 +53,6 @@ const JOB_POLICY = {
 			reason: 'checks the Linux CPU and memory the unit shards measured in this CI run; a Mac run has no comparable numbers',
 		},
 		browser: { mode: 'full', needsBrowser: true },
-		'completion-matrix': { mode: 'full' },
 		'boxes-bundler': { mode: 'full', needsBrowser: true },
 		'boxes-router': { mode: 'full', needsBrowser: true },
 		'boxes-music-player': { mode: 'full', needsBrowser: true },
@@ -102,6 +101,7 @@ const SETUP_COMMANDS = [
 	/^pnpm install\b/,
 	/^corepack enable\b/,
 	/\bplaywright install\b/,
+	/\bplaywright-packages\.sh\b/,
 	/^mkdir -p\b/,
 ];
 const CI_ONLY_COMMANDS = [/^echo ok > \S+-completed\.txt$/];
@@ -178,6 +178,15 @@ const plainEnv = (env = {}) =>
 const matrixCombos = (job) => {
 	const matrix = job.strategy?.matrix;
 	if (!matrix || typeof matrix !== 'object') return [{}];
+	if (Array.isArray(matrix.include)) {
+		// Entries that differ only in their shard are one local run.
+		const entries = new Map();
+		for (const entry of matrix.include) {
+			const key = JSON.stringify({ ...entry, shard: undefined });
+			if (!entries.has(key)) entries.set(key, entry);
+		}
+		return [...entries.values()];
+	}
 	const axes = Object.entries(matrix).filter(
 		([key, values]) => key !== 'include' && key !== 'exclude' && Array.isArray(values),
 	);
@@ -284,7 +293,7 @@ const readWorkflow = (workflowPath) => {
 			runsOn: job['runs-on'],
 		});
 	}
-	return { file, jobs };
+	return { file, jobs, nodeMajors: workflowNodeMajors(doc) };
 };
 
 const comboLabel = (combo) => {
@@ -393,6 +402,11 @@ const selectJobs = (workflow, options) => {
 
 const runJobs = (workflow, options) => {
 	const selected = selectJobs(workflow, options);
+	const wrongNode = options.dryRun ? null : nodeBuildProblem(runningNode(), workflow.nodeMajors);
+	if (wrongNode) {
+		console.error(wrongNode);
+		return 1;
+	}
 	const results = [];
 	const baseEnv = { ...process.env, CI: 'true' };
 
@@ -405,7 +419,7 @@ const runJobs = (workflow, options) => {
 					if (
 						step.kind === 'setup' &&
 						!setup.includes(step.command) &&
-						(canInstallSystemDeps || !/install-deps/.test(step.command))
+						(canInstallSystemDeps || !/install-deps|playwright-packages\.sh/.test(step.command))
 					)
 						setup.push(step.command);
 		for (const command of setup) {

@@ -55,7 +55,7 @@ const cellsOf = (graph: Awaited<ReturnType<typeof buildSemanticGraph>>) =>
 	);
 
 test('a @catch text joining the error with state reads the error from the boundary cell', async () => {
-	const graph = await buildSemanticGraph({ filename: 'src/Page.tsrx', source: page });
+	const graph = await buildSemanticGraph({ filename: 'src/Page.tsui', source: page });
 	expect(graph.diagnostics).toEqual([]);
 	const [cell] = cellsOf(graph);
 	expect(cell).toMatchObject({ kind: 'state', initialValue: null, initialValueKnown: true });
@@ -81,7 +81,7 @@ test('a @catch text joining the error with state reads the error from the bounda
 });
 
 test('only the block whose text joins its error gets a cell, and the error resolves by binding, not by name', async () => {
-	const graph = await buildSemanticGraph({ filename: 'src/Shelf.tsrx', source: alternate });
+	const graph = await buildSemanticGraph({ filename: 'src/Shelf.tsui', source: alternate });
 	expect(graph.diagnostics).toEqual([]);
 	const cells = cellsOf(graph);
 	expect(cells).toHaveLength(1);
@@ -100,21 +100,21 @@ test('only the block whose text joins its error gets a cell, and the error resol
 
 test('a page without the shape compiles exactly as before: no cell, no render-data field', async () => {
 	const source = page.replace('{error.message} (attempt {attempt})', '{error.message}');
-	const result = await compileTsrxModule({ filename: 'src/Page.tsrx', source, symbols: [] });
+	const result = await compileTsrxModule({ filename: 'src/Page.tsui', source, symbols: [] });
 	expect(cellsOf(result.semanticGraph)).toEqual([]);
 	expect(result.renderData.boundaries[0]).not.toHaveProperty('errorGraphNodeId');
 	expect(result.protocolState.cells.map((cell) => cell.graphNodeId)).toEqual(['state:attempt']);
 });
 
 test('the server render writes the shown error into the cell, and handlers still refuse the error', async () => {
-	const result = await compileTsrxModule({ filename: 'src/Page.tsrx', source: page, symbols: [] });
+	const result = await compileTsrxModule({ filename: 'src/Page.tsui', source: page, symbols: [] });
 	const cell = result.semanticGraph.asyncBoundaries[0]!.errorGraphNodeId!;
 	expect(result.renderData.boundaries[0]?.errorGraphNodeId).toBe(cell);
 	expect(result.publicRenderModule.ssrModuleSource).toContain(
 		`marklessSsrCatchError(marklessSsrRenderStateValues,marklessSsrPayloadState,${JSON.stringify(cell)},marklessSsrSnapshot.error,marklessSsrRenderContext,"boundary:0")`,
 	);
 	const handler = await compileTsrxModule({
-		filename: 'src/Page.tsrx',
+		filename: 'src/Page.tsui',
 		source: page.replace('onClick={reset}', 'onClick={() => console.log(error.message)}'),
 		symbols: [],
 	});
@@ -125,7 +125,7 @@ test('the server render writes the shown error into the cell, and handlers still
 
 test('one template literal mixing the error with state is still refused at build time', async () => {
 	const graph = await buildSemanticGraph({
-		filename: 'src/Page.tsrx',
+		filename: 'src/Page.tsui',
 		source: page.replace('{error.message} (attempt {attempt})', '{`${error.message} (attempt ${attempt})`}'),
 	});
 	expect(graph.diagnostics.map((diagnostic) => diagnostic.code)).toContain(

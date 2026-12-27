@@ -1,0 +1,7 @@
+import AsyncItem from '../components/async-item.tsui';
+
+export default function AsyncInChild() @{
+	<main>
+		<AsyncItem id={1} />
+	</main>
+}

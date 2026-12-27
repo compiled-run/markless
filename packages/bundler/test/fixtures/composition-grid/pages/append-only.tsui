@@ -1,0 +1,5 @@
+import AppendOnlyPage from '../append-only.tsui';
+
+export default function Page() @{
+	<AppendOnlyPage />
+}

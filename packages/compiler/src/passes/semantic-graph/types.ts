@@ -1,6 +1,7 @@
+import type { FactoryLocal } from './shared-factory-locals.ts';
 import type { DeviceTargetFacts } from '../../artifacts.ts';
 import type { BuildTarget } from '@markless/serializer/native-device';
-import type { AnyNode } from '../../ast/nodes.ts';
+import type { ClassDeclaration, ClassExpression, FunctionDeclaration, Node } from '@markless/yuku/yuku';
 import type { SourceSpan } from '../../diagnostics.ts';
 import type {
 	NativeFactCollectors,
@@ -22,6 +23,7 @@ import type {
 	ModuleGraphInterfaceArtifact,
 	SemanticModuleImport,
 	SemanticSharedDefinition,
+	SemanticStateClassInstance,
 	SemanticSharedCallbackBinding,
 	SemanticSharedCallbackInvocation,
 	SemanticSharedInstance,
@@ -42,17 +44,18 @@ import type {
 	SemanticRowLocalReads,
 } from '../../artifacts.ts';
 import type { FrameworkApiName } from './imports.ts';
+import type { ComputedBody } from './storage-lookup.ts';
 import type { StyleConstResolver } from './style-object.ts';
 import { NATIVE_FACTS, nativeFactsHandle, type NativeFactsHandle } from './native-facts-flag.ts';
 import { moduleSemantics, type ModuleSemantics } from './shared-ast.ts';
 
 export type ArmGuard =
-	| { readonly kind: 'if'; readonly test: AnyNode; readonly holds: boolean }
-	| { readonly kind: 'case'; readonly discriminant: AnyNode; readonly test: AnyNode }
+	| { readonly kind: 'if'; readonly test: Node; readonly holds: boolean }
+	| { readonly kind: 'case'; readonly discriminant: Node; readonly test: Node }
 	| {
 			readonly kind: 'default';
-			readonly discriminant: AnyNode;
-			readonly tests: ReadonlyArray<AnyNode>;
+			readonly discriminant: Node;
+			readonly tests: ReadonlyArray<Node>;
 	  };
 
 export type MutableSemanticGraphArtifact = {
@@ -105,11 +108,13 @@ export type MutableSemanticGraphArtifact = {
 		readonly id: string;
 		readonly anchorOrder: number;
 		readonly parentBoundaryId?: string;
+		readonly parentBoundaryArm?: number;
 		readonly componentName?: string;
 		/** The name `@catch (name)` binds the rejection to. */
 		readonly errorName?: string;
 		errorGraphNodeId?: string;
 		readonly gateGraphNodeId?: string;
+		readonly waitsForInner?: true;
 		/** Where the `@try` keyword is written. */
 		readonly keywordSpan?: SourceSpan;
 	}>;
@@ -149,6 +154,18 @@ export type FormCandidate = {
 	readonly leavesByDesign?: true;
 };
 
+/** What an imported name, or a member of an imported namespace, stands for. */
+export type ImportedExport = {
+	readonly type: 'ImportedExport';
+	readonly source: string;
+	readonly name: string;
+};
+
+export type AssignedClassInstance = SemanticStateClassInstance & {
+	/** The class when this module declares it, or the export it is imported as. */
+	readonly declaration: ClassDeclaration | ClassExpression | ImportedExport | null;
+};
+
 export type WalkState = {
 	readonly filename: string;
 	readonly moduleId: string;
@@ -175,11 +192,11 @@ export type WalkState = {
 	/** What this build compiles for; `@markless/device` and `platform` fold to its constants. */
 	readonly target: BuildTarget;
 	/** `@if` chains the target's constants decide, and the arm each keeps (null: none). */
-	readonly foldedIfs: Map<AnyNode, number | null>;
+	readonly foldedIfs: Map<Node, number | null>;
 	/** The target-constant analysis when this build passed it; absent in the browser's in-page compiler. */
 	readonly deviceTarget: DeviceTargetFacts | null;
 	/** `{expr}` containers whose value the target's constants decide, as the text they render. */
-	readonly foldedTexts: Map<AnyNode, string>;
+	readonly foldedTexts: Map<Node, string>;
 	/** Props the host provides only while rendering on the server, by component export. */
 	readonly serverOnlyProps: ReadonlyArray<{
 		readonly exportName: string;
@@ -197,11 +214,14 @@ export type WalkState = {
 	readonly hostParents: Map<string, string>;
 	/** Components whose own markup holds an `attach`. */
 	readonly attachComponentNames: Set<string>;
+	readonly rowAttachComponentNames: Set<string>;
 	readonly behaviorCallbackComponentNames: Set<string>;
 	/** Template values already refused at their use site; the walk must not treat them as markup again. */
 	readonly handledTemplateValues: WeakSet<object>;
 	/** Analyzer symbol id of each state() declaration whose initializer holds a class instance, to its graph binding id. */
 	readonly stateClassBindings: Map<number, string>;
+	/** The class instances written to a state after it is created, by the state's graph node id. */
+	readonly assignedClassInstances: Map<string, ReadonlyArray<AssignedClassInstance>>;
 	currentComponentName: string | null;
 	currentComponentId: string | null;
 	/** Where the walked component's body starts: an offset its own names resolve from. */
@@ -216,7 +236,7 @@ export type WalkState = {
 	/** Source span of each keyed repeat's item declaration, by repeat id. */
 	readonly keyedRepeatItemSpans: Map<string, { readonly start: number; readonly end: number }>;
 	/** The `index` identifier and collection expression of each keyed repeat that declares an index, by repeat id. */
-	readonly keyedRepeatIndexes: Map<string, { readonly index: AnyNode; readonly collection: AnyNode }>;
+	readonly keyedRepeatIndexes: Map<string, { readonly index: Node; readonly collection: Node }>;
 	currentHostNodeId: string | null;
 	// Set while walking a branch arm's own body. `hostNodeId` is the enclosing
 	// host at arm entry: a read still seeing it has no host of its own inside
@@ -241,6 +261,8 @@ export type WalkState = {
 	// The nearest `@try` with a `@catch` whose @try arm holds the current node.
 	currentCatchBoundaryId: string | null;
 	currentSharedDefinitionId: string | null;
+	/** What the shared() factory being walked declares. */
+	currentFactoryLocals: ReadonlyMap<string, FactoryLocal>;
 	// 'branch' is a plain `if` statement in the body; 'arm' is an @if/@switch arm, where a state() can be arm-local.
 	currentCreationSite: 'computed' | 'handler' | 'helper' | 'branch' | 'arm' | 'loop' | 'row' | null;
 	currentFunctionSite: 'computed' | 'handler' | 'helper' | null;
@@ -258,34 +280,36 @@ export type WalkState = {
 	/** The host element each component edge sits inside, in its parent's own markup. */
 	edgeHosts: Map<string, string>;
 	currentHelperCall: HelperStateCallSite | null;
-	helperFunctions: Map<string, AnyNode>;
+	helperFunctions: Map<string, FunctionDeclaration>;
 	// `checkbox.root` -> `CheckboxRoot` for module-scope objects that hold
 	// components, so a member tag can name the component every pass knows.
 	memberTagTargets: Map<string, string>;
+	/** The names of every component this module declares. */
+	moduleComponents: ReadonlySet<string>;
 	// Lazily created once per file: style attributes that reference same-file
 	// consts resolve through it.
 	styleConstResolver: StyleConstResolver | null;
 	/** Each computed's body, read once every binding is known to work out its storage lookup. */
 	readonly computedBodies: Map<
 		string,
-		{ readonly body: AnyNode; readonly dependencies?: ReadonlyArray<SemanticGraphDependency> }
+		{ readonly body: ComputedBody; readonly dependencies?: ReadonlyArray<SemanticGraphDependency> }
 	>;
 	pendingComputedDependencies: Array<{
 		readonly graphNodeId: string;
-		readonly body: AnyNode | undefined;
+		readonly body: Node | undefined;
 		readonly sharedDefinitionId: string | null;
 	}>;
 	/** The graph values each state()'s unfolded initial value reads, checked once async reach is known. */
 	stateInitializerReads: Array<{
 		readonly graphNodeId: string;
-		readonly initial: AnyNode;
+		readonly initial: Node;
 		readonly reads: ReadonlyArray<SemanticGraphDependency>;
 	}>;
 	componentLocalBindings: Map<
 		string,
 		{
 			readonly declaration: SemanticLocalDeclaration;
-			readonly initializerNode?: AnyNode;
+			readonly initializerNode?: Node;
 		}
 	>;
 	/** Component-local binding id per `start:end` of the use that resolves to it. */
@@ -319,7 +343,7 @@ export type DeferredComputedWrite = {
 	readonly componentName: string | null;
 };
 
-export type SemanticGraphWalk = (node: AnyNode | null | undefined, state: WalkState) => void;
+export type SemanticGraphWalk = (node: Node | null | undefined, state: WalkState) => void;
 
 export function createMutableSemanticGraphArtifact(
 	filename: string,
@@ -410,9 +434,11 @@ export function createWalkState(input: {
 		relayCancelRefusals: [],
 		hostParents: new Map(),
 		attachComponentNames: new Set(),
+		rowAttachComponentNames: new Set(),
 		behaviorCallbackComponentNames: new Set(),
 		handledTemplateValues: new WeakSet<object>(),
 		stateClassBindings: new Map(),
+		assignedClassInstances: new Map(),
 		currentComponentName: null,
 		currentComponentId: null,
 		currentComponentBodyStart: null,
@@ -434,6 +460,7 @@ export function createWalkState(input: {
 		currentAsyncArmHostNodeId: null,
 		currentCatchBoundaryId: null,
 		currentSharedDefinitionId: null,
+		currentFactoryLocals: new Map(),
 		currentCreationSite: null,
 		currentFunctionSite: null,
 		deferredComputedWrites: [],
@@ -448,6 +475,7 @@ export function createWalkState(input: {
 		currentHelperCall: null,
 		helperFunctions: new Map(),
 		memberTagTargets: new Map(),
+		moduleComponents: new Set(),
 		styleConstResolver: null,
 		computedBodies: new Map(),
 		pendingComputedDependencies: [],
@@ -467,7 +495,7 @@ export function createWalkState(input: {
 	};
 }
 
-export type ModuleScopeDeclarationNode = AnyNode;
+export type ModuleScopeDeclarationNode = Node;
 
 export type HelperStateCallSite = {
 	readonly componentName: string;

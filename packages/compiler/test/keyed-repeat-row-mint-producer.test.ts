@@ -8,11 +8,15 @@ import { KEYED_REPEAT_ROW_MINT_UNSUPPORTED_CODE } from '../src/passes/public-ren
 
 async function compilePage(body: string) {
 	return compileTsrxModule({
-		filename: 'src/Rows.tsrx',
+		filename: 'src/Rows.tsui',
 		source: `import { state } from '@markless/core';
 
 function Cell({ label }) @{
 	<span>{label}</span>
+}
+
+function Frame({ children }) @{
+	<div>{children}</div>
 }
 
 // A bare call: the read collector cannot see inside it, so it mints no computed
@@ -89,6 +93,61 @@ test('a row calling a method on that cell mints from the expression and stays si
 	]);
 });
 
+test('an @if passed as children follows the row item and page state, and only an inner @if over page state warns', async () => {
+	const pass = (branch: string) =>
+		compilePage(`<ul>@for (const row of rows; key row.id) { <li><Frame>${branch}</Frame></li> }</ul>`);
+	const byItem = await pass('@if (row.on) { <em>{row.label}</em> }');
+	expect(rowMintWarnings(byItem)).toEqual([]);
+	expect(rowRecord(byItem)?.rowComponent).toBeDefined();
+	for (const branch of [
+		`@if (chosen === 'a') { <em>on</em> }`,
+		'@if (row.on) { <em>{chosen}</em> }',
+		'@if (row.id === chosen) { <Cell label={row.label} /> }',
+	]) {
+		const byPage = await pass(branch);
+		expect(rowMintWarnings(byPage)).toEqual([]);
+		expect(rowRecord(byPage)?.rowComponent?.rowChunkId).toBeDefined();
+		// No path counts to it: the browser finds it by its markers wherever <Frame> puts its children.
+		expect(rowRecord(byPage)?.rowTemplate?.branchSlots).toEqual([
+			expect.objectContaining({ path: [], branchId: 'branch-site:0' }),
+		]);
+		expect(byPage.protocolView.branches ?? []).toEqual([]);
+	}
+	const inner = await pass(`@if (row.on) { <em>@if (chosen === 'a') { <b>on</b> }</em> }`);
+	expect(rowMintWarnings(inner)).toEqual([['warning', expect.stringContaining('<Frame>')]]);
+	expect(rowRecord(inner)?.rowComponent).toBeUndefined();
+});
+
+test('the warning for such an @if says first which rows keep the old content, and names the fix', async () => {
+	const warn = async (test: string) => {
+		const compiled = await compilePage(
+			`<ul>@for (const row of rows; key row.id) { <li><Frame>@if (${test}) { <em>@if (chosen) { <b>on</b> }</em> }</Frame></li> }</ul>`,
+		);
+		const found = compiled.publicRenderPlan.diagnostics.filter(
+			(entry) => entry.code === KEYED_REPEAT_ROW_MINT_UNSUPPORTED_CODE,
+		);
+		expect(found).toHaveLength(1);
+		return { message: found[0]!.message, fix: found[0]!.suggestions![0]!.message };
+	};
+	const byPage = await warn(`chosen === 'a'`);
+	expect(byPage.message).toMatch(
+		/^When `chosen === 'a'` changes, only the last row of this @for over row changes, and the other rows keep showing the old content of the @if \(chosen === 'a'\) inside <Frame>\. /,
+	);
+	expect(byPage.message).toContain('silently ignore every new one');
+	expect(byPage.fix).toContain('Move the @if into a component of its own');
+	const byItem = await warn('row.on');
+	expect(byItem.message).toMatch(/^When `row\.on` or a value it shows changes, every row of this @for over row keeps showing the old content /);
+});
+
+test("a press among a row component's children reads the row's item from the row it is in", async () => {
+	const compiled = await compilePage(
+		`<ul>@for (const row of rows; key row.id) { <li><Frame><button type="button" onClick={() => { chosen = row.id; }}>pick</button></Frame></li> }</ul>`,
+	);
+	const press = compiled.symbolModules.modules.filter((module) => module.source.includes('.id'));
+	expect(press).toHaveLength(1);
+	expect(press[0]!.source).toContain('locals');
+});
+
 // A test over page state flips per row from the row template, so the row can grow too.
 test('a row holding an @if over page state mints and stays silent', async () => {
 	const compiled = await compilePage(
@@ -159,7 +218,7 @@ test('a wrapper whose value the owner reads from page state builds around its co
 
 // A wrapper holding a construct is refused by the same clause for the same
 // reason: its anchors were counted once, for the rows the page served.
-test('a wrapper holding an item-only branch beside a component renders its whole row chunk', async () => {
+test('a wrapper holding an item-only branch beside a component renders its whole row chunk, and draws that arm by itself', async () => {
 	const compiled = await compilePage(
 		`<ul>@for (const row of rows; key row.id) { <li>@if (row.on) { <em>on</em> }<Cell label={row.label} /></li> }</ul>`,
 	);
@@ -169,7 +228,12 @@ test('a wrapper holding an item-only branch beside a component renders its whole
 		componentName: 'App',
 		rowChunkId: 'repeat:repeat:0:row',
 	});
-	expect(rowRecord(compiled)?.rowTemplate).toBeUndefined();
+	expect(rowRecord(compiled)?.rowTemplate?.branchSlots).toEqual([
+		expect.objectContaining({
+			arms: [{ html: '<em>on</em>' }, { html: '' }],
+			drawnArms: [expect.any(String), expect.any(String)],
+		}),
+	]);
 });
 
 test('a wrapper holding a page-state branch beside a component flips that branch in its rendered row', async () => {
@@ -241,9 +305,9 @@ test('a row of two components mints its whole row chunk and stays silent', async
 // Unlinked, the second child's markup is unknown, so the clause names that child rather than the first.
 test('a row whose component from another module was not compiled names that component', async () => {
 	const compiled = await compileTsrxModule({
-		filename: 'src/Rows.tsrx',
+		filename: 'src/Rows.tsui',
 		source: `import { state } from '@markless/core';
-import { Far } from './far.tsrx';
+import { Far } from './far.tsui';
 function Cell({ label }) @{
 	<span>{label}</span>
 }

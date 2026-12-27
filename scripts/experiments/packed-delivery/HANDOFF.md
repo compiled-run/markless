@@ -134,14 +134,14 @@ Evidence: [STAGED-RECOVERY.md](STAGED-RECOVERY.md), `prerender-trigger-recovery.
 - Workspace/fixture/template manifests moved to Vite Plus 0.3.1 and its bundled Vite alias, with a shared Vitest version. The old Vite Plus engine embedded Rolldown 1.2.5 despite a separate 1.2.7 installation and emitted invalid SSR namespace exports in a Nitro rebundle. The newer engine fixed the recorded reproduction. See [SSR-TOOLCHAIN.md](SSR-TOOLCHAIN.md).
 - Fixture scripts use `vp`; the alias is not a standalone `vite` binary. Preserve lockfile/override coherence rather than updating only one manifest.
 - Root `vite.config.ts` enables eager declaration loading only for the router; a package-build plus declaration-consumer regression pins the repair. The previous 19 missing declaration exports were fixed, and root package build subsequently passed. The old SSR report's declaration failure is historical.
-- Twoslash tooling reuses parsed imported type documents with bounded inactive retention, while preserving isolated fence globals. Router import scans cache with code/filename invalidation. Packed output edits/name scans avoid repeated whole-pack copying. Emitted-JS scans use Rolldown's parser; authored TSRX retains its existing parser boundary.
+- Twoslash tooling reuses parsed imported type documents with bounded inactive retention, while preserving isolated fence globals. Router import scans cache with code/filename invalidation. Packed output edits/name scans avoid repeated whole-pack copying. Emitted-JS scans use Rolldown's parser; authored TSUI retains its existing parser boundary.
 - The website's typecheck delegates to its Markless-aware checker. Experiment result copies are excluded from ordinary test discovery.
 
 Recorded full build medians, excluding separate SEO generation: ordinary docs 27.38 to 23.22 seconds; then-experimental packed docs 60.56 to 28.23 seconds. These are historical paired measurements, not a promise about today's full build. See [BUILD-TIMES.md](BUILD-TIMES.md).
 
 ### 10. Specifications and goal documents
 
-Working-tree changes also exist in `specs/framework/06-runtime-resumer.md` and `10-render-architecture.md`. Verify their current wording against the accepted nonblocking ESM implementation using the spec-maintenance skill before editing or declaring reconciliation complete.
+Working-tree changes also exist in `docs/specs/framework/06-runtime-resumer.md` and `10-render-architecture.md`. Verify their current wording against the accepted nonblocking ESM implementation using the spec-maintenance skill before editing or declaring reconciliation complete.
 
 GOAL.md now makes usable-interaction performance primary. Its 20% first-use median improvement is a working target introduced while rewriting the plan, not an achieved result or an owner-supplied numeric requirement. BENCHMARK-DEMO.md expands comparison beyond Qwik. The new benchmark has no implementation or deployment yet.
 

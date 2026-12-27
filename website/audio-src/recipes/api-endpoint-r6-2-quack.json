@@ -1,0 +1,20 @@
+{
+	"event": "api-endpoint-r6-2-quack",
+	"range": [100, 400],
+	"takes": [
+		{
+			"take": "a",
+			"says": "The party duck says Quack: one real mallard quack (Mikes-MultiMedia), about 130 ms, when its bubble pops up at the end of the turn",
+			"vary": { "pitch": 0.4, "gain": 1 },
+			"layers": [{ "files": ["freesound/418509.mp3@0+130", "freesound/418509.mp3@0+130", "freesound/418509.mp3@0+130"], "filters": [{ "type": "highpass", "freq": 150 }], "env": { "points": [[0, 1], [100, 0.8], [130, 0]] }, "gain": 0 }],
+			"bus": { "tail": -46, "fade": 40 }
+		},
+		{
+			"take": "b",
+			"says": "Two real quacks from a duck in Sweden (calodas), the second answering the first, about 400 ms",
+			"vary": { "pitch": 0.4, "gain": 1 },
+			"layers": [{ "files": ["freesound/188375.mp3@0+400"], "filters": [{ "type": "highpass", "freq": 150 }], "env": { "points": [[0, 1], [330, 0.8], [400, 0]] }, "gain": 0 }],
+			"bus": { "tail": -46, "fade": 40 }
+		}
+	]
+}

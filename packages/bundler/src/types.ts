@@ -77,6 +77,8 @@ export interface MarklessVirtualModule {
 	/** `render-data-records` only: the records themselves, for the build to list. */
 	compiledRecords?: ReadonlyArray<import('@markless/serializer').CompiledRecordSource>;
 	/** `render-data` only: what a route's build is known by, so a page can tell that its server runs another one. */
+	/** The render data of each child this render data imports, in the form it imports. */
+	renderDataChildren?: ReadonlyArray<string>;
 	wiring?: { readonly key: string; readonly children: ReadonlyArray<string>; readonly asksPage: boolean };
 	symbolClaims?: ReadonlyArray<string>;
 	/** A grouped symbol module: the symbols whose code it holds. */
@@ -99,6 +101,8 @@ export interface TransformTsrxModuleInput {
 	/** Root-relative id the compiler spells every minted id from; defaults to `filename`. */
 	moduleId?: string;
 	source: string;
+	/** The text of another module, for an error that points into it. */
+	textOf?: (file: string) => Promise<string | undefined>;
 	dev?: boolean;
 	importedModuleInterfaces?: SemanticGraphInput['importedModuleInterfaces'];
 	importedModuleConstants?: SemanticGraphInput['importedModuleConstants'];
@@ -353,6 +357,8 @@ export type MarklessRolldownPluginApi = {
 	rowBehaviors: () => boolean;
 	freshSharedSeeds: (linksNext?: boolean) => boolean;
 	writtenClientOutput: () => { readonly dir: string; readonly files: ReadonlyArray<string> } | undefined;
+	/** A fact of the last client build by asset name, such as `build/compiled-records.json`, for a later environment to read. */
+	clientBuildFact: (file: string) => string | undefined;
 	unbuiltRows: () => boolean;
 	armWidgets: (linksNext?: boolean) => boolean;
 	changingProps: () => ReadonlyMap<string, ChangingProps>;
@@ -366,12 +372,14 @@ export type MarklessRolldownPluginApi = {
 	/** Per component file of a route: the child files it imports only for arms no caller on the route renders. */
 	unreachableChildren: import('./build/interaction-closures.ts').UnreachableChildren;
 	/** The server reads in child components that a caller breaks, once the client graph is complete. */
+	/** Compiles again the components of the client graph whose callers, all known now, decide their code otherwise. */
+	relinkCallerDecided: (busy: boolean, prepare: () => Promise<string | undefined>) => Promise<void>;
 	refusedChildReads: (
 		graph: import('./child-server-reads.ts').ChildReadGraph,
 	) => Promise<ReadonlyArray<import('./prop-flow.ts').ChildReadRefusal>>;
 	/** The style modules a compiled source and the components it imports bring, in the order its imports run. */
 	styleOrder: (source: string) => Iterable<string> | undefined;
-	/** A host plugin names the components a non-TSRX page renders (an MDX page), each with props fixed at build time. */
+	/** A host plugin names the components a non-TSUI page renders (an MDX page), each with props fixed at build time. */
 	recordLiteralComponentInstances: (
 		source: string,
 		instances: ReadonlyArray<import('./prop-flow.ts').LiteralComponentInstance>,
@@ -389,4 +397,7 @@ export type ClientBuildHandoff = {
 	readonly prerenderWakeCapabilities: ReadonlyArray<readonly [string, boolean]>;
 	readonly styleClosures: ReadonlyArray<readonly [string, ReadonlyArray<string>]>;
 	readonly changingProps: ReadonlyArray<readonly [string, ChangingProps]>;
+	/** The build facts later environments read, by asset name. */
+	readonly buildFacts: ReadonlyArray<readonly [string, string]>;
+	readonly printedWarnings: import('./compiler-warnings.ts').PrintedCompilerWarnings;
 };

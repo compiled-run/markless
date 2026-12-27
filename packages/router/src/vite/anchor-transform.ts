@@ -1,4 +1,8 @@
 import { ELEMENT_ONLY_ATTRIBUTE_MISPLACED_CODE } from '@markless/compiler';
+import {
+	MARKLESS_SOURCE_ENDING_PATTERN,
+	MARKLESS_SOURCE_ENDINGS,
+} from '@markless/compiler/source-files';
 import { parseTsrxModule } from './tsrx-ast.ts';
 import type { RouteManifestRoute } from '../route-manifest.ts';
 import { buildRouteManifestFromFileIds } from '../route-manifest.ts';
@@ -16,7 +20,9 @@ import {
 
 const ROUTE_HREF_HELPER_ID = 'virtual:markless-router/route-href';
 const PREFETCH_HELPER = '__marklessPrefetchAttribute';
-const JSX_FILE_FILTER = /\.(?:[jt]sx|tsrx)(?:$|\?)/;
+const JSX_FILE_FILTER = new RegExp(`\\.(?:[jt]sx|${MARKLESS_SOURCE_ENDING_PATTERN})(?:$|\\?)`);
+const isMarklessModule = (id: string) =>
+	MARKLESS_SOURCE_ENDINGS.some((ending) => id.includes(ending));
 const VIRTUAL_MODULE_ID = /^\0/;
 const REWRITE_CACHE_LIMIT = 2048;
 const ROUTER_IMPORT_SOURCES = new Set(['@markless/router', '@markless/core/router']);
@@ -73,14 +79,14 @@ export function anchorTransformPlugin(): Plugin {
 					await refreshRoutes(this.fs);
 				}
 
-				const key = `${id.includes('.tsrx') ? 'tsrx' : id.includes('.jsx') ? 'jsx' : 'tsx'}\0${code}`;
+				const key = `${isMarklessModule(id) ? 'tsrx' : id.includes('.jsx') ? 'jsx' : 'tsx'}\0${code}`;
 				let transformed = rewrites.get(key);
 				if (transformed === undefined) {
 					const ast = parseTransformAst(code, id, (source, options) =>
 						this.parse(source, options),
 					);
-					transformed = transformAnchorSource(code, ast, routePatterns);
-					if (id.includes('.tsrx')) {
+					transformed = transformAnchorSource(code, ast, routePatterns, id);
+					if (isMarklessModule(id)) {
 						const linkedAst =
 							transformed === code
 								? ast
@@ -104,7 +110,8 @@ export function anchorTransformPlugin(): Plugin {
 			await refreshRoutes(this.fs);
 		},
 		async watchChange() {
-			await refreshRoutes(this.fs);
+			// The route types plugin reports a refused page file; links keep the routes known before it.
+			await refreshRoutes(this.fs).catch(() => {});
 		},
 	};
 }
@@ -198,7 +205,7 @@ function parseTransformAst(
 	id: string,
 	parse: (source: string, options: Record<string, unknown>) => unknown,
 ): Node {
-	if (id.includes('.tsrx')) {
+	if (isMarklessModule(id)) {
 		return parseTsrxModule(code) as unknown as Node;
 	}
 
@@ -217,10 +224,12 @@ function isTransformCandidateCode(code: string) {
 	);
 }
 
+/** Lowers route-pattern links to addresses; `file` puts the link's place on an error. */
 export function transformAnchorSource(
 	code: string,
 	astInput: unknown,
 	routePatterns: RoutePatternMap,
+	file?: string,
 ) {
 	const ast = node(astInput);
 	if (!ast) {
@@ -252,22 +261,29 @@ export function transformAnchorSource(
 			return;
 		}
 
+		const refuse = (message: string, at: Node): never =>
+			fail(file ? `${message}\nat ${placeOf(code, at, file)}` : message);
 		const routeParams = routePatterns.get(hrefValue);
 		if (!routeParams) {
-			fail(`Typed route error: ${hrefValue} does not match any route in pages/.`);
+			const nearest = nearestRoute(hrefValue, routePatterns.keys());
+			return refuse(
+				`Typed route error: ${hrefValue} does not match any route in pages/.${nearest ? ` Did you mean ${nearest}?` : ''}`,
+				href,
+			);
 		}
 
 		const params = findJsxAttribute(attributes, 'params');
 		if (!params) {
-			fail(missingParamsMessage(hrefValue, routeParams));
+			return refuse(missingParamsMessage(hrefValue, routeParams), href);
 		}
 
 		const paramsExpression = jsxExpression(node(params.value));
 		if (!paramsExpression) {
-			fail(missingParamsMessage(hrefValue, routeParams));
+			return refuse(missingParamsMessage(hrefValue, routeParams), params);
 		}
 
-		validateObjectLiteralParams(hrefValue, routeParams, paramsExpression);
+		const problem = objectLiteralParamsProblem(hrefValue, routeParams, paramsExpression);
+		if (problem) return refuse(problem, params);
 
 		const staticParams = staticObjectValue(paramsExpression);
 		if (staticParams) {
@@ -359,28 +375,63 @@ function routePatternMap(manifest: { routes: readonly RouteManifestRoute[] }) {
 	);
 }
 
-function validateObjectLiteralParams(
+/** `file:line:column` of a node in the module `id`. */
+function placeOf(code: string, at: Node, id: string) {
+	const lines = code.slice(0, rangeOf(at).start).split('\n');
+	return `${id.replace(/[?#].*$/s, '')}:${lines.length}:${lines.at(-1)!.length + 1}`;
+}
+
+/** The route a mistyped pattern most likely meant; a parameter's own name does not count against it. */
+function nearestRoute(written: string, patterns: Iterable<string>) {
+	const spelling = (pattern: string) => pattern.replace(/\[[^\]]*\]/g, '[]');
+	const target = spelling(written);
+	let nearest: string | undefined;
+	let fewest = Math.floor(target.length / 3) + 1;
+	for (const pattern of patterns) {
+		const distance = editDistance(target, spelling(pattern));
+		if (distance < fewest) [nearest, fewest] = [pattern, distance];
+	}
+	return nearest;
+}
+
+function editDistance(left: string, right: string) {
+	let row = Array.from({ length: right.length + 1 }, (_, index) => index);
+	for (let i = 1; i <= left.length; i++) {
+		const next = [i];
+		for (let j = 1; j <= right.length; j++)
+			next[j] = Math.min(
+				row[j]! + 1,
+				next[j - 1]! + 1,
+				row[j - 1]! + (left[i - 1] === right[j - 1] ? 0 : 1),
+			);
+		row = next;
+	}
+	return row[right.length]!;
+}
+
+function objectLiteralParamsProblem(
 	pattern: string,
 	routeParams: readonly RouteParam[],
 	paramsExpression: Node,
-) {
+): string | undefined {
 	if (paramsExpression.type !== 'ObjectExpression') {
-		return;
+		return undefined;
 	}
 
 	const expected = new Set(routeParams.map((param) => param.name));
 	const actual = objectLiteralKeys(paramsExpression);
 	const unknown = actual.filter((param) => !expected.has(param));
 	if (unknown.length > 0) {
-		fail(`Typed route error: ${pattern} does not define param:\n${list(unknown)}`);
+		return `Typed route error: ${pattern} does not define param:\n${list(unknown)}`;
 	}
 
 	const missing = routeParams
 		.map((param) => param.name)
 		.filter((param) => !actual.includes(param));
 	if (missing.length > 0) {
-		fail(`Typed route error: ${pattern} requires params:\n${list(missing)}`);
+		return `Typed route error: ${pattern} requires params:\n${list(missing)}`;
 	}
+	return undefined;
 }
 
 function objectLiteralKeys(expression: Node) {

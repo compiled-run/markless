@@ -1,6 +1,9 @@
-import { componentExportPath, linkedComponentTarget } from '../link/component-target.ts';
+import type { JSXCodeBlock } from '@markless/yuku';
+import type { FunctionParameter, JSXSpreadAttribute, Node } from '@markless/yuku/yuku';
+import { is } from '@markless/yuku/yuku/utils';
+import { componentExportedAs, componentExportPath, componentImport, linkedComponentTarget } from '../link/component-target.ts';
 import { isEventAttribute, normalizeEventName } from '../../ast/events.ts';
-import { asNodes, getIdentifierName, unwrapTypeAssertion, type AnyNode } from '../../ast/nodes.ts';
+import { getIdentifierName, isFunctionNode, unwrapTypeAssertion } from '../../ast/nodes.ts';
 import {
 	expressionSource,
 	expressionSourceOrFallback,
@@ -27,6 +30,8 @@ import {
 	memberTagPropertyPath,
 	memberTagRootName,
 	unwrapExpressionContainer,
+	type ElementNode,
+	type ModuleComponent,
 } from '../../ast/tsrx.ts';
 import {
 	graphBindingMap,
@@ -40,6 +45,7 @@ import { constantPropValue } from './constant-props.ts';
 import { repeatRowBindsName } from './collect-repeat.ts';
 import { readsRowItem, rowItemRead } from './row-item-read.ts';
 import { tagRenderedProp } from './prop-tag.ts';
+import { tagNamesValue, tagTarget } from './tag-target.ts';
 import { resolveSharedInstanceGraphPath } from './collect-shared.ts';
 import {
 	type GraphReadScope,
@@ -62,6 +68,8 @@ import {
 	memberTagPartMissingDiagnostic,
 	memberTagUnresolvedDiagnostic,
 	componentTagUnresolvedDiagnostic,
+	componentPickedTagDiagnostic,
+	componentValueTagDiagnostic,
 	componentPropTagDiagnostic,
 } from './diagnostics.ts';
 import type { SemanticGraphWalk, WalkState } from './types.ts';
@@ -87,16 +95,14 @@ import {
 } from './collect-sync-policy.ts';
 import { NATIVE_FACTS, nativeCollectors } from './native-facts-flag.ts';
 
-export function collectComponentProps(component: AnyNode, state: WalkState): void {
-	const firstParam = asNodes(component.params)[0];
+export function collectComponentProps(component: ModuleComponent, state: WalkState): void {
+	const [firstParam] = component.node.params;
 	if (!firstParam || !state.currentComponentId || !state.currentComponentName) return;
 	const span = sourceSpan(firstParam, state.filename);
-	if (!span) return;
 	const bindingId = `binding:${span.start}:${span.end}`;
 
 	if (firstParam.type === 'Identifier') {
-		const name = getIdentifierName(firstParam);
-		if (!name) return;
+		const { name } = firstParam;
 
 		state.graph.graphBindings.push({
 			id: 'prop:props',
@@ -139,45 +145,44 @@ export function collectComponentProps(component: AnyNode, state: WalkState): voi
 		componentId: state.currentComponentId,
 		componentName: state.currentComponentName,
 		propPath: [],
-		bodyMaterializedReads: bodyMaterializedReads(component.body as AnyNode | undefined, state),
+		bodyMaterializedReads: bodyMaterializedReads(component.block, state),
 	});
 }
 
 // Body code that runs only while the page renders, where the destructured local already holds the default: seeds and state() initializers.
-function bodyMaterializedReads(body: AnyNode | undefined, state: WalkState): ReadonlyArray<SourceSpan> {
-	return asNodes(body?.body).flatMap((statement) => {
+function bodyMaterializedReads(block: JSXCodeBlock, state: WalkState): ReadonlyArray<SourceSpan> {
+	return block.body.flatMap((statement) => {
 		if (statement.type === 'VariableDeclaration')
-			return asNodes(statement.declarations).flatMap((declarator) => {
-				const init = declarator.init as AnyNode | undefined;
+			return statement.declarations.flatMap(({ init }) => {
 				const api = getFrameworkApiForCall(init, state.frameworkApiImports);
-				const span = init && (api === 'state' || api === 'storage') && sourceSpan(init, state.filename);
-				return span ? [span] : [];
+				return init && (api === 'state' || api === 'storage')
+					? [sourceSpan(init, state.filename)]
+					: [];
 			});
-		const expression =
-			statement.type === 'ExpressionStatement'
-				? (statement.expression as AnyNode | undefined)
-				: undefined;
-		const right = expression?.right as AnyNode | undefined;
-		const span = right && sourceSpan(right, state.filename);
+		const expression = statement.type === 'ExpressionStatement' ? statement.expression : null;
 		return expression?.type === 'AssignmentExpression' &&
 			expression.operator === '=' &&
-			(expression.left as AnyNode | undefined)?.type === 'MemberExpression' &&
-			span
-			? [span]
+			expression.left.type === 'MemberExpression'
+			? [sourceSpan(expression.right, state.filename)]
 			: [];
 	});
 }
 
 // Whether the analyzer binds the tag's name to a declaration in this file (an import, a component, a prop).
-function tagNamesBinding(node: AnyNode, state: WalkState): boolean {
-	const tag = getElementTagNode(node);
-	if (typeof tag?.start !== 'number') return true;
-	return resolvedSymbolAt(state.semantic(), tag.start) !== null;
+const tagNamesBinding = (node: ElementNode, state: WalkState): boolean =>
+	resolvedSymbolAt(state.semantic(), getElementTagNode(node).start) !== null;
+
+/** Whether the tag names a constant of the module. */
+function moduleValueTag(node: ElementNode, state: WalkState): boolean {
+	const tagName = getElementTagName(node);
+	const module = state.semantic();
+	const declared = tagName ? module.rootScope.find(tagName)?.id : undefined;
+	return declared !== undefined && resolvedSymbolAt(module, getElementTagNode(node).start) === declared;
 }
 
 /** Records the edge a component tag opens and returns its id; null for a host tag. */
 export function collectComponentEdge(
-	node: AnyNode,
+	node: ElementNode,
 	state: WalkState,
 	walk: SemanticGraphWalk,
 ): string | null {
@@ -186,10 +191,11 @@ export function collectComponentEdge(
 	if (!state.currentComponentName) return null;
 
 	// A member tag off a local object names that object's component directly.
-	const localTarget = state.memberTagTargets.get(tagName) ?? tagName;
+	const localTarget = tagTarget(node, tagName, state);
 	const link = resolveImportedChildComponent(localTarget, state);
 	const childComponentName = link.childComponentName;
 	const importSource = link.importSource;
+	const renderedProp = importSource.importSource ? undefined : tagRenderedProp(getElementTagNode(node), state);
 	if (isMemberTagName(childComponentName) && !importSource.importSource) {
 		state.graph.diagnostics.push(
 			memberTagUnresolvedDiagnostic({
@@ -203,18 +209,25 @@ export function collectComponentEdge(
 		state.graph.diagnostics.push(
 			componentTagUnresolvedDiagnostic({ tagName, node, filename: state.filename }),
 		);
-	} else if (isMemberTagName(tagName) && link.missingPart) {
+	} else if (!importSource.importSource && !renderedProp && tagNamesValue(node, state)) {
+		state.graph.diagnostics.push(
+			moduleValueTag(node, state)
+				? componentValueTagDiagnostic({ tagName, node, filename: state.filename })
+				: componentPickedTagDiagnostic({ tagName, node, filename: state.filename }),
+		);
+	} else if (link.missingPart && (isMemberTagName(localTarget) || link.missingPart.certain)) {
 		state.graph.diagnostics.push(
 			memberTagPartMissingDiagnostic({
 				tagName,
 				partName: link.missingPart.partName,
 				importSource: link.missingPart.importSource,
 				served: link.missingPart.served,
+				isOtherValue: link.missingPart.isOtherValue,
 				node,
 				filename: state.filename,
 			}),
 		);
-	} else if (isMemberTagName(tagName) && link.nestedPart) {
+	} else if (isMemberTagName(localTarget) && link.nestedPart) {
 		state.graph.diagnostics.push(
 			memberTagNestedPartDiagnostic({
 				tagName,
@@ -227,7 +240,6 @@ export function collectComponentEdge(
 		);
 	}
 
-	const renderedProp = importSource.importSource ? undefined : tagRenderedProp(getElementTagNode(node), state);
 	if (renderedProp?.[0] !== undefined)
 		state.graph.diagnostics.push(
 			componentPropTagDiagnostic({
@@ -264,7 +276,8 @@ export function collectComponentEdge(
 	});
 
 	for (const attribute of getElementAttributes(node)) {
-		const expression = unwrapExpressionContainer(attribute.value as AnyNode | undefined);
+		if (isSpreadAttribute(attribute)) continue;
+		const expression = unwrapExpressionContainer(attribute.value);
 		if (!expression) continue;
 
 		collectExpressionReads(expression, state);
@@ -275,7 +288,7 @@ export function collectComponentEdge(
 }
 
 function componentPropBindings(
-	node: AnyNode,
+	node: ElementNode,
 	state: WalkState,
 	childComponentName: string,
 	link?: { readonly childComponentName: string; readonly importSource?: string },
@@ -291,15 +304,15 @@ function componentPropBindings(
 			if (spread) props.push(spread);
 			continue;
 		}
-		const name = getIdentifierName(attribute.name as AnyNode | undefined);
+		const name = getIdentifierName(attribute.name);
 		if (!name) continue;
 
-		const value = attribute.value as AnyNode | undefined;
+		const value = attribute.value;
 		// `id={selected!}` hands the child the same value as `id={selected}`.
 		const expression = unwrapTypeAssertion(unwrapExpressionContainer(value));
 		const source = expression
 			? expressionSource(expression, state.source)
-			: expressionSourceOrFallback(value, state.source, 'true');
+			: expressionSourceOrFallback(value ?? undefined, state.source, 'true');
 		const span = expression
 			? sourceSpan(expression, state.filename)
 			: value
@@ -342,7 +355,7 @@ function componentPropBindings(
 		}
 		const factoryCall = named?.kind === 'factory' ? expression : undefined;
 		const callback =
-			expression && isCallbackExpression(expression)
+			expression && isFunctionNode(expression)
 				? expression
 				: named?.kind === 'function'
 					? named.node
@@ -366,8 +379,8 @@ function componentPropBindings(
 			}
 		}
 
-		if (callback && isCallbackExpression(callback)) {
-			const parameterNodes = asNodes(callback.params);
+		if (callback && isFunctionNode(callback)) {
+			const parameterNodes = callback.params;
 			const unsupportedParameterReason = callbackParameterUnsupportedReason(parameterNodes);
 			if (unsupportedParameterReason) {
 				state.graph.diagnostics.push(
@@ -489,7 +502,7 @@ function componentPropBindings(
 		// A class on a child tag reaches the DOM through the child's rest spread, so
 		// the caller's scoped selectors match it only if the scope crosses the edge.
 		if (name === 'class' && state.currentStyleScopeClass) {
-			const scoped = scopedCallSiteClass(expression ?? value, source, state, scope);
+			const scoped = scopedCallSiteClass(expression, source, state, scope);
 			if (scoped) {
 				props.push({ ...scoped, sourceSpan: span });
 				continue;
@@ -605,7 +618,7 @@ function componentPropBindings(
 			continue;
 		}
 
-		const literal = serializableLiteralValue(expression ?? value);
+		const literal = serializableLiteralValue(expression);
 		if (!literal.known && expression && readsUnroutedGraphCell(expression, state, scope)) {
 			state.graph.diagnostics.push(
 				componentPropExpressionUnsupportedDiagnostic({
@@ -635,7 +648,7 @@ function componentPropBindings(
 			continue;
 		}
 		const constant =
-			expression && opaqueSource === source ? constantPropValue(expression, state) : null;
+			expression && opaqueSource === source ? constantPropValue(expression as Node, state) : null;
 		const lifted =
 			expression && opaqueSource === source && !constant?.value.ok
 				? (liftArmModuleValue(expression, state) ??
@@ -655,7 +668,7 @@ function componentPropBindings(
 			continue;
 		}
 		const rowRead =
-			expression && opaqueSource === source ? rowItemRead(expression, state) : null;
+			expression && opaqueSource === source ? rowItemRead(expression as Node, state) : null;
 		const fixedValue =
 			!rowRead && !constant?.value.ok && expression ? fixedPropValue(expression, state) : null;
 		props.push({
@@ -664,7 +677,7 @@ function componentPropBindings(
 			kind: 'opaque',
 			sourceSpan: span,
 			...(rowRead ? { rowRead } : {}),
-			...(!rowRead && expression && readsRowItem(expression, state)
+			...(!rowRead && expression && readsRowItem(expression as Node, state)
 				? { readsRow: true as const }
 				: {}),
 			...(fixedValue ? { fixedValue: true as const, ...fixedValue } : {}),
@@ -687,7 +700,7 @@ function componentPropBindings(
  * keeps the unscoped binding rather than dropping the prop.
  */
 function scopedCallSiteClass(
-	valueNode: AnyNode | undefined,
+	valueNode: Node | undefined,
 	source: string,
 	state: WalkState,
 	scope: GraphReadScope,
@@ -734,15 +747,11 @@ function scopedClassSource(source: string, styleScopeClass: string): string {
  * would say so.
  */
 function spreadPropBinding(
-	attribute: AnyNode,
+	{ argument: expression }: JSXSpreadAttribute,
 	state: WalkState,
 	scope: GraphReadScope,
 	childComponentName: string,
 ): SemanticComponentPropBinding | null {
-	const expression = unwrapExpressionContainer(
-		(attribute.argument ?? attribute.value) as AnyNode | undefined,
-	);
-	if (!expression) return null;
 	const source = expressionSource(expression, state.source);
 	const span = sourceSpan(expression, state.filename);
 	const resolved = resolveGraphPath(source, scope.bindings, scope.aliases);
@@ -804,6 +813,9 @@ export function resolveImportedChildComponent(
 		readonly partName: string;
 		readonly importSource: string;
 		readonly served: ReadonlyArray<string>;
+		readonly certain: boolean;
+		/** The module does export this name, as a value that is not a component it declares. */
+		readonly isOtherValue: boolean;
 	};
 	readonly nestedPart?: {
 		readonly surfacePath: ReadonlyArray<string>;
@@ -830,11 +842,23 @@ export function resolveImportedChildComponent(
 		};
 	}
 
+	const missingPart = (partName: string) => ({
+		partName,
+		importSource: importSource.importSource!,
+		served: servedComponentNames(moduleInterface),
+		isOtherValue:
+			moduleInterface.otherExports?.includes(exportPath.length > 1 ? 'default' : partName) === true,
+		// A plain module can export a component this compiler never sees; one that serves components of its own cannot.
+		certain:
+			moduleInterface.render.components.length > 0 &&
+			!moduleInterface.exports.some((entry) => entry.exportName === partName) &&
+			!moduleInterface.reexports?.some((entry) => ['*', partName].includes(entry.exportName)),
+	});
 	if (exportPath.length !== 1) {
 		// The module surface IS the default export, so a default import spends its
 		// first segment reaching the surface rather than walking into it.
 		const surfacePath = exportPath[0] === 'default' ? exportPath.slice(1) : exportPath;
-		// A module that serves components of its own is a compiled .tsrx surface,
+		// A module that serves components of its own is a compiled .tsui surface,
 		// and that surface is flat. A plain barrel serves none, so a path it has
 		// not linked yet stays deferred instead of failing for compile order.
 		if (surfacePath.length > 1 && moduleInterface.render.components.length > 0) {
@@ -847,21 +871,27 @@ export function resolveImportedChildComponent(
 				},
 			};
 		}
-		return unresolved;
+		// `export default { Row: Card }` stands where the surface would, and names no component to the build.
+		const [partName] = surfacePath;
+		return surfacePath.length === 1 && moduleInterface.otherExports?.includes('default')
+			? { ...unresolved, missingPart: missingPart(partName!) }
+			: unresolved;
 	}
-	const declared = moduleInterface.render.components.find(
-		(candidate) => candidate.exportName === exportPath[0],
-	);
-	if (declared) return { childComponentName: declared.componentName, importSource };
+	const declared = componentExportedAs(moduleInterface, exportPath[0]!);
+	if (declared)
+		return {
+			childComponentName: declared.componentName,
+			importSource:
+				declared.exportName === exportPath[0] &&
+				(importSource.importKind !== 'namespace' || declared.exportName === declared.componentName)
+					? importSource
+					: { importSource: importSource.importSource, ...componentImport(declared) },
+		};
 	// The module answered and does not serve this name, so the miss is a fact
 	// rather than a link that has not happened yet.
 	return {
 		...unresolved,
-		missingPart: {
-			partName: exportPath[0]!,
-			importSource: importSource.importSource,
-			served: servedComponentNames(moduleInterface),
-		},
+		missingPart: missingPart(exportPath[0]!),
 	};
 }
 
@@ -892,7 +922,7 @@ function spreadForwardsProp(
 
 /** A received prop handed to an event attribute as is (`onClick={onPress}`), rewritten as the instance's `(event) => onPress?.(event)`. */
 export function receivedHandlerRelay(
-	expression: AnyNode,
+	expression: Node,
 	state: WalkState,
 ): { readonly source: string; readonly parameter: string; readonly propName: string } | undefined {
 	return relayedHandlerSource(expression, componentBodyScope(state), state);
@@ -914,7 +944,7 @@ function componentBodyScope(state: WalkState): GraphReadScope {
 }
 
 function relayedHandlerSource(
-	expression: AnyNode,
+	expression: Node,
 	scope: GraphReadScope,
 	state: WalkState,
 ): { readonly source: string; readonly parameter: string; readonly propName: string } | undefined {
@@ -936,12 +966,10 @@ function relayedHandlerSource(
 }
 
 /** `props.onClick`: one static member read off an identifier, the props object read without destructuring. */
-function staticPropsMember(expression: AnyNode): string | undefined {
-	if (expression.type !== 'MemberExpression' || expression.computed || expression.optional)
-		return undefined;
-	const object = getIdentifierName(expression.object as AnyNode | undefined);
-	const property = getIdentifierName(expression.property as AnyNode | undefined);
-	return object && property ? `${object}.${property}` : undefined;
+function staticPropsMember(expression: Node): string | undefined {
+	if (!is.StaticMemberExpression(expression) || expression.optional) return undefined;
+	const { object, property } = expression;
+	return object.type === 'Identifier' ? `${object.name}.${property.name}` : undefined;
 }
 
 function childSpreadsProp(
@@ -952,7 +980,7 @@ function childSpreadsProp(
 ): boolean {
 	if (link?.importSource) return spreadForwardsProp(propName, link, state, fallbackChildName);
 	const childName = link?.childComponentName || fallbackChildName;
-	for (const statement of asNodes(state.semantic().program.body as unknown)) {
+	for (const statement of state.semantic().program.body) {
 		const component = getComponentFunction(statement);
 		if (component?.name !== childName) continue;
 		const signature = propsRestSignature(component.node);
@@ -965,50 +993,38 @@ function servedComponentNames(
 	moduleInterface: WalkState['importedModuleInterfaces'][string],
 ): ReadonlyArray<string> {
 	return moduleInterface.render.components.flatMap((candidate) =>
-		candidate.exportName ? [candidate.exportName] : [],
+		[candidate.exportName, ...(candidate.otherExportNames ?? [])].filter((name) => name !== undefined),
 	);
 }
 
-function componentChildCount(node: AnyNode): number {
-	return asNodes(node.children).filter((child) => !isIgnorableJsxTextNode(child)).length;
+function componentChildCount(node: ElementNode): number {
+	return node.children.filter((child: Node) => !isIgnorableJsxTextNode(child)).length;
 }
 
-function isCallbackExpression(node: AnyNode): boolean {
-	return (
-		node.type === 'ArrowFunctionExpression' ||
-		node.type === 'FunctionExpression' ||
-		node.type === 'FunctionDeclaration'
-	);
-}
+const DEFAULT_OR_REST = ['AssignmentPattern', 'RestElement'] as const;
 
-function callbackParameterUnsupportedReason(parameters: ReadonlyArray<AnyNode>): string | null {
+function callbackParameterUnsupportedReason(
+	parameters: ReadonlyArray<FunctionParameter>,
+): string | null {
 	if (parameters.length > 1) return 'it declares more than one parameter';
-	const parameter = parameters[0];
-	if (!parameter) return null;
-	if (parameter.type === 'Identifier') return null;
-	if (parameter.type === 'ObjectPattern') {
-		const properties = asNodes(parameter.properties);
-		return properties.some(
+	const [parameter] = parameters;
+	if (!parameter || parameter.type === 'Identifier') return null;
+	if (parameter.type === 'ObjectPattern')
+		return parameter.properties.some(
 			(property) =>
-				property.type === 'RestElement' ||
-				(property.type === 'Property' &&
-					(property.value as AnyNode | undefined)?.type === 'AssignmentPattern'),
+				property.type === 'RestElement' || property.value.type === 'AssignmentPattern',
 		)
 			? 'its top-level object pattern contains a default or rest binding'
 			: null;
-	}
-	if (parameter.type === 'ArrayPattern') {
-		return asNodes(parameter.elements).some(
-			(element) => element.type === 'AssignmentPattern' || element.type === 'RestElement',
-		)
+	if (parameter.type === 'ArrayPattern')
+		return parameter.elements.some((element) => is.oneOf(element, DEFAULT_OR_REST))
 			? 'its top-level array pattern contains a default or rest binding'
 			: null;
-	}
 	return 'its parameter uses a default or rest binding';
 }
 
 function serializableLiteralValue(
-	node: AnyNode | undefined,
+	node: Node | undefined,
 ): { readonly known: true; readonly value: unknown } | { readonly known: false } {
 	if (!node) return { known: true, value: true };
 	if (node.type !== 'Literal') return { known: false };
@@ -1026,17 +1042,17 @@ function asyncArmPlacement(state: WalkState): SemanticAsyncArmPlacement {
 }
 
 function nativeExpressionOf(
-	expression: AnyNode | undefined,
+	expression: Node | undefined,
 	state: WalkState,
 ): { nativeExpression?: SemanticExpression } {
-	const nativeExpression = expression && state.nativeFacts && nativeCollectors(state.nativeFacts).expression(expression as never);
+	const nativeExpression = expression && state.nativeFacts && nativeCollectors(state.nativeFacts).expression(expression);
 	return nativeExpression ? { nativeExpression } : {};
 }
 
 function nativeStatementsOf(
-	callback: AnyNode | undefined,
+	callback: Node | undefined,
 	state: WalkState,
 ): { nativeStatements?: ReadonlyArray<SemanticHandlerStatement> } {
-	const nativeStatements = callback && state.nativeFacts && nativeCollectors(state.nativeFacts).handlerStatements(callback as never);
+	const nativeStatements = callback && state.nativeFacts && nativeCollectors(state.nativeFacts).handlerStatements(callback);
 	return nativeStatements ? { nativeStatements } : {};
 }

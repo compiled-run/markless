@@ -1,7 +1,7 @@
 import { page, userEvent } from 'vite-plus/test/browser';
 import { afterEach, expect, test } from 'vitest';
 import { cleanup, render, renderSSR } from '../../src/index.ts';
-import TypedPastCommitPage from './typed-past-commit-page.tsrx';
+import TypedPastCommitPage from './typed-past-commit-page.tsui';
 
 // A dispatch is asynchronous, so a person typing fast lands more keystrokes
 // between the handler reading the field and the commit writing the bound `value`

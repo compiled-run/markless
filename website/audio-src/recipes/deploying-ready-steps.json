@@ -1,0 +1,39 @@
+{
+	"event": "deploying-ready-steps",
+	"range": [
+		600,
+		950
+	],
+	"takes": [
+		{
+			"take": "a",
+			"says": "A player walks across to the library: real soft footsteps tapping on a hard floor, about 900 ms",
+			"vary": {
+				"pitch": 0,
+				"gain": 1
+			},
+			"layers": [
+				{
+					"files": [
+						"freesound/392482.mp3@150+900"
+					],
+					"filters": [
+						{
+							"type": "highpass",
+							"freq": 80
+						}
+					],
+					"env": {
+						"attack": 5,
+						"hold": 760,
+						"decay": 120
+					}
+				}
+			],
+			"bus": {
+				"tail": -46,
+				"fade": 20
+			}
+		}
+	]
+}

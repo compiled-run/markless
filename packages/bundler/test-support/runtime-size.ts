@@ -1,6 +1,7 @@
 import { readdir, readFile } from 'node:fs/promises';
+import { createHash } from 'node:crypto';
 import { gzipSync } from 'node:zlib';
-import { dirname, join, resolve } from 'pathe';
+import { basename, dirname, join, resolve } from 'pathe';
 
 type ManifestBundle = {
 	readonly imports?: readonly string[];
@@ -70,6 +71,7 @@ export async function runtimeSizeReport(input: RuntimeSizeReportInput): Promise<
 		: Object.keys(bundles).filter(isJavaScriptFile).length > 0
 			? Object.keys(bundles).filter(isJavaScriptFile)
 			: await collectClientScripts(input.dist);
+	const emittedNames = (await collectClientScripts(input.dist)).map((name) => basename(name));
 	const scripts = await Promise.all(
 		fileNames.map(async (fileName) => {
 			const source = await readEmittedScript(input.dist, fileName);
@@ -77,7 +79,7 @@ export async function runtimeSizeReport(input: RuntimeSizeReportInput): Promise<
 			return {
 				fileName,
 				rawBytes: source.length,
-				gzipBytes: gzipSync(source, { level: 9 }).length,
+				gzipBytes: gzipSync(withSteadyFileNames(sourceText, emittedNames), { level: 9 }).length,
 				origins: bundles[fileName]?.origins ?? [],
 				hasVitePreloadHelper: sourceText.includes('vite:preloadError'),
 				isRuntimeChunk:
@@ -153,6 +155,24 @@ async function readEmittedScript(dist: string, fileName: string): Promise<Uint8A
 	}
 	throw new Error(
 		`Unable to read emitted runtime-size script ${fileName}. Tried: ${candidates.join(', ')}`,
+	);
+}
+
+const NAME_HASH = /[\w-]{8}(?=\.m?js$)/;
+
+// A chunk's size must not move because a file it imports was renamed: each name's hash becomes one that depends only on its place in the chunk.
+function withSteadyFileNames(source: string, emittedNames: readonly string[]): string {
+	const used = emittedNames
+		.map((name) => ({ name, at: source.indexOf(name) }))
+		.filter(({ name, at }) => at >= 0 && NAME_HASH.test(name))
+		.sort((left, right) => left.at - right.at);
+	return used.reduce(
+		(text, { name }, place) =>
+			text.replaceAll(
+				name,
+				name.replace(NAME_HASH, createHash('sha256').update(`${place}`).digest('base64url').slice(0, 8)),
+			),
+		source,
 	);
 }
 

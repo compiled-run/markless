@@ -7,10 +7,10 @@ import { compileTsrxModule } from '../src/compile-module.ts';
 
 test('linked render data publishes component definitions without component-body execution', async () => {
 	const result = await compileTsrxModule({
-		filename: 'src/App.tsrx',
+		filename: 'src/App.tsui',
 		source: `
 import { state } from '@markless/core';
-import { Card } from './Card.tsrx';
+import { Card } from './Card.tsui';
 
 export function App() @{
 	globalThis.__marklessBodyExecuted = true;
@@ -31,7 +31,7 @@ export function App() @{
 
 test('non-materialized InteractiveCounter keeps its linked component definition', async () => {
 	const result = await compileTsrxModule({
-		filename: 'src/InteractiveCounter.tsrx',
+		filename: 'src/InteractiveCounter.tsui',
 		source: `import { state } from '@markless/core';
 		import { Link } from '@markless/core/router';
 export default function InteractiveCounter() @{
@@ -62,7 +62,7 @@ export default function InteractiveCounter() @{
 		// The definition serves the chunk with its unaddressed elements folded into counts.
 		expect(definitionChunk).toEqual({
 			...foldInertHosts(nativeChunkShape, addressed),
-			nativeTemplateId: `markless-render-data:src%2FInteractiveCounter.tsrx:InteractiveCounter:template:${encodeURIComponent(renderChunk.id)}`,
+			nativeTemplateId: `markless-render-data:src%2FInteractiveCounter.tsui:InteractiveCounter:template:${encodeURIComponent(renderChunk.id)}`,
 		});
 		expect(definitionChunk).not.toHaveProperty('statics');
 	}
@@ -70,7 +70,7 @@ export default function InteractiveCounter() @{
 
 test('direct-eligible child modules publish prerender component definitions without changing tiers', async () => {
 	const result = await compileTsrxModule({
-		filename: 'src/Badge.tsrx',
+		filename: 'src/Badge.tsui',
 		source: `export function Badge() @{ <strong>Ready</strong> }`,
 		symbols: [],
 	});
@@ -86,7 +86,7 @@ test('direct-eligible child modules publish prerender component definitions with
 
 test('linked component definitions export chunk data for parent modules', async () => {
 	const result = await compileTsrxModule({
-		filename: 'src/Card.tsrx',
+		filename: 'src/Card.tsui',
 		source: `export function Card({ title }) @{ <article><h2>{title}</h2></article> }`,
 		symbols: [],
 	});
@@ -96,7 +96,7 @@ test('linked component definitions export chunk data for parent modules', async 
 
 test('artifact children materialized at build time are data, never runtime component registry entries', async () => {
 	const result = await compileTsrxModule({
-		filename: 'src/Page.tsrx',
+		filename: 'src/Page.tsui',
 		source: `import { Link } from '@markless/core/router';
 export function Page() @{ <main><Link href="/docs">Docs</Link></main> }`,
 		symbols: [],
@@ -115,7 +115,7 @@ export function Page() @{ <main><Link href="/docs">Docs</Link></main> }`,
 
 test('T009b chunk statics preserve slot-adjacent text bytes', async () => {
 	const result = await compileTsrxModule({
-		filename: 'src/Counter.tsrx',
+		filename: 'src/Counter.tsui',
 		source: `import { state } from '@markless/core';
 export function Counter() @{
 	let count = state(6);
@@ -133,10 +133,10 @@ export function Counter() @{
 
 test('T009b component scopes keep the canonical c0/c1 route ids used by execution attribution', async () => {
 	const result = await compileTsrxModule({
-		filename: 'src/App.tsrx',
+		filename: 'src/App.tsui',
 		source: `
-import { First } from './First.tsrx';
-import { Second } from './Second.tsrx';
+import { First } from './First.tsui';
+import { Second } from './Second.tsui';
 export function App() @{ <main><First /><Second /></main> }
 `,
 		symbols: [],
@@ -150,9 +150,9 @@ export function App() @{ <main><First /><Second /></main> }
 
 test('canonical render data transports statics and slot tables without a browser producer', async () => {
 	const result = await compileTsrxModule({
-		filename: 'src/App.tsrx',
+		filename: 'src/App.tsui',
 		source: `import { state } from '@markless/core';
-import { Card } from './Card.tsrx';
+import { Card } from './Card.tsui';
 export function App() @{
 	let title = state('Native');
 	<main><Card title={title} /><h1>{title}</h1><button onClick={() => title = 'Changed'}>change</button></main>
@@ -169,8 +169,8 @@ export function App() @{
 
 test('T009d callback bodies have one demand-loaded symbol representation', async () => {
 	const result = await compileTsrxModule({
-		filename: 'src/App.tsrx',
-		source: `import { Child } from './Child.tsrx';
+		filename: 'src/App.tsui',
+		source: `import { Child } from './Child.tsui';
 export function App() @{
 	<main><Child onPick={() => globalThis.__picked = true} /></main>
 }`,

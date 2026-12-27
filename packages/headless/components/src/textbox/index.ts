@@ -7,7 +7,7 @@ export {
 	TextboxTextarea as textarea,
 	textboxState,
 	textboxState as state,
-} from './textbox.tsrx';
+} from './textbox.tsui';
 export type {
 	TextboxDescriptionProps,
 	TextboxErrorProps,

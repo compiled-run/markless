@@ -3,7 +3,7 @@ import { compileTsrxModule } from '../src/index.ts';
 
 test('xlink:, xml: and xmlns: attributes reach the markup, static and bound', async () => {
 	const result = await compileTsrxModule({
-		filename: 'src/Icon.tsrx',
+		filename: 'src/Icon.tsui',
 		source: `import { state } from '@markless/core';
 export function Icon() @{
 	let target = state('#dot');

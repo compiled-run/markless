@@ -135,15 +135,21 @@ export type RepeatRowComponentInput = {
 	readonly projectedView?: (
 		view: import('@markless/serializer').ProtocolViewPayload,
 		chunks: ReadonlyArray<PrerenderRenderData['chunks'][number]>,
-		projectionChunkId: string,
+		chunkId: string,
 		structure: SsrDataStructure,
 		idPrefix: string,
-	) => import('@markless/serializer').ProtocolViewPayload;
+	) => import('@markless/serializer').ProtocolViewPayload | undefined;
 };
 
 export function renderRepeatRowComponent(
-	input: RepeatRowComponentInput,
+	given: RepeatRowComponentInput,
 ): Awaitable<RepeatRowComponentRender> {
+	const input: RepeatRowComponentInput = {
+		...given,
+		// The resume loader spells what a symbol reads from the page; this render, like the server's, from the symbol's own file.
+		loadSymbol: (symbolId) =>
+			marklessThen(given.loadSymbol(symbolId) as Awaitable<{ readonly marklessScopedBase?: unknown } | undefined>, (loaded) => loaded?.marklessScopedBase ?? loaded),
+	};
 	// A refusal still answers as a rejection, so only a warm render skips the wait.
 	try {
 		if (!input.enclosingWidgetRoots?.size) return renderRowComponentEdge(input);
@@ -352,6 +358,17 @@ function renderRowComponentEdge(
 			});
 		throw new Error('MARKLESS_PRERENDER_RESIDUE_MISSING');
 	};
+	const selectBranchArm: RowChunkScope['selectBranchArm'] = (slot, context) => {
+		const branch = (definition.branches ?? []).find(
+			(candidate) => candidate.branchSiteId === slot.branchSiteId,
+		);
+		const value = readDecision(branch?.armIndexSource ?? branch?.testSource, context);
+		if (!branch?.armTests) return value ? 0 : 1;
+		const match = branch.armTests.findIndex(
+			(candidate) => candidate !== null && Object.is(candidate, value),
+		);
+		return match >= 0 ? match : branch.armTests.indexOf(null);
+	};
 	if (input.rowChunkId)
 		return renderRowChunk(input, input.rowChunkId, {
 			definition,
@@ -359,7 +376,7 @@ function renderRowComponentEdge(
 			ownerIdPrefix,
 			rowSegment,
 			readRow,
-			readDecision,
+			selectBranchArm,
 			seedPart,
 			renderPart,
 			projected,
@@ -435,6 +452,7 @@ function renderRowComponentEdge(
 						read: readRow,
 						seedChild: seedPart,
 						renderChild: renderPart,
+						selectBranchArm,
 					})
 				: undefined;
 			const renderRowChild = (children?: string) =>
@@ -527,8 +545,8 @@ function renderRowComponentEdge(
 					);
 					return {
 						html: output.html,
-						state: state as unknown as ProtocolStatePayload,
-						view: composition.view as unknown as import('@markless/serializer').ProtocolViewPayload,
+						state: state,
+						view: composition.view,
 					};
 					},
 				),
@@ -543,7 +561,7 @@ type RowChunkScope = {
 	readonly ownerIdPrefix: string;
 	readonly rowSegment: string;
 	readonly readRow: (residue: SsrDataResidue, context: SsrDataReadContext) => unknown;
-	readonly readDecision: (source: string | undefined, context: SsrDataReadContext) => unknown;
+	readonly selectBranchArm: NonNullable<Parameters<typeof renderSsrData>[0]['selectBranchArm']>;
 	readonly seedPart: NonNullable<Parameters<typeof renderSsrData>[0]['seedChild']>;
 	readonly renderPart: NonNullable<Parameters<typeof renderSsrData>[0]['renderChild']>;
 	readonly projected: Array<MarklessSsrComposedChild>;
@@ -575,20 +593,7 @@ function renderRowChunk(
 			read: scope.readRow,
 			seedChild: scope.seedPart,
 			renderChild: scope.renderPart,
-			selectBranchArm: (slot, context) => {
-				const branch = (definition.branches ?? []).find(
-					(candidate) => candidate.branchSiteId === slot.branchSiteId,
-				);
-				const value = scope.readDecision(
-					branch?.armIndexSource ?? branch?.testSource,
-					context,
-				);
-				if (!branch?.armTests) return value ? 0 : 1;
-				const match = branch.armTests.findIndex(
-					(candidate) => candidate !== null && Object.is(candidate, value),
-				);
-				return match >= 0 ? match : branch.armTests.indexOf(null);
-			},
+			selectBranchArm: scope.selectBranchArm,
 		}),
 		(rendered) => {
 			const asyncSnapshots = scope.projectedOutputs.flatMap((composed) =>
@@ -602,9 +607,15 @@ function renderRowChunk(
 			const composition = marklessSsrComposeView(
 				rendered.structure,
 				{
-					...emptyRowView(),
+					...(input.projectedView?.(
+						definition.view,
+						scope.ownerChunks,
+						rowChunkId,
+						rendered.structure,
+						scope.ownerIdPrefix,
+					) ?? emptyRowView()),
 					asyncBoundaries: definition.view.asyncBoundaries,
-				} as unknown as SsrComposableView,
+				} as SsrComposableView,
 				definition.rowHosts?.follow?.(scope.projected) ?? scope.projected,
 				asyncSnapshots,
 				scope.ownerIdPrefix,
@@ -614,8 +625,8 @@ function renderRowChunk(
 				state: marklessSsrAttachSnapshots(
 					marklessComposeState(emptyRowState(), scope.projected),
 					asyncSnapshots,
-				) as unknown as ProtocolStatePayload,
-				view: composition.view as unknown as import('@markless/serializer').ProtocolViewPayload,
+				),
+				view: composition.view,
 			};
 		},
 	);

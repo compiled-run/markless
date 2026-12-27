@@ -13,7 +13,6 @@ import type {
 	ServerModuleReachArtifact,
 	SymbolResolverPlan,
 } from '../artifacts.ts';
-import type { AnyNode } from '../ast/nodes.ts';
 import { getComponentFunction } from '../ast/tsrx.ts';
 import { createSymbolSourceSemanticsReader } from './capture-semantics.ts';
 import {
@@ -115,8 +114,7 @@ export function planServerModuleReach(input: ServerModuleReachInput): ServerModu
 
 	const drawnInBrowser = !module.program.body.some(
 		(statement) =>
-			getComponentFunction(statement as unknown as AnyNode) !== null &&
-			readsWithin(statement).size > 0,
+			getComponentFunction(statement) !== null && readsWithin(statement).size > 0,
 	);
 
 	const semantics = createSymbolSourceSemanticsReader();
@@ -126,7 +124,7 @@ export function planServerModuleReach(input: ServerModuleReachInput): ServerModu
 	const stateCalls = new Set(
 		[
 			...collectImports(
-				module.program.body as unknown as AnyNode[],
+				module.program.body,
 				frameworkApiSources(input.additionalFrameworkApiSources),
 			),
 		].flatMap(([local, api]) => (api === 'state' ? [local] : [])),
@@ -147,17 +145,13 @@ export function planServerModuleReach(input: ServerModuleReachInput): ServerModu
 		return (
 			reads.length > 0 &&
 			reads.every((reference) =>
-				[...(module.ancestors(reference.node) as Iterable<AnyNode>)].some((ancestor) => {
-					const callee =
-						ancestor.type === 'CallExpression'
-							? (ancestor.callee as AnyNode | undefined)
-							: undefined;
-					return (
-						callee?.type === 'Identifier' &&
-						callee.start !== reference.node.start &&
-						stateCalls.has(callee.name as string)
-					);
-				}),
+				[...module.ancestors(reference.node)].some(
+					(ancestor) =>
+						ancestor.type === 'CallExpression' &&
+						ancestor.callee.type === 'Identifier' &&
+						ancestor.callee.start !== reference.node.start &&
+						stateCalls.has(ancestor.callee.name),
+				),
 			)
 		);
 	};

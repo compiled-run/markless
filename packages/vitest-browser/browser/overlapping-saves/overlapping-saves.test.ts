@@ -2,14 +2,14 @@ import { afterEach, beforeEach, expect, test } from 'vitest';
 import { cleanup, render, renderSSR } from '../../src/index.ts';
 import { poll } from '../back-revalidate/support.ts';
 import { click, frames, text, texts, watch } from '../hold-after-save/support.ts';
-import AddsPage from './adds-page.tsrx';
-import DetailPage from './detail-page.tsrx';
-import EdgesPage from './edges-page.tsrx';
-import RowCallbackPage from './row-callback-page.tsrx';
-import RowStatePage from './row-state-page.tsrx';
+import AddsPage from './adds-page.tsui';
+import DetailPage from './detail-page.tsui';
+import EdgesPage from './edges-page.tsui';
+import RowCallbackPage from './row-callback-page.tsui';
+import RowStatePage from './row-state-page.tsui';
 import { installServer, resetServer, server } from './server.ts';
-import SharedPage from './shared-page.tsrx';
-import TogglePage from './toggle-page.tsrx';
+import SharedPage from './shared-page.tsui';
+import TogglePage from './toggle-page.tsui';
 
 // Several saves out at once: each "saving" look stays from its press until the reloaded data that confirms it is on screen.
 installServer();

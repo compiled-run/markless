@@ -35,7 +35,13 @@ afterAll(async () => {
 	for (const server of servers) server.close();
 });
 
-type Setup = { readonly ttlMs: number; readonly links?: number; readonly landingBytes?: number };
+type Setup = {
+	readonly ttlMs: number;
+	readonly links?: number;
+	readonly landingBytes?: number;
+	/** What the answer for the page the visit began on waits for. */
+	readonly landingAnswer?: Promise<void>;
+};
 
 function config(setup: Setup): FragmentNavigationConfig {
 	const policy = prefetchPolicy({ idle: 'all' });
@@ -156,6 +162,7 @@ async function open(setup: Setup) {
 			return response.end(document ? landing(setup) : '');
 		}
 		await new Promise((done) => setTimeout(done, ANSWER_MS));
+		if (destination.pathname === '/') await setup.landingAnswer;
 		response.writeHead(200, { 'content-type': 'text/html;charset=utf-8' });
 		response.end(`<main>${destination.pathname}</main>${FRAGMENT_REGION_END}`);
 	});
@@ -172,6 +179,7 @@ async function open(setup: Setup) {
 		page,
 		errors,
 		fetches,
+		idle,
 		// Waits ms of wall time, running the idle callbacks the page queues as a browser at rest would.
 		rest: async (ms: number) => {
 			const until = Date.now() + ms;
@@ -285,12 +293,15 @@ describe('the page the visit began on, once left', () => {
 	});
 
 	test('a click while it is still arriving does not cancel it, so it is asked for once', async () => {
-		const s = await open({ ttlMs: 30_000 });
+		const { promise: landingAnswer, resolve: answerLanding } = Promise.withResolvers<void>();
+		const s = await open({ ttlMs: 30_000, landingAnswer });
 		await s.press('/p/0');
-		await s.rest(1);
+		await s.idle();
 		expect(await asked(s)).toBe(1);
 		expect(await held(s)).toBe(false);
 		await s.press('/p/1');
+		expect(await held(s)).toBe(false);
+		answerLanding();
 		await s.rest(ANSWER_MS * 2 + 300);
 		expect(await held(s)).toBe(true);
 		expect(await asked(s)).toBe(1);

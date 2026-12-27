@@ -8,6 +8,7 @@ import { MARKLESS_BUILD_TIME_SETUP_REPORT } from '../build/chunking.ts';
 import { machinePathRoots } from '../build/machine-paths.ts';
 import type { LinkResolveContext } from '../link-driver.ts';
 import { moduleIdFor } from '../module-id.ts';
+import type { ModuleSources } from '../module-sources.ts';
 import { setupCalls, type SetupCall } from './candidates.ts';
 import { decideSetupCalls, type SetupDecideOptions, type SetupDecision } from './decide.ts';
 
@@ -23,6 +24,8 @@ const RUNTIME_FILE = fileURLToPath(
 const READER_SPECIFIER = 'markless:build-result/';
 const READER_ID = `\0${READER_SPECIFIER}`;
 const READER_NAME = '__marklessBuildResult';
+// A call that reaches a whole client library has tens of thousands of proven reasons, and a store has a call per component.
+const REPORTED_REASONS = 20;
 
 /** The calls in a browser module the build ran ahead of time, by where each starts, with the module that reads its result. */
 export type BuildResultsFor = (
@@ -38,7 +41,7 @@ type StoredResult = { readonly chosen: 'file' | 'inline'; readonly bytes: Uint8A
  * Runs, at build time, calls whose inputs the build knows and whose reach reads nothing of the page, and has each
  * chosen call read its stored result instead. A module with no chosen call is left exactly as it was.
  */
-export function buildTimeSetup(): Plugin & {
+export function buildTimeSetup(sources: ModuleSources): Plugin & {
 	readonly api: { readonly buildResultsFor: BuildResultsFor };
 } {
 	let config: ResolvedConfig;
@@ -58,6 +61,7 @@ export function buildTimeSetup(): Plugin & {
 		// The report is client output: it names modules root-relative, as every id written there must.
 		display: (path: string) => moduleIdFor(path, config.root),
 		env: config.env,
+		sources,
 	});
 
 	// Each module is decided once per source, however many times and environments transform it.
@@ -161,15 +165,25 @@ function rootRelative(report: string, root: string): string {
 
 // What the report keeps: no result bytes, no measured times and no reuse of an earlier build's runs, which vary
 // between builds of one tree.
-function reportedDecision(
-	{ stored: _stored, cost: _cost, runsReused: _reused, ...reported }: SetupDecision,
+export function reportedDecision(
+	{ stored: _stored, cost: _cost, runsReused: _reused, reasons, ...reported }: SetupDecision,
 	file: string,
 	start: number,
 ): ReportedDecision {
-	return { ...reported, file, start };
+	const kept = reasons.filter(({ basis }, index) => index < REPORTED_REASONS || basis === 'checked');
+	const leftOut = reasons.length - kept.length;
+	return {
+		...reported,
+		reasons: kept,
+		...(leftOut > 0 ? { reasonsLeftOut: leftOut } : {}),
+		file,
+		start,
+	};
 }
 
 type ReportedDecision = Omit<SetupDecision, 'stored' | 'cost' | 'runsReused'> & {
+	/** How many more proven reasons there are than the ones listed. */
+	readonly reasonsLeftOut?: number;
 	readonly file: string;
 	readonly start: number;
 };

@@ -6,8 +6,8 @@
 import { readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { pathToFileURL } from 'node:url';
-import { nativeAppStyle, type DragonStyleExport } from '../app-style.ts';
-import { assertDragonPin, dragonDir } from '../style-export.ts';
+import { nativeAppStyle, type DragonStyleExport } from '../style/app.ts';
+import { assertDragonPin, dragonDir } from '../style/export.ts';
 
 type Json = unknown;
 type Assignment = { readonly values: Record<string, Json>; readonly nodes: ReadonlyArray<Json>; readonly [k: string]: Json };
@@ -92,4 +92,4 @@ const expected = Object.fromEntries(
 	}),
 );
 writeFileSync(outPath, `${JSON.stringify({ nodes: pool, ...expected })}\n`);
-writeFileSync(appPath, `${JSON.stringify(nativeAppStyle([{ pattern: '/', exported: exported as unknown as DragonStyleExport }]))}\n`);
+writeFileSync(appPath, `${JSON.stringify(nativeAppStyle([{ pattern: '/', exported: exported as DragonStyleExport }]))}\n`);

@@ -1,5 +1,5 @@
 import type { ConsoleMessage, Page, Request, Response } from 'playwright';
-import type { AnalyzerRequiredDebugChannel } from './debug-channel-contract.ts';
+import type { AnalyzerRequiredDebugChannel } from './checks/debug-channel-contract.ts';
 import type {
 	AnalyzerCandidateActionReport,
 	AnalyzerKnownAuditItem,
@@ -11,27 +11,29 @@ import type {
 	PendingPolicy,
 } from './contracts.ts';
 import { executedJavaScriptBytes, type V8CoverageEntry } from './coverage.ts';
-import { evaluateBoundaries, evaluateCandidate } from './invariants.ts';
+import { evaluateBoundaries, evaluateCandidate } from './checks/invariants.ts';
 import {
 	evaluateLocatorResolution,
 	locatorPlansFromView,
 	type LocatorResolutionEvaluation,
-} from './locator-resolution.ts';
+	type LocatorKind,
+} from './checks/locator-resolution.ts';
 import {
 	evaluatePreloadIntegrity,
 	type PreloadActionKind,
 	type PreloadIntegrityEvaluation,
 	type PreloadRequestObservation,
-} from './preload-integrity.ts';
+} from './checks/preload-integrity.ts';
 import {
 	parsePayloadEventClaims,
 	reconcilePayloadWiring,
 	type ChannelEventRegistration,
 	type PayloadWiringEvaluation,
-} from './payload-wiring.ts';
+} from './checks/payload-wiring.ts';
 import { classifyRequest, type RequestClassificationInput } from './requests.ts';
 import { decodeProtocolPayloadLists } from '../../serializer/src/protocol-record-templates.ts';
-import type { AnalyzerTextArtifact } from './strip-guarantee.ts';
+import type { ProtocolViewPayload } from '../../serializer/src/protocol.ts';
+import type { AnalyzerTextArtifact } from './checks/strip-guarantee.ts';
 
 export async function collectServedBuildArtifacts(page: Page): Promise<AnalyzerTextArtifact[]> {
 	return page.evaluate(async () => {
@@ -83,7 +85,7 @@ export async function collectLocatorResolution(page: Page): Promise<LocatorResol
 		);
 	});
 	const details: string[] = [],
-		covered = new Set<any>(),
+		covered = new Set<LocatorKind>(),
 		skipped: Array<{ kind: string; reason: string }> = [];
 	const adapter = {
 		childNodes: (node: SerializedDomNode) => node.childNodes,
@@ -121,6 +123,8 @@ export async function collectLocatorResolution(page: Page): Promise<LocatorResol
 		coverage: { covered: [...covered].sort(), skipped },
 	};
 }
+
+type ServedRecordSet = Partial<Pick<ProtocolViewPayload, 'events' | 'locators'>> | null;
 
 export interface ConsoleLedgerEntry {
 	readonly source: 'console.error' | 'pageerror';
@@ -288,10 +292,10 @@ export async function collectPayloadWiring(page: Page): Promise<PayloadWiringEva
 				let node: Node | null;
 				while ((node = walker.nextNode())) elements.push(node as Element);
 				const registrations: ChannelEventRegistration[] = [];
-				const inspect = (recordSet: any, offset = 0) => {
+				const inspect = (recordSet: ServedRecordSet, offset = 0) => {
 					for (const event of recordSet?.events ?? []) {
 						const locator = (recordSet?.locators ?? []).find(
-							(candidate: any) => candidate.hostNodeId === event.hostNodeId,
+							(candidate) => candidate.hostNodeId === event.hostNodeId,
 						);
 						const element = locator && elements[offset + locator.index];
 						if (!element) continue;
@@ -475,7 +479,7 @@ export function matrixActionLocator(page: Page, action: MatrixAction) {
 	if (action.locator.kind === 'testId') return page.getByTestId(action.locator.value);
 	if (action.locator.kind === 'role')
 		return page.getByRole(
-			action.locator.value as never,
+			action.locator.value as Parameters<Page['getByRole']>[0],
 			action.locator.name === undefined ? {} : { name: action.locator.name },
 		);
 	return page.locator(action.locator.value).first();

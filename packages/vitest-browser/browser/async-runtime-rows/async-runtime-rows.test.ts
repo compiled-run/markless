@@ -1,7 +1,7 @@
 import { afterEach, expect, test } from 'vitest';
 import { cleanup, render, renderSSR } from '../../src/index.ts';
-import AddedLists from './added-lists.tsrx';
-import AddedListsDeep from './added-lists-deep.tsrx';
+import AddedLists from './added-lists.tsui';
+import AddedListsDeep from './added-lists-deep.tsui';
 
 afterEach(cleanup);
 

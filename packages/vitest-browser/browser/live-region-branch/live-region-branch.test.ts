@@ -1,6 +1,6 @@
 import { expect, test } from 'vitest';
 import { render, renderSSR } from '../../src/index.ts';
-import Page from './page.tsrx';
+import Page from './page.tsui';
 import { quietWatches, watchRegion, type RegionWatch } from './mutations.ts';
 
 // A polite live region announces on a DOM record, not on a difference, so a
@@ -83,8 +83,8 @@ for (const mode of ['csr', 'ssr'] as const) {
 			await click('retitle', regions);
 			expect(el('live-branch').textContent).toBe('September 2026');
 			expect(el('live-flip').textContent).toBe('September 2026');
-			expect(regions.branch.counts().childList).toBeGreaterThan(0);
-			expect(regions.flip.counts().childList).toBeGreaterThan(0);
+			expect(regions.branch.total()).toBeGreaterThan(0);
+			expect(regions.flip.total()).toBeGreaterThan(0);
 			expect(regions.slot.counts()).toEqual(SILENT);
 		} finally {
 			regions.stop();

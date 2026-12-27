@@ -1,6 +1,6 @@
 import { render, renderCsrIslands, renderSSR, renderSSRIslands } from '@markless/vitest-browser';
 import { expect, test } from 'vitest';
-import ConsumerClass from './scenarios/consumer-class.tsrx';
+import ConsumerClass from './scenarios/consumer-class.tsui';
 
 // A family's CSS defaults are scoped to the family module's class, and a
 // consumer's call-site class is scoped to the consumer's. A part handed a

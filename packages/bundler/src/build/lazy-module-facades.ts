@@ -5,16 +5,17 @@ import {
 	clearChunkFactCaches,
 	chunkLocalExportSpecifiers,
 	mayContainDynamicImport,
+	moduleExportName,
 	parseChunkCode,
-	prefetchChunkParses,
 	readChunkDynamicImports,
 	readChunkLocalExportSpecifiers,
 	rememberChunkDynamicImports,
 	rememberChunkLocalExportSpecifiers,
-	spansAnyOffset,
-	textOffsets,
+	walkOffsets,
 } from './chunk-ast.ts';
 import { RolldownMagicString, type Plugin } from 'rolldown';
+import { walk, type Node, type Program } from '@markless/yuku/yuku';
+import { is, isIdentifierName, isValidIdentifier } from '@markless/yuku/yuku/utils';
 import { everyChunkArrived, watchRenderChunkFailures } from './render-barrier.ts';
 import { CHUNK_WORKER_MIN_CODE_LENGTH, runChunkTask } from './chunk-workers.ts';
 import {
@@ -171,14 +172,7 @@ export function lazyModuleFacadesPlugin(
 						pending.clear();
 					}
 				};
-				void Promise.all([
-					prefetchChunkParses(
-						Object.values(chunks).filter(
-							(item) => !item.moduleIds.length || mayContainDynamicImport(item.code),
-						),
-					),
-					prefetchFacadeChunkFacts(Object.values(chunks)),
-				]).then(
+				void prefetchFacadeChunkFacts(Object.values(chunks)).then(
 					() => {
 						collapse();
 						clearFacadeChunkFacts();
@@ -268,8 +262,6 @@ type PendingFacade = {
 	exports: [string, Binding][];
 	identity: string;
 };
-type Syntax = { type?: string; start?: number; end?: number; [key: string]: unknown };
-
 type Replacement = { start: number; end: number; source: string };
 
 export function collapseLazyModuleFacades(
@@ -337,7 +329,7 @@ export function collapseLazyModuleFacades(
 	};
 	for (const chunk of chunks.values()) {
 		const expressions = mayContainDynamicImport(chunk.code)
-			? (chunkDynamicImports(chunk.fileName, chunk.code) ?? dynamicImportsFromTree(chunk))
+			? (chunkDynamicImports(chunk.fileName, chunk.code) ?? [])
 			: [];
 		imports.set(chunk.fileName, expressions);
 		const resolved = new Set<string>();
@@ -391,7 +383,7 @@ export function collapseLazyModuleFacades(
 				node.type === 'ImportDeclaration' ? resolve(chunk.fileName, node.source.value) : '';
 			if (
 				node.type === 'ImportDeclaration' &&
-				!node.attributes?.length &&
+				!node.attributes.length &&
 				(from === target.fileName || target.imports.includes(from))
 			) {
 				for (const specifier of node.specifiers) {
@@ -401,10 +393,7 @@ export function collapseLazyModuleFacades(
 					}
 					bindings.set(specifier.local.name, {
 						from,
-						name:
-							specifier.imported.type === 'Identifier'
-								? specifier.imported.name
-								: specifier.imported.value,
+						name: moduleExportName(specifier.imported),
 					});
 				}
 			} else if (
@@ -425,21 +414,12 @@ export function collapseLazyModuleFacades(
 				!node.source
 			) {
 				for (const specifier of node.specifiers) {
-					const local =
-						specifier.local.type === 'Identifier'
-							? specifier.local.name
-							: specifier.local.value;
-					const imported = bindings.get(local);
+					const imported = bindings.get(moduleExportName(specifier.local));
 					if (!imported) {
 						supported = false;
 						break;
 					}
-					exports.push([
-						specifier.exported.type === 'Identifier'
-							? specifier.exported.name
-							: specifier.exported.value,
-						imported,
-					]);
+					exports.push([moduleExportName(specifier.exported), imported]);
 				}
 			} else if (node.type !== 'EmptyStatement') {
 				supported = false;
@@ -455,9 +435,7 @@ export function collapseLazyModuleFacades(
 		exports.sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0));
 		let targetBindings = exportBindings.get(target.fileName);
 		if (!targetBindings) {
-			targetBindings =
-				chunkLocalExportSpecifiers(target.fileName, target.code) ??
-				exportSpecifiersFromTree(target);
+			targetBindings = chunkLocalExportSpecifiers(target.fileName, target.code) ?? new Map();
 			exportBindings.set(target.fileName, targetBindings);
 		}
 		if (
@@ -549,7 +527,7 @@ export function collapseLazyModuleFacades(
 		for (const { from, name, alias } of facade.imports) {
 			const path = relative(dirname(facade.target.fileName), from);
 			declarations.push(
-				`import{${/^[A-Za-z_$][\w$]*$/.test(name) ? name : JSON.stringify(name)} as ${alias}}from${JSON.stringify(path.startsWith('.') ? path : `./${path}`)};`,
+				`import{${isIdentifierName(name) ? name : JSON.stringify(name)} as ${alias}}from${JSON.stringify(path.startsWith('.') ? path : `./${path}`)};`,
 			);
 		}
 		declarations.push(
@@ -660,7 +638,8 @@ export function collapseLazyModuleFacades(
 				: []),
 			...(replacements.some(
 				({ source }) =>
-					source.startsWith(PACK_RESIDENT_LOAD) || (lookup && source.startsWith(PACK_LOAD)),
+					source.startsWith(PACK_RESIDENT_LOAD) ||
+					(lookup && source.startsWith(PACK_LOAD)),
 			)
 				? [PACK_RESIDENT_LOAD_SOURCE]
 				: []),
@@ -788,7 +767,7 @@ function chunkTopLevelAwait(fileName: string, code: string): boolean {
 export function readChunkInertness(fileName: string, code: string): ChunkInertness {
 	const parsed = parseChunkCode(fileName, code);
 	if (parsed.errors.length) return { inert: false };
-	const body = parsed.program.body as Syntax[];
+	const { body } = parsed.program;
 	const leafSources = new Set<string>();
 	const scope = topLevelScope(body, leafSources);
 	return body.every((node) => inertStatement(node, scope))
@@ -829,12 +808,13 @@ export function readSameChunkLoadStarts(fileName: string, code: string): number[
 	if (!candidates.length) return [];
 	const spans = new Set(candidates.map(({ start, end }) => `${start}:${end}`));
 	const starts: number[] = [];
-	walk(
+	walkOffsets(
 		parseChunkCode(fileName, code).program,
 		candidates.map(({ start }) => start),
-		(node) => {
-			if (node.type === 'CallExpression' && spans.has(`${node.start}:${node.end}`))
-				starts.push(node.start!);
+		{
+			CallExpression({ start, end }) {
+				if (spans.has(`${start}:${end}`)) starts.push(start);
+			},
 		},
 	);
 	return starts;
@@ -881,28 +861,23 @@ export function clearFacadeChunkFacts(): void {
 	sameChunkLoadStartsByCode.clear();
 }
 
-function topLevelScope(body: Syntax[], leafSources: Set<string>): TopLevelScope {
+function topLevelScope(body: Program['body'], leafSources: Set<string>): TopLevelScope {
 	const declared = new Set<string>();
 	const importSources = new Map<string, string>();
 	for (const node of body) {
-		const declaration = (node.type === 'ExportNamedDeclaration' ? node.declaration : node) as
-			| Syntax
-			| undefined;
 		if (node.type === 'ImportDeclaration') {
-			const source = (node.source as { value: string }).value;
-			for (const specifier of node.specifiers as { local: { name: string } }[]) {
-				declared.add(specifier.local.name);
-				importSources.set(specifier.local.name, source);
+			for (const { local } of node.specifiers) {
+				declared.add(local.name);
+				importSources.set(local.name, node.source.value);
 			}
-		} else if (
-			declaration?.type === 'FunctionDeclaration' ||
-			declaration?.type === 'ClassDeclaration'
-		)
-			declared.add((declaration.id as { name: string }).name);
-		else if (declaration?.type === 'VariableDeclaration')
-			for (const declarator of declaration.declarations as Syntax[])
-				if ((declarator.id as Syntax).type === 'Identifier')
-					declared.add((declarator.id as { name: string }).name);
+			continue;
+		}
+		const declaration = node.type === 'ExportNamedDeclaration' ? node.declaration : node;
+		if (is.FunctionDeclaration(declaration) || is.ClassDeclaration(declaration)) {
+			if (declaration.id) declared.add(declaration.id.name);
+		} else if (declaration?.type === 'VariableDeclaration')
+			for (const { id } of declaration.declarations)
+				if (id.type === 'Identifier') declared.add(id.name);
 	}
 	return {
 		declared,
@@ -917,7 +892,7 @@ function topLevelScope(body: Syntax[], leafSources: Set<string>): TopLevelScope 
 	};
 }
 
-function inertStatement(node: Syntax, scope: TopLevelScope): boolean {
+function inertStatement(node: Node, scope: TopLevelScope): boolean {
 	switch (node.type) {
 		case 'ImportDeclaration':
 		case 'ExportAllDeclaration':
@@ -925,12 +900,10 @@ function inertStatement(node: Syntax, scope: TopLevelScope): boolean {
 		case 'EmptyStatement':
 			return true;
 		case 'ExportNamedDeclaration':
-			return !node.declaration || inertStatement(node.declaration as Syntax, scope);
+			return !node.declaration || inertStatement(node.declaration, scope);
 		case 'VariableDeclaration':
-			return (node.declarations as Syntax[]).every(
-				(declarator) =>
-					(declarator.id as Syntax).type === 'Identifier' &&
-					(!declarator.init || inertValue(declarator.init as Syntax, scope)),
+			return node.declarations.every(
+				({ id, init }) => id.type === 'Identifier' && (!init || inertValue(init, scope)),
 			);
 		case 'ExpressionStatement':
 			return typeof node.directive === 'string';
@@ -940,34 +913,33 @@ function inertStatement(node: Syntax, scope: TopLevelScope): boolean {
 }
 
 // Reads no binding a cycle could leave uninitialized; the only calls allowed go to a dependency-free chunk.
-function inertValue(node: Syntax, scope: TopLevelScope): boolean {
+function inertValue(node: Node, scope: TopLevelScope): boolean {
 	switch (node.type) {
 		case 'Literal':
 		case 'FunctionExpression':
 		case 'ArrowFunctionExpression':
 			return true;
 		case 'TemplateLiteral':
-			return !(node.expressions as unknown[]).length;
+			return !node.expressions.length;
 		case 'ParenthesizedExpression':
-			return inertValue(node.expression as Syntax, scope);
+			return inertValue(node.expression, scope);
 		case 'MemberExpression': {
-			let object = node as Syntax;
-			while (object.type === 'MemberExpression' && !object.computed)
-				object = object.object as Syntax;
-			return object.type === 'Identifier' && !scope.declared.has(object.name as string);
+			let object: Node = node;
+			while (object.type === 'MemberExpression' && !object.computed) object = object.object;
+			return object.type === 'Identifier' && !scope.declared.has(object.name);
 		}
 		case 'ObjectExpression':
-			return (node.properties as Syntax[]).every(
+			return node.properties.every(
 				(property) =>
 					property.type === 'Property' &&
 					!property.computed &&
-					inertValue(property.value as Syntax, scope),
+					inertValue(property.value, scope),
 			);
 		case 'CallExpression':
 			return (
-				(node.callee as Syntax).type === 'Identifier' &&
-				scope.leafImports.has((node.callee as { name: string }).name) &&
-				(node.arguments as Syntax[]).every((argument) => inertValue(argument, scope))
+				node.callee.type === 'Identifier' &&
+				scope.leafImports.has(node.callee.name) &&
+				node.arguments.every((argument) => inertValue(argument, scope))
 			);
 		default:
 			return false;
@@ -987,7 +959,9 @@ function createPackedNamespace(bindings: Record<string, unknown>): object {
 	Object.preventExtensions(target);
 	return new Proxy(target, {
 		get(target, key) {
-			return Object.hasOwn(bindings, key) ? Reflect.get(bindings, key) : Reflect.get(target, key);
+			return Object.hasOwn(bindings, key)
+				? Reflect.get(bindings, key)
+				: Reflect.get(target, key);
 		},
 		getOwnPropertyDescriptor(target, key) {
 			const descriptor = Reflect.getOwnPropertyDescriptor(target, key);
@@ -996,7 +970,8 @@ function createPackedNamespace(bindings: Record<string, unknown>): object {
 			return descriptor;
 		},
 		defineProperty(target, key, descriptor) {
-			if (!Object.hasOwn(bindings, key)) return Reflect.defineProperty(target, key, descriptor);
+			if (!Object.hasOwn(bindings, key))
+				return Reflect.defineProperty(target, key, descriptor);
 			return (
 				descriptor.configurable !== true &&
 				descriptor.enumerable !== false &&
@@ -1056,85 +1031,26 @@ function compareText(a: string, b: string): number {
 	return a < b ? -1 : a > b ? 1 : 0;
 }
 
-function dynamicImportsFromTree(chunk: Chunk): ChunkDynamicImport[] {
-	const expressions: ChunkDynamicImport[] = [];
-	const program = parseChunkCode(chunk.fileName, chunk.code).program;
-	walk(program, textOffsets(chunk.code, 'import'), (node) => {
-		if (node.type !== 'ImportExpression') return;
-		const value = importSource(node);
-		expressions.push({
-			start: node.start!,
-			end: node.end!,
-			specifier: typeof value === 'string' ? value : undefined,
-			plain: !(node.options || (node.phase && node.phase !== 'evaluation')),
-		});
-	});
-	return expressions;
-}
-
-function exportSpecifiersFromTree(chunk: Chunk): Map<string, string> {
-	const bindings = new Map<string, string>();
-	for (const node of parseChunkCode(chunk.fileName, chunk.code).program.body) {
-		if (node.type !== 'ExportNamedDeclaration' || node.source) continue;
-		for (const specifier of node.specifiers) {
-			if (specifier.local.type !== 'Identifier') continue;
-			bindings.set(
-				specifier.exported.type === 'Identifier'
-					? specifier.exported.name
-					: specifier.exported.value,
-				specifier.local.name,
-			);
-		}
-	}
-	return bindings;
-}
-
-function importSource(node: Syntax): unknown {
-	const source = node.source as Syntax;
-	return source.type === 'Literal'
-		? source.value
-		: source.type === 'TemplateLiteral' && (source.expressions as unknown[]).length === 0
-			? ((source.quasis as Syntax[])[0]?.value as { cooked?: string })?.cooked
-			: undefined;
-}
-
 function resolve(importer: string, source: string): string {
 	return source.startsWith('.') ? normalize(join(dirname(importer), source)) : source;
 }
 
-function hasTopLevelAwait(value: unknown): boolean {
-	if (!value || typeof value !== 'object') return false;
-	if (Array.isArray(value)) return value.some(hasTopLevelAwait);
-	const node = value as Syntax;
-	if (
-		node.type === 'FunctionDeclaration' ||
-		node.type === 'FunctionExpression' ||
-		node.type === 'ArrowFunctionExpression'
-	)
-		return false;
-	if (node.type === 'AwaitExpression' || (node.type === 'ForOfStatement' && node.await))
-		return true;
-	return Object.values(node).some(hasTopLevelAwait);
-}
-
-function walk(value: unknown, offsets: readonly number[], visit: (node: Syntax) => void): void {
-	if (!value || typeof value !== 'object') return;
-	if (Array.isArray(value)) {
-		for (const item of value) if (mayHold(offsets, item)) walk(item, offsets, visit);
-		return;
-	}
-	const node = value as Syntax;
-	visit(node);
-	for (const item of Object.values(node)) if (mayHold(offsets, item)) walk(item, offsets, visit);
-}
-
-function mayHold(offsets: readonly number[], value: unknown): boolean {
-	return (
-		!value ||
-		typeof value !== 'object' ||
-		Array.isArray(value) ||
-		spansAnyOffset(offsets, value)
-	);
+function hasTopLevelAwait(program: Program): boolean {
+	let found = false;
+	walk(program, {
+		enter(node, context) {
+			if (is.Function(node)) context.skip();
+			else if (
+				node.type === 'AwaitExpression' ||
+				(node.type === 'ForOfStatement' && node.await) ||
+				(node.type === 'VariableDeclaration' && node.kind === 'await using')
+			) {
+				found = true;
+				context.stop();
+			}
+		},
+	});
+	return found;
 }
 
 const NAMESPACE_LOAD_KEY = '\0markless-namespace-load:';
@@ -1177,8 +1093,7 @@ function collectNamespaceLoads(
 		if (!exportsOf.has(chunk.fileName))
 			exportsOf.set(
 				chunk.fileName,
-				chunkLocalExportSpecifiers(chunk.fileName, chunk.code) ??
-					exportSpecifiersFromTree(chunk),
+				chunkLocalExportSpecifiers(chunk.fileName, chunk.code) ?? new Map(),
 			);
 		return exportsOf.get(chunk.fileName);
 	};
@@ -1378,7 +1293,7 @@ function namespaceObjectEdits(
 		byTarget.set(target, edit);
 		const namespace = namespacesOf(target).get(local)!;
 		for (const [, value] of namespace.entries)
-			if (/^[A-Za-z_$][\w$]*$/.test(value)) edit.added.add(value);
+			if (isValidIdentifier(value)) edit.added.add(value);
 		const init = initOf.get(key);
 		if (init) edit.added.add(init);
 		if (!NAMESPACE_NAME_EXACT.test(local)) continue;
@@ -1452,10 +1367,15 @@ function namespaceObjectEdits(
 							.length,
 				);
 		}
-		if (dropped.length && countIn(target, NAMESPACE_HELPER) === dropped.length + 1) {
+		if (dropped.length) {
 			const helper = [...target.code.matchAll(HELPER_IMPORT_STATEMENT)].at(-1);
-			if (helper) {
-				const kept = helper[1]!.split(', ').filter((name) => name !== NAMESPACE_HELPER);
+			const imported = helper?.[1]!.split(', ').find((name) => HELPER_SPECIFIER.test(name));
+			if (
+				helper &&
+				countIn(target, imported ? specifierExportName(imported) : NAMESPACE_HELPER) ===
+					dropped.length + 1
+			) {
+				const kept = helper[1]!.split(', ').filter((name) => name !== imported);
 				const open = helper.index + 'import { '.length;
 				if (kept.length < helper[1]!.split(', ').length)
 					helperImporters
@@ -1495,9 +1415,11 @@ function namespaceObjectEdits(
 	return edits;
 }
 
-const NAMESPACE_NAME = /(?<![\w$])(?:[A-Za-z_$][\w$]*_exports(?:\$\d+)?|__exportAll)(?![\w$])/g;
+const NAMESPACE_NAME =
+	/(?<![\w$])(?:[A-Za-z_$][\w$]*_exports(?:\$\d+)?|__exportAll(?:\$\d+)?)(?![\w$])/g;
 const NAMESPACE_NAME_EXACT = /^[A-Za-z_$][\w$]*_exports(?:\$\d+)?$/;
 const EXPORT_STATEMENT = /^export \{ ([^}]*) \};$/gm;
+const HELPER_SPECIFIER = /^__exportAll(?: as [\w$]+)?$/;
 const HELPER_IMPORT_STATEMENT = /^import \{ ([^}]*\b__exportAll\b[^}]*) \} from ("[^"\n]+");$/gm;
 
 // The names each static import or re-export in a chunk takes from each quoted source.

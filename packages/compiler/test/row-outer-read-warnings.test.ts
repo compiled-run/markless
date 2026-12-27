@@ -2,12 +2,12 @@ import { expect, test } from 'vitest';
 import { collectTsrxModuleDiagnostics, compileTsrxModule } from '../src/index.ts';
 
 async function codes(source: string) {
-	const result = await compileTsrxModule({ filename: 'src/Rows.tsrx', source, symbols: [] });
+	const result = await compileTsrxModule({ filename: 'src/Rows.tsui', source, symbols: [] });
 	return collectTsrxModuleDiagnostics(result).map((diagnostic) => diagnostic.code);
 }
 
 const rows = (row: string, collection = 'marks') => `import { state } from '@markless/core';
-import Chip from './chip.tsrx';
+import Chip from './chip.tsui';
 const MARKS = [{ key: 'a' }, { key: 'b' }];
 export function Rows() @{
 	let marks = state([{ key: 'a' }, { key: 'b' }]);

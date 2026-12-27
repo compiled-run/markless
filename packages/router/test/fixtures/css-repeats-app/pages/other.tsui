@@ -1,0 +1,12 @@
+import Alpha from '../src/alpha.tsui';
+import Beta from '../src/beta.tsui';
+import Gamma from '../src/gamma.tsui';
+
+export default function Other() @{
+	<main data-page="other">
+		<title>Other</title>
+		<Gamma />
+		<Beta />
+		<Alpha />
+	</main>
+}

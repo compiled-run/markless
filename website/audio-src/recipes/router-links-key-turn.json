@@ -1,0 +1,36 @@
+{
+	"event": "router-links-key-turn",
+	"range": [150, 500],
+	"takes": [
+		{
+			"take": "a",
+			"says": "Key goes in and turns: a real door key pushed into its lock and turned, about 420 ms, starting as the drawn key reaches the keyhole",
+			"vary": { "pitch": 0.6, "gain": 1 },
+			"layers": [
+				{
+					"files": ["freesound/347153.mp3@950+420"],
+					"filters": [{ "type": "highpass", "freq": 150 }],
+					"env": { "points": [[0, 1], [330, 1], [420, 0]] },
+					"gain": 0
+				}
+			],
+			"bus": { "tail": -46, "fade": 20 }
+		},
+		{
+			"take": "b",
+			"says": "Padlock key: a real key slid into a steel padlock, then a single lock click 190 ms later as the drawn key turns",
+			"vary": { "pitch": 0.6, "gain": 1 },
+			"layers": [
+				{ "files": ["freesound/632483.mp3@0+200"], "filters": [{ "type": "highpass", "freq": 200 }], "gain": 0 },
+				{
+					"files": ["freesound/787499.mp3@405+160"],
+					"at": 190,
+					"filters": [{ "type": "highpass", "freq": 150 }],
+					"env": { "points": [[0, 1], [80, 0.6], [160, 0]] },
+					"gain": -2
+				}
+			],
+			"bus": { "tail": -46, "fade": 20 }
+		}
+	]
+}

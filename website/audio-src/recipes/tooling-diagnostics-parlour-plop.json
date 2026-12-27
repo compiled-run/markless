@@ -1,0 +1,39 @@
+{
+	"event": "tooling-diagnostics-parlour-plop",
+	"range": [
+		80,
+		260
+	],
+	"takes": [
+		{
+			"take": "a",
+			"says": "A scoop lands on the cone: a recorded ice cream ball falling, the soft wet hit only, about 200 ms",
+			"vary": {
+				"pitch": 0.6,
+				"gain": 1
+			},
+			"layers": [
+				{
+					"files": [
+						"freesound/427185.mp3@130+230"
+					],
+					"filters": [
+						{
+							"type": "highpass",
+							"freq": 60
+						}
+					],
+					"env": {
+						"attack": 2,
+						"hold": 120,
+						"decay": 100
+					}
+				}
+			],
+			"bus": {
+				"tail": -46,
+				"fade": 20
+			}
+		}
+	]
+}

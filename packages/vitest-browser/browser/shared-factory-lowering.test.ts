@@ -1,6 +1,6 @@
 import { afterEach, expect, test } from 'vitest';
 import { cleanup, render, renderSSR, renderSSRPhased } from '../src/index.ts';
-import Page from './fixtures/tri-page.tsrx';
+import Page from './fixtures/tri-page.tsui';
 
 // The shared-factory lowering seam, proven in a browser. Every assertion here
 // failed with `ReferenceError: t is not defined` from the residue reader before

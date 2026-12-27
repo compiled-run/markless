@@ -1,7 +1,7 @@
 import type { RuntimeAsyncComputedNode } from './graph-async-load.ts';
-import type { RuntimeComputedNode } from './graph-computed.ts';
-import { readPath } from './graph-core.ts';
-import { isAsyncSnapshotMetaKey, type DirtyPath } from './graph-scheduler.ts';
+import type { RuntimeComputedNode } from './graph/computed.ts';
+import { readPath } from './graph/core.ts';
+import { isAsyncSnapshotMetaKey, type DirtyPath } from './graph/scheduler.ts';
 import type {
 	RuntimeGraphAsyncSnapshot,
 	RuntimeGraphRead,
@@ -57,7 +57,7 @@ const WHOLE_NODE: ReadonlyArray<ReadonlyArray<string>> = Object.freeze([Object.f
  * reports the graph paths that changed. It never mutates either value: the
  * caller replaces the node's value pointer and invalidates the reported paths.
  *
- * Rules (specs/framework/03-state-graph.md "Derived reconciliation"):
+ * Rules (docs/specs/framework/03-state-graph.md "Derived reconciliation"):
  * - identical references are unchanged, unless a write touched that object in
  *   this flush, in which case the touched remainders are reported; the same
  *   holds when only the previous value held the written object, because an

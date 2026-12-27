@@ -1,0 +1,24 @@
+{
+	"event": "router-data-planets-scan",
+	"range": [700, 800],
+	"takes": [
+		{
+			"take": "a",
+			"says": "The ship's scanner while it looks for life: one soft sonar ping per 750 ms, a synthesized 1.3 kHz tone with a faint fifth above, looped in time with the blinking 'Scanning…'",
+			"vary": { "pitch": 0, "gain": 0 },
+			"layers": [
+				{
+					"synth": { "kind": "tone", "wave": "sine", "freq": 1320, "length": 700 },
+					"env": { "attack": 3, "decay": 520 },
+					"gain": -4
+				},
+				{
+					"synth": { "kind": "tone", "wave": "sine", "freq": 1980, "length": 400 },
+					"env": { "attack": 3, "decay": 260 },
+					"gain": -16
+				}
+			],
+			"bus": { "tail": -120, "fade": 0, "length": 750 }
+		}
+	]
+}

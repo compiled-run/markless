@@ -1,6 +1,6 @@
 import { afterEach, expect, test } from 'vitest';
 import { cleanup, renderSSR } from '../src/index.ts';
-import Harbor from './fixtures/served-arm-own-text.tsrx';
+import Harbor from './fixtures/served-arm-own-text.tsui';
 
 // Text inside a served @try arm, bound to state a handler in that same arm
 // writes, has to follow the write like the same binding outside the arm does.

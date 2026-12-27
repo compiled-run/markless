@@ -1,6 +1,6 @@
 import { afterEach, expect, test } from 'vitest';
 import { cleanup, render, renderSSR, renderSSRPhased } from '../src/index.ts';
-import Page from './fixtures/seed-defaults-page.tsrx';
+import Page from './fixtures/seed-defaults-page.tsui';
 
 // Owner ruling (2026-08-20): a component-body assignment always assigns, and a
 // part states what an omitted prop means with a destructuring default at its own

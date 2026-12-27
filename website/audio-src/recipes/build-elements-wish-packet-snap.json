@@ -1,0 +1,26 @@
+{
+	"event": "build-elements-wish-packet-snap",
+	"range": [25, 400],
+	"takes": [
+		{
+			"take": "a",
+			"says": "A real dry twig snapping where it lies taped to card: the crack with its wood fibres giving, and a soft knock of the packet's card under it; one recording per variation, about 220 ms",
+			"vary": { "pitch": 0.5, "gain": 1 },
+			"layers": [
+				{
+					"files": ["freesound/447965.mp3@1220+200", "freesound/766760.mp3@1112+260", "freesound/364699.mp3@0+160"],
+					"filters": [{ "type": "highpass", "freq": 160 }],
+					"env": { "attack": 0.2, "hold": 20, "decay": 170 },
+					"gain": 0
+				},
+				{
+					"files": ["freesound/625306.mp3@874+120", "freesound/625306.mp3@1846+120", "freesound/625306.mp3@874+120"],
+					"filters": [{ "type": "lowpass", "freq": 900 }],
+					"env": { "attack": 0.2, "decay": 90 },
+					"gain": -13
+				}
+			],
+			"bus": { "tail": -46, "fade": 25 }
+		}
+	]
+}

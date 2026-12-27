@@ -30,14 +30,14 @@ ${body}
 
 async function compilePanel(body: string) {
 	return await compileTsrxModule({
-		filename: 'src/Panel.tsrx',
+		filename: 'src/Panel.tsui',
 		source: moduleSource(body),
 		symbols: [],
 	});
 }
 
 async function compileModule(source: string) {
-	return await compileTsrxModule({ filename: 'src/Panel.tsrx', source, symbols: [] });
+	return await compileTsrxModule({ filename: 'src/Panel.tsui', source, symbols: [] });
 }
 
 type Compiled = Awaited<ReturnType<typeof compilePanel>>;

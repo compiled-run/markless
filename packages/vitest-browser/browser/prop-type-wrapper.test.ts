@@ -1,10 +1,10 @@
 import { afterEach, expect, test } from 'vitest';
 import { cleanup, render, renderSSR } from '../src/index.ts';
-import AsCast from './prop-type-wrapper/as-cast.tsrx';
-import Bang from './prop-type-wrapper/bang.tsrx';
-import BangUnderIf from './prop-type-wrapper/bang-under-if.tsrx';
-import SameFile from './prop-type-wrapper/same-file.tsrx';
-import Satisfies from './prop-type-wrapper/satisfies.tsrx';
+import AsCast from './prop-type-wrapper/as-cast.tsui';
+import Bang from './prop-type-wrapper/bang.tsui';
+import BangUnderIf from './prop-type-wrapper/bang-under-if.tsui';
+import SameFile from './prop-type-wrapper/same-file.tsui';
+import Satisfies from './prop-type-wrapper/satisfies.tsui';
 import { requested } from './prop-type-wrapper/users.ts';
 
 // `x!`, `x as T` and `x satisfies T` exist only for the type checker, so a prop written with one follows state like bare `x`.

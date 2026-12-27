@@ -1,0 +1,66 @@
+{
+	"event": "reel-cast",
+	"range": [50, 750],
+	"takes": [
+		{
+			"take": "a",
+			"says": "Cast and spool: a real rod cast, the swing and the line zinging off the reel, about 455 ms, to match the hook dropping to the water (0.5 s)",
+			"vary": { "pitch": 0.5, "gain": 1 },
+			"layers": [
+				{
+					"files": ["freesound/853287.mp3@14+460"],
+					"env": { "points": [[0, 1], [380, 0.6], [460, 0]] },
+					"gain": 0
+				}
+			],
+			"bus": { "tail": -46, "fade": 25 }
+		},
+		{
+			"take": "b",
+			"says": "Swish, then plop: a real rod swish, then a small real splash 480 ms later when the float lands at the end of its 0.5 s drop; about 545 ms in all",
+			"vary": { "pitch": 0.5, "gain": 1 },
+			"layers": [
+				{
+					"files": ["freesound/464697.mp3@150+280"],
+					"env": { "points": [[0, 1], [220, 0.5], [280, 0]] },
+					"gain": -2
+				},
+				{
+					"files": ["freesound/321490.mp3@258+170", "freesound/178732.mp3@978+170", "freesound/737233.mp3@348+120"],
+					"at": 480,
+					"env": { "attack": 0.3, "hold": 20, "decay": 150 },
+					"gain": 0
+				}
+			],
+			"bus": { "tail": -46, "fade": 20 }
+		},
+		{
+			"take": "c",
+			"says": "Plop only: three small real water plops, one per variation, 60 to 75 ms; fire it when the float reaches the water, 500 ms after Cast",
+			"vary": { "pitch": 0.5, "gain": 1 },
+			"layers": [
+				{
+					"files": ["freesound/321490.mp3@258+170", "freesound/178732.mp3@978+170", "freesound/737233.mp3@348+120"],
+					"env": { "attack": 0.3, "hold": 20, "decay": 150 },
+					"gain": 0
+				}
+			],
+			"bus": { "tail": -46, "fade": 20 }
+		},
+		{
+			"take": "d",
+			"says": "Bail click and zing: Button Sounds camera-latch as the reel's bail flips open, then the real line running off the spool, for the press and the hook flying out; about 335 ms",
+			"vary": { "pitch": 0.4, "gain": 1 },
+			"layers": [
+				{ "files": ["buttons/camera-latch#down1", "buttons/camera-latch#down2", "buttons/camera-latch#down3"], "env": { "attack": 0.2, "decay": 80 }, "gain": -3 },
+				{
+					"files": ["freesound/853287.mp3@120+300"],
+					"at": 40,
+					"env": { "points": [[0, 0.3], [40, 1], [240, 0.6], [300, 0]] },
+					"gain": -4
+				}
+			],
+			"bus": { "tail": -46, "fade": 20 }
+		}
+	]
+}

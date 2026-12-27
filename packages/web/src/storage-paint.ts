@@ -7,7 +7,7 @@ import {
 	type StorageSeedMetadata,
 } from '@markless/serializer';
 import { PROTOCOL_LOCATOR_PATHS_ATTRIBUTE } from '@markless/serializer/protocol';
-import type { RuntimePayloadType } from '../../serializer/src/protocol-client.ts';
+import type { RuntimePayloadType } from '../../serializer/src/protocol/client.ts';
 import {
 	protocolBranchAnchorComments,
 	type ProtocolStorageLookup,

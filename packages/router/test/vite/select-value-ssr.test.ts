@@ -20,7 +20,7 @@ import { router } from '@markless/router/vite';
 
 export default { plugins: [markless(), router()] };
 `,
-	'document.tsrx': `import type { Children } from '@markless/core';
+	'document.tsui': `import type { Children } from '@markless/core';
 import { Html } from '@markless/router';
 
 export default function Document({ children }: { readonly children?: Children }) @{
@@ -32,7 +32,7 @@ export default function Document({ children }: { readonly children?: Children })
 	</Html>
 }
 `,
-	'pages/size.tsrx': `import { state } from '@markless/core';
+	'pages/size.tsui': `import { state } from '@markless/core';
 
 export default function Size() @{
 	let size = state('m');
@@ -45,7 +45,7 @@ export default function Size() @{
 	</main>
 }
 `,
-	'pages/crust.tsrx': `import { state } from '@markless/core';
+	'pages/crust.tsui': `import { state } from '@markless/core';
 
 export default function Crust() @{
 	const crusts = state(['Thick', 'Thin', 'Stuffed']);

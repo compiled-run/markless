@@ -1,6 +1,6 @@
 import { cleanup, render, renderSSR } from '@markless/vitest-browser';
 import { afterEach, expect, test } from 'vitest';
-import PropText from './prop-text.tsrx';
+import PropText from './prop-text.tsui';
 
 afterEach(() => cleanup());
 

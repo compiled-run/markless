@@ -10,13 +10,13 @@ import { MARKLESS_EXECUTION_DEMAND, MARKLESS_EXECUTION_SIZES } from '../src/buil
 import { readExecutionDemandAsset } from '../src/build/execution-demand.ts';
 import { executedModulesPlugin } from '../test-support/executed-modules-plugin.ts';
 import { runtimeSizeReport, type RuntimeSizeReport } from '../test-support/runtime-size.ts';
-import { EVENT_ONLY_RESUMER_TARGET_BYTES } from '../../../poc/fixtures/proofs/resumer-script/src/resumer-source.mjs';
+import { EVENT_ONLY_RESUMER_TARGET_BYTES } from '../test-support/resumer-budget.ts';
 import { unpackedFixture } from './unpacked-fixture.ts';
 import { decodeProtocolPayloadLists } from '../../serializer/src/protocol-record-templates.ts';
 
 // Product truth: SSR resumability needs server-produced HTML. This box uses the
 // fixture's real Vite app build, then serves it through Vite preview. Preview
-// must render the built TSRX artifact for HTML requests; the box must not
+// must render the built TSUI artifact for HTML requests; the box must not
 // rewrite built HTML to make the assertion pass.
 const FIXTURE = 'fixtures/vite-ssr';
 const DIST = `${FIXTURE}/dist`;
@@ -42,7 +42,7 @@ const MAX_FIRST_INTERACTION_TOTAL_GZIP_BYTES = 40_900; // shipped-byte pin; test
 
 export default box(
 	{
-		name: 'ssr preview: built TSRX artifact resumes counter click',
+		name: 'ssr preview: built TSUI artifact resumes counter click',
 		tags: ['ssr', 'build', 'preview', 'browser'],
 		modes: ['build', 'preview'],
 	},

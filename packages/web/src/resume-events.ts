@@ -1,3 +1,4 @@
+import type { InteractionInput } from './debug-channel.ts';
 import type { RuntimeGraph } from '@markless/runtime';
 import {
 	PROTOCOL_IDLE_EVENT_NAME,
@@ -32,6 +33,7 @@ import {
 } from './event-current-target.ts';
 import type { OverlayFocusOriginHost } from './overlay-handoff.ts';
 import type {
+	ArmRegisteringRoot,
 	ResumeArmRegistration,
 	ElementHandleRegistry,
 	ResumeAsyncBoundaryRecord,
@@ -65,7 +67,7 @@ const loadSubmitHold = () => (submitHold ??= import('./submit-hold.ts').catch(()
 // What a form sent in place carried when the runtime heard its press; a handler's form is read when the handler runs.
 const pressRecords = new WeakMap<object, string>();
 const submittedForm = (event: ResumeDomEvent) =>
-	event.type === 'submit' && event.target?.tagName === 'FORM' ? (event.target as unknown as HTMLFormElement) : undefined;
+	event.type === 'submit' && event.target?.tagName === 'FORM' ? (event.target as Element as HTMLFormElement) : undefined;
 
 export type ResumeRowEventMatch = {
 	readonly repeat: ResumeKeyedRepeatRecord;
@@ -250,12 +252,12 @@ export function marklessEndFocusCommit(dispatch: number): void {
 
 // A key pressed while an earlier dispatch ran goes where that dispatch's handler then put focus, as if it had run at once.
 function keyTargetAfterHandlerFocus(event: ResumeDomEvent, root: ResumeDomElement) {
-	const key = event as unknown as KeyboardEvent;
+	const key = event;
 	const active =
 		key.key &&
 		key.isTrusted &&
 		lastHandlerFocus &&
-		lastHandlerFocus[1] > key.timeStamp &&
+		lastHandlerFocus[1] > key.timeStamp! &&
 		lastHandlerFocus[0];
 	return active &&
 		active !== event.target &&
@@ -346,7 +348,7 @@ export function createEventWiring(input: {
 	readonly behaviorHostIdsForAncestors: (element: ResumeDomElement | undefined) => string[];
 	readonly delegatedTriggers?: ResumeRuntimeInput['delegatedTriggers'];
 	readonly asyncBoundaries?: () => Iterable<ResumeAsyncBoundaryRecord>;
-	readonly failEnclosingCatch?: (element: ResumeDomElement, error: unknown) => Promise<boolean>;
+	readonly failEnclosingCatch?: (element: ResumeDomElement, error: unknown) => Promise<boolean | undefined>;
 }) {
 	const readHandle = marklessHandleFocusReader(input.elementHandles.get);
 	const eventRecords = new WeakMap<ResumeDomElement, Map<string, ResumeEventRecord>>();
@@ -408,8 +410,8 @@ export function createEventWiring(input: {
 		if (typeof __MARKLESS_DEBUG_ENABLED__ !== 'undefined' && __MARKLESS_DEBUG_ENABLED__)
 			trackDebug(
 				recordDebugInteraction(
-					input.root as unknown as Element,
-					element as unknown as Element,
+					input.root,
+					element,
 					record.eventName,
 					{
 						kind: 'resume-record',
@@ -486,7 +488,7 @@ export function createEventWiring(input: {
 		// The crossing that woke this runtime happened before the wiring existed,
 		// and a resting pointer sends no second one; the boot leaves it here.
 		preloadSymbolsFor(
-			(input.root as unknown as { readonly __marklessPrimedHover?: ResumeDomElement })
+			(input.root as ResumeDomElement & { readonly __marklessPrimedHover?: ResumeDomElement })
 				.__marklessPrimedHover,
 			() => PRESS_EVENT_NAMES,
 		);
@@ -510,8 +512,8 @@ export function createEventWiring(input: {
 		if (typeof __MARKLESS_DEBUG_ENABLED__ !== 'undefined' && __MARKLESS_DEBUG_ENABLED__)
 			trackDebug(
 				recordDebugInteraction(
-					input.root as unknown as Element,
-					host as unknown as Element,
+					input.root,
+					host,
 					match.rowEvent.eventName,
 					{
 						kind: 'row-record',
@@ -706,7 +708,7 @@ export function createEventWiring(input: {
 			selector,
 			marklessExecutionLogSnapshot(),
 			stopsImmediately,
-			async () => {
+			async (rowScope) => {
 				for (const hostNodeId of [
 					...input.behaviorHostIdsForAncestors(element),
 					eventRecord.hostNodeId,
@@ -719,19 +721,9 @@ export function createEventWiring(input: {
 					if (starting) await starting;
 				}
 				await settleWriteObservers();
-				// Which rendered row this record belongs to. A bound symbol's id names
-				// only the component edge, so without this the handler for row B would
-				// spell the same node as the handler for row A - the write lands
-				// nowhere, or worse, on the wrong row.
-				const rowScope = marklessRecordRowScope(
-					eventRecord.hostNodeId,
-					input.graph,
-					eventRecord.forwarded,
-				);
-				const locals = rowScope?.length
+				return rowScope?.length
 					? (await import('./fns/row-locals.ts')).marklessRowLocals(input, element)
 					: undefined;
-				return { rowScope, locals };
 			},
 		);
 	}
@@ -768,10 +760,8 @@ export function createEventWiring(input: {
 				}
 				// A nested row's instance also names the items of the rows enclosing it.
 				return {
-					locals: {
-						...(repeat as { readonly locals?: () => object }).locals?.(),
-						...repeats.rowLocals(input.graph, repeat, rowKey),
-					},
+					...(repeat as { readonly locals?: () => object }).locals?.(),
+					...repeats.rowLocals(input.graph, repeat, rowKey),
 				};
 			},
 		);
@@ -794,10 +784,7 @@ export function createEventWiring(input: {
 		selector: string,
 		beforeExecution: Set<string> | undefined,
 		stopsImmediately: (() => boolean) | undefined,
-		prepare: () => Promise<{
-			readonly rowScope?: MarklessRowScope | undefined;
-			readonly locals?: Record<string, unknown>;
-		}>,
+		prepare: (rowScope: MarklessRowScope | undefined) => Promise<Record<string, unknown> | undefined>,
 	): Promise<void> {
 		if (record.syncPolicy && !options.syncPolicyAlreadyApplied) {
 			marklessControlEditsRead(event);
@@ -821,7 +808,7 @@ export function createEventWiring(input: {
 		const form = submittedForm(event);
 		const userActionToken: DispatchSpan = {
 			open: true,
-			control: event.type === 'submit' ? undefined : (element as unknown as Element),
+			control: event.type === 'submit' ? undefined : element,
 		};
 		// What the hold's repeat check compares with: the form as the handler reads it, or as an in-place send took it.
 		let sent: string | undefined;
@@ -830,7 +817,12 @@ export function createEventWiring(input: {
 		dispatchSpans().add(userActionToken);
 		try {
 			await input.prepareRuntimeShared();
-			const { rowScope, locals } = await prepare();
+			// Which rendered row this record belongs to. A bound symbol's id names
+			// only the component edge, so without this the handler for row B would
+			// spell the same node as the handler for row A - the write lands
+			// nowhere, or worse, on the wrong row.
+			const rowScope = marklessRecordRowScope(hostNodeId, input.graph, (record as ResumeEventRecord).forwarded);
+			const locals = await prepare(rowScope);
 			// A widget rooted inside this row files its handles under the row, which only the row-scoped qualifier reaches.
 			const runSymbol = async (
 				symbolId: string,
@@ -869,7 +861,7 @@ export function createEventWiring(input: {
 							.then((module) =>
 								module?.holdSubmit(
 									form,
-									(event as unknown as SubmitEvent).submitter,
+									event.submitter as HTMLElement | null,
 									sent!,
 									record.authoredSubmitAriaDisabled,
 									painted,
@@ -945,7 +937,7 @@ export function createEventWiring(input: {
 						// The submission is this dispatch's own save, so its reload is the one the form's hold waits for.
 						(module) =>
 							runAsDispatchOwn(userActionToken, () =>
-								module.sendInPlace(event as unknown as SubmitEvent, kept, record, pressRecords.get(event) ?? submitRecord(form!), (end) => {
+								module.sendInPlace(event as ResumeDomEvent & SubmitEvent, kept, record, pressRecords.get(event) ?? submitRecord(form!), (end) => {
 									hold = Promise.resolve(end);
 									// Waiting on the answer is this dispatch's own await, so the next gesture starts now.
 									options.releaseQueue?.();
@@ -1042,7 +1034,7 @@ export function marklessRowScopedSymbolContext(
 	};
 }
 
-function recordDebugInteraction(root: Element, element: Element, eventName: string, record: any) {
+function recordDebugInteraction(root: Element, element: Element, eventName: string, record: InteractionInput) {
 	const rootRef = new WeakRef(root),
 		elementRef = new WeakRef(element);
 	return import('./debug-channel.ts')
@@ -1087,7 +1079,6 @@ async function marklessLogInteraction(input: {
 	}
 }
 
-type ArmRegisteringRoot = { readonly __marklessArmRegistering?: ReadonlySet<ResumeArmRegistration> };
 type PressTurn = {
 	readonly entries: Set<ResumeArmRegistration>;
 	readonly started: Promise<void>;
@@ -1150,7 +1141,7 @@ function trackPropagationStops(
 	readonly stoppedImmediate: () => boolean;
 	readonly release: () => void;
 } {
-	const host = event as unknown as Record<string, unknown>;
+	const host = event as ResumeDomEvent & Record<string, unknown>;
 	// Native dispatch can clear cancelBubble before the lazy handoff resumes.
 	let stopped = initiallyStopped || host.cancelBubble === true;
 	// stopImmediatePropagation is the DOM's own answer for several listeners on

@@ -17,7 +17,7 @@ import { compileTsrxModule } from '../../compiler/src/index.ts';
 const HELPERS = /from '@markless\/web\/fns\/([^']+)'/g;
 
 async function serverRender(source: string, props: Record<string, unknown> = {}) {
-	const compiled = await compileTsrxModule({ filename: 'src/Page.tsrx', source, symbols: [] });
+	const compiled = await compileTsrxModule({ filename: 'src/Page.tsui', source, symbols: [] });
 	const ssr = compiled.publicRenderModule.ssrModuleSource.replace(
 		HELPERS,
 		(_match, helper: string) =>

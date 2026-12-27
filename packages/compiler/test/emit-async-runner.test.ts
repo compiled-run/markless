@@ -1,23 +1,4 @@
-/**
- * Parity for `emitAsyncComputedRunnerModule`, the third low-risk emitter in
- * stage 1 of `specs/framework/14-emission-codegen-migration.md`.
- *
- * Both paths run here: the spliced string the compiler emits today, and the tree
- * the additive emitter builds and prints through `emit-codegen.ts`. The string
- * path is still the wired one — this unit builds and proves, it does not swap —
- * so this file's job is to measure which kind of parity the site gets and to
- * record the exact difference, so the owner's re-baseline decision (invariant 2)
- * rests on evidence rather than on a claim.
- *
- * The answer these fixtures give: the printed module is never byte-equal to the
- * spliced one, and the difference is pure layout. Three normalizations account
- * for all of it — dropped blank lines, tabs becoming two spaces, and the dropped
- * trailing newline — each a printer behavior the spec already records. Strip all
- * three and the two paths are byte-equal at every fixture, which is what
- * `no fixture diverges beyond layout` asserts. Indentation is only one of the
- * three, so normalizing indentation alone does not close the gap; that too is
- * asserted rather than assumed.
- */
+// The async runner module the compiler ships is the printed one: same bytes, same behavior, deterministic, with a source map.
 import { expect, test } from 'vitest';
 import { compileTsrxModule } from '../src/compile-module.ts';
 import {
@@ -27,8 +8,8 @@ import {
 	findTsrxOnlyNodeType,
 	parseEmissionSource,
 	printEmittedModule,
-	type EmissionNode,
 } from '../src/passes/emit-codegen.ts';
+import { withUnloweredComponent } from './unlowered-emission.ts';
 import {
 	buildAsyncComputedRunnerEmission,
 	emitAsyncComputedRunnerModuleNodes,
@@ -50,7 +31,7 @@ const FIXTURES: ReadonlyArray<Fixture> = [
 	{
 		// The plainest runner: one state dependency, an awaited body.
 		name: 'single-dependency',
-		filename: '/workspace/app/src/AsyncComputed.tsrx',
+		filename: '/workspace/app/src/AsyncComputed.tsui',
 		source: `
 import { computed, state } from '@markless/core';
 
@@ -79,7 +60,7 @@ export function App() @{
 		// A runner whose dependency is a member path: the trailing-member
 		// arithmetic in the dependency binding has to agree across both paths.
 		name: 'member-path-dependency',
-		filename: '/workspace/app/src/MemberPath.tsrx',
+		filename: '/workspace/app/src/MemberPath.tsui',
 		source: `
 import { computed, state } from '@markless/core';
 
@@ -107,7 +88,7 @@ export function App() @{
 		// Two runners, the downstream one depending on the upstream computed: the
 		// chained shape `chained-async-transport.test.ts` pins.
 		name: 'chained-runner',
-		filename: '/workspace/app/src/CeramicLedger.tsrx',
+		filename: '/workspace/app/src/CeramicLedger.tsui',
 		graphNodeId: 'computed:archiveLabel',
 		source: `
 import { computed, state } from '@markless/core';
@@ -142,7 +123,7 @@ export function CeramicLedger() @{
 		// The upstream half of the same fixture: a runner with no member path on
 		// its dependency and a multi-statement body.
 		name: 'chained-runner-upstream',
-		filename: '/workspace/app/src/CeramicLedgerUpstream.tsrx',
+		filename: '/workspace/app/src/CeramicLedgerUpstream.tsui',
 		graphNodeId: 'computed:kilnSensor',
 		source: `
 import { computed, state } from '@markless/core';
@@ -175,7 +156,7 @@ export function CeramicLedger() @{
 		// A runner that uses its `signal`, so the emitted call's object argument
 		// is actually consumed rather than merely present.
 		name: 'signal-consuming-runner',
-		filename: '/workspace/app/src/SignalRunner.tsrx',
+		filename: '/workspace/app/src/SignalRunner.tsui',
 		source: `
 import { computed, state } from '@markless/core';
 
@@ -488,8 +469,7 @@ test('emission is deterministic and reaches a reparse fixpoint at this site', as
 	for (const fixture of FIXTURES) {
 		const paths = await bothPaths(fixture);
 		// Prints twice and requires identical bytes and identical mappings, then
-		// reparses the emitted source and requires reprinting it to be a fixpoint
-		// (invariant 7 — no recorded probe establishes printer determinism).
+		// reparses the emitted source and requires reprinting it to be a fixpoint.
 		const emitted = assertDeterministicEmission(buildAsyncComputedRunnerEmission(paths.input));
 
 		expect(emitted.code, `${fixture.name}: determinism helper disagreed with the emitter`).toBe(
@@ -510,21 +490,14 @@ test('every printed module carries a non-null source map naming the authored fil
 	}
 });
 
-test('the TSRX-node assertion is live at this site', async () => {
+test('the TSUI-node assertion is live at this site', async () => {
 	const fixture = FIXTURES[0]!;
 	const paths = await bothPaths(fixture);
 	const clean = buildAsyncComputedRunnerEmission(paths.input);
 
 	expect(findTsrxOnlyNodeType(clean.program)).toBeNull();
 
-	const program = clean.program as unknown as { readonly body: EmissionNode[] };
-	const poisoned = {
-		...clean,
-		program: {
-			...program,
-			body: [...program.body, { type: 'JSXCodeBlock' } as EmissionNode],
-		} as unknown as EmissionNode,
-	};
+	const poisoned = withUnloweredComponent(clean);
 
 	expect(() => printEmittedModule(poisoned)).toThrowError(EmissionDiagnosticError);
 	try {

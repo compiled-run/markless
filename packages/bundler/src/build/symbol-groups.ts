@@ -1,7 +1,7 @@
 // Rolldown spends a fixed ~90 KB of native memory and real time on every module, so a source's symbols that the
 // pack planner treats alike ship as one module. Members are chosen from the source's own demand map; a member the
 // page-wide planner would treat differently is caught there and loads on first use, never earlier.
-import { parseSync } from 'rolldown/experimental';
+import { parseSync } from 'rolldown/utils';
 import type { RuntimeDemandMapArtifact } from '@markless/compiler';
 import { FIELD_SPECIFIERS } from './page-own-runtime.ts';
 

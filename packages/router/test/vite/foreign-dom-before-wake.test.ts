@@ -13,7 +13,7 @@ import { buildFixture } from '../support/fixture-build.ts';
 const packagesRoot = resolve(import.meta.dirname, '../../..');
 
 const files: Record<string, string> = {
-	'document.tsrx': [
+	'document.tsui': [
 		"import type { Children } from '@markless/core';",
 		"import { Html } from '@markless/router';",
 		'export default function Document({ children }: { readonly children?: Children }) @{',
@@ -40,7 +40,7 @@ const files: Record<string, string> = {
 		"swapped.setAttribute('data-swapped', '');",
 		'owned.replaceWith(swapped);',
 	].join('\n'),
-	'pages/index.tsrx': [
+	'pages/index.tsui': [
 		"import { state } from '@markless/core';",
 		'export default function Home() @{',
 		'\tlet count = state(0);',
@@ -59,7 +59,7 @@ const files: Record<string, string> = {
 		'}',
 	].join('\n'),
 	'public/insert.js': "document.querySelector('main').prepend(document.createElement('aside'));",
-	'src/note-form.tsrx': [
+	'src/note-form.tsui': [
 		"import { state } from '@markless/core';",
 		'export default function NoteForm({ title }: { readonly title: string }) @{',
 		"\tlet saved = state('');",
@@ -70,8 +70,8 @@ const files: Record<string, string> = {
 		'\t</form>',
 		'}',
 	].join('\n'),
-	'pages/form.tsrx': [
-		"import NoteForm from '../src/note-form.tsrx';",
+	'pages/form.tsui': [
+		"import NoteForm from '../src/note-form.tsui';",
 		'export default function FormPage() @{',
 		'\t<main>',
 		'\t\t<p>notes</p>',
@@ -80,9 +80,9 @@ const files: Record<string, string> = {
 		'\t</main>',
 		'}',
 	].join('\n'),
-	'pages/form-arm.tsrx': [
+	'pages/form-arm.tsui': [
 		"import { computed } from '@markless/core';",
-		"import NoteForm from '../src/note-form.tsrx';",
+		"import NoteForm from '../src/note-form.tsui';",
 		'export default function FormArmPage() @{',
 		"\tconst note = computed(async () => ({ title: 'arm note' }));",
 		'\t<main>',
@@ -96,7 +96,7 @@ const files: Record<string, string> = {
 		'\t</main>',
 		'}',
 	].join('\n'),
-	'pages/owned.tsrx': [
+	'pages/owned.tsui': [
 		"import { state } from '@markless/core';",
 		'export default function Owned() @{',
 		'\tlet count = state(0);',

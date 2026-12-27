@@ -1,8 +1,8 @@
 import { box } from '@async/witness';
 
 const FIXTURE = 'fixtures/router';
-const LIST_PAGE = `${FIXTURE}/pages/stalls.tsrx`;
-const START_PAGE = `${FIXTURE}/pages/market.tsrx`;
+const LIST_PAGE = `${FIXTURE}/pages/stalls.tsui`;
+const START_PAGE = `${FIXTURE}/pages/market.tsui`;
 const WAIT = { timeoutMs: 20_000 };
 
 // The outer arm settles in the shell while the nested one is still pending, so the

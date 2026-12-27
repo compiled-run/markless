@@ -1,18 +1,18 @@
 import { afterEach, beforeEach, expect, test } from 'vitest';
 import { cleanup, render, renderSSR } from '../../src/index.ts';
 import { api, installApi, resetApi, type Failure } from './api.ts';
-import { AroundPage } from './around-page.tsrx';
-import { AroundSame } from './around-same.tsrx';
-import { AroundOther } from './around-other.tsrx';
-import { AroundDeep } from './around-deep.tsrx';
-import { InsideSame } from './inside-same.tsrx';
-import { InsideOther } from './inside-other.tsrx';
-import { InsideDeep } from './inside-deep.tsrx';
-import { NonePage } from './none-page.tsrx';
-import { NoneSame } from './none-same.tsrx';
-import { NoneOther } from './none-other.tsrx';
-import { NoneDeep } from './none-deep.tsrx';
-import { InsideProp } from './inside-prop.tsrx';
+import { AroundPage } from './around-page.tsui';
+import { AroundSame } from './around-same.tsui';
+import { AroundOther } from './around-other.tsui';
+import { AroundDeep } from './around-deep.tsui';
+import { InsideSame } from './inside-same.tsui';
+import { InsideOther } from './inside-other.tsui';
+import { InsideDeep } from './inside-deep.tsui';
+import { NonePage } from './none-page.tsui';
+import { NoneSame } from './none-same.tsui';
+import { NoneOther } from './none-other.tsui';
+import { NoneDeep } from './none-deep.tsui';
+import { InsideProp } from './inside-prop.tsui';
 
 // A save that fails in a form's onSubmit or a button's onClick: the handler sits in the page, a child in the same
 // file, a child in another file, or a grandchild; the @catch sits around the child, inside it, or nowhere.

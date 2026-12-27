@@ -1,4 +1,4 @@
-// Flat ink sketches for the reading page: a short slice of the guest list on a paper slip beside what it does on a phone screen.
+// Flat ink sketch helpers: paper, a phone, pen lines, highlights and printed code in viewBox units.
 import { roundRect } from '../ink/desk.ts';
 import { hatch, lengthOf, line, outline, type P, pathOf, r1, resample, seeded, wash } from '../ink/ink.ts';
 import { LINES } from './model.ts';

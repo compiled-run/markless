@@ -1,8 +1,8 @@
 import { afterEach, expect, test } from 'vitest';
 import { commands } from 'vitest/browser';
 import { cleanup, render } from '../../src/index.ts';
-import LayeredPage from './abr-layer-host.tsrx';
-import NotesDrawer from './abr-notes.tsrx';
+import LayeredPage from './abr-layer-host.tsui';
+import NotesDrawer from './abr-notes.tsui';
 
 // On a slow main thread an @if render, a @try catch-up settle and the settle notification all race.
 

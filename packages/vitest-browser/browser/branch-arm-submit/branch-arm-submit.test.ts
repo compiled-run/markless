@@ -1,9 +1,9 @@
 import { cleanup, render, renderSSR } from '@markless/vitest-browser';
 import { afterEach, expect, test } from 'vitest';
-import ImportedSiblingsPage from './imported-siblings-page.tsrx';
-import NestedIfPage from './nested-if-page.tsrx';
-import StateBranchPage from './state-branch-page.tsrx';
-import TextBeforePage from './text-before-page.tsrx';
+import ImportedSiblingsPage from './imported-siblings-page.tsui';
+import NestedIfPage from './nested-if-page.tsui';
+import StateBranchPage from './state-branch-page.tsui';
+import TextBeforePage from './text-before-page.tsui';
 
 // A control inside an @if arm finds its own element after resume, whatever text or nested block stands before it.
 afterEach(() => cleanup());

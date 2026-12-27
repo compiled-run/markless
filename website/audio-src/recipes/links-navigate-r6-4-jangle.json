@@ -1,0 +1,19 @@
+{
+	"event": "links-navigate-r6-4-jangle",
+	"range": [1000, 1400],
+	"loudness": -10,
+	"takes": [
+		{
+			"take": "a",
+			"says": "The sack of gold bouncing on the explorer's back as he staggers out, looped: real coins jangling in a hand (ekfink), 1.2 s crossfaded end to start",
+			"vary": { "gain": 0 },
+			"layers": [
+				{
+					"files": ["freesound/235487.mp3@400+1200", "freesound/235487.mp3@1800+1200", "freesound/235487.mp3@2800+1200"],
+					"filters": [{ "type": "highpass", "freq": 250 }]
+				}
+			],
+			"bus": { "tail": -90, "fade": 0, "loop": 60 }
+		}
+	]
+}

@@ -2,8 +2,8 @@
 import type { ErrorIndex } from './types.ts';
 
 export const errorIndex: ErrorIndex = {
-	total: 369,
-	guided: 68,
+	total: 375,
+	guided: 69,
 	groups: [
 		{
 			area: 'state',
@@ -316,6 +316,22 @@ export const errorIndex: ErrorIndex = {
 					words: 'a shared() factory must return named state markless_shared_return_unnamed a shared() factory must return named state: a markless build error.',
 				},
 				{
+					code: 'MARKLESS_SHARED_RETURNS_TWICE',
+					title: 'A shared() function must return in one place',
+					chip: 'error',
+					kind: 'compile error',
+					guided: false,
+					words: 'a shared() function must return in one place markless_shared_returns_twice a shared() function must return in one place: a markless build error.',
+				},
+				{
+					code: 'MARKLESS_SHARED_IMPORT_UNKNOWN',
+					title: 'A shared() function returns an import the build knows no function for',
+					chip: 'error',
+					kind: 'compile error',
+					guided: false,
+					words: 'a shared() function returns an import the build knows no function for markless_shared_import_unknown a shared() function returns an import the build knows no function for: a markless build error.',
+				},
+				{
 					code: 'MARKLESS_SHARED_METHOD_CROSS_MODULE',
 					title: 'A shared() method\'s "<name>" cannot be carried into this file (<methods>)',
 					chip: 'error',
@@ -338,6 +354,22 @@ export const errorIndex: ErrorIndex = {
 					kind: 'build error',
 					guided: false,
 					words: 'a shared() uses a name markless reserves markless_shared_export_name_reserved a markless build tooling error from @markless/bundler.',
+				},
+				{
+					code: 'MARKLESS_SHARED_SETTER_UNSUPPORTED',
+					title: 'A shared() value cannot have a setter',
+					chip: 'error',
+					kind: 'compile error',
+					guided: false,
+					words: 'a shared() value cannot have a setter markless_shared_setter_unsupported a shared() value cannot have a setter: a markless build error.',
+				},
+				{
+					code: 'MARKLESS_SHARED_THIS_UNSUPPORTED',
+					title: 'A shared() value has no this',
+					chip: 'error',
+					kind: 'compile error',
+					guided: false,
+					words: 'a shared() value has no this markless_shared_this_unsupported a shared() value has no this: a markless build error.',
 				},
 				{
 					code: 'MARKLESS_SHARED_REFERENCE_SHADOWED',
@@ -490,6 +522,14 @@ export const errorIndex: ErrorIndex = {
 					kind: 'compile error',
 					guided: false,
 					words: 'imported module-scope state is not resumable markless_state_cross_module_import imported module-scope state is not resumable: a markless build error.',
+				},
+				{
+					code: 'MARKLESS_SHARED_METHOD_IN_MARKUP',
+					title: 'Markup cannot call a method of a shared() value',
+					chip: 'error',
+					kind: 'compile error',
+					guided: false,
+					words: 'markup cannot call a method of a shared() value markless_shared_method_in_markup markup cannot call a method of a shared() value: a markless build error.',
 				},
 				{
 					code: 'MARKLESS_STATE_MODULE_ESCAPE',
@@ -1161,15 +1201,15 @@ export const errorIndex: ErrorIndex = {
 					chip: 'error',
 					kind: 'compile error',
 					guided: true,
-					words: 'state() is used without importing it markless_framework_import_required a .tsrx file calls state() or another markless function without importing it.',
+					words: 'state() is used without importing it markless_framework_import_required a .tsui file calls state() or another markless function without importing it.',
 				},
 				{
 					code: 'MARKLESS_FRAMEWORK_API_RUNTIME_CALL',
-					title: 'state() ran outside a .tsrx file',
+					title: 'state() ran outside a .tsui file',
 					chip: 'error',
 					kind: 'runtime error',
 					guided: true,
-					words: 'state() ran outside a .tsrx file markless_framework_api_runtime_call a markless function like state() ran without markless rewriting it first.',
+					words: 'state() ran outside a .tsui file markless_framework_api_runtime_call a markless function like state() ran without markless rewriting it first.',
 				},
 				{
 					code: 'MARKLESS_FRAMEWORK_API_ALIAS_UNSUPPORTED',
@@ -1453,27 +1493,27 @@ export const errorIndex: ErrorIndex = {
 				},
 				{
 					code: 'MARKLESS_ROUTER_DOCUMENT_HANDLERS_UNSUPPORTED',
-					title: 'document.tsrx has an event handler',
+					title: 'document.tsui has an event handler',
 					chip: 'error',
 					kind: 'runtime error',
 					guided: false,
-					words: 'document.tsrx has an event handler markless_router_document_handlers_unsupported a markless runtime error from @markless/router.',
+					words: 'document.tsui has an event handler markless_router_document_handlers_unsupported a markless runtime error from @markless/router.',
 				},
 				{
 					code: 'MARKLESS_ROUTER_DOCUMENT_SHARED_UNSUPPORTED',
-					title: 'document.tsrx reads shared()',
+					title: 'document.tsui reads shared()',
 					chip: 'error',
 					kind: 'runtime error',
 					guided: false,
-					words: 'document.tsrx reads shared() markless_router_document_shared_unsupported a markless runtime error from @markless/router.',
+					words: 'document.tsui reads shared() markless_router_document_shared_unsupported a markless runtime error from @markless/router.',
 				},
 				{
 					code: 'MARKLESS_ROUTER_DOCUMENT_STORAGE_UNSUPPORTED',
-					title: 'document.tsrx uses storage()',
+					title: 'document.tsui uses storage()',
 					chip: 'error',
 					kind: 'runtime error',
 					guided: false,
-					words: 'document.tsrx uses storage() markless_router_document_storage_unsupported a markless runtime error from @markless/router.',
+					words: 'document.tsui uses storage() markless_router_document_storage_unsupported a markless runtime error from @markless/router.',
 				},
 				{
 					code: 'MARKLESS_ROUTER_NAVIGATE_SERVER',
@@ -1493,19 +1533,19 @@ export const errorIndex: ErrorIndex = {
 			codes: [
 				{
 					code: 'MARKLESS_PARSE_ERROR',
-					title: 'A .tsrx file does not parse',
+					title: 'A .tsui file does not parse',
 					chip: 'error',
 					kind: 'compile error',
 					guided: true,
-					words: 'a .tsrx file does not parse markless_parse_error markless could not read a .tsrx file.',
+					words: 'a .tsui file does not parse markless_parse_error markless could not read a .tsui file.',
 				},
 				{
 					code: 'MARKLESS_COMPILE_BLOCKED',
-					title: 'A .tsrx file has errors, so the build stopped',
+					title: 'A .tsui file has errors, so the build stopped',
 					chip: 'error',
 					kind: 'build error',
 					guided: true,
-					words: 'a .tsrx file has errors, so the build stopped markless_compile_blocked a .tsrx file has errors, so the build stopped.',
+					words: 'a .tsui file has errors, so the build stopped markless_compile_blocked a .tsui file has errors, so the build stopped.',
 				},
 				{
 					code: 'MARKLESS_TYPE_STRIP_PARAMETER_PROPERTY',
@@ -1514,6 +1554,14 @@ export const errorIndex: ErrorIndex = {
 					kind: 'compile error',
 					guided: true,
 					words: 'a constructor declares a field in its parameters markless_type_strip_parameter_property a class constructor declares a field in its parameter list (`constructor(public sku: string)`).',
+				},
+				{
+					code: 'MARKLESS_TSRX_FILE_UNSUPPORTED',
+					title: 'A file still ends in .tsrx',
+					chip: 'error',
+					kind: 'build error',
+					guided: true,
+					words: 'a file still ends in .tsrx markless_tsrx_file_unsupported a file still ends in .tsrx. markless files end in .tsui.',
 				},
 				{
 					code: 'MARKLESS_SERVER_IN_BROWSER',
@@ -1661,11 +1709,11 @@ export const errorIndex: ErrorIndex = {
 				},
 				{
 					code: 'MARKLESS_SUBMODULE_UNSUPPORTED',
-					title: 'TSRX submodules are not supported by this host yet',
+					title: 'TSUI submodules are not supported by this host yet',
 					chip: 'error',
 					kind: 'compile error',
 					guided: false,
-					words: 'tsrx submodules are not supported by this host yet markless_submodule_unsupported tsrx submodules are not supported by this host yet: a markless build error.',
+					words: 'tsui submodules are not supported by this host yet markless_submodule_unsupported tsui submodules are not supported by this host yet: a markless build error.',
 				},
 				{
 					code: 'MARKLESS_TYPE_STRIP_FAILED',
@@ -1701,11 +1749,11 @@ export const errorIndex: ErrorIndex = {
 			codes: [
 				{
 					code: 'MARKLESS_PLAIN_EXPORT_NAME_RESERVED',
-					title: 'A .tsrx file exports a name its compiled module already uses',
+					title: 'A .tsui file exports a name its compiled module already uses',
 					chip: 'error',
 					kind: 'build error',
 					guided: false,
-					words: 'a .tsrx file exports a name its compiled module already uses markless_plain_export_name_reserved a markless build tooling error from @markless/bundler.',
+					words: 'a .tsui file exports a name its compiled module already uses markless_plain_export_name_reserved a markless build tooling error from @markless/bundler.',
 				},
 				{
 					code: 'MARKLESS_CATCH_RESET_GRAPH_MISSING',
@@ -2068,6 +2116,14 @@ export const errorIndex: ErrorIndex = {
 					words: 'a page and its code are from different builds markless_compiled_records_missing a markless runtime error from @markless/serializer.',
 				},
 				{
+					code: 'MARKLESS_SHARED_PLANE_MISSING',
+					title: 'A page reads a shared() value no compiled code set up',
+					chip: 'error',
+					kind: 'runtime error',
+					guided: false,
+					words: 'a page reads a shared() value no compiled code set up markless_shared_plane_missing a markless runtime error from @markless/runtime.',
+				},
+				{
 					code: 'MARKLESS_ASYNC_PLANE_MISSING',
 					title: 'A page reads an async value no compiled code set up',
 					chip: 'error',
@@ -2250,14 +2306,6 @@ export const errorIndex: ErrorIndex = {
 					kind: 'runtime error',
 					guided: false,
 					words: 'a settled @try has no records markless_async_settle_records_missing a markless runtime error from @markless/web.',
-				},
-				{
-					code: 'MARKLESS_ASYNC_SETTLE_SOURCE_AMBIGUOUS',
-					title: 'A settled @try has two sources',
-					chip: 'error',
-					kind: 'runtime error',
-					guided: false,
-					words: 'a settled @try has two sources markless_async_settle_source_ambiguous a markless runtime error from @markless/web.',
 				},
 				{
 					code: 'MARKLESS_SCALAR_PLAN_MISMATCH',
