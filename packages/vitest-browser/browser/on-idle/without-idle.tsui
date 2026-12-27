@@ -1,0 +1,10 @@
+import { state } from '@markless/core';
+
+export function Plain() @{
+	let count = state(0);
+
+	<main>
+		<button type="button" onClick={() => count++}>{count}</button>
+		@if (count > 0) { <p>pressed</p> }
+	</main>
+}
