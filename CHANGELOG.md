@@ -2,6 +2,16 @@
 
 Every published Markless package is released together under one version number; entries start at 0.2.0.
 
+## 0.29.0
+
+### @markless/bundler
+
+- **Fixed:** A failed build ends with the error itself.
+- **Fixed:** An error found across two files shows its own code and does not reload the page forever.
+- **Fixed:** A file saved again while its last save is still being handled is announced to the open page.
+
+[All 171 commits since v0.28.0](https://github.com/compiled-run/markless/compare/e8c839abc124aa5c554f01daf4dd1704cc54beb5...v0.29.0)
+
 ## 0.28.0
 
 ### General
