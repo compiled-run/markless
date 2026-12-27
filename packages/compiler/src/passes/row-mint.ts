@@ -472,7 +472,6 @@ export function rowBranchMints(
 		if (chunk.hosts.some((host) => input.unregistrableHostIds?.has(host.hostNodeId))) return false;
 		return chunk.slots.every(
 			(armSlot) =>
-				(armSlot.kind === 'attribute' && armSlot.selectedOption) ||
 				(armSlot.kind === 'repeat' && repeatMints?.(armSlot.repeatId) === true) ||
 				((armSlot.kind === 'text' || armSlot.kind === 'attribute') &&
 					(mintableSlotValue(armSlot) !== null ||
@@ -616,6 +615,8 @@ export function expressionSlotValue(
 	const source = slot.residue.source;
 	const reads = authoredExpressionReads(source, graph, componentName, rowNames);
 	if (!reads) return null;
+	// Followed later, it would undo a choice the select has not told the state yet.
+	if (slot.kind === 'attribute' && slot.selectedOption) return { source };
 	return { source, ...(reads.length > 0 ? { reads } : {}) };
 }
 

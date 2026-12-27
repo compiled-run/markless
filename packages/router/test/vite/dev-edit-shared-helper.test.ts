@@ -291,7 +291,7 @@ test('dev server: an error found across two files shows the code it names and do
 		'pages/index.tsui': listPage('http.request.url'),
 		'components/List.tsui': listAt('at'),
 	});
-	const server = await startFixtureDev(root, { watch: true });
+	const server = await startFixtureDev(root);
 	const hot = await hotChannel(server.origin);
 	try {
 		const page = async () => await (await fetch(`${server.origin}/`)).text();
@@ -309,7 +309,9 @@ test('dev server: an error found across two files shows the code it names and do
 		await new Promise((done) => setTimeout(done, 1500));
 		expect(hot.messages.filter((message) => message.type === 'full-reload')).toEqual([]);
 
-		await writeFile(join(root, 'pages/index.tsui'), listPage("'http://localhost'"));
+		const file = join(root, 'pages/index.tsui');
+		await writeFile(file, listPage("'http://localhost'"));
+		server.changed(file);
 		await expect.poll(page, { timeout: 30_000 }).toContain('another line of the page');
 	} finally {
 		hot.close();

@@ -1,6 +1,6 @@
 import { expect, test } from 'vitest';
 import {
-	marklessRowBoundCallbackId,
+	marklessRowBoundId,
 	marklessRowBoundGraphNodeId,
 	marklessRowBoundPath,
 	marklessRowBoundCallbackGraph,
@@ -99,25 +99,25 @@ const rowComponent = {
 
 test('a callback prop answers in the row of the component that wrote it', () => {
 	const graph = { marklessRowHostPath: 'r:two:c0:c0:' };
-	expect(marklessRowBoundCallbackId(rowComponent, graph, 'c7:symbol:2')).toBe(
+	expect(marklessRowBoundId(rowComponent, graph, 'c7:symbol:2')).toBe(
 		'r:two:c7:symbol:2',
 	);
-	expect(marklessRowBoundCallbackId(rowComponent, graph, 'c7:c2:symbol:4')).toBe(
+	expect(marklessRowBoundId(rowComponent, graph, 'c7:c2:symbol:4')).toBe(
 		'r:two:c7:c2:symbol:4',
 	);
 });
 
 test('a callback with no row to take keeps the id the instance path already gives it', () => {
-	expect(marklessRowBoundCallbackId(rowComponent, undefined, 'c7:symbol:2')).toBe('c7:symbol:2');
+	expect(marklessRowBoundId(rowComponent, undefined, 'c7:symbol:2')).toBe('c7:symbol:2');
 	expect(
-		marklessRowBoundCallbackId(
+		marklessRowBoundId(
 			rowComponent,
 			{ marklessRowHostPath: 'r:two:c0:c0:' },
 			'symbol:2',
 		),
 	).toBe('symbol:2');
 	expect(
-		marklessRowBoundCallbackId(
+		marklessRowBoundId(
 			rowComponent,
 			{ marklessRowHostPath: 'r:two:c0:c0:', marklessInstancePath: 'r:two:' },
 			'c7:symbol:2',
@@ -127,10 +127,10 @@ test('a callback with no row to take keeps the id the instance path already give
 
 test("a callback written by the module whose @for row holds the edge runs in that module's space", () => {
 	expect(
-		marklessRowBoundCallbackId(rowComponent, { marklessInstancePath: 'r:two:' }, 'symbol:2'),
+		marklessRowBoundId(rowComponent, { marklessInstancePath: 'r:two:' }, 'symbol:2'),
 	).toBe('symbol:2');
 	expect(
-		marklessRowBoundCallbackId(rowComponent, { marklessInstancePath: 'c3:r:two:r:a:' }, 'symbol:2'),
+		marklessRowBoundId(rowComponent, { marklessInstancePath: 'c3:r:two:r:a:' }, 'symbol:2'),
 	).toBe('c3:symbol:2');
 });
 
@@ -220,4 +220,20 @@ test('a host path the handler row does not describe is handed on unchanged', () 
 	const graph = { marklessRowHostPath: 'r:b:c0:c1:c4:' };
 	expect(marklessRowBoundCallbackGraph(pressRow, graph, 2)).toBe(graph);
 	expect(marklessRowBoundCallbackGraph({ instancePath: 'c3:' }, graph, 0)).toBe(graph);
+});
+
+test('a value of a component in the row is read in that row; one above the rows, and a page-wide one, are not', () => {
+	const graph = { marklessRowHostPath: 'c1:r:5:c0:' };
+	expect(marklessRowBoundId(bound, graph, 'c1:p2:c0:computed:price')).toBe(
+		'c1:p2:r:5:c0:computed:price',
+	);
+	expect(marklessRowBoundId(bound, graph, 'c1:p2:computed:list')).toBe('c1:p2:computed:list');
+	expect(marklessRowBoundId(bound, graph, 'computed:page')).toBe('computed:page');
+	expect(marklessRowBoundId(bound, graph, 'c1:p2:c0:shared:family/open')).toBe(
+		'c1:p2:c0:shared:family/open',
+	);
+	expect(marklessRowBoundId(bound, graph, 'c7:state:other')).toBe('c7:state:other');
+	expect(marklessRowBoundId(bound, undefined, 'c1:p2:c0:computed:price')).toBe(
+		'c1:p2:c0:computed:price',
+	);
 });

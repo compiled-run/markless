@@ -1,6 +1,6 @@
 import { expect, test } from 'vitest';
-import { servedFormsWithFullBeside } from '../src/hooks/render-data-forms.ts';
-import type { MarklessVirtualModule } from '../src/types.ts';
+import { handlersOfFirstUse, servedFormsWithFullBeside } from '../src/hooks/render-data-forms.ts';
+import type { MarklessTransformManifest, MarklessVirtualModule } from '../src/types.ts';
 
 const full = (name: string) => `virtual:markless:render-data:${name}.tsui`;
 const served = (name: string) => `virtual:markless:render-data-served:${name}.tsui`;
@@ -12,6 +12,7 @@ function forms(
 	imports: Record<string, readonly string[]>,
 	waiting: Record<string, readonly string[]> = {},
 	entries: readonly string[] = [],
+	loadedAhead: readonly string[] = [],
 ) {
 	const resolved = (id: string) => (id.startsWith('virtual:') ? `\0${id}` : id);
 	const modules = new Map(
@@ -39,7 +40,7 @@ function forms(
 			} as MarklessVirtualModule,
 		]),
 	);
-	return Object.fromEntries(servedFormsWithFullBeside(graph, generated));
+	return Object.fromEntries(servedFormsWithFullBeside(graph, generated, new Set(loadedAhead)));
 }
 
 test('a page that loads both forms of a component keeps the full one', () => {
@@ -95,12 +96,40 @@ test('the full form a move to the page loads does not count', () => {
 	).toEqual({});
 });
 
-test('the full form only a handler imports does not count', () => {
+test('the full form only a handler imports counts when the page loads that handler ahead', () => {
 	const [route, resume] = page('home');
 	const handler = 'virtual:markless:symbol:tip.tsui:symbol%3A0';
-	expect(
-		forms({ [route]: [], [resume]: [served('tip'), handler], [handler]: [full('tip')] }),
-	).toEqual({});
+	const imports = { [route]: [], [resume]: [served('tip'), handler], [handler]: [full('tip')] };
+	expect(forms(imports)).toEqual({});
+	expect(forms(imports, {}, [], [handler])).toEqual({ [served('tip')]: full('tip') });
+});
+
+test('a page loads ahead what the controls of a file name, but not the markup an @if shows later', () => {
+	const ids = (names: readonly string[]) =>
+		names.map((name) => `virtual:markless:symbol:%2Fapp%2Ftip.tsui:${encodeURIComponent(name)}`);
+	const compile = (query: string, firstUse?: 'unknown' | readonly string[]) =>
+		({
+			source: `/app/tip.tsui${query}`,
+			symbolGroups: { 'symbol:1': 'group:a' },
+			runtimeDemandMap: {
+				symbols: [
+					{ symbolId: 'symbol:0', kind: 'event-handler' },
+					{ symbolId: 'symbol:1', kind: 'async-settle' },
+					{ symbolId: 'symbol:2', kind: 'branch-update' },
+				],
+				actions: firstUse
+					? [{ firstUse: firstUse === 'unknown' ? firstUse : { symbolIds: firstUse } }]
+					: [],
+			},
+		}) as unknown as MarklessTransformManifest;
+	const ahead = (...compiles: MarklessTransformManifest[]) => [...handlersOfFirstUse(compiles)];
+	expect(ahead(compile(''))).toEqual([]);
+	expect(ahead(compile('', ['symbol:1', 'symbol:2']))).toEqual(ids(['symbol:1', 'group:a']));
+	expect(ahead(compile('', 'unknown'))).toEqual(ids(['symbol:0', 'symbol:1', 'group:a', 'symbol:2']));
+	// Another compile of the file that names less decides; one without a control says nothing.
+	expect(ahead(compile('', 'unknown'), compile('?a', ['symbol:0']), compile('?b'))).toEqual(
+		ids(['symbol:0']),
+	);
 });
 
 test('the pages another page links are not part of it', () => {

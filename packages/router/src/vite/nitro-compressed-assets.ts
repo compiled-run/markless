@@ -1,10 +1,11 @@
-import { availableParallelism } from 'node:os';
-import { access, mkdir, readdir, readFile, writeFile } from 'node:fs/promises';
-import { promisify } from 'node:util';
-import { brotliCompress, constants } from 'node:zlib';
-import { join } from 'pathe';
+import { extname, join } from 'pathe';
 import type { Plugin } from 'vite';
-import { MARKLESS_BUILD_PREFIX } from '@markless/bundler/rolldown';
+import {
+	listFiles,
+	MARKLESS_BUILD_PREFIX,
+	readTextFiles,
+	writeFiles,
+} from '@markless/bundler/rolldown';
 
 type EdgeRoute = {
 	readonly src: string;
@@ -21,12 +22,13 @@ type CompressedAssetsNitro = {
 	options: {
 		preset?: string;
 		dev?: boolean;
-		buildDir?: string;
-		plugins?: string[];
+		plugins: string[];
+		virtual: Record<string, string>;
 		baseURL?: string;
 		serveStatic?: boolean | string;
+		exportConditions?: readonly string[];
 		output: { publicDir: string };
-		compressPublicAssets?: boolean | { gzip?: boolean; brotli?: boolean; zstd?: boolean };
+		compressPublicAssets?: boolean | { gzip?: boolean; brotli?: boolean | { quality: number }; zstd?: boolean };
 		vercel?: { config?: { routes?: EdgeRoute[] } };
 	};
 };
@@ -35,6 +37,7 @@ type CompressedAssetsNitro = {
 export const RENDERED_BROTLI_QUALITY = 5;
 
 // Each chunk is flushed as it is written, so a @pending arm reaches the browser before the data behind it is ready.
+const COMPRESS_RENDERED_ID = '#markless-router/compress-rendered';
 const compressRenderedSource = `import { constants, createBrotliCompress, createGzip } from 'node:zlib';
 const accepts = (header, name) =>
 	header.split(',').some((part) => {
@@ -92,28 +95,28 @@ export default function compressRenderedPages(nitroApp) {
 }
 `;
 
-// Nitro's brotli runs at quality 11: about 30 to 37 ms a file against 0.4 to 0.5 ms at 9, for 4 to 15% fewer bytes.
+// Nitro's brotli runs at quality 11 unless told: about 30 to 37 ms a file against 0.4 to 0.5 ms at 9, for 4 to 15% fewer bytes.
 export const PUBLIC_BROTLI_QUALITY = 9;
-
-// Vercel's edge compresses near quality 4, 15 to 20% larger than 11; a client chunk is built once and fetched on every landing.
-export const EDGE_BROTLI_QUALITY = 11;
 
 const EDGE_CONTENT_TYPES = { js: 'text/javascript; charset=utf-8', css: 'text/css; charset=utf-8' };
 
 export interface CompressedAssetsState {
-	brotliDir: string | undefined;
 	// Client chunks a CDN host serves from their brotli copies.
 	edgeBrotliDir?: string | undefined;
 }
 
 export function compressedAssetsState(): CompressedAssetsState {
-	return { brotliDir: undefined };
+	return {};
 }
 
 /** Whether a Nitro preset deploys to Cloudflare Workers or Pages. */
 export function isCloudflarePreset(preset: string | undefined): boolean {
 	return preset !== undefined && preset.startsWith('cloudflare') && preset !== 'cloudflare-dev';
 }
+
+// Only Node's own compression can flush a page while it streams, so no other host's server imports it.
+const runsOnNode = (conditions: readonly string[] = []) =>
+	!conditions.includes('bun') && !conditions.includes('deno');
 
 // A server that serves its own files (node, bun, deno) gets gzip and brotli copies; a host with a CDN (vercel, netlify) compresses at its edge.
 export function compressedAssetsModule(
@@ -122,7 +125,7 @@ export function compressedAssetsModule(
 ) {
 	return {
 		name: 'markless-router:compressed-assets',
-		async setup(nitro: CompressedAssetsNitro) {
+		setup(nitro: CompressedAssetsNitro) {
 			const { preset, serveStatic } = nitro.options;
 			// The prerenderer is a second Nitro with its own preset and output; the files served are the build's own.
 			if (preset === 'nitro-prerender') return;
@@ -159,74 +162,54 @@ export function compressedAssetsModule(
 				return;
 			}
 			if (!serveStatic || serveStatic === 'inline') return;
-			if (!nitro.options.dev && nitro.options.buildDir && nitro.options.plugins) {
-				const dir = join(nitro.options.buildDir, 'markless-router');
-				const plugin = join(dir, 'compress-rendered.mjs');
-				await mkdir(dir, { recursive: true });
-				await writeFile(plugin, compressRenderedSource);
-				nitro.options.plugins.push(plugin);
+			if (!nitro.options.dev && runsOnNode(nitro.options.exportConditions)) {
+				nitro.options.virtual[COMPRESS_RENDERED_ID] = compressRenderedSource;
+				nitro.options.plugins.push(COMPRESS_RENDERED_ID);
 			}
 			if (configured) return;
-			nitro.options.compressPublicAssets = { gzip: true };
-			state.brotliDir = nitro.options.output.publicDir;
+			nitro.options.compressPublicAssets = {
+				gzip: true,
+				brotli: { quality: PUBLIC_BROTLI_QUALITY },
+			};
 		},
 	};
 }
 
-const brotli = promisify(brotliCompress);
-const exists = (file: string) =>
-	access(file).then(
-		() => true,
-		() => false,
-	);
-
-// Nitro gzips every public file it judges compressible before it builds the server that lists them, so each .gz marks a file to give a .br.
+// Vercel's edge serves these copies; every other host gets its copies from Nitro.
 export function brotliCopiesPlugin(state: CompressedAssetsState): Plugin {
 	return {
 		name: 'markless-router:brotli-copies',
 		apply: 'build',
 		applyToEnvironment: (environment) => environment.name === 'nitro',
 		async buildStart() {
-			if (state.brotliDir) {
-				const dir = state.brotliDir;
-				await writeBrotliCopies(
-					(await readdir(dir, { recursive: true }))
-						.filter((file) => file.endsWith('.gz'))
-						.map((file) => join(dir, file.slice(0, -3))),
-					PUBLIC_BROTLI_QUALITY,
-				);
-			}
-			if (state.edgeBrotliDir) {
-				const dir = state.edgeBrotliDir;
-				const extensions = Object.keys(EDGE_CONTENT_TYPES);
-				await writeBrotliCopies(
-					(await readdir(dir, { recursive: true }).catch(() => []))
-						.filter((file) =>
-							extensions.includes(file.slice(file.lastIndexOf('.') + 1)),
-						)
-						.map((file) => join(dir, file)),
-					EDGE_BROTLI_QUALITY,
-				);
-			}
+			if (state.edgeBrotliDir) await writeBrotliCopies(state.edgeBrotliDir);
 		},
 	};
 }
 
-async function writeBrotliCopies(files: string[], quality: number): Promise<void> {
-	const next = async (): Promise<void> => {
-		const file = files.pop();
-		if (file === undefined) return;
-		if (!(await exists(`${file}.br`))) {
-			const source = await readFile(file).catch(() => undefined);
-			if (source)
-				await writeFile(
+async function writeBrotliCopies(folder: string): Promise<void> {
+	const files = new Set(await listFiles(folder));
+	const extensions = Object.keys(EDGE_CONTENT_TYPES).map((extension) => `.${extension}`);
+	const uncopied = [...files].filter(
+		(file) => extensions.includes(extname(file)) && !files.has(`${file}.br`),
+	);
+	const texts = await readTextFiles(uncopied.map((file) => join(folder, file)));
+	const copies = await Promise.all(
+		uncopied.map(
+			async (file) =>
+				[
 					`${file}.br`,
-					await brotli(source, { params: { [constants.BROTLI_PARAM_QUALITY]: quality } }),
-				);
-		}
-		return next();
-	};
-	await Promise.all(Array.from({ length: availableParallelism() }, next));
+					await brotli(texts.get(join(folder, file))!),
+				] as const,
+		),
+	);
+	await writeFiles(folder, new Map(copies));
+}
+
+// The web's brotli has no quality to set; Node and Bun run it at 11, the highest. Vercel's edge runs near 4, 15 to 20% larger.
+async function brotli(text: string): Promise<Uint8Array> {
+	const compressed = new Blob([text]).stream().pipeThrough(new CompressionStream('brotli'));
+	return new Uint8Array(await new Response(compressed).arrayBuffer());
 }
 
 function escapeRegExp(text: string): string {

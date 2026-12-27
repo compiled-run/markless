@@ -1,0 +1,18 @@
+import { state } from '@markless/core';
+import { List } from './list.tsui';
+
+const FRUIT = ['apple', 'pear'];
+const TREES = ['oak', 'elm', 'ash'];
+
+export default function Page() @{
+	let made = state(0);
+	<main>
+		@for (const one of [made]; key one) {
+			<section data-made={one}>
+				<List name="fruit" items={FRUIT} marked={false} />
+				<List name="trees" items={TREES} marked={true} />
+			</section>
+		}
+		<button type="button" data-again onClick={() => made++}>again</button>
+	</main>
+}

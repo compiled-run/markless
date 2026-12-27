@@ -33,8 +33,13 @@ export type ComposeGraphProp = {
 	readonly projected?: unknown;
 	readonly syncPolicy?: unknown;
 	readonly rowItem?: true;
-	/** Where the text of a child's mixed children is written. */
-	readonly text?: ComposeGraphRead;
+	/** The texts of a child's mixed children, each written where the child shows it. */
+	readonly texts?: ReadonlyArray<ComposeGraphText>;
+};
+/** `writer` names the page's own symbol that writes it. */
+export type ComposeGraphText = ComposeGraphRead & {
+	readonly target?: ComposeDomUpdate['target'];
+	readonly writer?: string;
 };
 export type ComposeGraphProps = ReadonlyArray<ComposeGraphProp> | null | undefined;
 export type ComposeDomUpdate = ComposeGraphRead & {
@@ -1038,13 +1043,18 @@ function composedRowTemplate(
 	return composed;
 }
 
+// A class or a title that reads the children is no place for their text, and a write with a prefix owns all the text of a <title>.
+function showsChildren(target: ComposeDomUpdate['target']): boolean {
+	return target?.kind === 'text' && !('prefix' in target) && !('trueValue' in target);
+}
+
 export function marklessCsrRemapChildDomUpdate(
 	update: ComposeDomUpdate,
 	graphProps: ComposeGraphProps,
 	hostPrefix = '',
 	instancePath = '',
 	keepsCells = false,
-): ComposeGraphRead | null {
+): ComposeGraphText | ReadonlyArray<ComposeGraphText> | null {
 	const propName = marklessCompositionPropName(update.graphNodeId, update.path);
 	if (propName === null)
 		return instancePath
@@ -1063,12 +1073,10 @@ export function marklessCsrRemapChildDomUpdate(
 	)
 		return { ...update, graphNodeId: marklessComposedGraphNodeId(update.graphNodeId, instancePath) };
 	if (binding === null) {
-		// Text opening or closing mixed children: the child's whole-element `{children}` write keeps to that one text node.
-		const text = graphProps!.find((prop) => prop.name === propName)!.text;
-		return text &&
-			JSON.stringify(update.target) === '{"kind":"text"}' &&
-			update.path.length === +(update.graphNodeId === 'prop:props')
-			? text
+		// Where the child shows its children as text, each text of mixed children is written there by the page that has it.
+		const texts = graphProps!.find((prop) => prop.name === propName)!.texts;
+		return texts && update.path.length === +(update.graphNodeId === 'prop:props')
+			? texts.filter((text) => !text.target || showsChildren(update.target))
 			: null;
 	}
 	// The route table lists every prop written at the invocation site, so a name
