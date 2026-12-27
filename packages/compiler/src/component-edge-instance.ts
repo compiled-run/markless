@@ -252,8 +252,9 @@ export function componentEdgeSymbolRoutes(
 			entry.instancePath,
 		]),
 	);
-	const boundByEdge = edgeBoundSymbols(compiled.captureAnalysis);
-	const forwardedByEdge = edgeForwardedSymbols(compiled.captureAnalysis);
+	const { componentEdges } = compiled.semanticGraph;
+	const boundByEdge = edgeBoundSymbols(compiled.captureAnalysis, componentEdges);
+	const forwardedByEdge = edgeForwardedSymbols(compiled.captureAnalysis, componentEdges);
 	const boundByInstance = instanceBoundSymbols(compiled.captureAnalysis, boundByEdge);
 	return compiled.semanticGraph.componentEdges
 		.flatMap((edge, index): ComponentEdgeSymbolRoute[] => {
@@ -337,9 +338,10 @@ function edgeBoundSymbols(
 	captureAnalysis:
 		| Pick<CaptureAnalysisArtifact, 'boundResolverRows' | 'extractedSymbols'>
 		| undefined,
+	componentEdges: ReadonlyArray<SemanticComponentEdge>,
 ): ReadonlyMap<string, Readonly<Record<string, string>>> {
 	const byEdge = new Map<string, Record<string, string>>();
-	for (const entry of componentEdgeBoundSymbolEntries(captureAnalysis)) {
+	for (const entry of componentEdgeBoundSymbolEntries(captureAnalysis, componentEdges)) {
 		if (entry.via !== 'own' || entry.forwarded) continue;
 		byEdge.set(entry.edgeId, { ...byEdge.get(entry.edgeId), [entry.key]: entry.rowId });
 	}
@@ -350,9 +352,10 @@ function edgeForwardedSymbols(
 	captureAnalysis:
 		| Pick<CaptureAnalysisArtifact, 'boundResolverRows' | 'extractedSymbols'>
 		| undefined,
+	componentEdges: ReadonlyArray<SemanticComponentEdge>,
 ): ReadonlyMap<string, Readonly<Record<string, string>>> {
 	const byEdge = new Map<string, Record<string, string>>();
-	for (const entry of componentEdgeBoundSymbolEntries(captureAnalysis)) {
+	for (const entry of componentEdgeBoundSymbolEntries(captureAnalysis, componentEdges)) {
 		if (entry.via !== 'own' || !entry.forwarded) continue;
 		byEdge.set(entry.edgeId, { ...byEdge.get(entry.edgeId), [entry.key]: entry.rowId });
 	}
@@ -445,6 +448,7 @@ export function componentEdgeBoundSymbolEntries(
 	captureAnalysis:
 		| Pick<CaptureAnalysisArtifact, 'boundResolverRows' | 'extractedSymbols'>
 		| undefined,
+	componentEdges: ReadonlyArray<SemanticComponentEdge>,
 ): ReadonlyArray<{
 	readonly edgeId: string;
 	readonly key: string;
@@ -486,10 +490,29 @@ export function componentEdgeBoundSymbolEntries(
 			if (child.forwarded) baseRows.set(base, (baseRows.get(base) ?? new Set()).add(rowId));
 		});
 	}
+	// Another module's symbol can spell the same id, so an inner id this edge binds no row for must not find one through the base.
+	const edgesById = new Map(componentEdges.map((edge) => [edge.id, edge]));
+	const rowsByKey = new Map<string, ChildBoundRow[]>();
+	for (const each of rows) {
+		const key = protocolBoundSymbolPrefix(each.child.symbolId);
+		const known = rowsByKey.get(key);
+		if (known) known.push(each);
+		else rowsByKey.set(key, [each]);
+	}
+	const handsUpUnbound = (edgeId: string, key: string, base: string) => {
+		const composer = edgesById.get(edgeId)?.childComponentName;
+		return (rowsByKey.get(key) ?? []).some(({ row, child }) =>
+			row.componentEdgePath.some(
+				(innerId, at) =>
+					edgesById.get(innerId)?.parentComponentName === composer &&
+					!innerByBase.get(base)?.has(representatives.get(suffixKey(child.symbolId, row.componentEdgePath.slice(at)))!),
+			),
+		);
+	};
 	// One row behind a base answers every inner id; only several need the exact id each inner edge hands up.
 	for (const [base, rowIds] of baseRows) {
 		const [edgeId, key] = base.split('\n') as [string, string];
-		if (rowIds.size === 1) {
+		if (rowIds.size === 1 && !handsUpUnbound(edgeId, key, base)) {
 			entries.push({ edgeId, key, rowId: [...rowIds][0]!, via: 'base' });
 			continue;
 		}
