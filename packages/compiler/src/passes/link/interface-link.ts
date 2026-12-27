@@ -292,6 +292,7 @@ function linkedBranchEscalationSymbols(
 							branchSiteId: candidate.branchSiteId,
 							rootsWidgets: candidate.rootsWidgets === true,
 							showsKeptAsync: candidate.showsKeptAsync === true,
+							drawsRows: candidate.drawsRows === true,
 							emptyArms: candidate.emptyArms ?? [],
 							decidedByProps: candidate.decidedByProps === true,
 							forwarded: candidate.decidedByProps ? forwardingHandlers(input) : {},
@@ -368,6 +369,7 @@ function linkedRenderDataBranchSymbolSource(input: {
 	readonly branchSiteId: string;
 	readonly rootsWidgets: boolean;
 	readonly showsKeptAsync: boolean;
+	readonly drawsRows: boolean;
 	readonly emptyArms: ReadonlyArray<number>;
 	readonly decidedByProps: boolean;
 	readonly forwarded: ForwardingHandlers;
@@ -388,6 +390,7 @@ function linkedRenderDataBranchSymbolSource(input: {
 		...(input.decidedByProps
 			? ["import { marklessPlacedBranchArm } from '@markless/web/fns/placed-branch';"]
 			: []),
+		...(input.drawsRows ? ["import { marklessNoteDrawnRows } from '@markless/web/fns/drawn-rows';"] : []),
 		`export async function ${input.exportName}(context) {`,
 		// Before the empty arm's return: closing is what hides the values a save then passes over.
 		...(input.showsKeptAsync ? ['\tmarklessAskAgainWhenShown(context.graph);'] : []),
@@ -401,7 +404,7 @@ function linkedRenderDataBranchSymbolSource(input: {
 		...(input.rootsWidgets ? branchWidgetFiling : []),
 		// `resolved` marks the render authoritative: an arm that legitimately shows
 		// nothing must not be mistaken for a module that found no parts.
-		'\treturn { ...rendered, arm: context.arm, resolved: true };',
+		`\treturn { ...${input.drawsRows ? 'marklessNoteDrawnRows(rendered, context.graph)' : 'rendered'}, arm: context.arm, resolved: true };`,
 		'}',
 	].join('\n');
 }

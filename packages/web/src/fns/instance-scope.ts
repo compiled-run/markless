@@ -1249,9 +1249,10 @@ function composedBoundaryArmRecords(
 				)),
 			instancePath: instancePath + (repeat.instancePath ?? ''),
 			rowElementHandles: repeat.rowElementHandles?.map(ownHandle),
-			...(routes.length > 0 && {
-				propRoutes: routes.map((route) => ({ ...route, path: route.path ?? [] })),
-			}),
+			// A list inside a row's component has routes of its own, which name nodes of this module.
+			propRoutes:
+				repeat.propRoutes?.map(qualifyRead) ??
+				(routes[0] && routes.map((route) => ({ ...route, path: route.path ?? [] }))),
 			...(repeat.rowTemplate && { rowTemplate: qualifyRowTemplate(repeat.rowTemplate) }),
 			...(repeat.emptyArm && { emptyArm: qualifySlots(repeat.emptyArm) }),
 			rowEvents: repeat.rowEvents.map((event) => ({

@@ -664,3 +664,48 @@ for (const [shape, declared, arm, asks] of [
 		expect(flips.length).toBeGreaterThan(0);
 		for (const flip of flips) expect(flip.module.source.includes('fns/ask-when-shown')).toBe(asks);
 	});
+
+const listPage = (arm: string) => `
+import { state } from '@markless/core';
+
+function Row({ name }: { readonly name: string }) @{
+	let hits = state(0);
+	<li onClick={() => hits = hits + 1}>{name + hits}</li>
+}
+
+function List({ names }: { readonly names: readonly string[] }) @{
+	<ul>@for (const name of names; key name) { <li>{name}</li> }</ul>
+}
+
+function Panel({ names }: { readonly names: readonly string[] }) @{
+	let hits = state(0);
+	<section onClick={() => hits = hits + 1}><b>{hits}</b><List names={names} /></section>
+}
+
+export function App() @{
+	let open = state(false);
+	let names = state(['a']);
+	<main>
+		<button type="button" onClick={() => open = !open}>Open</button>
+		<button type="button" onClick={() => names = [...names, 'b']}>Add</button>
+		@if (open) { ${arm} }
+		<ul>@for (const name of names; key name) { <li>{name}</li> }</ul>
+	</main>
+}
+`;
+
+// Only an arm that draws rows carries the code that notes them, whatever lists the page has elsewhere.
+for (const [shape, arm, notes] of [
+	['a list of its own', '<ul>@for (const name of names; key name) { <Row name={name} /> }</ul>', true],
+	['a component that renders one with a list', '<Panel names={names} />', true],
+	['a component with no list', '<Row name="one" />', false],
+] as const)
+	test(`a flip ${notes ? 'notes what its rows show for' : 'carries no row code for'} ${shape}`, async () => {
+		const compiled = await compilePage(listPage(arm));
+		const flips = linkedRenderDataBoundarySymbols({
+			...linkInput(compiled),
+			branchExportName: (index: number) => `branchUpdate${String(index)}`,
+		} as never).filter((symbol) => symbol.manifest.kind === 'branch-update');
+		expect(flips.length).toBeGreaterThan(0);
+		for (const flip of flips) expect(flip.module.source.includes('fns/drawn-rows')).toBe(notes);
+	});

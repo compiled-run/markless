@@ -922,6 +922,8 @@ export type ModuleGraphInterfaceArtifact = {
 			readonly blockCancels?: ReadonlyArray<string>;
 			/** This component or one it renders resolves a shared() instance that outlives the page. */
 			readonly liveShared?: true;
+			/** This component or one it renders has a `@for`. */
+			readonly rows?: true;
 			/** This component's module, or the module of one it renders, has a shared() definition, or may have one. */
 			readonly holdsShared?: true;
 			/** This component or one it renders has an async value the page asks its own address for after a save. */
@@ -3631,6 +3633,8 @@ export type ArmEscalationCandidate = {
 	readonly seedsShared?: true;
 	/** An arm shows an async value that outlives it, which a save made while the arm is closed leaves to ask again when it opens. */
 	readonly showsKeptAsync?: true;
+	/** An arm draws `@for` rows, which the flip notes the state of until they are wired. */
+	readonly drawsRows?: true;
 	/** The arms with no content, which the flip shows without rendering the page. */
 	readonly emptyArms?: ReadonlyArray<number>;
 	/** The test reads only props, so the flip runs for whichever instance's caller changed one, in a keyed row included. */
