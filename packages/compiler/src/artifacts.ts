@@ -1724,6 +1724,9 @@ export type PassedStateWrite = {
 /** `+=` and the like: an assignment that reads what it replaces. */
 export type CompoundAssignmentOperator = Exclude<AssignmentOperator, '='>;
 
+/** The plain value an expression is written as; no `value` for `undefined`. */
+export type PlainValue = { readonly value?: string | number | boolean | null };
+
 export type SemanticStateWrite = {
 	readonly target: string;
 	readonly sharedDefinitionId?: string;
@@ -1733,6 +1736,8 @@ export type SemanticStateWrite = {
 	readonly operation: 'assign' | 'update' | 'call' | 'delete';
 	readonly assignmentOperator?: CompoundAssignmentOperator;
 	readonly valueSource?: string;
+	/** Set when the assigned value is written out as a plain value. */
+	readonly plainValue?: PlainValue;
 	readonly valueSpan?: SourceSpan;
 	readonly optional?: boolean;
 	readonly prefix?: boolean;
@@ -2868,6 +2873,7 @@ export type LoweredStateWrite = {
 	readonly operation: SemanticStateWrite['operation'];
 	readonly assignmentOperator?: CompoundAssignmentOperator;
 	readonly valueSource?: string;
+	readonly plainValue?: PlainValue;
 	readonly prefix?: boolean;
 	readonly updateOperator?: SemanticStateWrite['updateOperator'];
 	readonly method?: string;

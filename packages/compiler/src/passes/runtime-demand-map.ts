@@ -942,7 +942,7 @@ function isScalarWriteOnlyEventSymbol(
 		return !!write.updateOperator && eventHandlerBodyAllowsScalarLeaf(symbol, write);
 	if (write.operation !== 'assign' || write.assignmentOperator) return false;
 	if (
-		literalValueSource(write.valueSource) === null &&
+		!write.plainValue &&
 		!localPathValueSource(write.valueSource, localNames)
 	) {
 		return false;
@@ -1068,27 +1068,6 @@ function isAuthoredWrite(
 const isIdentifierNamed = (node: Node, name: string): boolean =>
 	node.type === 'Identifier' && node.name === name;
 
-function literalValueSource(source: string | undefined): string | null {
-	if (!source) return null;
-	const trimmed = source.trim();
-	if (/^-?\d+(?:\.\d+)?$/.test(trimmed)) return trimmed;
-	if (
-		trimmed === 'true' ||
-		trimmed === 'false' ||
-		trimmed === 'null' ||
-		trimmed === 'undefined'
-	) {
-		return trimmed;
-	}
-	if (
-		(trimmed.startsWith("'") && trimmed.endsWith("'")) ||
-		(trimmed.startsWith('"') && trimmed.endsWith('"'))
-	) {
-		return JSON.stringify(trimmed.slice(1, -1));
-	}
-	return null;
-}
-
 function localPathValueSource(
 	source: string | undefined,
 	localNames: ReadonlySet<string>,
@@ -1105,12 +1084,6 @@ function localValuePath(
 	return parts.length >= 2 && parts.every(isIdentifierName) && localNames.has(parts[0] ?? '')
 		? parts
 		: null;
-}
-
-function literalPlanValue(source: string | undefined): unknown {
-	const literal = literalValueSource(source);
-	if (literal === null) return undefined;
-	return JSON.parse(literal);
 }
 
 function writesDemandNonTextRuntime(
@@ -1659,12 +1632,12 @@ function planWriteShape(
 		};
 	}
 	const localPath = localValuePath(write.valueSource, localNames);
-	if (literalValueSource(write.valueSource) === 'undefined') {
+	if (write.plainValue && write.plainValue.value === undefined) {
 		return { kind: 'assign', valueKind: 'undefined' };
 	}
 	return {
 		kind: 'assign',
-		...(localPath ? { localPath } : { value: literalPlanValue(write.valueSource) }),
+		...(localPath ? { localPath } : { value: write.plainValue?.value }),
 	};
 }
 
