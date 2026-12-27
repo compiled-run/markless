@@ -607,6 +607,18 @@ export function createViteHmr(options: ViteHmrOptions) {
 		return pages;
 	}
 
+	// An endpoint, a middleware and what only they import: no browser module, so Vite tells no page.
+	function loadedOnlyByServer(targets: Map<DevEnvironment, MarklessEnvironment>, file: string) {
+		const path = parsePath(file).pathname;
+		let server = false;
+		for (const [target, scope] of targets) {
+			if (!target.moduleGraph?.getModulesByFile?.(path)?.size) continue;
+			if (scope !== 'server') return false;
+			server = true;
+		}
+		return server;
+	}
+
 	// Vite calls no hotUpdate hook with its hmr off. One pass refreshes every environment.
 	function followEdits(nextServer: ViteDevServer) {
 		const environment = nextServer.environments?.[options.clientEnvironment];
@@ -763,10 +775,11 @@ export function createViteHmr(options: ViteHmrOptions) {
 			);
 		}
 		// Tells the open pages the edit reached.
-		const announceEdit = (source: string) => {
+		const announceEdit = (source: string, once = false) => {
 			const pages = ctx.type === 'update' && ctx.file ? editedPages(targets, ctx.file) : 'all';
 			// Each environment's pass reads the file again, so a later one can be the first to see a newer save.
 			const edit = recordEdit(`${ctx.file}\0${ctx.timestamp}\0${source}`, pages);
+			if (once && edit === undefined) return;
 			if (pages === 'all') {
 				hot.send({
 					type: 'full-reload',
@@ -781,12 +794,13 @@ export function createViteHmr(options: ViteHmrOptions) {
 			// A page written in another language, such as .mdx, has no Markless source to compile or check.
 			const page = ctx.file && root ? moduleIdFor(ctx.file, root) : undefined;
 			const editsPage = page !== undefined && options.isPage?.(page) === true;
-			if (!announce || editsPage) invalidateFile();
+			const serverOnly = ctx.type === 'update' && loadedOnlyByServer(targets, ctx.file);
+			if (!announce || editsPage || serverOnly) invalidateFile();
 			// An added file may be imported only by modules between it and a page.
-			if (!editsPage && !awaited) return undefined;
+			if (!editsPage && !awaited && !(announce && serverOnly)) return undefined;
 			reloadModuleRunner(ctx.type === 'update' ? runnerFiles : undefined);
 			if (!announce) return undefined;
-			announceEdit('');
+			announceEdit('', serverOnly);
 			return editsPage ? [] : undefined;
 		}
 

@@ -62,6 +62,7 @@ const PREFIXES: readonly (readonly [string, ErrorArea])[] = [
 	['ASYNC_ARIA', 'async'],
 	['CATCH_RESET', 'async'],
 	['BLOCK_SIBLING', 'components'],
+	['HTML_COMMENT', 'components'],
 	['TRY_', 'async'],
 	['SERVER_DERIVE', 'async'],
 	['COMPONENT_', 'components'],

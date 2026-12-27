@@ -36,7 +36,13 @@ function sent(send: ReturnType<typeof vi.fn>) {
 
 function devServer(
 	filename: string,
-	options: { recheckMs?: number; loadedNowhere?: boolean; configure?: boolean; module?: object; compiledText?: string } = {},
+	options: {
+		recheckMs?: number;
+		loadedNowhere?: boolean;
+		configure?: boolean;
+		module?: object;
+		compiledText?: string;
+	} = {},
 ) {
 	const send = vi.fn();
 	const moduleGraph = {
@@ -91,6 +97,55 @@ function devServer(
 }
 
 const missingFile = '/markless-hmr-lifecycle/src/App.tsui';
+
+describe('an edit to a file no .tsui file imports', () => {
+	const file = '/app/api/health.ts';
+	const graph = (loads: boolean) => ({
+		getModuleById: vi.fn(),
+		getModulesByFile: () =>
+			new Set(loads ? [{ id: file, url: '/api/health.ts', file, type: 'js' }] : []),
+		invalidateModule: vi.fn(),
+	});
+
+	async function save(loadedBy: { client: boolean; ssr: boolean }) {
+		const calls: string[] = [];
+		const hot = (name: string) => ({
+			send: ({ type }: { type: string }) => calls.push(`${name} ${type}`),
+		});
+		const client = {
+			config: { consumer: 'client' },
+			hot: hot('page'),
+			moduleGraph: graph(loadedBy.client),
+		};
+		const ssr = {
+			config: { consumer: 'server' },
+			hot: hot('server'),
+			moduleGraph: graph(loadedBy.ssr),
+		};
+		const hmr = createViteHmr({ base: '/', clientEnvironment: 'client', enabled: true });
+		hmr.configureServer({ config: { root: '/app' }, environments: { client, ssr } } as never);
+		const update = {
+			file,
+			modules: [],
+			read: async () => '',
+			timestamp: 1,
+			type: 'update',
+		} as never;
+		await hmr.hotUpdate(client as never, update);
+		await hmr.hotUpdate(ssr as never, update);
+		return calls;
+	}
+
+	test('reloads the page once, after the server dropped the old module, when only the server loads it', async () => {
+		const calls = await save({ client: false, ssr: true });
+		expect(calls.filter((call) => call === 'page full-reload')).toHaveLength(1);
+		expect(calls[0]).toBe('server full-reload');
+	});
+
+	test('is left to Vite when the browser loads it too', async () => {
+		expect(await save({ client: true, ssr: true })).toEqual([]);
+	});
+});
 
 describe('HMR invalid-source recovery (characterisation)', () => {
 	afterEach(() => {
@@ -228,7 +283,11 @@ describe('HMR invalid-source recovery (characterisation)', () => {
 				// Valid alone: only the compile together with the files it imports refuses it.
 				await writeFile(filename, valid);
 				const module: { transformResult: object | null } = { transformResult: null };
-				const { report, send } = devServer(filename, { recheckMs: 10, module, compiledText: valid });
+				const { report, send } = devServer(filename, {
+					recheckMs: 10,
+					module,
+					compiledText: valid,
+				});
 				report(filename);
 				send.mockClear();
 				await new Promise((done) => setTimeout(done, 100));

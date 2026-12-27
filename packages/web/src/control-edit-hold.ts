@@ -66,7 +66,7 @@ function noRelease(): void {}
 const arrived = new WeakMap<object, ControlLike>();
 const unread = new WeakMap<ControlLike, Set<object>>();
 // What each control last took from a flush, which tells a person's edit from an event that replays nothing.
-const written = new WeakMap<ControlLike, Map<string, unknown>>();
+export const written = new WeakMap<object, Map<string, unknown>>();
 
 export function marklessNoteArrivingControlEdits(event: {
 	readonly type?: string;

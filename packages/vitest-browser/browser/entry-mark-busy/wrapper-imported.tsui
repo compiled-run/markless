@@ -1,5 +1,6 @@
 import { computed, state } from '@markless/core';
 import { Button } from './button-part.tsui';
+import { saving } from './work.ts';
 
 function delay(ms: number): Promise<void> {
 	return new Promise((resolve) => setTimeout(resolve, ms));
@@ -16,7 +17,7 @@ export function WrapperImported() @{
 	<div>
 		<Button
 			onClick={async () => {
-				await delay(40);
+				await saving(40);
 				reload = reload + 1;
 			}}
 		>
