@@ -276,10 +276,21 @@ export function planSymbolResolver(input: SymbolResolverInput): SymbolResolverPl
 	// A consumer prop that lands on a child's spread host is this module's own
 	// rewrite too: the cell it reads is this module's, and the view pass files the
 	// record under the same `c<n>:` host its forwarded events use.
+	const armTexts = input.semanticGraph.templateReads.filter((read) => read.asyncArmMark);
 	for (const domUpdate of [
 		...input.payloadArena.view.domUpdates,
 		...forwardedSpreadAttributeUpdates(input),
 	]) {
+		const asyncArmMark = armTexts.find(
+			({ hostNodeId, source, target }) =>
+				hostNodeId === domUpdate.hostNodeId &&
+				source === domUpdate.source &&
+				target.kind === 'text' &&
+				domUpdate.target?.kind === 'text' &&
+				target.textNode === domUpdate.target.textNode &&
+				target.prefix === domUpdate.target.prefix &&
+				target.suffix === domUpdate.target.suffix,
+		)?.asyncArmMark;
 		symbols.push({
 			id: `symbol:${nextSymbolId++}`,
 			kind: 'dom-update',
@@ -287,6 +298,7 @@ export function planSymbolResolver(input: SymbolResolverInput): SymbolResolverPl
 			source: domUpdate.source,
 			graphNodeId: domUpdate.graphNodeId,
 			target: domUpdate.target,
+			...(asyncArmMark ? { asyncArmMark } : {}),
 		});
 	}
 
