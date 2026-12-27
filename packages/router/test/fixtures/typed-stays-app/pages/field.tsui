@@ -1,0 +1,16 @@
+import { state } from '@markless/core';
+
+function Field({ value, onText }: { readonly value: string; readonly onText: (text: string) => void }) @{
+	<label>
+		Name
+		<input data-name value={value} onInput={(event) => onText(event.currentTarget.value)} />
+	</label>
+}
+
+export default function FieldPage() @{
+	let name = state('');
+	<main>
+		<Field value={name} onText={(text) => (name = text)} />
+		<output data-kept>{name}</output>
+	</main>
+}

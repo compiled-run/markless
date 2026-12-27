@@ -1,0 +1,27 @@
+import { state } from '@markless/core';
+
+type Item = { readonly id: number; readonly name: string };
+
+function Child({ items, label, onRefill }: { items: Item[]; label: string; onRefill: () => void }) @{
+	<ul data-list="child">@for (const item of items; key item.id) { <li>{item.name}</li> } @empty { <li>None <button type="button" data-child-refill onClick={onRefill}>{label}</button></li> }</ul>
+}
+
+export default function Page() @{
+	let items = state<Item[]>([{ id: 1, name: 'A' }]);
+	let tone = state('calm');
+	let raised = state(0);
+	let presses = state(0);
+	function refill() { items = [{ id: items.length + 2, name: 'B' }]; }
+	<main>
+		<button type="button" data-clear onClick={() => (items = [])}>clear</button>
+		<button type="button" data-tone onClick={() => (tone = 'loud')}>tone</button>
+		<output>{raised} {presses}</output>
+		<ul data-list="button">@for (const item of items; key item.id) { <li>{item.name}</li> } @empty { <li><button type="button" data-refill onClick={refill}>None, refill</button></li> }</ul>
+		<ul data-list="count">@for (const item of items; key item.id) { <li>{item.name}</li> } @empty { <li>None <button type="button" data-press onClick={() => presses++}>{tone}</button></li> }</ul>
+		<ul data-list="class">@for (const item of items; key item.id) { <li>{item.name}</li> } @empty { <li class={tone === 'loud' ? 'red' : 'grey'}>None</li> }</ul>
+		<ul data-list="style">@for (const item of items; key item.id) { <li>{item.name}</li> } @empty { <li style={{ color: tone === 'loud' ? 'red' : 'grey' }}>None</li> }</ul>
+		<ul data-list="attach">@for (const item of items; key item.id) { <li>{item.name}</li> } @empty { <li attach={() => { raised++; }}>None</li> }</ul>
+		<Child items={items} label={tone} onRefill={refill} />
+		<table><tbody data-list="table">@for (const item of items; key item.id) { <tr><td>{item.name}</td></tr> } @empty { <tr><td><button type="button" onClick={refill}>None</button></td></tr> }</tbody></table>
+	</main>
+}

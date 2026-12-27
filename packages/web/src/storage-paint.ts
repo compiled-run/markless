@@ -422,7 +422,7 @@ function spotFor(
 	const probe = createDomUpdateEntry({ locator: '', target, value: '' });
 	if (
 		probe.type === 'setText' &&
-		(target as { readonly sibling?: unknown }).sibling !== undefined
+		((target as { readonly sibling?: unknown }).sibling ?? (target as { readonly mark?: unknown }).mark) !== undefined
 	)
 		return null;
 	if (probe.type === 'setAttr' && probe.name.includes(':')) return null;

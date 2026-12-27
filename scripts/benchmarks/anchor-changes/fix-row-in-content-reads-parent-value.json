@@ -1,0 +1,64 @@
+{
+	"changes": [
+		{
+			"surface": "perf-guards",
+			"path": [
+				"loadWeight",
+				"linux-x64",
+				"docs /",
+				"jsGzipBytes"
+			],
+			"delta": 282,
+			"reason": "A press in a list written inside another component's tags read undefined for a value the page showed. The lookup every row press goes through now finds the value's row: about 75 B of code, in a module these pages load for lists of that shape. The other 200 B are the same file compressing worse, because its short names shift when a name changes.",
+			"date": "2026-12-27"
+		},
+		{
+			"surface": "perf-guards",
+			"path": [
+				"loadWeight",
+				"linux-x64",
+				"docs / scroll",
+				"jsGzipBytes"
+			],
+			"delta": 133,
+			"reason": "The playground's compiler, fetched when a reader scrolls to it, now tells which row presses read a value of a component in their row.",
+			"date": "2026-12-27"
+		},
+		{
+			"surface": "perf-guards",
+			"path": [
+				"loadWeight",
+				"linux-x64",
+				"docs /concepts/state",
+				"jsGzipBytes"
+			],
+			"delta": 282,
+			"reason": "A press in a list written inside another component's tags read undefined for a value the page showed. The lookup every row press goes through now finds the value's row: about 75 B of code, in a module these pages load for lists of that shape. The other 200 B are the same file compressing worse, because its short names shift when a name changes.",
+			"date": "2026-12-27"
+		},
+		{
+			"surface": "perf-guards",
+			"path": [
+				"loadWeight",
+				"linux-x64",
+				"docs /concepts/state scroll",
+				"jsGzipBytes"
+			],
+			"delta": 133,
+			"reason": "The playground's compiler, fetched when a reader scrolls to it, now tells which row presses read a value of a component in their row.",
+			"date": "2026-12-27"
+		},
+		{
+			"surface": "perf-guards",
+			"path": [
+				"loadWeight",
+				"linux-x64",
+				"docs /ui/accordion",
+				"jsGzipBytes"
+			],
+			"delta": 282,
+			"reason": "A press in a list written inside another component's tags read undefined for a value the page showed. The lookup every row press goes through now finds the value's row: about 75 B of code, in a module these pages load for lists of that shape. The other 200 B are the same file compressing worse, because its short names shift when a name changes.",
+			"date": "2026-12-27"
+		}
+	]
+}

@@ -226,7 +226,9 @@ export function markless(options: MarklessViteOptions = {}): Plugin[] {
 			| ((renderDataIds: readonly string[]) => void)
 			| undefined,
 		isPage: undefined as ((moduleId: string) => boolean) | undefined,
-		pageForUrl: undefined as ((url: string) => string | undefined) | undefined,
+		pageForUrl: undefined as
+			| ((url: string) => string | undefined | Promise<string | undefined>)
+			| undefined,
 		repeatsEdit: (ctx: HotUpdateOptions) =>
 			repeatsAcceptedTsrxSource(ctx, acceptedTsrxSources),
 	};
@@ -404,7 +406,9 @@ export function markless(options: MarklessViteOptions = {}): Plugin[] {
 				basePlugin.api.declareRouteModules(isRoute);
 				hmrOptions.isPage = isRoute;
 			},
-			declarePageForUrl: (pageForUrl: (url: string) => string | undefined) => {
+			declarePageForUrl: (
+				pageForUrl: (url: string) => string | undefined | Promise<string | undefined>,
+			) => {
 				hmrOptions.pageForUrl = pageForUrl;
 			},
 			registerBundleGraphAdder: (adder: BundleGraphAdder) => bundleGraphAdders.add(adder),
@@ -1094,7 +1098,9 @@ type MarklessVitePluginApi = {
 	declareRouteModules: MarklessRolldownPluginApi['declareRouteModules'];
 	recordLiteralComponentInstances: MarklessRolldownPluginApi['recordLiteralComponentInstances'];
 	/** A host plugin names the root-relative page module it renders at a URL, so a dev edit reloads only the open pages it reached. */
-	declarePageForUrl: (pageForUrl: (url: string) => string | undefined) => void;
+	declarePageForUrl: (
+		pageForUrl: (url: string) => string | undefined | Promise<string | undefined>,
+	) => void;
 	registerBundleGraphAdder?: (adder: BundleGraphAdder) => void;
 	registerDevInjection?: (injection: GlobalInjections) => void;
 	registerPreloadGraphEntries?: (adder: PreloadGraphEntriesAdder) => void;

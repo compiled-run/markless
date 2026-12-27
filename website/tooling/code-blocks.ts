@@ -13,7 +13,8 @@ import { lowerRouteAnchors } from '../components/docs/code/route-anchors.ts';
 import { createCookieJar, here, requestFiles, responseText, visit, type LoadFile } from '../components/docs/code/routed-requests.ts';
 import { siteOrigin } from '../nav.ts';
 import { PAGES_DIR, shippedPages } from './docs-pages.ts';
-import { parseTsrxModule } from '../../packages/router/src/vite/tsrx-ast.ts';
+import { is } from '@markless/yuku/yuku/utils';
+import { parseSource } from '../../packages/router/src/vite/tsrx-ast.ts';
 import { inkSheet } from '../components/docs/code/ink-palette.ts';
 import { foldRuns, type PaintedRun } from './shiki-surface.ts';
 import { ColourTable, DocRegistry, highlightHtml, paneLines } from './ui-code-runs.ts';
@@ -358,21 +359,23 @@ function specifier(fromFile: string, toFile: string): string {
 	return path.startsWith('.') ? path : `./${path}`;
 }
 
-type Node = { readonly type?: string; readonly [key: string]: unknown };
-
 /** The props a page's default export destructures by name, or undefined when it takes them some other way (then it gets all of them). */
 export function destructuredProps(code: string): ReadonlySet<string> | undefined {
-	let program: Node;
+	let body: ReturnType<typeof parseSource>['program']['body'];
 	try {
-		program = parseTsrxModule(code);
+		body = parseSource(code, 'page.tsui').program.body;
 	} catch {
 		return undefined;
 	}
-	const exported = (program.body as Node[]).find((node) => node.type === 'ExportDefaultDeclaration')?.declaration as Node | undefined;
-	const pattern = (exported?.params as Node[] | undefined)?.[0];
-	const properties = pattern?.type === 'ObjectPattern' ? (pattern.properties as Node[]) : undefined;
-	if (!properties || properties.some((property) => property.type !== 'Property')) return undefined;
-	return new Set(properties.map((property) => (property.key as Node).name as string));
+	const exported = body.find((node) => node.type === 'ExportDefaultDeclaration')?.declaration;
+	const pattern = exported && is.Function(exported) ? exported.params[0] : undefined;
+	if (pattern?.type !== 'ObjectPattern') return undefined;
+	const names = new Set<string>();
+	for (const property of pattern.properties) {
+		if (property.type !== 'Property' || property.computed || property.key.type !== 'Identifier') return undefined;
+		names.add(property.key.name);
+	}
+	return names;
 }
 
 /** The generated module for one block: `<Code>` with the starter projected in as its first result. */
