@@ -2,7 +2,7 @@ import { cp, mkdir, mkdtemp, readFile, realpath, rm, symlink, writeFile } from '
 import { tmpdir } from 'node:os';
 import { chromium, type Browser, type Page } from '@playwright/test';
 import { join, resolve } from 'pathe';
-import { afterAll, beforeAll, expect, test } from 'vitest';
+import { afterAll, afterEach, beforeAll, expect, test } from 'vitest';
 import { launchBrowser } from '../../../../scripts/test-utils/browser.ts';
 import { startBuiltServer } from '../../../../scripts/test-utils/built-server.ts';
 import { buildFixture } from '../support/fixture-build.ts';
@@ -17,10 +17,11 @@ let browser: Browser;
 beforeAll(async () => {
 	browser = await launchBrowser(chromium);
 });
-afterAll(async () => {
+// Each test stops its own server, so two dev servers never run at once.
+afterEach(async () => {
 	for (const cleanup of cleanups.splice(0).reverse()) await cleanup();
-	await browser?.close();
 });
+afterAll(() => browser?.close());
 
 async function app(): Promise<string> {
 	const root = await realpath(await mkdtemp(join(tmpdir(), 'markless-tsui-')));
@@ -42,6 +43,7 @@ async function app(): Promise<string> {
 
 async function openPage(url: string): Promise<{ readonly page: Page; readonly errors: string[] }> {
 	const page = await browser.newPage();
+	cleanups.push(() => page.close());
 	const errors: string[] = [];
 	page.on('pageerror', (error) => errors.push(error.message));
 	await page.goto(url);

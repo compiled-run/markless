@@ -1,7 +1,8 @@
 import { mkdtempSync, mkdirSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'pathe';
-import { expect, test } from 'vitest';
+import { createServer } from 'vite';
+import { expect, onTestFinished, test } from 'vitest';
 import { router } from '../../src/vite/index.ts';
 
 // Dev source-module requests (T104 living-proof regression): Vite's glob
@@ -12,9 +13,20 @@ import { router } from '../../src/vite/index.ts';
 // of every dev interaction. The router's dev middleware must rewrite such
 // requests to the /@fs/<absolute> form, which Vite serves.
 
-type MiddlewareHandler = (req: { url?: string }, res: unknown, next: () => void) => void;
+type MiddlewareHandler = (
+	req: { url?: string },
+	res: unknown,
+	next: (error?: unknown) => void,
+) => Promise<void>;
 
-function devSourceModuleHandler(root: string): MiddlewareHandler {
+async function devSourceModuleHandler(root: string): Promise<MiddlewareHandler> {
+	const { environments, close } = await createServer({
+		root,
+		configFile: false,
+		logLevel: 'silent',
+		server: { middlewareMode: true, ws: false },
+	});
+	onTestFinished(close);
 	const plugins = router().flat() as Array<{
 		readonly name?: string;
 		readonly configResolved?: (config: unknown) => void;
@@ -27,6 +39,7 @@ function devSourceModuleHandler(root: string): MiddlewareHandler {
 	plugin!.configResolved?.({ root, command: 'serve' });
 	let handler: MiddlewareHandler | undefined;
 	plugin!.configureServer?.({
+		environments,
 		middlewares: {
 			use(use: MiddlewareHandler) {
 				handler = use;
@@ -47,13 +60,13 @@ function appRootWithPage(): string {
 	return root;
 }
 
-test('rewrites root-relative .tsui module requests to the servable /@fs form', () => {
+test('rewrites root-relative .tsui module requests to the servable /@fs form', async () => {
 	const root = appRootWithPage();
-	const handler = devSourceModuleHandler(root);
+	const handler = await devSourceModuleHandler(root);
 
 	const req = { url: '/pages/r/[repo]/index.tsui?import&markless-resume' };
 	let nexted = false;
-	handler(req, undefined, () => {
+	await handler(req, undefined, () => {
 		nexted = true;
 	});
 
@@ -61,23 +74,23 @@ test('rewrites root-relative .tsui module requests to the servable /@fs form', (
 	expect(req.url).toBe(`/@fs${root}/pages/r/[repo]/index.tsui?import&markless-resume`);
 });
 
-test('leaves page routes and missing files untouched', () => {
+test('leaves page routes and missing files untouched', async () => {
 	const root = appRootWithPage();
-	const handler = devSourceModuleHandler(root);
+	const handler = await devSourceModuleHandler(root);
 
 	// A real app route: no extension, no module query — nitro must keep it.
 	const route = { url: '/r/alpha-project-a' };
-	handler(route, undefined, () => {});
+	await handler(route, undefined, () => {});
 	expect(route.url).toBe('/r/alpha-project-a');
 
 	// A .tsui URL without a module-request query stays a route candidate.
 	const bare = { url: '/pages/r/[repo]/index.tsui' };
-	handler(bare, undefined, () => {});
+	await handler(bare, undefined, () => {});
 	expect(bare.url).toBe('/pages/r/[repo]/index.tsui');
 
 	// A module query for a file that does not exist under root: untouched, so
 	// the 404 stays honest instead of becoming a confusing @fs denial.
 	const missing = { url: '/pages/nope.tsui?import&markless-resume' };
-	handler(missing, undefined, () => {});
+	await handler(missing, undefined, () => {});
 	expect(missing.url).toBe('/pages/nope.tsui?import&markless-resume');
 });

@@ -125,7 +125,7 @@ function reboundAt(
 				// Scoping `run` itself would re-enter this rescope and drop the bound row.
 				const scopedTo = (path: string) => (path ? scope((context) => bound(context), path) : run);
 				return (context) => {
-					const graph = (context.graph as unknown as MarklessScopedGraph | undefined)?.marklessPageGraph ?? context.graph;
+					const graph = (context.graph as MarklessScopedGraph | undefined)?.marklessPageGraph ?? context.graph;
 					// A graph that says which row its writer stands in places the bound row itself, so the row is not spelled twice.
 					const placed = (graph as { readonly marklessRowHostPath?: string } | undefined)?.marklessRowHostPath;
 					return scopedTo(placed ? withoutRows(outer) : outer)({ ...context, ...(graph ? { graph } : {}) });

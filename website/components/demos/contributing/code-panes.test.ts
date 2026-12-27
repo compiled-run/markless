@@ -1,5 +1,5 @@
 import { readFileSync } from 'node:fs';
-import { describe, expect, it } from 'vitest';
+import { beforeAll, describe, expect, it } from 'vitest';
 import { codePane } from '../../../tooling/code-blocks.ts';
 import { expectCodePanes } from '../../../tooling/match-code-panes.ts';
 
@@ -35,19 +35,23 @@ const SOURCES = {
 	],
 };
 
-// A cold shiki start takes 2 to 3.3 s on an M-series Mac and passed 20 s on a loaded one.
-describe('contributing preview code bands', { timeout: 60_000 }, () => {
-	it('show the demo files, highlighted (run with -u after editing a demo)', async () => {
-		const blocks: string[] = [];
-		for (const [name, files] of Object.entries(SOURCES)) {
-			const panes = await Promise.all(files.map((file, index) => codePane(file, index)));
-			blocks.push(`export const ${name}: readonly PreviewFile[] = ${JSON.stringify(panes)};`);
-		}
-		const module = `// Written by code-panes.test.ts from the demo files beside it. Run \`vp test -u\` to refresh.
+// Starting the highlighter takes up to 5 s on CI and belongs to no test, so each test keeps its own limit.
+let module: string;
+beforeAll(async () => {
+	const blocks: string[] = [];
+	for (const [name, files] of Object.entries(SOURCES)) {
+		const panes = await Promise.all(files.map((file, index) => codePane(file, index)));
+		blocks.push(`export const ${name}: readonly PreviewFile[] = ${JSON.stringify(panes)};`);
+	}
+	module = `// Written by code-panes.test.ts from the demo files beside it. Run \`vp test -u\` to refresh.
 import type { PreviewFile } from '../../docs/preview-card.tsui';
 
 ${blocks.join('\n\n')}
 `;
+}, 60_000);
+
+describe('contributing preview code bands', () => {
+	it('show the demo files, highlighted (run with -u after editing a demo)', async () => {
 		await expectCodePanes(module, new URL('./code-panes.ts', import.meta.url));
 	});
 

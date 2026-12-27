@@ -1,0 +1,32 @@
+import { state } from '@markless/core';
+
+type Line = { readonly id: number; done: boolean; price: number };
+type Order = { lines: Line[] } | null;
+
+function Summary({ order }: { order: Order }) @{
+	<section>
+		<p data-at="child-fallback">{(order?.lines ?? []).length}</p>
+		<p data-at="child-filtered">{(order?.lines ?? []).filter((line) => line.done).length}</p>
+	</section>
+}
+
+export default function Page() @{
+	let order = state<Order>(null);
+	let limit = state(5);
+	const isCheap = (line: Line) => line.price < limit;
+	<main>
+		<button type="button" data-order onClick={() => (order = { lines: [{ id: 1, done: false, price: 3 }] })}>order</button>
+		<button type="button" data-done onClick={() => { if (order) order.lines[0].done = true; }}>done</button>
+		<button type="button" data-more onClick={() => { if (order) order.lines.push({ id: 2, done: false, price: 7 }); }}>more</button>
+		<button type="button" data-limit onClick={() => (limit = 9)}>limit</button>
+		<button type="button" data-cancel onClick={() => (order = null)}>cancel</button>
+		<p data-at="fallback">{(order?.lines ?? []).length}</p>
+		<p data-at="filtered">{(order?.lines ?? []).filter((line) => line.done).length}</p>
+		<p data-at="named">{(order?.lines ?? []).filter(isCheap).length}</p>
+		<p data-at="beside">{(order?.lines ?? []).filter(isCheap).length} under {limit}</p>
+		<p data-at="highest">{Math.max(0, ...(order?.lines ?? []).map((line) => line.price))}</p>
+		<p data-at="block">{(order?.lines ?? []).map((line) => { return line.id; }).join('+')}</p>
+		<p data-at="title" title={String((order?.lines ?? []).length)}>-</p>
+		<Summary order={order} />
+	</main>
+}

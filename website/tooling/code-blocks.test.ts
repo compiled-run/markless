@@ -7,6 +7,7 @@ import { corpus } from '../components/docs/code/incremental-corpus.ts';
 import { codeBlockKey } from '../components/docs/code/prefetch-key.ts';
 import {
 	codePane,
+	destructuredProps,
 	FIRST_TAB,
 	findCodeBlocks,
 	PAGE_STYLE,
@@ -112,8 +113,11 @@ export default function Card() @{
 </Code>
 `;
 
-// The first highlight stands up shiki and the quick-info TypeScript program, seconds on a cold runner.
-beforeAll(() => codePane({ name: 'Warm.tsui', code: 'export default function Warm() {}' }), 60_000);
+// Each highlight worker stands up shiki and a TypeScript program at its first fence, seconds on a cold runner; fences sent together start every worker.
+beforeAll(
+	() => Promise.all([1, 2, 3, 4].map((worker) => codePane({ name: 'Warm.tsui', code: `export default function Warm${worker}() {}` }))),
+	60_000,
+);
 
 describe('several .tsui files in one block', () => {
 	it('runs the first .tsui fence when no entry is named', () => {
@@ -501,4 +505,19 @@ describe('codePane', () => {
 		expect(pane.lines[0]?.runs[0]?.text).toBe('export default function ');
 		expect(pane.lines[1]?.runs[0]?.lead).toBe('\t<');
 	});
+});
+
+describe('the props a page takes', () => {
+	const page = (props: string) => `export default function Page(${props}) @{\n\t<p>Hi</p>\n}\n`;
+
+	it('lists the names a page destructures', () => {
+		expect(destructuredProps(page('{ params, http: request, url = 1 }'))).toEqual(new Set(['params', 'http', 'url']));
+	});
+
+	it.each(['', 'props', '{ params, ...rest }', "{ 'http': request }", '{ [params]: http }'])(
+		'gives every prop to a page that takes them as (%s)',
+		(props) => {
+			expect(destructuredProps(page(props))).toBeUndefined();
+		},
+	);
 });

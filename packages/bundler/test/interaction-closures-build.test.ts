@@ -199,7 +199,6 @@ test('a file imported as a URL is hashed by the file it becomes, not by its plac
 			undefined,
 			undefined,
 			undefined,
-			undefined,
 			(meta) => meta?.asset === true,
 		);
 		type Hook = (this: unknown, ...args: unknown[]) => unknown;

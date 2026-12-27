@@ -1,0 +1,13 @@
+import { state } from '@markless/core';
+import Tools from './tools.tsui';
+
+export default function Page() @{
+	let tabs = state([] as readonly { readonly id: string }[]);
+
+	<main>
+		<button type="button" onClick={() => (tabs = [{ id: 'one' }])}>Open</button>
+		@for (const tab of tabs; key tab.id) {
+			<section title={tab.id}><Tools /></section>
+		}
+	</main>
+}

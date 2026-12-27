@@ -1,0 +1,45 @@
+import { computed, state } from '@markless/core';
+import { later } from './later.ts';
+
+function Crew({ team }: { team: string }) @{
+	const crew = computed(async () => await later('crew of ' + team));
+
+	@try {
+		<p data-crew>{crew.text}</p>
+	} @catch (error) {
+		<p data-crew-failed>{error.message}</p>
+	}
+}
+
+export default function Page() @{
+	let id = state(1);
+	const members = computed(async () => await later('members ' + id));
+
+	<main>
+		<button type="button" data-next onClick={() => id++}>Next</button>
+		<section data-own>
+			@try {
+				<div>
+					<h2>Team</h2>
+					@try {
+						<p data-members>{members.text}</p>
+					} @catch (error) {
+						<p data-members-failed>{error.message}</p>
+					}
+				</div>
+			} @pending {
+				<p data-wait>Loading</p>
+			}
+		</section>
+		<section data-child>
+			@try {
+				<div>
+					<h2>Crew</h2>
+					<Crew team={'team ' + id} />
+				</div>
+			} @pending {
+				<p data-wait>Loading</p>
+			}
+		</section>
+	</main>
+}

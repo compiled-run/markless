@@ -1289,6 +1289,7 @@ function emitSsrDataLines(
 				edge,
 				hasProjection,
 				asyncComputedGraphNodeIds(input.semanticGraph),
+				callbacks,
 			),
 			boundSymbols: boundSymbolsForEdge(edge, callbacks),
 			// A child inside an @try arm files its @if records with that arm, so a streamed arm carries them.
@@ -1671,7 +1672,7 @@ function emitSsrDataLines(
 		"const marklessSsrIdPrefix=marklessSsrRenderContext?.idPrefix??'';",
 		...outerRowNameAliasLines(input, componentName, rowNames),
 		...deferLine,
-		`const marklessSsrReadData=(marklessResidue,marklessSsrDataContext)=>{${mintCase}if(marklessResidue.kind==='graph-read')return marklessSsrReadPublicPath(marklessSsrRenderStateValues.get(marklessResidue.graphNodeId),marklessResidue.path);if(marklessResidue.kind==='repeat-item')return marklessSsrReadPublicPath(marklessSsrDataContext.repeatItem,marklessResidue.path);${localLines.join('')}switch(marklessResidue.source){${readCases.join('')}default:throw new Error('MARKLESS_SSR_DATA_RESIDUE_MISSING: '+marklessResidue.source);}};`,
+		`const marklessSsrReadData=(marklessResidue,marklessSsrDataContext)=>{${mintCase}${textOnlyChildrenCase(chunks)}if(marklessResidue.kind==='graph-read')return marklessSsrReadPublicPath(marklessSsrRenderStateValues.get(marklessResidue.graphNodeId),marklessResidue.path);if(marklessResidue.kind==='repeat-item')return marklessSsrReadPublicPath(marklessSsrDataContext.repeatItem,marklessResidue.path);${localLines.join('')}switch(marklessResidue.source){${readCases.join('')}default:throw new Error('MARKLESS_SSR_DATA_RESIDUE_MISSING: '+marklessResidue.source);}};`,
 		// A component placed inside a widget root renders that widget's parts from
 		// its own template, and their seed pass reads this context, not the values map.
 		`const marklessSsrRendered=await renderSsrData({renderData:{...marklessRenderData,root:{componentName:${JSON.stringify(componentName)},templateId:${JSON.stringify(`template:${componentName}`)}}},idPrefix:marklessSsrIdPrefix,${
@@ -1687,4 +1688,15 @@ function emitSsrDataLines(
 		}renderChild:async(marklessSsrDataSlot,marklessSsrDataContext)=>{${localLines.join('')}switch(marklessSsrDataSlot.componentEdgeId){${childCases.join('')}default:throw new Error('MARKLESS_SSR_DATA_CHILD_MISSING: '+marklessSsrDataSlot.componentEdgeId);}}});`,
 		],
 	};
+}
+
+// A <title> shows a comment as text, so the children it holds come without the ones in front of their texts.
+function textOnlyChildrenCase(chunks: ReadonlyArray<SemanticMarkupChunk>): string {
+	return chunks.some((chunk) =>
+		chunk.slots.some(
+			(slot) => slot.kind === 'text' && slot.residue.kind === 'graph-read' && slot.residue.textOnly,
+		),
+	)
+		? `if(marklessResidue.textOnly)return String(marklessSsrReadPublicPath(marklessSsrRenderStateValues.get(marklessResidue.graphNodeId),marklessResidue.path)??'').replace(/<!--(?:t:[0-9a-z]+)?-->/g,'');`
+		: '';
 }

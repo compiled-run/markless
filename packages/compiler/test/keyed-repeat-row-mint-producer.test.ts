@@ -93,55 +93,59 @@ test('a row calling a method on that cell mints from the expression and stays si
 	]);
 });
 
-test('an @if passed as children mints when the row item decides it, and warns when page state does', async () => {
-	const pass = (test: string, shown: string) =>
-		compilePage(
-			`<ul>@for (const row of rows; key row.id) { <li><Frame>@if (${test}) { <em>${shown}</em> }</Frame></li> }</ul>`,
-		);
-	const byItem = await pass('row.on', '{row.label}');
+test('an @if passed as children follows the row item and page state, and only an inner @if over page state warns', async () => {
+	const pass = (branch: string) =>
+		compilePage(`<ul>@for (const row of rows; key row.id) { <li><Frame>${branch}</Frame></li> }</ul>`);
+	const byItem = await pass('@if (row.on) { <em>{row.label}</em> }');
 	expect(rowMintWarnings(byItem)).toEqual([]);
 	expect(rowRecord(byItem)?.rowComponent).toBeDefined();
-	for (const byPage of [await pass(`chosen === 'a'`, 'on'), await pass('row.on', '{chosen}')]) {
-		expect(rowMintWarnings(byPage)).toEqual([['warning', expect.stringContaining('<Frame>')]]);
-		expect(rowRecord(byPage)?.rowComponent).toBeUndefined();
+	for (const branch of [
+		`@if (chosen === 'a') { <em>on</em> }`,
+		'@if (row.on) { <em>{chosen}</em> }',
+		'@if (row.id === chosen) { <Cell label={row.label} /> }',
+	]) {
+		const byPage = await pass(branch);
+		expect(rowMintWarnings(byPage)).toEqual([]);
+		expect(rowRecord(byPage)?.rowComponent?.rowChunkId).toBeDefined();
+		// No path counts to it: the browser finds it by its markers wherever <Frame> puts its children.
+		expect(rowRecord(byPage)?.rowTemplate?.branchSlots).toEqual([
+			expect.objectContaining({ path: [], branchId: 'branch-site:0' }),
+		]);
+		expect(byPage.protocolView.branches ?? []).toEqual([]);
 	}
+	const inner = await pass(`@if (row.on) { <em>@if (chosen === 'a') { <b>on</b> }</em> }`);
+	expect(rowMintWarnings(inner)).toEqual([['warning', expect.stringContaining('<Frame>')]]);
+	expect(rowRecord(inner)?.rowComponent).toBeUndefined();
 });
 
-test('the warning for such an @if says first which rows keep the old content, and names only fixes that work there', async () => {
-	const warn = async (row: string) => {
-		const compiled = await compilePage(`<ul>@for (const row of rows; key row.id) { ${row} }</ul>`);
+test('the warning for such an @if says first which rows keep the old content, and names the fix', async () => {
+	const warn = async (test: string) => {
+		const compiled = await compilePage(
+			`<ul>@for (const row of rows; key row.id) { <li><Frame>@if (${test}) { <em>@if (chosen) { <b>on</b> }</em> }</Frame></li> }</ul>`,
+		);
 		const found = compiled.publicRenderPlan.diagnostics.filter(
 			(entry) => entry.code === KEYED_REPEAT_ROW_MINT_UNSUPPORTED_CODE,
 		);
 		expect(found).toHaveLength(1);
 		return { message: found[0]!.message, fix: found[0]!.suggestions![0]!.message };
 	};
-	const own = 'Move the @if into a component of its own';
-	const around = 'Or put the @if around <Frame>';
-
-	const byPage = await warn(`<li><Frame>@if (chosen === 'a') { <em>on</em> } @else { <b>off</b> }</Frame></li>`);
+	const byPage = await warn(`chosen === 'a'`);
 	expect(byPage.message).toMatch(
 		/^When `chosen === 'a'` changes, only the last row of this @for over row changes, and the other rows keep showing the old content of the @if \(chosen === 'a'\) inside <Frame>\. /,
 	);
 	expect(byPage.message).toContain('silently ignore every new one');
-	expect(byPage.fix).toContain(own);
-	expect(byPage.fix).toContain(around);
+	expect(byPage.fix).toContain('Move the @if into a component of its own');
+	const byItem = await warn('row.on');
+	expect(byItem.message).toMatch(/^When `row\.on` or a value it shows changes, every row of this @for over row keeps showing the old content /);
+});
 
-	const byBoth = await warn(`<li><Frame>@if (row.id === chosen) { <em>on</em> } @else { <b>off</b> }</Frame></li>`);
-	expect(byBoth.message).toMatch(/^When `row\.id === chosen` or a value it shows changes, every row of this @for over row keeps showing the old content /);
-	expect(byBoth.fix).toContain(around);
-
-	for (const [row, start] of [
-		[`<li><Frame>@if (row.on) { <em>{chosen}</em> } @else { <b>off</b> }</Frame></li>`, 'When `row.on`'],
-		[`<li><Frame>@if (row.on) { <button onClick={() => chosen = row.id}>on</button> } @else { <b>off</b> }</Frame></li>`, 'When `row.on`'],
-		[`<Frame>@if (chosen === 'a') { <em>on</em> } @else { <b>off</b> }</Frame>`, "When `chosen === 'a'` changes, only the last row"],
-		[`<li><Frame><q>@if (chosen === 'a') { <em>on</em> } @else { <b>off</b> }</q></Frame><Cell label={row.label} /></li>`, "When `chosen === 'a'` changes, only the last row"],
-	] as const) {
-		const warned = await warn(row);
-		expect(warned.message.startsWith(start)).toBe(true);
-		expect(warned.fix).toContain(own);
-		expect(warned.fix).not.toContain(around);
-	}
+test("a press among a row component's children reads the row's item from the row it is in", async () => {
+	const compiled = await compilePage(
+		`<ul>@for (const row of rows; key row.id) { <li><Frame><button type="button" onClick={() => { chosen = row.id; }}>pick</button></Frame></li> }</ul>`,
+	);
+	const press = compiled.symbolModules.modules.filter((module) => module.source.includes('.id'));
+	expect(press).toHaveLength(1);
+	expect(press[0]!.source).toContain('locals');
 });
 
 // A test over page state flips per row from the row template, so the row can grow too.

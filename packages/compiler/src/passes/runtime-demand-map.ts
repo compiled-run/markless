@@ -116,6 +116,8 @@ export const REFRESH_MARKS: ReadonlyArray<string> = ['web/fns/busy-elements', 'w
 const HELD_INPUTS = ['web/fns/held-inputs-plane'];
 // A chain one block shows, kept matched after a failed link.
 const SHOWN_CHAIN = ['web/fns/chain-shown'];
+// Keeps a @try waiting while one inside it that has no @pending does.
+const BLOCKING_TRY = ['web/fns/blocking-try'];
 const BEHAVIOR = ['web/resume-behaviors'];
 // A shared() instance that outlives the page: its binding at wake.
 const SHARED_INSTANCES = ['web/fns/shared-instances'];
@@ -133,6 +135,7 @@ export const RUNTIME_CAPABILITY_MODULE_IDS: ReadonlyArray<string> = [
 	...ASYNC_BOUNDARY,
 	...HELD_INPUTS,
 	...SHOWN_CHAIN,
+	...BLOCKING_TRY,
 	...SHARED_INSTANCES,
 	...ARM_GATE,
 	...OWNER_PLACEMENT,
@@ -274,6 +277,10 @@ type RuntimeDemandInput = {
 	readonly asyncArmsSeedShared?: boolean;
 	/** This module or one it imports has async values (the analyzer's `asyncPlanes`), which a save asks again. */
 	readonly loadsValues?: boolean;
+	/** An `@if`, a `@try` or a row of this module or one it renders holds a handler that cancels (the analyzer's `blockCancels`). */
+	readonly blockCancels?: boolean;
+	/** A @try of this module or one it imports holds a @try without a `@pending`. */
+	readonly blockingTry?: boolean;
 	/** Whether the handler that starts at this source offset can send a request. */
 	readonly sendsRequest?: (handlerStart: number | undefined) => boolean;
 	/** The page follows a query-only navigation in place, which changes its own props (the analyzer's `pageQueryInPlace`). */
@@ -472,6 +479,7 @@ function demandMapOf(
 			? { freshSharedSeeds: true as const }
 			: {}),
 		...(armWidgets.length > 0 ? { armWidgets } : {}),
+		...(input.blockCancels ? { blockCancels: true as const } : {}),
 		recordKinds: recordKindPhases({ scalarEvents, scalarRows }),
 		symbols,
 		payloadRecords,
@@ -479,6 +487,7 @@ function demandMapOf(
 		armActions,
 		capabilityModuleIds: [
 			...capabilityModuleIds(input.symbolResolver, input.protocolView, input.protocolState),
+			...(input.blockingTry ? BLOCKING_TRY : []),
 			// A cancel passed as a prop lands on a child's record only when the page composes it.
 			...((Array.isArray(input.componentEdges)
 				? (input.componentEdges as ReadonlyArray<SemanticComponentEdge>)
@@ -950,7 +959,8 @@ function isScalarTextUpdateSymbol(
 		target.trueValue === undefined &&
 		target.falseValue === undefined &&
 		target.textNode === undefined &&
-		target.sibling === undefined
+		target.sibling === undefined &&
+		target.mark === undefined
 	);
 }
 

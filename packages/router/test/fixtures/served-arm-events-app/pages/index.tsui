@@ -12,5 +12,8 @@ export default function Index() @{
 		<Link href="/prop-child" data-to="/prop-child">prop child</Link>
 		<Link href="/shared-inline" data-to="/shared-inline">shared inline</Link>
 		<Link href="/shared-child" data-to="/shared-child">shared child</Link>
+		<Link href="/row-open" data-to="/row-open">row open</Link>
+		<Link href="/row-closed" data-to="/row-closed">row closed</Link>
+		<Link href="/row-added" data-to="/row-added">row added</Link>
 	</nav>
 }

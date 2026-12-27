@@ -3,11 +3,13 @@ import type { EventOnlyResumeContainer } from './event-only-resume.ts';
 import type { RuntimeGraph } from '@markless/runtime';
 import type { ResumeDomElement, ResumeRuntime, ResumeRuntimeInput } from './resume.ts';
 import type { PrerenderDataSurface } from './prerender/evaluator.ts';
+import type { SsrRenderOutput } from './render-to-string.ts';
 import type { STORAGE_RENDER_CONTEXT_READER } from '../../serializer/src/storage/slot.ts';
 
 // A mount target is a real DOM element in the browser and a structural stand-in in tests,
 // so the child parameter names both worlds.
 export type RenderTarget = {
+	readonly ownerDocument?: Document;
 	readonly replaceChildren?: (
 		...children: ReadonlyArray<ResumeDomElement | Node | string>
 	) => void;
@@ -25,6 +27,8 @@ export type CsrRenderOutput = {
 	readonly loadBehaviorSymbol?: ResumeRuntimeInput['loadSymbol'];
 	// The page this output was rendered from, for a component row minted later.
 	readonly renderData?: ResumeRuntimeInput['renderData'];
+	/** Where the render put each block and which arm it painted; kept only by an app with a handler that cancels from a block. */
+	structure?: SsrRenderOutput['structure'];
 };
 
 export type CsrRenderArtifact = {
@@ -45,11 +49,13 @@ export type CsrRenderArtifact = {
 				readonly html: string;
 				readonly state?: ProtocolStatePayload;
 				readonly view?: ProtocolViewPayload;
+				readonly structure?: SsrRenderOutput['structure'];
 		  }
 		| Promise<{
 				readonly html: string;
 				readonly state?: ProtocolStatePayload;
 				readonly view?: ProtocolViewPayload;
+				readonly structure?: SsrRenderOutput['structure'];
 		  }>;
 	readonly loadSymbol?: ResumeRuntimeInput['loadSymbol'];
 	readonly preload?: () => void | Promise<void>;
@@ -173,7 +179,7 @@ async function renderCsr(
 			: undefined;
 		const mounted = fragment.fragmentOutput(
 			output,
-			holder ?? (options.target as unknown as ResumeDomElement),
+			holder ?? (options.target as ResumeDomElement),
 		);
 		if (holder) {
 			mountRoot(holder as RenderTarget, output.root);

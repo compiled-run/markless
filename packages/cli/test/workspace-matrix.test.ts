@@ -61,8 +61,8 @@ interface MatrixLane {
 	readonly appArtifact: string;
 	/** What the host legitimately gains from an already-a-member install. */
 	readonly hostMemberArtifact: string;
-	/** Provisioned through corepack, because yarn is not on PATH. */
-	readonly yarnVersion?: string;
+	/** Provisioned through corepack: yarn is not on PATH, and the pnpm there may be any version. */
+	readonly corepackVersion?: string;
 }
 
 const LANES: readonly MatrixLane[] = [
@@ -85,6 +85,7 @@ const LANES: readonly MatrixLane[] = [
 		name: 'pnpm',
 		standaloneArgs: ['install'],
 		userAgent: 'pnpm/10.33.2 npm/? node/v24.15.0',
+		corepackVersion: '10.33.2',
 	},
 	{
 		appArtifact: `node_modules/${DEPENDENCY}/package.json`,
@@ -95,7 +96,7 @@ const LANES: readonly MatrixLane[] = [
 		name: 'yarn classic',
 		standaloneArgs: ['install'],
 		userAgent: 'yarn/1.22.22 npm/? node/v24.15.0',
-		yarnVersion: '1.22.22',
+		corepackVersion: '1.22.22',
 	},
 	{
 		// Berry 4 links through Plug'n'Play, so the app's dependency lives in
@@ -108,7 +109,7 @@ const LANES: readonly MatrixLane[] = [
 		name: 'yarn berry',
 		standaloneArgs: ['install'],
 		userAgent: 'yarn/4.17.1 npm/? node/v24.15.0',
-		yarnVersion: '4.17.1',
+		corepackVersion: '4.17.1',
 	},
 	{
 		appArtifact: `node_modules/${DEPENDENCY}/package.json`,
@@ -197,18 +198,18 @@ const writeHostWorkspace = async (
 	});
 
 	// Berry's project root is the nearest ancestor holding a yarn.lock.
-	if (lane.yarnVersion?.startsWith('4')) await writeFiles(root, { 'yarn.lock': '' });
+	if (lane.corepackVersion?.startsWith('4')) await writeFiles(root, { 'yarn.lock': '' });
 };
 
 /**
- * yarn is not on PATH; corepack provisions it. A shim on PATH keeps the command
- * the CLI spawns ("yarn") exactly what it would be in the field, so this test
- * never rewrites the arguments under test.
+ * corepack provisions the lane's own version. A shim on PATH keeps the command
+ * the CLI spawns ("yarn", "pnpm") exactly what it would be in the field, so this
+ * test never rewrites the arguments under test.
  */
-const makeYarnShim = async (version: string) => {
+const makeManagerShim = async (manager: string, version: string) => {
 	const binDir = await makeTempDir('markless-pm-bin-');
-	const shim = join(binDir, 'yarn');
-	await writeFile(shim, `#!/bin/sh\nexec corepack yarn@${version} "$@"\n`);
+	const shim = join(binDir, manager);
+	await writeFile(shim, `#!/bin/sh\nexec corepack ${manager}@${version} "$@"\n`);
 	await chmod(shim, 0o755);
 	return binDir;
 };
@@ -335,7 +336,9 @@ const scaffoldAndInstall = async (
 	const extraArgs = scaffoldOptions.extraArgs ?? [];
 	const commands: RecordedCommand[] = [];
 	const stdoutWrites: string[] = [];
-	const binDir = lane.yarnVersion ? await makeYarnShim(lane.yarnVersion) : undefined;
+	const binDir = lane.corepackVersion
+		? await makeManagerShim(lane.manager, lane.corepackVersion)
+		: undefined;
 	const runtime = matrixRuntime({
 		binDir,
 		commands,
@@ -410,7 +413,7 @@ const resolveFromApp = (lane: MatrixLane, appDir: string, binDir?: string) => {
 		PATH: [binDir, process.env.PATH].filter(Boolean).join(':'),
 	};
 
-	if (lane.yarnVersion?.startsWith('4')) {
+	if (lane.corepackVersion?.startsWith('4')) {
 		return spawnSync('yarn', ['node', '-e', `require.resolve('${DEPENDENCY}')`], {
 			cwd: appDir,
 			encoding: 'utf-8',
@@ -463,13 +466,13 @@ describe.skipIf(!enabled)('package manager workspace matrix', () => {
 					).resolves.toBe(false);
 				}
 				// Berry's fixture starts with an empty root lockfile; it must stay empty.
-				if (lane.yarnVersion?.startsWith('4')) {
+				if (lane.corepackVersion?.startsWith('4')) {
 					await expect(readFile(join(root, 'yarn.lock'), 'utf-8')).resolves.toBe('');
 				}
 
 				// The app's dependency resolves from the app directory.
 				await expect(exists(join(appDir, lane.appArtifact))).resolves.toBe(true);
-				if (lane.yarnVersion?.startsWith('4')) {
+				if (lane.corepackVersion?.startsWith('4')) {
 					const resolved = resolveFromApp(lane, appDir, binDir);
 					expect(resolved.status, resolved.stderr).toBe(0);
 				}

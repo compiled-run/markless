@@ -129,14 +129,6 @@ export const nav: readonly NavSection[] = [
 				description:
 					'A style block written inside a file styles that file\'s elements and nothing else, so two files can both call something .card.',
 			},
-			{
-				title: 'Animation',
-				href: '/concepts/animation',
-				icon: 'motion',
-				number: '8',
-				description:
-					'onBeforeUpdate and onAfterUpdate hand an animation library the element around an update, and onBeforeRemove keeps a leaving row until it has faded.',
-			},
 		],
 	},
 	{
@@ -271,7 +263,7 @@ export const nav: readonly NavSection[] = [
 				icon: 'balance',
 				number: '1',
 				description:
-					'Markless decides how each page works when you compile it, so the browser runs less: the shadcn/ui home page executes 131 kB at load instead of 1,403 kB.',
+					'Markless decides how each page works when you compile it, so the browser runs less: the shadcn/ui home page has run 153 kB when it answers the first click, instead of 1,403 kB.',
 			},
 			{
 				title: 'The big idea',
@@ -523,7 +515,6 @@ export const concepts: Readonly<Record<string, NavEntry>> = {
 	lists: { title: 'lists', href: '/concepts/lists' },
 	state: { title: 'state', href: '/concepts/state' },
 	styling: { title: 'styling', href: '/concepts/styling' },
-	animation: { title: 'animation', href: '/concepts/animation' },
 	components: { title: 'components', href: '/build/components' },
 	elements: { title: 'elements', href: '/build/elements' },
 	storage: { title: 'storage', href: '/build/storage' },

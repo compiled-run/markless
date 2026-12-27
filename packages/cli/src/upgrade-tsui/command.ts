@@ -2,26 +2,39 @@ import { realpathSync } from 'node:fs';
 import { resolve } from 'pathe';
 import type { ProgramRuntime } from '../index.ts';
 import { applyPlan, hasStoppedRun, undoStoppedRun } from './apply.ts';
-import { planUpgrade, toolsOf, type LeftKind, type Plan } from './plan.ts';
+import {
+	FIRST_VERSION,
+	planUpgrade,
+	tooOldMarkless,
+	toolsOf,
+	type LeftKind,
+	type LeftLine,
+	type Plan,
+} from './plan.ts';
 import { readGitState, readProject } from './project-files.ts';
 
 export const UPGRADE_USAGE =
 	'Usage: create-markless upgrade tsui [folder] [--dry] [--allow-dirty] [--skip <folder>]';
 
-const LEFT: Readonly<Record<LeftKind, string>> = {
+/** What can stop working after the run, most urgent first. */
+const NEEDS_A_HAND = {
 	unread: 'Files that do not parse, so some of their imports may be missing here',
 	missing: 'Paths to a .tsrx file that is not in the project',
 	computed: 'Paths put together at run time',
 	'missing-compiler':
 		'Packages that need @markless/compiler as a dependency now, for type checking',
 	'file-string': 'Strings that match the name of a renamed file',
-	string: 'Other strings that name .tsrx',
-	text: 'Text on a page that names .tsrx',
-	prose: 'Other files that name .tsrx',
-	comment: 'Comments that name .tsrx',
-};
+	string: 'Other strings in code',
+	file: 'Scripts, styles, workflows and settings',
+} satisfies Partial<Record<LeftKind, string>>;
+const ONLY_WORDS = {
+	text: 'Text on a page',
+	prose: 'Documents',
+	comment: 'Comments',
+} satisfies Partial<Record<LeftKind, string>>;
 
 const SHOWN_LINES = 20;
+const SHOWN_WIDTH = 120;
 
 type UpgradeOptions = {
 	readonly folder: string;
@@ -101,7 +114,12 @@ export async function runUpgradeCommand(
 		print(
 			"\nThe renames are staged. Commit them first and the other changes after, and git keeps each file's history.",
 		);
-	if (
+	const old = plan.moves.size ? tooOldMarkless(root, project) : null;
+	if (old)
+		print(
+			`\nUpdate Markless first: ${old} is installed, and .tsui files need ${FIRST_VERSION} or newer. Set @markless/core, and every package with the same version, to a newer one and install again.`,
+		);
+	else if (
 		!options.dry &&
 		plan.changes.some(({ path }) =>
 			/(?:^|\/)(?:package\.json|pnpm-workspace\.yaml)$/.test(path),
@@ -110,7 +128,7 @@ export async function runUpgradeCommand(
 		print('\nNext: install your packages again, since package.json changed.');
 	if (plan.formatsPages)
 		print(
-			`\nThe formatter ${options.dry ? 'will read' : 'reads'} your .tsui files from now on. Run it once, or your check may report them.`,
+			`\nThe formatter ${options.dry ? 'will read' : 'reads'} your .tsui files from now on. Run it once, with vp fmt or your own format script, or your check may report them.`,
 		);
 }
 
@@ -171,14 +189,48 @@ function changedLines(before: string, after: string): string[] {
 }
 
 function leftText(plan: Plan): string {
-	const parts = Object.entries(LEFT).flatMap(([kind, title]) => {
-		const files = [...plan.left].find(([left]) => left === kind)?.[1];
-		if (!files) return [];
-		const lines = [...files].map(([path, numbers]) => {
-			const more = numbers.length - SHOWN_LINES;
-			return `  ${path}:${numbers.slice(0, SHOWN_LINES).join(', ')}${more > 0 ? ` and ${count(more, 'more line')}` : ''}`;
-		});
-		return [`${title} (${count(files.size, 'file')})\n${lines.join('\n')}`];
+	const hands = leftParts(plan, NEEDS_A_HAND, (path, lines) => [
+		...lines
+			.slice(0, SHOWN_LINES)
+			.map(({ line, text }) => `  ${path}:${line}  ${shortened(text)}`),
+		...moreLines(lines).map((more) => `  ${path}: and ${more}`),
+	]);
+	const words = leftParts(plan, ONLY_WORDS, (path, lines) => {
+		const shown = lines.slice(0, SHOWN_LINES).map(({ line }) => line);
+		return [[`  ${path}:${shown.join(', ')}`, ...moreLines(lines)].join(' and ')];
 	});
-	return parts.length ? `Left as they are, for you to look at:\n\n${parts.join('\n\n')}` : '';
+	return [
+		...(hands.length
+			? [
+					'These still name .tsrx, @tsrx or a package that is gone, and need your hand. A script that',
+					'writes or looks for .tsrx files can fail without an error: one that removes unused CSS',
+					'finds no pages, and takes out styles your pages use.\n',
+					hands.join('\n\n'),
+				]
+			: []),
+		...(words.length
+			? [`${hands.length ? '\n' : ''}Only words, which nothing runs:\n`, words.join('\n\n')]
+			: []),
+	].join('\n');
 }
+
+function leftParts(
+	plan: Plan,
+	titles: Partial<Record<LeftKind, string>>,
+	print: (path: string, lines: readonly LeftLine[]) => string[],
+): string[] {
+	return Object.entries(titles).flatMap(([kind, title]) => {
+		const files = [...plan.left].find(([left]) => left === kind)?.[1];
+		return files
+			? [
+					`${title} (${count(files.size, 'file')})\n${[...files].flatMap(([path, lines]) => print(path, lines)).join('\n')}`,
+				]
+			: [];
+	});
+}
+
+const moreLines = (lines: readonly LeftLine[]): string[] =>
+	lines.length > SHOWN_LINES ? [count(lines.length - SHOWN_LINES, 'more line')] : [];
+
+const shortened = (text: string) =>
+	text.length > SHOWN_WIDTH ? `${text.slice(0, SHOWN_WIDTH)}…` : text;

@@ -117,6 +117,7 @@ export function planTransformHookRequest(
 		filename: source,
 		moduleId: moduleIdFor(source, ctx.getRoot()),
 		source: code,
+		textOf: (file) => ctx.sources.textOf(pluginContext, file),
 		serverOnlyProps: internalOptions.serverOnlyProps?.(moduleIdFor(source, ctx.getRoot())),
 		pageAddressProps: internalOptions.pageAddressProps?.(moduleIdFor(source, ctx.getRoot())),
 		...(currentEnvironment === 'client' && { serverReadFacts: internalOptions.serverReadFacts }),

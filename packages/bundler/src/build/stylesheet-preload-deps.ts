@@ -1,12 +1,15 @@
 import { dirname, join } from 'pathe';
+import {
+	walk,
+	type ArrayExpression,
+	type CallExpression,
+	type Node,
+	type Program,
+	type VariableDeclaration,
+} from '@markless/yuku/yuku';
+import { is } from '@markless/yuku/yuku/utils';
 import { parseChunkCode } from './chunk-ast.ts';
 
-type Node = {
-	readonly type: string;
-	readonly start: number;
-	readonly end: number;
-	readonly [key: string]: unknown;
-};
 type Edit = { readonly start: number; readonly end: number; readonly text: string };
 
 // Vite's name for the table of files a chunk's dynamic imports wait for.
@@ -19,7 +22,8 @@ export function stylesheetlessPreloads(
 	stylesheets: readonly string[],
 ): string {
 	if (!code.includes(DEPENDENCY_TABLE)) return code;
-	const program = parseChunkCode(fileName, code).program as unknown as Node;
+	const { file, program, errors } = parseChunkCode(fileName, code);
+	if (errors.length) return code;
 	const table = dependencyTable(program);
 	if (!table) return code;
 	const named = new Set(stylesheets);
@@ -30,100 +34,70 @@ export function stylesheetlessPreloads(
 	);
 	if (dropped.size === 0) return code;
 	const edits: Edit[] = [];
-	let keptCalls = 0;
+	const emptied: Node[] = [table.statement];
 	for (const call of tableCalls(program)) {
 		const kept = call.indexes.filter((index) => !dropped.has(index));
-		if (kept.length > 0) keptCalls++;
 		if (kept.length === call.indexes.length) continue;
+		if (kept.length === 0) emptied.push(call.node);
 		edits.push(
 			kept.length === 0
 				? { start: call.node.start, end: call.node.end, text: '[]' }
 				: { start: call.list.start, end: call.list.end, text: `[${kept.join(',')}]` },
 		);
 	}
-	if (keptCalls === 0 && table.declarations === 1)
+	const unread = file.references.every(
+		({ name, node }) =>
+			name !== DEPENDENCY_TABLE ||
+			emptied.some((gone) => gone.start <= node.start && node.end <= gone.end),
+	);
+	if (unread && table.statement.declarations.length === 1)
 		edits.push({ start: table.statement.start, end: table.statement.end, text: '' });
 	return applyEdits(code, edits);
 }
 
 function dependencyTable(
-	program: Node,
-):
-	| { readonly files: readonly string[]; readonly statement: Node; readonly declarations: number }
-	| undefined {
-	for (const statement of children(program, 'body')) {
+	program: Program,
+): { readonly files: readonly string[]; readonly statement: VariableDeclaration } | undefined {
+	for (const statement of program.body) {
 		if (statement.type !== 'VariableDeclaration') continue;
-		for (const declarator of children(statement, 'declarations')) {
-			const id = declarator.id as Node | undefined;
-			if (id?.type !== 'Identifier' || id.name !== DEPENDENCY_TABLE) continue;
-			const list = firstStringList(declarator.init as Node | undefined);
-			return list
-				? {
-						files: list,
-						statement,
-						declarations: children(statement, 'declarations').length,
-					}
-				: undefined;
+		for (const { id, init } of statement.declarations) {
+			if (id.type !== 'Identifier' || id.name !== DEPENDENCY_TABLE) continue;
+			const files = init ? firstStringList(init) : undefined;
+			return files && { files, statement };
 		}
 	}
 	return undefined;
 }
 
-function firstStringList(node: Node | undefined): readonly string[] | undefined {
+function firstStringList(node: Node): readonly string[] | undefined {
 	let found: readonly string[] | undefined;
-	visit(node, (current) => {
-		if (found || current.type !== 'ArrayExpression') return;
-		const elements = children(current, 'elements');
-		if (
-			elements.every(
-				(element) => element.type === 'Literal' && typeof element.value === 'string',
-			)
-		)
-			found = elements.map((element) => element.value as string);
+	walk(node, {
+		ArrayExpression({ elements }, context) {
+			if (!elements.every(is.StringLiteral)) return;
+			found = elements.map((element) => element.value);
+			context.stop();
+		},
 	});
 	return found;
 }
 
-function tableCalls(
-	program: Node,
-): Array<{ readonly node: Node; readonly list: Node; readonly indexes: readonly number[] }> {
-	const calls: Array<{
-		readonly node: Node;
-		readonly list: Node;
-		readonly indexes: readonly number[];
-	}> = [];
-	visit(program, (node) => {
-		if (node.type !== 'CallExpression') return;
-		const callee = node.callee as Node;
-		if (callee.type !== 'Identifier' || callee.name !== DEPENDENCY_TABLE) return;
-		const [list] = children(node, 'arguments');
-		if (list?.type !== 'ArrayExpression') return;
-		const elements = children(list, 'elements');
-		if (
-			!elements.every(
-				(element) => element.type === 'Literal' && typeof element.value === 'number',
-			)
-		)
-			return;
-		calls.push({ node, list, indexes: elements.map((element) => element.value as number) });
+type TableCall = {
+	readonly node: CallExpression;
+	readonly list: ArrayExpression;
+	readonly indexes: readonly number[];
+};
+
+function tableCalls(program: Program): TableCall[] {
+	const calls: TableCall[] = [];
+	walk(program, {
+		CallExpression(node) {
+			if (node.callee.type !== 'Identifier' || node.callee.name !== DEPENDENCY_TABLE) return;
+			const [list] = node.arguments;
+			if (list?.type !== 'ArrayExpression' || !list.elements.every(is.NumericLiteral)) return;
+			calls.push({ node, list, indexes: list.elements.map((element) => element.value) });
+		},
 	});
 	return calls;
-}
-
-function children(node: Node, key: string): Node[] {
-	const value = node[key];
-	return Array.isArray(value) ? (value.filter(Boolean) as Node[]) : [];
-}
-
-function visit(node: Node | undefined, enter: (node: Node) => void): void {
-	if (!node || typeof node.type !== 'string') return;
-	enter(node);
-	for (const value of Object.values(node)) {
-		if (Array.isArray(value)) {
-			for (const item of value)
-				if (item && typeof item === 'object') visit(item as Node, enter);
-		} else if (value && typeof value === 'object') visit(value as Node, enter);
-	}
 }
 
 function applyEdits(code: string, edits: readonly Edit[]): string {

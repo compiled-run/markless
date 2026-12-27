@@ -923,11 +923,11 @@ The starters don't include browser testing yet. In an app from `npm create markl
 
 ```bash
 npm install -D @markless/vitest-browser playwright \
-  @vitest/browser-playwright@5.0.5
+  @vitest/browser-playwright@5.1.2
 npx playwright install chromium
 ```
 
-*Vitest* is the program that runs your tests. A new app's `vite-plus` 1.3.0 runs Vitest 5.0.5, and `@vitest/browser-playwright` must match it exactly. Save this beside `package.json`:
+*Vitest* is the program that runs your tests. A new app's `vite-plus` 1.12.0 runs Vitest 5.1.2, and `@vitest/browser-playwright` must match it exactly. Save this beside `package.json`:
 
 ```ts title="vitest.config.ts"
 import { markless } from '@markless/core/vite';

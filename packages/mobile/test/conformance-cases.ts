@@ -1,6 +1,6 @@
 import type { NativeAction, NativeAppAction, NativeElementBox } from '../src/index.ts';
 import type { DeviceAppConfig } from '../src/permissions.ts';
-import { nodeScriptHost } from '../src/node-engine.ts';
+import { nodeScriptHost } from '../src/engine/node.ts';
 
 /** The engine the vectors are written with; `crypto` draws from all-zero seed bytes, which a host's test passes too. */
 export const CONFORMANCE_SCRIPT_HOST = () => nodeScriptHost('00'.repeat(32));

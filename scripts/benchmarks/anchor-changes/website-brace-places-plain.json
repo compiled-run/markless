@@ -1,0 +1,28 @@
+{
+	"changes": [
+		{
+			"surface": "perf-guards",
+			"path": [
+				"loadWeight",
+				"linux-x64",
+				"docs /",
+				"jsGzipBytes"
+			],
+			"delta": -640,
+			"reason": "the sentence with the three brace sketches on the reading page, which this page loads at idle, no longer sits in an @if that was only there to avoid a second copy of the popup code",
+			"date": "2026-12-27"
+		},
+		{
+			"surface": "perf-guards",
+			"path": [
+				"loadWeight",
+				"linux-x64",
+				"docs /concepts/state",
+				"jsGzipBytes"
+			],
+			"delta": -640,
+			"reason": "the sentence with the three brace sketches on the reading page, which this page loads at idle, no longer sits in an @if that was only there to avoid a second copy of the popup code",
+			"date": "2026-12-27"
+		}
+	]
+}

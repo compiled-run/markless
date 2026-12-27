@@ -61,6 +61,12 @@ test('a list is owned by the module that rendered its host when two modules shar
 	expect(other?.symbolPrefix).toBe('c1:');
 });
 
+test('a list in the row of another list is owned by the instance that rendered its host', () => {
+	const other = marklessOwningSurface(page, 'List', 'r:0:c1:h1');
+	expect(other?.surface).toBe(imported);
+	expect(other?.symbolPrefix).toBe('c1:');
+});
+
 test('without a host that settles it, the shortest path owns the name', () => {
 	expect(marklessOwningSurface(page, 'List')?.surface).toBe(page);
 	expect(marklessOwningSurface(page, 'List', 'r:1:h9')?.surface).toBe(page);

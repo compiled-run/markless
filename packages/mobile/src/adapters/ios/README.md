@@ -6,7 +6,7 @@ compiler could not lower to data runs as JavaScript in JavaScriptCore (a system 
 rendering stays native.
 
 - `Sources/MarklessCore` (Foundation only, so `swift test` runs on macOS): the strict JSON reader, the payload decoder, the op
-  interpreter (`NativeRuntime`, the same meaning as `packages/mobile/src/runtime.ts`, including JavaScript `String(value)`
+  interpreter (`NativeRuntime`, the same meaning as `packages/mobile/src/engine/runtime.ts`, including JavaScript `String(value)`
   for numbers) and the reader for Dragon's `dragon.native-style-export/0`, which it resolves to points. An unknown version,
   field, node kind, op, event or style write is an error, never skipped.
 - `Sources/MarklessMobile` (UIKit): the view factory and journal applier (`ViewTree`) and the entry point,

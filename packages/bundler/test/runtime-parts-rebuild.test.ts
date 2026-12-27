@@ -14,6 +14,7 @@ import {
 	picks,
 	repoRoot,
 	shipsWhatItWasTold,
+	cancelling,
 	unbuildable,
 	withoutRowSkip,
 	writeApp,
@@ -58,20 +59,20 @@ const externalScript = builtOnce(async () => {
 	await writeFile(join(root, 'src/main.ts'), `import 'https://example.test/x.js';\n${await readFile(join(root, 'src/main.ts'), 'utf8')}`);
 	return { decided: await build([], { root }), told: await build([], { root, told: ['joinedRepeatKeys'] }) };
 });
-const warningsOfOneBuild = builtOnce(async () => {
+const warningsOfOneBuild = async (app: string) => {
 	const warnings: string[] = [];
 	const customLogger = createLogger('silent');
 	customLogger.warn = (message) => void warnings.push(message);
 	await viteBuild({
 		configFile: false,
-		root: await writeApp(unbuildable),
+		root: await writeApp(app),
 		customLogger,
 		plugins: [markless({ executionLog: 'never' })],
 		resolve: { alias: marklessSourceAliases(repoRoot) },
 		build: { write: false },
 	});
-	return warnings;
-});
+	return warnings.join('\n');
+};
 // A flag any one of these apps needed would be 'true' for all of them.
 const onceApps = builtOnce(() =>
 	build([
@@ -121,7 +122,12 @@ test('an app whose lists can all build their rows ships the same bytes as a runt
 });
 
 test('a build that cannot run its client again warns about such a list and still finishes', async () => {
-	expect((await warningsOfOneBuild()).join('\n')).toContain('MARKLESS_ROW_SKIP_REBUILD_UNAVAILABLE');
+	expect(await warningsOfOneBuild(unbuildable)).toContain('MARKLESS_ROW_SKIP_REBUILD_UNAVAILABLE');
+});
+
+test('a build that cannot run its client again warns about a handler in an @if that cancels its event, and about no other app', async () => {
+	expect(await warningsOfOneBuild(cancelling)).toContain('MARKLESS_BLOCK_CANCELS_REBUILD_UNAVAILABLE');
+	expect(await warningsOfOneBuild(unbuildable)).not.toContain('MARKLESS_BLOCK_CANCELS_REBUILD_UNAVAILABLE');
 });
 
 test('a single client build refuses an @if holding a component with shared() state in a component handed a value it follows, and takes any other', async () => {

@@ -1,0 +1,80 @@
+{
+	"changes": [
+		{
+			"surface": "fixture-runtime",
+			"path": [
+				"modules",
+				"@fixtures/vite-csr",
+				"web/resume-async-wiring"
+			],
+			"delta": 101,
+			"reason": "rows straight in a @try keep the items they were drawn from, so an answer that lands meanwhile replaces them",
+			"date": "2026-12-26"
+		},
+		{
+			"surface": "fixture-runtime",
+			"path": [
+				"modules",
+				"@fixtures/vite-csr",
+				"web/resume-keyed-repeats"
+			],
+			"delta": 37,
+			"reason": "rows straight in a @try keep the items they were drawn from, so an answer that lands meanwhile replaces them",
+			"date": "2026-12-26"
+		},
+		{
+			"surface": "fixture-runtime",
+			"path": [
+				"modules",
+				"@fixtures/vite-csr",
+				"web/resume-repeat-branch-arm"
+			],
+			"delta": 557,
+			"reason": "rows straight in a @try keep the items they were drawn from, so an answer that lands meanwhile replaces them",
+			"date": "2026-12-26"
+		},
+		{
+			"surface": "fixture-runtime",
+			"path": [
+				"modules",
+				"@fixtures/vite-plus",
+				"web/resume-async-wiring"
+			],
+			"delta": 101,
+			"reason": "rows straight in a @try keep the items they were drawn from, so an answer that lands meanwhile replaces them",
+			"date": "2026-12-26"
+		},
+		{
+			"surface": "fixture-runtime",
+			"path": [
+				"modules",
+				"@fixtures/vite-plus",
+				"web/resume-keyed-repeats"
+			],
+			"delta": 37,
+			"reason": "rows straight in a @try keep the items they were drawn from, so an answer that lands meanwhile replaces them",
+			"date": "2026-12-26"
+		},
+		{
+			"surface": "fixture-runtime",
+			"path": [
+				"modules",
+				"@fixtures/vite-plus",
+				"web/resume-repeat-branch-arm"
+			],
+			"delta": 557,
+			"reason": "rows straight in a @try keep the items they were drawn from, so an answer that lands meanwhile replaces them",
+			"date": "2026-12-26"
+		},
+		{
+			"surface": "perf-guards",
+			"path": [
+				"runtimeModules",
+				"web/resume-repeat-branch-arm"
+			],
+			"delta": 557,
+			"reason": "rows straight in a @try keep the items they were drawn from, so an answer that lands meanwhile replaces them",
+			"date": "2026-12-26"
+		}
+	]
+}

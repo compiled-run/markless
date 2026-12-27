@@ -9,6 +9,6 @@
 		"@markless/bundler": "workspace:*"
 	},
 	"devDependencies": {
-		"rolldown": "1.2.14"
+		"rolldown": "1.5.1"
 	}
 }

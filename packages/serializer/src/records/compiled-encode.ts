@@ -326,8 +326,8 @@ function placed(
 				next - at,
 				pathIndex(paths.host),
 				pathIndex(paths.graph),
-				...(more === undefined ? [] : [more]),
-			] as unknown as CompiledRecordEntry);
+				...((more === undefined ? [] : [more]) as [] | [NonNullable<typeof more>]),
+			]);
 		at = next;
 		({ host, graph } = paths);
 	}
