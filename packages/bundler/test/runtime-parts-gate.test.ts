@@ -79,3 +79,25 @@ test('a form asked for after the others were let go, or after the build is over,
 	await waiting;
 	await over.afterCallers('late form', never);
 });
+
+test('a compile that fails lets every waiting module go at once, and decides nothing from half an app', async () => {
+	const decide = vi.fn(() => ALL_PARTS);
+	const relink = vi.fn(async () => {});
+	const gate = createClientGraphGate(decide, relink, () => {});
+	const held = gate.hold('runtime', never);
+	const waiting = [
+		gate.delay('component', never, { compiled: false }),
+		gate.afterCallers('form', never),
+	];
+	const failure = new Error('does not compile');
+	await expect(gate.compile(() => Promise.reject(failure))).rejects.toBe(failure);
+	await Promise.all(waiting);
+	expect(await held).toEqual(NO_RUNTIME_PARTS);
+	expect(vi.getTimerCount()).toBe(0);
+	await gate.delay('late component', never, { compiled: false });
+	await gate.afterCallers('late form', never);
+	expect(await gate.hold('late runtime', never)).toEqual(NO_RUNTIME_PARTS);
+	expect(vi.getTimerCount()).toBe(0);
+	expect(decide).not.toHaveBeenCalled();
+	expect(relink).not.toHaveBeenCalled();
+});

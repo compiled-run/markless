@@ -220,6 +220,8 @@ export type WalkState = {
 	readonly behaviorCallbackComponentNames: Set<string>;
 	/** Template values already refused at their use site; the walk must not treat them as markup again. */
 	readonly handledTemplateValues: WeakSet<object>;
+	/** The functions refused for a missing `@` before their `{`. */
+	componentsWithoutBlock?: ReadonlySet<string>;
 	/** Analyzer symbol id of each state() declaration whose initializer holds a class instance, to its graph binding id. */
 	readonly stateClassBindings: Map<number, string>;
 	/** The class instances written to a state after it is created, by the state's graph node id. */
@@ -253,6 +255,9 @@ export type WalkState = {
 	currentProjectionScope: {
 		readonly componentEdgeId: string;
 		readonly hostNodeId: string | null;
+		/** The arms open where the component is written: text inside its content belongs to it, not to them. */
+		readonly armScope: WalkState['currentArmScope'];
+		readonly asyncBoundaryId: string | null;
 	} | null;
 	currentTextTarget: SemanticTemplateBindingTarget | null;
 	currentAsyncBoundaryId: string | null;

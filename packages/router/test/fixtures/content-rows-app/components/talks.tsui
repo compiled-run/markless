@@ -1,0 +1,16 @@
+import { state } from '@markless/core';
+import Talk from './talk.tsui';
+
+export default function Talks() @{
+	let shown = state([{ id: 'a', wait: 0 }]);
+	let waits = state([-1, 0, 4, 30]);
+
+	<div>
+		@for (const wait of waits; key wait) {
+			<button type="button" data-wait={wait} onClick={() => (shown = [{ id: shown[0]!.id === 'a' ? 'b' : 'a', wait }])}>Other</button>
+		}
+		@for (const each of shown; key each.id) {
+			<Talk id={each.id} wait={each.wait} />
+		}
+	</div>
+}

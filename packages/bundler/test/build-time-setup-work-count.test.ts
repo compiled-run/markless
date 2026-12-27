@@ -1,11 +1,15 @@
-import { mkdirSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, writeFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import { tmpdir } from 'node:os';
 import { dirname, join, resolve } from 'pathe';
 import { rolldown } from 'rolldown';
 import { expect, test } from 'vitest';
 import { decideSetupCall } from '../src/build-time-setup/decide.ts';
-import { runSetupCalls, type SetupRunCall } from '../src/build-time-setup/evaluate.ts';
+import {
+	runSetupCalls,
+	type SetupRunCall,
+	type SetupRunOutput,
+} from '../src/build-time-setup/evaluate.ts';
 import { bundleRunFile } from '../src/build-time-setup/run-file.ts';
 import { unpackStoredValue } from '../src/build-time-setup/stored-setup-runtime.ts';
 import { WORK_COUNT_EXPORT, workCountExport } from '../src/build-time-setup/work-count.ts';
@@ -102,17 +106,17 @@ export function jittered() {
 
 const SHAPES: readonly (SetupRunCall & { readonly work: number })[] = [
 	// One entry, 100 outer and 10,000 inner iterations.
-	{ exportName: 'gridSum', args: [100], resultFile: 'grid.bin', work: 10_101 },
+	{ exportName: 'gridSum', args: [100], label: 'grid', work: 10_101 },
 	// fib(20) makes 21,891 calls.
-	{ exportName: 'fib', args: [20], resultFile: 'fib.bin', work: 21_891 },
+	{ exportName: 'fib', args: [20], label: 'fib', work: 21_891 },
 	// The arrow, `{ length }`, 300 `from` callbacks, 300 `filter` callbacks and 100 `reduce` callbacks; the arrays
 	// the built-ins make are not counted.
-	{ exportName: 'squares', args: [300], resultFile: 'squares.bin', work: 702 },
+	{ exportName: 'squares', args: [300], label: 'squares', work: 702 },
 	// Two points made, then per step one iteration, a `plus` call and the point it makes.
-	{ exportName: 'walk', args: [1_000], resultFile: 'walk.bin', work: 4_006 },
+	{ exportName: 'walk', args: [1_000], label: 'walk', work: 4_006 },
 	// Syntax the counter must keep working: directives, `as const`, no semicolons, loops without braces, labels,
 	// getters, spreads, generators. An arrow returning an object counts its entry and the object.
-	{ exportName: 'edges', args: [], resultFile: 'edges.bin', work: 35 },
+	{ exportName: 'edges', args: [], label: 'edges', work: 35 },
 ];
 
 async function plainBundle(entry: string, outFile: string) {
@@ -124,35 +128,41 @@ async function plainBundle(entry: string, outFile: string) {
 async function countedBundle(entry: string, outFile: string) {
 	const virtual = `${entry}.counted-entry.ts`;
 	const names = SHAPES.map((call) => call.exportName).join(', ');
-	await bundleRunFile(context, {
+	const code = await bundleRunFile(context, {
 		entry: virtual,
 		virtualSources: new Map([
 			[virtual, `export { ${names} } from ${JSON.stringify(entry)};\n${workCountExport}\n`],
 		]),
 		env: {},
-		outFile,
 	});
+	writeFileSync(outFile, code);
 }
 
-const run = (file: string, seed: number, clockOffsetMs: number, folder: string) => {
-	const outDir = join(app, folder);
-	mkdirSync(outDir, { recursive: true });
-	return runSetupCalls({
+const runCalls = (
+	calls: readonly SetupRunCall[],
+	file: string,
+	seed: number,
+	clockOffsetMs = 0,
+) =>
+	runSetupCalls({
 		file,
-		calls: SHAPES,
+		calls,
 		publicDir,
+		workDir: options.workDir,
 		seed,
 		clockOffsetMs,
-		outDir,
 		workCount: WORK_COUNT_EXPORT,
 	});
-};
+const run = (file: string, seed: number, clockOffsetMs: number) =>
+	runCalls(SHAPES, file, seed, clockOffsetMs);
+const valueOf = (output: SetupRunOutput) =>
+	output.ok ? unpackStoredValue(new Uint8Array(output.result).buffer) : output.reason;
 
 test('the counted work of a call is the same number in every run, pinned for loops, recursion, built-ins and classes', async () => {
 	const counted = join(app, 'counted.mjs');
 	await countedBundle(join(app, 'shapes.ts'), counted);
-	const first = await run(counted, 1, 0, 'counted-a');
-	const second = await run(counted, 2, 9_000_000, 'counted-b');
+	const first = await run(counted, 1, 0);
+	const second = await run(counted, 2, 9_000_000);
 	const work = (outputs: typeof first) => outputs.map((output) => (output.ok ? output.work : output.reason));
 	expect(work(first)).toEqual(SHAPES.map((call) => call.work));
 	expect(work(second)).toEqual(work(first));
@@ -163,13 +173,13 @@ test('counting does not change what a call computes', async () => {
 	const counted = join(app, 'counted-same.mjs');
 	await plainBundle(join(app, 'shapes.ts'), plain);
 	await countedBundle(join(app, 'shapes.ts'), counted);
-	const shas = async (file: string, folder: string) =>
-		(await run(file, 1, 0, folder)).map((output) => (output.ok ? output.sha : output.reason));
-	const plainShas = await shas(plain, 'plain');
+	const shas = (outputs: readonly SetupRunOutput[]) =>
+		outputs.map((output) => (output.ok ? output.sha : output.reason));
+	const plainShas = shas(await run(plain, 1, 0));
 	expect(plainShas.every((sha) => /^[0-9a-f]{64}$/.test(sha))).toBe(true);
-	expect(await shas(counted, 'counted-same')).toEqual(plainShas);
-	const edges = unpackStoredValue(new Uint8Array(readFileSync(join(app, 'counted-same', 'edges.bin'))).buffer);
-	expect(edges).toEqual({
+	const same = await run(counted, 1, 0);
+	expect(shas(same)).toEqual(plainShas);
+	expect(valueOf(same[SHAPES.findIndex((call) => call.exportName === 'edges')]!)).toEqual({
 		swapped: [
 			{ a: 2, b: 1 },
 			{ a: 4, b: 3 },
@@ -196,8 +206,8 @@ const stored = (decision: Awaited<ReturnType<typeof fixtureCall>>) =>
 	unpackStoredValue(new Uint8Array(decision.stored!).buffer);
 
 const LIBRARY_CALLS: readonly SetupRunCall[] = [
-	{ exportName: 'settledRope', args: [64, 1_200], resultFile: 'rope.bin' },
-	{ exportName: 'relaxedPoints', args: [120, 10, 640, 480], resultFile: 'points.bin' },
+	{ exportName: 'settledRope', args: [64, 1_200], label: 'rope' },
+	{ exportName: 'relaxedPoints', args: [120, 10, 640, 480], label: 'points' },
 ];
 
 // Hand-written in the shapes of a 3D maths library (a vector class with module scratch) and a triangulation library
@@ -211,30 +221,17 @@ test('library-shaped code: counting changes nothing it computes, and its counts 
 		`export { settledRope } from ${JSON.stringify(join(fixtures, 'rope.ts'))};\nexport { relaxedPoints } from ${JSON.stringify(join(fixtures, 'stipple.ts'))};\n`,
 	);
 	const counted = join(app, 'libraries-counted.mjs');
-	await bundleRunFile(context, {
+	const code = await bundleRunFile(context, {
 		entry,
 		virtualSources: new Map([[entry, `${exports}${workCountExport}\n`]]),
 		env: {},
-		outFile: counted,
 	});
+	writeFileSync(counted, code);
 	const plain = join(app, 'libraries-plain.mjs');
 	await plainBundle(plainEntry, plain);
-	const runLibraries = (file: string, seed: number, folder: string) => {
-		const outDir = join(app, folder);
-		mkdirSync(outDir, { recursive: true });
-		return runSetupCalls({
-			file,
-			calls: LIBRARY_CALLS,
-			publicDir,
-			seed,
-			clockOffsetMs: 0,
-			outDir,
-			workCount: WORK_COUNT_EXPORT,
-		});
-	};
-	const first = await runLibraries(counted, 1, 'libraries-a');
-	const second = await runLibraries(counted, 2, 'libraries-b');
-	const bare = await runLibraries(plain, 1, 'libraries-plain');
+	const first = await runCalls(LIBRARY_CALLS, counted, 1);
+	const second = await runCalls(LIBRARY_CALLS, counted, 2);
+	const bare = await runCalls(LIBRARY_CALLS, plain, 1);
 	const facts = (outputs: typeof first) =>
 		outputs.map((output) => (output.ok ? [output.sha, output.work] : output.reason));
 	expect(facts(first)).toEqual(facts(second));
@@ -242,10 +239,7 @@ test('library-shaped code: counting changes nothing it computes, and its counts 
 	expect(bare.map((output) => (output.ok ? output.sha : output.reason))).toEqual(
 		first.map((output) => (output.ok ? output.sha : output.reason)),
 	);
-	const value = (folder: string, file: string) =>
-		unpackStoredValue(new Uint8Array(readFileSync(join(app, folder, file))).buffer);
-	expect(value('libraries-a', 'rope.bin')).toEqual(settledRope(64, 1_200));
-	expect(value('libraries-a', 'points.bin')).toEqual(relaxedPoints(120, 10, 640, 480));
+	expect(first.map(valueOf)).toEqual([settledRope(64, 1_200), relaxedPoints(120, 10, 640, 480)]);
 }, 60_000);
 
 test('plain code that reads no app file and works hard for a small result is stored, bit-identical to computing it', async () => {

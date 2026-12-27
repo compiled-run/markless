@@ -593,10 +593,10 @@ export type SemanticComponentEdge = SemanticAsyncArmPlacement & {
 			readonly graphBindingKind: SemanticGraphBinding['kind'];
 			readonly path: ReadonlyArray<string>;
 		};
-		/** Mixed children that open (`start`) or close (`end`) with text beside a component: the graph value of that one text node. */
-		readonly endText?: NonNullable<SemanticComponentEdge['children']['text']> & {
-			readonly at: 'start' | 'end';
-		};
+		/** Texts of mixed children with no element beside them: the graph value of each, and the comment in front of its text node. */
+		readonly markedTexts?: ReadonlyArray<
+			NonNullable<SemanticComponentEdge['children']['text']> & { readonly mark: string }
+		>;
 	};
 	readonly branchScopeIds: ReadonlyArray<string>;
 	/** The `branch-site:` ids of the @if/@switch blocks the edge sits in, outermost first. */
@@ -1531,6 +1531,14 @@ export type SemanticEvent = {
 	readonly fieldReads?: ReadonlyArray<FieldProperty>;
 	/** This handler may write a state that field shows after its own run or only at times, so whose write it paints has to be noted. */
 	readonly notesFieldWrites?: true;
+	/** This handler writes states its own field shows, though perhaps not as typed: once it has, the field shows them again. */
+	readonly fieldFollows?: FieldFollows;
+};
+
+/** The property a field shows, and the states behind it that its handler writes. */
+export type FieldFollows = {
+	readonly property: 'value' | 'checked';
+	readonly graphNodeIds: ReadonlyArray<string>;
 };
 
 export type SemanticGraphDiagnostic = CompilerDiagnostic & {
@@ -1634,10 +1642,12 @@ export type SemanticGraphDiagnostic = CompilerDiagnostic & {
 		| 'MARKLESS_BRANCH_ELSE_SPELLING'
 		| 'MARKLESS_ASYNC_ARM_ORDER'
 		| 'MARKLESS_ASYNC_CATCH_WITHOUT_TRY'
+		| 'MARKLESS_HTML_COMMENT_SHOWN'
 		| 'MARKLESS_CATCH_ERROR_FIELD_LOST'
 		| 'MARKLESS_BARE_ARM_INTERPOLATION'
 		| 'MARKLESS_TEMPLATE_AS_VALUE'
 		| 'MARKLESS_SUBMODULE_UNSUPPORTED'
+		| 'MARKLESS_COMPONENT_BLOCK_SPELLING'
 		| 'MARKLESS_COMPONENT_TAG_UNRESOLVED'
 		| 'MARKLESS_COMPONENT_PROP_TAG_UNSUPPORTED'
 		| 'MARKLESS_ALLOW_ERROR_UNSUPPRESSIBLE'
@@ -2343,6 +2353,12 @@ export type SemanticSyncPolicyConstant = {
 	readonly value: unknown;
 };
 
+/** The select's value and the option's, each written out or read. */
+export type SelectedOptionOperands = readonly [
+	select: { readonly literal: string } | SemanticMarkupResidue,
+	option: { readonly literal: string } | SemanticMarkupResidue,
+];
+
 export type SemanticMarkupSlotCoordinate =
 	| { readonly kind: 'child-index'; readonly path: ReadonlyArray<number> }
 	| { readonly kind: 'comment-anchor'; readonly path: ReadonlyArray<number> };
@@ -2352,6 +2368,8 @@ export type SemanticMarkupResidue =
 			readonly kind: 'graph-read';
 			readonly graphNodeId: string;
 			readonly path: ReadonlyArray<string>;
+			/** The children stand in a <title> or <textarea>, where a comment would show. */
+			readonly textOnly?: true;
 	  }
 	| {
 			readonly kind: 'repeat-item';
@@ -2406,9 +2424,9 @@ export type SemanticMarkupSlot = SemanticMarkupLocatedSlot &
 				// The name and quotes are already in the statics: this value can
 				// never be absent, so the slot renders the value alone.
 				readonly alwaysPresent?: true;
-				// An option's `selected`, true when its select's value names it: written by the
-				// server render only, since the browser writes `select.value` itself.
-				readonly selectedOption?: true;
+				// An option's `selected`, true when its select's value names it: read once as the
+				// option is drawn, since a later change writes `select.value` itself.
+				readonly selectedOption?: SelectedOptionOperands;
 				/** That comparison as a tree, for native builds only (`nativeFacts`). */
 				readonly nativeExpression?: SemanticExpression;
 				readonly directClassMatch?: {
@@ -3151,6 +3169,8 @@ export type PlannedSymbol =
 			readonly seesFieldAtEvent?: true;
 			/** And notes its event on the states it writes. */
 			readonly notesFieldWrites?: true;
+			/** Its field shows the states it writes again once it has run. */
+			readonly fieldFollows?: FieldFollows;
 			/** An async submit handler: a repeat of a submission it still runs is dropped. */
 			readonly submitsOnce?: true;
 	  }
@@ -3191,6 +3211,8 @@ export type PlannedSymbol =
 			readonly source: string;
 			readonly graphNodeId: string;
 			readonly target: PayloadArenaArtifact['view']['domUpdates'][number]['target'];
+			/** The edge whose content holds this text: the child's element shows it, and the record says which one. */
+			readonly contentOfEdgeId?: string;
 	  }
 	| {
 			readonly id: string;
@@ -4127,8 +4149,15 @@ export type PublicRenderPlanKeyedRepeat = {
 	}>;
 };
 
+/** What an arm's option compares to know whether it is the chosen one. */
+export type SelectedOptionPart =
+	| { readonly literal: string }
+	| { readonly itemPath: ReadonlyArray<string> }
+	| { readonly read: { readonly graphNodeId: string; readonly path: ReadonlyArray<string> } };
+
 export type PublicRenderPlanBranchArmPart =
 	| { readonly text: string }
+	| { readonly selected: ReadonlyArray<SelectedOptionPart> }
 	| {
 			readonly read: {
 				readonly graphNodeId: string;
@@ -4157,6 +4186,7 @@ export type PublicRenderPlanBranchArmPart =
 							};
 					  }
 					| { readonly itemPath: ReadonlyArray<string> }
+					| { readonly selected: ReadonlyArray<SelectedOptionPart> }
 					| {
 							readonly attribute: {
 								readonly name: string;

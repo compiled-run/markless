@@ -19,6 +19,7 @@ import type {
 	ComposeChildOutput,
 	ComposeGraphProps,
 	ComposeGraphRead,
+	ComposeGraphText,
 	ComposeMappedKeyedRepeat,
 	ComposeRowTemplate,
 	ComposeStateDraft,
@@ -73,11 +74,11 @@ type SsrDomUpdateRecord = SsrRecord & {
 	readonly path: ReadonlyArray<string>;
 	symbolId?: string;
 };
-type SsrBehaviorRecord = SsrRecord & {
-	readonly hostNodeId: string;
+type SsrRowBehaviorRecord = SsrRecord & {
 	readonly symbolId?: string;
 	readonly inputGraphReads?: ReadonlyArray<ComposeGraphRead>;
 };
+type SsrBehaviorRecord = SsrRowBehaviorRecord & { readonly hostNodeId: string };
 // Row events address their element by a row-relative path, not a host id.
 type SsrRowEventRecord = SsrRecord & { readonly symbolIds: ReadonlyArray<string> };
 type SsrKeyedRepeatRecord = SsrRecord & {
@@ -1666,6 +1667,21 @@ function marklessSsrChildServed(
 	);
 }
 
+/** A child's write as this page files it: a text of this page's own, shown by the child, brings its own write. */
+function marklessComposedDomUpdates<T extends object>(
+	update: T,
+	mapped: ComposeGraphText | ReadonlyArray<ComposeGraphText>,
+	hostNodeId: string,
+	symbolId: string | undefined,
+) {
+	return [mapped].flat().map(({ writer, ...read }) => ({
+		...update,
+		...read,
+		hostNodeId,
+		...((writer ?? symbolId) ? { symbolId: writer ?? symbolId } : {}),
+	}));
+}
+
 export function marklessSsrAppendChildView(context: {
 	readonly child: SsrChildData;
 	readonly baseIndex: number;
@@ -1783,14 +1799,14 @@ export function marklessSsrAppendChildView(context: {
 			keepsCells,
 		);
 		if (!mapped) continue;
-		context.domUpdates.push({
-			...update,
-			...mapped,
-			hostNodeId: context.child.hostPrefix + update.hostNodeId,
-			...(update.symbolId
-				? { symbolId: marklessDomUpdateSymbolId(context.child, update.symbolId) }
-				: {}),
-		});
+		context.domUpdates.push(
+			...marklessComposedDomUpdates(
+				update,
+				mapped,
+				context.child.hostPrefix + update.hostNodeId,
+				update.symbolId && marklessDomUpdateSymbolId(context.child, update.symbolId),
+			),
+		);
 	}
 	for (const repeat of childView.keyedRepeats ?? []) {
 		const mapped = marklessCsrRemapChildKeyedRepeat(
@@ -2052,16 +2068,12 @@ export function marklessSsrPrefixBoundaryArmRecords(
 				instancePath,
 			);
 			return mapped
-				? [
-						{
-							...update,
-							...mapped,
-							hostNodeId: child.hostPrefix + update.hostNodeId,
-							...(update.symbolId
-								? { symbolId: marklessBoundSymbolId(child, update.symbolId) }
-								: {}),
-						},
-					]
+				? marklessComposedDomUpdates(
+						update,
+						mapped,
+						child.hostPrefix + update.hostNodeId,
+						update.symbolId && marklessBoundSymbolId(child, update.symbolId),
+					)
 				: [];
 		}),
 		behaviors: (set.behaviors ?? []).map((behavior) => ({
@@ -2118,6 +2130,12 @@ export function marklessSsrPrefixBoundaryArmRecords(
 								}
 							: {}),
 					})),
+					...((typeof __MARKLESS_ROW_BEHAVIORS__ === 'undefined' || __MARKLESS_ROW_BEHAVIORS__) &&
+						repeat.rowBehaviors && {
+							rowBehaviors: repeat.rowBehaviors.map((behavior) =>
+								marklessSsrBindBehavior(behavior, child, instancePath),
+							),
+						}),
 				},
 			];
 		}),
@@ -2256,15 +2274,12 @@ export function marklessSsrPrefixArmRecord(arm: SsrArmRecordSet, child: SsrPrefi
 				instancePath,
 			);
 			return mapped
-				? [
-						{
-							...update,
-							...mapped,
-							...(update.symbolId
-								? { symbolId: marklessDomUpdateSymbolId(child, update.symbolId) }
-								: {}),
-						},
-					]
+				? marklessComposedDomUpdates(
+						update,
+						mapped,
+						update.hostNodeId,
+						update.symbolId && marklessDomUpdateSymbolId(child, update.symbolId),
+					)
 				: [];
 		}),
 		...(arm.behaviors && {
@@ -2275,7 +2290,7 @@ export function marklessSsrPrefixArmRecord(arm: SsrArmRecordSet, child: SsrPrefi
 		...marklessPrefixedRepeatParents(arm, child.hostPrefix),
 	};
 }
-function marklessSsrBindBehavior<T extends SsrBehaviorRecord>(
+function marklessSsrBindBehavior<T extends SsrRowBehaviorRecord>(
 	behavior: T,
 	child: SsrPrefixChild,
 	instancePath: string,

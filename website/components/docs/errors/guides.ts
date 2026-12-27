@@ -443,7 +443,23 @@ export const guides: Readonly<Record<string, GuideSource>> = {
 		summary:
 			'An event handler reads a local from the component body that the browser cannot rebuild.',
 		what: 'The handler reads a local from the component body. The body runs only for the first render, so the browser has no value for that local.',
-		how: 'Build the local only from props, state, and imported values. Or move it to the top of the file. Or make it `state()`.',
+		how: 'Build the local only from props, state, and imported values. Or move it to the top of the file. Or make it `state()`. If you know React: write `let count = state(0)` in place of `useState(0)`, and assign to `count` in place of calling a setter.',
+		example: [
+			"import { state } from '@markless/core';",
+			'',
+			'export function Counter() @{',
+			'\tlet count = state(0);',
+			'',
+			'\t<button onClick={() => count++}>{count}</button>',
+			'}',
+		],
+		before: [
+			'export function Counter() @{',
+			'\tlet count = 0;',
+			'',
+			'\t<button onClick={() => count++}>{count}</button>',
+			'}',
+		],
 	},
 	MARKLESS_HANDLER_WRITES_RENDER_LOCAL: {
 		summary:
@@ -454,6 +470,13 @@ export const guides: Readonly<Record<string, GuideSource>> = {
 			'let list = state([1, 2]);',
 			'<button onClick={() => (list = [...list, list.length + 1])}>Add</button>',
 		],
+	},
+	MARKLESS_COMPONENT_BLOCK_SPELLING: {
+		summary: 'A component starts with { instead of @{.',
+		what: 'The body of a component stands in `@{ }`. With a plain `{`, it is an ordinary function, and an ordinary function cannot show an element.',
+		how: 'Write `@{` instead of `{`. Put the element last and leave out `return`.',
+		example: ['export default function Home() @{', '\t<h1>Hello</h1>', '}'],
+		before: ['export default function Home() {', '\treturn <h1>Hello</h1>;', '}'],
 	},
 	MARKLESS_TEMPLATE_AS_VALUE: {
 		summary: 'Markup is stored in a variable, in state, or in an array.',

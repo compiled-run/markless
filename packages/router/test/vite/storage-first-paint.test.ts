@@ -272,7 +272,7 @@ for (const browserType of [chromium, webkit])
 	describe(`${browserType.name()}, production build`, () => {
 		let browser: Browser;
 		beforeAll(async () => {
-			browser = await launchBrowser(browserType, browserType === chromium ? { args: ['--mute-audio'] } : {});
+			browser = await launchBrowser(browserType);
 		});
 		afterAll(async () => {
 			await browser?.close();

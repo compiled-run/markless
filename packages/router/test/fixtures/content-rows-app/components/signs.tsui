@@ -1,0 +1,30 @@
+import { state } from '@markless/core';
+import { popover } from '@markless/ui';
+import { desk } from '../lib/desk.tsui';
+
+export default function Signs({ on, given }: { readonly on: string; readonly given: readonly { readonly name: string }[] }) @{
+	const store = desk();
+	let isOpen = state(false);
+
+	<div>
+		@for (const each of given; key each.name) {
+			<b>{each.name}</b>
+		}
+		@if (store.view.may) {
+			<popover.root open={isOpen} onChange={(next: boolean) => (isOpen = next)}>
+				<popover.trigger data-open={on}>Open</popover.trigger>
+				<popover.content>
+					<p>
+						@for (const each of store.view.choices; key each.name) {
+							<button type="button" data-sign={`${on} ${each.name}`} onClick={() => {
+								isOpen = false;
+								store.pick(on, each.name);
+							}}>{each.name}</button>
+						}
+					</p>
+				</popover.content>
+			</popover.root>
+		}
+		<output data-is-open={isOpen ? 'true' : 'false'} data-for={on}></output>
+	</div>
+}

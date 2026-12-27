@@ -177,6 +177,11 @@ This holds for rows of a constant list too. When only props decide both the rows
 the arm, the build checks each caller instead: fixed values ship no drawing code, and
 a caller passing a value that changes is refused with `MARKLESS_ROW_BRANCH_FLIP_UNSUPPORTED`.
 
+When a field of the row's item changes under its key, the text and attributes that show it are
+written in place, whether or not the row's component keeps state, so the row's elements stay and
+fields keep typed text (`packages/vitest-browser/browser/row-field-keeps-row`). A row
+that is itself a component without state is still built again when an `@if` in it changes its arm (D2).
+
 The same goes for an arm the row's item picks (`@if (item.open) { ... }`) in a row that
 holds a component: when the item changes under its key, the browser draws the new arm alone,
 so the components beside it keep their state and fields keep typed text

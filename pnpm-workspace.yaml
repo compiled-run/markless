@@ -29,6 +29,7 @@ catalogs:
     hast-util-to-html: ^9.0.5
     is-reference: ^3.0.3
     magic-string: ^0.30.18
+    mime: ^4.1.2
     nitro: 3.0.26122300
     pathe: ^2.0.3
     satteri: 0.6.3

@@ -103,6 +103,10 @@ export type RowComponentMintHost = {
 	readonly elementsByHostId?: ReadonlyMap<string, ResumeDomElement>;
 	/** True once the runtime that owns the container has been disposed. */
 	readonly disposed?: () => boolean;
+	readonly hostSubscriptionReleases?: Map<string, ReadonlyArray<() => void>>;
+	/** Told each host the page subscribes for, once a list of components runs. */
+	subscribed?: (hostNodeId: string) => void;
+	endInside?: (node: ResumeDomNode) => void;
 };
 
 export type MintedRow = {
@@ -135,7 +139,30 @@ type Uncommitted = {
 	release?: (committed: boolean) => void;
 };
 
+// Ends the subscriptions inside a node, found by element so a row that leaves looks at no other row's.
+function subscriptionEnder(host: RowComponentMintHost): (node: ResumeDomNode) => void {
+	const releases = host.hostSubscriptionReleases,
+		elements = host.elementsByHostId,
+		ids = new WeakMap<object, Set<string>>();
+	host.subscribed = (hostNodeId) => {
+		const element = elements?.get(hostNodeId);
+		if (element) ids.set(element, (ids.get(element) ?? new Set()).add(hostNodeId));
+	};
+	releases?.forEach((_, hostNodeId) => host.subscribed!(hostNodeId));
+	const end = (node: ResumeDomNode): void => {
+		for (const hostNodeId of ids.get(node) ?? [])
+			if (elements!.get(hostNodeId) === node) {
+				releases!.get(hostNodeId)?.forEach((release) => release());
+				releases!.delete(hostNodeId);
+			}
+		for (const child of (node as ResumeDomElement).childNodes ?? []) end(child);
+	};
+	return end;
+}
+
 export type RowComponentMintApi = {
+	/** Ends every subscription inside the rows that leave; their handlers and handles stay for a dispatch still running in them. */
+	readonly releaseRows: (rows: ReadonlyArray<ResumeRowRoot>, staying: ReadonlySet<ResumeRowRoot>) => void;
 	readonly renderEmptyArm: typeof renderEmptyArm;
 	readonly servedEmptyArm: typeof servedEmptyArm;
 	readonly focusPath: typeof focusPath;
@@ -235,7 +262,11 @@ export function marklessRowComponentMint(
 	// The page's render data ships in the page's own pack, so the first row build evaluates it, not the mint's load.
 	void Promise.resolve(loadEvaluator()).catch(() => undefined);
 	void Promise.resolve(loadInstanceScope()).catch(() => undefined);
+	if (host) host.endInside ??= subscriptionEnder(host);
 	return {
+		releaseRows(rows, staying) {
+			for (const row of rows) if (!staying.has(row)) (row.nodeType === 1 ? [row] : rowRangeNodes(row)).forEach((node) => host?.endInside?.(node));
+		},
 		renderEmptyArm,
 		servedEmptyArm,
 		focusPath,
@@ -468,6 +499,9 @@ function loadInstanceScope(): Awaitable<InstanceScopeModule> {
 		))
 	);
 }
+
+// What places a derive in its row, otherwise asked for only when that derive first runs.
+const loadPlacedDerive = settledSymbol(() => import('./row-placed-derive.ts'));
 
 export function rowKeyOf(item: unknown, repeat: ResumeKeyedRepeatRecord): unknown {
 	if ((typeof __MARKLESS_JOINED_KEYS__ === 'undefined' || __MARKLESS_JOINED_KEYS__) && repeat.keyParts)
@@ -727,7 +761,13 @@ function followRowItem(
 		),
 	].filter(({ graphNodeId, symbolId }) => symbolId && graphNodeId.startsWith(cellId.slice(0, -PROPS.length)));
 	return marklessThen(
-		marklessWalk(sites.length, (at) => marklessThen(loadSymbol?.(sites[at]!.symbolId!), () => undefined)),
+		marklessWalk(sites.length, (at) =>
+			marklessThen(loadSymbol?.(sites[at]!.symbolId!), () =>
+				sites[at]!.graphNodeId.includes('computed:')
+					? marklessThen(loadPlacedDerive(''), () => undefined)
+					: undefined,
+			),
+		),
 		() =>
 			direct !== undefined || cell.value === undefined
 				? () => write(direct)
@@ -745,11 +785,8 @@ function keepsState(render: RenderedComponentRow): boolean {
 	);
 }
 
-// The live row child's own prop cell, which its sites read; absent for a child that was served keeping nothing.
-function rowPropCell(
-	graph: RuntimeGraph,
-	render: RenderedComponentRow,
-): ProtocolStatePayload['cells'][number] | undefined {
+// The row child's own prop cell, as its render names it.
+function renderedPropCell(render: RenderedComponentRow): ProtocolStatePayload['cells'][number] | undefined {
 	let cell: ProtocolStatePayload['cells'][number] | undefined;
 	for (const candidate of render.rendered.state.cells)
 		if (
@@ -758,9 +795,17 @@ function rowPropCell(
 			(cell === undefined || candidate.graphNodeId.length < cell.graphNodeId.length)
 		)
 			cell = candidate;
+	return cell;
+}
+
+// The live row child's prop cell, which its sites read; absent for a child that was served keeping nothing.
+function rowPropCell(
+	graph: RuntimeGraph,
+	render: RenderedComponentRow,
+): ProtocolStatePayload['cells'][number] | undefined {
 	// Only cells the page holds under this name belong to the live row; a write to any other reaches nothing.
-	return cell && render.rendered.state.cells.some(({ graphNodeId }) => graphNodeId.startsWith(render.rowSegment) && graph.read(graphNodeId, []) !== undefined)
-		? cell
+	return render.rendered.state.cells.some(({ graphNodeId }) => graphNodeId.startsWith(render.rowSegment) && graph.read(graphNodeId, []) !== undefined)
+		? renderedPropCell(render)
 		: undefined;
 }
 
@@ -850,16 +895,14 @@ function rowWrites(
 	const old = parsed(before),
 		next = parsed(after),
 		writes: Array<() => void> = [];
-	const follows = keepsState(after);
 	const propCell = rowPropCell(graph, after);
-	const cell = follows && propCell;
 	const own = followedSites(propCell, next, after);
 	// An @if the child flips itself draws its new arm from the new item.
 	const flipped = new Set<ResumeDomNode>(shown);
-	if (cell)
+	if (propCell)
 		for (const branch of next.branches) {
 			const was = old.branches.find(({ id }) => id === branch.id);
-			if (!was || was.takenArm === branch.takenArm || !branch.testReads.some((read) => read.graphNodeId === cell.graphNodeId)) continue;
+			if (!was || was.takenArm === branch.takenArm || !branch.testReads.some((read) => read.graphNodeId === propCell.graphNodeId)) continue;
 			for (const node of [...armNodes(was), ...armNodes(branch)]) flipped.add(node);
 		}
 	// Only its children are compared: a row's nodes have no element of their own around them.
@@ -870,21 +913,21 @@ function rowWrites(
 		around(next.nodes),
 		around(liveChildNodes(parent, repeat, live, old.nodes.length)),
 		new Set([...old.repeatParents, ...next.repeatParents]),
-		follows ? own : new Map(),
+		own,
 		flipped,
 		// A site the child's own live update writes too has two writers, which can disagree while a change is held.
 		(node, name) => !!own.get(node)?.size && (name === undefined || own.get(node)!.has(name)),
 		writes,
 	);
-	return rebuilds || (writes.length > 0 && !sameRecords(propCell, before, after)) ? undefined : writes;
+	return rebuilds || (writes.length > 0 && !sameRecords(before, after)) ? undefined : writes;
 }
 
-// Whether everything the row registers beside its markup is the same for both items, but for the prop cell a kept row follows.
+// Whether everything the row registers beside its markup is the same for both items, but for the prop cell: a kept row follows it, or holds none.
 function sameRecords(
-	followed: ReturnType<typeof rowPropCell>,
 	before: RenderedComponentRow,
 	after: RenderedComponentRow,
 ): boolean {
+	const followed = renderedPropCell(after);
 	const records = ({ rendered: { state, view } }: RenderedComponentRow) => [
 		state.cells.filter(({ graphNodeId }) => graphNodeId !== followed?.graphNodeId),
 		// Its locators name the hosts of the arm it shows, so two arms of one shape still differ.
@@ -941,7 +984,7 @@ function followedSites(
 	];
 	for (const [element, { graphNodeId, target }] of updates) {
 		if (!element || !target || !follows(graphNodeId)) continue;
-		if (target.kind === 'text' && target.sibling) continue;
+		if (target.kind === 'text' && (target.sibling || target.mark)) continue;
 		const written = sites.get(element) ?? new Set();
 		sites.set(
 			element,
@@ -1260,15 +1303,17 @@ function ownerRecordsInPageSpace<R extends { readonly state: ProtocolStatePayloa
 			})),
 		}),
 	});
+	const derive = <T extends Partial<Pick<(typeof state.computed)[number], 'dependencies' | 'deriveSymbolId'>>>(record: T): T => ({
+		...record,
+		...(record.dependencies && { dependencies: record.dependencies.map(route) }),
+		...(record.deriveSymbolId && { deriveSymbolId: symbol(record.deriveSymbolId) }),
+	});
 	return {
 		...rendered,
 		state: {
 			...state,
-			computed: state.computed.map((computed) => ({
-				...computed,
-				...(computed.dependencies && { dependencies: computed.dependencies.map(route) }),
-				...(computed.deriveSymbolId && { deriveSymbolId: symbol(computed.deriveSymbolId) }),
-			})),
+			computed: state.computed.map(derive),
+			...(state.sharedSeeds && { sharedSeeds: state.sharedSeeds.map(derive) }),
 		},
 		view: { ...view, ...ownRecords(view) },
 	};
@@ -1507,6 +1552,7 @@ export async function commitMintedRow(
 			armRecords,
 			elementsByHostId,
 			computed: rendered.state.computed,
+			...(rendered.state.sharedSeeds && { sharedSeeds: rendered.state.sharedSeeds }),
 			comments: row.comments,
 		},
 	);
@@ -1676,7 +1722,11 @@ async function seedMintedGraphNodes(
 	for (const computed of state.computed) {
 		deps.graphNodeIds?.add?.(computed.graphNodeId);
 		// A served-style value, which a keyed @for in the row reads before any dependency moves.
-		if (computed.async || (computed.directValue === undefined && computed.value === undefined)) continue;
+		if (computed.async || (computed.directValue === undefined && computed.value === undefined)) {
+			// A row that was here before drew this anew; what the graph kept from then would hide the next change.
+			if (!computed.async && graph.holds?.(computed.graphNodeId)) graph.read(computed.graphNodeId, []);
+			continue;
+		}
 		graph.write({
 			graphNodeId: computed.graphNodeId,
 			value:

@@ -330,3 +330,24 @@ test('a nested @for over an expression with the same shape under other names rea
 		reads: [{ graphNodeId: 'state:books', path: [] }],
 	});
 });
+
+test('an inner list keyed by position keeps its record when a write reaches the state its expression reads', async () => {
+	const records = async (press: string) => {
+		const result = await compile(`import { state } from '@markless/core';
+export function Page() @{
+	let boxes = state([{ id: 1 }]);
+	let names = state(['tea']);
+	let other = state(0);
+	<main onClick={() => { ${press}; }}>
+		@for (const box of boxes; key box.id) {
+			<p>@for (const each of names.map((text) => text.trim()); index n; key n) { <b>{each}</b> }</p>
+		}
+	</main>
+}
+`);
+		expect(errors(result)).toEqual([]);
+		return (result.protocolView.keyedRepeats ?? []).map(({ id }) => id);
+	};
+	expect(await records("names[0] = 'rye'")).toEqual(['repeat:0', 'repeat:1']);
+	expect(await records('other += 1')).toEqual([]);
+});
