@@ -38,6 +38,8 @@ export type CsrRenderArtifact = {
 		| (() => PrerenderDataSurface | Promise<PrerenderDataSurface>);
 	readonly props?: unknown;
 	readonly renderCsr?: (props?: unknown) => CsrRenderOutput;
+	/** Written by the build on a component that draws an `onIdle` element, itself or through what it renders. */
+	readonly wakeAtIdle?: typeof import('./fns/idle-trigger.ts').startMarklessIdleWake;
 	readonly renderSsr?: (
 		props?: unknown,
 		renderContext?: {
@@ -135,8 +137,14 @@ async function renderCsr(
 				: await (
 						await import('./render-canonical.ts')
 					).renderCanonicalClientOutput(component, options.target);
-	const startCsrRuntime = async (runtimeOutput: CsrRenderOutput) =>
-		(await import('./render-csr.ts')).renderCsrRuntime({ output: runtimeOutput, options });
+	const startCsrRuntime = async (runtimeOutput: CsrRenderOutput) => {
+		const container = await (
+			await import('./render-csr.ts')
+		).renderCsrRuntime({ output: runtimeOutput, options });
+		if ('wakeAtIdle' in component)
+			component.wakeAtIdle?.(container.root, () => (container.runtime as ResumeRuntime).start());
+		return container;
+	};
 	if (output.view && hasKeyedRepeats(output.view)) {
 		const repeats = await import('./repeat-runtime.ts');
 		if (output.state) {

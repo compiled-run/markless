@@ -1,0 +1,5 @@
+import Row from './row.tsui';
+
+export default function List({ rows, chosen, onPick }: { rows: { id: number }[]; chosen: number; onPick: (on: unknown) => void }) @{
+	<ul data-at="list">@for (const row of rows; key row.id) { <li><Row on={chosen === row.id} onPick={onPick} /></li> }</ul>
+}

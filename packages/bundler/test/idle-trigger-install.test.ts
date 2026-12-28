@@ -1,7 +1,7 @@
 import { expect, test } from 'vitest';
 import { transformTsrxModule } from '../src/transform.ts';
 
-// A client-rendered app gets the idle wake only from a module with an `onIdle` record, arms included.
+// A page drawn in the browser starts at idle only when its component draws an `onIdle`, arms included.
 const clientCode = async (name: string, arm: string) =>
 	(
 		await transformTsrxModule({
@@ -22,16 +22,33 @@ export default function App() @{
 		})
 	).code;
 
-test('a module with an onIdle host only inside an arm installs the idle wake', async () => {
+test('a component with an onIdle host only inside an arm carries the idle wake', async () => {
 	const code = await clientCode('IdleArm', '<p onIdle={() => {}}>later</p>');
 	expect(code).toContain('@markless/web/fns/idle-trigger');
-	expect(code).toContain('installMarklessIdle();');
+	expect(code).toContain('wakeAtIdle: startMarklessIdleWake,');
+});
+
+test('a component without one does not carry it for another component of its file', async () => {
+	const { code } = await transformTsrxModule({
+		filename: '/workspace/app/src/TwoParts.tsui',
+		source: `
+export function App() @{
+	<main><button type="button" onClick={() => {}}>Now</button></main>
+}
+
+export function Later() @{
+	<p onIdle={() => {}}>later</p>
+}
+`,
+		environment: 'client',
+	});
+	expect(code).not.toContain('idle-trigger');
 });
 
 test('a module without an onIdle host never names the trigger', async () => {
 	const code = await clientCode('NoIdle', '<p onClick={() => {}}>now</p>');
 	expect(code).not.toContain('idle-trigger');
-	expect(code).not.toContain('installMarklessIdle');
+	expect(code).not.toContain('wakeAtIdle');
 });
 
 test('only the resume module of a page with an onIdle record hands the runtime the idle queue', async () => {

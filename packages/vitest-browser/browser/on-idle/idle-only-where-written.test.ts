@@ -1,6 +1,7 @@
 import { afterEach, expect, test } from 'vitest';
-import { cleanup, render } from '../../src/index.ts';
+import { cleanup, render, renderCsrIslands } from '../../src/index.ts';
 import { App as InArm } from './idle-part-in-arm.tsui';
+import PassedOn from './idle-passed-on.tsui';
 import { App as InRowArm } from './idle-part-in-row-arm.tsui';
 import { App as InRow } from './idle-part-in-row.tsui';
 import { App as InTry } from './idle-part-in-try.tsui';
@@ -36,7 +37,6 @@ afterEach(() => {
 	delete host.__idleArmRuns;
 });
 
-// The module with the `onIdle` is loaded here beside a page that has none.
 test('a page without onIdle asks for no idle time because another module has one', async () => {
 	idle = holdIdle();
 	const { container } = await render(Plain);
@@ -51,6 +51,8 @@ for (const [name, open, runs] of [
 	['a component in a list row', () => render(InRow), 2],
 	['a component in an open @if', () => render(InArm), 1],
 	['a component in an @if of a list row', () => render(InRowArm), 1],
+	['an element of a component that is handed it', () => render(PassedOn), 1],
+	['one of two components drawn as one page', () => renderCsrIslands([Plain, InArm]), 1],
 ] as const)
 	test(`onIdle on ${name} still runs once the page is idle`, async () => {
 		idle = holdIdle();

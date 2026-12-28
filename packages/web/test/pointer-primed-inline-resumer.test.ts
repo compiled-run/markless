@@ -18,7 +18,7 @@ import {
 // over a control wakes the runtime, that a hover over anything else does not,
 // and that the wake never turns into a second dispatcher.
 
-const BOOT_TAIL = `(${INLINE_MODULE_LOADER_SOURCE},${INLINE_RESUMER_PAGE_TOKEN});`;
+const BOOT_HEAD = `(${INLINE_MODULE_LOADER_SOURCE},${INLINE_RESUMER_PAGE_TOKEN}`;
 
 type FakeElement = {
 	readonly tagName: string;
@@ -60,7 +60,7 @@ function bootResumer(options: {
 		sharedGraphPolicy: false,
 		syncPolicy: false,
 	});
-	expect(source).toContain(BOOT_TAIL);
+	expect(source).toContain(BOOT_HEAD);
 
 	const arrivals: Array<string | 'wake'> = [];
 	const primingElements: Array<unknown> = [];
@@ -120,7 +120,7 @@ function bootResumer(options: {
 	};
 
 	const runnable = renderInlineResumerPageSource(
-		source.replace(BOOT_TAIL, `(__load,${INLINE_RESUMER_PAGE_TOKEN});`),
+		source.replace(BOOT_HEAD, `(__load,${INLINE_RESUMER_PAGE_TOKEN}`),
 		inlineResumerPage(view as never),
 	);
 	// eslint-disable-next-line @typescript-eslint/no-implied-eval

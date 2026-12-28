@@ -61,10 +61,12 @@ import {
 	PROTOCOL_VARY_TEXT,
 } from '@markless/web/fns/keep-parts';
 import {
+	BROWSER_GLOBAL_CODE,
 	MARKLESS_DEV_STALE_CODE_PROPERTY,
 	MARKLESS_DEV_ERROR_EVENT,
-	normalizeMarklessDevError,
+	explainMarklessDevError,
 	renderMarklessDevErrorDocument,
+	type DevErrorPlace,
 } from '@markless/bundler/dev-error';
 import { __marklessDebugBootstrapSource } from '../../../../web/src/debug-channel.ts';
 import { renderPageValues } from '../../../../web/src/render-page-values.ts';
@@ -137,6 +139,8 @@ export interface ServerEntryOptions {
 	readonly dev?: boolean;
 	// In development, the app's folder: an error page names the reader's own line of it.
 	readonly root?: string;
+	// In development, the browser's own global that the app's code reads at a place.
+	readonly browserGlobalAt?: (place: DevErrorPlace) => Promise<string | undefined>;
 	// The app's public base path; the shared link bridge module sits under it.
 	readonly base?: string;
 	readonly navigationEntryPath?: string;
@@ -440,24 +444,32 @@ export function createServerEntry(options: ServerEntryOptions) {
 		};
 	}
 
-	function developmentErrorPayload(url: URL, error: unknown) {
-		return normalizeMarklessDevError(error, {
+	async function developmentErrorPayload(url: URL, error: unknown) {
+		const payload = await explainMarklessDevError(error, {
 			id: `navigation:${url.pathname}`,
 			root: options.root,
+			browserGlobalAt: options.browserGlobalAt,
 		});
+		// The terminal has shown the thrown error alone.
+		const [primary] = payload.diagnostics;
+		if (primary?.code === BROWSER_GLOBAL_CODE)
+			console.error(
+				`${primary.code}: ${primary.message} (${primary.filename}:${primary.line}:${primary.column})\n${primary.why}\n${primary.suggestion}\n${primary.docsUrl}`,
+			);
+		return payload;
 	}
 
-	function developmentErrorScript(url: URL, error: unknown): string {
-		return `<script>window.__MARKLESS_DEV_ERROR__=${escapeScriptJson(developmentErrorPayload(url, error))};dispatchEvent(new Event(${JSON.stringify(MARKLESS_DEV_ERROR_EVENT)}))</script>`;
+	async function developmentErrorScript(url: URL, error: unknown): Promise<string> {
+		return `<script>window.__MARKLESS_DEV_ERROR__=${escapeScriptJson(await developmentErrorPayload(url, error))};dispatchEvent(new Event(${JSON.stringify(MARKLESS_DEV_ERROR_EVENT)}))</script>`;
 	}
 
-	function renderDevelopmentError(url: URL, error: unknown): Response {
+	async function renderDevelopmentError(url: URL, error: unknown): Promise<Response> {
 		const headers = {
 			'cache-control': 'no-store',
 			'content-type': 'text/html;charset=utf-8',
 		};
 		try {
-			return new Response(renderMarklessDevErrorDocument(developmentErrorPayload(url, error)), {
+			return new Response(renderMarklessDevErrorDocument(await developmentErrorPayload(url, error)), {
 				status: 500,
 				headers,
 			});
@@ -752,7 +764,7 @@ export function createServerEntry(options: ServerEntryOptions) {
 					for await (const chunk of stream.appends()) {
 						if (cancelled) return;
 						const late = loads.takeUncaught();
-						const shown = late ? developmentErrorScript(url, late.error) : '';
+						const shown = late ? await developmentErrorScript(url, late.error) : '';
 						controller.enqueue(encoder.encode(chunk + shown + appendEnd));
 					}
 				} catch (error) {

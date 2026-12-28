@@ -12,7 +12,7 @@ import { createSyncPolicyTable, inlineResumerPage, withEventHostMarks } from '..
 
 const RESUME_URL = '/build/resume.js';
 const REASK = '__mReaskTest';
-const BOOT_TAIL = `(${INLINE_MODULE_LOADER_SOURCE},${INLINE_RESUMER_PAGE_TOKEN});`;
+const BOOT_HEAD = `(${INLINE_MODULE_LOADER_SOURCE},${INLINE_RESUMER_PAGE_TOKEN}`;
 
 type Listener = (event: Record<string, unknown>) => unknown;
 
@@ -78,7 +78,7 @@ function page() {
 					resumeModuleUrl: RESUME_URL,
 					sharedGraphPolicy: false,
 					syncPolicy: false,
-				}).replace(BOOT_TAIL, `(load,${INLINE_RESUMER_PAGE_TOKEN});`),
+				}).replace(BOOT_HEAD, `(load,${INLINE_RESUMER_PAGE_TOKEN}`),
 				inlineResumerPage(view as never),
 			),
 		);
