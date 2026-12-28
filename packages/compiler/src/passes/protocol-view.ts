@@ -47,6 +47,7 @@ import {
 	payloadRecordHosts,
 	readsChangingItem,
 	resolveRowComponentMint,
+	rowFollowedProps,
 	rowPlaceNames,
 	rowReadsBesidePatches,
 	rowValueDecidedBy,
@@ -710,6 +711,7 @@ function keyedRepeatRecords(input: ProtocolViewPayloadInput) {
 					...mintableEmptyArm(input, render),
 					...served,
 					...template,
+					...(mint ? rowPropSlots(input, repeat.id, mint.componentName, template.rowTemplate) : {}),
 					...mintableRowComponent(template.rowComponent ?? mint),
 				};
 		const rowEvent = (
@@ -1558,6 +1560,25 @@ function mintableRowComponent(rowComponent: RowComponentMint | null): {
 	return rowComponent ? { rowComponent } : {};
 }
 
+// The values a row hands its components that page state changes too; one whose reads cannot be named is left out, and refused.
+function rowPropSlots(
+	input: ProtocolViewPayloadInput,
+	repeatId: string,
+	componentName: string,
+	rowTemplate: MintableRowTemplate | undefined,
+): { readonly rowTemplate?: MintableRowTemplate } {
+	const graph = input.semanticGraph;
+	if (!graph) return {};
+	const slots = new Map(
+		rowFollowedProps(graph, repeatId).flatMap(({ prop: { source }, reads }) =>
+			reads ? [[source, { source, reads }] as const] : [],
+		),
+	);
+	return slots.size > 0
+		? { rowTemplate: { html: '', ...rowTemplate, componentName, propSlots: [...slots.values()] } }
+		: {};
+}
+
 function rowReachInput(input: ProtocolViewPayloadInput) {
 	return {
 		chunks: renderDataOf(input).chunks,
@@ -1591,7 +1612,9 @@ function rowComponentMint(
 		...(semanticRepeat?.indexName ? { indexName: semanticRepeat.indexName } : {}),
 	});
 	const swapsContent = (owner: string) =>
-		semanticRepeat?.rowHolds && rowsCanChange(semanticRepeat, owner, input.semanticGraph!, input.source?.changingProps)
+		semanticRepeat?.rowHolds &&
+		(rowFollowedProps(input.semanticGraph!, semanticRepeat.id).length > 0 ||
+			rowsCanChange(semanticRepeat, owner, input.semanticGraph!, input.source?.changingProps))
 			? { swapsContent: true as const }
 			: {};
 	if (componentRow) return { ...componentRow, ...swapsContent(componentRow.componentName) };
@@ -1700,7 +1723,12 @@ function rowChunkPlan(
 		},
 	});
 	// Nothing ever adds a row to a constant list, so only an arm its rows draw again needs the plan.
-	return rowsDeciding?.length === 0 && !servedRowsOnly && !drawsRowArms(plan ?? {}) ? null : plan;
+	return rowsDeciding?.length === 0 &&
+		!servedRowsOnly &&
+		!drawsRowArms(plan ?? {}) &&
+		rowFollowedProps(graph, render.repeatId).length === 0
+		? null
+		: plan;
 }
 
 function hostIdsOfChunk(input: ProtocolViewPayloadInput, chunkId: string): ReadonlySet<string> {

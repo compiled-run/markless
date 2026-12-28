@@ -45,7 +45,7 @@ import { withQuery } from 'ufo';
 import type { BuildDelegateLoader, DelegateSpecifierResolve } from './build/delegate-loader.ts';
 import { yieldToEventLoop } from './event-loop.ts';
 import { fileUrlFor } from './file-url.ts';
-import { throwMissingImports } from './hooks/missing-imports.ts';
+import { leadsNowhere, throwMissingImports } from './hooks/missing-imports.ts';
 import type { ModuleMetadataRegistry } from './module-metadata-registry.ts';
 import type { ModuleSources } from './module-sources.ts';
 import type { ListFiles } from './nearest-file.ts';
@@ -59,9 +59,13 @@ import type {
 } from './types.ts';
 import { TSRX_SOURCE_FILE, isRelativeImport, pathname } from './virtual-ids.ts';
 
-type ResolvedImport = { readonly id: string; readonly external?: unknown } | string | null;
+type ResolvedImport =
+	| { readonly id: string; readonly external?: unknown; readonly meta?: object }
+	| string
+	| null;
 
 export type LinkResolveContext = {
+	readonly environment?: unknown;
 	addWatchFile?: (filename: string) => void;
 	resolve(
 		source: string,
@@ -284,9 +288,8 @@ export async function linkBarrelComponentInterfaces(
 					skipSelf: true,
 				});
 				const id = typeof resolved === 'string' ? resolved : resolved?.id;
-				resolution[moduleLinkResolutionKey(request.specifier, request.parent)] = id
-					? pathname(String(id))
-					: null;
+				resolution[moduleLinkResolutionKey(request.specifier, request.parent)] =
+					id && !leadsNowhere(resolved) ? pathname(String(id)) : null;
 			}),
 		);
 		await Promise.all(
@@ -314,6 +317,7 @@ export async function linkBarrelComponentInterfaces(
 			specifiers: spans.keys(),
 			spans: () => spans,
 			resolve: (specifier) => context.resolve(specifier, barrel, { skipSelf: true }),
+			environment: context.environment,
 			compiling: parent,
 		});
 		throw new Error(diagnostic.message);

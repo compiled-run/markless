@@ -3,7 +3,7 @@ import type { Identifier, Node } from '@markless/yuku/yuku';
 import { is } from '@markless/yuku/yuku/utils';
 import { PROTOCOL_CONTAINER_HOST_NODE_ID } from '@markless/serializer';
 import { collectRowLocalReads } from './row-local-reads.ts';
-import { nestedLocalPath, splicedNestedValue } from './render-local-inline.ts';
+import { nestedLocalPath, rowConstsWritten } from './render-local-inline.ts';
 import type { ProtocolRepeatKeyParts } from '@markless/serializer';
 import { unwrapTypeAssertion, walkNode } from '../../ast/nodes.ts';
 import { expressionSource, sourceSpan } from '../../ast/source.ts';
@@ -148,9 +148,9 @@ export function collectKeyedRepeat(node: JSXForExpression, state: WalkState): nu
 					),
 				) ??
 				resolveSharedInstanceGraphPath(source, state.graph, state.currentComponentName));
-	const spliced = splicedNestedValue(collectionNode, state);
-	const evaluatedSource = spliced
-		? (nestedLocalPath(collectionNode, state) ?? spliced.source)
+	const written = rowConstsWritten(collectionNode, state);
+	const evaluatedSource = written?.definitions.length
+		? (nestedLocalPath(collectionNode, state) ?? written.source)
 		: collectionSource;
 	const resolvedCollection = resolveCollection(evaluatedSource);
 
@@ -188,7 +188,7 @@ export function collectKeyedRepeat(node: JSXForExpression, state: WalkState): nu
 		enclosing && !resolvedCollection ? enclosingRowItemPath(evaluatedSource, enclosing) : null;
 	// A nested collection the browser reads per enclosing row follows the body locals it names, as a row value does.
 	if (enclosing && !resolvedCollection && !enclosingItemPath && collectionNode)
-		for (const read of [collectionNode, ...(spliced?.definitions ?? [])])
+		for (const read of [collectionNode, ...(written?.definitions ?? [])])
 			collectRowLocalReads(read, state);
 	const rowHandlerCollection =
 		(enclosing ? nestedRowHandlers(forNode, enclosing) : null) ??
@@ -273,7 +273,7 @@ export function collectKeyedRepeat(node: JSXForExpression, state: WalkState): nu
 			: {}),
 		...(indexName ? { indexName } : {}),
 		collectionSource: evaluatedSource,
-		...(spliced ? { writtenCollectionSource: collectionSource } : {}),
+		...(written?.definitions.length ? { writtenCollectionSource: collectionSource } : {}),
 		...(NATIVE_FACTS && state.nativeFacts
 			? {
 					collectionExpression: nativeCollectors(state.nativeFacts).expression(collectionNode),

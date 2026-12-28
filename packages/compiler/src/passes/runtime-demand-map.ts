@@ -47,7 +47,7 @@ import { getIdentifierName, isFunctionNode } from '../ast/nodes.ts';
 import { parseJavaScriptModule, type Program } from '../js-ast.ts';
 import { isUpdateMomentEvent } from '@markless/web/fns/update-moment-names';
 import { LEAN_DISPATCH_MARKER_MODULES } from '../lean-dispatch-modules.ts';
-import { rowsDecidedBy } from '../artifact-helpers/prop-deciders.ts';
+import { joinDeciders, propsDeciding, rowsDecidedBy } from '../artifact-helpers/prop-deciders.ts';
 import { closureActionPlan } from './closure-action-plan.ts';
 import { moduleReachesStorageCells } from './link/storage-cells.ts';
 import { PROJECTION_PROP_NAME } from './public-render/shared-seed-pass.ts';
@@ -333,7 +333,12 @@ function propDecidedRows(input: RuntimeDemandInput): {
 	const records = (input.protocolView.keyedRepeats ?? []).map((record) => {
 		const semantic = keyedRepeats.find((candidate) => candidate.id === record.id);
 		if (!record.rowComponent || !semantic || input.pageQueryInPlace) return record;
-		const props = rowsDecidedBy(semantic, graph);
+		const props = (record.rowTemplate?.propSlots ?? [])
+			.flatMap((slot) => slot.reads)
+			.reduce(
+				(deciding, read) => joinDeciders(deciding, propsDeciding(read.graphNodeId, read.path, graph)),
+				rowsDecidedBy(semantic, graph),
+			);
 		if (!props?.length) return record;
 		owners.push({ componentName: record.rowComponent.componentName, props });
 		const { rowComponent: _rowComponent, ...served } = record;
@@ -481,6 +486,9 @@ function demandMapOf(
 			(moduleId) => NESTED_ROW_COLLECTION.includes(moduleId),
 		)
 			? { nestedRowCollections: true as const }
+			: {}),
+		...(input.protocolView.keyedRepeats?.some((repeat) => repeat.rowTemplate?.propSlots)
+			? { rowPropValues: true as const }
 			: {}),
 		...((input.behaviors ?? []).some((behavior) => (behavior.keyedRepeatScopeIds?.length ?? 0) > 0)
 			? { rowBehaviors: true as const }

@@ -16,6 +16,7 @@ import {
 } from '../foreign-scope.ts';
 import { PUBLIC_RENDER_PLAN_PASS_ID, serverDeriveUnreachableDiagnostic } from './diagnostics.ts';
 import { collectSsrSharedComputedSources, TEMPLATE_EXPRESSION_GRAPH_NODE_PREFIX } from './html.ts';
+import { readBackComputedPropGraphNodeIds } from './prop-cell-seed.ts';
 import {
 	authoredResidueSources,
 	renderDecisionSources,
@@ -89,19 +90,21 @@ function authoredHandlerReads(
 export function resumeReadGraphNodeIds(input: PublicRenderModuleInput): ReadonlySet<string> {
 	const moduleConstants = moduleConstantComputedGraphNodeIds(input);
 	return new Set(
-		[...requiredResumeReads(input), ...keyedCollectionGraphNodeIds(input)].filter(
+		[...requiredResumeReads(input), ...keyedCollectionGraphNodeIds(input), ...readBackComputedPropGraphNodeIds(input)].filter(
 			(id) => !moduleConstants.has(id),
 		),
 	);
 }
 
 /**
- * The resume reads only a keyed `@for` makes. Without a served value resume derives
+ * The resume reads only a keyed `@for`, or a child handed the computed, makes. Without a served value resume derives
  * the collection at startup, which still works, so one the serializer refuses is not served.
  */
 export function servedIfDurableGraphNodeIds(input: PublicRenderModuleInput): ReadonlySet<string> {
 	const required = new Set(requiredResumeReads(input));
-	return new Set(keyedCollectionGraphNodeIds(input).filter((id) => !required.has(id)));
+	return new Set(
+		[...keyedCollectionGraphNodeIds(input), ...readBackComputedPropGraphNodeIds(input)].filter((id) => !required.has(id)),
+	);
 }
 
 /**
@@ -216,6 +219,7 @@ function rowSlotReadGraphNodeIds(input: PublicRenderModuleInput): ReadonlyArray<
 			? []
 			: [
 					...slotsOf(rowTemplate),
+					...(rowTemplate.propSlots ?? []),
 					...(rowTemplate.branchSlots ?? []).flatMap((branch) => [
 						branch,
 						...branch.arms.flatMap(slotsOf),
