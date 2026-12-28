@@ -133,14 +133,34 @@ export function CompassCard() @{
 	).toEqual([]);
 });
 
+test('a list a function of the component returns runs its boundary from the async value the function reads', async () => {
+	const result = await compileTsrxModule({
+		filename: 'src/ReturnedCollection.tsui',
+		source: `
+import { computed } from '@markless/core';
+export function ReturnedCollection() @{
+	const rows = computed(async () => [{ id: 'r1', title: 'First' }]);
+	const selectRows = () => rows;
+	<main>@try { <ul>@for (const row of selectRows(); key row.id) {<li>{row.title}</li>}</ul> } @pending { <p>Loading</p> } @catch { <p>Failed</p> }</main>
+}
+`,
+		symbols: [],
+	});
+	const boundary = result.symbolResolver.symbols.find(({ kind }) => kind === 'async-boundary-update');
+	const runner = result.semanticGraph.graphBindings.find(({ id }) => id === boundary?.graphNodeId);
+	expect(runner?.dependencies?.map(({ graphNodeId }) => graphNodeId)).toEqual(['computed:rows']);
+	expect(collectTsrxModuleDiagnostics(result).filter(({ severity }) => severity === 'error')).toEqual([]);
+});
+
 test('a supported boundary with no resolvable async runner fails loudly', async () => {
 	const result = await compileTsrxModule({
 		filename: 'src/CalledCollection.tsui',
 		source: `
-import { computed } from '@markless/core';
+import { computed, state } from '@markless/core';
 export function CalledCollection() @{
+	let asked = state(0);
 	const rows = computed(async () => [{ id: 'r1', title: 'First' }]);
-	const selectRows = () => rows;
+	const selectRows = () => { asked += 1; return rows; };
 	<main>@try { <ul>@for (const row of selectRows(); key row.id) {<li>{row.title}</li>}</ul> } @pending { <p>Loading</p> } @catch { <p>Failed</p> }</main>
 }
 `,
