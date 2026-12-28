@@ -4,6 +4,7 @@ import type { Plugin } from 'vite';
 import { defineProject } from 'vitest/config';
 import type { BrowserCommand } from 'vitest/node';
 import { noErrorOverlay } from '../../scripts/test-utils/no-error-overlay.ts';
+import { parkPointer } from '../../scripts/test-utils/park-pointer.ts';
 import { executedModulesPlugin } from '../bundler/test-support/executed-modules-plugin.ts';
 import { testSSR } from './src/ssr-plugin.ts';
 
@@ -19,11 +20,6 @@ function servedLateModules(): Plugin {
 		},
 	};
 }
-
-// Off-page coordinates so no element, in any tester frame, sits under the mouse.
-const parkPointer: BrowserCommand<[]> = async ({ page }) => {
-	await page.mouse.move(-1, -1);
-};
 
 // Slows the page's main thread the way a loaded CI runner does, so a timing race shows on every run.
 // The session stays attached: detaching it drops the throttle.
@@ -58,6 +54,8 @@ export default defineProject({
 		// Serial on purpose: 136 files sharing one dev server push cold demand-loaded
 		// symbol modules past the 1000ms poll ceiling (green 2/2 serial, ~9 red parallel).
 		fileParallelism: false,
+		// A test is a chain of short waits; Vitest's 50 ms step was about a quarter of the slowest files' time.
+		expect: { poll: { interval: 10 } },
 		browser: {
 			enabled: true,
 			headless: true,

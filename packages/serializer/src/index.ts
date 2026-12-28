@@ -28,7 +28,7 @@ export * from './storage/cookie.ts';
 export * from './storage/slot.ts';
 export * from './value/value.ts';
 export { GRAPH_VALUE_PROTOCOL_VERSION } from './value/constants.ts';
-export { valueAlongPaths } from './value/paths.ts';
+export { PROTOCOL_EVERY_ITEM, valueAlongPaths, type ServedValueRead } from './value/paths.ts';
 export { setDataField } from './value/own-field.ts';
 export type * from './native-view.ts';
 export type * from './native-device.ts';

@@ -207,7 +207,7 @@ test('ordinary client entries pair initializer loaders with canonical render dat
 	);
 	expect(code).toContain('\trenderData: marklessPrerenderData,');
 	expect(code).toContain('\tloadSymbol: loadSymbol,');
-	expect(code).not.toContain('\trenderSsr(props, marklessRenderContext)');
+	expect(code).not.toContain('\trenderSsr: marklessRenderSsr');
 
 	const devCode = emitSourceModule({
 		...baseInput,
@@ -218,7 +218,7 @@ test('ordinary client entries pair initializer loaders with canonical render dat
 		publicRenderSsrExportName: 'marklessRenderSsr',
 	});
 	expect(devCode).toContain('\trenderData: marklessPrerenderData,');
-	expect(devCode).toContain('\trenderSsr(props, marklessRenderContext)');
+	expect(devCode).toContain('\trenderSsr: marklessRenderSsr');
 });
 
 test('a client module carrying the SSR body binds the render data it spreads', () => {
