@@ -366,7 +366,7 @@ export function MenuContextarea({
 	</div>
 }
 
-// Closed hides the surface, never detaches it: an enlisted element removed from the document leaves the overlay stack's marks behind.
+// Closed hides the surface, never detaches it: the trigger points at this element's minted id.
 // No `aria-modal`: the primitive derives modality from it, and a menu that inerts the page behind it is wrong.
 export function MenuContent({
 	children,
