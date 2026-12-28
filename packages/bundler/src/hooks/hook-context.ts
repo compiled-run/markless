@@ -37,6 +37,7 @@ export type InternalMarklessRolldownOptions = MarklessRolldownOptions & {
 	// The optional runtime parts a client build ships when it is told them up front; a first build decides them itself.
 	joinedRepeatKeys?: boolean;
 	nestedRowCollections?: boolean;
+	rowPropValues?: boolean;
 	rowBehaviors?: boolean;
 	freshSharedSeeds?: boolean;
 	unbuiltRows?: boolean;

@@ -497,6 +497,8 @@ async function prepareBoundarySettle(
 		const collections: PaintSnapshot['collections'] = new Map();
 		const drawn = input.root.__marklessBranchArms?.get(boundary.id)?.hold?.(arm);
 		const owned = new Set([...(update.cells ?? []), ...(update.computed ?? [])].map((each) => each.graphNodeId));
+		// The async values this block waited for are settled, and are what it was drawn from; a plain computed among its reads may be stale.
+		for (const read of boundary.asyncReads) if (read.runnerSymbolId) owned.delete(read.graphNodeId);
 		for (const { id, collectionGraphNodeId: node, collectionPath, enclosingRow } of rows ?? []) {
 			const items = node && !enclosingRow && !owned.has(node) && input.graph.read(node, collectionPath);
 			if (Array.isArray(items)) collections.set(id, items);

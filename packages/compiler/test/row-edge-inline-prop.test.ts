@@ -15,6 +15,7 @@ export default function Board() @{
 	const fallback = computed(() => (mode.tone === null ? 'outline' : null));
 	let rows = state([{ id: 'a' }, { id: 'b' }]);
 	const prefix = 'is-';
+	const marks = [(tone) => 'is-' + tone];
 
 	<ul>
 		${outside}
@@ -91,17 +92,18 @@ test.each([
 	['a logical and over state', `mode.tone && 'filled'`, 'filled'],
 	['a template literal over state', '`btn-${mode.tone}`', 'btn-primary'],
 	['a ternary of literals over a computed', `fallback ? 'outline' : 'primary'`, 'primary'],
+	['a ternary with a const of the component', `mode.tone ? prefix + mode.tone : 'outline'`, 'is-primary'],
 ])('%s reaches the child in every row', async (_, prop, kind) => {
 	expect(await renderRows(prop)).toEqual([kind, kind]);
 });
 
 const outside = (prop: string) => pageSource(`mode.tone`, `<Chip kind={${prop}} />`);
 test.each([
-	['state inside the row', `mode.tone ? prefix + mode.tone : 'outline'`, pageSource],
-	['a computed inside the row', `fallback ? prefix + fallback : 'primary'`, pageSource],
-	['state outside the row', `mode.tone ? prefix + mode.tone : 'outline'`, outside],
-	['a computed outside the row', `fallback ? prefix + fallback : 'primary'`, outside],
-])('a ternary with expression arms over %s is a build error at the prop', async (_, prop, page) => {
+	['state inside the row', `mode.tone ? marks[0](mode.tone) : 'outline'`, pageSource],
+	['a computed inside the row', `fallback ? marks[0](fallback) : 'primary'`, pageSource],
+	['state outside the row', `mode.tone ? marks[0](mode.tone) : 'outline'`, outside],
+	['a computed outside the row', `fallback ? marks[0](fallback) : 'primary'`, outside],
+])('a ternary that runs a function held in a value over %s is a build error at the prop', async (_, prop, page) => {
 	const source = page(prop);
 	const compiled = await compileTsrxModule({ filename: 'src/Board.tsui', source, symbols: [] });
 	const refusal = collectTsrxModuleDiagnostics(compiled).find(

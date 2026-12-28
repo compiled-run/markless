@@ -48,6 +48,11 @@
 				"initial": false
 			},
 			{
+				"id": "component-edge:1/shared:packages/headless/components/src/toggle/toggle.tsui#toggleState/state:toggle.errors",
+				"name": "toggle.errors",
+				"initial": 0
+			},
+			{
 				"id": "component-edge:1/shared:packages/headless/components/src/toggle/toggle.tsui#toggleState/state:toggle.name",
 				"name": "toggle.name",
 				"initial": ""

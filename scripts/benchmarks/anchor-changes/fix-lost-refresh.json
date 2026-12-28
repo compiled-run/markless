@@ -1,0 +1,16 @@
+{
+	"changes": [
+		{
+			"surface": "perf-guards",
+			"path": [
+				"loadWeight",
+				"linux-x64",
+				"docs /concepts/state scroll",
+				"jsGzipBytes"
+			],
+			"delta": 11,
+			"reason": "Text that shows two loaded values is noted on each value still loading, so a refresh that brings one of them unchanged no longer leaves the other one's old value on the page.",
+			"date": "2026-12-28"
+		}
+	]
+}

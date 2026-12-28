@@ -1,6 +1,5 @@
 import { renderToString, type RenderToStringOptions, type SsrRenderable, type SsrRenderOutput } from '@markless/web';
 import { renderToStream } from '@markless/web/render-to-stream';
-import { fileURLToPath } from 'node:url';
 import { isMarklessSourceFile } from '@markless/compiler/source-files';
 import { dirname, isAbsolute, resolve } from 'pathe';
 import type { Plugin, ViteDevServer } from 'vite';
@@ -21,6 +20,8 @@ import {
 import { protocolIslandSegment } from '../../serializer/src/protocol/constants.ts';
 // The per-root FIFO a composed route's resume entry dispatches through.
 import { emitQueuedResumeContainerEvent } from '../../bundler/src/source-module.ts';
+import { filePathFrom } from '../../bundler/src/file-url.ts';
+import { decodePaths, encodePaths } from './island-address.ts';
 import { residentLoads } from './resident-loads-plugin.ts';
 import { serverModuleRunner } from '../../bundler/src/vite/environment.ts';
 
@@ -63,15 +64,12 @@ const islandPrefix = protocolIslandSegment;
 // A real module id plus a query, not a bare `virtual:` id: the generated module
 // then resolves its own relative imports against this directory, and the served
 // URL is the same `/@fs/` form the framework's dev resume module already uses.
-const ISLAND_RESUME_ANCHOR = fileURLToPath(new URL('./island-resume.ts', import.meta.url));
+const ISLAND_RESUME_ANCHOR = filePathFrom(new URL('./island-resume.ts', import.meta.url).href);
 const ISLAND_RESUME_QUERY = 'markless-island-resume';
 const ISLAND_RESUME_ID = /[?&]markless-island-resume=([\w-]+)/;
 
 function islandResumeModuleUrl(islands: ReadonlyArray<SsrIslandInput>): string {
-	const encoded = Buffer.from(
-		JSON.stringify(islands.map((island) => island.componentModulePath)),
-		'utf8',
-	).toString('base64url');
+	const encoded = encodePaths(islands.map((island) => island.componentModulePath));
 	return `/@fs/${ISLAND_RESUME_ANCHOR.replace(/^\//, '')}?${ISLAND_RESUME_QUERY}=${encoded}`;
 }
 
@@ -308,9 +306,7 @@ function ssrMarkers(): Plugin {
 		load(id) {
 			const encoded = id.match(ISLAND_RESUME_ID)?.[1];
 			if (!encoded) return undefined;
-			return islandResumeModuleSource(
-				JSON.parse(Buffer.from(encoded, 'base64url').toString('utf8')) as string[],
-			);
+			return islandResumeModuleSource(decodePaths(encoded));
 		},
 		transform: {
 			filter: {

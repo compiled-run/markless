@@ -213,3 +213,28 @@ export default function Page() @{
 		textSlots: [{ itemPath: ['name'] }],
 	});
 });
+
+test("a value behind an inner list is counted from the end, in the row and in an @if's arm", async () => {
+	const { repeat } = await compile(`
+import { state } from '@markless/core';
+export default function Page() @{
+	let orders = state([{ id: 1, count: 1, items: ['tea'] }]);
+	<ul onClick={() => { orders[0].count = 2; }}>
+		@for (const order of orders; key order.id) {
+			<li>@if (order.count > 0) {
+				<p><u>{order.count}</u>@for (const item of order.items; key item) { <i>{item}</i> }<s title={order.count}>{order.count}</s></p>
+			}@for (const item of order.items; key item) { <i>{item}</i> }<s>{order.count}</s></li>
+		}
+	</ul>
+}`);
+	const { textSlots, branchSlots } = repeat!.rowTemplate!;
+	expect(textSlots).toEqual([{ path: [0, 2, 0], fromEnd: [1], itemPath: ['count'] }]);
+	expect(branchSlots![0]!.arms[0]).toMatchObject({
+		textSlots: [
+			{ path: [0, 0, 0], itemPath: ['count'] },
+			{ path: [0, 2, 0], fromEnd: [1], itemPath: ['count'] },
+		],
+		attributeSlots: [{ path: [0, 2], fromEnd: [1], name: 'title', itemPath: ['count'] }],
+	});
+	expect(branchSlots![0]!.arms[0]!.textSlots![0]).not.toHaveProperty('fromEnd');
+});
