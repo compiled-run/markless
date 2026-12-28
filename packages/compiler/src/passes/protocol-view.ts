@@ -677,7 +677,7 @@ function keyedRepeatRecords(input: ProtocolViewPayloadInput) {
 		if (
 			!render ||
 			(positionKeyed && liveRowComponentMint(input, repeat, render) !== null) ||
-			(render.rowStartOffset === 'unknown' && render.rowEndOffset === undefined) ||
+			rowsUnplaced(render) ||
 			!(render.rowRange || rowRootsOneElement(input, render)) ||
 			enclosingRow === null
 		)
@@ -812,6 +812,7 @@ function keyedRepeatRecords(input: ProtocolViewPayloadInput) {
 					: {}),
 				...(render.rowEndOffset !== undefined ? { rowEndOffset: render.rowEndOffset } : {}),
 				...(render.textBeside ? { textBeside: render.textBeside } : {}),
+				...(render.rowStartSteps !== undefined ? { rowStartSteps: render.rowStartSteps } : {}),
 				...(render.rowRange ? { rowRange: true as const } : {}),
 				...built,
 				...(indexName &&
@@ -829,6 +830,14 @@ function keyedRepeatRecords(input: ProtocolViewPayloadInput) {
 			},
 		];
 	});
+}
+
+function rowsUnplaced(render: RenderDataArtifact['repeats'][number]): boolean {
+	return (
+		render.rowStartOffset === 'unknown' &&
+		render.rowEndOffset === undefined &&
+		render.rowStartSteps === undefined
+	);
 }
 
 // A served page marks every row host whose event carries a policy, which needs the rows' end as well as their start.
@@ -1456,7 +1465,7 @@ function nestedRepeatMints(
 	if (
 		!nested ||
 		!render ||
-		(render.rowStartOffset === 'unknown' && render.rowEndOffset === undefined) ||
+		rowsUnplaced(render) ||
 		!rowRootsOneElement(input, render)
 	)
 		return false;

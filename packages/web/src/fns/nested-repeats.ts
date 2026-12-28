@@ -1,5 +1,5 @@
 import type { RuntimeGraph } from '@markless/runtime';
-import { marklessElementAt } from '../resume-anchor-census.ts';
+import { addressSteps, elementsOf, marklessElementAt } from '../resume-anchor-census.ts';
 import { protocolRowSegment } from '../../../serializer/src/protocol/instance-path.ts';
 import {
 	findRepeatItemByKey,
@@ -9,6 +9,8 @@ import {
 	wireKeyedRepeats,
 } from '../resume-keyed-repeats.ts';
 import type {
+	ResumeDomElement,
+	ResumeDomNode,
 	ResumeKeyedRepeatRecord,
 	ResumeRepeatRowHook,
 } from '../resume-types.ts';
@@ -26,6 +28,8 @@ export type NestedRecord = RowScopedRepeat & {
 	readonly authoredId?: string;
 	readonly rowOuter?: () => SsrDataRow;
 	readonly servedOuter?: unknown;
+	/** Where the first row goes when only `rowStartSteps` tells. */
+	readonly rowPlace?: () => ResumeDomNode | undefined;
 };
 type Scoped = { readonly graphNodeId: string; readonly path?: ReadonlyArray<string> };
 type RowCollections = typeof import('./nested-row-collection.ts').nestedRowCollections;
@@ -97,7 +101,7 @@ export function wireNestedRepeats(
 					: marklessElementAt(rowRoot, parentHostPath);
 				if (!parent) continue;
 				const item = () => findRepeatItemByKey(input.graph, enclosing, rowKey);
-				const instance = nestedInstance(input.graph, record, enclosing, rowKey, item);
+				const instance = nestedInstance(input.graph, record, enclosing, rowKey, item, parent);
 				const root = record.enclosingRow!.itemPath
 					? (roots.get(enclosing) ?? {
 							graphNodeId: enclosing.collectionGraphNodeId ?? '',
@@ -148,6 +152,7 @@ function nestedInstance(
 	enclosing: NestedRecord,
 	rowKey: unknown,
 	item: () => unknown,
+	parent: ResumeDomElement,
 ): NestedRecord {
 	const { enclosingRow, ...own } = record;
 	const enclosingId = enclosingRow?.repeatId ?? enclosing.id,
@@ -167,6 +172,14 @@ function nestedInstance(
 		rowOuter,
 		...(record.readsOuterRow && { servedOuter: itemCopy(rowOuter()) }),
 	};
+	const steps = record.rowStartSteps,
+		textAfter = record.textBeside === 'after';
+	// The @if before the rows can show another number of elements at every read.
+	if (steps !== undefined)
+		Object.defineProperties(instance, {
+			rowStartOffset: { enumerable: true, get: () => elementsOf(beforeRows(parent, steps, textAfter)).length },
+			rowPlace: { value: () => parent.childNodes?.[beforeRows(parent, steps, textAfter).length] },
+		});
 	const itemPath = enclosingRow?.itemPath;
 	if (!itemPath) return instance;
 	return Object.defineProperties(instance, {
@@ -180,6 +193,14 @@ function nestedInstance(
 			],
 		},
 	});
+}
+
+// The nodes before the first row, or before whatever stands in its place: past the steps, and past text unless that stands after the list.
+function beforeRows(parent: ResumeDomElement, steps: number, textAfter: boolean): ResumeDomNode[] {
+	const nodes = Array.from(parent.childNodes ?? []);
+	let at = nodes.indexOf(addressSteps(parent)[steps - 1]!) + 1;
+	while (!textAfter && nodes[at]?.nodeType === 3) at++;
+	return nodes.slice(0, at);
 }
 
 // The instance's own collection reads subscribe at the outermost collection and hold

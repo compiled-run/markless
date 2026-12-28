@@ -2833,6 +2833,8 @@ export type RenderDataRepeat = {
 	// Set only when the start is unknown: how many element children of the parent follow the rows.
 	readonly rowEndOffset?: number;
 	readonly textBeside?: 'after' | 'around';
+	// Set only for a list inside a row with both of those unknown: the elements and @if or @try blocks before its rows.
+	readonly rowStartSteps?: number;
 	readonly parentPath?: ReadonlyArray<number>;
 	readonly classWrites?: ReadonlyArray<PublicRenderPlanClassWrite>;
 	readonly eventControls?: ReadonlyArray<PublicRenderPlanEventControl>;

@@ -1,7 +1,7 @@
 import { pageNodes } from '../resume-anchor-census.ts';
 import type { ResumeDomElement, ResumeDomNode, ResumeKeyedRepeatRecord } from '../resume-types.ts';
 
-/** Keeps a list that text follows in its place once it has no rows; only a page with such a list loads this. */
+/** Keeps a list that text follows, or that stands between two @ifs of a row, in its place once it has no rows; only a page with such a list loads this. */
 export function marklessTextBesideRows() {
 	return { firstRowPlace };
 }
@@ -9,11 +9,16 @@ export function marklessTextBesideRows() {
 /** What follows the list. Asked while its rows are on the page, but after the comments of those that leave are gone. Between two texts, a list that no row stays in gets the mark that a list served empty has. */
 function firstRowPlace(
 	parent: ResumeDomElement,
-	{ rowStartOffset, rowEndOffset, textBeside }: ResumeKeyedRepeatRecord,
+	{
+		rowStartOffset,
+		rowEndOffset,
+		textBeside,
+		rowPlace,
+	}: ResumeKeyedRepeatRecord & { readonly rowPlace?: () => ResumeDomNode | undefined },
 	last: ResumeDomNode | undefined,
 	staying: unknown,
 ): ResumeDomNode | undefined {
-	if (!textBeside) return undefined;
+	if (!textBeside && !rowPlace) return undefined;
 	if (last) {
 		const next = (last as { readonly nextSibling?: ResumeDomNode | null }).nextSibling;
 		if (staying || textBeside !== 'around' || next?.nodeType !== 3) return next ?? undefined;
@@ -21,6 +26,7 @@ function firstRowPlace(
 		(parent as MarkedParent).insertBefore(mark, next);
 		return mark;
 	}
+	if (rowPlace) return rowPlace();
 	const nodes = pageNodes(parent);
 	let at = nodes.length;
 	if (rowEndOffset === undefined) {

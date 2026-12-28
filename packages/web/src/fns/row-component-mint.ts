@@ -170,7 +170,7 @@ export type RowComponentMintApi = {
 	readonly releaseRows: (rows: Iterable<ResumeRowRoot>, staying: ReadonlySet<ResumeRowRoot>) => void;
 	readonly renderEmptyArm: typeof renderEmptyArm;
 	readonly servedEmptyArm: typeof servedEmptyArm;
-	/** Only on a page with a list that text follows. */
+	/** Only on a page with a list that text follows, or that stands between two @ifs of a row. */
 	readonly firstRowPlace?: ReturnType<typeof import('./text-beside-rows.ts').marklessTextBesideRows>['firstRowPlace'];
 	readonly focusPath: typeof focusPath;
 	readonly refocus: typeof refocus;

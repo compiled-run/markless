@@ -44,20 +44,19 @@ export function pageCommentCensus(
 export const elementsOf = (nodes: readonly ResumeDomNode[]) =>
 	nodes.filter((node): node is ResumeDomElement => node.nodeType === 1);
 
+// A whole block is one step: its end comment.
+export function addressSteps(parent?: ResumeDomNode) {
+	let end = '';
+	return Array.from(parent?.childNodes ?? []).filter((child) => {
+		const data = child.nodeType === 8 ? (child as ResumeDomComment).data : undefined;
+		if (end) return data === end && !(end = '');
+		if (data && PROTOCOL_BLOCK_START_COMMENT.test(data)) end = `/${data}`;
+		return child.nodeType === 1;
+	});
+}
+
 export function marklessElementAt(from: unknown, address: ReadonlyArray<number>) {
 	let node = from as ResumeDomNode | undefined;
-	for (const step of address) {
-		const steps: ResumeDomNode[] = [];
-		let end: string | undefined;
-		for (const child of Array.from(node?.childNodes ?? [])) {
-			const data = child.nodeType === 8 ? (child as ResumeDomComment).data : undefined;
-			if (end) end = data === end ? undefined : end;
-			else if (child.nodeType === 1 || (data && PROTOCOL_BLOCK_START_COMMENT.test(data))) {
-				steps.push(child);
-				if (data) end = `/${data}`;
-			}
-		}
-		node = steps.at(step);
-	}
-	return node?.nodeType === 1 ? (node as ResumeDomElement) : undefined;
+	for (const step of address) node = addressSteps(node).at(step);
+	if (node?.nodeType === 1) return node as ResumeDomElement;
 }
