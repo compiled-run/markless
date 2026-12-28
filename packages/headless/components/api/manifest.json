@@ -2606,7 +2606,7 @@
 						"type": "number | null",
 						"required": false,
 						"default": "null",
-						"doc": "The number the field shows. `null`, or omitted, and it starts empty."
+						"doc": "The number the field shows, and follows when it changes. `null`, or omitted, and it starts empty."
 					},
 					{
 						"name": "min",
