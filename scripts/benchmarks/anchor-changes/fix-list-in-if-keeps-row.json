@@ -1,0 +1,64 @@
+{
+	"changes": [
+		{
+			"surface": "perf-guards",
+			"path": [
+				"loadWeight",
+				"linux-x64",
+				"docs /",
+				"jsGzipBytes"
+			],
+			"delta": 152,
+			"reason": "The code that draws a new row of components now finds the list by the place it stands in, so a component shown twice in a row keeps its two lists apart; before, new words were lost without a word. The docs pages already load that code at start: 148 to 149 B more Markless code measured on each, of which 130 B are row-component-mint.ts and 4 B owner-props.ts compressed alone. The bench pages do not change.",
+			"date": "2026-12-28"
+		},
+		{
+			"surface": "perf-guards",
+			"path": [
+				"loadWeight",
+				"linux-x64",
+				"docs /concepts/state",
+				"jsGzipBytes"
+			],
+			"delta": 144,
+			"reason": "The code that draws a new row of components now finds the list by the place it stands in, so a component shown twice in a row keeps its two lists apart; before, new words were lost without a word. The docs pages already load that code at start: 148 to 149 B more Markless code measured on each, of which 130 B are row-component-mint.ts and 4 B owner-props.ts compressed alone. The bench pages do not change.",
+			"date": "2026-12-28"
+		},
+		{
+			"surface": "perf-guards",
+			"path": [
+				"loadWeight",
+				"linux-x64",
+				"docs /ui/accordion",
+				"jsGzipBytes"
+			],
+			"delta": 154,
+			"reason": "The code that draws a new row of components now finds the list by the place it stands in, so a component shown twice in a row keeps its two lists apart; before, new words were lost without a word. The docs pages already load that code at start: 148 to 149 B more Markless code measured on each, of which 130 B are row-component-mint.ts and 4 B owner-props.ts compressed alone. The bench pages do not change.",
+			"date": "2026-12-28"
+		},
+		{
+			"surface": "perf-guards",
+			"path": [
+				"loadWeight",
+				"linux-x64",
+				"docs / scroll",
+				"jsGzipBytes"
+			],
+			"delta": -5,
+			"reason": "The code that draws a new row of components now finds the list by the place it stands in, so a component shown twice in a row keeps its two lists apart; before, new words were lost without a word. The docs pages already load that code at start: 148 to 149 B more Markless code measured on each, of which 130 B are row-component-mint.ts and 4 B owner-props.ts compressed alone. The bench pages do not change.",
+			"date": "2026-12-28"
+		},
+		{
+			"surface": "perf-guards",
+			"path": [
+				"loadWeight",
+				"linux-x64",
+				"docs /concepts/state scroll",
+				"jsGzipBytes"
+			],
+			"delta": -4,
+			"reason": "The code that draws a new row of components now finds the list by the place it stands in, so a component shown twice in a row keeps its two lists apart; before, new words were lost without a word. The docs pages already load that code at start: 148 to 149 B more Markless code measured on each, of which 130 B are row-component-mint.ts and 4 B owner-props.ts compressed alone. The bench pages do not change.",
+			"date": "2026-12-28"
+		}
+	]
+}

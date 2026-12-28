@@ -712,3 +712,103 @@ test('a form whose choices repeat over a list, inside a nested @try, shows a ref
 	expect(errors).toEqual([]);
 	await close();
 });
+
+describe('a refused form whose @try loads nothing', () => {
+	const refuse = async (page: Page, pick: string) => {
+		await page.click(`[data-page="pick"] button[value="${pick}"]`);
+		await page.getByText(`Pick ${pick} is taken.`).first().waitFor({ timeout: 10_000 });
+		await page.waitForFunction(() => !document.querySelector('form')?.hasAttribute('aria-busy'));
+		return page.locator('[data-refused] b').allTextContents();
+	};
+	const pressed = (page: Page) => page.evaluateHandle(() => document.querySelector('form'));
+	const stays = (page: Page, form: Awaited<ReturnType<typeof pressed>>) =>
+		page.evaluate((form) => document.querySelector('form') === form, form);
+
+	test('shows its message once on a page just opened', async () => {
+		const { page, errors, close } = await open(true, '/pick');
+		const form = await pressed(page);
+		expect(await refuse(page, '2')).toEqual(['Pick 2 is taken.']);
+		expect(await stays(page, form)).toBe(true);
+		expect(errors).toEqual([]);
+		await close();
+	});
+
+	test('shows its message after a saved send and the link back', async () => {
+		const { page, errors, documents, close } = await open(true, '/pick');
+		await page.click('button[value="1"]');
+		await page.click('[data-page="picked"] a');
+		await page.waitForSelector('[data-page="pick"]');
+		const form = await pressed(page);
+		expect(await refuse(page, '2')).toEqual(['Pick 2 is taken.']);
+		expect(await stays(page, form)).toBe(true);
+		expect(errors).toEqual([]);
+		expect(documents).toEqual(['GET /pick']);
+		await close();
+	});
+
+	test('sent again while its message shows, a second refusal replaces the message', async () => {
+		const { page, errors, close } = await open(true, '/pick');
+		expect(await refuse(page, '2')).toEqual(['Pick 2 is taken.']);
+		expect(await refuse(page, '3')).toEqual(['Pick 3 is taken.']);
+		expect(errors).toEqual([]);
+		await page.click('button[value="1"]');
+		await page.waitForSelector('[data-page="picked"]');
+		await close();
+	});
+});
+
+describe.each(['two-forms', 'two-forms-redrawn'])('two forms in one @try on /%s', (name) => {
+	const refusal = ['The second was refused.'];
+	const refusals = (page: Page) => page.locator('[data-refused] b').allTextContents();
+	const send = async (page: Page, form: 'saved' | 'held', title: string) => {
+		await page.fill(`[data-${form}] input[name="title"]`, title);
+		await page.click(`[data-${form}] button`);
+		await page.waitForSelector(`[data-${form}][aria-busy]`);
+	};
+	const idle = (page: Page) => page.waitForFunction(() => !document.querySelector('form[aria-busy], [data-list][aria-busy]'));
+	// The second form is still being sent when the first is saved; only then is it refused.
+	const refusedAfterASave = async ({ page, posts }: Awaited<ReturnType<typeof open>>, saved: string) => {
+		await send(page, 'held', 'The second');
+		await send(page, 'saved', saved);
+		await vi.waitFor(() => expect(posts).toHaveLength(1), { timeout: 5_000 });
+		expect(await refusals(page)).toEqual([]);
+		await release('refusal');
+	};
+	const showsBoth = async (page: Page, saved: string) => {
+		await listed(page, saved);
+		await page.waitForSelector('[data-refused]', { timeout: 5_000 });
+		await idle(page);
+		expect(await refusals(page)).toEqual(refusal);
+	};
+
+	test('served: a refusal that arrives after the other form was saved shows its message', async () => {
+		const opened = await open(true, `/${name}`);
+		await refusedAfterASave(opened, `${name} served`);
+		await showsBoth(opened.page, `${name} served`);
+		expect(opened.errors).toEqual([]);
+		expect(opened.documents).toEqual([`GET /${name}`]);
+		await opened.close();
+	});
+
+	test('drawn in the browser: the same after a link to the page', async () => {
+		const opened = await open(true, '/start');
+		await opened.page.click(`a[href="/${name}"]`);
+		await opened.page.waitForSelector(`[data-page="${name}"] [data-held]`);
+		await refusedAfterASave(opened, `${name} drawn`);
+		await showsBoth(opened.page, `${name} drawn`);
+		expect(opened.errors).toEqual([]);
+		expect(opened.documents).toEqual(['GET /start']);
+		await opened.close();
+	});
+
+	test('the message shows once when the list the save asks for is slow', async () => {
+		const opened = await open(true, `/${name}`);
+		await refusedAfterASave(opened, `${name} wait`);
+		await vi.waitFor(async () => expect(await requests()).toContain('GET /api/todos'), { timeout: 5_000 });
+		expect(await titles(opened.page)).not.toContain(`${name} wait`);
+		await release('read');
+		await showsBoth(opened.page, `${name} wait`);
+		expect(opened.errors).toEqual([]);
+		await opened.close();
+	});
+});

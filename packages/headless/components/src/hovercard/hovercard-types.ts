@@ -68,10 +68,8 @@ export type HovercardTriggerProps = PropsOf<'a'>;
  * up.
  *
  * It stays in the page when the card is hidden - `hidden` decides whether it
- * shows, never an arm - because the trigger points at its minted id, because
- * `hidden` is what takes its links out of the tab order, and because an elevated
- * element removed from the document while showing leaves the overlay stack's
- * marks behind.
+ * shows, never an arm - because the trigger points at its minted id and because
+ * `hidden` is what takes its links out of the tab order.
  *
  * Its `position: absolute`, anchor binding and a default `position-area` of
  * `block-end` live in the part's own scoped stylesheet, inside

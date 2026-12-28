@@ -31,7 +31,7 @@ export type CheckboxTriggerProps = PropsOf<'button'>;
 
 /**
  * The shared instance every checkbox part reads and writes: the root's seeded
- * fields, plus what no prop carries - `invalid`, set by a mounted error part,
+ * fields, plus what no prop carries - `invalid` and `errors`, set by the error parts,
  * and the consumer's `onChange`, stored by the root for `toggle()` to call.
  */
 export type CheckboxInstanceState = Seeded<
@@ -39,6 +39,8 @@ export type CheckboxInstanceState = Seeded<
 	'checked' | 'disabled' | 'required' | 'name' | 'value'
 > & {
 	invalid: boolean;
+	/** How many error parts the browser has in the page. */
+	errors: number;
 	onChange?: CheckboxRootProps['onChange'];
 };
 

@@ -65,6 +65,35 @@ test('rows written straight into a branch arm name the arm they belong to', asyn
 	]);
 });
 
+test('rows beside other content or made of components in an arm name it too, and say what stands beside them', async () => {
+	const result = await compile(`import { state } from '@markless/core';
+function Item({ name }: { name: string }) @{ let count = state(0); <i onClick={() => count++}>{name}{count}</i> }
+export function Page() @{
+	let crew = state([{ name: 'Ana' }]);
+	let open = state(true);
+	<div>
+		<p>
+			@if (open) {
+				<>
+					<b>Crew</b>
+					@for (const member of crew; key member.name) { <s>{member.name}</s> }
+				</>
+			}
+		</p>
+		<p>
+			@if (open) {
+				@for (const member of crew; key member.name) { <Item name={member.name} /> }
+			}
+		</p>
+		<button onClick={() => { open = !open; crew.push({ name: 'Bo' }); }}>toggle</button>
+	</div>
+}`);
+	expect(result.protocolView.keyedRepeats?.map((repeat) => repeat.branchArm)).toEqual([
+		{ branchId: 'branch-site:0', arm: 0, beside: true },
+		{ branchId: 'branch-site:1', arm: 0 },
+	]);
+});
+
 test('rows inside an element of their own in the arm name no branch arm', async () => {
 	const result = await compile(`import { state } from '@markless/core';
 export function Page() @{

@@ -27,6 +27,7 @@ import { IN_PLACE_NAVIGATION } from './inline/in-place-navigation.ts';
 import {
 	artifactInlineResumerSources,
 	armFieldCaptureSource,
+	armDragDataSource,
 	armGlobalRelaySource,
 	artifactResumeModuleUrl,
 	assembleSsrContainer,
@@ -37,6 +38,7 @@ import {
 	type SsrRenderable,
 	type SsrRenderOutput,
 	withArmEventHostMarks,
+	withPoliciesAroundArm,
 } from './render-to-string.ts';
 import { __marklessDebugBootstrapSource } from './debug-channel.ts';
 import { RESUME_MODULE_ATTRIBUTE } from './fns/container-region.ts';
@@ -525,11 +527,16 @@ function renderArmAppend(
 		...(sharedDefinitions.length ? { sharedDefinitions } : {}),
 		...(sharedSeeds.length ? { sharedSeeds } : {}),
 	});
-	const armEvents = withPaintedBlockEvents(
-		armRecords,
-		nested,
-		renderedAnchor.elementStart,
-		output.structure?.anchors ?? [],
+	const armEvents = withPoliciesAroundArm(
+		withPaintedBlockEvents(
+			armRecords,
+			nested,
+			renderedAnchor.elementStart,
+			output.structure?.anchors ?? [],
+		),
+		output,
+		view,
+		arm.boundaryId,
 	);
 	const servedArmRecords = withPaintedBranchArms(
 		nested.length > 0 ? ({ ...armEvents, asyncBoundaries: nested } satisfies ProtocolArmRecordSet) : armEvents,
@@ -552,7 +559,7 @@ function renderArmAppend(
 		`<template m:arm="${escapeAttribute(arm.boundaryId)}">${withArmEventHostMarks(armEvents, armHtml)}</template>` +
 		`<script type="${PROTOCOL_STREAMED_ARM_SCRIPT_TYPE}" data-boundary="${escapeAttribute(arm.boundaryId)}"${nonceAttribute}>${escapeScriptJson(JSON.stringify(armPatch))}</script>` +
 		`<script type="${PROTOCOL_STATE_PATCH_SCRIPT_TYPE}" data-graph-node="${escapeAttribute(arm.graphNodeId)}"${nonceAttribute}>${escapeScriptJson(JSON.stringify(patch))}</script>` +
-		`<script${nonceAttribute}>${escapeInlineScript(inPlaceFormChecksSource(servedArmRecords, sources) + armGlobalRelaySource(servedArmRecords, sources) + armFieldCaptureSource(servedArmRecords, sources))}__mArm(${escapeScriptJson(revealArguments)})</script>`
+		`<script${nonceAttribute}>${escapeInlineScript(inPlaceFormChecksSource(servedArmRecords, sources) + armGlobalRelaySource(servedArmRecords, sources) + armDragDataSource(servedArmRecords, sources) + armFieldCaptureSource(servedArmRecords, sources))}__mArm(${escapeScriptJson(revealArguments)})</script>`
 	);
 }
 

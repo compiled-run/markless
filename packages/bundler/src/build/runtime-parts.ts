@@ -2,12 +2,14 @@
 export const RUNTIME_PARTS = {
 	joinedRepeatKeys: '__MARKLESS_JOINED_KEYS__',
 	nestedRowCollections: '__MARKLESS_ROW_COLLECTIONS__',
+	rowPropValues: '__MARKLESS_ROW_PROP_VALUES__',
 	rowBehaviors: '__MARKLESS_ROW_BEHAVIORS__',
 	freshSharedSeeds: '__MARKLESS_FRESH_SHARED_SEEDS__',
 	unbuiltRows: '__MARKLESS_UNBUILT_ROWS__',
 	armWidgets: '__MARKLESS_ARM_WIDGETS__',
 	blockCancels: '__MARKLESS_BLOCK_CANCELS__',
 	closedRowLists: '__MARKLESS_CLOSED_ROW_LISTS__',
+	lateSpreads: '__MARKLESS_LATE_SPREADS__',
 } as const;
 
 export type RuntimePart = keyof typeof RUNTIME_PARTS;

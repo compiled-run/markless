@@ -1,0 +1,39 @@
+import { computed } from '@markless/core';
+import { loadTodos } from '../src/todos.ts';
+
+const saves = ['Save'];
+
+// Two forms in one @try whose repeated choices are drawn again with each saved answer.
+export default function TwoFormsRedrawn() @{
+	const todos = computed(async () => await loadTodos());
+
+	<main data-page="two-forms-redrawn">
+		@try {
+			<section>
+				<form method="post" action="/api/shelf?to=/two-forms-redrawn" data-saved>
+					<input type="hidden" name="kind" value="saved" />
+					<input name="title" aria-label="Saved" />
+					@for (const each of saves; key each) {
+						<button name="by" value={each}>{each}</button>
+					}
+				</form>
+				<form method="post" action="/api/shelf?to=/two-forms-redrawn" data-held>
+					<input type="hidden" name="kind" value="refused" />
+					<input name="title" aria-label="Refused" />
+					<button>Send</button>
+				</form>
+			</section>
+		} @catch (error) {
+			<p data-refused><b>{error.message}</b></p>
+		}
+		@try {
+			<ul data-list>
+				@for (const todo of todos; key todo.id) {
+					<li>{todo.title}</li>
+				}
+			</ul>
+		} @pending {
+			<p>Loading</p>
+		}
+	</main>
+}

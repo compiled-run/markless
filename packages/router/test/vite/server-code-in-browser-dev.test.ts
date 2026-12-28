@@ -88,7 +88,10 @@ test('the open page names the file that needs Node, how it was reached and what 
 			join(root, 'lots.ts'),
 			'export const lotsLike = async (word: string): Promise<string[]> => [word];',
 		);
+		// The error page goes a moment before the reload, and a press in between is lost with the old page.
+		const reloaded = page.waitForEvent('framenavigated');
 		dev.changed(join(root, 'lots.ts'));
+		await reloaded;
 		await expect.poll(() => shown.count(), { timeout: 20_000 }).toBe(0);
 		await page.getByRole('button', { name: 'Chairs' }).click();
 		await page.getByText('chair', { exact: true }).waitFor();

@@ -1,0 +1,19 @@
+import { state } from '@markless/core';
+import Layout from './layout.tsui';
+
+export default function Page() @{
+	let items = state([{ id: 1, name: 'a' }, { id: 2, name: 'b' }]);
+	let picked = state('-');
+	<main>
+		<Layout>
+		<button data-add onClick={() => { items = [...items, { id: 3, name: 'c' }]; }}>add</button>
+		<button data-front onClick={() => { items = [{ id: 0, name: 'z' }, ...items]; }}>front</button>
+		<button data-change onClick={() => { items = items.map((item) => (item.id === 1 ? { ...item, name: 'A' } : item)); }}>change</button>
+		<button data-remove onClick={() => { items = items.filter((item) => item.id !== 2); }}>remove</button>
+		<output>{picked}</output>
+		@for (const item of items; key item.id) {
+			<b onClick={() => { picked = item.name; }}>{item.name}</b>
+		}
+		</Layout>
+	</main>
+}

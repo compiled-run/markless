@@ -55,8 +55,8 @@ test('CSR: a handler write that drops a served key takes its row out of both lis
 
 	press(container, 'data-krg-shrink');
 	await expect.poll(() => count(container)).toBe('2');
-	expect(plain(container)).toEqual(['alpha', 'bravo']);
-	expect(widget(container)).toEqual(['alpha', 'bravo']);
+	await expect.poll(() => plain(container)).toEqual(['alpha', 'bravo']);
+	await expect.poll(() => widget(container)).toEqual(['alpha', 'bravo']);
 });
 
 test('CSR: a served key that comes back is rendered again in both lists', async () => {
@@ -68,7 +68,7 @@ test('CSR: a served key that comes back is rendered again in both lists', async 
 
 	press(container, 'data-krg-restore');
 	await expect.poll(() => plain(container)).toEqual(['alpha', 'bravo', 'charlie']);
-	expect(widget(container)).toEqual(['alpha', 'bravo', 'charlie']);
+	await expect.poll(() => widget(container)).toEqual(['alpha', 'bravo', 'charlie']);
 });
 
 // Minting a row for a key that was never served works for both shapes: a plain
@@ -82,7 +82,7 @@ test('CSR: a handler write that admits an unserved key grows both lists', async 
 	press(container, 'data-krg-grow');
 	await expect.poll(() => count(container)).toBe('4');
 	await expect.poll(() => plain(container)).toEqual(['alpha', 'bravo', 'charlie', 'delta']);
-	expect(widget(container)).toEqual(['alpha', 'bravo', 'charlie', 'delta']);
+	await expect.poll(() => widget(container)).toEqual(['alpha', 'bravo', 'charlie', 'delta']);
 });
 
 test('CSR: one write that admits an unserved key and drops a served one does both', async () => {
@@ -92,7 +92,7 @@ test('CSR: one write that admits an unserved key and drops a served one does bot
 	press(container, 'data-krg-swap');
 	await expect.poll(() => count(container)).toBe('2');
 	await expect.poll(() => plain(container)).toEqual(['bravo', 'delta']);
-	expect(widget(container)).toEqual(['bravo', 'delta']);
+	await expect.poll(() => widget(container)).toEqual(['bravo', 'delta']);
 });
 
 test('SSR resume: a handler write that drops a served key takes its row out of both lists', async () => {
@@ -103,8 +103,8 @@ test('SSR resume: a handler write that drops a served key takes its row out of b
 
 	press(container, 'data-krg-shrink');
 	await expect.poll(() => count(container)).toBe('2');
-	expect(plain(container)).toEqual(['alpha', 'bravo']);
-	expect(widget(container)).toEqual(['alpha', 'bravo']);
+	await expect.poll(() => plain(container)).toEqual(['alpha', 'bravo']);
+	await expect.poll(() => widget(container)).toEqual(['alpha', 'bravo']);
 });
 
 test('SSR resume: a handler write that admits an unserved key grows both lists', async () => {
@@ -114,7 +114,7 @@ test('SSR resume: a handler write that admits an unserved key grows both lists',
 	press(container, 'data-krg-grow');
 	await expect.poll(() => count(container)).toBe('4');
 	await expect.poll(() => plain(container)).toEqual(['alpha', 'bravo', 'charlie', 'delta']);
-	expect(widget(container)).toEqual(['alpha', 'bravo', 'charlie', 'delta']);
+	await expect.poll(() => widget(container)).toEqual(['alpha', 'bravo', 'charlie', 'delta']);
 });
 
 test('SSR resume: one write that admits an unserved key and drops a served one does both', async () => {
@@ -123,7 +123,7 @@ test('SSR resume: one write that admits an unserved key and drops a served one d
 
 	press(container, 'data-krg-swap');
 	await expect.poll(() => plain(container)).toEqual(['bravo', 'delta']);
-	expect(widget(container)).toEqual(['bravo', 'delta']);
+	await expect.poll(() => widget(container)).toEqual(['bravo', 'delta']);
 });
 
 // ============================================================ computed-driven
@@ -139,7 +139,7 @@ test('CSR: widening a computed filter grows both lists past what was served', as
 	press(container, 'data-krg-all');
 	await expect.poll(() => count(container)).toBe('4');
 	await expect.poll(() => plain(container)).toEqual(['alpha', 'bravo', 'charlie', 'delta']);
-	expect(widget(container)).toEqual(['alpha', 'bravo', 'charlie', 'delta']);
+	await expect.poll(() => widget(container)).toEqual(['alpha', 'bravo', 'charlie', 'delta']);
 });
 
 test('CSR: moving a computed filter sideways swaps the row set', async () => {
@@ -148,7 +148,7 @@ test('CSR: moving a computed filter sideways swaps the row set', async () => {
 
 	press(container, 'data-krg-only-delta');
 	await expect.poll(() => plain(container)).toEqual(['delta']);
-	expect(widget(container)).toEqual(['delta']);
+	await expect.poll(() => widget(container)).toEqual(['delta']);
 });
 
 test('CSR: a computed filter that matches nothing empties both lists', async () => {
@@ -158,7 +158,7 @@ test('CSR: a computed filter that matches nothing empties both lists', async () 
 	press(container, 'data-krg-none');
 	await expect.poll(() => count(container)).toBe('0');
 	await expect.poll(() => plain(container)).toEqual([]);
-	expect(widget(container)).toEqual([]);
+	await expect.poll(() => widget(container)).toEqual([]);
 });
 
 test('SSR resume: widening a computed filter grows both lists past what was served', async () => {
@@ -169,7 +169,7 @@ test('SSR resume: widening a computed filter grows both lists past what was serv
 	press(container, 'data-krg-all');
 	await expect.poll(() => count(container)).toBe('4');
 	await expect.poll(() => plain(container)).toEqual(['alpha', 'bravo', 'charlie', 'delta']);
-	expect(widget(container)).toEqual(['alpha', 'bravo', 'charlie', 'delta']);
+	await expect.poll(() => widget(container)).toEqual(['alpha', 'bravo', 'charlie', 'delta']);
 });
 
 test('SSR resume: moving a computed filter sideways swaps the row set', async () => {
@@ -178,7 +178,7 @@ test('SSR resume: moving a computed filter sideways swaps the row set', async ()
 
 	press(container, 'data-krg-only-delta');
 	await expect.poll(() => plain(container)).toEqual(['delta']);
-	expect(widget(container)).toEqual(['delta']);
+	await expect.poll(() => widget(container)).toEqual(['delta']);
 });
 
 test('SSR resume: a computed filter that matches nothing empties both lists', async () => {
@@ -188,7 +188,7 @@ test('SSR resume: a computed filter that matches nothing empties both lists', as
 	press(container, 'data-krg-none');
 	await expect.poll(() => count(container)).toBe('0');
 	await expect.poll(() => plain(container)).toEqual([]);
-	expect(widget(container)).toEqual([]);
+	await expect.poll(() => widget(container)).toEqual([]);
 });
 
 // ================================= a row that is not the parent's first child

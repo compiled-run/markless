@@ -9,6 +9,7 @@
 		"directory": "packages/bundler"
 	},
 	"files": [
+		"dev-scan.js",
 		"dist"
 	],
 	"type": "module",

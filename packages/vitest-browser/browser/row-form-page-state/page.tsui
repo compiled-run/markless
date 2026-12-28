@@ -1,0 +1,35 @@
+import { state } from '@markless/core';
+
+type FieldProps = { id: string; value: string; onChange: (text: string) => void };
+
+function Required({ id, value, onChange }: FieldProps) @{
+	<label><input id={id} value={value} onInput={(event) => onChange(event.currentTarget.value)} />@if (!value) { <em>required</em> }</label>
+}
+function Area({ id, value, onChange }: FieldProps) @{
+	<label><textarea id={id} value={value} onInput={(event) => onChange(event.currentTarget.value)} />@if (!value) { <em>required</em> }</label>
+}
+function Clear({ onClear }: { onClear: () => void }) @{
+	<button type="button" onClick={() => onClear()}>clear</button>
+}
+function Cleared({ id, value, onChange }: FieldProps) @{
+	<label><input id={id} value={value} onInput={(event) => onChange(event.currentTarget.value)} />@if (value) { <Clear onClear={() => onChange('')} /> }</label>
+}
+function Tries() @{
+	let count = state(0);
+	<button type="button" onClick={() => count++}>tried {count}</button>
+}
+function Counted({ id, value, onChange }: FieldProps) @{
+	<label><input id={id} value={value} onInput={(event) => onChange(event.currentTarget.value)} />@if (value) { <Tries /> }</label>
+}
+
+const NAMES = [{ id: 'name' }, { id: 'email' }];
+
+export default function Page() @{
+	let values = state<Record<string, string>>({ name: '', email: '' });
+	<main>
+		<section data-at="required">@for (const field of NAMES; key field.id) { <div><Required id={'required-' + field.id} value={values[field.id]!} onChange={(text) => { values = { ...values, [field.id]: text }; }} /></div> }</section>
+		<section data-at="area">@for (const field of NAMES; key field.id) { <div><Area id={'area-' + field.id} value={values[field.id]!} onChange={(text) => { values = { ...values, [field.id]: text }; }} /></div> }</section>
+		<section data-at="cleared">@for (const field of NAMES; key field.id) { <div><Cleared id={'cleared-' + field.id} value={values[field.id]!} onChange={(text) => { values = { ...values, [field.id]: text }; }} /></div> }</section>
+		<section data-at="counted">@for (const field of NAMES; key field.id) { <div><Counted id={'counted-' + field.id} value={values[field.id]!} onChange={(text) => { values = { ...values, [field.id]: text }; }} /></div> }</section>
+	</main>
+}

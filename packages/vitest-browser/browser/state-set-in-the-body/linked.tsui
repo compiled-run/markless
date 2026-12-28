@@ -1,0 +1,40 @@
+import { computed, state } from '@markless/core';
+
+const STEPS = [1, 2, 3];
+const twice = (value: number) => value * 2;
+
+function Card({ start, big = false }: { start: number; big?: boolean }) @{
+	const from = twice(start);
+	let first = state<number>(from);
+	let copy = state(first);
+	let total = state(0);
+	let label = state<string>();
+	let late = state('early');
+	const double = computed(() => total * 2);
+	const add = (step: number) => { total += step; };
+	const addStep = add;
+	const names = { rename: () => { late = 'renamed'; } };
+	first = first + 1;
+	names.rename();
+	STEPS.forEach((step) => { addStep(step); });
+	if (big) label = 'big';
+	else label = 'small';
+	setTimeout(() => { late = 'late'; }, 60_000);
+	<section>
+		<b data-first>{first}</b>
+		<b data-copy>{copy}</b>
+		<b data-total>{total}:{double}</b>
+		<b data-label>{label}</b>
+		<b data-late>{late}</b>
+		<button data-add onClick={() => { total++; first++; }}>add</button>
+	</section>
+}
+
+export default function Page() @{
+	let isOpen = state(false);
+	<main>
+		<Card start={4} big />
+		<button data-open onClick={() => { isOpen = true; }}>open</button>
+		@if (isOpen) { <Card start={10} /> }
+	</main>
+}

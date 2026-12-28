@@ -69,6 +69,8 @@ export type MutableSemanticGraphArtifact = {
 	pageQueryInPlace?: true;
 	authoredTexts?: import('../../authored-positions.ts').AuthoredTexts;
 	responseStatements?: ReadonlyArray<import('../../artifacts.ts').SemanticResponseStatement>;
+	awaitedInBody?: ReadonlyArray<import('../../artifacts.ts').AwaitedInBody>;
+	bodyStateChanges?: import('../../artifacts.ts').SemanticGraphArtifact['bodyStateChanges'];
 	componentEdges: SemanticComponentEdge[];
 	moduleImports: SemanticModuleImport[];
 	importOrder?: string[];
@@ -120,6 +122,7 @@ export type MutableSemanticGraphArtifact = {
 		readonly keywordSpan?: SourceSpan;
 	}>;
 	branchSites: SemanticBranchSite[];
+	servedValueReads?: import('../../artifacts.ts').SemanticServedValueRead[];
 	markup: SemanticMarkupArtifact;
 	diagnostics: SemanticGraphDiagnostic[];
 	moduleGraphInterface: ModuleGraphInterfaceArtifact;
@@ -227,6 +230,8 @@ export type WalkState = {
 	componentsWithoutBlock?: ReadonlySet<string>;
 	/** Analyzer symbol id of each state() declaration whose initializer holds a class instance, to its graph binding id. */
 	readonly stateClassBindings: Map<number, string>;
+	/** Where each name starts whose declaration made state, a computed, a handle, a shared value or an alias of one. */
+	readonly graphDeclarations: Set<number>;
 	/** The class instances written to a state after it is created, by the state's graph node id. */
 	readonly assignedClassInstances: Map<string, ReadonlyArray<AssignedClassInstance>>;
 	currentComponentName: string | null;
@@ -244,6 +249,8 @@ export type WalkState = {
 	readonly keyedRepeatItemSpans: Map<string, { readonly start: number; readonly end: number }>;
 	/** The `index` identifier and collection expression of each keyed repeat that declares an index, by repeat id. */
 	readonly keyedRepeatIndexes: Map<string, { readonly index: Node; readonly collection: Node }>;
+	/** Where the node being walked starts. */
+	walkedAt: number | null;
 	currentHostNodeId: string | null;
 	// Set while walking a branch arm's own body. `hostNodeId` is the enclosing
 	// host at arm entry: a read still seeing it has no host of its own inside
@@ -449,6 +456,7 @@ export function createWalkState(input: {
 		behaviorCallbackComponentNames: new Set(),
 		handledTemplateValues: new WeakSet<object>(),
 		stateClassBindings: new Map(),
+		graphDeclarations: new Set(),
 		assignedClassInstances: new Map(),
 		currentComponentName: null,
 		currentComponentId: null,
@@ -458,6 +466,7 @@ export function createWalkState(input: {
 		currentBranchSiteIds: [],
 		currentBranchArms: [],
 		currentKeyedRepeatScopeIds: [],
+		walkedAt: null,
 		keyedRepeatItemSpans: new Map(),
 		keyedRepeatIndexes: new Map(),
 		currentHostNodeId: null,

@@ -57,6 +57,48 @@ export function documentHeadCarriesText(source: string | undefined): boolean {
 	return heads.length === 0 || heads.some(carriesText);
 }
 
+/** Whether the Document draws a `<title>` in its head on every page, whatever the page is. */
+export function documentHasTitle(source: string | undefined): boolean {
+	if (source === undefined) return false;
+	let file: SourceFile;
+	try {
+		file = parseSource(source, 'document.tsui');
+	} catch {
+		return false;
+	}
+	const component = defaultExportedFunction(file);
+	if (!component) return false;
+	let found = false;
+	walk(component, {
+		JSXElement(element, context) {
+			if (tagOf(element) !== 'title' || !alwaysInHead(element, component, file)) return;
+			found = true;
+			context.stop();
+		},
+	});
+	return found;
+}
+
+function alwaysInHead(title: JSXElement, component: FunctionNode, file: SourceFile): boolean {
+	let inHead = false;
+	for (let node = file.parentOf(title); node; node = file.parentOf(node)) {
+		if (node === component) return inHead;
+		if (node.type === 'JSXElement') {
+			const tag = tagOf(node);
+			inHead ||= tag === 'head';
+			// Another component decides for itself whether its children are drawn.
+			if (!inHead) return false;
+		} else if (!ALWAYS_DRAWN.has(node.type)) return false;
+	}
+	return false;
+}
+
+const ALWAYS_DRAWN: ReadonlySet<string> = new Set([
+	'JSXFragment',
+	'JSXCodeBlock',
+	'ParenthesizedExpression',
+]);
+
 function carriesText(head: JSXElement): boolean {
 	let found = false;
 	const visit = (element: TextElement, context: WalkContext) => {

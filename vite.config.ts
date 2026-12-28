@@ -243,6 +243,8 @@ const buildOrder: PackUserConfig[] = [
 			'vite/route-href': './src/vite/entries/route-href.ts',
 			'vite/route-types': './src/vite/route-typegen.ts',
 		},
+		// The types behind `./nitro-types`.
+		copy: [{ from: ['./src/nitro-types.d.ts'] }],
 	}),
 	marklessPack({
 		packageName: 'core',

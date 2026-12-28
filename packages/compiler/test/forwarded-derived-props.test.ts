@@ -237,9 +237,9 @@ export function Detail({ place }: { readonly place: { readonly search: string; r
 		symbols: [],
 	});
 	const runner = result.symbolModules.modules.find((module) => module.kind === 'async-computed-runner');
-	expect(runner?.source).toContain('read("prop:props", ["place", "search"])');
-	expect(runner?.source).toContain('read("prop:props", ["place", "pathname"])');
-	expect(runner?.source).not.toContain('read("prop:props", ["place"])');
+	expect(runner?.source).toContain('marklessRead("prop:props", ["place", "search"])');
+	expect(runner?.source).toContain('marklessRead("prop:props", ["place", "pathname"])');
+	expect(runner?.source).not.toContain('marklessRead("prop:props", ["place"])');
 	// Where `place` ends in each path is the analyzer's record; it stays out of what the page is served.
 	expect(
 		result.semanticGraph.graphBindings.find((binding) => binding.name === 'note')?.dependencies?.map((dependency) => dependency.local),
@@ -264,8 +264,8 @@ export function Report({ filters }: { readonly filters: { readonly area: { reado
 		symbols: [],
 	});
 	const runner = result.symbolModules.modules.find((module) => module.kind === 'async-computed-runner');
-	expect(runner?.source).toContain('read("prop:props", ["filters", "area", "region"])');
-	expect(runner?.source).not.toContain('read("prop:props", ["filters", "area"])');
+	expect(runner?.source).toContain('marklessRead("prop:props", ["filters", "area", "region"])');
+	expect(runner?.source).not.toContain('marklessRead("prop:props", ["filters", "area"])');
 });
 
 // A whole-bag read cannot be routed to the page, and the child's own cell drops routed keys, so the build refuses it rather than ship undefined fields.
@@ -323,8 +323,8 @@ export function Pair() @{
 	]);
 	const runners = result.symbolModules.modules.filter((module) => module.kind === 'async-computed-runner');
 	const gateRunner = runners.find((module) => module.source.includes('[left, right]'));
-	expect(gateRunner?.source).toContain('const left = read("computed:left"');
-	expect(gateRunner?.source).toContain('const right = read("computed:right"');
+	expect(gateRunner?.source).toContain('const left = marklessRead("computed:left"');
+	expect(gateRunner?.source).toContain('const right = marklessRead("computed:right"');
 });
 
 // A component that hands a prop on keeps no copy of it, so its own handler reads the prop through the graph, where the route answers.
@@ -392,10 +392,10 @@ export function Panel({ info }: { readonly info: { readonly 'tag-name': string }
 		(module) => module.kind === 'async-computed-runner',
 	);
 	expect(runner?.source).toContain(
-		'const t = { "doubled": read("shared:src/panel.tsui#tally/computed:doubled") };',
+		'const t = { "doubled": marklessRead("shared:src/panel.tsui#tally/computed:doubled") };',
 	);
 	expect(runner?.source).toContain(
-		'const info = { "tag-name": read("prop:props", ["info", "tag-name"]) };',
+		'const info = { "tag-name": marklessRead("prop:props", ["info", "tag-name"]) };',
 	);
 	expect(result.publicRenderModule.ssrModuleSource).toContain(
 		'const t={"doubled":marklessSsrReadPublicPath(marklessSsrRenderStateValues.get("shared:src/panel.tsui#tally/computed:doubled"),[])};',

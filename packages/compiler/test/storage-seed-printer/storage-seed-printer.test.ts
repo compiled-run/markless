@@ -118,7 +118,9 @@ export function App() @{
 		symbols: [],
 	});
 
-	expect(result.semanticGraph.graphBindings).toEqual([]);
+	expect(result.semanticGraph.graphBindings).toEqual([
+		expect.objectContaining({ name: 'cap', initialValue: '' }),
+	]);
 	expect(result.semanticGraph.diagnostics.map((diagnostic) => diagnostic.code)).toEqual([
 		'MARKLESS_STORAGE_KEY_STATIC',
 	]);

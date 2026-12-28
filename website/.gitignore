@@ -21,6 +21,11 @@ components/docs/code/generated/
 # Written by tooling/docs-data.ts on every dev and build start; names hash the page path and offset.
 components/docs/generated-data/
 
+# Written by tooling/errors.ts from components/docs/errors/entries/ on install and when a build, the dev server, the typecheck or the tests start.
+components/docs/errors/errors-codes.ts
+components/docs/errors/errors-index.ts
+components/docs/errors/errors-*.tmp
+
 # Downloaded source recordings and rendered masters; scripts/audio/build.ts reads and writes them.
 audio-src/raw/
 audio-src/out/

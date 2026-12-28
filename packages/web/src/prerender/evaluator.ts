@@ -53,10 +53,12 @@ import {
 	marklessRosterRenderContext,
 	marklessRosterSeedPass,
 	sharedSeedPass,
+	type SharedSeedPass,
 } from './shared-seed-slot.ts';
 import { branchArmIdrefResolution } from '../ssr-data/branch-arm-idrefs.ts';
 import { asyncPlanes } from '../reconcile-plane-slot.ts';
 
+declare const __MARKLESS_LATE_SPREADS__: boolean;
 declare const __MARKLESS_FRESH_SHARED_SEEDS__: boolean;
 
 // This evaluator is the seam where a SERIALIZED protocol payload meets the
@@ -118,6 +120,8 @@ export type PrerenderDataDefinition = {
 		readonly hostPrefix: string;
 		readonly symbolPrefix: string;
 		readonly boundSymbols?: Readonly<Record<string, string>>;
+		// The ids this placement gives its elements: each shared() handle with the text, or where the child's props hold it.
+		readonly ownIds?: ReadonlyArray<readonly [handle: string, from: string | ReadonlyArray<string>]>;
 		readonly props: ReadonlyArray<{
 			readonly name: string;
 			readonly kind: string;
@@ -140,6 +144,13 @@ export type PrerenderDataDefinition = {
 	// The same-module edge chains that place this component, from a component nothing in the module places.
 	readonly placements?: ReadonlyArray<ReadonlyArray<OwnerPlacementStep>>;
 	readonly propCellId?: string | null;
+	// Files the ids its `edges` give, ahead of the roster; only where one of them gives any.
+	readonly fileOwnIds?: (
+		context: Pick<Parameters<SharedSeedPass>[0], 'surface' | 'readEdgeProp'>,
+		edges: ReadonlyArray<NonNullable<PrerenderDataDefinition['edges']>[number]>,
+		read: PrerenderRead,
+		seeds: Map<string, unknown>,
+	) => void;
 	// The shared() element() handles a rendered instance of this component binds,
 	// published by the compiler so a widget's seed phase can file them before any
 	// part renders. Absent when it binds none.
@@ -590,6 +601,8 @@ export async function renderPrerenderBranch(
 		...arm,
 		armRecords: {
 			...armRecords,
+			...((typeof __MARKLESS_LATE_SPREADS__ === 'undefined' || __MARKLESS_LATE_SPREADS__) &&
+				output.view?.lateSpreads && { lateSpreads: output.view.lateSpreads as ResumeArmRecordSet['lateSpreads'] }),
 			...(lists.length > 0 && { keyedRepeats: lists }),
 			...(flips.length > 0 && { branches: [...(armRecords.branches ?? []), ...flips] }),
 			...(nested.length > 0 && { asyncBoundaries: nested }),

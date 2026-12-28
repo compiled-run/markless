@@ -1,6 +1,7 @@
 // Child process entry: builds one app's client environment, then writes what the later environments read.
 import { readFileSync, writeFileSync } from 'node:fs';
 import type { Plugin, ViteBuilder } from 'vite';
+import { leaveMixedVersionsToTheParent } from '../mixed-versions.ts';
 import type { ClientBuildHandoff } from '../types.ts';
 import {
 	CLIENT_CONFIG_MISMATCH_EXIT,
@@ -18,6 +19,7 @@ type ClientBuildPlugin = Plugin & {
 };
 
 reportClientBuildProgress();
+leaveMixedVersionsToTheParent();
 const request = JSON.parse(readFileSync(process.argv[2]!, 'utf8')) as ClientBuildRequest;
 try {
 	const { createBuilder } = (await import(request.vite)) as typeof import('vite');
@@ -36,7 +38,6 @@ try {
 	writeFileSync(request.handoffFile, JSON.stringify(await plugin.api.buildClientOnly(builder)));
 	process.exit(0);
 } catch (error) {
-	console.error(error);
 	writeFileSync(request.handoffFile, JSON.stringify(clientBuildFailureReason(error)));
 	process.exit(1);
 }

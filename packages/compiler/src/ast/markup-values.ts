@@ -29,8 +29,11 @@ export function takeOffTypes(node: Node): void {
 }
 
 // `(a, b)` keeps its parentheses: without them its text is two arguments or two list items wherever it is copied.
-function plainValue(value: Expression): Expression {
-	let current = value;
+export function plainValue(value: Expression): Expression;
+export function plainValue(value: Node | undefined): Node | undefined;
+export function plainValue(value: Node | undefined): Node | undefined {
+	if (!value) return undefined;
+	let current: Node = value;
 	while (
 		(is.Wrapper(current) && current.expression.type !== 'SequenceExpression') ||
 		current.type === 'TSInstantiationExpression'

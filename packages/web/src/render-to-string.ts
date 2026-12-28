@@ -1,3 +1,4 @@
+import { STORAGE_COOKIES_LIMIT } from './fns/storage-cookie-limit.ts';
 import { reportedRuns, type LoadReports } from './load-reports.ts';
 import {
 	createStorageCookieReader,
@@ -38,6 +39,7 @@ import {
 	PROTOCOL_VISIBLE_EVENT_NAME,
 	constantSyncPolicyCode,
 	formatEventHostEntries,
+	isInPlaceSubmitPolicy,
 	syncPolicyNeverActs,
 	type ProtocolEventHostEntry,
 } from '@markless/serializer/protocol';
@@ -83,7 +85,11 @@ import { marklessRosterPositions } from './prerender/shared-seed-slot.ts';
 import { derivePrerenderResumeRecords } from './prerender/evaluator.ts';
 import type { FieldReads } from './fns/field-properties.ts';
 import { createInlineFieldCaptureSource } from './inline/field-capture.ts';
-import { createEarlyEventCaptureSource } from './inline/early-events.ts';
+import {
+	authoredEarlyPolicySource,
+	createEarlyEventCaptureSource,
+	EARLY_CAPTURE_PROPERTY,
+} from './inline/early-events.ts';
 import {
 	escapeInlineScript,
 	heldScriptTexts,
@@ -99,6 +105,7 @@ import {
 	createInlineGlobalRelaySource,
 	globalEventNames,
 } from './inline/global-relay.ts';
+import { createInlineDragDataSource } from './inline/drag-data.ts';
 import { CONTAINER_REASK_PROPERTY } from './resume-return-reask.ts';
 import {
 	servedElementAt,
@@ -106,6 +113,7 @@ import {
 	servedLocatorPaths,
 	withElementAttributes,
 } from './locator-paths.ts';
+import { enclosingHost, throughPolicies } from './enclosing-policies.ts';
 
 export { prepareSsrResumeRecords } from './prerender/records.ts';
 export { CONTAINER_RETIRE_PROPERTY } from './payload-resume-registry.ts';
@@ -329,6 +337,7 @@ export async function assembleSsrContainer(
 	const sourceMatchesRenderMode = artifactSources?.executionLog === executionLog;
 	const syncPolicy = hasSyncPolicies(view);
 	const graphSyncPolicy = hasGraphSyncPolicies(view);
+	const guardTable = servesGuardTable(view);
 	const sharedGraphPolicy =
 		graphSyncPolicy && shouldEmitInlineRuntime(options.inlineRuntimeRegistry, 'sync-policy');
 	const defaultSource =
@@ -338,7 +347,9 @@ export async function assembleSsrContainer(
 					? artifactSources.graphSyncPolicyOwner
 					: artifactSources.graphSyncPolicyConsumer
 				: syncPolicy
-					? artifactSources.syncPolicy
+					? guardTable
+						? artifactSources.syncPolicy
+						: (artifactSources.markPolicy ?? artifactSources.syncPolicy)
 					: artifactSources.event
 			: defaultInlineResumerSource({
 					executionLog,
@@ -346,6 +357,7 @@ export async function assembleSsrContainer(
 					resumeModuleUrl,
 					sharedGraphPolicy,
 					syncPolicy,
+					guardTable,
 				});
 	const overlayPrimer = hasOverlayMark(output.html);
 	const fieldCapture = createInlineFieldCaptureSource(browserEvents(view), artifactSources?.fieldCapture);
@@ -375,6 +387,7 @@ export async function assembleSsrContainer(
 								renderInlineResumerPageSource(
 									defaultSource,
 									inlineResumerPage(view),
+									syncPolicy,
 								)),
 					options.nonce,
 					selectedResumeModuleUrl,
@@ -384,6 +397,7 @@ export async function assembleSsrContainer(
 					overlayPrimer,
 					deferredTriggerSource(view) +
 						createInlineGlobalRelaySource(browserEventNames(view), artifactSources?.globalRelay) +
+						dragDataSource(browserEventNames(view), artifactSources) +
 						storageWakeSource(state, selectedResumeModuleUrl, artifactSources?.wakes, selfWake ? false : storageWake) +
 						sharedWakeSource(state) +
 						returnWakeSource(view, selectedResumeModuleUrl, artifactSources?.wakes) +
@@ -461,7 +475,13 @@ export async function assembleSsrContainer(
 		? ''
 		: options.arrives
 			? fieldCapture
-			: createEarlyEventCaptureSource(elementEventNames(view)) +
+			: createEarlyEventCaptureSource(
+					elementEventNames(view),
+					artifactSources?.earlyCapture,
+					cancelsAtPress(view)
+						? (artifactSources?.earlyPolicy ?? authoredEarlyPolicySource())
+						: undefined,
+				) +
 				createEarlyGlobalEventCaptureSource(browserEventNames(view)) +
 				fieldCapture;
 	const capture = inlineScript(captureSource);
@@ -554,6 +574,7 @@ export async function assemblePrerenderPageParts(
 							eventNames,
 							artifactInlineResumerSources(component)?.globalRelay,
 						) +
+						dragDataSource(eventNames, artifactInlineResumerSources(component)) +
 						storageWakeSource(state, resumeModuleUrl, wakes, !selfWake) +
 						sharedWakeSource(state) +
 						returnWakeSource(view, resumeModuleUrl, wakes) +
@@ -771,8 +792,10 @@ function renderStorageSeedScript(
 	// (fallback on miss/throw), publish it into the landing slot the runtime
 	// consumes, and set the no-flash data attribute on <html>. The attribute name
 	// is precomputed (sanitized) so a derived markless:<key> becomes data-markless-<key>.
-	// The cookie is read first: it is the value a server render with this request saw.
-	const source = `(()=>{const s=globalThis[Symbol.for(${JSON.stringify(STORAGE_SLOT_SYMBOL_KEY)})]||={},c=document.cookie.split('; ');for(const[k,d,a,f,n]of ${escapeScriptJson(JSON.stringify(seeds.map((seed) => [seed.slotKey, seed.driverKey, storageAttributeName(seed.driverKey), seed.fallback, storageCookieName(seed.driverKey)])))}){let v=f;try{const e=c.find(e=>e.startsWith(n+'='));v=e?decodeURIComponent(e.slice(n.length+1)):localStorage.getItem(d)??f}catch{}s[k]=v;document.documentElement.setAttribute(a,v)}})()`;
+	// localStorage is read first: a value too big for the cookies is only there, whatever an older cookie says.
+	// Cookies that together grew past the limit lose the largest that localStorage also holds, so requests stay accepted.
+	const prefix = JSON.stringify(storageCookieName(''));
+	const source = `(()=>{const s=globalThis[Symbol.for(${JSON.stringify(STORAGE_SLOT_SYMBOL_KEY)})]||={},c=document.cookie.split('; ');for(const[k,d,a,f,n]of ${escapeScriptJson(JSON.stringify(seeds.map((seed) => [seed.slotKey, seed.driverKey, storageAttributeName(seed.driverKey), seed.fallback, storageCookieName(seed.driverKey)])))}){let v=null;try{v=localStorage.getItem(d)}catch{}try{const e=v===null&&c.find(e=>e.startsWith(n+'='));if(e)v=decodeURIComponent(e.slice(n.length+1))}catch{}s[k]=v??=f;document.documentElement.setAttribute(a,v)}const o=c.filter(e=>e.startsWith(${prefix})).sort((a,b)=>b.length-a.length);let t=o.join('; ').length+2;for(const e of o)if(t>${STORAGE_COOKIES_LIMIT})try{const n=e.slice(0,e.indexOf('='));if(localStorage.getItem(decodeURIComponent(n.slice(${prefix}.length)))!==null){document.cookie=n+'=;path=/;max-age=0';t-=e.length+2}}catch{}})()`;
 	return `<script${nonceAttribute}>${escapeInlineScript(source)}</script>`;
 }
 
@@ -1026,6 +1049,19 @@ export function armGlobalRelaySource(
 	return createInlineGlobalRelaySource(armEventNames(armRecords), sources?.globalRelay);
 }
 
+const dragDataSource = (
+	eventNames: ReadonlyArray<string>,
+	sources: InlineResumerSourceVariants | undefined,
+) => createInlineDragDataSource(eventNames, sources?.dragData, sources?.wakes?.moduleLoader);
+
+// A streamed arm can bring the page's first drag.
+export function armDragDataSource(
+	armRecords: ProtocolArmRecordSet,
+	sources: InlineResumerSourceVariants | undefined,
+): string {
+	return dragDataSource(armEventNames(armRecords), sources);
+}
+
 // A streamed arm can bring the page's first handler that reads its field.
 export function armFieldCaptureSource(
 	armRecords: ProtocolArmRecordSet,
@@ -1129,6 +1165,7 @@ const DEFERRED_EVENT_NAMES: ReadonlyArray<string> = [
 export function createSyncPolicyTable(): {
 	readonly policies: ProtocolSyncPolicy[];
 	readonly entry: (policy: ProtocolSyncPolicy | undefined) => ProtocolEventHostEntry['policy'];
+	readonly policyOf: (entry: ProtocolEventHostEntry['policy']) => ProtocolSyncPolicy | undefined;
 } {
 	const policies: ProtocolSyncPolicy[] = [];
 	const rows = new Map<string, number>();
@@ -1142,6 +1179,18 @@ export function createSyncPolicyTable(): {
 			let row = rows.get(key);
 			if (row === undefined) rows.set(key, (row = policies.push(policy) - 1));
 			return row;
+		},
+		policyOf(entry) {
+			if (typeof entry === 'number') return policies[entry];
+			// An in-place form's check cannot be combined with another policy.
+			if (entry !== 'p' && entry !== 's' && entry !== 'ps') return undefined;
+			return {
+				when: { type: 'constant-truthy', value: true },
+				actions: [
+					...(entry.includes('p') ? (['preventDefault'] as const) : []),
+					...(entry.includes('s') ? (['stopPropagation'] as const) : []),
+				],
+			};
 		},
 	};
 }
@@ -1265,6 +1314,18 @@ export function withEventHostMarks(
 	policyTable: ReturnType<typeof createSyncPolicyTable>,
 	anchors: ServedAnchors = [],
 ): string {
+	const { tree, marks } = eventHostMarks(view, html, policyTable, anchors);
+	return writeEventHostMarks(html, tree.nameEnds, marks);
+}
+
+type HostView = Parameters<typeof withEventHostMarks>[0];
+
+function eventHostMarks(
+	view: HostView,
+	html: string,
+	policyTable: ReturnType<typeof createSyncPolicyTable>,
+	anchors: ServedAnchors,
+) {
 	const tree = servedElementTree(html);
 	const marks: EventHostMarks = new Map();
 	const indexes = (locators: ReadonlyArray<{ hostNodeId: string; index: number }>) =>
@@ -1359,7 +1420,69 @@ export function withEventHostMarks(
 	}
 	for (const branch of view.branches ?? [])
 		if (!branch.servedArmRecords) addPaintedArmPolicyMarks(marks, tree, branch, policyTable);
-	return writeEventHostMarks(html, tree.nameEnds, marks);
+	addEnclosingPolicies(marks, tree, policyTable);
+	return { tree, marks };
+}
+
+// In document order, so the host around an entry already says what the hosts around it do.
+function addEnclosingPolicies(
+	marks: EventHostMarks,
+	tree: ReturnType<typeof servedElementTree>,
+	policyTable: ReturnType<typeof createSyncPolicyTable>,
+) {
+	for (const index of [...marks.keys()].sort((a, b) => a - b)) {
+		const entries = marks.get(index)!;
+		entries.forEach((entry, at) => {
+			if (entry.ref === PROTOCOL_EVENT_HOST_DELEGATED_REF) return;
+			if (entry.ref === undefined && entry.policy === undefined) return;
+			const outer = policyTable.policyOf(
+				enclosingHost(tree.elements, marks, index, entry.name)?.entry.policy,
+			);
+			if (!outer) return;
+			const inner = policyTable.policyOf(entry.policy);
+			if (entry.policy !== undefined && !inner) return;
+			const through = throughPolicies(inner, outer);
+			if (through !== inner) entries[at] = { ...entry, policy: policyTable.entry(through) };
+		});
+	}
+}
+
+/**
+ * A streamed arm's events with what the hosts around them do to the press: the stream boot reads only the arm's own
+ * records, up to the first policy it finds.
+ */
+export function withPoliciesAroundArm(
+	armRecords: ProtocolArmRecordSet,
+	output: Pick<SsrRenderOutput, 'html' | 'structure'>,
+	view: ProtocolViewPayload,
+	boundaryId: string,
+): ProtocolArmRecordSet {
+	if (!armRecords.events.length || !cancelsAtPress(view)) return armRecords;
+	const policyTable = createSyncPolicyTable();
+	const anchors = output.structure?.anchors ?? [];
+	const { tree, marks } = eventHostMarks(view, output.html, policyTable, anchors);
+	const boundary = view.asyncBoundaries.find((candidate) => candidate.id === boundaryId);
+	const start = boundary && tree.commentElementIndexes[boundary.startAnchor.index];
+	const arm = anchors.find((anchor) => anchor.kind === 'async' && anchor.id === boundaryId);
+	if (start === undefined || !arm) return armRecords;
+	const end = start + arm.elementEnd - arm.elementStart;
+	const placed = new Map(armRecords.locators.map((locator) => [locator.hostNodeId, locator.index]));
+	return {
+		...armRecords,
+		events: armRecords.events.map((event) => {
+			const index = placed.get(event.hostNodeId);
+			if (index === undefined || !protocolEventDispatchesMarkless(event)) return event;
+			const around = enclosingHost(tree.elements, marks, start + index, event.eventName);
+			const inArm = !!around && around.index >= start && around.index < end;
+			// The stream boot itself goes on from a host without a policy to the next one in the arm.
+			if (!around || (inArm && !event.syncPolicy)) return event;
+			const syncPolicy = throughPolicies(
+				event.syncPolicy,
+				policyTable.policyOf(around.entry.policy),
+			);
+			return syncPolicy === event.syncPolicy ? event : { ...event, syncPolicy };
+		}),
+	};
 }
 
 /**
@@ -1418,6 +1541,7 @@ function storagePaintWiring(
 		inPlaceFormChecksSource(view, sources),
 		hasSyncPolicies(view),
 		hasGraphSyncPolicies(view),
+		servesGuardTable(view),
 		sharedWakeSource(state),
 		Object.keys(view.asyncRunners ?? {}),
 		hasUnsettledAsyncBoundaryRunner(view, state),
@@ -1513,11 +1637,9 @@ export function splitEarlyEventCapture(head: string): {
 	readonly capture: string;
 	readonly rest: string;
 } {
-	// Built here, not at module scope, so a bundle that never splits drops this function whole.
-	const captureStart = `>${escapeInlineScript(createEarlyEventCaptureSource([]).slice(0, -'[]);'.length))}`;
-	const start = head.startsWith('<script') ? head.indexOf(captureStart) : -1;
-	if (start === -1 || head.lastIndexOf('<', start) !== 0) return { capture: '', rest: head };
-	const end = head.indexOf('</script>', start) + '</script>'.length;
+	const end = head.indexOf('</script>') + '</script>'.length;
+	if (!head.startsWith('<script') || !head.slice(0, end).includes(EARLY_CAPTURE_PROPERTY))
+		return { capture: '', rest: head };
 	return { capture: head.slice(0, end), rest: head.slice(end) };
 }
 
@@ -1633,6 +1755,21 @@ function hasSyncPolicies(view: ProtocolViewPayload): boolean {
 	return viewSyncPolicies(view).length > 0;
 }
 
+// A policy its mark cannot state is a row of the guard table. An arm still to come may bring one.
+function servesGuardTable(view: ProtocolViewPayload): boolean {
+	return (
+		view.asyncBoundaries.length > 0 ||
+		viewSyncPolicies(view).some(
+			(policy) => !constantSyncPolicyCode(policy) && !syncPolicyNeverActs(policy),
+		)
+	);
+}
+
+// An in-place form's submit stays the browser's until the boot is there to send it.
+function cancelsAtPress(view: ProtocolViewPayload): boolean {
+	return viewSyncPolicies(view).some((policy) => !isInPlaceSubmitPolicy(policy));
+}
+
 function hasGraphSyncPolicies(view: ProtocolViewPayload): boolean {
 	return viewSyncPolicies(view).some(syncPolicyReadsGraph);
 }
@@ -1671,6 +1808,7 @@ function defaultInlineResumerSource(options: {
 	readonly resumeModuleUrl: string | undefined;
 	readonly sharedGraphPolicy: boolean;
 	readonly syncPolicy: boolean;
+	readonly guardTable: boolean;
 }): string {
 	const debug = typeof __MARKLESS_DEBUG_ENABLED__ !== 'undefined' && __MARKLESS_DEBUG_ENABLED__;
 	return createInlineResumerSource({

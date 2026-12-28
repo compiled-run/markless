@@ -12,7 +12,6 @@ export {
 	SERVER_ONLY_PROP_READS_META,
 	symbolVirtualModuleSourceFile,
 } from './source-module.ts';
-export { optimizedDepsToInclude } from './optimized-deps.ts';
 export { isRecordsWriter, recordsOwner, type CompiledRecordsAsset } from './build/compiled-records.ts';
 export {
 	preloadLazySymbolModules,

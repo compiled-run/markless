@@ -10,7 +10,7 @@ import { refuseOldEnding } from '@markless/compiler/source-files';
 import type { TransformPluginContext } from 'rolldown';
 import { importedModuleConstants, missingConstantSources } from './module-constants.ts';
 import { normalize } from 'pathe';
-import { throwMissingImports } from './missing-imports.ts';
+import { isMissingImport, throwMissingImports } from './missing-imports.ts';
 import { importedFunctionWrites, missingFunctionWriteSources } from './function-writes.ts';
 import {
 	MARKLESS_EXECUTION_LOG_MODULE_ID,
@@ -99,6 +99,39 @@ export async function transformHook(
 	if (virtualId.startsWith(MARKLESS_VIRTUAL_PREFIX)) {
 		return null;
 	}
+	// From here on a save waits for this compile, so the text checked next cannot be replaced while it is compiled.
+	ctx.state.runningCompiles.start(pathname(id));
+	try {
+		return await compileSource(ctx, pluginContext, await savedText(ctx, pluginContext, code, id), id);
+	} finally {
+		ctx.state.runningCompiles.finish(pathname(id));
+	}
+}
+
+// A file can be saved after a request read it and before its compile began. Compiled after the save's
+// clean-up, that text would leave its facts beside those of the new one, so the new text is compiled instead.
+async function savedText(
+	ctx: MarklessHookContext,
+	pluginContext: TransformPluginContext,
+	code: string,
+	id: string,
+): Promise<string> {
+	const saved = ctx.internalOptions.lastSavedText?.(pathname(id));
+	if (saved === undefined || code === saved) return code;
+	// Another plugin may have changed the text on its way here; the map keeps it as it was read.
+	const read = pluginContext.getCombinedSourcemap().sourcesContent?.[0] ?? code;
+	if (read === saved) return code;
+	const current = await ctx.internalOptions.readSavedText?.(pathname(id));
+	return current === undefined || current === read ? code : current;
+}
+
+async function compileSource(
+	ctx: MarklessHookContext,
+	pluginContext: TransformPluginContext,
+	code: string,
+	id: string,
+) {
+	const currentEnvironment = ctx.getEnvironment(pluginContext);
 	ctx.internalOptions.callerDecided?.gate.expect(id);
 	const sharedServerSource =
 		ctx.internalOptions.dev === true ? undefined : serverSharedSourceRequest(id, currentEnvironment);
@@ -146,7 +179,6 @@ async function compileRequest(
 			manifestSource,
 		);
 	}
-	ctx.state.runningCompiles.start(source);
 	try {
 		return await runTransformSteps(request);
 	} catch (error) {
@@ -158,8 +190,6 @@ async function compileRequest(
 			error,
 		);
 		throw error;
-	} finally {
-		ctx.state.runningCompiles.finish(source);
 	}
 }
 
@@ -294,6 +324,8 @@ function refuseMissingImports(
 		],
 		spans: () => importSpecifierSpans(code, source, { usedAsValue: true }),
 		resolve: (specifier) => pluginContext.resolve(specifier, source, { skipSelf: true }),
+		// Vite's own field; Rolldown's type of the context does not name it.
+		environment: 'environment' in pluginContext ? pluginContext.environment : undefined,
 	});
 }
 
@@ -407,10 +439,11 @@ async function runFirstPassTransform(
 					provisional.moduleImports,
 					moduleLinkArtifacts,
 					interfaceCompileInput(ctx),
+					ctx,
 					provisionalImports,
 				);
-			} catch {
-				throw error;
+			} catch (barrelError) {
+				throw isMissingImport(barrelError) ? barrelError : error;
 			}
 			const provisionalChildren = mergeLinkedModuleChildren(
 				provisionalImports,

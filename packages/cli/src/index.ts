@@ -1,5 +1,3 @@
-import { findNodeAtLocation, parseTree } from 'jsonc-parser';
-import { isMarklessSourceFile } from '@markless/compiler/source-files';
 import { basename, dirname, normalize, resolve } from 'pathe';
 import { withoutTrailingSlash } from 'ufo';
 import {
@@ -888,7 +886,7 @@ async function starterFiles(
 			),
 		);
 
-	const renderedFiles = renderTemplateFiles(files, {
+	return renderTemplateFiles(files, {
 		devUrl: `http://localhost:${STARTER_DEV_PORTS[options.starter]}`,
 		install: `${options.packageManager} install`,
 		lintNote: alone ? '' : ' (in this workspace, `vp lint` typed by hand skips `.tsui`)',
@@ -896,34 +894,6 @@ async function starterFiles(
 		packageName: packageName(options.target),
 		run: `${options.packageManager} run`,
 	});
-	return renderedFiles.map((file) =>
-		file.path === 'tsconfig.json'
-			? { ...file, contents: withTypeCheckedPaths(file.contents, renderedFiles) }
-			: file,
-	);
-}
-
-const isTypeCheckedFile = (path: string) => path.endsWith('.ts') || isMarklessSourceFile(path);
-
-// tsconfig `include` lists the template's own entry, then each top-level file or folder the starter writes TypeScript into, and nothing it does not write.
-// `pages` counts even when every page is MDX: nothing imports a page, so one added later is checked only from here.
-function withTypeCheckedPaths(tsconfig: string, files: readonly StarterFile[]): string {
-	const array = findNodeAtLocation(parseTree(tsconfig)!, ['include'])!;
-	const listed = (JSON.parse(tsconfig) as { include: string[] }).include;
-	const written = files
-		.filter(
-			(file) =>
-				file.path.startsWith('pages/') ||
-				(isTypeCheckedFile(file.path) && !file.path.startsWith('scripts/')),
-		)
-		.map((file) => file.path.split('/')[0]!);
-	const include = [...new Set(written)].toSorted((left, right) => left.localeCompare(right));
-	const items = [...listed, ...include].map((path) => JSON.stringify(path));
-	const oneLine = `[${items.join(', ')}]`;
-	// Written as the app's own `vp fmt` writes it (tabs as 4 columns, 100 per line), so `vp check` passes on a fresh app.
-	const fits = 4 + '"include": '.length + oneLine.length <= 100;
-	const value = fits ? oneLine : `[\n${items.map((item) => `\t\t${item}`).join(',\n')}\n\t]`;
-	return tsconfig.slice(0, array.offset) + value + tsconfig.slice(array.offset + array.length);
 }
 
 const CLI_MANIFEST_URL = new URL('../package.json', import.meta.url);

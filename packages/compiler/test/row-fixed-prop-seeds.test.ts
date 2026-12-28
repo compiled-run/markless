@@ -31,14 +31,14 @@ test('a prop shown beside the item is kept for new rows', async () => {
 	).toEqual([{ graphNodeId: 'prop:props', keys: [], deriveKeys: ['tag'], rowKeys: ['items'] }]);
 });
 
-test('a component that passes the prop on keeps it too', async () => {
+test('a component that passes the prop and the list on keeps both', async () => {
 	const { moduleGraphInterface } = await compile(`function Names({ tag, items }) @{
 	<ul>@for (const item of items; key item.id) { <li>{tag} {item.name}</li> }</ul>
 }
 export function Relay({ label, items }) @{ <section><Names tag={label} items={items} /></section> }`);
 	expect(
 		moduleGraphInterface.render.components.find((entry) => entry.componentName === 'Relay')?.derivedProps,
-	).toEqual(['label']);
+	).toEqual(['label', 'items']);
 });
 
 test('a prop a template expression and an @if both read stays in the cell', async () => {
@@ -88,9 +88,23 @@ export function Names({ items, plain, mixed, behind }) @{
 		{
 			graphNodeId: 'prop:props',
 			keys: [],
-			deriveKeys: ['plain', 'mixed', 'behind'],
+			deriveKeys: ['plain', 'behind'],
+			// `mixed` moves the rows of a fixed list too, so the list is kept whatever the caller fixed.
+			rowKeys: ['mixed', 'items'],
+		},
+	]);
+	expect(
+		await seeds(`function Name({ n }) @{ <i>{n}</i> }
+export function Names({ items, plain }) @{
+	<ul>@for (const item of items; key item.id) { <li><Name n={plain} /></li> }</ul>
+}`),
+	).toEqual([
+		{
+			graphNodeId: 'prop:props',
+			keys: [],
+			deriveKeys: ['plain'],
 			staticRowKeys: ['items'],
-			staticRowDerives: { plain: ['items'], mixed: ['items'], behind: ['items'] },
+			staticRowDerives: { plain: ['items'] },
 		},
 	]);
 	const [cell] = await seeds(`export function Names({ items, shown, most }) @{

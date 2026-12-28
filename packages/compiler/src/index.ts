@@ -174,6 +174,7 @@ export {
 	importedEmptyArmSlots,
 	importedRowBranchMints,
 	importedRowTextRuns,
+	importedTextBesideRows,
 	importedRowComponentMints,
 	importedRowSlotReaders,
 	importedRowTemplateMints,

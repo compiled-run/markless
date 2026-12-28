@@ -1,6 +1,6 @@
 import { isProjectedChildren } from './attach-start.ts';
 import { PROTOCOL_GLOBAL_EVENT_OWNER_ATTRIBUTE } from '@markless/serializer/protocol-global-events';
-import { protocolTextMark } from '@markless/serializer';
+import { PROTOCOL_PROP_GRAPH_NODE_PREFIX, protocolTextMark } from '@markless/serializer';
 import {
 	ENUMERATED_BOOLEAN_ATTRIBUTE,
 	marklessAttributeValue as attributeText,
@@ -22,6 +22,7 @@ import type {
 } from '@markless/yuku/yuku';
 import { is, isIdentifierName } from '@markless/yuku/yuku/utils';
 import { mentionsName } from '../../artifact-helpers/names.ts';
+import { rowsDecidedBy } from '../../artifact-helpers/prop-deciders.ts';
 import { globalEventAttribute, isEventAttribute, normalizeEventName } from '../../ast/events.ts';
 import { getIdentifierName, ownReturns, type FunctionNode } from '../../ast/nodes.ts';
 import { componentExportNames } from '../../ast/component-exports.ts';
@@ -56,11 +57,13 @@ import type {
 	SemanticExpression,
 	SemanticMarkupArtifact,
 	SemanticMarkupChunk,
+	ElementOwnId,
 	SemanticMarkupResidue,
 	SemanticMarkupSlot,
 	SelectedOptionOperands,
 	SemanticTextNeighbor,
 	SemanticTextRun,
+	SemanticTopLevelNode,
 	SourceSpan,
 } from '../../artifacts.ts';
 import { resolveSharedInstanceGraphPath, sharedInstanceVisibleFrom } from './collect-shared.ts';
@@ -81,14 +84,19 @@ import {
 	type StyleObjectLowering,
 } from './style-object.ts';
 import { componentMarkupRoot } from '../public-render/component-markup-root.ts';
-import { fragmentChildren, hostChildren, isTextSeparator, textMark } from './collect-elements.ts';
+import { fragmentChildren, hostChildren, isTextChild, isTextSeparator, textMark } from './collect-elements.ts';
 import { collectStyleScopes, takesStyleScopeClass } from '../public-render/style-scopes.ts';
 import { PROJECTION_PROP_NAME } from '../public-render/shared-seed-pass.ts';
 import { propsRestSignature } from './spread-event-guard.ts';
 import type { MutableSemanticGraphArtifact } from './types.ts';
 import { rawElementText } from '../../ast/raw-text.ts';
 import { detachedContentMode } from './detached-content.ts';
-import { aliasedItemPath, repeatItemBinding, type RepeatItemAlias } from './repeat-item-binding.ts';
+import {
+	aliasedItemPath,
+	repeatItemBinding,
+	type RepeatItemAlias,
+	writtenCollection,
+} from './repeat-item-binding.ts';
 import { memberReadPath } from './composite-reads.ts';
 import { NATIVE_FACTS, nativeCollectors, type NativeFactsHandle } from './native-facts-flag.ts';
 
@@ -124,6 +132,8 @@ type CollectionContext = {
 	readonly usedRepeatIds: Set<string>;
 	readonly loneTextPaths: Record<string, ReadonlyArray<number>[]>;
 	readonly rowTextRuns: Record<string, SemanticTextRun[]>;
+	readonly topLevelNodes: Record<string, ReadonlyArray<SemanticTopLevelNode>>;
+	readonly listsBesideNodes: string[];
 	branchIndex: number;
 	boundaryIndex: number;
 	styleScopeClass: string | null;
@@ -139,6 +149,7 @@ type CollectionContext = {
 	// The value of the `<select>` being emitted, which its options are matched against.
 	selectValue: MarkupValue | null;
 	readonly nestedLocalSource: ((expression: Node, inRow: boolean) => string | null) | null;
+	readonly readsHidingName: ((expression: Node) => boolean) | null;
 	readonly nativeFacts: NativeFactsHandle | null;
 	/** `@if` chains the build's target constants decide: the kept arm is emitted in place, the others not at all. */
 	readonly foldedIfs: ReadonlyMap<Node, number | null>;
@@ -166,6 +177,8 @@ type ChunkBuilder = {
 type TextPiece = Pick<SemanticTextRun, 'source' | 'start' | 'end'> & {
 	readonly index: number;
 	readonly value: boolean;
+	/** The text itself, when it is fixed. */
+	readonly text?: string;
 };
 type ChildPiece = TextPiece | SemanticTextNeighbor;
 
@@ -190,6 +203,7 @@ export function collectSemanticMarkup(input: {
 	readonly graph: MutableSemanticGraphArtifact;
 	readonly hostIds: WeakMap<object, string>;
 	readonly nestedLocalSource?: (expression: Node, inRow: boolean) => string | null;
+	readonly readsHidingName?: (expression: Node) => boolean;
 	readonly nativeFacts?: NativeFactsHandle | null;
 	readonly foldedIfs?: ReadonlyMap<Node, number | null>;
 	readonly foldedTexts?: ReadonlyMap<Node, string>;
@@ -208,6 +222,8 @@ export function collectSemanticMarkup(input: {
 		usedRepeatIds: new Set(),
 		loneTextPaths: {},
 		rowTextRuns: {},
+		topLevelNodes: {},
+		listsBesideNodes: [],
 		branchIndex: 0,
 		boundaryIndex: 0,
 		styleScopeClass: null,
@@ -217,6 +233,7 @@ export function collectSemanticMarkup(input: {
 		restName: null,
 		selectValue: null,
 		nestedLocalSource: input.nestedLocalSource ?? null,
+		readsHidingName: input.readsHidingName ?? null,
 		nativeFacts: NATIVE_FACTS ? (input.nativeFacts ?? null) : null,
 		foldedIfs: input.foldedIfs ?? new Map(),
 		foldedTexts: input.foldedTexts ?? new Map(),
@@ -280,6 +297,12 @@ export function collectSemanticMarkup(input: {
 			: {}),
 		...(Object.keys(context.rowTextRuns).length > 0
 			? { rowTextRuns: context.rowTextRuns }
+			: {}),
+		...(Object.keys(context.topLevelNodes).length > 0
+			? { topLevelNodes: context.topLevelNodes }
+			: {}),
+		...(context.listsBesideNodes.length > 0
+			? { listsBesideNodes: context.listsBesideNodes }
 			: {}),
 	};
 }
@@ -356,6 +379,7 @@ function appendText(builder: ChunkBuilder, path: ReadonlyArray<number>, text: st
 		builder.pieces[builder.pieces.length - 1] = {
 			...before,
 			source: `${before.source}+${JSON.stringify(text)}`,
+			text: before.text + text,
 			end: writtenTo(builder),
 		};
 		const own = NATIVE_FACTS ? builder.texts?.pop() : undefined;
@@ -366,11 +390,26 @@ function appendText(builder: ChunkBuilder, path: ReadonlyArray<number>, text: st
 	builder.pieces.push({
 		index: path.at(-1)!,
 		value: false,
+		text,
 		source: JSON.stringify(text),
 		start,
 		end: writtenTo(builder),
 	});
 	return 1;
+}
+
+// Each child is one piece, unless something wrote a number of nodes this pass does not know.
+function recordTopLevel(nodes: number, builder: ChunkBuilder, context: CollectionContext): void {
+	if (nodes < 2 || builder.pieces.length !== nodes) return;
+	context.topLevelNodes[builder.id] = builder.pieces.map((piece) =>
+		typeof piece === 'string'
+			? piece
+			: !('source' in piece)
+				? 'other'
+				: piece.value
+					? 'value'
+					: { text: piece.text! },
+	);
 }
 
 // The runs of text in an element whose children are all written.
@@ -434,10 +473,20 @@ function emitTextSlot(
 	context: CollectionContext,
 	repeat: { readonly id: string; readonly itemName: string } | null,
 ): number {
-	const residue = expressionResidue(expression, context, repeat, builder.componentName);
+	const direct = expressionResidue(expression, context, repeat, builder.componentName);
 	const raw =
 		getIdentifierName(expression) === PROJECTION_PROP_NAME ||
-		readsOwnChildrenProp(residue, context, builder.componentName);
+		readsOwnChildrenProp(direct, context, builder.componentName);
+	// Text a row hands a component has no element of its own to update, so its row is drawn again by what this source reads.
+	const residue: SemanticMarkupResidue =
+		repeat &&
+		!raw &&
+		direct.kind === 'graph-read' &&
+		builder.kind === 'component-projection' &&
+		path.length === 1 &&
+		!(NATIVE_FACTS && context.nativeFacts)
+			? { kind: 'authored-expression', source: expressionSource(expression, context.source) }
+			: direct;
 	const source =
 		residue.kind === 'authored-expression'
 			? residue.source
@@ -550,7 +599,7 @@ function emitNode(
 		const armTemplateIds = branchArms(node).map((arm, armIndex) => {
 			const id = `branch:${branchSiteId}:arm:${armIndex}`;
 			const armBuilder = createChunk(id, 'branch-arm', builder.componentName, NATIVE_FACTS && builder.texts != null);
-			emitNodes(arm, [0], armBuilder, context, repeat);
+			recordTopLevel(emitNodes(arm, [0], armBuilder, context, repeat), armBuilder, context);
 			context.chunks.push(finishChunk(armBuilder));
 			return id;
 		});
@@ -568,7 +617,7 @@ function emitNode(
 			(candidate) =>
 				!context.usedRepeatIds.has(candidate.id) &&
 				candidate.itemName === itemName &&
-				candidate.collectionSource === collectionSource &&
+				writtenCollection(candidate) === collectionSource &&
 				candidate.keySource === keySource,
 		);
 		if (semanticRepeat) context.usedRepeatIds.add(semanticRepeat.id);
@@ -576,7 +625,7 @@ function emitNode(
 		const rowTemplateId = `repeat:${repeatId}:row`;
 		const rowBuilder = createChunk(rowTemplateId, 'repeat-row', builder.componentName, NATIVE_FACTS && builder.texts != null);
 		const row: RowNames = { id: repeatId, itemName, aliases: binding?.aliases ?? [] };
-		emitNodes(node.body.body, [0], rowBuilder, context, row);
+		recordTopLevel(emitNodes(node.body.body, [0], rowBuilder, context, row), rowBuilder, context);
 		context.chunks.push(finishChunk(rowBuilder));
 
 		const emptyNodes = node.empty?.body ?? [];
@@ -724,14 +773,14 @@ function emitNode(
 	// The element an IDREF names carries the minted id. It is written before the
 	// authored attributes so the pair is emitted from one record, never from an
 	// author-visible string.
-	const mintedIdHandle = mintedElementIdHandle(context, node, elementAttributes);
-	if (mintedIdHandle) {
+	const mintedId = mintedElementId(context, node, elementAttributes, repeat, builder.componentName);
+	if (mintedId) {
 		append(builder, ' id="');
 		addSlot(builder, {
 			kind: 'attribute',
 			name: 'id',
 			coordinate: { kind: 'child-index', path },
-			residue: { kind: 'element-handle-id', handleGraphNodeId: mintedIdHandle },
+			residue: mintedId,
 			alwaysPresent: true,
 		});
 		append(builder, '"');
@@ -782,6 +831,7 @@ function emitNode(
 				spreadClassResidue = memberResidue(residue, 'class');
 				if (spreadClassResidue && !excludeNames.includes('class')) excludeNames.push('class');
 			}
+			if (mintedId?.ownId && !excludeNames.includes('id')) excludeNames.push('id');
 			if (showsOnlyOption && !excludeNames.includes('value')) excludeNames.push('value');
 			else if (showsSpreadValue && !excludeNames.includes('value')) {
 				const value = memberResidue(residue, 'value');
@@ -828,6 +878,7 @@ function emitNode(
 			isCssAnchorAttribute(name)
 		)
 			continue;
+		if (name === 'id' && mintedId) continue;
 		const idrefHandles = elementHandleIdrefTarget(context, node, name);
 		if (idrefHandles) {
 			// An omittable reference writes the whole attribute or nothing, rather
@@ -944,6 +995,10 @@ function emitNode(
 				? textRunsOf(builder.pieces, path)
 				: [];
 		if (runs.length > 0) (context.rowTextRuns[builder.id] ??= []).push(...runs);
+		if (nodes > 1)
+			for (const slot of builder.slots.slice(slotCount))
+				if (slot.kind === 'repeat' && slot.coordinate.path.length === path.length + 1)
+					context.listsBesideNodes.push(slot.repeatId);
 		builder.pieces = siblings;
 		builder.inStyle = false;
 		if (repeat && nodes === 1 && builder.slots[slotCount]?.kind === 'text')
@@ -1349,23 +1404,28 @@ function idrefOmittable(handles: ReadonlyArray<string>): boolean {
 }
 
 /**
- * The handle whose minted id this element must carry, because at least one
- * IDREF position named it. An authored id on the same element would emit two id
- * attributes, so that is refused rather than silently resolved.
+ * The id this element must carry because at least one IDREF position named it:
+ * the author's own where there is one, else the minted one. An authored id the
+ * IDREF side could not read the same way is refused.
  */
-function mintedElementIdHandle(
+function mintedElementId(
 	context: CollectionContext,
 	node: Node,
 	attributes: ReadonlyArray<JSXAttributeItem>,
-): string | undefined {
+	repeat: { readonly id: string; readonly itemName: string } | null,
+	componentName: string,
+): Extract<SemanticMarkupResidue, { readonly kind: 'element-handle-id' }> | undefined {
 	const hostNodeId = context.hostIds.get(node);
 	if (!hostNodeId) return undefined;
 	const idref = context.graph.elementHandleIdrefs.find(
 		(candidate) => candidate.boundHostNodeId === hostNodeId,
 	);
 	if (!idref) return undefined;
+	const minted = { kind: 'element-handle-id', handleGraphNodeId: idref.handleGraphNodeId } as const;
 	const authoredId = attributeNamed(attributes, 'id');
-	if (authoredId) {
+	const forPhone = NATIVE_FACTS && context.nativeFacts;
+	const ownId = forPhone ? null : elementOwnId(context, attributes, authoredId, repeat, componentName);
+	if (authoredId && !ownId) {
 		context.graph.diagnostics.push(
 			idrefElementHandleIdConflictDiagnostic({
 				handleName: idref.handleName,
@@ -1374,7 +1434,36 @@ function mintedElementIdHandle(
 		);
 		return undefined;
 	}
-	return idref.handleGraphNodeId;
+	return ownId ? { ...minted, ownId } : minted;
+}
+
+function elementOwnId(
+	context: CollectionContext,
+	attributes: ReadonlyArray<JSXAttributeItem>,
+	authoredId: ReturnType<typeof attributeNamed>,
+	repeat: { readonly id: string; readonly itemName: string } | null,
+	componentName: string,
+): ElementOwnId | null {
+	if (authoredId && !isSpreadAttribute(authoredId)) {
+		const expression = unwrapExpressionContainer(authoredId.value);
+		const literal = staticAttributeValue('id', expression);
+		if (literal) return typeof literal.value === 'string' ? { value: literal.value } : null;
+		return expression ? propRead(expressionResidue(expression, context, repeat, componentName)) : null;
+	}
+	const spreads = attributes.filter(isSpreadAttribute);
+	for (const spread of spreads.reverse()) {
+		if (spreadExclusions(spread, [], context).excludeNames.includes('id')) continue;
+		const props = expressionResidue(spread.argument, context, repeat, componentName);
+		const read = propRead(memberResidue(props, 'id'));
+		if (read) return read;
+	}
+	return null;
+}
+
+function propRead(residue: SemanticMarkupResidue | null): ElementOwnId | null {
+	return residue?.kind === 'graph-read' && residue.graphNodeId.startsWith(PROTOCOL_PROP_GRAPH_NODE_PREFIX)
+		? { graphNodeId: residue.graphNodeId, path: residue.path }
+		: null;
 }
 
 function directClassMatch(
@@ -1429,12 +1518,15 @@ function emitDynamicHost(
 	const ownedGlobalEvents = globalEventOwnerValue(elementAttributes);
 	if (ownedGlobalEvents) staticAttributes[PROTOCOL_GLOBAL_EVENT_OWNER_ATTRIBUTE] = ownedGlobalEvents;
 	const declaredAttributeNames = attributeNames(elementAttributes);
+	const mintedId = mintedElementId(context, node, elementAttributes, repeat, builder.componentName);
 	for (const attribute of elementAttributes) {
 		if (isSpreadAttribute(attribute)) {
+			const { excludeNames } = spreadExclusions(attribute, declaredAttributeNames, context);
+			if (mintedId?.ownId && !excludeNames.includes('id')) excludeNames.push('id');
 			attributeSlots.push({
 				kind: 'spread',
 				residue: expressionResidue(attribute.argument, context, repeat, builder.componentName),
-				excludeNames: spreadExclusions(attribute, declaredAttributeNames, context).excludeNames,
+				excludeNames,
 			});
 			continue;
 		}
@@ -1452,6 +1544,7 @@ function emitDynamicHost(
 			isCssAnchorAttribute(name)
 		)
 			continue;
+		if (name === 'id' && mintedId) continue;
 		const idrefHandles = elementHandleIdrefTarget(context, node, name);
 		if (idrefHandles) {
 			attributeSlots.push({
@@ -1487,14 +1580,7 @@ function emitDynamicHost(
 			});
 		}
 	}
-	const mintedIdHandle = mintedElementIdHandle(context, node, elementAttributes);
-	if (mintedIdHandle) {
-		attributeSlots.push({
-			kind: 'attribute',
-			name: 'id',
-			residue: { kind: 'element-handle-id', handleGraphNodeId: mintedIdHandle },
-		});
-	}
+	if (mintedId) attributeSlots.push({ kind: 'attribute', name: 'id', residue: mintedId });
 	if (context.styleScopeClass) {
 		staticAttributes.class = staticAttributes.class
 			? `${staticAttributes.class} ${context.styleScopeClass}`
@@ -1533,6 +1619,15 @@ function emitDynamicHost(
 	);
 }
 
+// An empty list leaves nothing on the page, so its record says where text stands beside it.
+function noteTextAfterList(builder: ChunkBuilder, { graph }: CollectionContext, textBefore: boolean): void {
+	const slot = builder.slots.at(-1);
+	if (slot?.kind !== 'repeat') return;
+	const repeat = graph.keyedRepeats.find((candidate) => candidate.id === slot.repeatId);
+	if (repeat && rowsDecidedBy(repeat, graph)?.length !== 0)
+		builder.slots[builder.slots.length - 1] = { ...slot, textBeside: textBefore ? 'around' : 'after' };
+}
+
 function emitNodes(
 	nodes: ReadonlyArray<Node>,
 	startPath: ReadonlyArray<number>,
@@ -1544,6 +1639,7 @@ function emitNodes(
 	const startIndex = startPath[startPath.length - 1] ?? 0;
 	let childIndex = startIndex;
 	let previous: Node | null = null;
+	let beforePrevious: Node | null = null;
 	for (const [at, node] of nodes.entries()) {
 		if (isIgnorableStaticTextNode(node)) continue;
 		if (isCatchWithoutTry(node, nodes[at + 1])) {
@@ -1561,6 +1657,9 @@ function emitNodes(
 				asyncArmOrderDiagnostic({ node, filename: context.filename }),
 			);
 		}
+		if (previous?.type === 'JSXForExpression' && isTextChild(node))
+			noteTextAfterList(builder, context, beforePrevious !== null && isTextChild(beforePrevious));
+		beforePrevious = previous;
 		previous = node;
 		childIndex += emitNode(node, [...prefix, childIndex], builder, context, repeat);
 	}
@@ -1641,7 +1740,7 @@ function expressionResidue(
 		componentName,
 		attributeName === 'style' &&
 			(expression.type === 'ObjectExpression' || expression.type === 'Identifier'),
-		memberReadPath(expression) ?? source,
+		context.readsHidingName?.(expression) ? null : (memberReadPath(expression) ?? source),
 	);
 	if (residue.kind !== 'authored-expression' || residue.source !== source) return residue;
 	// No computed stands behind it, so the render writes the object's CSS text itself.
@@ -1659,7 +1758,8 @@ function sourceResidue(
 	repeat: RowNames | { readonly id: string; readonly itemName: string } | null,
 	componentName: string,
 	loweredStyle = false,
-	memberPath = source,
+	/** Null when a const of the row or arm has the name: no graph value answers for it. */
+	memberPath: string | null = source,
 ): SemanticMarkupResidue {
 	if (repeat && (source === repeat.itemName || source.startsWith(`${repeat.itemName}.`))) {
 		const path =
@@ -1671,7 +1771,7 @@ function sourceResidue(
 	const aliased = repeat && 'aliases' in repeat ? aliasedItemPath(repeat.aliases, source) : null;
 	if (repeat && aliased && aliased.every((part) => /^\d+$/.test(part) || isIdentifierName(part)))
 		return { kind: 'repeat-item', repeatId: repeat.id, path: aliased };
-	const resolved = memberPath.split('.').every(isIdentifierName)
+	const resolved = memberPath?.split('.').every(isIdentifierName)
 		? // Component scope only: a factory local and a component's shared-instance
 			// local routinely share a name, and the instance is what markup names.
 			// The declaring component narrows it further: two sibling parts may each

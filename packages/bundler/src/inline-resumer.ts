@@ -1,5 +1,6 @@
 import {
 	INLINE_RESUMER_PAGE_TOKEN,
+	authoredInlineResumerParts,
 	authoredInlineWakeSources,
 	PRERENDER_INLINE_EVENT_NAMES_TOKEN,
 	createInlineResumerDebugRegistrationSource,
@@ -9,11 +10,14 @@ import {
 	createPrerenderSettleInlineResumerSource,
 	renderPrerenderInlineResumerSource,
 	type InlineResumerBuildOptions,
+	type InlineResumerParts,
 	type InlineResumerSourceVariants,
 	type InlineWakeSources,
 } from '@markless/web/inline/resumer';
 import { __marklessDebugBootstrapSource } from '../../web/src/debug-channel.ts';
 import { createMarklessDefer } from '../../web/src/inline/defer.ts';
+import { authoredDragDataSource } from '../../web/src/inline/drag-data.ts';
+import { authoredEarlyCaptureSource, authoredEarlyPolicySource } from '../../web/src/inline/early-events.ts';
 import { authoredFieldCaptureSource } from '../../web/src/inline/field-capture.ts';
 import { authoredGlobalRelaySource } from '../../web/src/inline/global-relay.ts';
 import { inPlaceNavigation } from '../../web/src/inline/in-place-navigation.ts';
@@ -42,45 +46,44 @@ async function compileInlineResumerSourceVariants(options: {
 	readonly executionLog: MarklessExecutionLogMode;
 }): Promise<InlineResumerSourceVariants> {
 	const shared = { debug: options.debug, executionLog: options.executionLog };
-	const [event, syncPolicy, graphSyncPolicyOwner, graphSyncPolicyConsumer] = await Promise.all([
-		compileInlineResumerSource({
-			...shared,
-			graphSyncPolicy: false,
-			sharedGraphPolicy: false,
-			syncPolicy: false,
-		}),
-		compileInlineResumerSource({
-			...shared,
-			graphSyncPolicy: false,
-			sharedGraphPolicy: false,
-			syncPolicy: true,
-		}),
-		compileInlineResumerSource({
-			...shared,
-			graphSyncPolicy: true,
-			sharedGraphPolicy: true,
-			syncPolicy: true,
-		}),
-		compileInlineResumerSource({
-			...shared,
-			graphSyncPolicy: true,
-			sharedGraphPolicy: false,
-			syncPolicy: true,
-		}),
-	]);
-	const defer = await compileDeferFactorySource();
 	const wakes = compileInlineWakeSources();
+	const boot = (policies: {
+		readonly syncPolicy: boolean;
+		readonly guardTable?: boolean;
+		readonly graphSyncPolicy?: boolean;
+		readonly sharedGraphPolicy?: boolean;
+	}) =>
+		compileInlineResumerSource({
+			graphSyncPolicy: false,
+			sharedGraphPolicy: false,
+			...shared,
+			...policies,
+		});
+	const [event, markPolicy, syncPolicy, graphSyncPolicyOwner, graphSyncPolicyConsumer] =
+		await Promise.all([
+			boot({ syncPolicy: false }),
+			boot({ syncPolicy: true, guardTable: false }),
+			boot({ syncPolicy: true }),
+			boot({ syncPolicy: true, graphSyncPolicy: true, sharedGraphPolicy: true }),
+			boot({ syncPolicy: true, graphSyncPolicy: true }),
+		]);
+	const defer = await compileDeferFactorySource();
 	const globalRelay = compileExpressionSource('markless-global-relay.js', authoredGlobalRelaySource());
 	return {
 		...shared,
 		globalRelay,
+		dragData: compileExpressionSource('markless-drag-data.js', authoredDragDataSource()),
+		earlyCapture: compileExpressionSource('markless-early-capture.js', authoredEarlyCaptureSource()),
+		earlyPolicy: compileExpressionSource('markless-early-policy.js', authoredEarlyPolicySource()),
 		fieldCapture: compileExpressionSource('markless-field-capture.js', authoredFieldCaptureSource()),
 		inPlaceCheck: compileExpressionSource('markless-in-place-check.js', inPlaceSubmission.toString()),
 		inPlaceNavigation: compileExpressionSource(
 			'markless-in-place-navigation.js',
 			inPlaceNavigation.toString(),
 		),
+		census: compileParts({ syncPolicy: false, graphSyncPolicy: false, sharedGraphPolicy: false }).census,
 		event,
+		markPolicy,
 		syncPolicy,
 		graphSyncPolicyOwner,
 		graphSyncPolicyConsumer,
@@ -124,11 +127,28 @@ function compileExpressionSource(fileName: string, expression: string): string {
 	return code.slice(binding.length);
 }
 
+// Each part is minified apart from the boot, so it is the same text in every boot that is given it.
+function compileParts(options: Parameters<typeof authoredInlineResumerParts>[0]): InlineResumerParts {
+	const authored = authoredInlineResumerParts(options);
+	return {
+		moduleLoader: compileExpressionSource('markless-module-loader.js', authored.moduleLoader),
+		census: compileExpressionSource('markless-census.js', authored.census),
+		guard: authored.guard && compileExpressionSource('markless-guard.js', authored.guard),
+	};
+}
+
 export async function compileInlineResumerSource(
 	options: InlineResumerBuildOptions,
 ): Promise<string> {
+	const parts = compileParts(options);
+	const tokens: InlineResumerParts = {
+		moduleLoader: '__MARKLESS_INLINE_PART_LOADER__',
+		census: '__MARKLESS_INLINE_PART_CENSUS__',
+		guard: parts.guard && '__MARKLESS_INLINE_PART_GUARD__',
+	};
 	const source = createInlineResumerSource({
 		...options,
+		parts: tokens,
 		...(options.debug
 			? {
 					debugBootstrapSource: __marklessDebugBootstrapSource(),
@@ -151,7 +171,10 @@ export async function compileInlineResumerSource(
 	const code = minified.code.trim();
 	if (!code.includes(INLINE_RESUMER_PAGE_TOKEN))
 		throw new Error('MARKLESS_INLINE_RESUMER_PAGE_TOKEN_FOLDED');
-	return code;
+	const withParts = code
+		.replace(tokens.moduleLoader, () => parts.moduleLoader)
+		.replace(tokens.census, () => parts.census);
+	return parts.guard ? withParts.replace(tokens.guard!, () => parts.guard!) : withParts;
 }
 
 // OXC diagnostics are not Error instances; only the message is read here.
