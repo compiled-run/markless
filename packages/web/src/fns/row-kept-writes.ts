@@ -168,7 +168,10 @@ function followedSites(
 							: target.textNode < 0
 								? between(nodes) - between(nodes.slice(nodes.length + target.textNode + 1))
 								: between(nodes.slice(0, target.textNode));
-		sites.set(host, (sites.get(host) ?? new Set()).add(site));
+		const held = (sites.get(host) ?? new Set()).add(site);
+		// A textarea is drawn with its value as its text.
+		if (site === 'value' && host.tagName === 'TEXTAREA') held.add(WHOLE_TEXT);
+		sites.set(host, held);
 	}
 	return sites;
 }

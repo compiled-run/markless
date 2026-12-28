@@ -33,7 +33,7 @@ export function marklessElementBoundKey(instanceToken: unknown, handle: string):
  * `<definitionId>/element:<name>`, and the definition id carries a module path,
  * so the family is everything up to the LAST slash.
  */
-function widgetInstanceTokenOf(seeds: ReadonlyMap<string, unknown>, handle: string): unknown {
+export function widgetInstanceTokenOf(seeds: ReadonlyMap<string, unknown>, handle: string): unknown {
 	const family = handle.slice(0, handle.lastIndexOf('/'));
 	return seeds.get(marklessWidgetInstanceKey(family)) ?? seeds.get(MARKLESS_WIDGET_INSTANCE_KEY);
 }
@@ -132,21 +132,20 @@ export function fileBoundElementHandles(
 		(candidate) => candidate.id === slot.componentEdgeId,
 	);
 	const handles = [
-		...new Set(
-			[
-				...(rootEdge ? [placedChildOf(surface, rootEdge)] : []),
-				// A childless widget root still binds the handles of its own template.
-				...(slot.projectionChunkId
-					? projectionHandleChildren(surface, definition, slot.projectionChunkId)
-					: []),
-			].flatMap(({ componentName, importSource }) =>
-				boundElementHandlesOf(surface, componentName, undefined, importSource),
-			),
-		),
-	];
+		...(rootEdge ? [placedChildOf(surface, rootEdge)] : []),
+		// A childless widget root still binds the handles of its own template.
+		...(slot.projectionChunkId
+			? projectionHandleChildren(surface, definition, slot.projectionChunkId)
+			: []),
+	].flatMap(({ componentName, importSource }) =>
+		boundElementHandlesOf(surface, componentName, undefined, importSource),
+	);
 	if (handles.length === 0) return seeded;
 	const filed = new Map(seeded ?? inherited ?? []);
-	for (const handle of handles)
-		filed.set(marklessElementBoundKey(widgetInstanceTokenOf(filed, handle), handle), true);
+	// The first word on a handle stays, so an id its author gave it is not lost to a part that files it again.
+	for (const handle of handles) {
+		const key = marklessElementBoundKey(widgetInstanceTokenOf(filed, handle), handle);
+		if (!filed.has(key)) filed.set(key, true);
+	}
 	return filed;
 }

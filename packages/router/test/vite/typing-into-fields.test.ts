@@ -1,3 +1,4 @@
+import { existsSync } from 'node:fs';
 import { rm } from 'node:fs/promises';
 import { join } from 'pathe';
 import { chromium, firefox, webkit, type Browser, type Page } from '@playwright/test';
@@ -29,7 +30,7 @@ afterAll(async () => {
 
 describe.each([
 	['chromium', chromium],
-	['firefox', firefox],
+	...(existsSync(firefox.executablePath()) ? [['firefox', firefox] as const] : []),
 	['webkit', webkit],
 ] as const)('%s', (_name, engine) => {
 	let browser: Browser;

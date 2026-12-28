@@ -15,6 +15,7 @@ type SeedCell = {
 	readonly rowKeys?: ReadonlyArray<string>;
 	readonly staticRowKeys?: ReadonlyArray<string>;
 	readonly deriveKeys?: ReadonlyArray<string>;
+	readonly restWithout?: ReadonlyArray<string>;
 	/** Derive keys only static rows read, with the collections that all have to be fixed to leave one out. */
 	readonly staticRowDerives?: Readonly<Record<string, ReadonlyArray<string>>>;
 };

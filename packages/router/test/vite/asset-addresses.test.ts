@@ -87,22 +87,30 @@ test("Vite's base goes before asset links only: pages, endpoints and files answe
 const page = (title: string) => `export default function Page() @{ <h1>${title}</h1> }\n`;
 
 describe("a page below /build answers beside the build's own files", () => {
-	test.each<[string, Record<string, string>, string?]>([
-		['a folder', { 'pages/build/plans.tsui': page('Plans') }],
-		['a markdown page', { 'pages/build/plans.mdx': '# Plans\n' }],
-		['a page for the folder itself', { 'pages/build.mdx': '# Plans\n' }, '/build'],
-		['a first segment read from the address', { 'pages/[section]/[name].tsui': page('Plans') }],
-		['a catch-all page', { 'pages/[...slug].tsui': page('Plans') }],
+	test.each<[string, Record<string, string>, readonly string[]]>([
+		[
+			'a folder, a markdown page and a page for the folder itself',
+			{
+				'pages/build/plans.tsui': page('Plans'),
+				'pages/build/written-plans.mdx': '# Plans\n',
+				'pages/build.mdx': '# Plans\n',
+			},
+			['/build/plans', '/build/written-plans', '/build'],
+		],
+		['a first segment read from the address', { 'pages/[section]/[name].tsui': page('Plans') }, ['/build/plans']],
+		['a catch-all page', { 'pages/[...slug].tsui': page('Plans') }, ['/build/plans']],
 	])(
 		'%s',
-		async (_name, files, address = '/build/plans') => {
+		async (_name, files, addresses) => {
 			const app = await builtApp(
 				{ ...files, 'public/build/notes.txt': 'notes' },
 				{ api: false },
 			);
-			const answer = await fetch(`${app.origin}${address}`);
-			expect(answer.status).toBe(200);
-			expect(await answer.text()).toMatch(/<h1[^>]*>.*Plans.*<\/h1>/);
+			for (const address of addresses) {
+				const answer = await fetch(`${app.origin}${address}`);
+				expect(answer.status, address).toBe(200);
+				expect(await answer.text(), address).toMatch(/<h1[^>]*>.*Plans.*<\/h1>/);
+			}
 			expect(await (await fetch(`${app.origin}/build/notes.txt`)).text()).toBe('notes');
 			await expectBuildFilesServed(app);
 			await expectMissingFilesUncached(app.origin);

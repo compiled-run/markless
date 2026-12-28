@@ -326,14 +326,12 @@ export function announcedText(text: string): string {
 /** What the input shows: the typed text mid-edit, the formatted number otherwise. */
 export function shownText(
 	typed: string | null,
-	settled: boolean,
-	held: number | null,
-	seed: number | null,
+	number: number | null,
 	step: number,
 	currency: string,
 ): string {
 	if (typed !== null) return typed;
-	return formatNumber(settled ? held : seed, step, currency);
+	return formatNumber(number, step, currency);
 }
 
 /**
@@ -347,38 +345,33 @@ export function liveNumber(
 	showing: string | undefined,
 	typed: string | null,
 	settled: boolean,
-	held: number | null,
-	seed: number | null,
+	number: number | null,
 	currency: string,
 ): number | null {
-	if (settled && typed === null) return held;
+	if (settled && typed === null) return number;
 	if (showing !== undefined) return parseNumber(showing, currency);
-	return heldNumber(typed, settled, held, seed, currency);
+	return heldNumber(typed, number, currency);
 }
 
 /** What the field holds for a commit, which always takes the element's own word. */
 export function typedNumber(
 	showing: string | undefined,
 	typed: string | null,
-	settled: boolean,
-	held: number | null,
-	seed: number | null,
+	number: number | null,
 	currency: string,
 ): number | null {
 	if (showing !== undefined) return parseNumber(showing, currency);
-	return heldNumber(typed, settled, held, seed, currency);
+	return heldNumber(typed, number, currency);
 }
 
 /** The number the family holds: the live parse mid-edit, the committed number otherwise. */
 export function heldNumber(
 	typed: string | null,
-	settled: boolean,
-	held: number | null,
-	seed: number | null,
+	number: number | null,
 	currency: string,
 ): number | null {
 	if (typed !== null) return parseNumber(typed, currency);
-	return settled ? held : seed;
+	return number;
 }
 
 /**

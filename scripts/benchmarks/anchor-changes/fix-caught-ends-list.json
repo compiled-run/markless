@@ -1,0 +1,28 @@
+{
+	"changes": [
+		{
+			"surface": "perf-guards",
+			"path": [
+				"loadWeight",
+				"linux-x64",
+				"docs / scroll",
+				"jsGzipBytes"
+			],
+			"delta": 203,
+			"reason": "#2267: a list of handlers ends when one of them fails late, also into a @catch; the compiler that writes it ships in the playground, which these pages fetch on scroll",
+			"date": "2026-12-27"
+		},
+		{
+			"surface": "perf-guards",
+			"path": [
+				"loadWeight",
+				"linux-x64",
+				"docs /concepts/state scroll",
+				"jsGzipBytes"
+			],
+			"delta": 203,
+			"reason": "#2267: a list of handlers ends when one of them fails late, also into a @catch; the compiler that writes it ships in the playground, which these pages fetch on scroll",
+			"date": "2026-12-27"
+		}
+	]
+}
