@@ -80,23 +80,27 @@ export function followBranchArm(
 		const { nodes, elements, lead } = armContent(parent, shown, repeat),
 			rows = new Set<unknown>(rowRoots.values()),
 			fromEnd = repeat.rowEndOffset !== undefined;
-		// Counted from the start, the place is past any text written in front of the list.
-		const place = (pastText: boolean) => {
-			if (fromEnd) return elements[lead] ? nodes.indexOf(elements[lead]) : nodes.length;
+		// Behind the text in front of the list and ahead of the text after it; between two texts an empty list has a mark.
+		const place = (textRows: boolean, marked: boolean) => {
+			const isText = (node: ResumeDomNode | undefined) => node?.nodeType === 3;
 			let at = lead ? nodes.indexOf(elements[lead - 1]!) + 1 : 0;
-			while (pastText && nodes[at]?.nodeType === 3) at++;
+			if (fromEnd) {
+				at = elements[lead] ? nodes.indexOf(elements[lead]) : nodes.length;
+				while (repeat.textBeside && isText(nodes[at - 1])) at--;
+				if (marked && repeat.textBeside === 'around') at--;
+			} else while (!textRows && repeat.textBeside !== 'after' && isText(nodes[at])) at++;
 			return at;
 		};
 		let last = nodes.findLastIndex((node) => rows.has(node));
 		if (last < 0 && arm.mounted) {
 			if (!arm.nodes.length && mint && repeat.emptyArm && readItems().length) {
 				const shape = mint.renderEmptyArm(parent, repeat),
-					at = place(shape[0]!.nodeType !== 3) - (fromEnd ? shape.length : 0);
+					at = place(shape[0]!.nodeType === 3, false) - (fromEnd ? shape.length : 0);
 				arm.nodes = nodes.slice(at, at + shape.length);
 			}
 			last = nodes.indexOf(arm.nodes.at(-1)!);
 		}
-		return nodes[last < 0 ? place(true) : last + 1] ?? shown.end;
+		return nodes[last < 0 ? place(false, true) : last + 1] ?? shown.end;
 	};
 	// A list draws no row while its arm is hidden: that row would take over the events of the one the arm lands with.
 	return { showing: (rows = rowRoots) => shows(rows), end };

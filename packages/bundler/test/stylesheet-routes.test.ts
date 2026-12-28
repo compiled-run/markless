@@ -1,6 +1,6 @@
 import { expect, test } from 'vitest';
 import { nativePackingPlugins } from '../src/build/native-packing.ts';
-import { plannedStylesheetRoutes } from '../src/build/planned-landing.ts';
+import { plannedStylesheetRoutes, stylesheetsOutsideRoutes } from '../src/build/planned-landing.ts';
 import { MARKLESS_INTERACTION_CLOSURES_ASSET } from '../src/build/planned-landing.ts';
 import { planRoutePackGroups } from '../src/build/route-pack-groups.ts';
 
@@ -70,15 +70,15 @@ test('each stylesheet is attributed to the routes that reach one of its style mo
 		{},
 		{},
 	);
-	const routes = plannedStylesheetRoutes({
-		[MARKLESS_INTERACTION_CLOSURES_ASSET]: { type: 'asset', source: asset },
-	});
+	const written = { [MARKLESS_INTERACTION_CLOSURES_ASSET]: { type: 'asset', source: asset } };
+	const routes = plannedStylesheetRoutes(written);
 	expect(Object.fromEntries([...routes].map(([sheet, names]) => [sheet, [...names]]))).toEqual({
 		'assets/nav.css': ['pages/dial.tsui', 'pages/home.tsui', 'pages/meter.tsui'],
 		'assets/study.css': ['pages/dial.tsui', 'pages/meter.tsui'],
 	});
 	// The entry's sheet is outside every route closure: unattributed, so every route that reaches it keeps it.
 	expect(routes.has('assets/global.css')).toBe(false);
+	expect(stylesheetsOutsideRoutes(written)).toEqual(['assets/global.css']);
 });
 
 test('a route that imports another route’s module reaches what that route reaches', async () => {

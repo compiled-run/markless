@@ -811,6 +811,7 @@ function keyedRepeatRecords(input: ProtocolViewPayloadInput) {
 					? { rowStartOffset: render.rowStartOffset }
 					: {}),
 				...(render.rowEndOffset !== undefined ? { rowEndOffset: render.rowEndOffset } : {}),
+				...(render.textBeside ? { textBeside: render.textBeside } : {}),
 				...(render.rowRange ? { rowRange: true as const } : {}),
 				...built,
 				...(indexName &&

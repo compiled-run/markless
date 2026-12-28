@@ -41,6 +41,11 @@ function wanted(items: ReadonlyArray<Entry>, open: boolean): Record<string, stri
 		'two-lists': shown(plain + counted),
 		'after-if': shown((items.length > 2 ? 'many' : '') + plain),
 		'empty-first': shown((counted || 'none') + 'own0'),
+		'before-text': shown(plain + 'end'),
+		'between-texts': shown('start' + plain + 'end'),
+		'component-before-text': shown('own0' + plain + 'end'),
+		'component-between-texts': shown('own0start' + plain + 'end'),
+		'empty-between-texts': shown('start' + (plain || 'none') + 'end'),
 		'empty-between': 'top' + shown('h' + (plain || 'none') + 't'),
 	};
 }

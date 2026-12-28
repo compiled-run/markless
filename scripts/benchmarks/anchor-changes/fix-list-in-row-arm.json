@@ -18,7 +18,7 @@
 				"@fixtures/vite-csr",
 				"web/resume-repeat-branch-arm"
 			],
-			"delta": 1024,
+			"delta": 1250,
 			"reason": "a list written straight in an @if keeps its rows in place beside other content and components: this file, which only lists standing in a block load, counts what stands around the rows and finds where new ones go",
 			"date": "2026-12-28"
 		},
@@ -40,7 +40,7 @@
 				"@fixtures/vite-plus",
 				"web/resume-repeat-branch-arm"
 			],
-			"delta": 1024,
+			"delta": 1250,
 			"reason": "a list written straight in an @if keeps its rows in place beside other content and components: this file, which only lists standing in a block load, counts what stands around the rows and finds where new ones go",
 			"date": "2026-12-28"
 		}

@@ -104,5 +104,42 @@ export default function Page() @{
 				</>
 			}
 		</div>
+		<div id="before-text">
+			@if (open) {
+				<>
+					@for (const item of items; key item.id) { <s>{item.name}</s> } end
+				</>
+			}
+		</div>
+		<div id="between-texts">
+			@if (open) {
+				<>
+					start @for (const item of items; key item.id) { <s>{item.name}</s> } end
+				</>
+			}
+		</div>
+		<div id="component-before-text">
+			@if (open) {
+				<>
+					<Item name="own" />
+					@for (const item of items; key item.id) { <s>{item.name}</s> } end
+				</>
+			}
+		</div>
+		<div id="component-between-texts">
+			@if (open) {
+				<>
+					<Item name="own" />
+					start @for (const item of items; key item.id) { <s>{item.name}</s> } end
+				</>
+			}
+		</div>
+		<div id="empty-between-texts">
+			@if (open) {
+				<>
+					start @for (const item of items; key item.id) { <s>{item.name}</s> } @empty { <u>none</u> } end
+				</>
+			}
+		</div>
 	</main>
 }
