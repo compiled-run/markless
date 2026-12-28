@@ -43,6 +43,7 @@ type PackageManifest = {
 		readonly access?: string;
 		readonly provenance?: boolean;
 		readonly marklessShipsSource?: boolean;
+		readonly marklessBrowserEntries?: readonly string[];
 		readonly types?: string;
 		readonly exports?: Record<string, ExportTarget>;
 		readonly bin?: Record<string, string>;
@@ -472,6 +473,68 @@ describe('packed dist output (run `vp pack` first)', () => {
 			}
 		},
 	);
+});
+
+// The dev server pre-bundles `marklessBrowserEntries`. An entry left out of it is found at the first
+// click that needs it, and Vite then reloads the page over that click.
+describe('every published entry is known to load in the browser from emitted code, or not to', () => {
+	const EVERY_ENTRY = 'every entry';
+	const NOT_FOUND_LATE: Readonly<Record<string, readonly string[] | typeof EVERY_ENTRY>> = {
+		'@markless/core': [
+			'./preload',
+			'./rolldown',
+			'./router/vite',
+			'./runtime/render-to-string',
+			'./vite',
+			'./web/render-to-string',
+		],
+		'@markless/router': [
+			'./vite',
+			'./vite/route-href',
+			'./vite/route-types',
+			'./vite/runtime/cached-request-handler',
+			'./vite/runtime/create-server-entry',
+			'./vite/runtime/page-fetch',
+			'./vite/runtime/request-handler',
+		],
+		'@markless/web': ['./packed-modules', './render-to-stream', './render-to-string'],
+		// Only the source-shipped @markless/device imports it from outside a pre-bundled entry.
+		'@markless/serializer': [
+			'.',
+			'./async-boundary-arm',
+			'./compiled-records',
+			'./decode',
+			'./decode-client',
+			'./native-view',
+			'./protocol',
+			'./protocol-global-events',
+			'./protocol-validation',
+			'./record-templates',
+			'./render-data-hosts',
+			'./resume-record-delta',
+			'./resume-record-merge',
+		],
+		// Bundled inside the entries of @markless/web.
+		'@markless/runtime': EVERY_ENTRY,
+		'@markless/analyzer': EVERY_ENTRY,
+		'@markless/bundler': EVERY_ENTRY,
+		'@markless/cli': EVERY_ENTRY,
+		'@markless/compiler': EVERY_ENTRY,
+		'@markless/vitest-browser': EVERY_ENTRY,
+		'create-markless': EVERY_ENTRY,
+	};
+	for (const { name } of releasePackageEntries) {
+		const { publishConfig } = readManifest(name);
+		if (publishConfig?.marklessShipsSource === true) continue;
+		test(`${name}`, () => {
+			const late = publishConfig?.marklessBrowserEntries ?? [];
+			const others = NOT_FOUND_LATE[name] ?? [];
+			if (others === EVERY_ENTRY) return expect(late).toEqual([]);
+			expect([...late, ...others].sort()).toEqual(
+				Object.keys(publishConfig?.exports ?? {}).sort(),
+			);
+		});
+	}
 });
 
 // A published target no build step writes is only caught at publish time, after

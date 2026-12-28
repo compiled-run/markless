@@ -1,6 +1,7 @@
 import type { CompilerDiagnostic, SourceSpan } from '@markless/compiler';
 import { isMarklessSourceFile, MARKLESS_SOURCE_ENDINGS } from '@markless/compiler/source-files';
 import { dirname, resolve } from 'pathe';
+import { MarklessCompileError } from '../dev-error/index.ts';
 import { type ListFiles, nearestImport } from '../nearest-file.ts';
 import { throwIfBlocked } from '../transform.ts';
 import { isRelativeImport, pathname } from '../virtual-ids.ts';
@@ -30,15 +31,17 @@ export function endsWaitForFile(file: string): boolean {
 		);
 }
 
-/** Stops at an import of a project file that is not there, before a load of it fails without naming who asked. */
+/** Stops at an import or a re-export of a project file that is not there, before a load of it fails without naming who asked. */
 export async function throwMissingImports(
 	importer: Importer & {
 		readonly specifiers: Iterable<string>;
 		/** Where the text names each specifier that is loaded when it runs; asked only when one leads nowhere. */
 		readonly spans: () => ReadonlyMap<string, SourceSpan>;
+		/** The file whose compile stops here, when that is not the importing file itself. */
+		readonly compiling?: string;
 	},
 ): Promise<void> {
-	const { filename, source, isFile } = importer;
+	const { filename, source, isFile, compiling = filename } = importer;
 	// The disk says nothing about the neighbours of a file it does not hold.
 	if (!isFile(filename)) return;
 	const relative = [...new Set(importer.specifiers)].filter(isRelativeImport);
@@ -54,18 +57,18 @@ export async function throwMissingImports(
 	// A name used only as a type is dropped with its import, so nothing asks for the file.
 	const missing = unfound.filter((specifier) => spans.has(specifier));
 	if (missing.length === 0) {
-		awaitedFiles.delete(filename);
+		awaitedFiles.delete(compiling);
 		return;
 	}
 	awaitedFiles.set(
-		filename,
+		compiling,
 		missing.map((specifier) => resolve(dirname(filename), pathname(specifier))),
 	);
 	await throwIfBlocked(
 		{ filename, source },
 		await Promise.all(
 			missing.map(async (specifier): Promise<CompilerDiagnostic> => ({
-				code: 'MARKLESS_IMPORT_NOT_FOUND',
+				code: MISSING_IMPORT_CODE,
 				severity: 'error',
 				phase: 'semantic-graph',
 				title: 'An import leads to no file',
@@ -78,6 +81,12 @@ export async function throwMissingImports(
 		),
 	);
 }
+
+const MISSING_IMPORT_CODE = 'MARKLESS_IMPORT_NOT_FOUND';
+
+export const isMissingImport = (error: unknown): boolean =>
+	error instanceof MarklessCompileError &&
+	error.payload.diagnostics.some(({ code }) => code === MISSING_IMPORT_CODE);
 
 async function suggestion(
 	{ filename, root, listFiles, isFile }: Importer,

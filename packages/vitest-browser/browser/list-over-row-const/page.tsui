@@ -1,0 +1,120 @@
+import { state } from '@markless/core';
+import Badge from './badge.tsui';
+
+export default function Page() @{
+	let items = state([{ id: 1, tags: ['a', 'b'] }, { id: 2, tags: ['c'] }]);
+	let hidden = state('b');
+	let extra = state(['x']);
+	let picked = state('');
+	<main>
+		<button data-add onClick={() => { items = [...items, { id: 3, tags: ['d', 'e', 'f'] }]; }}>add</button>
+		<button data-change onClick={() => { items = items.map((item) => (item.id === 1 ? { ...item, tags: ['z', 'b', 'y'] } : item)); }}>change</button>
+		<button data-page onClick={() => { hidden = 'c'; extra = ['x', 'w']; }}>page</button>
+		<output>{picked}</output>
+		<ul data-at="plain">
+			@for (const item of items; key item.id) {
+				const tags = item.tags;
+				<li>
+					@for (const tag of tags; key tag) {
+						<b>{tag}</b>
+					}
+				</li>
+			}
+		</ul>
+		<ul data-at="call">
+			@for (const item of items; key item.id) {
+				const tags = item.tags.slice(0, 2);
+				<li>
+					@for (const tag of tags; key tag) {
+						<b>{tag}</b>
+					}
+				</li>
+			}
+		</ul>
+		<ul data-at="called">
+			@for (const item of items; key item.id) {
+				const tags = item.tags;
+				<li>
+					@for (const tag of tags.slice(0, 2); key tag) {
+						<b>{tag}</b>
+					}
+				</li>
+			}
+		</ul>
+		<ul data-at="chain">
+			@for (const item of items; key item.id) {
+				const all = item.tags;
+				const tags = all.filter((tag) => tag !== hidden);
+				<li>
+					@for (const tag of tags; key tag) {
+						<b>{tag}</b>
+					}
+				</li>
+			}
+		</ul>
+		<ul data-at="parts">
+			@for (const item of items; key item.id) {
+				const { tags } = item;
+				<li>
+					@for (const tag of tags; key tag) {
+						<b>{tag}</b>
+					}
+				</li>
+			}
+		</ul>
+		<ul data-at="page">
+			@for (const item of items; key item.id) {
+				const tags = extra.map((tag) => tag + item.id);
+				<li>
+					@for (const tag of tags; key tag) {
+						<b>{tag}</b>
+					}
+				</li>
+			}
+		</ul>
+		<ul data-at="shared">
+			@for (const item of items; key item.id) {
+				const tags = extra;
+				<li>
+					@for (const tag of tags; key tag) {
+						<b>{tag}</b>
+					}
+				</li>
+			}
+		</ul>
+		<ul data-at="branch">
+			@for (const item of items; key item.id) {
+				<li>
+					@if (item.id !== 2) {
+						const tags = item.tags;
+						<span>
+							@for (const tag of tags; key tag) {
+								<b>{tag}</b>
+							}
+						</span>
+					}
+				</li>
+			}
+		</ul>
+		<ul data-at="press">
+			@for (const item of items; key item.id) {
+				const tags = item.tags;
+				<li>
+					@for (const tag of tags; key tag) {
+						<b onClick={() => { picked = item.id + tag; }}>{tag}</b>
+					}
+				</li>
+			}
+		</ul>
+		<ul data-at="component">
+			@for (const item of items; key item.id) {
+				const tags = item.tags;
+				<li>
+					@for (const tag of tags; key tag) {
+						<Badge label={tag} />
+					}
+				</li>
+			}
+		</ul>
+	</main>
+}
