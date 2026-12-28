@@ -10,15 +10,27 @@ export const entry: ErrorEntry = {
 	severity: 'error',
 	description: "Code that runs in the browser reads a page's http prop.",
 	printed: [
-		'MARKLESS_SERVER_ONLY_PROP_BROWSER_READ: "<componentName>" reads its server-only prop "<propName>" (<description>) in <role>: `<source>`. That code runs in the browser after resume.',
+		'MARKLESS_SERVER_ONLY_PROP_BROWSER_READ: <<component>><value> reads its prop "<prop>" again in the browser, in <read>, and "<componentName>" gives it `<source>` from the server-only prop "<propName>" (<description>).',
+		'"<propName>" exists only while "<componentName>" renders on the server. Everything browser code reads is serialized into the page\'s HTML, so this read would send <description> to the browser, where anyone viewing the page can read it.',
+		"Load this through a file in `api/`. A route there gets the same visitor's request on the server, `locals` included. Then ask it here: `computed(async () => (await fetch('/api/…')).json())`.",
+		'MARKLESS_SERVER_ONLY_PROP_BROWSER_READ: in <file>',
+		'"<propName>" exists only while "<componentName>" renders on the server. Everything browser code reads is serialized into the page\'s HTML, so this read would send <description> to the browser, where anyone viewing the page can read it.',
+		'Copy the one value in "<componentName>", for example `let <prop> = state(<copied>)`, and give <<component>> that copy. Only the copy is sent to the browser.',
+		'MARKLESS_SERVER_ONLY_PROP_BROWSER_READ',
 		'"<propName>" exists only while "<componentName>" renders on the server. Everything browser code reads is serialized into the page\'s HTML, so this read would send <description> to the browser, where anyone viewing the page can read it.',
 		'Read "<propName>" in the component body, which runs only on the server, and hand the browser just the plain value it needs, for example `let value = state(<propName>.someField)`. The state() copy is serialized, and nothing else of "<propName>" is.',
+		'MARKLESS_SERVER_ONLY_PROP_BROWSER_READ: an @if, @for, @try or computed()',
+		'"<propName>" exists only while "<componentName>" renders on the server. Everything browser code reads is serialized into the page\'s HTML, so this read would send <description> to the browser, where anyone viewing the page can read it.',
+		"Load this through a file in `api/`. A route there gets the same visitor's request on the server, `locals` included. Then ask it here: `computed(async () => (await fetch('/api/…')).json())`.",
+		'MARKLESS_SERVER_ONLY_PROP_BROWSER_READ: "<componentName>" reads its server-only prop "<propName>" (<description>) in <role>: `<source>`. That code runs in the browser after resume.',
+		'"<propName>" exists only while "<componentName>" renders on the server. Everything browser code reads is serialized into the page\'s HTML, so this read would send <description> to the browser, where anyone viewing the page can read it.',
+		"Load this through a file in `api/`. A route there gets the same visitor's request on the server, `locals` included. Then ask it here: `computed(async () => (await fetch('/api/…')).json())`.",
 		'https://markless.dev/errors/MARKLESS_SERVER_ONLY_PROP_BROWSER_READ',
 	],
 	structured: true,
 	why: '"<propName>" exists only while "<componentName>" renders on the server. Everything browser code reads is serialized into the page\'s HTML, so this read would send <description> to the browser, where anyone viewing the page can read it.',
 	suggestion:
-		'Read "<propName>" in the component body, which runs only on the server, and hand the browser just the plain value it needs, for example `let value = state(<propName>.someField)`. The state() copy is serialized, and nothing else of "<propName>" is.',
+		"Load this through a file in `api/`. A route there gets the same visitor's request on the server, `locals` included. Then ask it here: `computed(async () => (await fetch('/api/…')).json())`.",
 	guide: {
 		summary: "Code that runs in the browser reads a page's http prop.",
 		what: [
@@ -75,7 +87,61 @@ export const entry: ErrorEntry = {
 			},
 			{
 				id: 's4',
-				text: ' there.',
+				text: ' there. This is also the way when you hand the value to a component that reads it in an ',
+			},
+			{
+				id: 's5',
+				text: '@if',
+				code: true,
+			},
+			{
+				id: 's6',
+				text: ': give the component the copy. An async ',
+			},
+			{
+				id: 's7',
+				text: 'computed()',
+				code: true,
+			},
+			{
+				id: 's8',
+				text: ' that loads data with it belongs in a file in ',
+			},
+			{
+				id: 's9',
+				text: 'api/',
+				code: true,
+			},
+			{
+				id: 's10',
+				text: ' instead: the route gets the same request on the server, with ',
+			},
+			{
+				id: 's11',
+				text: 'locals',
+				code: true,
+			},
+			{
+				id: 's12',
+				text: ', and the ',
+			},
+			{
+				id: 's13',
+				text: 'computed()',
+				code: true,
+			},
+			{
+				id: 's14',
+				text: ' asks it with ',
+			},
+			{
+				id: 's15',
+				text: 'fetch',
+				code: true,
+			},
+			{
+				id: 's16',
+				text: '.',
 			},
 		],
 		example: [
