@@ -1,7 +1,7 @@
 import { mkdir, mkdtemp, realpath, rm, symlink, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { dirname, join, resolve } from 'pathe';
-import { chromium, webkit, type Browser, type Page } from '@playwright/test';
+import { chromium, webkit, type Browser, type BrowserContext, type Page } from '@playwright/test';
 import { afterAll, beforeAll, describe, expect, test } from 'vitest';
 import { launchBrowser } from '../../../../scripts/test-utils/browser.ts';
 import { startBuiltServer, type BuiltServer } from '../../../../scripts/test-utils/built-server.ts';
@@ -417,17 +417,30 @@ let dev: FixtureDevServer;
 let buildOutput = '';
 const browsers: Partial<Record<BrowserName, Browser>> = {};
 
+// Each browser keeps one profile per mode and reuses its tab, so the app's modules load and compile once, not once a test.
+const profiles = new Map<string, { context: BrowserContext; idle: Page[] }>();
+
+async function profileOf(browserName: BrowserName, mode: Mode) {
+	const key = `${browserName} ${mode}`;
+	let profile = profiles.get(key);
+	if (!profile) {
+		const context = await browsers[browserName]!.newContext({
+			baseURL: mode === 'build' ? built.origin : dev.origin,
+		});
+		profiles.set(key, (profile = { context, idle: [] }));
+	}
+	return profile;
+}
+
 async function visit(
 	browserName: BrowserName,
 	mode: Mode,
 	path: string,
 	run: (page: Page) => Promise<void>,
 ) {
-	const context = await browsers[browserName]!.newContext({
-		baseURL: mode === 'build' ? built.origin : dev.origin,
-	});
+	const { context, idle } = await profileOf(browserName, mode);
+	const page = idle.pop() ?? (await context.newPage());
 	try {
-		const page = await context.newPage();
 		// A dev server compiles on its first request.
 		page.setDefaultTimeout(mode === 'dev' ? 20_000 : 2_000);
 		const errors: string[] = [];
@@ -444,8 +457,12 @@ async function visit(
 			throw new Error(`${String(error)}\npage errors: ${errors.join('\n')}`);
 		}
 		expect(errors).toEqual([]);
-	} finally {
-		await context.close();
+		await page.goto('about:blank');
+		for (const event of ['pageerror', 'console', 'request']) page.removeAllListeners(event);
+		idle.push(page);
+	} catch (error) {
+		await page.close();
+		throw error;
 	}
 }
 
