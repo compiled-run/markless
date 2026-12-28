@@ -1,0 +1,28 @@
+{
+	"changes": [
+		{
+			"surface": "perf-guards",
+			"path": [
+				"loadWeight",
+				"linux-x64",
+				"docs / scroll",
+				"jsGzipBytes"
+			],
+			"delta": 244,
+			"reason": "The playground's compile worker holds the compiler and the linking step, which now name the line of a re-export that leads to no file. It loads only when a playground scrolls into view.",
+			"date": "2026-12-27"
+		},
+		{
+			"surface": "perf-guards",
+			"path": [
+				"loadWeight",
+				"linux-x64",
+				"docs /concepts/state scroll",
+				"jsGzipBytes"
+			],
+			"delta": 244,
+			"reason": "The playground's compile worker holds the compiler and the linking step, which now name the line of a re-export that leads to no file. It loads only when a playground scrolls into view.",
+			"date": "2026-12-27"
+		}
+	]
+}

@@ -903,6 +903,8 @@ export type ModuleGraphInterfaceArtifact = {
 			/** Props this component files into a widget callback slot. */
 			readonly callbackSlotProps?: ReadonlyArray<string>;
 			readonly armMaterial?: ModuleGraphInterfaceArmMaterial;
+			/** The paths any code reads of each prop (an empty path reads it whole; a prop not listed is never read); absent when unknown. */
+			readonly propReads?: Readonly<Record<string, ReadonlyArray<ReadonlyArray<string>>>>;
 			/** A handler this component or one it renders can reject past every @catch of its own, into its parent's. */
 			readonly rejectingHandlers?: true;
 			/** This component or one it renders has an `onIdle` record. */
@@ -2105,6 +2107,14 @@ export type SemanticHandlerStatement =
 	  }
 	| { readonly kind: 'unsupported'; readonly construct: string };
 
+/** The paths any reference reads of one async value (an empty path reads it whole), and whether a `@catch` can show its error. */
+export type SemanticServedValueRead = {
+	readonly graphNodeId: string;
+	readonly componentName?: string;
+	readonly paths: ReadonlyArray<ReadonlyArray<string>>;
+	readonly errorRead: boolean;
+};
+
 export type SemanticTemplateRead = {
 	readonly source: string;
 	/** The read's value as a tree (for a conditional class, its test). */
@@ -2710,6 +2720,8 @@ export type SemanticGraphArtifact = {
 		readonly keywordSpan?: SourceSpan;
 	}>;
 	readonly branchSites: ReadonlyArray<SemanticBranchSite>;
+	/** What code can read of each async value a component settles; the served payload carries only that. Omitted when the module has none. */
+	readonly servedValueReads?: ReadonlyArray<SemanticServedValueRead>;
 	readonly markup: SemanticMarkupArtifact;
 	/** With `authoredPositions` only. */
 	readonly authoredTexts?: import('./authored-positions.ts').AuthoredTexts;
@@ -3218,6 +3230,8 @@ export type PlannedSymbol =
 			readonly fieldFollows?: FieldFollows;
 			/** An async submit handler: a repeat of a submission it still runs is dropped. */
 			readonly submitsOnce?: true;
+			/** Its list (`onClick={[a, b]}`), when one of the handlers before the last can fail after it returned. */
+			readonly inList?: string;
 	  }
 	| {
 			readonly id: string;

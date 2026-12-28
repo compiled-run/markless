@@ -137,7 +137,8 @@ test('SSR cold press-and-hold: a 600ms hold begun on a cold page repeats, and st
 		report('SSR cold press to repeat timer start', numberOf('down-at') - pressedAt);
 		console.log(`cold-trigger-press: repeats in a 600ms cold hold = ${numberOf('repeats')}`);
 
-		// The release ends the hold rather than leaving it spinning.
+		// The release ends the hold rather than leaving it spinning; its code loads at the release, so a last repeat may still come first.
+		await expect.poll(() => el('held').textContent).toBe('no');
 		const held = numberOf('repeats');
 		await sleep(300);
 		expect(numberOf('repeats')).toBe(held);

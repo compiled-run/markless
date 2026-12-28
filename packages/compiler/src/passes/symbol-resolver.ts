@@ -65,11 +65,37 @@ import {
 	resolveSharedInstanceGraphPath,
 	sharedCallbackSlotGraphNodeId,
 } from './semantic-graph/collect-shared.ts';
+import { isUpdateMomentEvent } from '@markless/web/fns/update-moment-names';
 import { asyncKeyInputs, asyncReach } from './paired-async-values.ts';
 import { handlerCatchBoundaryIds, resolveBoundaryRunners } from './public-render/boundary-runner.ts';
 import { forwardedSpreadAttributeUpdates } from './spread-forwarding.ts';
 import { withReadsAfterWrite } from './reads-after-write.ts';
 import { leadingName, standsAlone } from '../artifact-helpers/names.ts';
+import { shortHash } from '../artifact-helpers/short-hash.ts';
+
+type ListedEvent = SymbolResolverInput['payloadArena']['view']['events'][number];
+
+/**
+ * The handler lists (`onClick={[a, b]}`) whose rest a late failure has to stop, by host and event
+ * name. A handler that throws at once already ends its list where it is run; one whose promise
+ * rejects may be answered by a `@catch` first, and then nothing at the run tells it failed.
+ */
+function listsThatCanFailLate(events: ReadonlyArray<ListedEvent>): ReadonlyMap<string, string> {
+	const byHost = new Map<string, ListedEvent[]>();
+	for (const event of events) {
+		if (event.handlerSource === undefined || isUpdateMomentEvent(event.eventName)) continue;
+		const key = `${event.hostNodeId}:${event.eventName}`;
+		byHost.set(key, [...(byHost.get(key) ?? []), event]);
+	}
+	return new Map(
+		[...byHost]
+			.filter(([, list]) =>
+				list.slice(0, -1).some((event) => event.handlerReturnsPromise || event.handlerMayReject),
+			)
+			// Two files' lists can meet on one element, so the name holds more than the host.
+			.map(([key, list]) => [key, shortHash([key, ...list.map((event) => event.handlerSource)].join('\n'))]),
+	);
+}
 
 export function planSymbolResolver(input: SymbolResolverInput): SymbolResolverPlan {
 	const symbols: PlannedSymbol[] = [];
@@ -126,6 +152,7 @@ export function planSymbolResolver(input: SymbolResolverInput): SymbolResolverPl
 			? [...resets, [runner, ...resets.map(([id]) => id!)]]
 			: resets;
 	};
+	const lists = listsThatCanFailLate(input.payloadArena.view.events);
 	const momentWrites: StateLoweringDiagnostic[] = [];
 	for (const event of input.payloadArena.view.events) {
 		if (event.handlerSource === undefined) continue;
@@ -194,6 +221,7 @@ export function planSymbolResolver(input: SymbolResolverInput): SymbolResolverPl
 			...(event.eventName === 'submit' && (event.handlerReturnsPromise || event.handlerMayReject)
 				? { submitsOnce: true as const }
 				: {}),
+			...(lists.has(orderKey) ? { inList: lists.get(orderKey)! } : {}),
 			...(event.fieldFollows && !event.relayedPropName ? { fieldFollows: event.fieldFollows } : {}),
 			...(event.fieldReads && !event.relayedPropName
 				? { seesFieldAtEvent: true as const, ...(event.notesFieldWrites && { notesFieldWrites: true as const }) }
