@@ -212,6 +212,27 @@ describe('js-framework-benchmark fixture module map', () => {
 	});
 });
 
+async function writeRounds(name: string, rounds: readonly (readonly number[] | undefined)[]) {
+	const resultsDir = join(tmpdir(), `markless-jsfb-rounds-${name}-${process.pid}-${Date.now()}`);
+	for (const [index, values] of rounds.entries()) {
+		const directory = join(resultsDir, `round-${index + 1}`);
+		await mkdir(directory, { recursive: true });
+		if (!values) continue;
+		const framework = 'markless-v0.0.0-local-keyed';
+		await writeFile(
+			join(directory, `${framework}_06_remove-one-1k.json`),
+			JSON.stringify({
+				framework,
+				keyed: true,
+				benchmark: '06_remove-one-1k',
+				type: 'cpu',
+				values: { total: { median: values[Math.floor(values.length / 2)], values } },
+			}),
+		);
+	}
+	return resultsDir;
+}
+
 describe('js-framework-benchmark baseline guard', () => {
 	test('reads current Markless scores from JSFB result files', async () => {
 		const { readJsfbResultsDirectory } = await loadBenchmarkGuard();
@@ -258,6 +279,29 @@ describe('js-framework-benchmark baseline guard', () => {
 			'09_clear1k': 9.5,
 			'41_size-uncompressed': 10.8,
 		});
+	});
+
+	test('counts the samples of all rounds together, not one round against another', async () => {
+		const { readJsfbResultsDirectory } = await loadBenchmarkGuard();
+		const resultsDir = await writeRounds('pooled', [
+			[30, 31, 50, 51, 52],
+			[30, 31, 32, 33, 60],
+			[30, 31, 32, 33, 61],
+		]);
+
+		// The middle of the three rounds' own middles is 32 too, but the first round alone says 50.
+		await expect(
+			readJsfbResultsDirectory(resultsDir, { framework: 'markless-keyed' }),
+		).resolves.toEqual({ '06_remove-one-1k': 32 });
+	});
+
+	test('refuses a benchmark that is missing from a round', async () => {
+		const { readJsfbResultsDirectory } = await loadBenchmarkGuard();
+		const resultsDir = await writeRounds('missing', [[30, 31, 32], undefined, [30, 31, 32]]);
+
+		await expect(
+			readJsfbResultsDirectory(resultsDir, { framework: 'markless-keyed' }),
+		).rejects.toThrow('06_remove-one-1k has results in 2 of 3 rounds');
 	});
 
 	test('reads Markless results from baseline-shaped JSON before benchmark metadata', async () => {
