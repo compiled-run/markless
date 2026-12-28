@@ -1,12 +1,17 @@
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, mkdtempSync, readdirSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'pathe';
 import { expect, test } from 'vitest';
 import { setupCalls, type SetupCall } from '../src/build-time-setup/candidates.ts';
 import { decideSetupCall, decideSetupCalls } from '../src/build-time-setup/decide.ts';
-import { runSetupCall, runSetupCalls } from '../src/build-time-setup/evaluate.ts';
+import {
+	runSetupCalls,
+	type SetupRunInput,
+	type SetupRunOutput,
+} from '../src/build-time-setup/evaluate.ts';
 import { unpackStoredValue } from '../src/build-time-setup/stored-setup-runtime.ts';
 import type { LinkResolveContext } from '../src/link-driver.ts';
+import { createModuleSources } from '../src/module-sources.ts';
 
 // The build runs a call ahead of time only when the analysis finds nothing of the page in its reach and two runs,
 // clock and randomness moved between them, agree byte for byte; storing then pays only if the result is smaller than
@@ -45,8 +50,32 @@ const context = {
 	resolve: async (specifier: string) =>
 		specifier === './tally.ts' ? join(app, 'tally.ts') : null,
 } as unknown as LinkResolveContext;
-const options = { publicDir, workDir: join(app, 'work'), display: (path: string) => path };
+const options = {
+	publicDir,
+	workDir: join(app, 'work'),
+	display: (path: string) => path,
+	sources: createModuleSources(),
+};
 const importer = join(app, 'page.ts');
+
+// Runs exports of one of the app's files, each in the process a build would start for them.
+const runExports = (
+	file: string,
+	calls: readonly { readonly exportName: string; readonly args?: readonly unknown[]; readonly writesModuleState?: boolean }[],
+	more: Partial<SetupRunInput> = {},
+): Promise<SetupRunOutput[]> =>
+	runSetupCalls({
+		file: join(app, file),
+		calls: calls.map((made) => ({ args: [], label: `${made.exportName}() in ${file}`, ...made })),
+		publicDir,
+		workDir: options.workDir,
+		seed: 1,
+		clockOffsetMs: 0,
+		...more,
+	});
+
+const valueOf = (output: SetupRunOutput) =>
+	output.ok ? unpackStoredValue(new Uint8Array(output.result).buffer) : output.reason;
 
 function calleeOf(found: SetupCall) {
 	return 'local' in found ? found.local.name : found.exportName;
@@ -321,23 +350,11 @@ test("one module's calls share one bundle; a call that changes a value its modul
 	expect(
 		readdirSync(join(app, 'work-batch')).filter((name) => name.endsWith('.run.mjs')),
 	).toHaveLength(1);
-	const outDir = join(app, 'work', 'counted');
-	mkdirSync(outDir, { recursive: true });
-	await runSetupCalls({
-		file: join(app, 'counter.ts'),
-		calls: [
-			{ exportName: 'add', args: [1], resultFile: 'one.bin', writesModuleState: true },
-			{ exportName: 'add', args: [2], resultFile: 'two.bin', writesModuleState: true },
-		],
-		publicDir,
-		seed: 1,
-		clockOffsetMs: 0,
-		outDir,
-	});
-	const total = (name: string) =>
-		(unpackStoredValue(new Uint8Array(readFileSync(join(outDir, name))).buffer) as { total: number })
-			.total;
-	expect([total('one.bin'), total('two.bin')]).toEqual([1, 2]);
+	const outputs = await runExports('counter.ts', [
+		{ exportName: 'add', args: [1], writesModuleState: true },
+		{ exportName: 'add', args: [2], writesModuleState: true },
+	]);
+	expect(outputs.map((output) => (valueOf(output) as { total: number }).total)).toEqual([1, 2]);
 }, 60_000);
 
 test('a call that reads state other code changes after its module loads stays in the browser', async () => {
@@ -433,22 +450,12 @@ export const remembered = (() => { const memo: number[] = []; return (key: numbe
 }, 60_000);
 
 test('a call whose result depends on earlier calls in the same run is declined by the repeat check', async () => {
-	const outDir = join(app, 'work', 'repeat');
-	mkdirSync(outDir, { recursive: true });
 	writeFileSync(
 		join(app, 'history.ts'),
 		`export function nextId() { const box = globalThis as unknown as { n?: number }; box.n = (box.n ?? 0) + 1; return { id: box.n }; }\nexport function fixed() { return { id: 1 }; }\n`,
 	);
-	const outputs = await runSetupCalls({
-		file: join(app, 'history.ts'),
-		calls: [
-			{ exportName: 'nextId', args: [], resultFile: 'next.bin' },
-			{ exportName: 'fixed', args: [], resultFile: 'fixed.bin' },
-		],
-		publicDir,
+	const outputs = await runExports('history.ts', [{ exportName: 'nextId' }, { exportName: 'fixed' }], {
 		seed: 2,
-		clockOffsetMs: 0,
-		outDir,
 		repeat: true,
 	});
 	const [next, fixed] = outputs.map((output) => (output.ok ? output.sha === output.repeatSha : output.reason));
@@ -460,22 +467,46 @@ test('when a shared process fails, each call runs again alone, so only the faili
 		join(app, 'mixed.ts'),
 		`export function crash() { process.exit(3); }\nexport function quick(size: number) { return { size }; }\n`,
 	);
-	const outDir = join(app, 'work', 'mixed');
-	mkdirSync(outDir, { recursive: true });
-	const outputs = await runSetupCalls({
-		file: join(app, 'mixed.ts'),
-		calls: [
-			{ exportName: 'crash', args: [], resultFile: 'crash.bin' },
-			{ exportName: 'quick', args: [3], resultFile: 'quick.bin' },
-		],
-		publicDir,
-		seed: 1,
-		clockOffsetMs: 0,
-		outDir,
-		limits: { milliseconds: 1_000, megabytes: 64 },
-	});
+	const outputs = await runExports(
+		'mixed.ts',
+		[{ exportName: 'crash' }, { exportName: 'quick', args: [3] }],
+		{ limits: { milliseconds: 1_000, megabytes: 64 } },
+	);
 	expect(outputs.map((output) => output.ok)).toEqual([false, true]);
-	expect(existsSync(join(outDir, 'quick.bin'))).toBe(true);
+	expect(outputs.map(valueOf)).toEqual(['it ended its process (exit code 3)', { size: 3 }]);
+}, 60_000);
+
+test('a call with a promise nobody waits for that fails is the only one declined: the build and the calls beside it go on', async () => {
+	writeFileSync(
+		join(app, 'saves.ts'),
+		`export { visitsByHour } from './tally.ts';
+export function save() { fetch('/api/visits', { method: 'POST' }).then((answer) => answer.json()); return 1; }
+export async function saveLater() { (async () => { throw new Error('nobody waits for me'); })(); return (await fetch('/data/visits.csv')).status; }
+`,
+	);
+	const saves = {
+		resolve: async (specifier: string) =>
+			({ './saves.ts': join(app, 'saves.ts'), './tally.ts': join(app, 'tally.ts') })[specifier] ?? null,
+	} as unknown as LinkResolveContext;
+	const told: string[] = [];
+	const decided = await decideSetupCalls(
+		saves,
+		importer,
+		[
+			{ start: 0, end: 1, specifier: './saves.ts', exportName: 'save', args: [] },
+			{ start: 2, end: 3, specifier: './saves.ts', exportName: 'visitsByHour', args: ['min'] },
+			{ start: 4, end: 5, specifier: './saves.ts', exportName: 'saveLater', args: [] },
+		],
+		{ ...options, tell: (message) => told.push(message) },
+	);
+	expect(decided.map((decision) => decision.chosen)).toEqual([false, 'file', false]);
+	expect(decided[0]!.reasons.at(-1)!.text).toMatch(
+		/^the run failed: a promise it does not wait for failed: SyntaxError/,
+	);
+	expect(decided[2]!.reasons.at(-1)!.text).toBe(
+		'the run failed: a promise it does not wait for failed: Error: nobody waits for me',
+	);
+	expect(told).toEqual([]);
 }, 60_000);
 
 test('a second build with no module and no read file changed reuses the runs; a changed file runs again', async () => {
@@ -523,38 +554,34 @@ test('a call that can reach the file system is refused by the analysis, and the 
 	expect(sneaked.reasons.map((reason) => reason.text).join('\n')).toMatch(
 		/uses process.getBuiltinModule, which only Node has/,
 	);
-	const forced = await runSetupCall({
-		file: join(app, 'disk.ts'),
-		exportName: 'sneak',
-		args: [target],
-		publicDir,
-		seed: 1,
-		clockOffsetMs: 0,
-		outFile: join(app, 'work', 'forced.bin'),
-	});
-	expect(forced.ok).toBe(false);
+	const [forced] = await runExports('disk.ts', [{ exportName: 'sneak', args: [target] }]);
+	expect(valueOf(forced!)).toMatch(/Access to this API has been restricted/);
 	expect(existsSync(target)).toBe(false);
 }, 60_000);
 
 test('a call that throws, never ends or runs out of memory is declined, and so is anything that goes wrong while deciding', async () => {
 	writeFileSync(
 		join(app, 'faults.ts'),
-		`export function boom() { throw new Error('boom'); }\nexport function forever() { for (;;) {} }\nexport function hog() { const keep: number[][] = []; for (;;) keep.push(new Array(1e6).fill(1)); }\n`,
+		`export function boom() { throw new Error('boom'); }\nexport function forever() { for (;;) {} }\nexport function hog() { const keep: number[][] = []; for (;;) keep.push(new Array(1e6).fill(1)); }\nexport const never = () => new Promise(() => {});\n`,
 	);
-	const run = (exportName: string, limits = { milliseconds: 20_000, megabytes: 64 }) =>
-		runSetupCall({
-			file: join(app, 'faults.ts'),
-			exportName,
-			args: [],
-			publicDir,
-			seed: 1,
-			clockOffsetMs: 0,
-			outFile: join(app, 'work', `${exportName}.bin`),
-			limits,
-		});
-	expect((await run('boom')).ok).toBe(false);
-	expect((await run('forever', { milliseconds: 1_000, megabytes: 64 })).ok).toBe(false);
-	expect((await run('hog')).ok).toBe(false);
+	const told: string[] = [];
+	const run = async (exportName: string, limits = { milliseconds: 20_000, megabytes: 64 }) =>
+		valueOf((await runExports('faults.ts', [{ exportName }], { limits, tell: (message) => told.push(message) }))[0]!);
+	expect(await run('boom')).toBe('Error: boom');
+	expect(told).toEqual([]);
+	expect(await run('forever', { milliseconds: 4_000, megabytes: 64 })).toBe(
+		'it was still running after 4 seconds',
+	);
+	expect(await run('hog')).toBe(
+		'its process was aborted, as happens when it needs more than 64 MB of memory',
+	);
+	expect(await run('never')).toBe('it waits on a promise that nothing settles');
+	expect(told).toEqual([
+		'forever() in faults.ts is still running at build time after 3 seconds',
+		'stopped forever() in faults.ts at build time: it was still running after 4 seconds. It runs in the browser instead',
+		'stopped hog() in faults.ts at build time: its process was aborted, as happens when it needs more than 64 MB of memory. It runs in the browser instead',
+		'stopped never() in faults.ts at build time: it waits on a promise that nothing settles. It runs in the browser instead',
+	]);
 	const broken = {
 		resolve: async () => {
 			throw new Error('resolver down');

@@ -1,0 +1,85 @@
+{
+	"event": "concepts-state-player-bed",
+	"range": [40000, 60000],
+	"loudness": -14,
+	"bitrate": 48,
+	"takes": [
+		{
+			"take": "a",
+			"says": "Woodland birdsong, loops: 45 s of a real spring woodland, different birds taking turns, so a 10 s skip lands on another singer; wind rumble cut, crossfaded end to start",
+			"vary": { "gain": 0 },
+			"layers": [
+				{
+					"files": ["freesound/806465.mp3@2000+46500", "freesound/806465.mp3@14000+46500", "freesound/806465.mp3@27000+46500"],
+					"filters": [{ "type": "highpass", "freq": 250 }]
+				}
+			],
+			"bus": { "tail": -90, "fade": 0, "loop": 1000 }
+		},
+		{
+			"take": "b",
+			"says": "Brook with birds, loops: 45 s of a real small stream running close by, with the woodland's birds singing beyond it, so a skip lands on a different call over the water",
+			"vary": { "gain": 0 },
+			"layers": [
+				{
+					"files": ["freesound/567730.mp3@60000+46500", "freesound/567730.mp3@110000+46500", "freesound/567730.mp3@170000+46500"],
+					"filters": [{ "type": "highpass", "freq": 120 }, { "type": "lowpass", "freq": 9000 }]
+				},
+				{
+					"files": ["freesound/806465.mp3@27000+46500", "freesound/806465.mp3@2000+46500", "freesound/806465.mp3@14000+46500"],
+					"filters": [{ "type": "highpass", "freq": 1200 }, { "type": "lowpass", "freq": 7000 }],
+					"gain": -8
+				}
+			],
+			"bus": { "tail": -90, "fade": 0, "loop": 1000 }
+		},
+		{
+			"take": "c",
+			"says": "Record surface only, loops: 46 s of a real vinyl record's crackle and pops, the 29 s recording played through then picked up again from another groove under a 1.5 s crossfade; the pops land differently after a skip, the bed has no music",
+			"vary": { "gain": 0 },
+			"layers": [
+				{
+					"files": ["freesound/434822.mp3@500+28500", "freesound/434822.mp3@600+28500", "freesound/434822.mp3@400+28500"],
+					"filters": [{ "type": "highpass", "freq": 150 }, { "type": "lowpass", "freq": 9000 }],
+					"env": { "points": [[0, 1], [27000, 1], [28500, 0]] }
+				},
+				{
+					"files": ["freesound/434822.mp3@3000+19500", "freesound/434822.mp3@6000+19500", "freesound/434822.mp3@1500+19500"],
+					"at": 27000,
+					"filters": [{ "type": "highpass", "freq": 150 }, { "type": "lowpass", "freq": 9000 }],
+					"env": { "points": [[0, 0], [1500, 1], [19500, 1]] }
+				}
+			],
+			"bus": { "tail": -90, "fade": 0, "loop": 1000 }
+		},
+		{
+			"take": "d",
+			"says": "Birdsong through the record, loops: take A's 45 s woodland squeezed into an old record's narrow band, with take C's crackle on top, as if the birds are what the record plays",
+			"vary": { "gain": 0 },
+			"layers": [
+				{
+					"files": ["freesound/806465.mp3@2000+46500", "freesound/806465.mp3@14000+46500", "freesound/806465.mp3@27000+46500"],
+					"filters": [
+						{ "type": "highpass", "freq": 500 },
+						{ "type": "lowpass", "freq": 3200 },
+						{ "type": "peak", "freq": 1500, "gain": 3, "q": 0.8 }
+					]
+				},
+				{
+					"files": ["freesound/434822.mp3@500+28500", "freesound/434822.mp3@600+28500", "freesound/434822.mp3@400+28500"],
+					"filters": [{ "type": "highpass", "freq": 150 }, { "type": "lowpass", "freq": 7000 }],
+					"env": { "points": [[0, 1], [27000, 1], [28500, 0]] },
+					"gain": -3
+				},
+				{
+					"files": ["freesound/434822.mp3@3000+19500", "freesound/434822.mp3@6000+19500", "freesound/434822.mp3@1500+19500"],
+					"at": 27000,
+					"filters": [{ "type": "highpass", "freq": 150 }, { "type": "lowpass", "freq": 7000 }],
+					"env": { "points": [[0, 0], [1500, 1], [19500, 1]] },
+					"gain": -3
+				}
+			],
+			"bus": { "tail": -90, "fade": 0, "loop": 1000 }
+		}
+	]
+}

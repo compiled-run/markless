@@ -1,0 +1,8 @@
+import { state } from '@markless/core';
+import List, { type Step } from './list.tsui';
+
+export default function Served() @{
+	let steps = state<readonly Step[]>([{ id: 'a', isNote: true }, { id: 'b', isNote: true }]);
+
+	<main><button type="button" onClick={() => (steps = [...steps, { id: 'c', isNote: true }])}>Add</button><List steps={steps} /></main>
+}

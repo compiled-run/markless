@@ -1,4 +1,6 @@
 import type { Plugin } from 'vite';
+import { dropPending } from './pending.ts';
+import { coverUiPage, coverUnfinishedPage } from './ui-cover.ts';
 
 // The page file already names the family and the route, so a docs tag may leave
 // them out: in pages/ui/accordion.mdx `<ApiTable />` reads as
@@ -47,17 +49,22 @@ export function fillPageProps(source: string, file: string): string {
 }
 
 export function pageProps(): Plugin {
+	let build = false;
 	return {
 		name: 'compiled-website:page-props',
 		// Ahead of ui-demos, which needs the full `family/demo` scenario.
 		enforce: 'pre',
+		configResolved(config) {
+			build = config.command === 'build';
+		},
 		transform: {
 			order: 'pre',
 			filter: { id: /\.mdx(?:$|\?)/ },
 			handler(code: string, id: string) {
 				const file = id.split('?', 1)[0] ?? id;
 				if (!file.endsWith('.mdx')) return;
-				const next = fillPageProps(code, file);
+				const page = coverUnfinishedPage(coverUiPage(code, file), file);
+				const next = fillPageProps(build ? dropPending(page) : page, file);
 				return next === code ? undefined : { code: next, map: null };
 			},
 		},

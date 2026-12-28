@@ -1,11 +1,12 @@
-import { describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { compileFiles, entryFile } from './compile.ts';
 import { firstSentence } from './editor.ts';
 import { exportTarget, runtimeImportCall } from './frame-runtime.ts';
 import { blockStyles, createLinker, moduleKey, type LinkHost } from './link.ts';
 import type { CompiledModule } from './protocol.ts';
 import { nodeSourceHost } from './node-sources.ts';
-import { groupProblems } from './problems.ts';
+import { groupProblems, problemNote } from './problems.ts';
+import { BUILD_STATUS_DELAY_MS, buildStatus } from './session.ts';
 
 const host = nodeSourceHost();
 
@@ -278,6 +279,56 @@ export default function Counter() @{
 	});
 });
 
+describe('a block with pages/ and api/ files', () => {
+	it('compiles every page and endpoint in its folder and leaves the router to the frame', async () => {
+		const outcome = await compileFiles(
+			[
+				{ name: 'pages/index.tsui', code: 'export default function Home() @{\n\t<a href="/racers/mo">Mo</a>\n}\n' },
+				{
+					name: 'pages/racers/[name].tsui',
+					code: "import { navigate } from '@markless/router';\n\nexport default function Racer({ params }: { params: { name: string } }) @{\n\t<button onClick={() => navigate('/')}>{params.name}</button>\n}\n",
+				},
+				{ name: 'api/laps.post.ts', code: 'export default function ({ request }: { request: Request }) {\n\treturn new Response(request.method);\n}\n' },
+			],
+			'test',
+			host,
+		);
+		if (!outcome.ok) throw new Error(JSON.stringify(outcome.diagnostics));
+		expect(outcome.entry).toBe('/code/pages/index.tsui');
+		expect(outcome.codeDir).toBe('/code/');
+		const ids = outcome.modules.map((module) => module.id);
+		expect(ids).toEqual(expect.arrayContaining(['/code/pages/racers/[name].tsui', '/code/api/laps.post.ts']));
+		expect(outcome.modules.find((module) => module.id === '/code/api/laps.post.ts')?.code).not.toContain(': Request');
+		const external = outcome.modules.flatMap((module) => module.imports.map((site) => site.specifier));
+		expect(external).toContain('@markless/router');
+		expect(ids).not.toContain('@markless/router');
+	});
+});
+
+describe('a block with middleware/ files', () => {
+	it('compiles each middleware file, and a page whose body reads http.locals, as the frame runs them', async () => {
+		const outcome = await compileFiles(
+			[
+				{
+					name: 'pages/index.tsui',
+					code: "import type { PageProps } from '@markless/router';\n\nexport default function Home({ http }: PageProps<{}, { user?: string }>) @{\n\t<p>Hello {http.locals.user}</p>\n}\n",
+				},
+				{
+					name: 'middleware/user.ts',
+					code: "import type { MiddlewareHttpContext } from '@markless/router';\n\nexport default function user(http: MiddlewareHttpContext<{ user?: string }>) {\n\thttp.locals.user = 'ada';\n}\n",
+				},
+			],
+			'test',
+			host,
+		);
+		if (!outcome.ok) throw new Error(JSON.stringify(outcome.diagnostics));
+		const middleware = outcome.modules.find((module) => module.id === '/code/middleware/user.ts');
+		expect(middleware?.code).toContain('http.locals.user = "ada"');
+		expect(middleware?.code).not.toContain('MiddlewareHttpContext');
+		expect(outcome.modules.map((module) => module.id)).toContain('/code/pages/index.tsui');
+	});
+});
+
 describe('createLinker', () => {
 	it('rewrites every reachable specifier to a URL, runtime imports included, and collects styles', async () => {
 		const outcome = await compileFiles(
@@ -439,6 +490,23 @@ describe('createLinker', () => {
 		await expect(createLinker(cycle, host).url('a.ts')).rejects.toThrow(/cycle/);
 	});
 
+	it('links a module two others ask for at the same time', async () => {
+		const asks = (id: string): CompiledModule => ({
+			id,
+			kind: 'script',
+			code: 'import "shared.ts";',
+			imports: [{ start: 7, end: 18, specifier: 'shared.ts', dynamic: false }],
+		});
+		const shared: CompiledModule = {
+			id: 'shared.ts',
+			kind: 'script',
+			code: 'import "@markless/core";',
+			imports: [{ start: 7, end: 23, specifier: '@markless/core', dynamic: false }],
+		};
+		const linker = createLinker([asks('a.ts'), asks('b.ts'), shared], textHost());
+		await expect(Promise.all([linker.url('a.ts'), linker.url('b.ts')])).resolves.toHaveLength(2);
+	});
+
 	it("reads a module id with or without the bundler's \\0 mark as the same module", () => {
 		expect(
 			['\0virtual:markless:payload:A.tsui', 'virtual:markless:payload:A.tsui'].map(moduleKey),
@@ -482,5 +550,61 @@ describe('problem display', () => {
 		);
 		expect(firstSentence('No full stop')).toBe('No full stop');
 		expect(firstSentence('Reads a.b first. Then more.')).toBe('Reads a.b first.');
+	});
+
+	const problem = (message: string, detail?: string) => ({ file: 'A.tsui', line: 2, column: 1, message, detail });
+
+	it('puts the message first and keeps the code link and the detail in one note to open', () => {
+		const note = problemNote(groupProblems([problem('MARKLESS_X_Y: Cannot write.', 'Because. Do this.')])[0]!);
+		expect(note.message).toBe('Cannot write.');
+		expect(note.more).toEqual({ detail: 'Because. Do this.', code: 'MARKLESS_X_Y' });
+	});
+
+	it('opens nothing when a problem has neither a detail nor a code', () => {
+		expect(problemNote(groupProblems([problem('Unexpected token.')])[0]!).more).toBeUndefined();
+		expect(problemNote(groupProblems([problem('MARKLESS_X_Y: Cannot write.')])[0]!).more).toEqual({ code: 'MARKLESS_X_Y' });
+		expect(problemNote(groupProblems([problem('Unexpected token.', 'Close the tag.')])[0]!).more).toEqual({ detail: 'Close the tag.' });
+	});
+});
+
+describe('the build status', () => {
+	afterEach(() => vi.useRealTimers());
+
+	it('says a build is running only once it has run past the delay', () => {
+		vi.useFakeTimers();
+		const box = { textContent: 'Not built' };
+		const status = buildStatus(box);
+		status.building();
+		expect(box.textContent).toBe('');
+		vi.advanceTimersByTime(BUILD_STATUS_DELAY_MS - 1);
+		expect(box.textContent).toBe('');
+		vi.advanceTimersByTime(1);
+		expect(box.textContent).toBe('Compiling…');
+	});
+
+	it('never shows for a build that finishes sooner', () => {
+		vi.useFakeTimers();
+		const box = { textContent: '' };
+		const status = buildStatus(box);
+		status.building();
+		vi.advanceTimersByTime(BUILD_STATUS_DELAY_MS - 10);
+		status.settle('');
+		vi.advanceTimersByTime(BUILD_STATUS_DELAY_MS);
+		expect(box.textContent).toBe('');
+	});
+
+	it('starts the delay over when a newer build starts', () => {
+		vi.useFakeTimers();
+		const box = { textContent: '' };
+		const status = buildStatus(box);
+		status.building();
+		vi.advanceTimersByTime(BUILD_STATUS_DELAY_MS - 10);
+		status.building();
+		vi.advanceTimersByTime(BUILD_STATUS_DELAY_MS - 10);
+		expect(box.textContent).toBe('');
+		vi.advanceTimersByTime(10);
+		expect(box.textContent).toBe('Compiling…');
+		status.settle('Not built');
+		expect(box.textContent).toBe('Not built');
 	});
 });

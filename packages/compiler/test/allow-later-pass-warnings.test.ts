@@ -8,12 +8,11 @@ async function warnings(source: string) {
 		.map((diagnostic) => [diagnostic.code, diagnostic.suppressed === true]);
 }
 
-const choice = (directive: string) => `export function Choice({ options, value }: { options: string[]; value: string }) @{
-	const [first] = options;
+const choice = (directive: string) => `export function Choice({ options, value }: { options: Array<(value: string) => boolean>; value: string }) @{
 	<input
 		type="radio"
 		${directive}
-		checked={((option) => option === value)(first)}
+		checked={options[0](value)}
 	/>
 }
 `;

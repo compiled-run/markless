@@ -5,6 +5,7 @@ import { execFileSync, spawn } from 'node:child_process';
 import { createHash } from 'node:crypto';
 import {
 	appendFileSync,
+	existsSync,
 	mkdirSync,
 	mkdtempSync,
 	readdirSync,
@@ -37,7 +38,7 @@ const ARTIFACT_PATTERN = 'unit-budget-*';
 export const MAIN_RUNS = 10;
 
 const USAGE = `usage: node scripts/ci/unit-budget.mjs measure -- <command...>
-       node scripts/ci/unit-budget.mjs check --measurements <dir> [--main <dir>] [--budget <file>] [--heavy <file>] [--changed <file>]
+       node scripts/ci/unit-budget.mjs check --measurements <dir> [--main <dir>] [--budget <file>] [--heavy <file>] [--changed <file>] [--marker <file>] [--base-budget <file>]
        node scripts/ci/unit-budget.mjs main --out <dir> [--ref <git ref>]
        node scripts/ci/unit-budget.mjs drift --main <dir> [--budget <file>]
        node scripts/ci/unit-budget.mjs accept --from <run id | dir>... --reason "<why>" [--budget <file>]
@@ -52,7 +53,9 @@ const USAGE = `usage: node scripts/ci/unit-budget.mjs measure -- <command...>
   check    fails when the shards' CPU-seconds or their largest peak RSS is over budget: above main's
            median (--main, one folder a landed run) by more than the noise margin, or main's median itself above
            the ceiling, the committed anchor plus the margin. With no main, above the ceiling. Under main's band only warns. It
-           reports test files over the build-slot line and fails for one only when --changed lists it
+           reports test files over the build-slot line and fails for one only when --changed lists it.
+           With measurements missing it passes only when --marker shows these inputs passed the tests and this check
+           With --base-budget (the file before this change) it fails for a new suite file name that names no file
   main     downloads the unit budget measurements of main's last ${MAIN_RUNS} landed merge-queue runs (gh, GH_TOKEN)
   drift    warns when main's median has moved more than half the margin from the committed anchors
   accept   takes new anchors from CI artifacts (the median per shard over every attempt of the runs)
@@ -452,6 +455,39 @@ export function latestPerShard(measurements) {
 	return byShard;
 }
 
+/** The shards of this run that uploaded no measurement; a shard's own name says how many there are. */
+export function missingShards(budget, measurements) {
+	const measured = new Set(measurements.map((m) => m.shard));
+	const [first] = measured;
+	const count = Number(first?.split('/')[1]);
+	const expected = count
+		? Array.from({ length: count }, (_, index) => `${index + 1}/${count}`)
+		: Object.keys(budget.anchors?.shards ?? {});
+	return expected.filter((shard) => !measured.has(shard));
+}
+
+/**
+ * The verdict when shards are missing. A shard skips when another run has marked its inputs green meanwhile, so the
+ * unit lane's marker, which names every check that passed, decides.
+ */
+export function judgeMissing(missing, marker) {
+	const shards = `unit shard${missing.length > 1 ? 's' : ''} ${missing.join(', ')} uploaded no measurement`;
+	const passed = new Set(marker?.trim().split(/\s+/));
+	if (marker !== null && passed.has('unit=success') && passed.has('unit-budget=success'))
+		return {
+			passes: true,
+			message: `${shards}: another run passed the unit tests and the unit budget on the same inputs while this one was going (green marker: ${marker.trim()}), so there is nothing left to measure`,
+		};
+	return {
+		passes: false,
+		message: `missing measurements: ${shards}, so this run's budget cannot be judged. ${
+			marker === null
+				? 'These inputs have no green marker, so the shard did not skip on one that is still there: its upload was lost, or the marker was removed since. Re-run all jobs'
+				: `The shard skipped because these inputs have a green marker, but it reads "${marker.trim()}" and does not show that the unit budget passed. Find which job saved it`
+		}`,
+	};
+}
+
 function validate(measurements, budget) {
 	const problems = [];
 	for (const measurement of measurements) {
@@ -501,11 +537,21 @@ const correctionOf = (budget) => ({
 const sameCorrection = (recorded, budget) =>
 	JSON.stringify(correctionOf({ models: recorded })) === JSON.stringify(correctionOf(budget));
 
-/** Which suite reference anchors were accepted with; null when the budget has none. */
-export const suiteKey = (budget) =>
-	budget.suite
-		? createHash('sha256').update(JSON.stringify(budget.suite)).digest('hex').slice(0, 12)
-		: null;
+/** Which suite reference's numbers anchors were accepted with, file names left out so a rename keeps it; null when the budget has none. */
+export const suiteKey = (budget) => {
+	if (!budget.suite) return null;
+	const files = Object.values(budget.suite.files ?? {}).sort((a, b) => a - b);
+	return createHash('sha256')
+		.update(JSON.stringify({ ...budget.suite, files }))
+		.digest('hex')
+		.slice(0, 12);
+};
+
+/** The suite reference's names that `base` did not have and that name no file. */
+export const newNamesWithoutFile = (budget, base, exists) =>
+	Object.keys(budget.suite?.files ?? {}).filter(
+		(file) => !Object.hasOwn(base.suite?.files ?? {}, file) && !exists(file),
+	);
 
 const MINIMUM_PACE_FILES = 20;
 const OWN_FILES = "CPU by the shards' own test files";
@@ -1512,6 +1558,19 @@ async function main(argv) {
 		const dir = flags(args, '--measurements')[0];
 		if (!dir) throw new Error(USAGE);
 		const measurements = readMeasurements(dir);
+		const missing = budget.anchors ? missingShards(budget, measurements) : [];
+		if (missing.length) {
+			const markerFile = flags(args, '--marker')[0];
+			const { passes, message } = judgeMissing(
+				missing,
+				markerFile && existsSync(markerFile) ? readFileSync(markerFile, 'utf8') : null,
+			);
+			if (process.env.GITHUB_STEP_SUMMARY)
+				appendFileSync(process.env.GITHUB_STEP_SUMMARY, `### Unit budget\n\n${message}\n`);
+			if (passes) console.log(`unit budget: ${message}`);
+			else console.error(`::error::${message}`);
+			return passes ? 0 : 1;
+		}
 		const heavy = JSON.parse(
 			readFileSync(resolve(flags(args, '--heavy')[0] ?? DEFAULT_HEAVY), 'utf8'),
 		);
@@ -1527,6 +1586,14 @@ async function main(argv) {
 			changed,
 			mainDir ? readMainRuns(mainDir) : null,
 		);
+		const baseFile = flags(args, '--base-budget')[0];
+		if (baseFile)
+			for (const file of newNamesWithoutFile(budget, readBudget(resolve(baseFile)), (name) =>
+				existsSync(join(repoRoot, name)),
+			))
+				result.failures.push(
+					`${file} is new under "suite.files" in scripts/ci/unit-budget.json but no such file exists; give the test file's new path`,
+				);
 		console.log(result.report);
 		for (const warning of result.warnings) console.log(`::warning::${warning}`);
 		if (process.env.GITHUB_STEP_SUMMARY)

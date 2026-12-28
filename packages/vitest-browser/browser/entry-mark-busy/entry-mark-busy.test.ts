@@ -9,6 +9,7 @@ import { SubmitMark } from './submit-mark.tsui';
 import { SyncKeyInput } from './sync-key-input.tsui';
 import { TwoClicks } from './two-clicks.tsui';
 import { UnrelatedWrite } from './unrelated-write.tsui';
+import { holdSaves, releaseSaves, waiting } from './work.ts';
 import { WrapperEarlyReturn } from './wrapper-early-return.tsui';
 import { WrapperFailingSave } from './wrapper-failing-save.tsui';
 import { WrapperImported } from './wrapper-imported.tsui';
@@ -17,6 +18,7 @@ import { WrapperSpread } from './wrapper-spread.tsui';
 
 // A handler that writes an async value's key input marks it busy from its start until the refresh lands or fails, or at once if it never writes.
 afterEach(() => cleanup());
+afterEach(releaseSaves);
 afterEach(() => commands.throttleCpu(1));
 
 const poll = { timeout: 5_000, interval: 5 };
@@ -74,10 +76,12 @@ async function submitMarkScenario(screen: Screen, press: (container: HTMLElement
 	await expect.poll(() => text(container, '[data-balance]'), poll).toBe('100');
 
 	const stop = sampleBusy(container, '[data-balance]');
+	holdSaves();
 	await press(container);
-	// Marked before the 40ms save settles: the value on screen has not moved yet.
+	// Marked before the save settles: the value on screen has not moved yet.
 	await expect.poll(() => busy(container, '[data-balance]'), poll).toBe(true);
 	expect(text(container, '[data-balance]')).toBe('100');
+	releaseSaves();
 	await expect.poll(() => text(container, '[data-balance]'), poll).toBe('101');
 	await expect.poll(() => busy(container, '[data-balance]'), poll).toBe(false);
 	assertNoGap(stop());
@@ -105,17 +109,21 @@ async function earlyReturnScenario(screen: Screen) {
 	const container = await mounted(screen);
 	await expect.poll(() => text(container, '[data-total]'), poll).toBe('10');
 
+	holdSaves();
 	click(container, '[data-toggle]'); // ok = false
 	click(container, '[data-save]');
 	await expect.poll(() => busy(container, '[data-total]'), poll).toBe(true);
 	expect(text(container, '[data-total]')).toBe('10');
+	releaseSaves();
 	await expect.poll(() => busy(container, '[data-total]'), poll).toBe(false);
 	expect(text(container, '[data-total]')).toBe('10');
 
 	// The write path still works once the handler actually reaches it.
+	holdSaves();
 	click(container, '[data-toggle]'); // ok = true
 	click(container, '[data-save]');
 	await expect.poll(() => busy(container, '[data-total]'), poll).toBe(true);
+	releaseSaves();
 	await expect.poll(() => text(container, '[data-total]'), poll).toBe('11');
 	await expect.poll(() => busy(container, '[data-total]'), poll).toBe(false);
 }
@@ -144,8 +152,10 @@ async function failingSaveScenario(screen: Screen) {
 		const container = await mounted(screen);
 		await expect.poll(() => text(container, '[data-total]'), poll).toBe('20');
 
+		holdSaves();
 		click(container, '[data-save]');
 		await expect.poll(() => busy(container, '[data-total]'), poll).toBe(true);
+		releaseSaves();
 		await expect.poll(() => reasons.length, poll).toBeGreaterThan(0);
 		await expect.poll(() => busy(container, '[data-total]'), poll).toBe(false);
 		expect(text(container, '[data-total]')).toBe('20');
@@ -187,9 +197,11 @@ async function syncKeyInputScenario(screen: Screen) {
 	await expect.poll(() => text(container, '[data-rows]'), poll).toBe('rows-p1');
 
 	const stop = sampleBusy(container, '[data-rows]');
+	holdSaves();
 	click(container, '[data-next]');
 	await expect.poll(() => busy(container, '[data-rows]'), poll).toBe(true);
 	expect(text(container, '[data-rows]')).toBe('rows-p1');
+	releaseSaves();
 	await expect.poll(() => text(container, '[data-rows]'), poll).toBe('rows-p2');
 	await expect.poll(() => busy(container, '[data-rows]'), poll).toBe(false);
 	assertNoGap(stop());
@@ -211,9 +223,12 @@ async function twoClicksScenario(screen: Screen) {
 	await expect.poll(() => text(container, '[data-total]'), poll).toBe('40');
 
 	const stop = sampleBusy(container, '[data-total]');
+	holdSaves();
 	click(container, '[data-save]');
-	await new Promise((resolve) => setTimeout(resolve, 5));
+	await expect.poll(() => waiting.saves, poll).toBe(1);
 	click(container, '[data-save]');
+	await expect.poll(() => waiting.saves, poll).toBe(2);
+	releaseSaves();
 	await expect.poll(() => text(container, '[data-total]'), poll).toBe('42');
 	await expect.poll(() => busy(container, '[data-total]'), poll).toBe(false);
 	assertNoGap(stop());
@@ -272,17 +287,21 @@ async function wrapperEarlyReturnScenario(screen: Screen) {
 	const container = await mounted(screen);
 	await expect.poll(() => text(container, '[data-total]'), poll).toBe('10');
 
+	holdSaves();
 	click(container, '[data-toggle]'); // ok = false
 	click(container, '[data-save]');
 	await expect.poll(() => busy(container, '[data-total]'), poll).toBe(true);
 	expect(text(container, '[data-total]')).toBe('10');
+	releaseSaves();
 	await expect.poll(() => busy(container, '[data-total]'), poll).toBe(false);
 	expect(text(container, '[data-total]')).toBe('10');
 
 	// The write path still works once the handler actually reaches it.
+	holdSaves();
 	click(container, '[data-toggle]'); // ok = true
 	click(container, '[data-save]');
 	await expect.poll(() => busy(container, '[data-total]'), poll).toBe(true);
+	releaseSaves();
 	await expect.poll(() => text(container, '[data-total]'), poll).toBe('11');
 	await expect.poll(() => busy(container, '[data-total]'), poll).toBe(false);
 }
@@ -311,8 +330,10 @@ async function wrapperFailingSaveScenario(screen: Screen) {
 		const container = await mounted(screen);
 		await expect.poll(() => text(container, '[data-total]'), poll).toBe('20');
 
+		holdSaves();
 		click(container, '[data-save]');
 		await expect.poll(() => busy(container, '[data-total]'), poll).toBe(true);
+		releaseSaves();
 		await expect.poll(() => reasons.length, poll).toBeGreaterThan(0);
 		await expect.poll(() => busy(container, '[data-total]'), poll).toBe(false);
 		expect(text(container, '[data-total]')).toBe('20');

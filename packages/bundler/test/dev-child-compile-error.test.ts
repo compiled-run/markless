@@ -60,7 +60,7 @@ test("the dev server reports a child's compile error, not the missing metadata o
 			},
 			plugins: [markless({ executionLog: 'never' })],
 			resolve: { alias: marklessSourceAliases(root) },
-			server: { middlewareMode: true, ws: false },
+			server: { middlewareMode: true, ws: false, watch: null },
 		});
 		const failureOf = (promise: Promise<unknown>) =>
 			promise.then(

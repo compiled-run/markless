@@ -31,6 +31,7 @@
 		"packages/headless/*/test-support/playwright.config.ts",
 		"packages/headless/*/chaos/vitest.config.ts"
 	],
+	"files": ["packages/router/test/support/hosts.ts"],
 	"include": [
 		"packages/*/src/**/*.d.ts",
 		"packages/*/src/**/*.ts",

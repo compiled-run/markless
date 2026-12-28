@@ -1,0 +1,97 @@
+{
+	"event": "bell",
+	"range": [350, 1200],
+	"takes": [
+		{
+			"take": "a",
+			"says": "Desk bell: a striker click and four synthesized bell partials from 2.1 kHz, ringing about 0.85 s",
+			"vary": { "pitch": 0.3, "gain": 1 },
+			"layers": [
+				{
+					"synth": { "kind": "click", "width": 0.1, "length": 2 },
+					"gain": -6
+				},
+				{
+					"synth": {
+						"kind": "modes",
+						"length": 900,
+						"partials": [
+							{ "freq": 2093, "gain": 1, "decay": 850 },
+							{ "freq": 4960, "gain": 0.55, "decay": 500 },
+							{ "freq": 8310, "gain": 0.3, "decay": 250 },
+							{ "freq": 11200, "gain": 0.15, "decay": 120 }
+						]
+					},
+					"gain": -2
+				}
+			],
+			"bus": { "tail": -45, "fade": 60 }
+		},
+		{
+			"take": "b",
+			"says": "Big bell made small: a Kenney heavy bell an octave up, with a 2.6 kHz ring layered for length",
+			"vary": { "pitch": 0.3, "gain": 1 },
+			"layers": [
+				{ "files": ["impact/impactBell_heavy_001.ogg", "impact/impactBell_heavy_000.ogg", "impact/impactBell_heavy_001.ogg"], "pitch": 12, "trim": [0, 1300], "gain": 0 },
+				{
+					"synth": {
+						"kind": "modes",
+						"length": 600,
+						"partials": [
+							{ "freq": 2600, "gain": 1, "decay": 600 },
+							{ "freq": 6200, "gain": 0.4, "decay": 300 }
+						]
+					},
+					"gain": -6
+				}
+			],
+			"bus": { "transient": 2, "tail": -45, "fade": 60 }
+		},
+		{
+			"take": "c",
+			"says": "Glass ding: the long Kenney glass tone with a click on the front and a faint 3.1 kHz sine under it",
+			"vary": { "pitch": 0.5, "gain": 1 },
+			"layers": [
+				{ "files": ["interface/glass_004.ogg"], "gain": -2 },
+				{
+					"synth": { "kind": "click", "width": 0.1, "length": 2 },
+					"gain": -8
+				},
+				{
+					"synth": { "kind": "tone", "freq": 3136, "length": 500 },
+					"env": { "attack": 1, "decay": 480 },
+					"gain": -12
+				}
+			],
+			"bus": { "tail": -45, "fade": 60 }
+		},
+		{
+			"take": "d",
+			"says": "Shimmer: two partials 7 Hz apart at 2.4 kHz so the ring beats, two higher partials and a short metal striker",
+			"vary": { "pitch": 0.3, "gain": 1 },
+			"layers": [
+				{
+					"synth": {
+						"kind": "modes",
+						"length": 850,
+						"partials": [
+							{ "freq": 2400, "gain": 1, "decay": 800 },
+							{ "freq": 2407, "gain": 1, "decay": 800 },
+							{ "freq": 5600, "gain": 0.4, "decay": 400 },
+							{ "freq": 9100, "gain": 0.2, "decay": 200 }
+						]
+					},
+					"gain": -3
+				},
+				{
+					"files": ["impact/impactMetal_light_000.ogg", "impact/impactMetal_light_001.ogg", "impact/impactMetal_light_002.ogg"],
+					"trim": [0, 40],
+					"pitch": 7,
+					"env": { "attack": 0.5, "decay": 35 },
+					"gain": -10
+				}
+			],
+			"bus": { "tail": -45, "fade": 60 }
+		}
+	]
+}

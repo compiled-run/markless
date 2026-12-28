@@ -19,6 +19,7 @@ import type {
 	ComposeChildOutput,
 	ComposeGraphProps,
 	ComposeGraphRead,
+	ComposeGraphText,
 	ComposeMappedKeyedRepeat,
 	ComposeRowTemplate,
 	ComposeStateDraft,
@@ -48,6 +49,7 @@ import type {
 	ProtocolBranchArmSeed,
 	ProtocolBranchIdrefSite,
 	ProtocolComposedGraphProp,
+	ProtocolViewPayload,
 } from '@markless/serializer';
 
 // SSR composition works on DRAFT payload records: the shapes the protocol
@@ -72,11 +74,11 @@ type SsrDomUpdateRecord = SsrRecord & {
 	readonly path: ReadonlyArray<string>;
 	symbolId?: string;
 };
-type SsrBehaviorRecord = SsrRecord & {
-	readonly hostNodeId: string;
+type SsrRowBehaviorRecord = SsrRecord & {
 	readonly symbolId?: string;
 	readonly inputGraphReads?: ReadonlyArray<ComposeGraphRead>;
 };
+type SsrBehaviorRecord = SsrRowBehaviorRecord & { readonly hostNodeId: string };
 // Row events address their element by a row-relative path, not a host id.
 type SsrRowEventRecord = SsrRecord & { readonly symbolIds: ReadonlyArray<string> };
 type SsrKeyedRepeatRecord = SsrRecord & {
@@ -153,6 +155,7 @@ type SsrChildOutput = ComposeChildOutput & {
 	readonly view?: SsrViewDraft;
 	readonly externalSymbolIds?: ReadonlyArray<string>;
 	readonly propEvents?: ReadonlyArray<SsrPropEvent>;
+	readonly structureTokens?: ReadonlyArray<unknown>;
 };
 type SsrChildComponent = {
 	readonly renderSsr?: ((
@@ -911,10 +914,10 @@ export function marklessSsrAttachSnapshots<T extends ComposeStateDraft>(
 		),
 	});
 }
-export function marklessSsrMergeBranches(
-	payloadBranches: ReadonlyArray<SsrBranchRecord> | undefined,
+export function marklessSsrMergeBranches<Branch extends { readonly id: string }>(
+	payloadBranches: ReadonlyArray<Branch> | undefined,
 	runtimeBranches: ReadonlyArray<SsrBranchArmSelection>,
-) {
+): Branch[] {
 	const servedById = new Map(runtimeBranches.map((branch) => [branch.id, branch]));
 	return (payloadBranches ?? []).map((branch) => {
 		const served = servedById.get(branch.id);
@@ -996,16 +999,18 @@ export function marklessSsrSeedPropCells(
 		readonly deriveKeys?: ReadonlyArray<string>;
 		readonly derivePaths?: Readonly<Record<string, ReadonlyArray<ReadonlyArray<string>>>>;
 		readonly rowKeys?: ReadonlyArray<string>;
+		readonly restWithout?: ReadonlyArray<string>;
 	}>,
 	renderContext?: Pick<SsrRenderContext, 'prerenderSettle'>,
 ) {
 	const seeded = cells.flatMap((cell) => {
 		const name = cell.graphNodeId.slice('prop:'.length);
 		const derived = new Map<string, unknown>();
-		for (const key of cell.deriveKeys ?? []) {
+		const spread = cell.restWithout ? Object.keys(marklessSsrSpreadProps(props, cell.restWithout)) : [];
+		for (const key of new Set([...(cell.deriveKeys ?? []), ...spread])) {
 			const raw = props?.[key];
 			const paths =
-				cell.derivePaths && Object.hasOwn(cell.derivePaths, key)
+				!spread.includes(key) && cell.derivePaths && Object.hasOwn(cell.derivePaths, key)
 					? cell.derivePaths[key]
 					: undefined;
 			const value = paths ? valueAlongPaths(raw, paths) : raw;
@@ -1341,19 +1346,21 @@ function marklessSsrComposedView(
 		{ locators, events, domUpdates, behaviors, elementHandles, keyedRepeats },
 		idPrefix,
 	);
+	const composedView: SsrViewDraft = {
+		...view,
+		locators,
+		events,
+		domUpdates,
+		keyedRepeats,
+		behaviors,
+		elementHandles,
+		branches: composedBranches,
+		asyncBoundaries: armizedBoundaries,
+		...(Object.keys(asyncRunners).length > 0 ? { asyncRunners } : {}),
+	};
 	return {
-		view: {
-			...view,
-			locators,
-			events,
-			domUpdates,
-			keyedRepeats,
-			behaviors,
-			elementHandles,
-			branches: composedBranches,
-			asyncBoundaries: armizedBoundaries,
-			...(Object.keys(asyncRunners).length > 0 ? { asyncRunners } : {}),
-		},
+		// The drafts are complete here: from now on this is the view the page is served.
+		view: composedView as SsrViewDraft & ProtocolViewPayload,
 		elementCount: structure.elementCount,
 		externalSymbolIds: [...externalSymbolIds],
 	};
@@ -1662,6 +1669,21 @@ function marklessSsrChildServed(
 	);
 }
 
+/** A child's write as this page files it: a text of this page's own, shown by the child, brings its own write. */
+function marklessComposedDomUpdates<T extends object>(
+	update: T,
+	mapped: ComposeGraphText | ReadonlyArray<ComposeGraphText>,
+	hostNodeId: string,
+	symbolId: string | undefined,
+) {
+	return [mapped].flat().map(({ writer, ...read }) => ({
+		...update,
+		...read,
+		hostNodeId,
+		...((writer ?? symbolId) ? { symbolId: writer ?? symbolId } : {}),
+	}));
+}
+
 export function marklessSsrAppendChildView(context: {
 	readonly child: SsrChildData;
 	readonly baseIndex: number;
@@ -1779,14 +1801,14 @@ export function marklessSsrAppendChildView(context: {
 			keepsCells,
 		);
 		if (!mapped) continue;
-		context.domUpdates.push({
-			...update,
-			...mapped,
-			hostNodeId: context.child.hostPrefix + update.hostNodeId,
-			...(update.symbolId
-				? { symbolId: marklessDomUpdateSymbolId(context.child, update.symbolId) }
-				: {}),
-		});
+		context.domUpdates.push(
+			...marklessComposedDomUpdates(
+				update,
+				mapped,
+				context.child.hostPrefix + update.hostNodeId,
+				update.symbolId && marklessDomUpdateSymbolId(context.child, update.symbolId),
+			),
+		);
 	}
 	for (const repeat of childView.keyedRepeats ?? []) {
 		const mapped = marklessCsrRemapChildKeyedRepeat(
@@ -2048,16 +2070,12 @@ export function marklessSsrPrefixBoundaryArmRecords(
 				instancePath,
 			);
 			return mapped
-				? [
-						{
-							...update,
-							...mapped,
-							hostNodeId: child.hostPrefix + update.hostNodeId,
-							...(update.symbolId
-								? { symbolId: marklessBoundSymbolId(child, update.symbolId) }
-								: {}),
-						},
-					]
+				? marklessComposedDomUpdates(
+						update,
+						mapped,
+						child.hostPrefix + update.hostNodeId,
+						update.symbolId && marklessBoundSymbolId(child, update.symbolId),
+					)
 				: [];
 		}),
 		behaviors: (set.behaviors ?? []).map((behavior) => ({
@@ -2114,6 +2132,12 @@ export function marklessSsrPrefixBoundaryArmRecords(
 								}
 							: {}),
 					})),
+					...((typeof __MARKLESS_ROW_BEHAVIORS__ === 'undefined' || __MARKLESS_ROW_BEHAVIORS__) &&
+						repeat.rowBehaviors && {
+							rowBehaviors: repeat.rowBehaviors.map((behavior) =>
+								marklessSsrBindBehavior(behavior, child, instancePath),
+							),
+						}),
 				},
 			];
 		}),
@@ -2252,15 +2276,12 @@ export function marklessSsrPrefixArmRecord(arm: SsrArmRecordSet, child: SsrPrefi
 				instancePath,
 			);
 			return mapped
-				? [
-						{
-							...update,
-							...mapped,
-							...(update.symbolId
-								? { symbolId: marklessDomUpdateSymbolId(child, update.symbolId) }
-								: {}),
-						},
-					]
+				? marklessComposedDomUpdates(
+						update,
+						mapped,
+						update.hostNodeId,
+						update.symbolId && marklessDomUpdateSymbolId(child, update.symbolId),
+					)
 				: [];
 		}),
 		...(arm.behaviors && {
@@ -2271,7 +2292,7 @@ export function marklessSsrPrefixArmRecord(arm: SsrArmRecordSet, child: SsrPrefi
 		...marklessPrefixedRepeatParents(arm, child.hostPrefix),
 	};
 }
-function marklessSsrBindBehavior<T extends SsrBehaviorRecord>(
+function marklessSsrBindBehavior<T extends SsrRowBehaviorRecord>(
 	behavior: T,
 	child: SsrPrefixChild,
 	instancePath: string,

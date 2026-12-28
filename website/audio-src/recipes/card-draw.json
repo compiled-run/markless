@@ -1,0 +1,148 @@
+{
+	"event": "card-draw",
+	"range": [
+		40,
+		450
+	],
+	"takes": [
+		{
+			"take": "a",
+			"says": "Dealt from the deck: a real playing card dealt, slide and land, about 175 ms; the new card flying in over the 450 ms deal",
+			"vary": {
+				"pitch": 0.5,
+				"gain": 1
+			},
+			"layers": [
+				{
+					"files": [
+						"freesound/571577.mp3@235+200",
+						"freesound/787405.mp3@335+230",
+						"freesound/571577.mp3@235+200"
+					],
+					"filters": [
+						{
+							"type": "highpass",
+							"freq": 150
+						}
+					],
+					"env": {
+						"points": [
+							[
+								0,
+								1
+							],
+							[
+								160,
+								0.7
+							],
+							[
+								220,
+								0
+							]
+						]
+					}
+				}
+			],
+			"bus": {
+				"tail": -46,
+				"fade": 20
+			}
+		},
+		{
+			"take": "b",
+			"says": "Snapped off the top: three real cards from a deal of five, the crisp flick each makes leaving the deck, 80 to 95 ms",
+			"vary": {
+				"pitch": 0.5,
+				"gain": 1
+			},
+			"layers": [
+				{
+					"files": [
+						"freesound/502661.mp3@74+180",
+						"freesound/502661.mp3@703+170",
+						"freesound/502661.mp3@1024+240"
+					],
+					"filters": [
+						{
+							"type": "highpass",
+							"freq": 200
+						}
+					],
+					"env": {
+						"attack": 0.2,
+						"hold": 10,
+						"decay": 160
+					}
+				}
+			],
+			"bus": {
+				"tail": -46,
+				"fade": 20
+			}
+		},
+		{
+			"take": "c",
+			"says": "Slid into the hand: a real card sliding across felt, the short middle of the slide, 60 to 75 ms",
+			"vary": {
+				"pitch": 0.5,
+				"gain": 1
+			},
+			"layers": [
+				{
+					"files": [
+						"casino/card-slide-2.ogg@45+130",
+						"casino/card-slide-3.ogg@55+130",
+						"casino/card-slide-5.ogg@95+130"
+					],
+					"filters": [
+						{
+							"type": "highpass",
+							"freq": 150
+						}
+					],
+					"env": {
+						"attack": 0.5,
+						"hold": 30,
+						"decay": 110
+					}
+				}
+			],
+			"bus": {
+				"tail": -46,
+				"fade": 20
+			}
+		},
+		{
+			"take": "d",
+			"says": "Set down: a real card laid on the table, one soft tap, 50 to 65 ms; for the moment the card settles at the end of its row",
+			"vary": {
+				"pitch": 0.5,
+				"gain": 1
+			},
+			"layers": [
+				{
+					"files": [
+						"casino/card-place-1.ogg@140+150",
+						"casino/card-place-2.ogg@185+150",
+						"casino/card-place-1.ogg@140+150"
+					],
+					"filters": [
+						{
+							"type": "highpass",
+							"freq": 150
+						}
+					],
+					"env": {
+						"attack": 0.3,
+						"hold": 10,
+						"decay": 130
+					}
+				}
+			],
+			"bus": {
+				"tail": -46,
+				"fade": 20
+			}
+		}
+	]
+}

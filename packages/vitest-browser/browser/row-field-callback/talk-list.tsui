@@ -1,0 +1,10 @@
+import SaidList from './said-list.tsui';
+import type { Talk as One } from './talks.ts';
+
+export default function TalkList({ talk, onSaid }: { readonly talk: One; readonly onSaid: (id: string) => void }) @{
+	<div>
+		@if (talk.isOpen) {
+			<SaidList said={talk.first} onSaid={onSaid} />
+		}
+	</div>
+}

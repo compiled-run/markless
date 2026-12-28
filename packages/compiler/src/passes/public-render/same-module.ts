@@ -1,5 +1,6 @@
 import { parseModule, type Program } from '../../js-ast.ts';
 import type { PublicRenderModuleInput } from '../../artifacts.ts';
+import { servedSnapshotsExpression } from './served-reads.ts';
 import { componentMarkupRoot } from './component-markup-root.ts';
 import { collectSsrAsyncRunners } from './html.ts';
 import { renderBodyLines } from './render-body.ts';
@@ -36,6 +37,7 @@ import {
 	type ComponentReference,
 	ssrComposedPayloadView,
 } from './shared.ts';
+import { componentPlace } from './authored-place.ts';
 import { componentSeedCellIndexes } from './derive-set.ts';
 import { ssrComposeStateExpression } from './prop-cell-seed.ts';
 import { rowValueChildren } from './row-values.ts';
@@ -122,7 +124,7 @@ export function emitSameModuleSsrComponents(
 		const localName = localNames.get(componentName);
 		const dataLines = componentDataLines(componentName);
 		const payloadStateExpression = `marklessSelectStateNodes(marklessCloneState(payloadState), ${selectedStateNodeArguments(owned)})`;
-		return [
+		const lines = [
 			`const ${valuesName} = new Map([`,
 			stateEntries(input, componentSeedCellIndexes(input, componentName, owned)).join(',\n'),
 			']);',
@@ -173,7 +175,7 @@ export function emitSameModuleSsrComponents(
 			'	const marklessSsrHtml = marklessSsrRendered.html;',
 			`	const marklessSsrComposition = ${staticRowsComposition(input, componentName, `marklessSsrComposeView(marklessSsrRendered.structure, ${ssrComposedPayloadView(input, componentName)}, ${rowValueChildren(input, componentName)}, marklessSsrAsyncSnapshots, marklessSsrIdPrefix)`)};`,
 			`	const marklessSsrState = ${ssrComposeStateExpression(input, rootInfo.component, componentName)};`,
-			`	return { html: marklessSsrHtml, state: marklessSsrAttachSnapshots(marklessSsrState, marklessSsrAsyncSnapshots), view: { ...marklessSsrComposition.view, branches: marklessSsrMergeBranches(marklessSsrComposition.view.branches, marklessSsrBranches) }, elementCount: marklessSsrComposition.elementCount, propEvents: [], externalSymbolIds: marklessSsrHandedDown(marklessSsrComposition.externalSymbolIds, marklessSsrProps), structure: marklessSsrRendered.structure, structureTokens: marklessSsrRendered.structureTokens${widgetFallbacksOutputField(input, componentName)}${remapsGraphProps ? ', m(graphProps, instancePath) { marklessSsrRemapGraphOutput(this, graphProps, instancePath); }' : ''} };`,
+			`	return { html: marklessSsrHtml, state: marklessSsrAttachSnapshots(marklessSsrState, ${servedSnapshotsExpression(input, componentName, 'marklessSsrAsyncSnapshots')}), view: { ...marklessSsrComposition.view, branches: marklessSsrMergeBranches(marklessSsrComposition.view.branches, marklessSsrBranches) }, elementCount: marklessSsrComposition.elementCount, propEvents: [], externalSymbolIds: marklessSsrHandedDown(marklessSsrComposition.externalSymbolIds, marklessSsrProps), structure: marklessSsrRendered.structure, structureTokens: marklessSsrRendered.structureTokens${widgetFallbacksOutputField(input, componentName)}${remapsGraphProps ? ', m(graphProps, instancePath) { marklessSsrRemapGraphOutput(this, graphProps, instancePath); }' : ''} };`,
 			'}',
 			sharedSeedMarkerLine(
 				componentSharedSeeds(input, componentName),
@@ -191,6 +193,7 @@ export function emitSameModuleSsrComponents(
 				functionName,
 				dataLines.importedChildSurfaceArgs,
 			),
-		].filter((line): line is string => line !== null);
+		].filter((line): line is string => line !== null && line !== '');
+		return [componentPlace(input, component, lines.join('\n'))];
 	});
 }

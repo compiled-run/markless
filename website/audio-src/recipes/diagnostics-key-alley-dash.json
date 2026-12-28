@@ -1,0 +1,27 @@
+{
+	"event": "diagnostics-key-alley-dash",
+	"range": [150, 400],
+	"takes": [
+		{
+			"take": "a",
+			"says": "She blinks away and her outline stays: one quick stroke of real chalk on a board (Breviceps), then a sneaker landing on the roof (a real concrete footstep, Kenney) 140 ms later, when her 0.14 s dash ends",
+			"vary": { "pitch": 0.4, "gain": 1 },
+			"layers": [
+				{
+					"files": ["freesound/447925.mp3@0+200", "freesound/447925.mp3@120+200", "freesound/447925.mp3@230+200"],
+					"filters": [{ "type": "highpass", "freq": 300 }],
+					"env": { "attack": 1, "hold": 110, "decay": 90 },
+					"gain": 0
+				},
+				{
+					"files": ["impact/footstep_concrete_000.ogg", "impact/footstep_concrete_002.ogg", "impact/footstep_concrete_003.ogg"],
+					"at": 140,
+					"trim": [0, 160],
+					"env": { "attack": 0.3, "decay": 140 },
+					"gain": -5
+				}
+			],
+			"bus": { "tail": -46, "fade": 20 }
+		}
+	]
+}

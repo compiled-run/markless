@@ -1,0 +1,42 @@
+{
+	"event": "concepts-state-gauntlet-refill",
+	"range": [
+		60,
+		400
+	],
+	"takes": [
+		{
+			"take": "a",
+			"says": "New gems land: a real handful of glass marbles dropped in a ceramic bowl, three or four clicks over about 100 ms, for the three rows of new gems settling 60 ms apart",
+			"vary": {
+				"pitch": 0.5,
+				"gain": 1
+			},
+			"layers": [
+				{
+					"files": [
+						"freesound/448334.mp3@185+190",
+						"freesound/448334.mp3@0+160",
+						"freesound/448334.mp3@325+190"
+					],
+					"filters": [
+						{
+							"type": "highpass",
+							"freq": 300
+						}
+					],
+					"env": {
+						"attack": 0.3,
+						"hold": 40,
+						"decay": 160
+					},
+					"gain": 0
+				}
+			],
+			"bus": {
+				"tail": -46,
+				"fade": 20
+			}
+		}
+	]
+}

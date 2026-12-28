@@ -1,0 +1,32 @@
+{
+	"event": "how-it-works-state-graph-mirror-word",
+	"range": [60, 400],
+	"loudness": -10,
+	"takes": [
+		{
+			"take": "a",
+			"says": "One word from the magic mirror: a soft, high ring of glass, a pure tone with a fainter overtone above it, struck lightly and left to fade, about 250 ms; the three variations are three notes of one chord so a sentence rings like a tune",
+			"vary": { "pitch": 0.2, "gain": 1 },
+			"layers": [
+				{
+					"synth": [
+						{ "kind": "tone", "wave": "sine", "freq": 1319, "length": 260 },
+						{ "kind": "tone", "wave": "sine", "freq": 1568, "length": 260 },
+						{ "kind": "tone", "wave": "sine", "freq": 1976, "length": 260 }
+					],
+					"env": { "attack": 2, "hold": 10, "decay": 240 }
+				},
+				{
+					"synth": [
+						{ "kind": "tone", "wave": "sine", "freq": 3560, "length": 160 },
+						{ "kind": "tone", "wave": "sine", "freq": 4234, "length": 160 },
+						{ "kind": "tone", "wave": "sine", "freq": 5335, "length": 160 }
+					],
+					"env": { "attack": 1, "hold": 5, "decay": 140 },
+					"gain": -12
+				}
+			],
+			"bus": { "tail": -48, "fade": 30 }
+		}
+	]
+}

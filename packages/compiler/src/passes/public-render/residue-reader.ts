@@ -1,9 +1,11 @@
+import type { Node } from '@markless/yuku/yuku';
 import { rowDrawnBranchIds } from '../row-chunk-plan.ts';
+import { bodyScripts, bodyScriptSource } from '../semantic-graph/body-script.ts';
 import { componentCatchErrorNames } from './boundary-runner.ts';
 import { parseModule } from '../../js-ast.ts';
 import { createResidueDependencyReader, residueReferences } from './residue-dependencies.ts';
 import { COUNT_VALUE_PARAMETER } from '../semantic-graph/roster-count.ts';
-import type { PublicRenderModuleInput, SemanticMarkupResidue } from '../../artifacts.ts';
+import type { ElementOwnId, PublicRenderModuleInput, SemanticMarkupResidue } from '../../artifacts.ts';
 import { getIdentifierName, type FunctionNode } from '../../ast/nodes.ts';
 import { patternIdentifiers } from '../../ast/patterns.ts';
 import { codeBlockOf } from '../../ast/tsrx.ts';
@@ -15,6 +17,7 @@ import {
 	sharedInstanceVisibleFrom,
 } from '../semantic-graph/collect-shared.ts';
 import { moduleSemantics } from '../semantic-graph/shared-ast.ts';
+import { propsRestSignature } from '../semantic-graph/spread-event-guard.ts';
 import {
 	componentEdgesFor,
 	componentPropNames,
@@ -352,47 +355,96 @@ export function elementHandleIdReadCase(input: {
 	/** The render root's page-unique scope: separately rendered roots on one page share component paths. */
 	readonly idScopeSource: string;
 	readonly widgetInstanceRead: ((handleExpression: string) => string) | null;
+	/** Set where every handle this reader is asked for is a shared() one. */
+	readonly sharedOnly?: boolean;
 	/** Reads one seed-map key; supplied wherever a shared() IDREF can be omitted. */
 	readonly boundRead?: (keyExpression: string) => string;
 	/** Answers for a handle an arm binds, ahead of the roster; undefined for any other. */
 	readonly armBoundRead?: (handleExpression: string) => string;
+	/** The id the author gave the handle's element in these same chunks; empty for any other. */
+	readonly ownIdRead?: (handleExpression: string) => string;
 	/** Emitted only for a chunk set that writes an IDREF list somewhere. */
 	readonly lists?: boolean;
 }): string {
-	const slug = (handle: string) => {
-		const prefix = input.widgetInstanceRead
-			? `(${handle}.startsWith('shared:')?(${input.widgetInstanceRead(handle)}??${missingWidgetInstance(handle)}):${input.idPrefixSource})`
-			: input.idPrefixSource;
-		return `(${input.idScopeSource}+${prefix}+${handle}).replace(/\\W+/g,'-')`;
-	};
-	// The token is read WITHOUT the mint's throw: an omitted IDREF is the right
-	// answer for a part that resolved no instance, and the mint still refuses.
-	const unbound = (handle: string) => {
-		if (!input.widgetInstanceRead || !input.boundRead) return null;
-		const roster = input.boundRead(
-			elementBoundKeySource(input.widgetInstanceRead(handle), handle),
-		);
-		return `${handle}.startsWith('shared:')&&${
-			input.armBoundRead ? `(${input.armBoundRead(handle)}??${roster})` : roster
-		}!==true`;
-	};
+	const h = 'marklessHandle';
+	const shared = input.widgetInstanceRead !== null;
+	const token = shared
+		? input.sharedOnly
+			? input.widgetInstanceRead!(h)
+			: `${h}.startsWith('shared:')?${input.widgetInstanceRead!(h)}:${input.idPrefixSource}`
+		: input.idPrefixSource;
+	const minted = `'mx-'+(${input.idScopeSource}+${
+		shared ? `(marklessToken??${missingWidgetInstance(h)})` : token
+	}+${h}).replace(/\\W+/g,'-')`;
+	// The roster says `true`, or the id the author gave the element; no entry means no element.
+	const filed =
+		shared && input.boundRead
+			? input.boundRead(elementBoundKeySource('marklessToken', h))
+			: undefined;
+	const bound =
+		filed &&
+		`${input.sharedOnly ? '' : `!${h}.startsWith('shared:')||`}${input.armBoundRead ? `(${input.armBoundRead(h)}??${filed})` : filed}`;
 	// Only an IDREF position can be omitted. The element that CARRIES the id mints
 	// unconditionally: it renders only when its own part renders, and an omission
 	// there would write `id="undefined"` instead of nothing.
-	const singleUnbound = unbound('marklessResidue.handleGraphNodeId');
-	const omitUnbound = singleUnbound
-		? `if(marklessResidue.idref&&${singleUnbound})return undefined;`
-		: '';
-	const single = `if(marklessResidue.kind==='element-handle-id'){${omitUnbound}return 'mx-'+${slug('marklessResidue.handleGraphNodeId')};}`;
-	if (!input.lists) return single;
+	if (!shared && !input.lists)
+		return `if(marklessResidue.kind==='element-handle-id'){return ${
+			input.ownIdRead ? `${input.ownIdRead('marklessResidue.handleGraphNodeId')}||` : ''
+		}${minted.replaceAll(h, 'marklessResidue.handleGraphNodeId')};}`;
+	const id = `const marklessElementId=(${h},marklessIdref)=>{${shared ? `const marklessToken=${token};` : ''}${
+		bound ? `const marklessBound=${bound};if(marklessIdref&&!marklessBound)return;` : ''
+	}return ${input.ownIdRead ? `${input.ownIdRead(h)}||` : ''}${
+		bound ? `(marklessBound?.at?marklessBound:${minted})` : minted
+	};};`;
+	const single = `if(marklessResidue.kind==='element-handle-id')return marklessElementId(marklessResidue.handleGraphNodeId,marklessResidue.idref);`;
+	if (!input.lists) return id + single;
 	// A list is a referencing side by construction, so every entry is omitted on
 	// the same terms; an attribute naming nothing at all is absent rather than
 	// empty, which is what the single form already does.
-	const entryUnbound = unbound('h');
-	const kept = entryUnbound
-		? `marklessResidue.handleGraphNodeIds.filter(h=>!(${entryUnbound}))`
-		: 'marklessResidue.handleGraphNodeIds';
-	return `${single}if(marklessResidue.kind==='element-handle-id-list'){const ids=${kept}.map(h=>'mx-'+${slug('h')});return ids.length?ids.join(' '):undefined;}`;
+	return `${id}${single}if(marklessResidue.kind==='element-handle-id-list')return marklessResidue.handleGraphNodeIds.map(h=>marklessElementId(h,true)).filter(Boolean).join(' ')||undefined;`;
+}
+
+/** The author's id of each element one chunk set gives a handle's id. */
+export function elementOwnIds(chunks: RenderChunks): ReadonlyMap<string, ElementOwnId> {
+	const ids = new Map<string, ElementOwnId>();
+	const add = (residue: SemanticMarkupResidue) => {
+		if (residue.kind === 'element-handle-id' && residue.ownId && !ids.has(residue.handleGraphNodeId))
+			ids.set(residue.handleGraphNodeId, residue.ownId);
+	};
+	for (const chunk of chunks)
+		for (const slot of chunk.slots) {
+			if ('residue' in slot) add(slot.residue);
+			if (slot.kind === 'dynamic-host')
+				for (const attribute of slot.attributeSlots) add(attribute.residue);
+		}
+	return ids;
+}
+
+/**
+ * Reading the author's id of a component's own handle, or nothing for any other.
+ * A shared() handle's own id comes from the roster on both sides: a part whose
+ * id the roster never heard of must not carry one its label does not name.
+ */
+export function ownIdReadSource(
+	ids: ReadonlyMap<string, ElementOwnId>,
+	/** Every handle the reader is asked for. */
+	handles: ReadonlyArray<string>,
+	read: (graphNodeId: string, path: ReadonlyArray<string>) => string,
+): { readonly ownIdRead?: (handleExpression: string) => string } {
+	const local = [...ids].filter(([handleId]) => !handleId.startsWith('shared:'));
+	if (local.length === 0) return {};
+	const source = (id: ElementOwnId) =>
+		'value' in id ? JSON.stringify(id.value) : read(id.graphNodeId, id.path);
+	if (handles.length === 1) return { ownIdRead: () => source(local[0]![1]) };
+	return {
+		ownIdRead: (handle) =>
+			`(${local
+				.map(
+					([handleId, id]) =>
+						`${handle}===${JSON.stringify(handleId)}?${source(id)}:`,
+				)
+				.join('')}'')`,
+	};
 }
 
 /** Whether a chunk set writes any IDREF list, so its reader needs the branch. */
@@ -759,6 +811,63 @@ export function componentInitializerResidues(
 	return residues;
 }
 
+type ResidueScript = { readonly names: ReadonlyArray<string>; readonly source: string };
+
+const bodyScriptCache = new WeakMap<
+	PublicRenderModuleInput,
+	Map<string, ReadonlyArray<ResidueScript>>
+>();
+
+function componentBodyScripts(
+	input: PublicRenderModuleInput,
+	componentName: string,
+	body: ReadonlyArray<Node>,
+	isPlain: (name: string) => boolean,
+): ReadonlyArray<ResidueScript> {
+	let cache = bodyScriptCache.get(input);
+	if (!cache) bodyScriptCache.set(input, (cache = new Map()));
+	let scripts = cache.get(componentName);
+	if (scripts) return scripts;
+	const linked = new Set(
+		input.semanticGraph.aliases.flatMap((alias) =>
+			alias.componentName === componentName ? [alias.name] : [],
+		),
+	);
+	const semantics = moduleSemantics(input.source.source, input.source.filename);
+	scripts = bodyScripts(body, semantics).flatMap((script) => {
+		const names = script.declares.map(({ name }) => name);
+		if (!names.every((name) => isPlain(name) && !linked.has(name))) return [];
+		const source = bodyScriptSource(script, (statement) =>
+			nodeSourceWithBuildResults(
+				statement,
+				input.source.source,
+				input.semanticGraph.buildResultCalls,
+			),
+		);
+		return [{ names, source }];
+	});
+	cache.set(componentName, scripts);
+	return scripts;
+}
+
+/** The same values, each after the ones it reads: a value can read a script and a script can read a value. */
+function readersLast<Value extends { readonly name: string; readonly source: string }>(
+	values: ReadonlyArray<Value>,
+	readDependencies: ReturnType<typeof createResidueDependencyReader>,
+): Value[] {
+	const placed = new Set<Value>();
+	const sorted: Value[] = [];
+	const place = (value: Value) => {
+		if (placed.has(value)) return;
+		placed.add(value);
+		const dependencies = readDependencies(value.source, 'expression');
+		for (const other of values) if (residueReferences(dependencies, other.name)) place(other);
+		sorted.push(value);
+	};
+	values.forEach(place);
+	return sorted;
+}
+
 function componentResidueLocals(
 	input: PublicRenderModuleInput,
 	componentName: string,
@@ -779,7 +888,20 @@ function componentResidueLocals(
 			.map((instance) => instance.localName),
 	);
 	const body = (componentAst && codeBlockOf(componentAst)?.body) ?? [];
-	const candidates = body.flatMap(
+	const semantics = moduleSemantics(input.source.source, input.source.filename);
+	const isReassigned = (pattern: Node) =>
+		patternIdentifiers(pattern).some((local) =>
+			semantics.bindings
+				.find(({ declarations }) => declarations.some((id) => id.start === local.start))
+				?.references.some((reference) => reference.isWrite),
+		);
+	const scripts = componentBodyScripts(input, componentName, body, (name) => !graphNames.has(name) && !sharedNames.has(name));
+	const scripted = new Set(scripts.flatMap(({ names }) => names));
+	const fromScripts = scripts.flatMap(({ names, source }, index) => [
+		{ name: `marklessScript${index}`, source },
+		...names.map((name) => ({ name, source: `marklessScript${index}.${name}` })),
+	]);
+	const declared = body.flatMap(
 		(statement) => {
 			if (statement.type === 'FunctionDeclaration') {
 				const name = getIdentifierName(statement.id);
@@ -792,34 +914,46 @@ function componentResidueLocals(
 						]
 					: [];
 			}
-			if (statement.type !== 'VariableDeclaration' || statement.kind !== 'const') return [];
+			if (statement.type !== 'VariableDeclaration') return [];
 			return statement.declarations.flatMap(({ id, init }) => {
+				if (!init || (statement.kind !== 'const' && isReassigned(id))) return [];
 				const name = getIdentifierName(id);
-				if (!name && init)
-					return patternIdentifiers(id).flatMap((local) => {
-						const alias = input.semanticGraph.aliases.find(
-							(candidate) =>
-								candidate.name === local.name &&
-								candidate.componentName === componentName &&
-								sharedNames.has(splitStaticGraphPath(candidate.target)[0] ?? ''),
-						);
-						return alias ? [{ name: alias.name, source: alias.target }] : [];
-					});
-				return name && init && !graphNames.has(name) && !sharedNames.has(name)
-					? [
-							{
-								name,
-								source: nodeSourceWithBuildResults(
-									init,
-									input.source.source,
-									input.semanticGraph.buildResultCalls,
-								),
-							},
-						]
-					: [];
+				const authored = (node: Node) =>
+					nodeSourceWithBuildResults(
+						node,
+						input.source.source,
+						input.semanticGraph.buildResultCalls,
+					);
+				if (name)
+					return !graphNames.has(name) && !sharedNames.has(name)
+						? [{ name, source: authored(init) }]
+						: [];
+				const names = patternIdentifiers(id).map((local) => local.name);
+				const shared = names.flatMap((local) => {
+					const alias = input.semanticGraph.aliases.find(
+						(candidate) =>
+							candidate.name === local &&
+							candidate.componentName === componentName &&
+							sharedNames.has(splitStaticGraphPath(candidate.target)[0] ?? ''),
+					);
+					return alias ? [{ name: alias.name, source: alias.target }] : [];
+				});
+				if (shared.length > 0) return shared;
+				// One value holds every name of the pattern, so its initializer runs once.
+				const parts = `marklessParts${id.start}`;
+				return [
+					{ name: parts, source: `((${authored(id)})=>({${names.join(',')}}))(${authored(init)})` },
+					...names
+						.filter((local) => !graphNames.has(local))
+						.map((local) => ({ name: local, source: `${parts}.${local}` })),
+				];
 			});
 		},
 	);
+	const candidates = [
+		...declared.filter(({ name }) => !scripted.has(name)),
+		...fromScripts,
+	];
 	const needed = new Set<string>();
 	let changed = true;
 	while (changed) {
@@ -831,7 +965,10 @@ function componentResidueLocals(
 			changed = true;
 		}
 	}
-	const declarations = candidates.filter((declaration) => needed.has(declaration.name));
+	const inOrder = candidates.filter((declaration) => needed.has(declaration.name));
+	const declarations = fromScripts.some(({ name }) => needed.has(name))
+		? readersLast(inOrder, readDependencies)
+		: inOrder;
 	return {
 		declarations,
 		reads,
@@ -981,9 +1118,15 @@ export function emitClientResidueReader(
 		bound.add(binding.name);
 		lines.push(`const ${binding.name}=${CONTEXT}.read(${JSON.stringify(binding.id)});`);
 	}
+	const rest = componentAst?.params[0]?.type === 'ObjectPattern' ? propsRestSignature(componentAst) : undefined;
 	for (const propName of componentPropNames(componentAst)) {
 		if (bound.has(propName) || !reads(propName)) continue;
 		bound.add(propName);
+		if (propName === rest?.restName) {
+			const taken = [...rest.destructuredNames].map((name, at) => `${JSON.stringify(name)}:_${String(at)},`);
+			lines.push(`const ${propName}=(({${taken.join('')}...rest})=>rest)(${CONTEXT}.read("prop:props")??{});`);
+			continue;
+		}
 		lines.push(`const ${propName}=${CONTEXT}.read(${JSON.stringify(`prop:${propName}`)});`);
 	}
 	lines.push(
@@ -1031,7 +1174,14 @@ export function emitClientResidueReader(
 					widgetInstanceRead: hasSharedElementHandle(handles)
 						? widgetInstanceReadSource((key) => `${CONTEXT}.read(${key})`)
 						: null,
+					sharedOnly: handles.every((handle) => handle.startsWith('shared:')),
 					boundRead: (key) => `${CONTEXT}.read(${key})`,
+					...ownIdReadSource(
+						elementOwnIds(componentChunks),
+						handles,
+						(graphNodeId, path) =>
+							`${CONTEXT}.read(${JSON.stringify(graphNodeId)},${JSON.stringify(path)})`,
+					),
 					...(armBoundRead ? { armBoundRead } : {}),
 					...(hasElementHandleIdList(componentChunks) ? { lists: true } : {}),
 				})

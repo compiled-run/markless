@@ -1,0 +1,28 @@
+{
+	"changes": [
+		{
+			"surface": "perf-guards",
+			"path": [
+				"loadWeight",
+				"linux-x64",
+				"docs /",
+				"jsGzipBytes"
+			],
+			"delta": 1599,
+			"reason": "Reading TSUI, which this page links to and loads at idle, now has a sentence with three words that open a sketch, and a drawn line of code",
+			"date": "2026-12-26"
+		},
+		{
+			"surface": "perf-guards",
+			"path": [
+				"loadWeight",
+				"linux-x64",
+				"docs /concepts/state",
+				"jsGzipBytes"
+			],
+			"delta": 1710,
+			"reason": "Reading TSUI, which this page links to and loads at idle, now has a sentence with three words that open a sketch, and a drawn line of code; about 150 B is the keeper figure's third mistake and the line saying where each mistake happens",
+			"date": "2026-12-26"
+		}
+	]
+}

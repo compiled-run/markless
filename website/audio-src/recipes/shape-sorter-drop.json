@@ -1,0 +1,85 @@
+{
+	"event": "shape-sorter-drop",
+	"range": [40, 600],
+	"takes": [
+		{
+			"take": "a",
+			"says": "Wood clack: one real wooden block landing on wood, 65 to 70 ms. Fire it when the shape lands in its bin, 410 ms after the drop (75% of the 550 ms fall)",
+			"vary": { "pitch": 0.6, "gain": 1 },
+			"layers": [
+				{
+					"files": ["freesound/596484.mp3@1044+130", "freesound/596484.mp3@1349+130", "freesound/596484.mp3@2147+130"],
+					"filters": [{ "type": "highpass", "freq": 120 }],
+					"env": { "attack": 0.2, "hold": 10, "decay": 120 },
+					"gain": 0
+				}
+			],
+			"bus": { "tail": -46, "fade": 15 }
+		},
+		{
+			"take": "b",
+			"says": "Through the hole, then down, timed to the drop: a faint tick as the shape clears the hole's edge, silence while it falls, and a wood clack as it lands at 410 ms",
+			"silence": 300,
+			"vary": { "pitch": 0.6, "gain": 1 },
+			"layers": [
+				{
+					"files": ["impact/impactGeneric_light_001.ogg", "impact/impactGeneric_light_003.ogg", "impact/impactGeneric_light_000.ogg"],
+					"pitch": 5,
+					"env": { "attack": 0.2, "decay": 30 },
+					"gain": -14
+				},
+				{
+					"files": ["freesound/596484.mp3@1044+130", "freesound/596484.mp3@1349+130", "freesound/596484.mp3@2147+130"],
+					"at": 410,
+					"filters": [{ "type": "highpass", "freq": 120 }],
+					"env": { "attack": 0.2, "hold": 10, "decay": 120 },
+					"gain": 0
+				}
+			],
+			"bus": { "tail": -46, "fade": 15 }
+		},
+		{
+			"take": "c",
+			"says": "Into the box: a real wooden block hitting the floor of a hollow box, the plank thunk under a small wood knock, 60 to 70 ms; heavier, for the shape landing inside the toy at 410 ms",
+			"vary": { "pitch": 0.6, "gain": 1 },
+			"layers": [
+				{
+					"files": ["impact/impactPlank_medium_000.ogg", "impact/impactPlank_medium_002.ogg", "impact/impactPlank_medium_003.ogg"],
+					"pitch": 4,
+					"filters": [{ "type": "highpass", "freq": 90 }],
+					"env": { "attack": 0.3, "hold": 10, "decay": 150 },
+					"gain": 0
+				},
+				{
+					"files": ["impact/impactWood_light_000.ogg", "impact/impactWood_light_002.ogg", "impact/impactWood_light_004.ogg"],
+					"pitch": 3,
+					"env": { "attack": 0.2, "decay": 70 },
+					"gain": -4
+				}
+			],
+			"bus": { "tail": -46, "fade": 15 }
+		},
+		{
+			"take": "d",
+			"says": "Land and settle: a real wood clack as the shape lands, then a smaller clack 72 ms later as it squashes and settles, about 110 ms in all, (75% and 88% of the 550 ms fall)",
+			"vary": { "pitch": 0.6, "gain": 1 },
+			"layers": [
+				{
+					"files": ["freesound/596484.mp3@1349+110", "freesound/596484.mp3@2147+110", "freesound/596484.mp3@1044+110"],
+					"filters": [{ "type": "highpass", "freq": 120 }],
+					"env": { "attack": 0.2, "hold": 10, "decay": 90 },
+					"gain": 0
+				},
+				{
+					"files": ["freesound/596484.mp3@2147+90", "freesound/596484.mp3@1044+90", "freesound/596484.mp3@1349+90"],
+					"at": 72,
+					"pitch": 4,
+					"filters": [{ "type": "highpass", "freq": 150 }],
+					"env": { "attack": 0.2, "hold": 5, "decay": 70 },
+					"gain": -9
+				}
+			],
+			"bus": { "tail": -46, "fade": 15 }
+		}
+	]
+}

@@ -1,5 +1,5 @@
-import { mkdirSync, readFileSync, renameSync, writeFileSync } from 'node:fs';
-import { createHash, randomUUID } from 'node:crypto';
+import { readFileSync } from 'node:fs';
+import { createHash } from 'node:crypto';
 import { createRequire } from 'node:module';
 import { dirname, relative, resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';
@@ -13,6 +13,8 @@ import {
 import { deriveAnatomy } from '../components/docs/anatomy/model.ts';
 import { scenes, type AnatomyScene } from '../components/docs/anatomy/scenes.ts';
 import { metaIfAny } from '../components/docs/ui-meta/index.ts';
+import { addSyntaxTips } from './syntax-tips.ts';
+import { writeGenerated } from './write-generated.ts';
 
 export type DocsInputs = {
 	readonly manifest: ApiManifest;
@@ -43,7 +45,7 @@ let parsers:
 			parseJavaScriptModule: (source: string, filename: string) => { body: Statement[] };
 	  }>
 	| undefined;
-function loadParsers() {
+export function loadParsers() {
 	return (parsers ??= (async () => {
 		const router = createRequire(require.resolve('@markless/router/vite'));
 		const core = createRequire(require.resolve('@markless/core'));
@@ -58,15 +60,6 @@ function loadParsers() {
 function specifier(from: string, target: string) {
 	const name = relative(dirname(from), target).replaceAll('\\', '/');
 	return name.startsWith('.') ? name : './' + name;
-}
-function writeGenerated(file: string, source: string) {
-	try {
-		if (readFileSync(file, 'utf8') === source) return;
-	} catch {}
-	mkdirSync(dirname(file), { recursive: true });
-	const temporary = file + '.' + randomUUID() + '.tmp';
-	writeFileSync(temporary, source);
-	renameSync(temporary, file);
 }
 function inputs(): DocsInputs {
 	return {
@@ -131,7 +124,7 @@ export async function prepareDocsData(
 				});
 		}
 	}
-	const points = Array.from(code),
+	const points = code.split(''),
 		edits: { start: number; end: number; text: string }[] = [],
 		imports: string[] = [],
 		used = new Set<string>();
@@ -261,7 +254,8 @@ export function docsData(): Plugin {
 			async handler(code, id) {
 				if (!id.split('?', 1)[0]?.endsWith('.mdx')) return;
 				this.addWatchFile(manifestFile);
-				const result = await prepareDocsData(code, id, root);
+				const tipped = addSyntaxTips(code, (await loadParsers()).mdxToHast);
+				const result = await prepareDocsData(tipped, id, root);
 				for (const item of result.modules) this.addWatchFile(item.file);
 				return result.code === code ? undefined : { code: result.code, map: null };
 			},

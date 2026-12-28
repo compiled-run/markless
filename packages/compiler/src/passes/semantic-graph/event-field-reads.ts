@@ -166,6 +166,46 @@ export function writesEachRun(semantic: ModuleSemantics, handler: Span, target: 
 	return isFunctionNode(run) && run.start === handler.start && run.end === handler.end && !run.async;
 }
 
+/** Whether the assignment whose target starts at `target` stores the event's field just as it reads, or that as a number. */
+export function writesFieldAsTyped(semantic: ModuleSemantics, target: number): boolean {
+	let node: Node | undefined = semantic.references.find((reference) => reference.node.start === target)?.node;
+	let parent = node && semantic.parentOf(node);
+	while (parent?.type === 'MemberExpression' && parent.object === node) {
+		node = parent;
+		parent = semantic.parentOf(node);
+	}
+	if (parent?.type !== 'AssignmentExpression' || parent.left !== node || parent.operator !== '=') return false;
+	const isFieldProperty = ({ key, computed }: { readonly key: Node; readonly computed: boolean }) =>
+		(FIELD_PROPERTIES as ReadonlyArray<string>).includes(staticKey(key, computed) ?? '');
+	const text = (part: Node) => semantic.source.slice(part.start, part.end);
+	// A toggle always changes its state, so the page paints it.
+	const flipped = unwrapTypeAssertion(parent.right);
+	if (flipped?.type === 'UnaryExpression' && flipped.operator === '!' && text(flipped.argument) === text(parent.left)) return true;
+	const asTyped = (value: Node | null | undefined): boolean => {
+		const read = unwrapTypeAssertion(value);
+		if (read?.type === 'ChainExpression') return asTyped(read.expression);
+		// A field always has a value, so what stands after `??` is never stored.
+		if (read?.type === 'LogicalExpression' && read.operator === '??') return asTyped(read.left);
+		if (read?.type === 'CallExpression')
+			return (
+				read.callee.type === 'Identifier' &&
+				read.callee.name === 'Number' &&
+				!semantic.referenceOf(read.callee)?.binding &&
+				asTyped(read.arguments[0])
+			);
+		if (read?.type === 'Identifier') {
+			const [declared, ...others] = semantic.referenceOf(read)?.binding?.declarations ?? [];
+			const declarator = declared && others.length === 0 ? semantic.parentOf(declared) : undefined;
+			if (declarator?.type === 'Property' && declarator.value === declared) return isFieldProperty(declarator);
+			return declarator?.type === 'VariableDeclarator' && declarator.id === declared && asTyped(declarator.init);
+		}
+		return (
+			read?.type === 'MemberExpression' && isFieldProperty({ key: read.property, computed: read.computed })
+		);
+	};
+	return asTyped(parent.right);
+}
+
 // The function a name stands for: declared once in this file and never given another value.
 function functionNamed(semantic: ModuleSemantics, name: Node): FunctionNode | null {
 	if (name.type !== 'Identifier') return null;

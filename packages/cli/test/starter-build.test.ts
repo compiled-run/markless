@@ -27,7 +27,8 @@ const linkedDependencies = [
 	['@markless/compiler', join(repoRoot, 'packages/compiler')],
 	['@markless/core', join(repoRoot, 'packages/core')],
 	['@markless/router', join(repoRoot, 'packages/router')],
-	['typescript', join(repoRoot, 'scripts/typescript-7/node_modules/typescript')],
+	['@types/node', join(repoRoot, 'node_modules/@types/node')],
+	['typescript', join(repoRoot, 'node_modules/typescript')],
 	['vite-plus', join(repoRoot, 'node_modules/vite-plus')],
 	['vite', join(repoRoot, 'node_modules/vite')],
 ] as const;
@@ -149,6 +150,31 @@ test('a closed starter dev server leaves nothing writing into its app', async ()
 	await new Promise((done) => setTimeout(done, 500));
 	expect(existsSync(nitroDir)).toBe(false);
 }, 60_000);
+
+test('a path alias in the tsconfig of a new app reaches a component from a page', async () => {
+	const appRoot = await scaffold('minimal');
+	const edit = async (file: string, from: string, to: string) => {
+		const text = await readFile(join(appRoot, file), 'utf8');
+		expect(text).toContain(from);
+		await writeFile(join(appRoot, file), text.replace(from, to));
+	};
+	await edit('tsconfig.json', '"compilerOptions": {', '"compilerOptions": {\n\t\t"paths": { "~/*": ["./*"] },');
+	await edit('vite.config.ts', 'plugins:', 'resolve: { tsconfigPaths: true },\n\tplugins:');
+	await mkdir(join(appRoot, 'components'));
+	await writeFile(
+		join(appRoot, 'components/Note.tsui'),
+		'export default function Note() @{\n\t<p>reached by its alias</p>\n}\n',
+	);
+	await writeFile(
+		join(appRoot, 'pages/note.tsui'),
+		"import Note from '~/components/Note.tsui';\n\nexport default function NotePage() @{\n\t<main>\n\t\t<Note />\n\t</main>\n}\n",
+	);
+	await check(appRoot);
+	expect(await build(appRoot)).toEqual([]);
+	const server = await startBuiltServer(join(appRoot, '.output/server/index.mjs'), { cwd: appRoot });
+	cleanups.push(() => server.close());
+	expect(await (await fetch(new URL('/note', server.origin))).text()).toContain('reached by its alias');
+}, 120_000);
 
 test.each(STARTER_CHOICES.map((choice) => choice.value))(
 	'a freshly scaffolded %s starter builds with its own vite config and serves its pages',

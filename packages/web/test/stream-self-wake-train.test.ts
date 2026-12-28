@@ -91,7 +91,7 @@ async function streamedExecutorAndCommit(): Promise<{ executor: string; commit: 
 	return { executor, commit };
 }
 
-function paintedDocument() {
+function paintedDocument({ hidden = false, sincePaint = 40 } = {}) {
 	const log: string[] = [];
 	const frames: Array<() => void> = [];
 	const timers: Array<() => void> = [];
@@ -113,6 +113,7 @@ function paintedDocument() {
 	const template = { content: {}, remove: () => (templatePresent = false) };
 	const document = {
 		readyState: 'complete',
+		hidden,
 		body: {},
 		currentScript: {
 			closest: (selector: string) => (selector === '[data-async-container]' ? root : null),
@@ -127,7 +128,7 @@ function paintedDocument() {
 		},
 	};
 	const paintedAt = 1_000;
-	let now = paintedAt + 40;
+	let now = paintedAt + sincePaint;
 	const scope = {
 		document,
 		performance: {
@@ -164,8 +165,37 @@ function paintedDocument() {
 		now += ms;
 		for (const timer of timers.splice(0)) timer();
 	};
-	return { log, run, drain, advance, timers };
+	return { log, run, drain, advance, frames, timers };
 }
+
+test('an answer read after the loading state has been up long enough shows in the next frame', async () => {
+	const { executor, commit } = await streamedExecutorAndCommit();
+	const page = paintedDocument({ sincePaint: 900 });
+	try {
+		page.run(executor);
+		page.run(commit);
+		expect(page.timers).toHaveLength(0);
+		expect(page.frames).toHaveLength(1);
+		await page.drain();
+		expect(page.log).toEqual(['settled arm inserted']);
+	} finally {
+		delete (globalThis as { __mArm?: unknown }).__mArm;
+	}
+});
+
+test('a background tab, which draws no frames, shows that answer from a timer', async () => {
+	const { executor, commit } = await streamedExecutorAndCommit();
+	const page = paintedDocument({ sincePaint: 900, hidden: true });
+	try {
+		page.run(executor);
+		page.run(commit);
+		expect(page.frames).toHaveLength(0);
+		page.advance(0);
+		expect(page.log).toEqual(['settled arm inserted']);
+	} finally {
+		delete (globalThis as { __mArm?: unknown }).__mArm;
+	}
+});
 
 test('an event-less wake waits for a timer-held streamed commit before starting the runtime', async () => {
 	const { executor, commit } = await streamedExecutorAndCommit();

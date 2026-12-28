@@ -1,0 +1,19 @@
+{
+	"event": "how-it-works-resuming-scratch-notes",
+	"range": [250, 550],
+	"takes": [
+		{
+			"take": "a",
+			"says": "Banknotes slid down the counter and let go: a real sheet of paper sliding (the same recording as the poster tray), cut short",
+			"vary": { "pitch": 0.8, "gain": 1 },
+			"layers": [
+				{
+					"files": ["freesound/560352.mp3@450+400", "freesound/560352.mp3@1000+400", "freesound/560352.mp3@1500+400"],
+					"filters": [{ "type": "highpass", "freq": 300 }],
+					"env": { "attack": 15, "hold": 220, "decay": 150 }
+				}
+			],
+			"bus": { "tail": -50, "fade": 40 }
+		}
+	]
+}

@@ -1,0 +1,52 @@
+{
+	"event": "home-intro-tap",
+	"range": [50, 450],
+	"takes": [
+		{
+			"take": "a",
+			"says": "A takeaway cup pushed down on the desk: a real to-go paper cup set down on a table, about 250 ms, as the cup sinks under the press",
+			"vary": { "pitch": 0.5, "gain": 1 },
+			"layers": [
+				{
+					"files": ["freesound/542571.mp3@318+260", "freesound/542571.mp3@16198+260", "freesound/542571.mp3@19003+260"],
+					"filters": [{ "type": "highpass", "freq": 90 }],
+					"env": { "attack": 0.5, "hold": 40, "decay": 200 }
+				}
+			],
+			"bus": { "tail": -46, "fade": 30 }
+		},
+		{
+			"take": "b",
+			"says": "A finger on the plastic lid: a real paper-cup lid pressed, about 250 ms, the lid flexing under the press",
+			"vary": { "pitch": 0.6, "gain": 1 },
+			"layers": [
+				{
+					"files": ["freesound/831438.mp3@228+250", "freesound/831438.mp3@1878+250", "freesound/831438.mp3@228+250"],
+					"filters": [{ "type": "highpass", "freq": 120 }],
+					"env": { "attack": 0.5, "hold": 40, "decay": 180 }
+				}
+			],
+			"bus": { "tail": -46, "fade": 30 }
+		},
+		{
+			"take": "c",
+			"says": "Lid then desk: the real lid press, and the real to-go cup setting down 30 ms under it, about 300 ms",
+			"vary": { "pitch": 0.5, "gain": 1 },
+			"layers": [
+				{
+					"files": ["freesound/831438.mp3@228+220", "freesound/831438.mp3@1878+220", "freesound/831438.mp3@228+220"],
+					"filters": [{ "type": "highpass", "freq": 120 }],
+					"env": { "attack": 0.5, "hold": 30, "decay": 160 },
+					"gain": -2
+				},
+				{
+					"files": ["freesound/542571.mp3@318+260", "freesound/542571.mp3@16198+260", "freesound/542571.mp3@19003+260"],
+					"at": 30,
+					"filters": [{ "type": "highpass", "freq": 90 }],
+					"env": { "attack": 0.5, "hold": 40, "decay": 200 }
+				}
+			],
+			"bus": { "tail": -46, "fade": 30 }
+		}
+	]
+}

@@ -1,5 +1,3 @@
-import { statSync } from 'node:fs';
-import { builtinModules } from 'node:module';
 import { RolldownMagicString } from 'rolldown';
 import { isCSSRequest, type Plugin } from 'vite';
 import { basename, dirname, join, normalize, relative } from 'pathe';
@@ -20,6 +18,7 @@ import {
 	type PlainExportsArtifact,
 } from '@markless/compiler';
 import { isAppModule } from '../build/byte-attribution.ts';
+import type { MarklessDevErrorPayload } from '../dev-error/index.ts';
 import { CALL_REACH_RESOLVE } from '../hooks/call-reach.ts';
 import { BROWSER_RUN_SITE_META, PLAIN_EXPORT_IMPORTS_META } from '../source-module.ts';
 import { MARKLESS_VIRTUAL_PREFIX } from '../transform.ts';
@@ -34,13 +33,24 @@ export const NODE_IN_BROWSER_ERROR = 'MARKLESS_NODE_IN_BROWSER';
 const VITE_BROWSER_EXTERNAL = '__vite-browser-external';
 // The dependency optimizer names a browser-externalized built-in `browser-external:<specifier>`.
 const OPTIMIZER_BROWSER_EXTERNAL = 'browser-external:';
+const VITE_RESOLVE_PLUGIN = 'rolldown:vite-resolve';
 
-const builtinNames = builtinModules.filter((name) => !name.includes(':'));
-const escape = (value: string) => value.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+// Node gives a new module only a `node:` name, so the bare names no longer grow.
+// prettier-ignore
+const BARE_BUILTIN_NAMES = [
+	'_http_agent', '_http_client', '_http_common', '_http_incoming', '_http_outgoing',
+	'_http_server', '_stream_duplex', '_stream_passthrough', '_stream_readable',
+	'_stream_transform', '_stream_wrap', '_stream_writable', '_tls_common', '_tls_wrap', 'assert',
+	'async_hooks', 'buffer', 'child_process', 'cluster', 'console', 'constants', 'crypto',
+	'dgram', 'diagnostics_channel', 'dns', 'domain', 'events', 'fs', 'http', 'http2', 'https',
+	'inspector', 'module', 'net', 'os', 'path', 'perf_hooks', 'process', 'punycode',
+	'querystring', 'readline', 'repl', 'stream', 'string_decoder', 'sys', 'timers', 'tls',
+	'trace_events', 'tty', 'url', 'util', 'v8', 'vm', 'wasi', 'worker_threads', 'zlib',
+];
 
 /** Specifiers that name a Node built-in: `node:*`, `bun:*`, or a bare built-in and its subpaths. */
 export const NODE_BUILTIN_SPECIFIER = new RegExp(
-	`^(?:node:|bun:|(?:${builtinNames.map(escape).join('|')})(?:/|$))`,
+	`^(?:node:|bun:|(?:${BARE_BUILTIN_NAMES.join('|')})(?:/|$))`,
 );
 
 export function isNodeBuiltinSpecifier(specifier: string): boolean {
@@ -426,6 +436,13 @@ export type BrowserRunSites = (id: string) => BrowserRunSite | undefined;
 
 const noSites: BrowserRunSites = () => undefined;
 
+const browserRunSites =
+	(context: { getModuleInfo(id: string): { readonly meta?: unknown } | null }): BrowserRunSites =>
+	(id) =>
+		(context.getModuleInfo(id)?.meta as { readonly [BROWSER_RUN_SITE_META]?: BrowserRunSite } | undefined)?.[
+			BROWSER_RUN_SITE_META
+		];
+
 const siteLine = (site: BrowserRunSite) => `      ${site.what} is browser code: ${site.runsWhen}`;
 
 const asksAgain = (sites: Set<BrowserRunSite>) =>
@@ -481,15 +498,56 @@ const plainExportFix = (carried: Set<string>) =>
 				`Fix for ${[...carried].map((name) => `\`${name}\``).join(', ')}: a .tsui file's plain exports ship to the browser with the file, so server-only code does not belong there. Move it into a .ts module that only server code imports, or load it inside \`if (import.meta.env.SSR)\` with \`await import(...)\`.`,
 			];
 
-/** The error a browser build fails with: each import chain once, what its last module does, then how to fix it. */
-export function nodeInBrowserMessage(
+/** Why a browser build or a dev request is refused, in the parts the error page shows apart. */
+interface BrowserRefusal {
+	readonly code: string;
+	readonly cause: string;
+	/** Each import chain once, and what its last module does. */
+	readonly chains: string;
+	readonly why: string;
+	readonly fixes: readonly string[];
+}
+
+const refusalMessage = ({ code, cause, chains, why, fixes }: BrowserRefusal) =>
+	[`${code}: ${cause}.`, '', chains, '', why, ...fixes].join('\n');
+
+/** A refused dev request, with what the error page over the open page shows. */
+class BrowserRefusalError extends Error {
+	readonly payload: MarklessDevErrorPayload;
+	constructor(refusal: BrowserRefusal, id: string) {
+		const details = refusalMessage(refusal);
+		super(details);
+		const { code, cause, chains, why, fixes } = refusal;
+		this.payload = {
+			version: 1,
+			id,
+			kind: 'compile',
+			diagnostics: [
+				{
+					code,
+					message: `${cause}.`,
+					why,
+					suggestion: fixes.join('\n').replace(/^Fix: /, ''),
+					frame: chains,
+					docsUrl: `https://markless.dev/errors/${code}`,
+				},
+			],
+			details,
+		};
+	}
+}
+
+export const nodeInBrowserMessage = (...found: Parameters<typeof nodeInBrowser>): string =>
+	refusalMessage(nodeInBrowser(...found));
+
+function nodeInBrowser(
 	environment: string,
 	violations: readonly NodeInBrowserViolation[],
 	chainOf: (id: string) => readonly ChainLink[],
 	root: string,
 	carriers: PlainExportCarriers = noCarriers,
 	sites: BrowserRunSites = noSites,
-): string {
+): BrowserRefusal {
 	const byImporter = new Map<string, NodeInBrowserViolation[]>();
 	for (const violation of violations) {
 		const list = byImporter.get(violation.importer) ?? [];
@@ -518,33 +576,37 @@ export function nodeInBrowserMessage(
 		];
 		return [...lines, ...described].join('\n');
 	});
-	return [
-		everyFindingNamed
-			? `${NODE_IN_BROWSER_ERROR}: ${browserRunCause(named, 'needs Node')}.`
-			: `${NODE_IN_BROWSER_ERROR}: Node-only code is reachable from the browser build ("${environment}").`,
-		'',
-		sections.join('\n\n'),
-		'',
-		'A browser cannot run Node code: Vite would ship an empty stand-in that breaks when it is used.',
-		...(everyFindingNamed
-			? []
-			: [
-					'Fix: move what the browser side needs (a constant, a type, a pure function) into a module that imports nothing from Node, and import that module instead. Keep Node work in server-only files.',
-				]),
-		...browserRunFix(named),
-		...plainExportFix(carried),
-	].join('\n');
+	return {
+		code: NODE_IN_BROWSER_ERROR,
+		cause: everyFindingNamed
+			? browserRunCause(named, 'needs Node')
+			: `Node-only code is reachable from the browser build ("${environment}")`,
+		chains: sections.join('\n\n'),
+		why: 'A browser cannot run Node code: Vite would ship an empty stand-in that breaks when it is used.',
+		fixes: [
+			...(everyFindingNamed
+				? []
+				: [
+						'Fix: move what the browser side needs (a constant, a type, a pure function) into a module that imports nothing from Node, and import that module instead. Keep Node work in server-only files.',
+					]),
+			...browserRunFix(named),
+			...plainExportFix(carried),
+		],
+	};
 }
 
-/** The error a browser build fails with when it keeps a server env read or imports an env file. */
-export function serverInBrowserMessage(
+export const serverInBrowserMessage = (...found: Parameters<typeof serverInBrowser>): string =>
+	refusalMessage(serverInBrowser(...found));
+
+/** What refuses a browser build that keeps a server env read or imports an env file. */
+function serverInBrowser(
 	environment: string,
 	violations: readonly ServerInBrowserViolation[],
 	chainOf: (id: string) => readonly ChainLink[],
 	root: string,
 	carriers: PlainExportCarriers = noCarriers,
 	sites: BrowserRunSites = noSites,
-): string {
+): BrowserRefusal {
 	const carried = new Set<string>();
 	const named = new Set<BrowserRunSite>();
 	let everyFindingNamed = true;
@@ -554,18 +616,24 @@ export function serverInBrowserMessage(
 		const lines = chainLines(chain, root, carriers, carried, sites, named);
 		return [...lines, `      ${describeServerFinding(violation)}`].join('\n');
 	});
-	return [
-		everyFindingNamed
-			? `${SERVER_IN_BROWSER_ERROR}: ${browserRunCause(named, 'reads a server env value or env file')}.`
-			: `${SERVER_IN_BROWSER_ERROR}: a server env value or env file is reachable from the browser build ("${environment}").`,
-		'',
-		sections.join('\n\n'),
-		'',
-		'A browser reads a server env value as undefined, and an env file it imports ships its text to every visitor.',
-		'Fix: inside `if (import.meta.env.SSR)`, load the code that reads it with `await import(...)`; in the browser half, fetch an API route that calls it.',
-		...browserRunFix(named),
-		...plainExportFix(carried),
-	].join('\n');
+	return {
+		code: SERVER_IN_BROWSER_ERROR,
+		cause: everyFindingNamed
+			? browserRunCause(named, 'reads a server env value or env file')
+			: `a server env value or env file is reachable from the browser build ("${environment}")`,
+		chains: sections.join('\n\n'),
+		why: 'A browser reads a server env value as undefined, and an env file it imports ships its text to every visitor.',
+		fixes: [
+			'Fix: inside `if (import.meta.env.SSR)`, load the code that reads it with `await import(...)`; in the browser half, fetch an API route that calls it.',
+			...browserRunFix(named),
+			...plainExportFix(carried),
+		],
+	};
+}
+
+/** The id Vite would give a Node built-in, for a module that likewise only a server's runtime provides. */
+export function browserExternalId(specifier: string) {
+	return `${VITE_BROWSER_EXTERNAL}:${specifier}`;
 }
 
 /** A resolved id that stands in for a Node built-in, or for a file a package's "browser" field removes. */
@@ -616,7 +684,7 @@ export function guardsEnvironment(environment: GuardedEnvironment) {
 	return environment.config.consumer === 'client';
 }
 
-// The existing file a dev request names: a root-relative path or Vite's `/@fs/<absolute path>`.
+// The file a dev request names: a root-relative path or Vite's `/@fs/<absolute path>`.
 function requestedFile(
 	config: { readonly root: string; readonly base: string },
 	url: string | undefined,
@@ -630,10 +698,9 @@ function requestedFile(
 	}
 	if (config.base !== '/' && pathname.startsWith(config.base))
 		pathname = pathname.slice(config.base.length - 1);
-	const file = pathname.startsWith('/@fs/')
+	return pathname.startsWith('/@fs/')
 		? normalize(pathname.slice('/@fs'.length))
 		: join(config.root, pathname);
-	return statSync(file, { throwIfNoEntry: false })?.isFile() ? file : undefined;
 }
 
 function devChain(environment: GuardedEnvironment, id: string): ChainLink[] {
@@ -712,7 +779,10 @@ const always = () => true;
  * Fails every browser build, worker bundle and dev request that reaches a Node built-in, a module
  * Vite would replace with an empty browser stand-in, or a global only Node has.
  */
-export function browserNodeGuard(outputIsReplaced: () => boolean = () => false): Plugin {
+export function browserNodeGuard(
+	outputIsReplaced: () => boolean = () => false,
+	showInPage?: (error: Error) => void,
+): Plugin {
 	let envDir: string | undefined;
 	// Vite loads `.env` and `.env.<mode>[.local]` from envDir for the server; importing one ships its text.
 	const isEnvFile = (id: string) => isEnvFileIn(envDir, id);
@@ -733,7 +803,9 @@ export function browserNodeGuard(outputIsReplaced: () => boolean = () => false):
 		map.set(environment, list);
 		return list;
 	};
+	const judgedImports = new Map<string, Set<string>>();
 	let root = '';
+	let shownInPage = false;
 	return {
 		name: 'markless:browser-node-guard',
 		enforce: 'pre',
@@ -756,25 +828,57 @@ export function browserNodeGuard(outputIsReplaced: () => boolean = () => false):
 		},
 		configureServer(server) {
 			// The browser never needs an env file's text; any request for one fails the way a broken import does.
-			server.middlewares.use((request, _response, next) => {
+			server.middlewares.use(async (request, _response, next) => {
 				const file = requestedFile(server.config, request.url);
 				if (file === undefined || !isEnvFile(file)) return next();
+				const found = await server.environments.client.pluginContainer
+					.resolveId(file)
+					.catch(() => null);
+				if (!found) return next();
 				const environment = server.environments.client as unknown as GuardedEnvironment;
 				next(
-					new Error(
-						serverInBrowserMessage(
+					new BrowserRefusalError(
+						serverInBrowser(
 							environment.name,
 							[{ kind: 'env-file', importer: file }],
 							(id) => devChain(environment, id),
 							environment.config.root,
 						),
+						file,
 					),
 				);
 			});
+			// A module the page asks for late answers with an error only the network panel shows, so the open page is told too.
+			return () => {
+				server.middlewares.use(
+					(error: unknown, _request: unknown, _response: unknown, next: (error?: unknown) => void) => {
+						if (error instanceof BrowserRefusalError && showInPage) {
+							showInPage(error);
+							shownInPage = true;
+						}
+						next(error);
+					},
+				);
+			};
+		},
+		// The refused module never loaded, so an edit that repairs it would update nothing on the page that shows the error.
+		hotUpdate() {
+			if (!shownInPage) return;
+			shownInPage = false;
+			this.environment.hot.send({ type: 'full-reload' });
 		},
 		buildStart() {
 			for (const map of [globalsByEnvironment, resolvesByEnvironment, standInsByEnvironment, findingsByEnvironment])
 				map.delete(this.environment.name);
+		},
+		// Vite warns as it resolves a built-in; this guard decides at the end whether the page keeps it.
+		onLog(_level, log) {
+			if (log.plugin !== VITE_RESOLVE_PLUGIN) return undefined;
+			for (const [specifier, importers] of judgedImports) {
+				if (!log.message.includes(`"${specifier}"`)) continue;
+				for (const importer of importers) if (log.message.includes(`"${importer}"`)) return false;
+			}
+			return undefined;
 		},
 		resolveId: {
 			order: 'pre',
@@ -782,7 +886,10 @@ export function browserNodeGuard(outputIsReplaced: () => boolean = () => false):
 			async handler(source, importer, options) {
 				if (SERVER_ENV_SPECIFIER_RE.test(source) || NODE_GLOBAL_SPECIFIER_RE.test(source))
 					return { id: `\0${source}`, moduleSideEffects: false };
-				if (!importer || options.custom?.[CALL_REACH_RESOLVE]) return null;
+				if (!importer) return null;
+				if (this.environment.mode === 'build')
+					judgedImports.set(source, (judgedImports.get(source) ?? new Set()).add(importer));
+				if (options.custom?.[CALL_REACH_RESOLVE]) return null;
 				const resolved = await this.resolve(source, importer, { ...options, skipSelf: true });
 				if (!resolved) return null;
 				const reachesNode =
@@ -794,13 +901,16 @@ export function browserNodeGuard(outputIsReplaced: () => boolean = () => false):
 				const environment = this.environment as unknown as GuardedEnvironment;
 				const violation = { kind: 'builtin', importer, specifier: source } as const;
 				if (environment.mode === 'dev') {
-					throw new Error(
-						nodeInBrowserMessage(
+					throw new BrowserRefusalError(
+						nodeInBrowser(
 							environment.name,
 							[violation],
 							(id) => devChain(environment, id),
 							environment.config.root,
+							noCarriers,
+							browserRunSites(this),
 						),
+						importer,
 					);
 				}
 				listIn(resolvesByEnvironment, environment.name).push({ violation, id: resolved.id });
@@ -821,13 +931,16 @@ export function browserNodeGuard(outputIsReplaced: () => boolean = () => false):
 				const dev = environment.mode === 'dev';
 				const sites = globalUseSites(module, code);
 				if (sites.length > 0 && dev) {
-					throw new Error(
-						nodeInBrowserMessage(
+					throw new BrowserRefusalError(
+						nodeInBrowser(
 							environment.name,
 							sites.map((site) => ({ kind: 'global', importer: id, use: site.use }) as const),
 							(target) => devChain(environment, target),
 							environment.config.root,
+							noCarriers,
+							browserRunSites(this),
 						),
+						id,
 					);
 				}
 				// CommonJS is bundled whole, so it keeps a use exactly when the module renders; a write to the global itself always counts.
@@ -959,10 +1072,7 @@ export function browserNodeGuard(outputIsReplaced: () => boolean = () => false):
 			const chainOf = (id: string) => importChain(graph, id);
 			const findings = findingsByEnvironment.get(environment.name);
 			const carriers = findings?.carriers ?? noCarriers;
-			const sites: BrowserRunSites = (id) =>
-				(this.getModuleInfo(id)?.meta as { readonly [BROWSER_RUN_SITE_META]?: BrowserRunSite } | undefined)?.[
-					BROWSER_RUN_SITE_META
-				];
+			const sites = browserRunSites(this);
 			const server = (findings?.server ?? []).filter((finding) => finding.kept(kept));
 			if (server.length > 0)
 				this.error(

@@ -145,6 +145,8 @@ const POSTURE_CONDITIONAL_ALLOWLIST: Readonly<Record<string, string>> = {
 		'Same reason for elevation: a CSR mount reaches the runtime start without a resume module, and the overlay behaviour must be named by client output or its chunk is never emitted.',
 	"packages/bundler/src/source-module.ts :: input.environment === 'client' && input.hasLiveSharedState === true":
 		'Same reason for shared() instances that outlive the page: a CSR mount builds its graph without a resume module, so the binding module is named by client output or the mount never binds to the document instance.',
+	"packages/bundler/src/source-module.ts :: input.environment === 'client' && input.holdsShared === true ? emitSharedPlaneInstall() : null,":
+		'Same reason for the shared() half of the graph: a CSR mount builds its graph without a resume module, so client output installs it or a graph with a definition is refused.',
 	"packages/bundler/src/source-module.ts :: input.environment === 'client' && input.hasIdleEvents === true && !symbolsOnly":
 		'Same reason for onIdle: a CSR mount has no resume module and no inline trigger, so the app module with an idle record hands the mount its idle wake or the handlers never run.',
 	"packages/bundler/src/source-module.ts :: input.environment === 'client' && (input.globalEventNames?.length ?? 0) > 0":
@@ -163,9 +165,9 @@ const POSTURE_CONDITIONAL_ALLOWLIST: Readonly<Record<string, string>> = {
 		'This file is the Vite environment-name resolver for client posture.',
 	"packages/bundler/src/vite/environment.ts :: if (environment === 'server') {":
 		'This file is the Vite environment-name resolver for server posture.',
-	"packages/bundler/src/vite/index.ts :: const prerender = process.env.MARKLESS_PRERENDER === '1';":
+	"packages/bundler/src/vite/index.ts :: const prerender = buildSetting('PRERENDER') === '1';":
 		'The Vite host adapter reads the process flag once at plugin construction.',
-	'packages/bundler/src/vite/index.ts :: const explicitPrerenderWake = process.env.MARKLESS_PRERENDER_WAKE;':
+	"packages/bundler/src/vite/index.ts :: const explicitPrerenderWake = buildSetting('PRERENDER_WAKE');":
 		'The Vite host adapter reads the wake-channel override once at plugin construction.',
 	"packages/bundler/src/vite/index.ts :: ...(environment === 'client'":
 		'Vite configuration projects the resolved client environment into module preload settings.',
@@ -217,6 +219,7 @@ describe('mechanical doctrine guard', () => {
 						source,
 						async () => undefined,
 						fixtureRoot,
+						(linked) => readFile(linked, 'utf8'),
 					),
 				});
 				return {
@@ -303,6 +306,7 @@ function assertSymbolsOnly(entries: readonly ClientGraphEntry[]): void {
 
 const postureConditionalPatterns = [
 	/process\.env\.MARKLESS_PRERENDER/,
+	/\bbuildSetting\(['"]PRERENDER/,
 	/\benvironment\s*[!=]==?\s*['"](?:client|server)['"]/,
 	/['"](?:client|server)['"]\s*[!=]==?\s*environment\b/,
 	/\bcurrentEnvironment\s*[!=]==?\s*['"](?:client|server)['"]/,

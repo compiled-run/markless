@@ -8,6 +8,7 @@ import type {
 	BoundSymbolResolverRow,
 	BoundSymbolCaptureRoute,
 	RowLocalStep,
+	ExtractedCaptureSymbol,
 	LoweredElementHandleRead,
 	LoweredStateRead,
 	LoweredStateWrite,
@@ -64,11 +65,37 @@ import {
 	resolveSharedInstanceGraphPath,
 	sharedCallbackSlotGraphNodeId,
 } from './semantic-graph/collect-shared.ts';
+import { isUpdateMomentEvent } from '@markless/web/fns/update-moment-names';
 import { asyncKeyInputs, asyncReach } from './paired-async-values.ts';
 import { handlerCatchBoundaryIds, resolveBoundaryRunners } from './public-render/boundary-runner.ts';
 import { forwardedSpreadAttributeUpdates } from './spread-forwarding.ts';
 import { withReadsAfterWrite } from './reads-after-write.ts';
 import { leadingName, standsAlone } from '../artifact-helpers/names.ts';
+import { shortHash } from '../artifact-helpers/short-hash.ts';
+
+type ListedEvent = SymbolResolverInput['payloadArena']['view']['events'][number];
+
+/**
+ * The handler lists (`onClick={[a, b]}`) whose rest a late failure has to stop, by host and event
+ * name. A handler that throws at once already ends its list where it is run; one whose promise
+ * rejects may be answered by a `@catch` first, and then nothing at the run tells it failed.
+ */
+function listsThatCanFailLate(events: ReadonlyArray<ListedEvent>): ReadonlyMap<string, string> {
+	const byHost = new Map<string, ListedEvent[]>();
+	for (const event of events) {
+		if (event.handlerSource === undefined || isUpdateMomentEvent(event.eventName)) continue;
+		const key = `${event.hostNodeId}:${event.eventName}`;
+		byHost.set(key, [...(byHost.get(key) ?? []), event]);
+	}
+	return new Map(
+		[...byHost]
+			.filter(([, list]) =>
+				list.slice(0, -1).some((event) => event.handlerReturnsPromise || event.handlerMayReject),
+			)
+			// Two files' lists can meet on one element, so the name holds more than the host.
+			.map(([key, list]) => [key, shortHash([key, ...list.map((event) => event.handlerSource)].join('\n'))]),
+	);
+}
 
 export function planSymbolResolver(input: SymbolResolverInput): SymbolResolverPlan {
 	const symbols: PlannedSymbol[] = [];
@@ -125,6 +152,7 @@ export function planSymbolResolver(input: SymbolResolverInput): SymbolResolverPl
 			? [...resets, [runner, ...resets.map(([id]) => id!)]]
 			: resets;
 	};
+	const lists = listsThatCanFailLate(input.payloadArena.view.events);
 	const momentWrites: StateLoweringDiagnostic[] = [];
 	for (const event of input.payloadArena.view.events) {
 		if (event.handlerSource === undefined) continue;
@@ -190,6 +218,11 @@ export function planSymbolResolver(input: SymbolResolverInput): SymbolResolverPl
 					}
 				: {}),
 			...(catchRunnerGraphNodeId ? { catchRunnerGraphNodeId } : {}),
+			...(event.eventName === 'submit' && (event.handlerReturnsPromise || event.handlerMayReject)
+				? { submitsOnce: true as const }
+				: {}),
+			...(lists.has(orderKey) ? { inList: lists.get(orderKey)! } : {}),
+			...(event.fieldFollows && !event.relayedPropName ? { fieldFollows: event.fieldFollows } : {}),
 			...(event.fieldReads && !event.relayedPropName
 				? { seesFieldAtEvent: true as const, ...(event.notesFieldWrites && { notesFieldWrites: true as const }) }
 				: {}),
@@ -271,10 +304,21 @@ export function planSymbolResolver(input: SymbolResolverInput): SymbolResolverPl
 	// A consumer prop that lands on a child's spread host is this module's own
 	// rewrite too: the cell it reads is this module's, and the view pass files the
 	// record under the same `c<n>:` host its forwarded events use.
+	const armTexts = input.semanticGraph.templateReads.filter((read) => read.asyncArmMark);
 	for (const domUpdate of [
 		...input.payloadArena.view.domUpdates,
 		...forwardedSpreadAttributeUpdates(input),
 	]) {
+		const asyncArmMark = armTexts.find(
+			({ hostNodeId, source, target }) =>
+				hostNodeId === domUpdate.hostNodeId &&
+				source === domUpdate.source &&
+				target.kind === 'text' &&
+				domUpdate.target?.kind === 'text' &&
+				target.textNode === domUpdate.target.textNode &&
+				target.prefix === domUpdate.target.prefix &&
+				target.suffix === domUpdate.target.suffix,
+		)?.asyncArmMark;
 		symbols.push({
 			id: `symbol:${nextSymbolId++}`,
 			kind: 'dom-update',
@@ -282,8 +326,22 @@ export function planSymbolResolver(input: SymbolResolverInput): SymbolResolverPl
 			source: domUpdate.source,
 			graphNodeId: domUpdate.graphNodeId,
 			target: domUpdate.target,
+			...(asyncArmMark ? { asyncArmMark } : {}),
 		});
 	}
+
+	// A text of mixed children is written in the element of the child that shows it, by the page that knows its comment.
+	for (const edge of input.semanticGraph.componentEdges)
+		for (const text of edge.children.markedTexts ?? [])
+			symbols.push({
+				id: `symbol:${nextSymbolId++}`,
+				kind: 'dom-update',
+				hostNodeId: edge.id,
+				source: text.source,
+				graphNodeId: text.graphNodeId,
+				target: { kind: 'text', mark: text.mark },
+				contentOfEdgeId: edge.id,
+			});
 
 	[
 		...input.payloadArena.view.behaviors,
@@ -615,8 +673,8 @@ export function planBoundSymbolResolver(
 					symbol.innerRowPieces,
 				);
 				const hostPath =
-					instancePath && !rowPieces && symbol.innerInstancePath === undefined
-						? handleOwnerHostPath(path, input.semanticGraph)
+					instancePath && !rowPieces
+						? handleOwnerHostPath(path, input.semanticGraph, symbol)
 						: undefined;
 				rows.push({
 					id: boundSymbolId(symbol.symbolId, ancestry),
@@ -632,6 +690,7 @@ export function planBoundSymbolResolver(
 					...(symbol.touchesPageSpaceGraph
 						? { touchesPageSpaceGraph: true as const }
 						: {}),
+					...(symbol.readsElementHandle ? { readsElementHandle: symbol.readsElementHandle } : {}),
 					...(symbol.kind === 'behavior' ? { behavior: true as const } : {}),
 					componentEdgePath,
 					ancestry,
@@ -713,11 +772,19 @@ function qualifiedRoute(
 function handleOwnerHostPath(
 	path: ReadonlyArray<SymbolResolverInput['semanticGraph']['componentEdges'][number]>,
 	semanticGraph: SymbolResolverInput['semanticGraph'],
+	symbol: ExtractedCaptureSymbol,
 ): string | undefined {
 	const owner = path.at(-1)?.childComponentName;
-	if (!semanticGraph.elementHandleBindings.some((binding) => binding.componentName === owner))
-		return undefined;
-	return path.map((edge) => componentEdgeHostSegment(edge, semanticGraph.componentEdges)).join('');
+	// An imported component's bindings are in its own module; its symbol says that it reads one.
+	const readsOwn = symbol.readsElementHandle
+		? symbol.readsElementHandle === 'own'
+		: symbol.innerInstancePath === undefined &&
+			semanticGraph.elementHandleBindings.some((binding) => binding.componentName === owner);
+	if (!readsOwn) return undefined;
+	return [
+		...path.map((edge) => componentEdgeHostSegment(edge, semanticGraph.componentEdges)),
+		...(symbol.innerRowPieces ?? []).map(([hostSegment]) => hostSegment),
+	].join('');
 }
 
 // A row inside a keyed repeat is one instance per rendered row, and only the dispatching record's host id names the row.
@@ -968,11 +1035,10 @@ function inlineInstanceMethodCalls(
 			if (replaced === emitted) continue;
 			emitted = replaced;
 			if (dispatches) awaits = true;
-			if (property.sourceSpan) {
-				spans.push(property.sourceSpan);
-				if (names.size > 0)
-					context.renames.push({ span: property.sourceSpan, names, definitionId: definition.id });
-			}
+			const bodySpans = [...(property.sourceSpan ? [property.sourceSpan] : []), ...(property.usedSpans ?? [])];
+			spans.push(...bodySpans);
+			if (names.size > 0)
+				for (const span of bodySpans) context.renames.push({ span, names, definitionId: definition.id });
 			// The definition file the body was adopted from. A body from THIS file
 			// is the supported same-module inline; a body from another file arrived
 			// with its own module scope, which this module does not have.

@@ -9,9 +9,6 @@ import type {
 
 export { MARKLESS_ASSETS };
 
-/** Module meta key under which the build records that a module stands for a file. */
-export const FILE_MODULE_META = 'markless:file';
-
 /** A file module: its source path (relative to the root), its content-named output path, and its size. */
 export type FileModule = {
 	readonly source: string;
@@ -93,6 +90,11 @@ export function fileMediaType(path: string): string | undefined {
 	const dot = name.lastIndexOf('.');
 	return dot < 0 ? undefined : MEDIA_TYPES[name.slice(dot + 1).toLowerCase()];
 }
+
+// File types that are never text, so an import of one is a file without reading it.
+const BINARY_TYPES = /\.(?:glb|bin|hdr|exr|ktx2?|basis|dds|drc|fbx|usdz|splat|ply|onnx|tflite|riv|zip|gz|br|zst|sqlite|parquet)$/i;
+
+export const isBinaryFileType = (path: string): boolean => BINARY_TYPES.test(path);
 
 export function trackedFileAs(mediaType: string | undefined): TrackedFileAs {
 	if (mediaType?.startsWith('image/')) return 'image';

@@ -1,6 +1,6 @@
 {
 	"name": "@markless/serializer",
-	"version": "0.28.0",
+	"version": "0.30.0",
 	"description": "Markless serialization tiers and resumability payload protocol.",
 	"license": "MIT",
 	"repository": {
@@ -89,6 +89,9 @@
 			}
 		},
 		"access": "public",
+		"marklessBrowserEntries": [
+			"./native-device"
+		],
 		"provenance": true
 	},
 	"scripts": {

@@ -1,0 +1,58 @@
+{
+	"event": "site-menu-router-pin",
+	"range": [
+		60,
+		260
+	],
+	"loudness": -8,
+	"takes": [
+		{
+			"take": "a",
+			"says": "Map pin: a short crinkle of folded paper, softened, about 150 ms, as the pin lifts off the map",
+			"vary": {
+				"pitch": 0.5,
+				"gain": 1
+			},
+			"layers": [
+				{
+					"files": [
+						"freesound/367683.mp3@1950+160",
+						"freesound/367683.mp3@2940+160",
+						"freesound/367683.mp3@6320+160"
+					],
+					"filters": [
+						{
+							"type": "lowpass",
+							"freq": 6500
+						},
+						{
+							"type": "highpass",
+							"freq": 200
+						}
+					],
+					"env": {
+						"points": [
+							[
+								0,
+								1
+							],
+							[
+								64,
+								0.55
+							],
+							[
+								160,
+								0
+							]
+						]
+					},
+					"gain": 0
+				}
+			],
+			"bus": {
+				"tail": -46,
+				"fade": 20
+			}
+		}
+	]
+}

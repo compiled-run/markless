@@ -1,0 +1,11 @@
+import { computed } from '@markless/core';
+import { desk } from './desk.tsui';
+
+export default function Draft({ place }: { readonly place: string }) @{
+	const all = desk();
+	const isEmpty = computed(() => all.words.trim() === '');
+	<label>
+		<textarea aria-label={`Comment on ${place}`} value={all.words} onInput={(event) => all.write(event.currentTarget.value)} />
+		<button type="button" data-keep disabled={isEmpty} onClick={() => all.keep()}>Keep</button>
+	</label>
+}

@@ -1,0 +1,19 @@
+{
+	"event": "concepts-events-weather-wind",
+	"range": [2000, 5000],
+	"loudness": -8,
+	"takes": [
+		{
+			"take": "a",
+			"says": "Strong wind: four seconds of a real recording of strong wind, looped without a seam, while the slider is at 25 or more and the tree bends hard",
+			"layers": [{ "files": ["freesound/344887.mp3@1000+4300", "freesound/344887.mp3@9000+4300", "freesound/344887.mp3@14000+4300"], "gain": 0 }],
+			"bus": { "tail": -90, "fade": 0, "loop": 300 }
+		},
+		{
+			"take": "b",
+			"says": "Wind in a tree: four seconds of real wind through a tree with branches creaking, looped, for the swaying tree",
+			"layers": [{ "files": ["freesound/706532.mp3@2000+4300", "freesound/706532.mp3@7000+4300", "freesound/706532.mp3@20000+4300"], "gain": 0 }],
+			"bus": { "tail": -90, "fade": 0, "loop": 300 }
+		}
+	]
+}

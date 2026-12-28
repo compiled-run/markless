@@ -1,6 +1,7 @@
 import { readFileSync } from 'node:fs';
-import { describe, expect, it } from 'vitest';
+import { beforeAll, describe, expect, it } from 'vitest';
 import { codePane } from '../../../tooling/code-blocks.ts';
+import { expectCodePanes } from '../../../tooling/match-code-panes.ts';
 
 const here = (name: string) => readFileSync(new URL(name, import.meta.url), 'utf8');
 
@@ -42,20 +43,24 @@ const SOURCES = {
 	drinkPick: [{ name: 'drink-pick.tsui', code: DRINK_PICK }],
 };
 
-// A cold shiki start takes 2 to 3.3 s on an M-series Mac and passed 5 s on CI's runner.
-describe('build preview code bands', { timeout: 20_000 }, () => {
-	it('show the demo files as they are, highlighted (run with -u after editing a demo)', async () => {
-		const blocks: string[] = [];
-		for (const [name, files] of Object.entries(SOURCES)) {
-			const panes = await Promise.all(files.map((file, index) => codePane(file, index)));
-			blocks.push(`export const ${name}: readonly PreviewFile[] = ${JSON.stringify(panes)};`);
-		}
-		const module = `// Written by code-panes.test.ts from the demo files beside it. Run \`vp test -u\` to refresh.
+// Starting the highlighter takes up to 5 s on CI and belongs to no test, so each test keeps its own limit.
+let module: string;
+beforeAll(async () => {
+	const blocks: string[] = [];
+	for (const [name, files] of Object.entries(SOURCES)) {
+		const panes = await Promise.all(files.map((file, index) => codePane(file, index)));
+		blocks.push(`export const ${name}: readonly PreviewFile[] = ${JSON.stringify(panes)};`);
+	}
+	module = `// Written by code-panes.test.ts from the demo files beside it. Run \`vp test -u\` to refresh.
 import type { PreviewFile } from '../../docs/preview-card.tsui';
 
 ${blocks.join('\n\n')}
 `;
-		await expect(module).toMatchFileSnapshot('./code-panes.ts');
+}, 60_000);
+
+describe('build preview code bands', () => {
+	it('show the demo files as they are, highlighted (run with -u after editing a demo)', async () => {
+		await expectCodePanes(module, new URL('./code-panes.ts', import.meta.url));
 	});
 
 	it('keep the drink-pick band true to the card it describes', () => {

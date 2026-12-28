@@ -31,3 +31,12 @@ test('with a relative base, a file written relative to the chunk is matched to t
 	const next = stylesheetlessPreloads('build/chunk.js', code, ['assets/page.css']);
 	expect(next).toContain('e(()=>import("./a.js"),[])');
 });
+
+test('the table stays while anything still reads it', () => {
+	for (const reader of ['__vite__mapDeps([])', '__vite__mapDeps(ids)', '__vite__mapDeps']) {
+		const code = `${table(['assets/page.css'])}const a=()=>e(()=>import("./a.js"),__vite__mapDeps([0]));f(${reader});export{a};`;
+		const next = stylesheetlessPreloads('chunk.js', code, ['assets/page.css']);
+		expect(next).toContain('e(()=>import("./a.js"),[])');
+		expect(next).toContain('const __vite__mapDeps=');
+	}
+});

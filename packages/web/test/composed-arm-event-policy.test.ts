@@ -52,3 +52,33 @@ test('a boundary arm record set qualifies event and keyed-repeat row policies', 
 		graphNodeId: armed,
 	});
 });
+
+const guardOf = (graphProps: ReadonlyArray<object>, when: object) => {
+	const guarded = { ...event('h0'), syncPolicy: { when, actions: ['preventDefault'] } };
+	const prefixed = marklessSsrPrefixArmRecord({ events: [guarded] } as never, { ...child, graphProps } as never);
+	return (prefixed.events[0]?.syncPolicy as { readonly when: unknown } | undefined)?.when;
+};
+const on = { type: 'graph-truthy', graphNodeId: 'prop:props', path: ['on'] };
+
+test('a guard on a prop with no live source reads the props stored for that copy of the component', () => {
+	const stored = { ...on, graphNodeId: `${protocolInstanceSegment(0)}prop:props` };
+	expect(guardOf([], on)).toEqual(stored);
+	expect(guardOf([{ name: 'on', kind: 'static' }], { type: 'not', condition: on })).toEqual({
+		type: 'not',
+		condition: stored,
+	});
+});
+
+test('a guard on a prop with a live source reads that source', () => {
+	expect(guardOf([{ name: 'on', graphNodeId: 'state:live', path: ['open'] }], on)).toEqual({
+		...on,
+		graphNodeId: 'state:live',
+		path: ['open'],
+	});
+});
+
+test('a guard on a handler the parent wrote is settled when the page is served', () => {
+	const given = [{ name: 'on', kind: 'callback', symbolId: 'symbol:1' }];
+	expect(guardOf(given, on)).toEqual({ type: 'constant-truthy', value: true });
+	expect(guardOf(given, { ...on, equals: null })).toEqual({ type: 'constant-truthy', value: false });
+});

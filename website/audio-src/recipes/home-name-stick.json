@@ -1,0 +1,62 @@
+{
+	"event": "home-name-stick",
+	"range": [
+		80,
+		400
+	],
+	"takes": [
+		{
+			"take": "a",
+			"says": "Notes slapped back on: two real light paper hits 45 ms apart, about 250 ms, as the tabs and rule cards stick back onto the sheet in 320 ms",
+			"vary": {
+				"pitch": 0.6,
+				"gain": 1
+			},
+			"layers": [
+				{
+					"files": [
+						"freesound/625305.mp3@1025+200",
+						"freesound/625305.mp3@720+200",
+						"freesound/625305.mp3@405+200"
+					],
+					"filters": [
+						{
+							"type": "highpass",
+							"freq": 150
+						}
+					],
+					"env": {
+						"attack": 0.5,
+						"hold": 30,
+						"decay": 150
+					}
+				},
+				{
+					"files": [
+						"freesound/625305.mp3@720+200",
+						"freesound/625305.mp3@405+200",
+						"freesound/625305.mp3@1025+200"
+					],
+					"at": 45,
+					"pitch": 1.08,
+					"filters": [
+						{
+							"type": "highpass",
+							"freq": 150
+						}
+					],
+					"env": {
+						"attack": 0.5,
+						"hold": 30,
+						"decay": 140
+					},
+					"gain": -4
+				}
+			],
+			"bus": {
+				"tail": -46,
+				"fade": 30
+			}
+		}
+	]
+}

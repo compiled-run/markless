@@ -26,8 +26,10 @@ import {
 	mintableSlotValue,
 	resolveRowComponentMint,
 	rowBranchMints,
+	rowFollowedProps,
 	rowValueDecidedBy,
 	staleChildrenBranch,
+	staleChildrenValue,
 	stepsAfterNestedRows,
 	textRunIsPlaced,
 	textRunOf,
@@ -36,6 +38,7 @@ import {
 import { unplacedRowValue } from '../row-chunk-plan.ts';
 import { repeatRowsUnplaceable } from '../render-data/row-position.ts';
 import { rowRangeRefusal } from '../row-range.ts';
+import { componentPropExpressionUnsupportedDiagnostic } from '../semantic-graph/diagnostics.ts';
 import { staticTemplateReadDiagnostic } from '../state-lowering.ts';
 import {
 	joinDeciders,
@@ -57,6 +60,7 @@ import {
 	repeatItemBinding,
 	rowBoundNames,
 	rowItemLabel,
+	writtenCollection,
 } from '../semantic-graph/repeat-item-binding.ts';
 
 /**
@@ -89,6 +93,33 @@ export function collectKeyedRepeatRowMintDiagnostics(input: {
 		const repeat = pairedRepeat(node, input.semanticGraph, input.source, paired);
 		if (!repeat) return;
 		paired.add(repeat.id);
+		const followed = input.records?.find((candidate) => candidate.id === repeat.id)?.rowTemplate?.propSlots;
+		const unfollowed = rowFollowedProps(input.semanticGraph, repeat.id).filter(
+			({ prop }) => prop.rowFollows!.readsState && !followed?.some((slot) => slot.source === prop.source),
+		);
+		const passed = unfollowed.length > 0 ? staleChildren(repeat, input) : null;
+		if (passed)
+			diagnostics.push(
+				keyedRepeatRowValueUnpaintedDiagnostic({
+					itemName: rowItemLabel(repeat),
+					source: passed.source,
+					...(passed.attributeName ? { attributeName: passed.attributeName } : {}),
+					cause: { kind: 'children', componentName: passed.componentName },
+					node,
+					filename: input.filename,
+				}),
+			);
+		else
+			for (const { edge, prop } of unfollowed)
+				diagnostics.push(
+					componentPropExpressionUnsupportedDiagnostic({
+						propName: prop.name,
+						source: prop.sourceSpan ? input.source.slice(prop.sourceSpan.start, prop.sourceSpan.end) : prop.source,
+						childComponentName: edge.childComponentName,
+						node: prop.sourceSpan ?? node,
+						filename: input.filename,
+					}),
+				);
 		// A list nothing can change never builds or moves a row; one decided by props is checked against every caller.
 		const shapeDecidedBy = rowsDecidedBy(repeat, input.semanticGraph);
 		if (
@@ -120,7 +151,7 @@ export function collectKeyedRepeatRowMintDiagnostics(input: {
 			diagnostics.push({
 				...keyedRepeatRowCanBeEmptyDiagnostic({
 					itemName: rowItemLabel(repeat),
-					collectionSource: repeat.collectionSource,
+					collectionSource: writtenCollection(repeat),
 					branchLabel: emptyBranch.type === 'JSXSwitchExpression' ? '@switch' : '@if',
 					testSource: expressionSource(
 						emptyBranch.type === 'JSXSwitchExpression'
@@ -135,8 +166,9 @@ export function collectKeyedRepeatRowMintDiagnostics(input: {
 			});
 			return;
 		}
+		const constantShape = shapeDecidedBy?.length === 0;
 		const rangeRefusal =
-			shapeDecidedBy?.length === 0 || !repeat.rowRange
+			!repeat.rowRange || (constantShape && !nestedRowsHandleEvents(repeat, input.semanticGraph))
 				? null
 				: rowRangeRefusal(input.semanticGraph, repeat.id);
 		if (rangeRefusal) {
@@ -155,14 +187,14 @@ export function collectKeyedRepeatRowMintDiagnostics(input: {
 						? {
 								innerFor: {
 									itemName: innerFor.itemName,
-									collectionSource: innerFor.collectionSource,
+									collectionSource: writtenCollection(innerFor),
 								},
 							}
 						: {}),
 					node,
 					filename: input.filename,
 				}),
-				...shapeChecked,
+				...(constantShape ? {} : shapeChecked),
 			});
 			return;
 		}
@@ -191,6 +223,21 @@ export function collectKeyedRepeatRowMintDiagnostics(input: {
 					...(decidedByProps ? { decidedByProps: { ...decidedByProps, warns: true as const } } : {}),
 				});
 		};
+		if (record?.fixed && record.rowRange)
+			for (const { decidedByProps, ...value } of constantListValues(
+				repeat,
+				input.semanticGraph,
+				input.importedModuleInterfaces,
+			))
+				diagnostics.push({
+					...keyedRepeatRowValueUnpaintedDiagnostic({
+						itemName: rowItemLabel(repeat),
+						...value,
+						node,
+						filename: input.filename,
+					}),
+					...(decidedByProps ? { decidedByProps: { ...decidedByProps, warns: true as const } } : {}),
+				});
 		if (record?.rowTemplate ?? record?.rowComponent ?? record?.fixed) {
 			if (!record?.rowComponent?.rowChunkId) warnTextBesideNodes();
 			return;
@@ -292,6 +339,22 @@ export function collectKeyedRepeatRowMintDiagnostics(input: {
 
 type Repeat = SemanticGraphArtifact['keyedRepeats'][number];
 
+// Whether a list nested with another handles an event in its rows or theirs.
+function nestedRowsHandleEvents(
+	repeat: Repeat,
+	graph: SemanticGraphArtifact,
+	within = repeat.enclosingRepeatId !== undefined,
+): boolean {
+	const inner = graph.keyedRepeats.filter((each) => each.enclosingRepeatId === repeat.id);
+	if (!within && inner.length === 0) return false;
+	const chunk = graph.markup.chunks.find((each) => each.id === `repeat:${repeat.id}:row`);
+	const hosts = new Set(chunk?.hosts.map((host) => host.hostNodeId));
+	return (
+		graph.events.some((event) => hosts.has(event.hostNodeId)) ||
+		inner.some((each) => nestedRowsHandleEvents(each, graph, true))
+	);
+}
+
 // Rows of a fixed list that the browser never has to find: nothing in them is wired, picked or kept current.
 function rowsStandAsServed(
 	repeat: Repeat,
@@ -386,6 +449,26 @@ function textBesideNodes(
 	});
 }
 
+// Children the page cannot keep current hold back the whole row, so its props are not what to change.
+function staleChildren(repeat: Repeat, input: Parameters<typeof collectKeyedRepeatRowMintDiagnostics>[0]) {
+	const { chunks } = input.semanticGraph.markup;
+	const chunk = chunks.find((candidate) => candidate.id === `repeat:${repeat.id}:row`);
+	return (
+		chunk &&
+		staleChildrenValue(
+			{
+				chunks,
+				componentEdges: input.semanticGraph.componentEdges,
+				componentNames: input.semanticGraph.components.map(({ name }) => name),
+				semanticGraph: input.semanticGraph,
+				...(input.liveHostIds ? { liveHostIds: input.liveHostIds } : {}),
+			},
+			chunk,
+			rowBoundNames(repeat),
+		)
+	);
+}
+
 function rowValueLabel(
 	repeat: Repeat,
 	graph: SemanticGraphArtifact,
@@ -433,7 +516,7 @@ function unpaintedRowValues(repeat: Repeat, graph: SemanticGraphArtifact): Unpai
 	const cause: KeyedRepeatRowValueUnpaintedCause | null = betweenLists
 		? { kind: 'between-lists' }
 		: servedOnlyRefused
-			? { kind: 'served-only-list', listSource: servedOnly[0]!.collectionSource }
+			? { kind: 'served-only-list', listSource: writtenCollection(servedOnly[0]!) }
 			: null;
 	return cause
 		? livePageValues(chunk, graph, component, rowNames).map((value) => ({ ...value, cause }))
@@ -624,7 +707,7 @@ function pairedRepeat(
 		(candidate) =>
 			!paired.has(candidate.id) &&
 			candidate.itemName === itemName &&
-			candidate.collectionSource === collectionSource &&
+			writtenCollection(candidate) === collectionSource &&
 			candidate.keySource === keySource,
 	);
 }
@@ -704,7 +787,6 @@ function rowMintRefusal(input: {
 	if (composes && chunk.slots.some((slot) => slot.kind === 'repeat' && slot.emptyTemplateId))
 		return { kind: 'nested-construct', label: 'a nested @for with an @empty block' };
 	for (const slot of chunk.slots) {
-		if (slot.kind === 'attribute' && slot.selectedOption) continue;
 		if (slot.kind === 'text' || slot.kind === 'attribute') {
 			if (stepsAfterNestedRows(chunk, slot.coordinate.path, slot.kind === 'text') === null)
 				return { kind: 'between-lists' };

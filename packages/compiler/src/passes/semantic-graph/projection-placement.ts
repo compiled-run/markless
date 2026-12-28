@@ -7,6 +7,7 @@ import type {
 	SemanticMarkupChunk,
 	SemanticMarkupSlot,
 } from '../../artifacts.ts';
+import { isRepeatChunkId } from './collect-markup.ts';
 
 /**
  * Where one component's `{children}` hole sits, and how many elements each
@@ -83,6 +84,7 @@ export function projectionPlacementFields(
 		readonly componentName: string;
 		readonly rootChunkId: string;
 	},
+	passing: ReadonlySet<string> = new Set(),
 ): {
 	readonly elementCount: ModuleGraphInterfaceElementCount;
 	readonly projection?: ModuleGraphInterfaceProjection;
@@ -116,30 +118,82 @@ export function projectionPlacementFields(
 					parentPath.every((step, depth) => host.coordinate.path[depth] === step),
 			)
 		: undefined;
+	const sideCount = (keep: (candidate: number) => boolean) =>
+		countSiblings(beside, site.chunk, parentPath, keep, new Set([site.chunk.id]), UNKNOWN);
+	const passedOn = parentHost ? undefined : passedOnPlacement(input, site, new Set(passing).add(input.componentName));
+	const parentHostNodeId = parentHost?.hostNodeId ?? passedOn?.parentHostNodeId;
 	return {
 		elementCount,
 		projection: {
-			...(parentHost ? { parentHostNodeId: parentHost.hostNodeId } : {}),
-			elementsBeforeProjection: countSiblings(
-				beside,
-				site.chunk,
-				parentPath,
-				(candidate) => candidate < index,
-				new Set([site.chunk.id]),
-				UNKNOWN,
+			...(parentHostNodeId ? { parentHostNodeId } : {}),
+			elementsBeforeProjection: addCounts(
+				sideCount((candidate) => candidate < index),
+				passedOn?.elementsBeforeProjection ?? 0,
 			),
-			elementsAfterProjection: countSiblings(
-				beside,
-				site.chunk,
-				parentPath,
-				(candidate) => candidate > index,
-				new Set([site.chunk.id]),
-				UNKNOWN,
+			elementsAfterProjection: addCounts(
+				sideCount((candidate) => candidate > index),
+				passedOn?.elementsAfterProjection ?? 0,
 			),
 			projectionInsideConstruct: insideConstruct,
 			...(insideConstruct ? { projectionChunkId: site.chunk.id } : {}),
 		},
 	};
+}
+
+const addCounts = (
+	left: ModuleGraphInterfaceElementCount,
+	right: ModuleGraphInterfaceElementCount,
+): ModuleGraphInterfaceElementCount =>
+	left === UNKNOWN || right === UNKNOWN ? UNKNOWN : left + right;
+
+/** Where a component's `{children}` lands when it hands them straight on to another component. */
+function passedOnPlacement(
+	input: ChunkScopeInput & { readonly componentName: string },
+	{ chunk, path }: ProjectionSite,
+	passing: ReadonlySet<string>,
+): ModuleGraphInterfaceProjection | undefined {
+	if (chunk.kind !== 'component-projection' || path.length !== 1) return undefined;
+	const receiver = projectionReceiver(input, chunk);
+	const placement = receiver && childProjection(input, receiver.edge, passing);
+	return placement?.parentHostNodeId && !isRepeatChunkId(placement.projectionChunkId ?? '')
+		? { ...placement, parentHostNodeId: `c${receiver!.index}:${placement.parentHostNodeId}` }
+		: undefined;
+}
+
+/** The component whose `{children}` one projection chunk fills, and its place among its parent's components. */
+export function projectionReceiver(
+	{ chunks, componentEdges = [] }: ChunkScopeInput,
+	projection: SemanticMarkupChunk,
+): { readonly edge: SemanticComponentEdge; readonly index: number } | undefined {
+	const site = chunks
+		.flatMap(({ slots }) => slots)
+		.find((slot) => slot.kind === 'child-component' && slot.projectionChunkId === projection.id);
+	if (site?.kind !== 'child-component') return undefined;
+	const edges = componentEdges.filter(
+		(edge) => edge.parentComponentName === projection.componentName,
+	);
+	const index = edges.findIndex((edge) => edge.id === site.componentEdgeId);
+	return index < 0 ? undefined : { edge: edges[index]!, index };
+}
+
+/** Imported and local children expose the same projection placement fact. */
+export function childProjection(
+	input: ChunkScopeInput,
+	edge: SemanticComponentEdge,
+	passing: ReadonlySet<string> = new Set(),
+): ModuleGraphInterfaceProjection | undefined {
+	if (edge.importSource !== undefined)
+		return input.importedModuleInterfaces?.[edge.importSource]?.render.components.find(
+			(candidate) => candidate.componentName === edge.childComponentName,
+		)?.projection;
+	const rootChunkId = `template:${edge.childComponentName}`;
+	// A component that hands its children to itself never reaches an element.
+	if (passing.has(edge.childComponentName)) return undefined;
+	if (!input.chunks.some((chunk) => chunk.id === rootChunkId)) return undefined;
+	return projectionPlacementFields(
+		{ ...input, componentName: edge.childComponentName, rootChunkId },
+		passing,
+	).projection;
 }
 
 /** Steps a component's top level takes in its parent's element address. */

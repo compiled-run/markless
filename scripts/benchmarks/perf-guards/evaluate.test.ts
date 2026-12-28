@@ -4,7 +4,7 @@ import { describe, expect, test } from 'vitest';
 import { accept } from './cli.mjs';
 import { BUDGETS } from './config.mjs';
 import { evaluate } from './evaluate.mjs';
-import { criticalPathRounds, routeHtml, splitLoadFiles } from './measure.mjs';
+import { criticalPathRounds, routeHtml, scrollWeight, splitLoadFiles } from './measure.mjs';
 import { compareCells } from './timing-guard.mjs';
 
 type Json = Record<string, any>;
@@ -115,6 +115,7 @@ function measurement(): Json {
 					shown: { executedChars: 3_820, jsGzipBytes: 19_439 },
 				},
 				answered: true,
+				pressJs: [],
 			},
 			long: {
 				routes: {
@@ -123,6 +124,7 @@ function measurement(): Json {
 					shown: { executedChars: 3_820, jsGzipBytes: 22_929 },
 				},
 				answered: true,
+				pressJs: [],
 			},
 		},
 		serverStylesheets: {
@@ -423,6 +425,14 @@ describe('performance guards', () => {
 		]);
 	});
 
+	test('G2 fails a button inside an @if on a prop whose first press fetches code', () => {
+		const late = measurement();
+		for (const variant of ['short', 'long'] as const) late.staticPropArms[variant].pressJs = ['/build/late.js'];
+		expect(failures(late)).toEqual([
+			expect.stringContaining('[G2] the first press of a button inside an @if on a prop fetched /build/late.js'),
+		]);
+	});
+
 	test('G17 fails a Worker that carries the stylesheet text of a prerendered page, or a sheet twice', () => {
 		const over = measurement();
 		over.serverStylesheets.large.workerBytes += 178_376;
@@ -706,6 +716,45 @@ describe('G16 on a page with a <Code> playground', () => {
 		expect(only.loadWeight[platform]).toEqual({
 			'bench /records playground': { jsGzipBytes: 1_300_300 },
 		});
+	});
+});
+
+describe('G16 on what scrolling to the controls downloads', () => {
+	const platform = `${process.platform}-${process.arch}`;
+	const page = { executedChars: 10_000, jsGzipBytes: 150_000 };
+	const scrolled = (jsGzipBytes: number, files = ['/assets/editor.js']) => {
+		const m = measurement();
+		m.sites.bench.routes['/records'].load = { ...page, files: ['/build/page.js'], scroll: { jsGzipBytes, files } };
+		return m;
+	};
+	const anchored = { loadWeight: { [platform]: { 'bench /records': page, 'bench /records scroll': { jsGzipBytes: 600_000 } } } };
+	const unanchored = { loadWeight: { [platform]: { 'bench /records': page } } };
+	const g16 = (m: Json, a: Json) => evaluate(m, a as never).failures.filter((f: Json) => f.guard === 'G16');
+
+	test('growth past the allowance fails', () => {
+		const limit = 600_000 + BUDGETS.loadPlaygroundGrowthBytes;
+		expect(g16(scrolled(limit), anchored)).toEqual([]);
+		const over = g16(scrolled(limit + 1), anchored);
+		expect(over).toHaveLength(1);
+		expect(over[0].message).toContain('bench /records scroll');
+	});
+
+	test('a page that starts to fetch on scroll fails without an anchor, and one that fetches nothing needs none', () => {
+		expect(g16(scrolled(1), unanchored)).toHaveLength(1);
+		expect(g16(scrolled(0, []), unanchored)).toEqual([]);
+	});
+
+	test('accept records it beside the page, and only for a page that fetches on scroll', () => {
+		expect(accept({}, scrolled(600_100), 'load', '*', 'test').loadWeight[platform]).toEqual({
+			'bench /records': page,
+			'bench /records scroll': { jsGzipBytes: 600_100 },
+		});
+		expect(accept({}, scrolled(0, []), 'load', '*', 'test').loadWeight[platform]).toEqual({ 'bench /records': page });
+	});
+
+	test('a file several controls bring on screen is weighed once', () => {
+		const controls = [{ scrollJs: ['/b.js', '/a.js'] }, { scrollJs: ['/a.js'] }, { scrollJs: [] }];
+		expect(scrollWeight(controls, () => ({ gzipBytes: 10 }))).toEqual({ jsGzipBytes: 20, files: ['/a.js', '/b.js'] });
 	});
 });
 

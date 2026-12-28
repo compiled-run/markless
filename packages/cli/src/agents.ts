@@ -62,6 +62,9 @@ export const AGENT_REGISTRY: readonly AgentRegistryEntry[] = [
 	},
 ];
 
+// `markless` on npm is another project's package.
+export const AGENTS_COMMAND = 'npx create-markless@latest agents';
+
 export const AGENT_NOTE_COPY = `Markless apps are built to be agent-debuggable.
 Set this up and your agent knows Markless inside
 and out: it can watch your app's live state,
@@ -70,7 +73,8 @@ instead of guessing from stack traces.
 
 This updates your agent's own config (e.g. ~/.claude),
 so your project stays clean — no AI config files in
-your repo. Remove anytime: npx markless agents remove`;
+your repo. Remove anytime:
+${AGENTS_COMMAND} remove`;
 
 export function parseAgentList(value: string): WritableAgentId[] {
 	const values = value.split(',').map((item) => item.trim());

@@ -1,8 +1,13 @@
-import { readFileSync, statSync } from 'node:fs';
 import { isAbsolute } from 'pathe';
-import type { ModuleCallReach, SemanticModuleImport } from '@markless/compiler';
+import {
+	analyzeModule,
+	type AnalyzedModule,
+	type ModuleCallReach,
+	type SemanticModuleImport,
+} from '@markless/compiler';
 import { isAppModule } from '../build/byte-attribution.ts';
 import type { LinkResolveContext } from '../link-driver.ts';
+import type { ModuleSources } from '../module-sources.ts';
 import {
 	isBrowserExternal,
 	isEnvFileIn,
@@ -10,7 +15,7 @@ import {
 	serverOnlyCodeIn,
 } from '../vite/browser-node-guard.ts';
 import { TSRX_SOURCE_FILE, pathname } from '../virtual-ids.ts';
-import { CALL_REACH_RESOLVE, moduleCallReachOf } from './call-reach.ts';
+import { CALL_REACH_RESOLVE, callReachFactsOf, moduleCallReachOf } from './call-reach.ts';
 
 const SCRIPT_FILE = /\.[cm]?[jt]sx?$/;
 
@@ -21,6 +26,7 @@ export type ServerModuleWalk = {
 	readonly packages: PackageVerdicts;
 	/** Where the static imports of each app module lead, resolved once until the module changes. */
 	readonly targets: ImportTargets;
+	readonly sources: ModuleSources;
 };
 
 export type ImportTargets = Map<
@@ -32,14 +38,13 @@ export type PackageVerdicts = Map<string, Promise<PackageVerdict>>;
 
 type PackageVerdict = {
 	readonly needsNode: boolean;
+	/** Whether a file it imports is Markless source, which only the app's own compile can read. */
+	readonly shipsSource: boolean;
 	// The files read that a person may edit, as a workspace package's are, with the facts the verdict rests on.
 	readonly editable: ReadonlyMap<string, ModuleCallReach | undefined>;
 };
 
-const ownCodeByFile = new Map<
-	string,
-	{ readonly mtimeMs: number; readonly size: number; readonly serverOnly: boolean }
->();
+const ownCodeByFile = new Map<string, { readonly source: string; readonly serverOnly: boolean }>();
 
 /**
  * The value imports of `importer` (the analyzer's, framework API imports left out) whose module, or an app module
@@ -49,7 +54,7 @@ const ownCodeByFile = new Map<
 export async function serverModuleImports(
 	context: LinkResolveContext,
 	importer: string,
-	moduleImports: ReadonlyArray<SemanticModuleImport>,
+	moduleImports: ReadonlyArray<Pick<SemanticModuleImport, 'source' | 'typeOnly'>>,
 	walk: ServerModuleWalk,
 ): Promise<string[]> {
 	const specifiers = [
@@ -96,14 +101,13 @@ async function resolvedId(
 function importTargetsOf(
 	context: LinkResolveContext,
 	file: string,
+	source: string | undefined,
 	targets: ImportTargets,
 ): Promise<readonly string[]> {
-	const facts = moduleCallReachOf(file);
+	const facts = source === undefined ? undefined : callReachFactsOf(file, source);
 	const known = targets.get(file);
 	if (known && known.facts === facts) return known.ids;
-	const specifiers = (facts?.imports ?? []).flatMap((entry) =>
-		entry.dynamic ? [] : [entry.specifier],
-	);
+	const specifiers = staticSpecifiers(facts?.imports ?? []);
 	const forget = () => {
 		if (targets.get(file)?.ids === ids) targets.delete(file);
 	};
@@ -143,77 +147,139 @@ async function reachesServerCode(
 			)
 				continue;
 			if (!isAppModule(id, walk.root)) {
-				if (await packageNeedsNode(context, id, walk.packages)) return true;
+				if ((await packageVerdict(context, id, walk)).needsNode) return true;
 				continue;
 			}
 			context.addWatchFile?.(id);
-			if (ownCodeIsServerOnly(id, walk.root)) return true;
 			modules.push(id);
 		}
+		const texts = await Promise.all(modules.map((file) => walk.sources.textOf(context, file)));
+		if (
+			modules.some((file, index) => {
+				const source = texts[index];
+				return source !== undefined && ownCodeIsServerOnly(file, source, walk.root);
+			})
+		)
+			return true;
 		wave = (
-			await Promise.all(modules.map((file) => importTargetsOf(context, file, walk.targets)))
+			await Promise.all(
+				modules.map((file, index) => importTargetsOf(context, file, texts[index], walk.targets)),
+			)
 		).flat();
 	}
 	for (const id of seen) clean.add(id);
 	return false;
 }
 
-async function packageNeedsNode(
+/** Whether an import leads to an installed package with Markless source in it, which Vite cannot pre-bundle. */
+export async function leadsToPackageSource(
+	context: LinkResolveContext,
+	importer: string,
+	specifier: string,
+	walk: ServerModuleWalk,
+): Promise<boolean> {
+	const entry = await importTarget(context, importer, specifier);
+	if (!entry?.includes('/node_modules/')) return false;
+	if (TSRX_SOURCE_FILE.test(entry)) return true;
+	if (pathname(entry) !== entry || !isAbsolute(entry) || !SCRIPT_FILE.test(entry)) return false;
+	return (await packageVerdict(context, entry, walk)).shipsSource;
+}
+
+async function packageVerdict(
 	context: LinkResolveContext,
 	entry: string,
-	packages: PackageVerdicts,
-): Promise<boolean> {
+	{ packages, sources }: ServerModuleWalk,
+): Promise<PackageVerdict> {
 	const read = () => {
-		const reading = importsNode(context, entry);
+		const reading = importsNode(context, sources, entry);
 		packages.set(entry, reading);
 		reading.catch(() => packages.delete(entry));
 		return reading;
 	};
 	let verdict = await (packages.get(entry) ?? read());
-	if ([...verdict.editable].some(([file, facts]) => moduleCallReachOf(file) !== facts))
-		verdict = await read();
+	const edited = await Promise.all(
+		[...verdict.editable].map(
+			async ([file, facts]) => (await moduleCallReachOf(context, sources, file)) !== facts,
+		),
+	);
+	if (edited.includes(true)) verdict = await read();
 	for (const file of verdict.editable.keys()) context.addWatchFile?.(file);
-	return verdict.needsNode;
+	return verdict;
 }
 
 // A bare `buffer` or `events` can be an installed polyfill, so inside a package only what the import resolves to counts.
-async function importsNode(context: LinkResolveContext, entry: string): Promise<PackageVerdict> {
+async function importsNode(
+	context: LinkResolveContext,
+	sources: ModuleSources,
+	entry: string,
+): Promise<PackageVerdict> {
 	const editable = new Map<string, ModuleCallReach | undefined>();
 	const seen = new Set([entry]);
+	let shipsSource = false;
 	let wave = [entry];
 	while (wave.length > 0) {
-		const imports = wave.flatMap((file) => {
-			const facts = moduleCallReachOf(file);
-			if (!file.includes('/node_modules/')) editable.set(file, facts);
-			return (facts?.imports ?? []).flatMap((entry) =>
-				entry.dynamic ? [] : [{ file, specifier: entry.specifier }],
-			);
-		});
+		const read = await Promise.all(
+			wave.map(async (file) => {
+				if (file.includes('/node_modules/')) {
+					const source = await sources.textOf(context, file);
+					return staticSpecifiers(source === undefined ? [] : importsIn(file, source));
+				}
+				const facts = await moduleCallReachOf(context, sources, file);
+				editable.set(file, facts);
+				return staticSpecifiers(facts?.imports ?? []);
+			}),
+		);
+		const imports = wave.flatMap((file, index) =>
+			read[index]!.map((specifier) => ({ file, specifier })),
+		);
 		if (imports.some(({ specifier }) => specifier.startsWith('node:')))
-			return { needsNode: true, editable };
+			return { needsNode: true, shipsSource, editable };
 		const ids = await Promise.all(
 			imports.map(({ file, specifier }) => resolvedId(context, file, specifier)),
 		);
 		wave = [];
 		for (const id of ids) {
 			if (id === undefined) continue;
-			if (isBrowserExternal(id)) return { needsNode: true, editable };
+			if (TSRX_SOURCE_FILE.test(id)) shipsSource = true;
+			if (isBrowserExternal(id)) return { needsNode: true, shipsSource, editable };
 			if (seen.has(id) || pathname(id) !== id || !isAbsolute(id) || !SCRIPT_FILE.test(id))
 				continue;
 			seen.add(id);
 			wave.push(id);
 		}
 	}
-	return { needsNode: false, editable };
+	return { needsNode: false, shipsSource, editable };
 }
 
-function ownCodeIsServerOnly(file: string, root: string | undefined): boolean {
-	const stat = statSync(file, { throwIfNoEntry: false });
-	if (!stat?.isFile()) return false;
+const staticSpecifiers = (
+	imports: ReadonlyArray<{ readonly specifier: string; readonly dynamic?: boolean }>,
+): string[] => imports.flatMap(({ dynamic, specifier }) => (dynamic ? [] : [specifier]));
+
+/** What call reach counts as an import, a `require` too, without its walk through each function; none if unparsable. */
+export function importsIn(
+	file: string,
+	source: string,
+): ReadonlyArray<{ readonly specifier: string; readonly dynamic: boolean }> {
+	let module: AnalyzedModule;
+	try {
+		module = analyzeModule(source, { path: file });
+	} catch {
+		return [];
+	}
+	return [
+		...module.imports.flatMap(({ kind, specifier, typeOnly }) =>
+			typeOnly || kind === 'augmentation' || !specifier ? [] : [{ specifier, dynamic: kind === 'dynamic' }],
+		),
+		...module.exports.flatMap(({ specifier, typeOnly }) =>
+			specifier && !typeOnly ? [{ specifier, dynamic: false }] : [],
+		),
+	];
+}
+
+function ownCodeIsServerOnly(file: string, source: string, root: string | undefined): boolean {
 	const cached = ownCodeByFile.get(file);
-	if (cached && cached.mtimeMs === stat.mtimeMs && cached.size === stat.size)
-		return cached.serverOnly;
-	const serverOnly = serverOnlyCodeIn(file, readFileSync(file, 'utf8'), root) !== undefined;
-	ownCodeByFile.set(file, { mtimeMs: stat.mtimeMs, size: stat.size, serverOnly });
+	if (cached?.source === source) return cached.serverOnly;
+	const serverOnly = serverOnlyCodeIn(file, source, root) !== undefined;
+	ownCodeByFile.set(file, { source, serverOnly });
 	return serverOnly;
 }

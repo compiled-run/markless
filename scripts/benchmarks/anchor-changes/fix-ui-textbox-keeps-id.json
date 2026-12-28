@@ -1,0 +1,64 @@
+{
+	"changes": [
+		{
+			"surface": "perf-guards",
+			"path": [
+				"loadWeight",
+				"linux-x64",
+				"docs /",
+				"jsGzipBytes"
+			],
+			"delta": 6,
+			"reason": "A field drawn before the part that describes it writes that part's own id; the code that does it is 6 bytes in the shared runtime file these pages load.",
+			"date": "2026-12-28"
+		},
+		{
+			"surface": "perf-guards",
+			"path": [
+				"loadWeight",
+				"linux-x64",
+				"docs /concepts/state",
+				"jsGzipBytes"
+			],
+			"delta": 6,
+			"reason": "A field drawn before the part that describes it writes that part's own id; the code that does it is 6 bytes in the shared runtime file these pages load.",
+			"date": "2026-12-28"
+		},
+		{
+			"surface": "perf-guards",
+			"path": [
+				"loadWeight",
+				"linux-x64",
+				"docs /ui/accordion",
+				"jsGzipBytes"
+			],
+			"delta": 6,
+			"reason": "A field drawn before the part that describes it writes that part's own id; the code that does it is 6 bytes in the shared runtime file these pages load.",
+			"date": "2026-12-28"
+		},
+		{
+			"surface": "perf-guards",
+			"path": [
+				"loadWeight",
+				"linux-x64",
+				"docs / scroll",
+				"jsGzipBytes"
+			],
+			"delta": 3758,
+			"reason": "Scrolling loads the compiler for a live example, and the compiler now works out which id lands on which element, across files and branches, and warns where it cannot; 6 bytes of it are the runtime part.",
+			"date": "2026-12-28"
+		},
+		{
+			"surface": "perf-guards",
+			"path": [
+				"loadWeight",
+				"linux-x64",
+				"docs /concepts/state scroll",
+				"jsGzipBytes"
+			],
+			"delta": 3723,
+			"reason": "Scrolling loads the compiler for a live example, and the compiler now works out which id lands on which element, across files and branches, and warns where it cannot; 6 bytes of it are the runtime part.",
+			"date": "2026-12-28"
+		}
+	]
+}

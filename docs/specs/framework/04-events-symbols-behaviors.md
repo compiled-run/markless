@@ -794,6 +794,21 @@ same name, a component-local function, or any other expression keeps its own
 meaning. Validated by `packages/vitest-browser/browser/direct-callback.test.ts`
 (CSR and SSR resume) and `packages/compiler/test/direct-callback-prop.test.ts`.
 
+### What a callback prop is handed
+
+A call of a callback prop is an ordinary call, whichever files the caller and the
+callback are written in. It runs where it is called: a statement after the call
+reads the state it wrote. Its return value, or a promise of it from an `async`
+callback, is the value of the call, and an error it throws is thrown there. The
+code of the callbacks a handler may call loads before the handler starts.
+Validated by `packages/router/test/vite/found-defects/ordinary-code/callback-props.ts`
+and `packages/web/test/read-after-write.test.ts`.
+
+A handler may ask whether an optional callback was passed (`if (onSave) onSave()`,
+`onSave && onSave()`, `if (!onSave) return`). No payload holds a function, so the
+question goes to the same capture slot the call goes through: it answers the function
+for a caller that passed one and `undefined` for a caller that did not.
+
 ### Callbacks a component hands on through its props
 
 A component's props reach a child through a spread in either signature form:
@@ -913,6 +928,13 @@ from graph state, constants/props, and event fields, compilation fails with a
 diagnostic rather than silently emitting a handler whose default action is too
 late to matter.
 
+A guard on a prop is answered by what the caller passed, wherever the component is
+placed. A prop backed by the caller's state or computed value reads that node. A prop
+with no such source (a constant, a `@for` row's item) reads the value stored for that
+copy of the component, which its composers carry when the prop is handed down. A
+function the caller wrote counts as present. A computed value a guard reads is served
+with its value where the inline boot can read it before any decoder loads.
+
 A served element whose event record carries a sync policy names it in its `m:on`
 event host attribute (`05-resumability-payload.md`, "Event host attribute"), in
 the shell, in a served `@try` arm and in a streamed arm. An unconditional policy
@@ -922,6 +944,25 @@ event target up to the nearest element whose entry for that event names a
 policy and run it before the event returns. The policy is never found by the
 element's position, so a script that changed the page before Markless woke
 cannot make a form submit natively.
+
+#### Data a browser takes only during the event
+
+A drag's data can be written only while the browser is sending `dragstart`, and
+what was dropped can be read only while it is sending `drop`. A handler that is
+already loaded runs in time: the promises between the listener and the handler
+settle before the browser moves on, but one `import()` does not. So on a served
+page a pointer over an element with `onDragStart`, or over a list whose rows have
+it, wakes the page the way a pointer over a button does. A drop target answers
+`dragover` first, and that event wakes the page before the drop. A listener also
+reads `event.dataTransfer` once while the event is being sent, since Firefox
+answers `null` to a handler that is the first to read it later. Both live in
+`inline/drag-data.ts`, which only a page whose records name `dragstart` or `drop`
+serves, a streamed arm's records included.
+
+On a slow connection a drag can still start before its handler has arrived; that
+drag carries no data, and the next one does. The handler must use the data before
+its first `await`. Validated in three browsers by
+`packages/router/test/vite/drag-data.test.ts`.
 
 For `attach`, behavior entries install in authored order and clean up in reverse
 order. Each behavior has its own serialized input and code reference, so one

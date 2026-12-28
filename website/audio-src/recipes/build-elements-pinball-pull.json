@@ -1,0 +1,27 @@
+{
+	"event": "build-elements-pinball-pull",
+	"range": [40, 400],
+	"takes": [
+		{
+			"take": "a",
+			"says": "Plunger drawn back: the real plunger of a 1977 Gottlieb pinball being pulled, the rod sliding and the spring closing up; plays on the press, only while the ball sits on the plunger",
+			"vary": { "pitch": 0.8, "gain": 1 },
+			"layers": [
+				{
+					"files": ["freesound/450267.mp3@414+300"],
+					"filters": [{ "type": "highpass", "freq": 120 }],
+					"env": { "points": [[0, 1], [180, 0.8], [300, 0]] },
+					"gain": 0
+				}
+			],
+			"bus": { "tail": -46, "fade": 30 }
+		},
+		{
+			"take": "b",
+			"says": "Button Sounds: sd-resonant press, unprocessed apart from level; a springy mechanical catch, what the plunger played before",
+			"vary": { "gain": 0 },
+			"layers": [{ "files": ["buttons/sd-resonant#down1", "buttons/sd-resonant#down2", "buttons/sd-resonant#down3"], "gain": 0 }],
+			"bus": { "tail": -50, "fade": 10 }
+		}
+	]
+}

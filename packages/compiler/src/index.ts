@@ -3,12 +3,23 @@ export type * from './diagnostics.ts';
 export type * from './type-service.ts';
 
 export { collectTsrxModuleDiagnostics } from './collect-diagnostics.ts';
-export { derivesFromPageQuery, propsDeciding, rowsDecidedBy } from './artifact-helpers/prop-deciders.ts';
+export { derivesFromPageQuery, passedProp, propsDeciding, rowsDecidedBy, type PassedProp } from './artifact-helpers/prop-deciders.ts';
 export { propDecidedArm, type KnownPropValue } from './artifact-helpers/prop-test.ts';
+export {
+	authoredLine,
+	mapToAuthored,
+	movedOrigin,
+	printedOrigins,
+	takeAuthoredMarks,
+	type AuthoredOrigin,
+	type AuthoredPositions,
+	type AuthoredSourceMap,
+} from './authored-positions.ts';
 export { DEBUGGING_PLAYBOOK_HINT } from './debugging-playbook.ts';
 export { compileTsrxModule } from './compile-module.ts';
 export { ELEMENT_ONLY_ATTRIBUTE_MISPLACED_CODE } from './passes/semantic-graph/element-only-attributes.ts';
 export { forgetSource } from './forget-source.ts';
+export { importSpecifierSpans } from './import-spans.ts';
 export {
 	clearCompileCache,
 	setCompileCacheLimit,
@@ -131,7 +142,7 @@ export {
 	evaluateModuleConstants,
 	evaluateModuleLocalConstants,
 } from './passes/semantic-graph/constant-values.ts';
-export { analyzeModuleFunctionWrites } from './passes/semantic-graph/parameter-writes.ts';
+export { analyzeModuleFunctionExports } from './passes/semantic-graph/parameter-writes.ts';
 export { analyzeModuleCallReach } from './passes/semantic-graph/call-reach-module.ts';
 export { analyzeModule, findAll, type AnalyzedModule } from './js-ast.ts';
 export { clientDeadBranches } from './passes/semantic-graph/client-env.ts';

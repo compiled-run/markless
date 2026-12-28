@@ -2,8 +2,9 @@ import PageMeta from '../../components/page-meta.tsui';
 import Subtitle from '../../components/docs/subtitle.tsui';
 import SiteNavbar from '../../components/docs/navbar/site-navbar.tsui';
 import Sidebar from '../../components/docs/sidebar.tsui';
-import InkCards from '../../components/docs/ink-cards.tsui';
+import Collapsible from '../../components/docs/collapsible.tsui';
 import GalleryAnatomy from '../../components/figures/lazy-chunks/gallery-anatomy.tsui';
+import LazyPieces from '../../components/figures/lazy-chunks-pieces/pieces.tsui';
 
 <SiteNavbar />
 <Sidebar />
@@ -12,9 +13,9 @@ import GalleryAnatomy from '../../components/figures/lazy-chunks/gallery-anatomy
 
 <PageMeta time="3 min" assumes="state, events, elements" />
 
-<Subtitle text="Each chunk of click code downloads with the page, and runs only when its own click happens." terms="chunk" />
+<Subtitle text="A page's code downloads with it, in a few files called chunks. The code for each part runs only when someone first uses that part." terms="chunk" />
 
-```tsrx title="gallery.tsui"
+```tsui title="gallery.tsui"
 import { state } from '@markless/core';
 
 export default function Gallery() @{
@@ -24,69 +25,632 @@ export default function Gallery() @{
 }
 ```
 
-**`onClick`** becomes a small function of its own. It downloads while the page loads, and **runs** only when someone presses **Bay**.
+The build puts the **`onClick`** function in a chunk. That chunk downloads while the page loads, and the function **runs** only when someone presses **Bay**.
 
 ## Downloading is not running
 
-Open a photo or press Share, and watch the network panel:
+If a button's code downloaded only when pressed, every first press would wait for it. Markless downloads it with the page instead, and runs none of it until the press.
+
+Open a photo or press Share, and watch the list of downloaded files.
 
 <GalleryAnatomy />
 
-- Both click files arrived with the page.
-- Each one runs only on its own click.
-- Nothing new downloads when you press.
+No new file arrives when you press. In the panel, only the **Ran** column changes.
 
-## What a small page pays
+## A part nobody uses costs nothing to run
 
-Measured in Chromium for a one-page `@markless/router` app with one button and one line of text (uncompressed, main at `2efb1c6e2`):
+Most pages have parts few users touch, like a map or a share menu. Until someone uses one, its code takes no time to run.
 
-- **Executed at load:** 8.4 kB, four small inline scripts and the router's link script.
-- **Downloaded at load, not executed:** 23.6 kB, fetched with `modulepreload` at low priority.
-- **Executed on the first click:** that same 23.6 kB, with nothing new to download.
+Pick up a book. Its label turns to **ran** when its code runs.
 
-## Every handler and update is a symbol
+<Code bleed resultSize={42} lines={18} entry="bookshop.tsui" steps={[{ label: 'Pick up The Fox, then drag it to turn it in the lamp light.', shows: 'ran' }, { label: "In book.tsui, change `onClick` to `onPointerEnter`. Now a book's code runs as soon as the pointer passes over it.", source: 'onPointerEnter' }]}>
+```tsui title="bookshop.tsui"
+import { state } from '@markless/core';
+import { Book } from './book.tsui';
 
-The compiler cuts a component into *symbols*: one small function each for an event handler, a text or attribute update, an `attach={...}` behavior, a `computed()` recipe, a `state()` starting value and an `@if` or async update. A symbol runs only when its trigger fires, and no handler runs at mount.
+const books = [
+	'Whale Song', 'Red Planet',
+	'Night Train', 'The Fox',
+	'Vault', 'One Tomato',
+];
 
-## Packing decides which file holds which code
+export default function Bookshop() @{
+	let held = state('');
+	let ran = state(new Set<string>());
 
-Production client builds put the symbols into a few files, cut by what each page needs and when:
+	function pickUp(book: string) {
+		ran.add(book);
+		held = book;
+	}
 
-<InkCards
-	label="The three packs"
-	cards={[
-		{ icon: 'play', name: 'First use', line: 'What the page load and its first interactions run. It downloads with the page.' },
-		{ icon: 'map', name: 'Navigation', line: 'What only a client-side navigation runs. It downloads when a navigation is about to happen.' },
-		{ icon: 'hourglass', name: 'Deferred', line: 'Everything else. It downloads on its first import().' },
-	]}
-/>
+	<ul class="book-nook">
+		@for (const book of books; key book) {
+			<Book
+				title={book}
+				held={held}
+				ran={ran}
+				onPickUp={pickUp}
+			/>
+		}
+	</ul>
+}
+```
+```tsui title="book.tsui"
+import {
+	computed, element, state,
+} from '@markless/core';
 
-Each module in a pack still starts only when something first imports it. Set `packing: false` in the `markless()` options to ship one file per module.
+type Props = {
+	title: string;
+	held: string;
+	ran: Set<string>;
+	onPickUp: (title: string) => void;
+};
 
-## A symbol reaches only what crosses
+export function Book({
+	title,
+	held,
+	ran,
+	onPickUp,
+}: Props) @{
+	const grip = element<HTMLElement>();
+	let turn = state(0.5);
+	const hasRun = computed(() =>
+		ran.has(title),
+	);
 
-A handler runs later than the component body, so it can only use what Markless can find again, like state and element handles.
+	function spin(event: PointerEvent) {
+		const width = grip?.clientWidth;
+		if (event.buttons > 0 && width) {
+			turn = event.offsetX / width;
+		}
+	}
 
-<Code steps={[{ label: 'Change `Focus` to `Focus the note`.', shows: 'Focus the note' }, { label: "Try breaking it: above the elements, add `const box = document.querySelector('input');` and change `field?.focus()` to `box?.focus()`. The result pane shows the error and why `box` can't cross.", source: 'box?.focus()' }]}>
-```tsrx title="gift-note.tsui"
-import { element, state } from '@markless/core';
+	function nudge(event: KeyboardEvent) {
+		if (event.key === 'ArrowLeft') {
+			turn -= 0.05;
+		}
+		if (event.key === 'ArrowRight') {
+			turn += 0.05;
+		}
+	}
 
-export default function GiftNote() @{
-	const field = element<HTMLInputElement>();
-	let status = state('idle');
-
-	<section>
-		<input el={field} placeholder="Gift note" />
-		<button onClick={() => {
-			field?.focus();
-			status = 'writing';
-		}}>
-			Focus
+	<li
+		data-held={held === title}
+		style={{ '--turn': turn }}
+	>
+		<i
+			el={grip}
+			class="grip"
+			onPointerMove={spin}
+		/>
+		<button
+			class="book"
+			onClick={() => onPickUp(title)}
+			onKeyDown={nudge}
+		>
+			<b class="front">{title}</b>
+			<i class="spine" />
+			<i class="pages" />
+			<i class="back" />
 		</button>
-		<output>{status}</output>
-	</section>
+		<small data-ran={hasRun}>
+			{hasRun ? 'ran' : 'not yet'}
+		</small>
+	</li>
+}
+```
+```css title="style.css"
+/* The shop is 240 x 330 units of --u. */
+.book-nook {
+	--u: calc(100cqw / 240);
+	container-type: inline-size;
+	position: relative;
+	aspect-ratio: 240 / 330;
+	margin: 0;
+	padding: 0;
+	list-style: none;
+	background:
+		url(/examples/ink/lazy-chunks-pays-shop.svg)
+		0 0 / 100% 100% no-repeat;
+	font-family: 'Shantell Sans', sans-serif;
+	user-select: none;
+	-webkit-user-select: none;
+}
+
+/* The cat naps on the stand till a book lands. */
+.book-nook::after {
+	content: '';
+	position: absolute;
+	left: calc(175 * var(--u));
+	top: calc(122 * var(--u));
+	width: calc(50 * var(--u));
+	height: calc(40 * var(--u));
+	background:
+		url(/examples/ink/lazy-chunks-pays-cat.svg)
+		0 0 / 200% 100% no-repeat;
+	translate:
+		calc(-80 * var(--u))
+		calc(-16 * var(--u));
+	pointer-events: none;
+}
+
+.book-nook:has([data-held='true'])::after {
+	background-position-x: 100%;
+	translate: 0 0;
+}
+
+.book-nook li {
+	--col: 0;
+	--row: 0;
+	--at: calc(var(--row) * 3 + var(--col));
+	--x: calc(31.3 + var(--col) * 66.67);
+	--y: calc(172 + var(--row) * 76);
+	position: absolute;
+	left: calc(var(--x) * var(--u));
+	top: calc(var(--y) * var(--u));
+	width: calc(44 * var(--u));
+	height: calc(72 * var(--u));
+}
+
+.book-nook li:nth-child(3n + 2) {
+	--col: 1;
+}
+
+.book-nook li:nth-child(3n) {
+	--col: 2;
+}
+
+.book-nook li:nth-child(n + 4) {
+	--row: 1;
+}
+
+.book-nook li[data-held='true'] {
+	z-index: 2;
+}
+
+.book-nook .grip {
+	display: none;
+	position: absolute;
+	left: calc((20 - var(--x)) * var(--u));
+	top: calc((40 - var(--y)) * var(--u));
+	width: calc(200 * var(--u));
+	height: calc(120 * var(--u));
+	cursor: grab;
+	touch-action: none;
+}
+
+.book-nook [data-held='true'] .grip {
+	display: block;
+}
+
+.book-nook .book {
+	position: absolute;
+	inset: 0 0 auto;
+	height: calc(60 * var(--u));
+	padding: 0;
+	border: 0;
+	background: none;
+	color: #2d2a24;
+	font: inherit;
+	cursor: pointer;
+	touch-action: none;
+	transform-style: preserve-3d;
+}
+
+.book-nook [data-held='true'] .book {
+	translate:
+		calc((98 - var(--x)) * var(--u))
+		calc((72.3 - var(--y)) * var(--u));
+	scale: 1.455;
+	transform:
+		perspective(calc(300 * var(--u)))
+		rotateY(calc((var(--turn) - 0.5) * 400deg));
+	pointer-events: none;
+}
+
+.book-nook .book:focus-visible {
+	outline: none;
+}
+
+.book-nook .book:focus-visible .front {
+	outline: 2px solid #e0457b;
+	outline-offset: 2px;
+}
+
+.book-nook .book > * {
+	position: absolute;
+	inset: 0;
+	backface-visibility: hidden;
+}
+
+.book-nook li:not([data-held='true']) .back,
+.book-nook li:not([data-held='true']) .spine,
+.book-nook li:not([data-held='true']) .pages {
+	display: none;
+}
+
+.book-nook .front {
+	display: grid;
+	place-items: start center;
+	padding-top: calc(3.4 * var(--u));
+	background:
+		url(/examples/ink/lazy-chunks-pays-covers.svg)
+		0 0 / 600% 100% no-repeat;
+	background-position-x: calc(var(--at) * 20%);
+	font-size: calc(4.8 * var(--u));
+	font-weight: 700;
+	line-height: 1;
+	transform: translateZ(calc(3.5 * var(--u)));
+	box-shadow: 0.2em 0.2em 0 rgb(0 0 0 / 0.25);
+}
+
+/* Lamp light slides across as it turns. */
+.book-nook .front::after {
+	content: '';
+	position: absolute;
+	inset: 0;
+	background: linear-gradient(
+		100deg,
+		transparent 35%,
+		rgb(255 255 255 / 0.45) 50%,
+		transparent 65%
+	);
+	background-size: 300% 100%;
+	background-position-x: calc(var(--turn) * 100%);
+}
+
+.book-nook .back {
+	background:
+		url(/examples/ink/lazy-chunks-pays-backs.svg)
+		0 0 / 600% 100% no-repeat;
+	background-position-x: calc(var(--at) * 20%);
+	transform:
+		rotateY(180deg)
+		translateZ(calc(3.5 * var(--u)));
+}
+
+.book-nook .spine,
+.book-nook .pages {
+	left: calc(18.5 * var(--u));
+	width: calc(7 * var(--u));
+}
+
+.book-nook .spine {
+	background:
+		url(/examples/ink/lazy-chunks-pays-spines.svg)
+		0 0 / 600% 100% no-repeat;
+	background-position-x: calc(var(--at) * 20%);
+	transform:
+		rotateY(-90deg)
+		translateZ(calc(22 * var(--u)));
+}
+
+.book-nook .pages {
+	background:
+		url(/examples/ink/lazy-chunks-pays-pages.svg)
+		0 0 / 100% 100% no-repeat;
+	transform:
+		rotateY(90deg)
+		translateZ(calc(22 * var(--u)));
+}
+
+.book-nook small {
+	position: absolute;
+	inset: calc(60 * var(--u)) 0 auto;
+	height: calc(12 * var(--u));
+	background:
+		url(/examples/ink/lazy-chunks-pays-labels.svg)
+		0 0 / 200% 100% no-repeat;
+	color: #6b645a;
+	font-size: calc(6.4 * var(--u));
+	line-height: calc(12 * var(--u));
+	text-align: center;
+}
+
+.book-nook small[data-ran='true'] {
+	background-position-x: 100%;
+	color: #b8326a;
+	font-weight: 700;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+	.book-nook .book {
+		transition-property: translate, scale;
+		transition-duration: 0.5s;
+		transition-timing-function:
+			cubic-bezier(0.3, 1.4, 0.5, 1);
+	}
+
+	.book-nook:has([data-held='true'])::after {
+		animation: book-nook-hop 0.5s ease-out;
+	}
+}
+
+@keyframes book-nook-hop {
+	from {
+		translate:
+			calc(-80 * var(--u))
+			calc(-16 * var(--u));
+	}
+	45% {
+		translate:
+			calc(-36 * var(--u))
+			calc(-44 * var(--u));
+	}
 }
 ```
 </Code>
 
-[Native targets](/how-it-works/native-targets) asks whether a browser has to run these symbols at all.
+<Collapsible sprite="bulb" summary="How much code runs on a real page?">
+
+We built a page with two buttons for production. One button's code is a 21.3 kB file. The browser counted the code that ran, not whole files:
+
+- Loading the page ran 3.9 kB of code. The 21.3 kB file downloaded and none of it ran.
+- Pressing the other button ran 0.2 kB of that file.
+- Pressing its own button ran 20.8 kB of it.
+
+</Collapsible>
+
+## Every function and update is its own piece
+
+A page that ran all its code at load would be slow to start. So the compiler cuts each file into small pieces, and each piece runs only when it is needed.
+
+Press the file to cut it.
+
+<LazyPieces />
+
+Each tag says when its piece runs. None of them runs while the page loads. [The compiler](/how-it-works/compiler) shows any file's pieces as you type.
+
+<Collapsible sprite="bulb" summary="Which file holds which piece?">
+
+A production build packs the pieces into a few files, by what each page needs:
+
+- Everything a page may use downloads with it, at low priority.
+- Code you load with `import()` downloads only when that line first runs.
+
+Set `packing: false` in the `markless()` options to ship one file per module.
+
+</Collapsible>
+
+## Your function can use only what the page carries
+
+Your function runs later than the rest of the component, so it can use only what comes with the page. To reach an element, name it with **`element()`**.
+
+Drag the slider until the tower is barely visible.
+
+<Code bleed resultSize={37} lines={13} entry="brightness.tsui" steps={[{ label: 'Drag the slider until the screen says Just right.', shows: 'Just right' }, { label: "Change `element<HTMLInputElement>()` to `document.querySelector('input')`. The build stops and says why.", fails: 'MARKLESS_EVENT_HANDLER_EMIT_UNSUPPORTED' }]}>
+```tsui title="brightness.tsui"
+import {
+	element,
+	state,
+} from '@markless/core';
+import { Dusk } from './dusk.tsui';
+
+export default function Brightness() @{
+	const slider =
+		element<HTMLInputElement>();
+	let light = state(10);
+
+	function adjust() {
+		light = slider?.valueAsNumber ?? 0;
+	}
+
+	<section class="brightness">
+		<Dusk light={light} />
+		<label class="setting">
+			Make the tower barely visible
+			<input
+				el={slider}
+				type="range"
+				step="5"
+				value={light}
+				onInput={adjust}
+			/>
+		</label>
+	</section>
+}
+```
+```tsui title="dusk.tsui"
+import {
+	computed,
+} from '@markless/core';
+
+export function Dusk({
+	light,
+}: { light: number }) @{
+	const level = computed(() => {
+		if (light < 35) return 'Too dark';
+		if (light > 65) return 'Too bright';
+		return 'Just right';
+	});
+
+	<figure
+		class="dusk"
+		data-level={level}
+		style={{ '--light': light }}
+	>
+		<i class="land" />
+		<i class="lookout" />
+		<i class="eyes" />
+		<figcaption>{level}</figcaption>
+	</figure>
+}
+```
+```css title="style.css"
+/* A game screen, the same in both themes. */
+.brightness {
+	--u: calc(100cqw / 240);
+	container-type: inline-size;
+	position: relative;
+	display: grid;
+	grid-template-rows: 1fr calc(80 * var(--u));
+	aspect-ratio: 240 / 298;
+	overflow: clip;
+	background: #0d0f22;
+	color: #e8e3c8;
+	font-family: 'Shantell Sans', sans-serif;
+}
+
+.brightness .dusk {
+	margin: 0;
+}
+
+.brightness .dusk > i {
+	position: absolute;
+	background-repeat: no-repeat;
+}
+
+/* Near black until the screen is bright. */
+.brightness .land,
+.brightness .lookout {
+	filter: brightness(
+		calc(var(--light) / 32 - 0.45)
+	);
+}
+
+/* The sky carries on above the drawing. */
+.brightness .land {
+	inset: 0 0 calc(80 * var(--u));
+	background-color: #15182f;
+	background-image:
+		url(/examples/ink/lazy-dusk-land.svg);
+	background-position: bottom;
+	background-size: 100% auto;
+}
+
+.brightness .lookout {
+	left: calc(90 * var(--u));
+	bottom: calc(178.1 * var(--u));
+	width: calc(16 * var(--u));
+	height: calc(9.4 * var(--u));
+	background-image:
+		url(/examples/ink/lazy-dusk-lookout.svg);
+	background-size: 200% 100%;
+}
+
+/* Only the fox's eyes shine in the dark. */
+.brightness .eyes {
+	left: calc(44 * var(--u));
+	bottom: calc(134.6 * var(--u));
+	width: calc(13 * var(--u));
+	height: calc(5.4 * var(--u));
+	background-image:
+		url(/examples/ink/lazy-dusk-eyes.svg);
+	background-size: 200% 100%;
+	filter: drop-shadow(
+		0 0 calc(1.5 * var(--u)) #e8f06a
+	);
+}
+
+/* Too bright: the blacks turn grey. */
+.brightness .dusk::after {
+	content: '';
+	position: absolute;
+	inset: 0 0 calc(80 * var(--u));
+	background: #c9c6dc;
+	opacity: clamp(
+		0,
+		(var(--light) - 62) / 60,
+		0.55
+	);
+	pointer-events: none;
+}
+
+.brightness [data-level='Too bright'] .lookout,
+.brightness [data-level='Too bright'] .eyes {
+	background-position-x: 100%;
+	filter: none;
+}
+
+.brightness figcaption {
+	position: absolute;
+	bottom: calc(10 * var(--u));
+	left: 50%;
+	translate: -50% 0;
+	padding: 0 calc(4 * var(--u));
+	border: 1px solid currentColor;
+	border-radius: calc(2 * var(--u));
+	font-size: calc(8.5 * var(--u));
+}
+
+.brightness [data-level='Just right'] figcaption {
+	color: #9be3a0;
+}
+
+.brightness .setting {
+	display: grid;
+	align-content: start;
+	padding-top: calc(8 * var(--u));
+	gap: calc(5 * var(--u));
+	padding-inline: calc(10 * var(--u));
+	font-size: calc(8.5 * var(--u));
+	text-align: center;
+	cursor: pointer;
+}
+
+.brightness .setting::before {
+	content: 'Brightness';
+	font-size: calc(10 * var(--u));
+	font-weight: 700;
+	letter-spacing: 0.2em;
+	text-transform: uppercase;
+}
+
+/* A moon and a sun at the slider's two ends. */
+.brightness .setting input {
+	box-sizing: border-box;
+	width: 100%;
+	height: calc(14 * var(--u));
+	margin: 0;
+	padding: 0 calc(17 * var(--u));
+	background:
+		url(/examples/ink/lazy-dusk-moon.svg)
+			left / calc(12 * var(--u)) no-repeat,
+		url(/examples/ink/lazy-dusk-sun.svg)
+			right / calc(12 * var(--u)) no-repeat;
+	cursor: pointer;
+	appearance: none;
+	-webkit-appearance: none;
+}
+
+.brightness input::-webkit-slider-runnable-track {
+	height: calc(2 * var(--u));
+	border-radius: calc(1 * var(--u));
+	background: #e8e3c8;
+}
+
+.brightness input::-moz-range-track {
+	height: calc(2 * var(--u));
+	border-radius: calc(1 * var(--u));
+	background: #e8e3c8;
+}
+
+.brightness input::-webkit-slider-thumb {
+	width: calc(10 * var(--u));
+	height: calc(10 * var(--u));
+	margin-top: calc(-4 * var(--u));
+	border: calc(1.2 * var(--u)) solid #e8e3c8;
+	border-radius: 50%;
+	background: #e0457b;
+	-webkit-appearance: none;
+}
+
+.brightness input::-moz-range-thumb {
+	width: calc(10 * var(--u));
+	height: calc(10 * var(--u));
+	border: calc(1.2 * var(--u)) solid #e8e3c8;
+	border-radius: 50%;
+	background: #e0457b;
+}
+
+.brightness .setting input:focus-visible {
+	outline: 2px solid #e0457b;
+	outline-offset: 4px;
+}
+```
+</Code>
+
+Your function can also use state, props and imports. An element you look up yourself does not come with the page, so the build refuses it.
+
+[Native targets](/how-it-works/native-targets) asks whether a browser has to run these pieces at all.

@@ -1,0 +1,42 @@
+{
+	"event": "router-pages-district-rail-clack",
+	"range": [
+		300,
+		800
+	],
+	"takes": [
+		{
+			"take": "a",
+			"says": "The little train rolls one station on: 650 ms of real wheels clicking over rail joints (craigsmith), faded in and out with the move",
+			"vary": {
+				"pitch": 0.4,
+				"gain": 1
+			},
+			"layers": [
+				{
+					"files": [
+						"freesound/817158.mp3@1000+650",
+						"freesound/817158.mp3@3000+650",
+						"freesound/817158.mp3@5000+650"
+					],
+					"filters": [
+						{
+							"type": "highpass",
+							"freq": 120
+						}
+					],
+					"env": {
+						"attack": 40,
+						"hold": 440,
+						"decay": 170
+					},
+					"gain": 0
+				}
+			],
+			"bus": {
+				"tail": -46,
+				"fade": 20
+			}
+		}
+	]
+}

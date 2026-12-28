@@ -1,0 +1,10 @@
+import { state } from '@markless/core';
+
+export default function Talk({ id }: { readonly id: string }) @{
+	let opened = state('');
+
+	<div>
+		<button type="button" data-open={id} onClick={() => { opened = opened === '' ? id : ''; }}>{id}</button>
+		<p data-opened={id}>{opened}</p>
+	</div>
+}

@@ -33,10 +33,11 @@ import type {
 import {
 	armChildBehaviorInputs,
 	armChildRead,
+	armChildSyncPolicy,
 	armHostPaths,
 	type ArmHostPlacement,
 } from './arm-child-content.ts';
-import { rowsDecidedBy } from '../artifact-helpers/prop-deciders.ts';
+import { rowsCanChange, rowsDecidedBy } from '../artifact-helpers/prop-deciders.ts';
 import { drawsRowArms, planRowChunk, type RowChunkPlan } from './row-chunk-plan.ts';
 import {
 	constantInBrowser,
@@ -46,6 +47,7 @@ import {
 	payloadRecordHosts,
 	readsChangingItem,
 	resolveRowComponentMint,
+	rowFollowedProps,
 	rowPlaceNames,
 	rowReadsBesidePatches,
 	rowValueDecidedBy,
@@ -60,7 +62,7 @@ import {
 } from './row-mint.ts';
 import { forwardedSpreadViewRecords } from './spread-forwarding.ts';
 import { addressedHostNodeIds } from '../artifact-helpers/addressed-hosts.ts';
-import { armEscalationCandidateSiteIds, callerOpenedBranches } from './symbol-modules.ts';
+import { armEscalationCandidateSiteIds, callerOpenedSymbolIds } from './symbol-modules.ts';
 import { rowBoundNames } from './semantic-graph/repeat-item-binding.ts';
 import { handlerCatchBoundaryIds } from './public-render/boundary-runner.ts';
 import { mentionsName } from '../artifact-helpers/names.ts';
@@ -343,7 +345,7 @@ function domUpdateTargetKey(
 	if (target.kind === 'attribute') return `attribute:${target.name}`;
 	if (target.kind === 'property') return `property:${target.name}`;
 	if (target.kind === 'text') {
-		return `text:${target.prefix ?? ''}:${target.suffix ?? ''}:${target.trueValue ?? ''}:${target.falseValue ?? ''}:${target.textNode ?? ''}:${target.sibling ?? ''}`;
+		return `text:${target.prefix ?? ''}:${target.suffix ?? ''}:${target.trueValue ?? ''}:${target.falseValue ?? ''}:${target.textNode ?? ''}:${target.sibling ?? ''}:${target.mark ?? ''}`;
 	}
 	if (target.kind === 'class')
 		return `class:${target.trueValue ?? ''}:${target.falseValue ?? ''}`;
@@ -384,13 +386,8 @@ function escalatingBranchIds(input: ProtocolViewPayloadInput): ReadonlySet<strin
 		source: input.source,
 		semanticGraph: input.semanticGraph,
 		symbolResolver: input.symbolResolver,
-		captureAnalysis: input.captureAnalysis ?? {
-			passId: 'capture-analysis',
-			extractedSymbols: [],
-			diagnostics: [],
-		},
 		renderData: input.renderData,
-	} as Parameters<typeof armEscalationCandidateSiteIds>[0]);
+	});
 }
 
 // A render hands each escalating branch the records in its range in list order, so a nested one is listed before the branch holding it.
@@ -430,7 +427,7 @@ function nestedEscalationsFirst<Branch extends { readonly id: string; readonly e
 function supportedBranchRecords(input: ProtocolViewPayloadInput) {
 	const branchIds = supportedBranchIds(input);
 	const escalatingIds = escalatingBranchIds(input);
-	const callerOpened = callerOpenedBranches(input).symbolIds;
+	const callerOpened = callerOpenedSymbolIds(input);
 	const branchSymbols = new Map(
 		input.symbolResolver.symbols.flatMap((symbol) =>
 			symbol.kind === 'branch-update' ? [[symbol.branchSiteId, symbol] as const] : [],
@@ -549,7 +546,7 @@ function treeOwnsComputed(input: ProtocolViewPayloadInput, edge: SemanticCompone
 				candidate.componentName === edge.childComponentName ||
 				(edge.importedName !== undefined && candidate.exportName === edge.importedName),
 		);
-		return !component || !!component.derivedProps?.length || !!moduleInterface?.asyncPlanes;
+		return !component || !!component.derivedProps?.length || !!component.derivedRestWithout || !!moduleInterface?.asyncPlanes;
 	}
 	if (seen.has(edge.childComponentName)) return false;
 	seen.add(edge.childComponentName);
@@ -610,7 +607,8 @@ function servedAsRendered(
 	if (template?.branchSlots?.length || template?.componentName) return false;
 	const slots = [...(template?.textSlots ?? []), ...(template?.attributeSlots ?? [])];
 	if (slots.some((slot) => !('itemPath' in slot))) return false;
-	return !!record.collectionGraphNodeId && unchangedInBrowser(graph, record.collectionGraphNodeId);
+	const reads = [record.collectionGraphNodeId, ...(record.enclosingRow?.collection?.reads ?? []).map((read) => read.graphNodeId)];
+	return reads.every((graphNodeId) => !!graphNodeId && unchangedInBrowser(graph, graphNodeId));
 }
 
 // A state no write in its component reaches, or a value derived only from such values and props.
@@ -713,6 +711,7 @@ function keyedRepeatRecords(input: ProtocolViewPayloadInput) {
 					...mintableEmptyArm(input, render),
 					...served,
 					...template,
+					...(mint ? rowPropSlots(input, repeat.id, mint.componentName, template.rowTemplate) : {}),
 					...mintableRowComponent(template.rowComponent ?? mint),
 				};
 		const rowEvent = (
@@ -1028,9 +1027,12 @@ function enclosingRowField(
 	emitted: ReadonlySet<string>,
 ): NonNullable<NonNullable<ProtocolViewPayload['keyedRepeats']>[number]['enclosingRow']> | null {
 	if (!enclosing || !emitted.has(enclosing.repeatId)) return null;
-	const parentHostPath = hostPathsForChunk(input, enclosing.rowChunkId, true).get(
-		repeat.parentHostNodeId,
-	);
+	const parentHostPath =
+		enclosing.rowRange && repeat.parentHostNodeId === enclosing.parentHostNodeId
+			? []
+			: hostPathsForChunk(input, enclosing.rowChunkId, !enclosing.rowRange).get(
+					repeat.parentHostNodeId,
+				);
 	const inArm = parentHostPath ? undefined : rowArmParent(input, enclosing, repeat.parentHostNodeId);
 	if (!parentHostPath && !inArm) return null;
 	return {
@@ -1255,8 +1257,6 @@ function mintableRowTemplate(
 			branchSlots.push(branch);
 			continue;
 		}
-		// A minted option leaves its selection to the select's own `value` write.
-		if (slot.kind === 'attribute' && slot.selectedOption) continue;
 		// Every slot that is neither text nor an attribute is wiring the mint does
 		// not do, and a value only the render can produce has no channel at all.
 		if (slot.kind !== 'text' && slot.kind !== 'attribute') return {};
@@ -1370,18 +1370,14 @@ function rowBranchSlot(
 		for (const armSlot of chunk.slots) {
 			if (armSlot.kind === 'repeat' && nestedRepeatMints(input, render, armSlot.repeatId, chunkId))
 				continue;
-			if (armSlot.kind === 'attribute' && armSlot.selectedOption) continue;
 			if (armSlot.kind !== 'text' && armSlot.kind !== 'attribute') return null;
 			const value = slotValue(armSlot);
 			if (!value) return null;
-			if (armSlot.kind === 'text')
-				textSlots.push({ path: armSlot.coordinate.path, ...value });
-			else
-				attributeSlots.push({
-					path: armSlot.coordinate.path,
-					name: armSlot.name,
-					...value,
-				});
+			const { path } = armSlot.coordinate,
+				fromEnd = stepsAfterNestedRows(chunk, path, armSlot.kind === 'text'),
+				at = { path, ...(fromEnd?.length ? { fromEnd } : {}) };
+			if (armSlot.kind === 'text') textSlots.push({ ...at, ...value });
+			else attributeSlots.push({ ...at, name: armSlot.name, ...value });
 		}
 		arms.push({
 			html: chunk.statics.join(''),
@@ -1510,6 +1506,8 @@ function fixedRows(
 ): boolean {
 	const graph = input.semanticGraph;
 	const root = renderDataOf(input).root?.componentName;
+	// Ranged rows hold a list only when nothing can change either.
+	if (render.rowRange && graph?.keyedRepeats.some((each) => each.enclosingRepeatId === repeat.id)) return true;
 	if (input.source?.routeRoot !== true || !graph || graph.pageQueryInPlace || !root || repeat.enclosingRepeatId)
 		return false;
 	const semantic = graph.keyedRepeats.find((candidate) => candidate.id === repeat.id);
@@ -1562,6 +1560,25 @@ function mintableRowComponent(rowComponent: RowComponentMint | null): {
 	return rowComponent ? { rowComponent } : {};
 }
 
+// The values a row hands its components that page state changes too; one whose reads cannot be named is left out, and refused.
+function rowPropSlots(
+	input: ProtocolViewPayloadInput,
+	repeatId: string,
+	componentName: string,
+	rowTemplate: MintableRowTemplate | undefined,
+): { readonly rowTemplate?: MintableRowTemplate } {
+	const graph = input.semanticGraph;
+	if (!graph) return {};
+	const slots = new Map(
+		rowFollowedProps(graph, repeatId).flatMap(({ prop: { source }, reads }) =>
+			reads ? [[source, { source, reads }] as const] : [],
+		),
+	);
+	return slots.size > 0
+		? { rowTemplate: { html: '', ...rowTemplate, componentName, propSlots: [...slots.values()] } }
+		: {};
+}
+
 function rowReachInput(input: ProtocolViewPayloadInput) {
 	return {
 		chunks: renderDataOf(input).chunks,
@@ -1594,11 +1611,23 @@ function rowComponentMint(
 		itemName: render.itemName,
 		...(semanticRepeat?.indexName ? { indexName: semanticRepeat.indexName } : {}),
 	});
-	if (componentRow) return componentRow;
+	const swapsContent = (owner: string) =>
+		semanticRepeat?.rowHolds &&
+		(rowFollowedProps(input.semanticGraph!, semanticRepeat.id).length > 0 ||
+			rowsCanChange(semanticRepeat, owner, input.semanticGraph!, input.source?.changingProps))
+			? { swapsContent: true as const }
+			: {};
+	if (componentRow) return { ...componentRow, ...swapsContent(componentRow.componentName) };
 	// A rebuilt row loses its elements, so a row a template can patch in place never takes the chunk mint.
 	if (mintableRowTemplate(input, render, null).rowTemplate) return null;
 	const plan = rowChunkPlan(input, render);
-	return plan && { componentName: plan.componentName, rowChunkId: plan.rowChunkId };
+	return (
+		plan && {
+			componentName: plan.componentName,
+			rowChunkId: plan.rowChunkId,
+			...swapsContent(plan.componentName),
+		}
+	);
 }
 
 // The row names a component row shows where no patch reaches: a wrapper's own text and attributes are patched, a whole-chunk row's as its plan says.
@@ -1694,7 +1723,12 @@ function rowChunkPlan(
 		},
 	});
 	// Nothing ever adds a row to a constant list, so only an arm its rows draw again needs the plan.
-	return rowsDeciding?.length === 0 && !servedRowsOnly && !drawsRowArms(plan ?? {}) ? null : plan;
+	return rowsDeciding?.length === 0 &&
+		!servedRowsOnly &&
+		!drawsRowArms(plan ?? {}) &&
+		rowFollowedProps(graph, render.repeatId).length === 0
+		? null
+		: plan;
 }
 
 function hostIdsOfChunk(input: ProtocolViewPayloadInput, chunkId: string): ReadonlySet<string> {
@@ -2090,7 +2124,7 @@ function branchArmRecords(input: ProtocolViewPayloadInput, branchSiteId: string)
 				.map((event) => ({
 					hostPath: hostIds.get(event.hostNodeId)!.path,
 					eventName: event.eventName,
-					syncPolicy: event.syncPolicy,
+					syncPolicy: armChildSyncPolicy(hostIds.get(event.hostNodeId)!, event.syncPolicy),
 					symbolIds: (eventSymbols.get(`${event.hostNodeId}:${event.eventName}`) ?? []).map(
 						(symbolId) => eventSymbolIdOn(event.hostNodeId, symbolId),
 					),
@@ -2210,9 +2244,27 @@ function boundEventSymbolIds(input: ProtocolViewPayloadInput): ReadonlyMap<strin
 		if (baseSymbolIds.has(row.baseSymbolId))
 			rows.set(row.baseSymbolId, [...(rows.get(row.baseSymbolId) ?? []), row.id]);
 	// A symbol bound once per instance keeps its own id: each instance's composition binds it to that instance's row.
+	// So does one of an exported component, whose other instances are in other files.
+	const elsewhere = exportedEventSymbolIds(input);
 	return new Map(
 		[...rows].flatMap(([baseSymbolId, ids]) =>
-			ids.length === 1 ? [[baseSymbolId, ids[0]!] as const] : [],
+			ids.length === 1 && !elsewhere.has(baseSymbolId) ? [[baseSymbolId, ids[0]!] as const] : [],
+		),
+	);
+}
+
+/** The handlers of components other files can use. */
+function exportedEventSymbolIds(input: ProtocolViewPayloadInput): ReadonlySet<string> {
+	const { components = [], events = [] } = input.semanticGraph ?? {};
+	const exported = new Set(components.flatMap(({ name, exportName }) => (exportName ? [name] : [])));
+	const hosts = new Set(
+		events.flatMap((event) =>
+			event.componentName && exported.has(event.componentName) ? [`${event.hostNodeId}:${event.eventName}`] : [],
+		),
+	);
+	return new Set(
+		input.symbolResolver.symbols.flatMap((symbol) =>
+			symbol.kind === 'event-handler' && hosts.has(`${symbol.hostNodeId}:${symbol.eventName}`) ? [symbol.id] : [],
 		),
 	);
 }

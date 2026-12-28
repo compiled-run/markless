@@ -11,7 +11,7 @@ import {
 } from './support/typescript7-language-server.ts';
 
 const repoRoot = resolve(import.meta.dirname, '../../..');
-const tsc = join(repoRoot, 'scripts/typescript-7/node_modules/typescript/bin/tsc');
+const tsc = join(repoRoot, 'node_modules/typescript/bin/tsc');
 const core = { '@markless/core': join(repoRoot, 'packages/core') };
 
 const price = `export type Item = { name: string; cents: number };
@@ -217,6 +217,69 @@ describe('the content mapper', () => {
 		const tag = open(body('<main>\n\t\t<b>§\n\t</main>'));
 		expect(await server.closingTagAfter(tag.file, tag.position)).toBe('$0</b>');
 	});
+});
+
+describe('a tag chosen at run time', () => {
+	const page = (body: string) => `import type { Children } from '@markless/core';
+
+const Box = ({ icon }: { icon: Children }) => <b>{icon}</b>;
+
+export function Page({ tag, on }: { tag: 'div' | 'p'; on: boolean }) @{
+	${body}
+}
+`;
+	const places = [
+		['as the whole component', '<{tag} title="a">x</{tag}>'],
+		['after statements', 'const n = 1;\n\t<{tag} title="a">{n}</{tag}>'],
+		['inside an element', '<p><{tag} title="a" /></p>'],
+		['inside another one', '<{tag}><{tag} title="a" /></{tag}>'],
+		['in an arm', '<p>@if (on) { <{tag} title="a">x</{tag}> }</p>'],
+		['in an attribute', '<Box icon={<{tag} title="a" />} />'],
+		['in a condition', '<p>{on ? <{tag} title="a">x</{tag}> : null}</p>'],
+		['from a function', 'const one = () => <{tag} title="a">x</{tag}>;\n\t<p>{one()}</p>'],
+	] as const;
+	let project = '';
+	const result: Record<string, string[]> = {};
+
+	beforeAll(() => {
+		project = createEditorProject(
+			core,
+			{},
+			{ package: '@markless/compiler', extensions: ['.tsui'] },
+		);
+		for (const [index, [, body]] of places.entries()) {
+			writeFileSync(join(project, `right-${index}.tsui`), page(body));
+			writeFileSync(
+				join(project, `wrong-${index}.tsui`),
+				page(body.replace('title="a"', 'title={missing}')),
+			);
+		}
+		const { stdout } = spawnSync(
+			process.execPath,
+			[tsc, '--runExternalCode', '--pretty', 'false', '-p', project],
+			{ cwd: project, encoding: 'utf8' },
+		);
+		for (const [, file, at, code] of stdout.matchAll(
+			/([\w-]+\.tsui)\((\d+,\d+)\): error (\w+):/g,
+		))
+			(result[file!] ??= []).push(`${at} ${code}`);
+	}, 60_000);
+
+	afterAll(() => {
+		if (project) removeEditorProject(project);
+	});
+
+	test.each(places.map(([place], index) => [place, index] as const))(
+		'is checked %s',
+		(_, index) => {
+			const wrong = page(places[index]![1].replace('title="a"', 'title={missing}'));
+			const { position } = cursorAt(wrong.replace('missing', '§missing'));
+			expect(result[`right-${index}.tsui`]).toBeUndefined();
+			expect(result[`wrong-${index}.tsui`]).toEqual([
+				`${position.line + 1},${position.character + 1} TS2304`,
+			]);
+		},
+	);
 });
 
 test('tsc fails on a type error and on every half-typed page, each at its place', () => {

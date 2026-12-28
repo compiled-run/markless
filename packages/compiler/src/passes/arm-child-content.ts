@@ -5,7 +5,10 @@ import type {
 	SemanticGraphArtifact,
 	SemanticMarkupChunk,
 	SemanticMarkupSlot,
+	SemanticSyncPolicy,
+	SemanticSyncPolicyCondition,
 } from '../artifacts.ts';
+import { readStaticPath } from './semantic-graph/collect-sync-policy.ts';
 import { elementAddress } from './semantic-graph/projection-placement.ts';
 
 type ChildComponentSlot = Extract<SemanticMarkupSlot, { readonly kind: 'child-component' }>;
@@ -116,7 +119,14 @@ export function armChildOwnValueRefusal(
 	const own = semanticGraph.graphBindings.find(
 		(binding) => binding.componentName === componentName && binding.kind !== 'prop',
 	);
-	return own && `keeps a \`${own.name}\` of its own that only running it works out`;
+	if (own) return `keeps a \`${own.name}\` of its own that only running it works out`;
+	// Its rows read its own props, which markup copied into the caller has lost.
+	const holdsList = semanticGraph.markup.chunks.some(
+		(chunk) =>
+			chunk.componentName === componentName &&
+			chunk.slots.some((slot) => slot.kind === 'repeat'),
+	);
+	return holdsList ? 'shows a list that only running it keeps up to date' : undefined;
 }
 
 /**
@@ -209,9 +219,60 @@ export function armHostPaths(
 			if (!descent || descent.imported) continue;
 			const placed = at(slot.coordinate.path);
 			if (placed)
-				collect(descent.chunkId, placed, descent.props, [...componentEdgePath, slot.componentEdgeId], seen);
+				collect(
+					descent.chunkId,
+					placed,
+					componentEdgePath.length > 0 ? handedOnProps(props, descent.props) : descent.props,
+					[...componentEdgePath, slot.componentEdgeId],
+					seen,
+				);
 		}
 	}
+}
+
+// A child inside another child names its parent's props, so each one is answered by what that parent was given.
+function handedOnProps(
+	given: ReadonlyMap<string, ArmChildProp>,
+	props: ReadonlyMap<string, ArmChildProp>,
+): ReadonlyMap<string, ArmChildProp> {
+	return new Map(
+		[...props].map(([name, prop]): [string, ArmChildProp] => {
+			if (prop.kind !== 'read') return [name, prop];
+			const constant = armChildConstant(given, prop.graphNodeId, prop.path);
+			const live = armChildRead(given, prop.graphNodeId, prop.path);
+			return [name, constant ? { kind: 'constant', ...constant } : live ? { kind: 'read', ...live } : prop];
+		}),
+	);
+}
+
+/** An event's sync policy inside a rebuilt child, each prop its guard reads answered by what the caller passed. */
+export function armChildSyncPolicy(
+	{ props, componentEdgePath }: ArmHostPlacement,
+	policy: SemanticSyncPolicy | undefined,
+): SemanticSyncPolicy | undefined {
+	if (!policy || componentEdgePath.length === 0) return policy;
+	const answered = (when: SemanticSyncPolicyCondition): SemanticSyncPolicyCondition => {
+		if (when.type === 'and' || when.type === 'or')
+			return { ...when, conditions: when.conditions.map(answered) };
+		if (when.type === 'not') return { ...when, condition: answered(when.condition) };
+		if (when.type !== 'graph-truthy' || !when.graphNodeId.startsWith('prop:')) return when;
+		const live = armChildRead(props, when.graphNodeId, when.path);
+		if (live) return { ...when, ...live };
+		const [name, ...rest] =
+			when.graphNodeId === 'prop:props'
+				? when.path
+				: [when.graphNodeId.slice('prop:'.length), ...when.path];
+		const prop = name === undefined ? undefined : props.get(name);
+		const value =
+			prop?.kind === 'constant'
+				? readStaticPath(prop.value, rest)
+				: // The caller passed a function, which only its presence answers here.
+					prop?.kind === 'unreadable' && rest.length === 0 && !('equals' in when);
+		return { type: 'constant-truthy', value: 'equals' in when ? value === when.equals : Boolean(value) };
+	};
+	return 'branches' in policy
+		? { branches: policy.branches.map((branch) => ({ ...branch, when: answered(branch.when) })) }
+		: { ...policy, when: answered(policy.when) };
 }
 
 /**

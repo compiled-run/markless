@@ -329,6 +329,7 @@ export function lowerStateAccess(input: StateLoweringInput): StateLoweringArtifa
 			operation: write.operation,
 			assignmentOperator: write.assignmentOperator,
 			valueSource: write.valueSource,
+			...(write.plainValue && { plainValue: write.plainValue }),
 			prefix: write.prefix,
 			updateOperator: write.updateOperator,
 			method: write.method,
@@ -435,6 +436,7 @@ function lowerWriteThrough(
 			operation: write.operation,
 			assignmentOperator: write.assignmentOperator,
 			valueSource: write.valueSource,
+			...(write.plainValue && { plainValue: write.plainValue }),
 			prefix: write.prefix,
 			updateOperator: write.updateOperator,
 			method: write.method,
@@ -570,6 +572,7 @@ function lowerRowItemWrite(
 			operation: write.operation,
 			assignmentOperator: write.assignmentOperator,
 			valueSource: write.valueSource,
+			...(write.plainValue && { plainValue: write.plainValue }),
 			prefix: write.prefix,
 			updateOperator: write.updateOperator,
 			method: write.method,
@@ -720,6 +723,7 @@ export function staticTemplateReadDiagnostic(
 ): StateLoweringDiagnostic | null {
 	if (read.computedGraphNodeId) return null;
 	if (callsPropInRender(semanticGraph, read.sourceSpan)) return null;
+	if (standsInRefusedMarkup(semanticGraph, read.sourceSpan)) return null;
 	const lookup = {
 		bindings: graphBindingMap(semanticGraph, null, read.componentName),
 		aliases: semanticAliasMap(semanticGraph, null, read.componentName),
@@ -743,6 +747,23 @@ export function staticTemplateReadDiagnostic(
 	return decided
 		? { ...diagnostic, decidedByProps: { componentName: read.componentName!, ...decided } }
 		: diagnostic;
+}
+
+// Braces that hold a condition or a list around markup are refused whole.
+function standsInRefusedMarkup(
+	semanticGraph: StateLoweringInput['semanticGraph'],
+	span: SourceSpan | undefined,
+): boolean {
+	return (
+		!!span &&
+		semanticGraph.diagnostics.some(
+			({ code, primarySpan }) =>
+				code === 'MARKLESS_CONTROL_FLOW_SPELLING' &&
+				!!primarySpan &&
+				primarySpan.start <= span.start &&
+				primarySpan.end >= span.end,
+		)
+	);
 }
 
 // The read holds a prop call the semantic graph already refused, so its staleness is beside the point.
@@ -933,7 +954,7 @@ function staleLocalWriteDiagnostic(
 		source: write.target,
 		suggestions: [
 			{
-				message: `Move "${name}" into state(), then write ${name}++ so Markless can serialize the cell and update subscribed DOM.`,
+				message: `Declare it as \`let ${name} = state(...)\`. Assigning to \`${name}\` then changes the page.`,
 			},
 		],
 		docsUrl: 'https://markless.dev/errors/MARKLESS_STATE_STALE_LOCAL_WRITE',

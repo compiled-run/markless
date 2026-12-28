@@ -1,0 +1,42 @@
+{
+	"event": "api3-tree-drop",
+	"range": [
+		150,
+		320
+	],
+	"takes": [
+		{
+			"take": "a",
+			"says": "The note comes back down and lands on the ground: real paper falling and hitting the ground (Firecat_the_potato_YT)",
+			"vary": {
+				"pitch": 0.5,
+				"gain": 0.5
+			},
+			"layers": [
+				{
+					"files": [
+						"freesound/544046.mp3@380+260",
+						"freesound/544046.mp3@380+260",
+						"freesound/544046.mp3@380+260"
+					],
+					"filters": [
+						{
+							"type": "highpass",
+							"freq": 120
+						}
+					],
+					"gain": 0,
+					"env": {
+						"attack": 2,
+						"hold": 160,
+						"decay": 90
+					}
+				}
+			],
+			"bus": {
+				"tail": -55,
+				"fade": 25
+			}
+		}
+	]
+}
