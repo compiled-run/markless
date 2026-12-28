@@ -646,8 +646,8 @@ export const guides: Readonly<Record<string, GuideSource>> = {
 	},
 	MARKLESS_IMPORT_NOT_FOUND: {
 		summary: 'An import names a file that is not there.',
-		what: 'A file imports or re-exports another file of the project by a path that leads to no file. The message names the importing file, the line and, when one is close, the file you may have meant.',
-		how: 'Correct the path in the import. An import of a `.tsui` file needs the ending: `./card.tsui`, not `./card`. Upper and lower case count too, on some computers and not on others.',
+		what: 'A file imports or re-exports another file of the project by a path that leads to no file. The message names the importing file, the line and, when one is close, the file you may have meant. An import by a package name, a Vite alias or a tsconfig path is named the same way; when nothing says which file it stands for, the message only says that it leads nowhere.',
+		how: 'Correct the path in the import, or install the package it names. An import of a `.tsui` file needs the ending: `./card.tsui`, not `./card`. Upper and lower case count too, on some computers and not on others.',
 	},
 	MARKLESS_TSRX_FILE_UNSUPPORTED: {
 		summary: 'A file still ends in .tsrx. Markless files end in .tsui.',
