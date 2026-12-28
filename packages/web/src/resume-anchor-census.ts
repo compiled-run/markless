@@ -44,7 +44,7 @@ export function pageCommentCensus(
 export const elementsOf = (nodes: readonly ResumeDomNode[]) =>
 	nodes.filter((node): node is ResumeDomElement => node.nodeType === 1);
 
-// A whole block is one step: its end comment.
+// A block is one step: its end comment.
 export function addressSteps(parent?: ResumeDomNode) {
 	let end = '';
 	return Array.from(parent?.childNodes ?? []).filter((child) => {
