@@ -1,0 +1,115 @@
+import { computed, state } from '@markless/core';
+
+function Badge({ value }: { value: string }) @{
+	<b>{value}</b>
+}
+
+function Box({ children }: { children?: unknown }) @{
+	<em>{children}</em>
+}
+
+export default function Page() @{
+	let name = state('page');
+	let chosen = state('-');
+	const total = computed(() => name.length);
+	const shout = () => name + '!';
+	let items = state([
+		{ id: 1, title: 'a' },
+		{ id: 2, title: 'b' },
+	]);
+	<main>
+		<button data-add onClick={() => (items = [...items, { id: 3, title: 'c' }])}>add</button>
+		<button data-change onClick={() => (items = items.map((item) => (item.id === 1 ? { ...item, title: 'x' } : item)))}>
+			change
+		</button>
+		<button data-rename onClick={() => (name = 'later')}>rename</button>
+		<output>{name} {total} {chosen}</output>
+		<ul data-at="text">
+			@for (const item of items; key item.id) {
+				const name = item.title;
+				<li>{name}</li>
+			}
+		</ul>
+		<ul data-at="worked">
+			@for (const item of items; key item.id) {
+				const name = item.title;
+				<li>{name.toUpperCase()}</li>
+			}
+		</ul>
+		<ul data-at="attribute">
+			@for (const item of items; key item.id) {
+				const name = item.title;
+				<li title={name} class={name}></li>
+			}
+		</ul>
+		<ul data-at="parts">
+			@for (const item of items; key item.id) {
+				const { title: name } = item;
+				<li>{name}</li>
+			}
+		</ul>
+		<ul data-at="computed">
+			@for (const item of items; key item.id) {
+				const total = item.title;
+				<li>{total}</li>
+			}
+		</ul>
+		<ul data-at="component">
+			@for (const item of items; key item.id) {
+				const name = item.title;
+				<li><Badge value={name} /></li>
+			}
+		</ul>
+		<ul data-at="children">
+			@for (const item of items; key item.id) {
+				const name = item.title;
+				<li><Box>{name}</Box></li>
+			}
+		</ul>
+		<ul data-at="condition">
+			@for (const item of items; key item.id) {
+				const name = item.title;
+				<li>
+					@if (name === 'a' || name === 'x') {
+						<b>{name}</b>
+					} @else {
+						<i>-</i>
+					}
+				</li>
+			}
+		</ul>
+		<ul data-at="press">
+			@for (const item of items; key item.id) {
+				const name = item.title;
+				<li data-press onClick={() => (chosen = name)}>{item.title}</li>
+			}
+		</ul>
+		<ul data-at="branch">
+			@for (const item of items; key item.id) {
+				<li>
+					<i>{name}</i>
+					@if (item.id > 0) {
+						const name = item.title;
+						<b>{name}</b>
+					}
+				</li>
+			}
+		</ul>
+		<ul data-at="other">
+			@for (const item of items; key item.id) {
+				const name = chosen;
+				<li>{name}</li>
+			}
+		</ul>
+		<ul data-at="function">
+			@for (const item of items; key item.id) {
+				const name = item.title;
+				<li><b>{name}</b><i>{shout()}</i></li>
+			}
+		</ul>
+		@if (items.length > 0) {
+			const name = items.length;
+			<ul data-at="page"><li>{name}</li></ul>
+		}
+	</main>
+}

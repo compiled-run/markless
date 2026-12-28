@@ -1,0 +1,40 @@
+{
+	"changes": [
+		{
+			"surface": "perf-guards",
+			"path": [
+				"loadWeight",
+				"linux-x64",
+				"docs /",
+				"jsGzipBytes"
+			],
+			"delta": 36,
+			"reason": "#2245: an @if in a row that also holds a component reads the prop its list was given, so a form says what is wrong with a field",
+			"date": "2026-12-27"
+		},
+		{
+			"surface": "perf-guards",
+			"path": [
+				"loadWeight",
+				"linux-x64",
+				"docs /concepts/state",
+				"jsGzipBytes"
+			],
+			"delta": 36,
+			"reason": "#2245: an @if in a row that also holds a component reads the prop its list was given, so a form says what is wrong with a field",
+			"date": "2026-12-27"
+		},
+		{
+			"surface": "perf-guards",
+			"path": [
+				"loadWeight",
+				"linux-x64",
+				"docs /ui/accordion",
+				"jsGzipBytes"
+			],
+			"delta": 36,
+			"reason": "#2245: an @if in a row that also holds a component reads the prop its list was given, so a form says what is wrong with a field",
+			"date": "2026-12-27"
+		}
+	]
+}
