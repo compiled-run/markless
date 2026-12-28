@@ -489,6 +489,7 @@ describe('every published entry is known to load in the browser from emitted cod
 			'./web/render-to-string',
 		],
 		'@markless/router': [
+			'./nitro-types',
 			'./vite',
 			'./vite/route-href',
 			'./vite/route-types',
