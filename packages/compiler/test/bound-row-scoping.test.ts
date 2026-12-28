@@ -303,3 +303,54 @@ export default function Page() @{
 		page.captureAnalysis.diagnostics.filter((diagnostic) => diagnostic.severity === 'error'),
 	).toEqual([]);
 });
+
+test("a value an imported component works out reads the props of the row's component that holds it", async () => {
+	const shows = '({ pairs }) @{ <em>{Object.values(pairs).join()}</em> }';
+	const { compiled } = await compileLinked([
+		{ file: '/f/far.tsui', source: `export function Far${shows}` },
+		{
+			file: '/f/further.tsui',
+			source: `
+import { Far } from './far.tsui';
+export function Further({ item }) @{ <div><Far pairs={item.pairs} /></div> }
+`,
+			edges: { 'component-edge:0': '/f/far.tsui' },
+		},
+		{
+			file: '/f/page.tsui',
+			source: `
+import { state } from '@markless/core';
+import { Far } from './far.tsui';
+import { Further } from './further.tsui';
+function Near${shows}
+function Row({ item }) @{ <div><Near pairs={item.pairs} /><Far pairs={item.pairs} /><Further item={item} /></div> }
+export function Page() @{
+	let rows = state([{ id: 1, pairs: { a: '0' } }]);
+	<main>
+		<button onClick={() => (rows = [{ id: 1, pairs: { a: '1' } }])}>next</button>
+		@for (const row of rows; key row.id) { <Row item={row} /> }
+		@for (const row of rows; key row.id) { <Far pairs={row.pairs} /> }
+	</main>
+}
+`,
+			edges: {
+				'component-edge:1': '/f/far.tsui',
+				'component-edge:2': '/f/further.tsui',
+				'component-edge:4': '/f/far.tsui',
+			},
+		},
+	]);
+	// The last list places Far in its rows directly: its own props hold the value, so it needs no row here.
+	expect(
+		compiled
+			.get('/f/page.tsui')!
+			.captureAnalysis.boundResolverRows!.map((row) => [
+				row.instancePath,
+				row.captureSlots.map(({ route }) => 'graphNodeId' in route && [route.graphNodeId, ...route.path]),
+			]),
+	).toEqual([
+		['c3:c0:', [['c3:prop:props', 'item', 'pairs']]],
+		['c3:c1:', [['c3:prop:props', 'item', 'pairs']]],
+		['c3:c2:c0:', [['c3:prop:props', 'item', 'pairs']]],
+	]);
+});

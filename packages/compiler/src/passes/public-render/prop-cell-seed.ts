@@ -7,7 +7,7 @@ import type { FunctionNode } from '../../ast/nodes.ts';
 import { authoredExpressionReads } from '../row-mint.ts';
 import { rowBoundNames } from '../semantic-graph/repeat-item-binding.ts';
 import { slotChunkIds } from '../semantic-graph/slot-chunks.ts';
-import { callerOpenedBranches } from '../symbol-modules.ts';
+import { browserBuiltArmSiteIds } from '../symbol-modules.ts';
 import { componentDeriveGraphNodeIds, computedDependencyEdges } from './derive-set.ts';
 import { guardPropReads } from './guard-prop-reads.ts';
 import { PROJECTION_PROP_NAME } from './shared-seed-pass.ts';
@@ -25,7 +25,9 @@ import { staticRowRepeats } from './static-rows.ts';
  * or a behavior's inputs read, carried whatever their value. `staticRowKeys` are
  * row keys only a static-row repeat reads, left out where the caller fixed them;
  * `staticRowDerives` names the derive keys only rows of such repeats read, with the
- * collections that all have to be fixed before one is left out.
+ * collections that all have to be fixed before one is left out. `restWithout` is a
+ * spread of the whole object: every prop but the names it lists is carried as a
+ * derive key is.
  * An arm or derive key is dropped when the composer routes it to its own node,
  * which then carries it.
  */
@@ -38,11 +40,14 @@ export type SsrPropCellSeed = {
 	readonly rowKeys?: ReadonlyArray<string>;
 	readonly staticRowKeys?: ReadonlyArray<string>;
 	readonly staticRowDerives?: Readonly<Record<string, ReadonlyArray<string>>>;
+	readonly restWithout?: ReadonlyArray<string>;
 };
 
 type PropRead = {
 	readonly graphNodeId: string;
 	readonly path: ReadonlyArray<string>;
+	/** A spread of the props object reads every prop but these. */
+	readonly restWithout?: ReadonlyArray<string>;
 };
 
 // The prop reads a browser flip or arm render makes to rebuild this component's
@@ -154,36 +159,59 @@ function drawnRowPropReads(
 	return (input.protocolView.keyedRepeats ?? []).flatMap((record) => {
 		const rowChunkId = input.renderData.repeats.find((entry) => entry.repeatId === record.id)?.rowChunkId;
 		if (!record.rowComponent || !rowChunkId || chunks.get(rowChunkId)?.componentName !== componentName) return [];
-		const reads: PropRead[] = [];
-		const walk = (chunkId: string, rowNames: ReadonlySet<string>): void => {
-			const authored = (source: string | undefined) => {
-				if (source) reads.push(...(authoredExpressionReads(source, graph, componentName, rowNames) ?? []));
-			};
-			for (const slot of chunks.get(chunkId)?.slots ?? []) {
-				let names = rowNames;
-				if (slot.kind === 'text' || slot.kind === 'attribute') {
-					if (slot.residue.kind === 'graph-read') reads.push(slot.residue);
-					else if (slot.residue.kind === 'authored-expression') authored(slot.residue.source);
-				} else if (slot.kind === 'child-component') {
-					for (const prop of graph.componentEdges.find((edge) => edge.id === slot.componentEdgeId)?.props ?? []) {
-						if (prop.kind === 'graph-reference') reads.push(prop);
-						else if (prop.kind === 'opaque') authored(prop.source);
-					}
-				} else if (slot.kind === 'branch') {
-					const site = graph.branchSites.find((candidate) => candidate.id === slot.branchSiteId);
-					if (site?.testComputedGraphNodeId) reads.push({ graphNodeId: site.testComputedGraphNodeId, path: [] });
-					else authored(site?.testSource);
-				} else if (slot.kind === 'repeat') {
-					const nested = graph.keyedRepeats.find((candidate) => candidate.id === slot.repeatId);
-					authored(nested?.collectionSource);
-					names = new Set([...rowNames, ...rowBoundNames(nested)]);
-				}
-				for (const id of slotChunkIds(slot)) walk(id, names);
-			}
-		};
-		walk(rowChunkId, new Set(rowBoundNames(graph.keyedRepeats.find((repeat) => repeat.id === record.id))));
-		return reads.flatMap((read) => computedPropReads(input, read)).map((read) => ({ ...read, repeatId: record.id }));
+		const names = new Set(rowBoundNames(graph.keyedRepeats.find((repeat) => repeat.id === record.id)));
+		return drawnPropReads(input, componentName, [rowChunkId], names).map((read) => ({ ...read, repeatId: record.id }));
 	});
+}
+
+// What drawing these chunks in the browser reads of the props of the component that owns them.
+function drawnPropReads(
+	input: PublicRenderModuleInput,
+	componentName: string,
+	chunkIds: ReadonlyArray<string>,
+	names: ReadonlySet<string> = new Set(),
+): ReadonlyArray<PropRead> {
+	const chunks = new Map(input.renderData.chunks.map((chunk) => [chunk.id, chunk]));
+	const graph = input.semanticGraph;
+	const reads: PropRead[] = [];
+	const walk = (chunkId: string, rowNames: ReadonlySet<string>): void => {
+		const authored = (source: string | undefined) => {
+			if (source) reads.push(...(authoredExpressionReads(source, graph, componentName, rowNames) ?? []));
+		};
+		for (const slot of chunks.get(chunkId)?.slots ?? []) {
+			let names = rowNames;
+			if (slot.kind === 'text' || slot.kind === 'attribute') {
+				if (slot.residue.kind === 'graph-read') reads.push(slot.residue);
+				else if (slot.residue.kind === 'authored-expression') authored(slot.residue.source);
+			} else if (slot.kind === 'child-component') {
+				for (const prop of graph.componentEdges.find((edge) => edge.id === slot.componentEdgeId)?.props ?? []) {
+					if (prop.kind === 'graph-reference') reads.push(prop);
+					else if (prop.kind === 'spread') reads.push(spreadRead(prop));
+					else if (prop.kind === 'opaque') authored(prop.source);
+				}
+			} else if (slot.kind === 'branch') {
+				const site = graph.branchSites.find((candidate) => candidate.id === slot.branchSiteId);
+				if (site?.testComputedGraphNodeId) reads.push({ graphNodeId: site.testComputedGraphNodeId, path: [] });
+				else authored(site?.testSource);
+			} else if (slot.kind === 'repeat') {
+				const nested = graph.keyedRepeats.find((candidate) => candidate.id === slot.repeatId);
+				authored(nested?.collectionSource);
+				names = new Set([...rowNames, ...rowBoundNames(nested)]);
+			}
+			for (const id of slotChunkIds(slot)) walk(id, names);
+		}
+	};
+	for (const id of chunkIds) walk(id, names);
+	return reads.flatMap((read) => computedPropReads(input, read));
+}
+
+function spreadRead(prop: {
+	readonly graphNodeId: string;
+	readonly path: ReadonlyArray<string>;
+	readonly excludeNames: ReadonlyArray<string>;
+}): PropRead {
+	const { graphNodeId, path, excludeNames } = prop;
+	return { graphNodeId, path, ...(path.length === 0 && { restWithout: excludeNames }) };
 }
 
 // The prop reads behind a read: itself, or what the sync computeds under it read.
@@ -201,26 +229,30 @@ function computedPropReads(
 		: [];
 }
 
-// The props an arm rendered in the browser hands its components and lists, none of which that render is given again.
+const builtArmsByModule = new WeakMap<PublicRenderModuleInput, ReadonlySet<string>>();
+
+function builtArmChunkIds(input: PublicRenderModuleInput): ReadonlySet<string> {
+	let ids = builtArmsByModule.get(input);
+	if (!ids) {
+		const built = browserBuiltArmSiteIds(input);
+		ids = new Set(
+			(input.renderData.branches ?? []).flatMap((branch) =>
+				built.has(branch.branchSiteId) ? branch.armChunkIds : [],
+			),
+		);
+		builtArmsByModule.set(input, ids);
+	}
+	return ids;
+}
+
+// The props an arm built in the browser is drawn with: nothing hands them over again there.
 function openedArmPropReads(
 	input: PublicRenderModuleInput,
 	componentName: string,
 ): ReadonlyArray<PropRead> {
-	return callerOpenedBranches(input).armChunks.flatMap((chunk) =>
-		chunk.componentName !== componentName
-			? []
-			: chunk.slots.flatMap((slot): ReadonlyArray<PropRead> => {
-					if (slot.kind === 'repeat') {
-						const repeat = input.renderData.repeats.find((candidate) => candidate.repeatId === slot.repeatId);
-						return repeat?.collectionGraphNodeId
-							? [{ graphNodeId: repeat.collectionGraphNodeId, path: repeat.collectionPath }]
-							: [];
-					}
-					if (slot.kind !== 'child-component') return [];
-					const edge = input.semanticGraph.componentEdges.find((candidate) => candidate.id === slot.componentEdgeId);
-					return (edge?.props ?? []).flatMap((prop) => (prop.kind === 'graph-reference' ? [prop] : []));
-				}),
-	);
+	const ids = builtArmChunkIds(input);
+	const own = input.renderData.chunks.filter((chunk) => chunk.componentName === componentName && ids.has(chunk.id));
+	return drawnPropReads(input, componentName, own.map((chunk) => chunk.id));
 }
 
 // Forwarding a prop to a child whose tree reads it back: the child drops its copy once
@@ -236,38 +268,81 @@ function forwardedDerivePropReads(
 }
 
 // Each prop's read paths below the prop, as the child's derives read it; an empty path reads it whole.
-type DerivedProps = ReadonlyMap<string, ReadonlyArray<ReadonlyArray<string>>>;
+type DerivedPaths = ReadonlyMap<string, ReadonlyArray<ReadonlyArray<string>>>;
+
+type DerivedProps = {
+	readonly paths: DerivedPaths;
+	/** Every prop but these is read too, through a spread. */
+	readonly restWithout?: ReadonlyArray<string>;
+};
 
 function edgeForwardedReads(
 	input: PublicRenderModuleInput,
 	edge: PublicRenderModuleInput['semanticGraph']['componentEdges'][number],
 	derived: ReadonlyMap<string, DerivedProps>,
 ): ReadonlyArray<PropRead> {
-	const child =
-		edge.importSource === undefined
-			? derived.get(edge.childComponentName)
-			: importedDerivedProps(
-					input.source.importedModuleInterfaces?.[
-						edge.importSource
-					]?.render.components.find(
-						(component) => component.componentName === edge.childComponentName,
-					),
-				);
+	const child = childDerivedProps(input, edge, derived);
 	if (!child) return [];
 	// A component that places itself again reads its prop at every depth, so it forwards the prop whole.
 	const recursive =
 		edge.importSource === undefined &&
 		reachesComponent(input, edge.childComponentName, edge.parentComponentName);
-	return edge.props.flatMap((prop) => {
+	return edge.props.flatMap((prop): ReadonlyArray<PropRead> => {
+		if (prop.kind === 'spread') {
+			const { graphNodeId, path, excludeNames } = prop;
+			if (graphNodeId !== PROTOCOL_PROPS_GRAPH_NODE_ID) return [];
+			if (path.length > 0) return child.paths.size > 0 || child.restWithout ? [{ graphNodeId, path }] : [];
+			return [
+				...[...child.paths].flatMap(([name, paths]) =>
+					excludeNames.includes(name) || name === PROJECTION_PROP_NAME
+						? []
+						: paths.map((rest) => ({ graphNodeId, path: [name, ...rest] })),
+				),
+				...(child.restWithout
+					? [{ graphNodeId, path, restWithout: [...new Set([...excludeNames, ...child.restWithout])] }]
+					: []),
+			];
+		}
 		const paths =
-			prop.kind === 'graph-reference' &&
-			prop.graphBindingKind === 'prop' &&
-			child.get(prop.name);
+			prop.kind === 'graph-reference' && prop.graphBindingKind === 'prop' && pathsReadBack(child, prop.name);
 		if (!paths) return [];
 		return (recursive ? [[]] : paths).map((rest) => ({
 			graphNodeId: prop.graphNodeId,
 			path: [...prop.path, ...rest],
 		}));
+	});
+}
+
+function pathsReadBack(child: DerivedProps, name: string): ReadonlyArray<ReadonlyArray<string>> | undefined {
+	return child.paths.get(name) ?? (child.restWithout && !child.restWithout.includes(name) ? [[]] : undefined);
+}
+
+function childDerivedProps(
+	input: PublicRenderModuleInput,
+	edge: PublicRenderModuleInput['semanticGraph']['componentEdges'][number],
+	derived: ReadonlyMap<string, DerivedProps>,
+): DerivedProps | undefined {
+	return edge.importSource === undefined
+		? derived.get(edge.childComponentName)
+		: importedDerivedProps(
+				input.source.importedModuleInterfaces?.[
+					edge.importSource
+				]?.render.components.find(
+					(component) => component.componentName === edge.childComponentName,
+				),
+			);
+}
+
+/** The computeds handed to a child that reads the prop back before anything they read is written. */
+export function readBackComputedPropGraphNodeIds(input: PublicRenderModuleInput): ReadonlyArray<string> {
+	const derived = moduleDerivedProps(input);
+	return input.semanticGraph.componentEdges.flatMap((edge) => {
+		const child = childDerivedProps(input, edge, derived);
+		return edge.props.flatMap((prop) =>
+			child && prop.kind === 'graph-reference' && prop.graphBindingKind === 'computed' && pathsReadBack(child, prop.name)
+				? [prop.graphNodeId]
+				: [],
+		);
 	});
 }
 
@@ -278,19 +353,22 @@ function importedDerivedProps(
 				readonly derivedPropPaths?: Readonly<
 					Record<string, ReadonlyArray<ReadonlyArray<string>>>
 				>;
+				readonly derivedRestWithout?: ReadonlyArray<string>;
 		  }
 		| undefined,
 ): DerivedProps | undefined {
-	return component?.derivedProps
-		? new Map(
-				component.derivedProps.map((key) => [
-					key,
-					component.derivedPropPaths && Object.hasOwn(component.derivedPropPaths, key)
-						? component.derivedPropPaths[key]!
-						: [[]],
-				]),
-			)
-		: undefined;
+	if (!component?.derivedProps && !component?.derivedRestWithout) return undefined;
+	return {
+		paths: new Map(
+			(component.derivedProps ?? []).map((key) => [
+				key,
+				component.derivedPropPaths && Object.hasOwn(component.derivedPropPaths, key)
+					? component.derivedPropPaths[key]!
+					: [[]],
+			]),
+		),
+		...(component.derivedRestWithout && { restWithout: component.derivedRestWithout }),
+	};
 }
 
 function reachesComponent(input: PublicRenderModuleInput, from: string, to: string): boolean {
@@ -316,7 +394,7 @@ function reachesComponent(input: PublicRenderModuleInput, from: string, to: stri
  * same way; the component then drops its own copy.
  */
 export function derivedProps(input: PublicRenderModuleInput, componentName: string): DerivedProps {
-	return moduleDerivedProps(input).get(componentName) ?? new Map();
+	return moduleDerivedProps(input).get(componentName) ?? { paths: new Map() };
 }
 
 const derivedPropsByModule = new WeakMap<
@@ -332,12 +410,21 @@ function moduleDerivedProps(input: PublicRenderModuleInput): ReadonlyMap<string,
 		...input.semanticGraph.components.map((component) => component.name),
 		...input.semanticGraph.componentEdges.map((edge) => edge.parentComponentName),
 	]);
-	const derived = new Map<string, Map<string, Array<ReadonlyArray<string>>>>();
+	const derived = new Map<
+		string,
+		{ readonly paths: Map<string, Array<ReadonlyArray<string>>>; restWithout?: ReadonlyArray<string> }
+	>();
 	const add = (componentName: string, reads: ReadonlyArray<PropRead>): boolean => {
-		const props = derived.get(componentName)!;
+		const own = derived.get(componentName)!;
+		const props = own.paths;
 		let grew = false;
-		for (const { graphNodeId, path } of reads) {
+		for (const { graphNodeId, path, restWithout } of reads) {
 			const [key, ...rest] = path;
+			if (restWithout && graphNodeId === PROTOCOL_PROPS_GRAPH_NODE_ID) {
+				const left = leftOutByAll(own.restWithout, restWithout);
+				if (left.length !== own.restWithout?.length) grew = true;
+				own.restWithout = left;
+			}
 			if (graphNodeId !== PROTOCOL_PROPS_GRAPH_NODE_ID || !key) continue;
 			const paths = props.get(key) ?? [];
 			if (!props.has(key)) props.set(key, paths);
@@ -348,7 +435,7 @@ function moduleDerivedProps(input: PublicRenderModuleInput): ReadonlyMap<string,
 		return grew;
 	};
 	for (const componentName of names) {
-		derived.set(componentName, new Map());
+		derived.set(componentName, { paths: new Map() });
 		add(componentName, [
 			...armRebuildPropReads(input, componentName),
 			...derivePropReads(input, componentName),
@@ -370,6 +457,14 @@ function moduleDerivedProps(input: PublicRenderModuleInput): ReadonlyMap<string,
 	}
 	derivedPropsByModule.set(input, derived);
 	return derived;
+}
+
+// Two spreads together read what either reads, so only a name both leave out stays out.
+function leftOutByAll(
+	known: ReadonlyArray<string> | undefined,
+	next: ReadonlyArray<string>,
+): ReadonlyArray<string> {
+	return known ? known.filter((name) => next.includes(name)) : next;
 }
 
 function readsWhole(paths: ReadonlyArray<ReadonlyArray<string>>): boolean {
@@ -394,6 +489,7 @@ function rowExpressionPropKeys(input: PublicRenderModuleInput, componentName: st
 		template?.componentName !== componentName
 			? []
 			: [
+					...(template.propSlots ?? []),
 					...(template.branchSlots ?? []),
 					...[template, ...(template.branchSlots ?? []).flatMap((branch) => branch.arms)].flatMap((markup) => [
 						...(markup.textSlots ?? []),
@@ -518,7 +614,7 @@ export function ssrPropCellSeedsForCell(
 	componentName: string,
 	symbolReads = true,
 ): ReadonlyArray<SsrPropCellSeed> {
-	const { armKeysByCell, deriveKeysByCell, rowKeysByCell, staticRowKeysByCell, staticRowDerives } = propCellKeys(
+	const { armKeysByCell, deriveKeysByCell, restByCell, rowKeysByCell, staticRowKeysByCell, staticRowDerives } = propCellKeys(
 		input,
 		bagCellId,
 		componentName,
@@ -528,6 +624,7 @@ export function ssrPropCellSeedsForCell(
 		...new Set([
 			...armKeysByCell.keys(),
 			...deriveKeysByCell.keys(),
+			...restByCell.keys(),
 			...rowKeysByCell.keys(),
 			...staticRowKeysByCell.keys(),
 		]),
@@ -542,8 +639,10 @@ export function ssrPropCellSeedsForCell(
 			([key]) => !rowKeys.includes(key),
 		);
 		const deriveKeys = derivePaths.map(([key]) => key);
+		const restWithout = restByCell.get(graphNodeId);
 		if (armKeys === null) return [{ graphNodeId, keys: null }];
 		if (
+			!restWithout &&
 			armKeys.size === 0 &&
 			deriveKeys.length === 0 &&
 			rowKeys.length === 0 &&
@@ -566,6 +665,7 @@ export function ssrPropCellSeedsForCell(
 				...(narrowed.length > 0 ? { derivePaths: Object.fromEntries(narrowed) } : {}),
 				...(rowKeys.length > 0 ? { rowKeys } : {}),
 				...(staticRowKeys.length > 0 ? { staticRowKeys } : {}),
+				...(restWithout ? { restWithout } : {}),
 				...(staticDerives.length > 0 ? { staticRowDerives: Object.fromEntries(staticDerives) } : {}),
 			},
 		];
@@ -594,7 +694,8 @@ function propCellKeys(
 	const collections = repeatCollectionPropKeys(input, componentName, bagCellId ?? PROTOCOL_PROPS_GRAPH_NODE_ID);
 	const staticRows = new Map(staticRowRepeats(input, componentName).map((repeat) => [repeat.repeatId, repeat.prop]));
 	const staticRowDerives = new Map<string, Set<string> | null>();
-	for (const { graphNodeId, path, repeatId } of [
+	const restByCell = new Map<string, ReadonlyArray<string>>();
+	for (const { graphNodeId, path, restWithout, repeatId } of [
 		...[
 			...derivePropReads(input, componentName),
 			...rowSlotPropReads(input, componentName),
@@ -605,6 +706,7 @@ function propCellKeys(
 	]) {
 		const [key, ...rest] = path;
 		if (graphNodeId !== 'prop:props' && graphNodeId !== bagCellId) continue;
+		if (restWithout) restByCell.set(graphNodeId, leftOutByAll(restByCell.get(graphNodeId), restWithout));
 		if (!key || armKeysByCell.get(graphNodeId)?.has(key)) continue;
 		const collection = repeatId === undefined ? undefined : staticRows.get(repeatId);
 		const fixedBy = staticRowDerives.get(key);
@@ -636,7 +738,7 @@ function propCellKeys(
 		}
 	}
 
-	return { armKeysByCell, deriveKeysByCell, rowKeysByCell, staticRowKeysByCell, staticRowDerives };
+	return { armKeysByCell, deriveKeysByCell, restByCell, rowKeysByCell, staticRowKeysByCell, staticRowDerives };
 }
 
 // The composed state a server-rendered component returns, plus the prop cells
@@ -649,7 +751,7 @@ export function ssrComposeStateExpression(
 	const composed = 'marklessSsrComposeState(marklessSsrPayloadState, marklessSsrChildren)';
 	const cells = ssrPropCellSeeds(input, component, componentName);
 	if (cells.length === 0) return composed;
-	const context = cells.some((cell) => cell.deriveKeys) ? ', marklessSsrRenderContext' : '';
+	const context = cells.some((cell) => cell.deriveKeys || cell.restWithout) ? ', marklessSsrRenderContext' : '';
 	const seeds = cells.some((cell) => cell.staticRowKeys || cell.staticRowDerives)
 		? `marklessSsrStaticRowCells(${JSON.stringify(cells)}, marklessSsrRenderContext)`
 		: JSON.stringify(cells);

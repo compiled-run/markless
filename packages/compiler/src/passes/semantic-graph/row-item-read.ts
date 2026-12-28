@@ -46,3 +46,22 @@ export function rowItemRead(expression: Node, state: WalkState): SemanticCompone
 	}
 	return null;
 }
+
+/** Whether an expression is the enclosing `@for` row's key, or a text joined from it and written texts. */
+export function readsRowKeyOnly(expression: Node, state: WalkState): boolean {
+	if (expression.type === 'Literal') return true;
+	if (expression.type === 'TemplateLiteral')
+		return expression.expressions.every((part) => readsRowKeyOnly(part, state));
+	if (expression.type === 'BinaryExpression' && expression.operator === '+')
+		return readsRowKeyOnly(expression.left, state) && readsRowKeyOnly(expression.right, state);
+	const read = rowItemRead(expression, state);
+	const repeat = read && state.graph.keyedRepeats.find((candidate) => candidate.id === read.repeatId);
+	return (
+		!!repeat &&
+		!read.index &&
+		!repeat.indexKey &&
+		!repeat.keyParts &&
+		read.path.length === repeat.keyPath.length &&
+		read.path.every((key, at) => key === repeat.keyPath[at])
+	);
+}

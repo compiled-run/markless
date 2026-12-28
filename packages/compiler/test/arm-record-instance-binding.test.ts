@@ -1,9 +1,9 @@
 import { expect, test } from 'vitest';
 import { compileTsrxModule } from '../src/index.ts';
 
-const source = (instances: ReadonlyArray<string>) => `import { state } from '@markless/core';
+const source = (instances: ReadonlyArray<string>, exported: boolean) => `import { state } from '@markless/core';
 
-function Choice({ to, framed }: { readonly to: string; readonly framed: boolean }) @{
+${exported ? 'export ' : ''}function Choice({ to, framed }: { readonly to: string; readonly framed: boolean }) @{
 	let got = state('');
 	<span>
 		@if (framed) {
@@ -20,10 +20,10 @@ export default function Page() @{
 	</main>
 }`;
 
-async function armEventSymbolIds(instances: ReadonlyArray<string>) {
+async function armEventSymbolIds(instances: ReadonlyArray<string>, exported = false) {
 	const compiled = await compileTsrxModule({
 		filename: 'src/Page.tsui',
-		source: source(instances),
+		source: source(instances, exported),
 		symbols: [],
 	});
 	return (compiled.protocolView.branches ?? []).flatMap((branch) =>
@@ -42,4 +42,10 @@ test('an arm handler with one instance binding names that binding', async () => 
 	const ids = await armEventSymbolIds(['dark']);
 	expect(ids).toHaveLength(1);
 	expect(ids[0]).toMatch(/^bound:/);
+});
+
+test('an arm handler of an exported component keeps its own symbol id, as other files bind it too', async () => {
+	const ids = await armEventSymbolIds(['dark'], true);
+	expect(ids).toHaveLength(1);
+	expect(ids[0]).toMatch(/^symbol:/);
 });

@@ -130,6 +130,7 @@ describe('TSUI Rolldown plugin structure', () => {
 				define: {
 					__MARKLESS_JOINED_KEYS__: 'true',
 					__MARKLESS_ROW_COLLECTIONS__: 'true',
+					__MARKLESS_ROW_PROP_VALUES__: 'true',
 					__MARKLESS_ROW_BEHAVIORS__: 'true',
 					__MARKLESS_FRESH_SHARED_SEEDS__: 'true',
 					__MARKLESS_UNBUILT_ROWS__: 'true',
@@ -154,6 +155,7 @@ describe('TSUI Rolldown plugin structure', () => {
 				define: {
 					__MARKLESS_JOINED_KEYS__: 'false',
 					__MARKLESS_ROW_COLLECTIONS__: 'false',
+					__MARKLESS_ROW_PROP_VALUES__: 'false',
 					__MARKLESS_ROW_BEHAVIORS__: 'false',
 					__MARKLESS_FRESH_SHARED_SEEDS__: 'false',
 					__MARKLESS_UNBUILT_ROWS__: 'false',
@@ -210,7 +212,7 @@ describe('TSUI Rolldown plugin structure', () => {
 		expect(result.code).not.toContain('__MARKLESS_INLINE_SYNC_POLICY__');
 		expect(result.code).not.toContain('runInlineResumer');
 		expect(result.code).toContain('renderCsr: marklessCsrApp');
-		expect(result.code).toContain('renderSsr(props, marklessRenderContext) {');
+		expect(result.code).toContain('renderSsr: marklessRenderSsr,');
 		expect(result.code).toContain('const marklessSsrStateValues = new Map');
 		expect(renderDataModuleSource(result)).toContain(
 			'"statics":["<button><!--markless-slot:0-->","</button>"]',
@@ -244,7 +246,7 @@ describe('TSUI Rolldown plugin structure', () => {
 			source: defaultRouteSource,
 		});
 
-		expect(result.code).toContain('renderSsr(props, marklessRenderContext) {');
+		expect(result.code).toContain('renderSsr: marklessRenderSsr,');
 		expect(renderDataModuleSource(result)).toContain(
 			'"<main><h1>Markless Router</h1><button>Button <!--markless-slot:0-->"',
 		);
@@ -301,7 +303,7 @@ describe('TSUI Rolldown plugin structure', () => {
 		expect(result.code).not.toContain('@markless/core/preload');
 		expect(result.code).not.toContain('preload:');
 		expect(result.code).toContain('export default marklessCompiledApp;');
-		expect(result.code).not.toContain('renderSsr(props, marklessRenderContext) {');
+		expect(result.code).not.toContain('renderSsr: marklessRenderSsr,');
 		expect(result.code).not.toContain('state: payloadState');
 	});
 
@@ -316,7 +318,7 @@ describe('TSUI Rolldown plugin structure', () => {
 		});
 
 		expect(result.code).toContain('renderCsr: marklessCsrApp');
-		expect(result.code).not.toContain('renderSsr(props, marklessRenderContext) {');
+		expect(result.code).not.toContain('renderSsr: marklessRenderSsr,');
 	});
 
 	test('staged wake selects native output only for builds without SSR resume entries', async () => {
@@ -685,7 +687,7 @@ let active = state(true);
 			environment: 'server',
 		});
 
-		expect(result.code).toContain('renderSsr(props, marklessRenderContext) {');
+		expect(result.code).toContain('renderSsr: marklessRenderSsr,');
 		expect(renderDataModuleSource(result)).toContain('"source":"active ? \'on\' : \'off\'"');
 		expect(result.code).not.toContain('renderCsr: marklessCsrApp');
 	});
@@ -2595,7 +2597,7 @@ export function App() @{
 	const renderData = result.virtualModules.find((module) => module.type === 'render-data');
 
 	expect(result.code).toContain('marklessRenderData');
-	expect(result.code).toContain('renderSsr(props, marklessRenderContext)');
+	expect(result.code).toContain('renderSsr: marklessRenderSsr');
 	expect(result.code).not.toContain('renderCsr:');
 	expect(renderData?.source).toContain('export const marklessPrerenderData');
 	expect(resume?.source).toContain(

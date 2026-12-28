@@ -19,11 +19,12 @@ const expected = (a: string, open: boolean) => {
 	const values = Object.values(pairs);
 	const both = (row: (none: boolean) => string) => [row(open), row(!open)];
 	const list = (item: (name: string, value: string) => string) => [Object.entries(pairs).map(([name, value]) => item(name, value)).join(''), ...values].join(' ');
-	return {
+	const kinds = {
 		text: both((none) => `${values.join()}${none ? `none of ${values.length}` : 'x'}`),
 		list: both(() => list((name, value) => name + value)),
 		arms: both((none) => list((name, value) => (none ? name + value : value + name))),
 	};
+	return { ...kinds, 'far-text': kinds.text, 'far-list': kinds.list, 'far-arms': kinds.arms, further: kinds.arms };
 };
 
 for (const [mode, open] of [

@@ -1,0 +1,31 @@
+import { computed, state } from '@markless/core';
+
+export function LateValue() @{
+	let shelf = state('north');
+	const stock = computed(async () => {
+		const at = shelf;
+		await new Promise((resolve) => setTimeout(resolve, 5));
+		return { at, items: at === 'north' ? ['pen', 'ink'] : ['map'] };
+	});
+
+	<main>
+		<button type="button" data-shelf onClick={() => (shelf = 'south')}>South</button>
+		@try {
+			<section>
+				<h2 data-at title={stock.at}>{stock.at}</h2>
+				@if (stock.items.length === 1) {
+					<p data-last>Last one</p>
+				}
+				<ul data-items>
+					@for (const item of stock.items; key item) {
+						<li>{item}</li>
+					}
+				</ul>
+			</section>
+		} @pending {
+			<p data-pending>Counting</p>
+		} @catch {
+			<p data-failed>Failed</p>
+		}
+	</main>
+}
