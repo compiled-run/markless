@@ -41,15 +41,24 @@ type BrowserRead = {
 	readonly source: string;
 	readonly span?: SourceSpan;
 	readonly symbolId?: string;
-	/** The component the value is handed to, which reads it again in the browser. */
-	readonly handedTo?: { readonly component: string; readonly file?: string; readonly prop: string };
+	/** The component the value is handed to, which reads it again in the browser; a spread names no prop. */
+	readonly handedTo?: { readonly component: string; readonly file?: string; readonly edgeId: string; readonly prop?: string };
 	/** The code in that component that reads it, when `span` is that code. */
 	readonly readIn?: string;
 	/** An async computed asks an API route instead: a copy of the value would still leave its server code in the browser. */
 	readonly asksServer?: true;
 };
 
-type SymbolRead = BrowserRead & { readonly inChild?: string; readonly inMarkup?: boolean };
+type SymbolRead = BrowserRead & {
+	readonly inChild?: { readonly edgeIds: ReadonlySet<string>; readonly prop?: string };
+	readonly inMarkup?: boolean;
+};
+
+const readsHanded = ({ inChild }: SymbolRead, { handedTo }: BrowserRead): boolean =>
+	inChild !== undefined &&
+	handedTo !== undefined &&
+	inChild.edgeIds.has(handedTo.edgeId) &&
+	(handedTo.prop === undefined || handedTo.prop === inChild.prop);
 
 const AUTHORED_KINDS: ReadonlySet<string | undefined> = new Set([
 	'event-handler',
@@ -65,18 +74,22 @@ export function checkServerOnlyProps(input: PublicRenderModuleInput): ServerOnly
 		if (!component) return [];
 		const symbols = symbolReads(input, component);
 		const seeds = payloadSeedReads(input, component, symbols.length > 0);
-		const handed = new Set(seeds.flatMap(({ handedTo }) => handedTo?.component ?? []));
 		const reads = [
-			...symbols.filter(({ inChild }) => inChild === undefined || !handed.has(inChild)),
+			...symbols.filter((symbol) => !seeds.some((seed) => readsHanded(symbol, seed))),
 			...seeds.map((seed): BrowserRead => {
-				const code = symbols.find(({ inChild, inMarkup, span }) => inChild === seed.handedTo?.component && inChild && !inMarkup && span);
-				return code ? { ...seed, span: code.span, symbolId: code.symbolId, readIn: code.role.replace(' that re-runs in the browser', '') } : seed;
+				const code = symbols.find((symbol) => !symbol.inMarkup && symbol.span && readsHanded(symbol, seed));
+				if (!code) return seed;
+				const readIn = code.role.replace(' that re-runs in the browser', '');
+				return { ...seed, span: code.span, symbolId: code.symbolId, readIn };
 			}),
 			...rowReads(input, component),
 		];
 		const seen = new Set<string>();
 		return reads.flatMap((read) => {
-			const key = read.symbolId ?? `${read.role}:${read.source}`;
+			const { handedTo } = read;
+			const key = handedTo
+				? `${handedTo.component}:${handedTo.prop}:${read.source}`
+				: (read.symbolId ?? `${read.role}:${read.source}`);
 			if (seen.has(key)) return [];
 			seen.add(key);
 			return [browserReadDiagnostic(component, read)];
@@ -155,15 +168,15 @@ function symbolReads(
 		const read = (span?: SourceSpan, slot?: CaptureSlot): SymbolRead[] => [
 			{
 				...(symbol.kind === 'async-computed-runner' && !slotInChild(slot, component) ? { asksServer: true as const } : {}),
-				...(slotInChild(slot, component) ? { inChild: childOf(slot, input), inMarkup: !AUTHORED_KINDS.has(symbol.kind) } : {}),
+				...(slotInChild(slot, component) ? { inChild: { edgeIds: edgesOf(slot), prop: slot.propName }, inMarkup: !AUTHORED_KINDS.has(symbol.kind) } : {}),
 				role: symbolRole(symbol.kind),
 				source: symbol.source,
 				span: span ?? planSpan(plan),
 				symbolId: symbol.symbolId,
 			},
 		];
-		const slot = symbol.captureSlots.find((candidate) => slotReadsProp(candidate, component));
-		if (slot) return read(slot.sourceSpan, slot);
+		const slots = symbol.captureSlots.filter((candidate) => slotReadsProp(candidate, component));
+		if (slots.length > 0) return slots.flatMap((slot) => read(slot.sourceSpan, slot));
 		if (!ownedBy(symbol, plan, component) || !symbol.source) return [];
 		const { freeNames, staticMemberKeys } = semantics.read(symbol.source);
 		const readsDirectly = [...freeNames].some((name) => component.taintedNames.has(name));
@@ -180,10 +193,8 @@ function symbolReads(
 const slotInChild = (slot: CaptureSlot | undefined, component: ServerOnlyComponent): slot is CaptureSlot =>
 	slot !== undefined && slot.owner.componentName !== component.componentName;
 
-function childOf(slot: CaptureSlot, input: PublicRenderModuleInput): string | undefined {
-	const edges = new Set(slot.routes.flatMap((route) => ('componentEdgeId' in route ? route.componentEdgeId : [])));
-	return input.semanticGraph.componentEdges.find(({ id }) => edges.has(id))?.childComponentName;
-}
+const edgesOf = (slot: CaptureSlot): ReadonlySet<string> =>
+	new Set(slot.routes.flatMap((route) => ('componentEdgeId' in route ? (route.componentEdgeId ?? []) : [])));
 
 function slotReadsProp(slot: CaptureSlot, component: ServerOnlyComponent): boolean {
 	const { propName } = component.declared;
@@ -241,7 +252,8 @@ function payloadSeedReads(
 			handedTo: {
 				component: edge.childComponentName,
 				...(edge.importSource ? { file: edge.importSource } : {}),
-				prop: prop.kind === 'spread' ? propName : prop.name,
+				edgeId: edge.id,
+				...(prop.kind !== 'spread' ? { prop: prop.name } : prop.path.length === 0 ? { prop: propName } : {}),
 			},
 		}),
 	);
@@ -359,7 +371,7 @@ function browserReadDiagnostic(
 		artifactKeys: ['source', 'semanticGraph', 'captureAnalysis'],
 		title: 'A server-only prop is read by browser code',
 		message: handedTo
-			? `<${handedTo.component}>${handedTo.file ? ` in ${handedTo.file}` : ''} reads its prop "${handedTo.prop}" again in the browser, in ${read.readIn ?? 'an @if, @for, @try or computed()'}, and "${component.componentName}" gives it \`${read.source}\` from the server-only prop "${propName}" (${description}).`
+			? `<${handedTo.component}>${handedTo.file ? ` in ${handedTo.file}` : ''} reads ${handedTo.prop ? `its prop "${handedTo.prop}"` : 'a prop'} again in the browser, in ${read.readIn ?? 'an @if, @for, @try or computed()'}, and "${component.componentName}" gives it \`${handedTo.prop ? read.source : `{...${read.source}}`}\` from the server-only prop "${propName}" (${description}).`
 			: `"${component.componentName}" reads its server-only prop "${propName}" (${description}) in ${read.role}: \`${read.source}\`. That code runs in the browser after resume.`,
 		why: `"${propName}" exists only while "${component.componentName}" renders on the server. Everything browser code reads is serialized into the page's HTML, so this read would send ${description} to the browser, where anyone viewing the page can read it.`,
 		...(read.span ? { primarySpan: read.span } : {}),
@@ -369,7 +381,9 @@ function browserReadDiagnostic(
 		source: read.source,
 		suggestions: [
 			{
-				message: read.asksServer
+				message: handedTo && !handedTo.prop
+					? `Give <${handedTo.component}> each value it needs by name, as a copy: \`let value = state(${read.source}.someField)\`, then \`value={value}\` instead of the spread. Only the copy is sent to the browser.`
+					: read.asksServer
 					? `Load this through a file in \`api/\`. A route there gets the same visitor's request on the server, \`locals\` included. Then ask it here: \`computed(async () => (await fetch('/api/…')).json())\`.`
 					: handedTo
 						? `Copy the one value in "${component.componentName}", for example \`let ${handedTo.prop} = state(${copied})\`, and give <${handedTo.component}> that copy. Only the copy is sent to the browser.`

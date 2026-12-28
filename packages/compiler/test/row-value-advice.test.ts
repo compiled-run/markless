@@ -55,6 +55,15 @@ test('a row that hands a component state it looks up gets one error with the who
 	);
 });
 
+test('a value handed on under the name of the key keeps the key as it was', async () => {
+	const errors = await refused(
+		FIELDS,
+		'@for (const field of fields; key field.name) { <Field name={errors[field.name]} /> }',
+	);
+	expect(errors[0]!.advice).toContain('({ ...field, shown: errors[field.name] })');
+	expect(errors[0]!.advice).toContain('key row.name)` and read `row.shown`');
+});
+
 test.each([
 	[
 		'an attribute',
@@ -73,6 +82,12 @@ test.each([
 		FIELDS,
 		"@for (const field of fields; index i; key field.name) { <p>{errors[field.name] ? i : 'ok'}</p> }",
 		"fields.map((field, i) => ({ ...field, shown: errors[field.name] ? i : 'ok' }))",
+	],
+	[
+		'a list written with a fallback and a quoted key',
+		"const fields = [{ 'meta.id': 'a' }];",
+		"@for (const field of fields ?? []; key field['meta.id']) { <p>{errors[field['meta.id']]}</p> }",
+		'`const rows = computed(() => (fields ?? []).map((field) => ({ ...field, shown: errors[field[\'meta.id\']] })));`. Then write `@for (const row of rows; key row["meta.id"])`',
 	],
 	[
 		'a list already called rows',
