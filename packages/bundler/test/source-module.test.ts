@@ -1209,6 +1209,18 @@ test('only rows holding text beside other nodes install the row-text loader, bes
 	expect(rowPartNames(both)).toEqual(['branches', 'textRuns']);
 });
 
+test('only a list that text follows installs the loader that keeps its place', () => {
+	const loader = "import('@markless/web/fns/text-beside-rows')";
+	const building = ['web/repeat-runtime', 'web/resume-keyed-repeats', 'web/fns/row-mint'];
+	const beside = repeatDemandMap([...building, 'web/fns/text-beside-rows']);
+	expect(emitResumeModule({ ...baseInput, runtimeDemandMap: beside })).toContain(loader);
+	expect(emitSourceModule({ ...baseInput, environment: 'client', runtimeDemandMap: beside })).toContain(loader);
+	expect(emitResumeModule({ ...baseInput, runtimeDemandMap: repeatDemandMap(building) })).not.toContain(loader);
+	expect(
+		emitResumeModule({ ...baseInput, runtimeDemandMap: repeatDemandMap(building), linkedTextBesideRows: true }),
+	).toContain(loader);
+});
+
 test('only a repeat whose @empty arm shows a live value installs the empty-arm loader, beside any row @if', () => {
 	const loader = "import('@markless/web/fns/empty-arm-slots')";
 	const building = ['web/repeat-runtime', 'web/resume-keyed-repeats', 'web/fns/row-mint'];

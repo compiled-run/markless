@@ -48,6 +48,7 @@ import {
 	readsChangingItem,
 	resolveRowComponentMint,
 	rowFollowedProps,
+	rowFollowedText,
 	rowPlaceNames,
 	rowReadsBesidePatches,
 	rowValueDecidedBy,
@@ -496,8 +497,12 @@ function browserTestReads<Read extends { readonly graphNodeId: string; readonly 
 }
 
 function branchContentReadsField(input: ProtocolViewPayloadInput, branchSiteId: string) {
-	const reads = (input.payloadArena.view.branchContentReads ?? []).filter(
+	const inArm = (input.payloadArena.view.branchContentReads ?? []).filter(
 		(read) => read.branchSiteId === branchSiteId,
+	);
+	const byRow = inArm.length > 0 ? readsTheRowFollows(input, branchSiteId) : [];
+	const reads = inArm.filter(
+		(read) => !byRow.some((own) => own.graphNodeId === read.graphNodeId && JSON.stringify(own.path) === JSON.stringify(read.path)),
 	);
 	return reads.length > 0
 		? {
@@ -508,6 +513,18 @@ function branchContentReadsField(input: ProtocolViewPayloadInput, branchSiteId: 
 				})),
 			}
 		: {};
+}
+
+function readsTheRowFollows(input: ProtocolViewPayloadInput, branchSiteId: string) {
+	const graph = input.semanticGraph;
+	if (!graph) return [];
+	return renderDataOf(input).repeats.flatMap((render) => {
+		const given = rowFollowedTextOf(input, graph, render.repeatId, render.rowChunkId).filter((text) =>
+			text.branchSiteIds.includes(branchSiteId),
+		);
+		const repeat = given.length > 0 && input.payloadArena.view.keyedRepeats.find(({ id }) => id === render.repeatId);
+		return repeat && liveRowComponentMint(input, repeat, render) ? given.flatMap(({ reads }) => reads) : [];
+	});
 }
 
 // State cells declared in an arm body, or in a branch nested in it, written back to their starting value each time that arm opens.
@@ -711,7 +728,7 @@ function keyedRepeatRecords(input: ProtocolViewPayloadInput) {
 					...mintableEmptyArm(input, render),
 					...served,
 					...template,
-					...(mint ? rowPropSlots(input, repeat.id, mint.componentName, template.rowTemplate) : {}),
+					...(mint ? rowPropSlots(input, repeat.id, render.rowChunkId, mint.componentName, template.rowTemplate) : {}),
 					...mintableRowComponent(template.rowComponent ?? mint),
 				};
 		const rowEvent = (
@@ -811,6 +828,7 @@ function keyedRepeatRecords(input: ProtocolViewPayloadInput) {
 					? { rowStartOffset: render.rowStartOffset }
 					: {}),
 				...(render.rowEndOffset !== undefined ? { rowEndOffset: render.rowEndOffset } : {}),
+				...(render.textBeside ? { textBeside: render.textBeside } : {}),
 				...(render.rowRange ? { rowRange: true as const } : {}),
 				...built,
 				...(indexName &&
@@ -1564,19 +1582,30 @@ function mintableRowComponent(rowComponent: RowComponentMint | null): {
 function rowPropSlots(
 	input: ProtocolViewPayloadInput,
 	repeatId: string,
+	rowChunkId: string,
 	componentName: string,
 	rowTemplate: MintableRowTemplate | undefined,
 ): { readonly rowTemplate?: MintableRowTemplate } {
 	const graph = input.semanticGraph;
 	if (!graph) return {};
 	const slots = new Map(
-		rowFollowedProps(graph, repeatId).flatMap(({ prop: { source }, reads }) =>
-			reads ? [[source, { source, reads }] as const] : [],
-		),
+		[
+			...rowFollowedProps(graph, repeatId).map(({ prop: { source }, reads }) => ({ source, reads })),
+			...rowFollowedTextOf(input, graph, repeatId, rowChunkId),
+		].flatMap(({ source, reads }) => (reads ? [[source, { source, reads }] as const] : [])),
 	);
 	return slots.size > 0
 		? { rowTemplate: { html: '', ...rowTemplate, componentName, propSlots: [...slots.values()] } }
 		: {};
+}
+
+function rowFollowedTextOf(input: ProtocolViewPayloadInput, graph: SemanticGraphArtifact, repeatId: string, rowChunkId: string) {
+	return rowFollowedText(
+		{ chunks: renderDataOf(input).chunks, ...payloadRecordHosts(input.payloadArena.view) },
+		graph,
+		repeatId,
+		rowChunkId,
+	);
 }
 
 function rowReachInput(input: ProtocolViewPayloadInput) {
@@ -1726,7 +1755,8 @@ function rowChunkPlan(
 	return rowsDeciding?.length === 0 &&
 		!servedRowsOnly &&
 		!drawsRowArms(plan ?? {}) &&
-		rowFollowedProps(graph, render.repeatId).length === 0
+		rowFollowedProps(graph, render.repeatId).length === 0 &&
+		rowFollowedTextOf(input, graph, render.repeatId, render.rowChunkId).length === 0
 		? null
 		: plan;
 }

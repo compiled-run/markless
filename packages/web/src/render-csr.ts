@@ -36,7 +36,6 @@ import {
 	marklessControlEditsRead,
 	marklessNoteArrivingControlEdits,
 } from './control-edit-hold.ts';
-import type { MarklessIdleHost } from './fns/idle-trigger.ts';
 // Installed by a compiled module whose analysis found attach or onVisible.
 type BehaviorsHost = { readonly __marklessBehaviors?: () => Promise<typeof import('./fns/behaviors.ts')> };
 
@@ -274,8 +273,6 @@ export async function renderCsrRuntime(input: {
 		view.keyedRepeats?.some((repeat) => repeat.rowBehaviors)
 	)
 		await demandRuntime();
-	// Set only by an app module with an `onIdle` record; the runtime it starts at idle queues the hosts.
-	(globalThis as MarklessIdleHost).__mIdle?.wake(output.root, view, demandRuntime);
 	if (hasLiveSharedDefinitions(state))
 		(
 			await (globalThis as SharedInstancesHost).__marklessSharedInstances?.()
