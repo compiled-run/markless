@@ -1,0 +1,100 @@
+{
+	"changes": [
+		{
+			"surface": "perf-guards",
+			"path": [
+				"loadWeight",
+				"linux-x64",
+				"bench /",
+				"jsGzipBytes"
+			],
+			"delta": -14,
+			"reason": "A page drawn in the browser reads a drag's data while the event is sent, and the playground that a docs page loads on scroll carries that runtime and the compiler's line for it.",
+			"date": "2026-12-28"
+		},
+		{
+			"surface": "perf-guards",
+			"path": [
+				"loadWeight",
+				"linux-x64",
+				"bench /records",
+				"jsGzipBytes"
+			],
+			"delta": -14,
+			"reason": "A page drawn in the browser reads a drag's data while the event is sent, and the playground that a docs page loads on scroll carries that runtime and the compiler's line for it.",
+			"date": "2026-12-28"
+		},
+		{
+			"surface": "perf-guards",
+			"path": [
+				"loadWeight",
+				"linux-x64",
+				"bench /settings",
+				"jsGzipBytes"
+			],
+			"delta": -14,
+			"reason": "A page drawn in the browser reads a drag's data while the event is sent, and the playground that a docs page loads on scroll carries that runtime and the compiler's line for it.",
+			"date": "2026-12-28"
+		},
+		{
+			"surface": "perf-guards",
+			"path": [
+				"loadWeight",
+				"linux-x64",
+				"docs /",
+				"jsGzipBytes"
+			],
+			"delta": -8,
+			"reason": "A page drawn in the browser reads a drag's data while the event is sent, and the playground that a docs page loads on scroll carries that runtime and the compiler's line for it.",
+			"date": "2026-12-28"
+		},
+		{
+			"surface": "perf-guards",
+			"path": [
+				"loadWeight",
+				"linux-x64",
+				"docs /concepts/state",
+				"jsGzipBytes"
+			],
+			"delta": -8,
+			"reason": "A page drawn in the browser reads a drag's data while the event is sent, and the playground that a docs page loads on scroll carries that runtime and the compiler's line for it.",
+			"date": "2026-12-28"
+		},
+		{
+			"surface": "perf-guards",
+			"path": [
+				"loadWeight",
+				"linux-x64",
+				"docs /ui/accordion",
+				"jsGzipBytes"
+			],
+			"delta": -8,
+			"reason": "A page drawn in the browser reads a drag's data while the event is sent, and the playground that a docs page loads on scroll carries that runtime and the compiler's line for it.",
+			"date": "2026-12-28"
+		},
+		{
+			"surface": "perf-guards",
+			"path": [
+				"loadWeight",
+				"linux-x64",
+				"docs / scroll",
+				"jsGzipBytes"
+			],
+			"delta": 38,
+			"reason": "A page drawn in the browser reads a drag's data while the event is sent, and the playground that a docs page loads on scroll carries that runtime and the compiler's line for it.",
+			"date": "2026-12-28"
+		},
+		{
+			"surface": "perf-guards",
+			"path": [
+				"loadWeight",
+				"linux-x64",
+				"docs /concepts/state scroll",
+				"jsGzipBytes"
+			],
+			"delta": 38,
+			"reason": "A page drawn in the browser reads a drag's data while the event is sent, and the playground that a docs page loads on scroll carries that runtime and the compiler's line for it.",
+			"date": "2026-12-28"
+		}
+	]
+}

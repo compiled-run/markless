@@ -2,7 +2,6 @@ import { readFile } from 'node:fs/promises';
 import { dirname, relative, resolve } from 'pathe';
 import { describe, expect, test } from 'vitest';
 import { build as viteBuild, type Plugin } from 'vite';
-import { stripEmptyVitePreloadWrappers } from '../src/build/preload-cleanup.ts';
 import { rewriteGeneratedSymbolFacadeImports } from '../src/build/symbol-facade-cleanup.ts';
 import {
 	rewriteGeneratedSymbolTableUrls,
@@ -207,9 +206,6 @@ async function captureBundleSizeTodoMvcBuild() {
 		environment: 'client',
 	});
 
-	for (const chunk of Object.values(bundle).filter(isCapturedChunk)) {
-		chunk.code = stripEmptyVitePreloadWrappers(chunk.code);
-	}
 	rewriteGeneratedSymbolFacadeImports(bundle);
 	const tableRewrite = rewriteGeneratedSymbolTableUrls(bundle);
 	return {

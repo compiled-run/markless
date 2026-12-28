@@ -588,6 +588,11 @@ function assertOptionalKeyedRepeats(record: Record<string, unknown>): void {
 			assertNonNegativeIntegerField(repeat, 'rowStartOffset', context);
 		if (repeat.rowEndOffset !== undefined)
 			assertNonNegativeIntegerField(repeat, 'rowEndOffset', context);
+		if (repeat.textBeside !== undefined && repeat.textBeside !== 'after' && repeat.textBeside !== 'around')
+			throw invalidPayloadShapeError(
+				'markless/view',
+				`Invalid ${context}: expected textBeside after or around when present.`,
+			);
 		if (repeat.rowRange !== undefined && repeat.rowRange !== true)
 			throw invalidPayloadShapeError(
 				'markless/view',

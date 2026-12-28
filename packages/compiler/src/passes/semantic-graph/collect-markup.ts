@@ -22,6 +22,7 @@ import type {
 } from '@markless/yuku/yuku';
 import { is, isIdentifierName } from '@markless/yuku/yuku/utils';
 import { mentionsName } from '../../artifact-helpers/names.ts';
+import { rowsDecidedBy } from '../../artifact-helpers/prop-deciders.ts';
 import { globalEventAttribute, isEventAttribute, normalizeEventName } from '../../ast/events.ts';
 import { getIdentifierName, ownReturns, type FunctionNode } from '../../ast/nodes.ts';
 import { componentExportNames } from '../../ast/component-exports.ts';
@@ -82,7 +83,7 @@ import {
 	type StyleObjectLowering,
 } from './style-object.ts';
 import { componentMarkupRoot } from '../public-render/component-markup-root.ts';
-import { fragmentChildren, hostChildren, isTextSeparator, textMark } from './collect-elements.ts';
+import { fragmentChildren, hostChildren, isTextChild, isTextSeparator, textMark } from './collect-elements.ts';
 import { collectStyleScopes, takesStyleScopeClass } from '../public-render/style-scopes.ts';
 import { PROJECTION_PROP_NAME } from '../public-render/shared-seed-pass.ts';
 import { propsRestSignature } from './spread-event-guard.ts';
@@ -1584,6 +1585,15 @@ function emitDynamicHost(
 	);
 }
 
+// An empty list leaves nothing on the page, so its record says where text stands beside it.
+function noteTextAfterList(builder: ChunkBuilder, { graph }: CollectionContext, textBefore: boolean): void {
+	const slot = builder.slots.at(-1);
+	if (slot?.kind !== 'repeat') return;
+	const repeat = graph.keyedRepeats.find((candidate) => candidate.id === slot.repeatId);
+	if (repeat && rowsDecidedBy(repeat, graph)?.length !== 0)
+		builder.slots[builder.slots.length - 1] = { ...slot, textBeside: textBefore ? 'around' : 'after' };
+}
+
 function emitNodes(
 	nodes: ReadonlyArray<Node>,
 	startPath: ReadonlyArray<number>,
@@ -1595,6 +1605,7 @@ function emitNodes(
 	const startIndex = startPath[startPath.length - 1] ?? 0;
 	let childIndex = startIndex;
 	let previous: Node | null = null;
+	let beforePrevious: Node | null = null;
 	for (const [at, node] of nodes.entries()) {
 		if (isIgnorableStaticTextNode(node)) continue;
 		if (isCatchWithoutTry(node, nodes[at + 1])) {
@@ -1612,6 +1623,9 @@ function emitNodes(
 				asyncArmOrderDiagnostic({ node, filename: context.filename }),
 			);
 		}
+		if (previous?.type === 'JSXForExpression' && isTextChild(node))
+			noteTextAfterList(builder, context, beforePrevious !== null && isTextChild(beforePrevious));
+		beforePrevious = previous;
 		previous = node;
 		childIndex += emitNode(node, [...prefix, childIndex], builder, context, repeat);
 	}

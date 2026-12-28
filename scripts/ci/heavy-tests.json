@@ -55,6 +55,7 @@
 		"packages/bundler/test/browser-only-late-cancel.test.ts",
 		"packages/bundler/test/build-directory-independence.test.ts",
 		"packages/bundler/test/build-emit-burst.test.ts",
+		"packages/bundler/test/builder-config-output.test.ts",
 		"packages/bundler/test/bundle-size-symbol-table.test.ts",
 		"packages/bundler/test/bundler-timings-notice.test.ts",
 		"packages/bundler/test/chunk-import-map.test.ts",
@@ -77,6 +78,7 @@
 		"packages/bundler/test/interaction-closures-build.test.ts",
 		"packages/bundler/test/joined-repeat-keys-build.test.ts",
 		"packages/bundler/test/kernel-placed-rows-fixture.test.ts",
+		"packages/bundler/test/lazy-stylesheets.test.ts",
 		"packages/bundler/test/missing-import.test.ts",
 		"packages/bundler/test/module-sources.test.ts",
 		"packages/bundler/test/music-player-csr-budget.test.ts",
@@ -84,9 +86,9 @@
 		"packages/bundler/test/mutual-recursion-build.test.ts",
 		"packages/bundler/test/native-packing-fixtures.test.ts",
 		"packages/bundler/test/nested-child-compile-error.test.ts",
+		"packages/bundler/test/no-preload-helper.test.ts",
 		"packages/bundler/test/node-in-browser-fixture.test.ts",
 		"packages/bundler/test/old-ending.test.ts",
-		"packages/bundler/test/preload-cleanup-run.test.ts",
 		"packages/bundler/test/prerender-arm-children.test.ts",
 		"packages/bundler/test/prerender-inline-event-record.test.ts",
 		"packages/bundler/test/prerender-late-event-types.test.ts",
@@ -215,6 +217,7 @@
 		"packages/router/test/vite/kept-part-state.test.ts",
 		"packages/router/test/vite/landing-resume-size.test.ts",
 		"packages/router/test/vite/late-writes.test.ts",
+		"packages/router/test/vite/lazy-stylesheets.test.ts",
 		"packages/router/test/vite/link-bridge-static.test.ts",
 		"packages/router/test/vite/live-updates.test.ts",
 		"packages/router/test/vite/lookup-table-imports.test.ts",
@@ -387,8 +390,8 @@
 				"why": "reads the build's in-memory output (write: false) through plugins written in the test, which cannot cross a process boundary"
 			},
 			{
-				"test": "packages/bundler/test/preload-cleanup-run.test.ts",
-				"why": "bundles two plain modules with no Markless in them, and reads the in-memory output (write: false)"
+				"test": "packages/bundler/test/no-preload-helper.test.ts",
+				"why": "bundles plain modules with only the plugin under test, and reads the in-memory output (write: false)"
 			},
 			{
 				"test": "packages/bundler/test/runtime-parts-rebuild.test.ts",

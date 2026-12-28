@@ -20,7 +20,6 @@ type ChunkJob = {
 	readonly task: ChunkTaskName;
 	readonly fileName: string;
 	readonly code: string;
-	readonly context?: unknown;
 };
 
 let native: Promise<typeof import('@markless/compiler/native')> | undefined;
@@ -50,11 +49,11 @@ const compiler = parentPort ? undefined : import('@markless/compiler');
 await (chunkCode ?? compiler);
 post({ ready: true, ms: Date.now() - Number(process.argv[2]) });
 
-async function runChunkJob({ id, task, fileName, code, context }: ChunkJob): Promise<void> {
+async function runChunkJob({ id, task, fileName, code }: ChunkJob): Promise<void> {
 	const [{ runChunkTaskInline }, { clearParsedChunkCode }] = await chunkCode!;
 	const from = performance.now();
 	try {
-		const result = runChunkTaskInline(task, fileName, code, context as never);
+		const result = runChunkTaskInline(task, fileName, code);
 		post({ id, result, ms: performance.now() - from });
 	} catch (error) {
 		post({
