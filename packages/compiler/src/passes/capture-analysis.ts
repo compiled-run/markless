@@ -518,7 +518,8 @@ function importedCaptureSymbols(
 			// An unrouted derive reads its own instance's props, so only a callback needs a row's value from here.
 			.flatMap((slot) => {
 				const kind = slotKind(captureSymbol.kind, slot);
-				if (kind === 'event-handler' || kind === 'callback-prop') return [slot];
+				if (kind === 'event-handler' || kind === 'callback-prop')
+					return [{ ...slot, routes: slot.routes.map(asHandlerReads) }];
 				const routes = slot.routes.filter(
 					(route) =>
 						route.kind !== 'row-local' &&
@@ -674,6 +675,7 @@ function republishedCallbackRoute(
 			(route.composerPath ?? '') +
 			route.callbackSymbolId,
 		...(route.callerEdges === undefined ? {} : { callerEdges: route.callerEdges }),
+		...(route.value ? { value: route.value } : {}),
 	};
 }
 
@@ -1398,6 +1400,7 @@ function captureSlot(
 				: route,
 		);
 	}
+	if (symbol.kind === 'event-handler' || symbol.kind === 'callback-prop') routes = routes.map(asHandlerReads);
 	const fieldPaths = constantFieldPaths(symbol, declaration);
 	if (fieldPaths) routes = keepConstantFields(routes, fieldPaths);
 	// Two reads of the same thing in one symbol stay distinct by arrival order.
@@ -1606,34 +1609,8 @@ function resolvePropCaptureRoute(
 		);
 	}
 	if (prop.kind === 'callback' && forwardedPath.length === 0 && readPath.length === 0) {
-		const callbackSymbol = input.symbolResolver.symbols.find(
-			(symbol): symbol is CallbackPropSymbol =>
-				symbol.kind === 'callback-prop' &&
-				symbol.componentEdgeId === edge.id &&
-				symbol.propName === propName,
-		);
-		if (callbackSymbol) {
-			const composerPath = componentEdgeInstancePath(
-				componentEdgePath.slice(0, edgeIndex),
-				input.semanticGraph.componentEdges,
-			);
-			return {
-				kind: 'callback-route',
-				componentEdgeId: terminalEdgeId,
-				componentEdgePath: edgePathIds,
-				callbackSymbolId: callbackSymbol.id,
-				...(composerPath ? { composerPath } : {}),
-				...(edge.keyedRepeatScopeIds.length > 0 && usesOwnInstance(callbackSymbol)
-					? { writerPieces: edgeIndex }
-					: {}),
-				...(edge.keyedRepeatScopeIds.length === 0 &&
-				readsProps(callbackSymbol) &&
-				(input.inOwnRow || callbackSymbol.elementHandleReads?.length)
-					? { callerEdges: componentEdgePath.length - edgeIndex }
-					: {}),
-				...callbackRowItems(callbackSymbol.source, edge, input),
-			};
-		}
+		const route = callbackRouteOf(componentEdgePath, edgeIndex, propName, input);
+		if (route) return route;
 	}
 
 	const rowItem = rowItemPath(prop.source, edge, input);
@@ -1652,11 +1629,16 @@ function resolvePropCaptureRoute(
 			path: [...rowItem.path, ...forwardedPath, ...readPath],
 			...(rows ? { rows, rowEdgeId: edge.id } : {}),
 		};
+	const handlerRoute =
+		prop.kind === 'opaque' && prop.handlerValue
+			? callbackRouteOf(componentEdgePath, edgeIndex, propName, input)
+			: undefined;
 	return {
 		kind: 'unsupported-opaque',
 		componentEdgeId: terminalEdgeId,
 		componentEdgePath: edgePathIds,
 		expression: prop.source,
+		...(handlerRoute ? { handlerRoute: { ...handlerRoute, value: [...forwardedPath, ...readPath] } } : {}),
 		...(prop.sourceSpan ? { sourceSpan: prop.sourceSpan } : {}),
 		...(readsOnlyRowLocals(prop.source, edge, input) ? { rowValue: true as const } : {}),
 		...(rowItemProp(prop) ? { heldByRow: true as const } : {}),
@@ -1668,6 +1650,44 @@ function resolvePropCaptureRoute(
 }
 
 type CallbackPropSymbol = Extract<PlannedSymbol, { readonly kind: 'callback-prop' }>;
+
+/** The route to the symbol planned for the prop one edge of a path passes, called from the component the path ends at. */
+function callbackRouteOf(
+	componentEdgePath: ReadonlyArray<SemanticComponentEdge>,
+	edgeIndex: number,
+	propName: string,
+	input: CaptureAnalysisInput,
+): Extract<CaptureSlotRoute, { readonly kind: 'callback-route' }> | undefined {
+	const edge = componentEdgePath[edgeIndex]!;
+	const symbol = input.symbolResolver.symbols.find(
+		(candidate): candidate is CallbackPropSymbol =>
+			candidate.kind === 'callback-prop' &&
+			candidate.componentEdgeId === edge.id &&
+			candidate.propName === propName,
+	);
+	if (!symbol) return undefined;
+	const composerPath = componentEdgeInstancePath(
+		componentEdgePath.slice(0, edgeIndex),
+		input.semanticGraph.componentEdges,
+	);
+	return {
+		kind: 'callback-route',
+		componentEdgeId: componentEdgePath.at(-1)!.id,
+		componentEdgePath: componentEdgePath.map((candidate) => candidate.id),
+		callbackSymbolId: symbol.id,
+		...(composerPath ? { composerPath } : {}),
+		...(edge.keyedRepeatScopeIds.length > 0 && usesOwnInstance(symbol) ? { writerPieces: edgeIndex } : {}),
+		...(edge.keyedRepeatScopeIds.length === 0 &&
+		readsProps(symbol) &&
+		(input.inOwnRow || symbol.elementHandleReads?.length)
+			? { callerEdges: componentEdgePath.length - edgeIndex }
+			: {}),
+		...callbackRowItems(symbol.source, edge, input),
+	};
+}
+
+const asHandlerReads = (route: CaptureSlotRoute): CaptureSlotRoute =>
+	route.kind === 'unsupported-opaque' && route.handlerRoute ? route.handlerRoute : route;
 
 function usesOwnInstance(symbol: CallbackPropSymbol): boolean {
 	return [...(symbol.reads ?? []), ...(symbol.writes ?? [])].some(

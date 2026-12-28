@@ -516,6 +516,8 @@ export type SemanticComponentPropBinding =
 			readonly rowFollows?: { readonly repeatId: string; readonly readsState?: true };
 			// The value is a text made of the row's key alone, the same for as long as the row stands.
 			readonly rowKeyText?: true;
+			/** Set when a handler of the child reads this row value: its code with the body locals written out, for the browser to work it out again. */
+			readonly handlerValue?: { readonly source: string; readonly definitionSpans: ReadonlyArray<SourceSpan> };
 			// The value reads nothing the browser can change, so the child keeps the one it rendered with.
 			readonly fixedValue?: true;
 			/** What a fixed value reads of the page's props, and its code with the body locals written out. */
@@ -3287,6 +3289,8 @@ export type PlannedSymbol =
 			readonly kind: 'callback-prop';
 			readonly componentEdgeId: string;
 			readonly propName: string;
+			/** Planned for a prop's `handlerValue`, not a function the author passed. */
+			readonly answersValue?: true;
 			readonly source: string;
 			readonly sourceSpan?: SourceSpan;
 			readonly parameters?: ReadonlyArray<string>;
@@ -3564,6 +3568,8 @@ export type CaptureSlotRoute =
 			readonly componentEdgeId: string;
 			readonly componentEdgePath?: ReadonlyArray<string>;
 			readonly callbackSymbolId: string;
+			/** The callback answers a value the caller's row works out, not a call: this is the path read off what it returns. */
+			readonly value?: ReadonlyArray<string>;
 			/** The instance path of the component whose callback this is, when it is not the module root. */
 			readonly composerPath?: string;
 			// The callback names its own keyed bound row, which places itself by this many of the dispatching row's pieces.
@@ -3648,6 +3654,8 @@ export type CaptureSlotRoute =
 			readonly rowValue?: true;
 			// The expression reads the keyed row, maybe with page state: the row keeps it current in the props of the component it is handed to.
 			readonly heldByRow?: true;
+			/** How a handler gets this value instead. */
+			readonly handlerRoute?: Extract<CaptureSlotRoute, { readonly kind: 'callback-route' }>;
 			// The expression reads nothing the browser can change: the child's own props hold the value it rendered with.
 			readonly fixedValue?: true;
 			readonly unroutableHandler?: { readonly why: string; readonly rewrite: string };

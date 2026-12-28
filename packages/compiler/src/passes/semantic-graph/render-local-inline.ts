@@ -936,6 +936,24 @@ export function inlineHandlerRenderLocals(
 	};
 }
 
+/** A row value written so a handler can work it out in the browser, or null when it reads a local no definition answers. */
+export function rowHandlerValue(
+	expression: Node,
+	state: WalkState,
+): { readonly source: string; readonly definitionSpans: ReadonlyArray<SourceSpan> } | null {
+	const inlined = inlineRenderLocals(expression, state, {
+		leaveCaptureOwned: true,
+		leaveRowItems: true,
+		inlineFunctions: true,
+	});
+	if (inlined.kind !== 'inlined') return null;
+	for (const definition of inlined.definitions) collectDefinitionReads(definition, state);
+	return {
+		source: inlined.source,
+		definitionSpans: inlined.definitions.map((definition) => sourceSpan(definition, state.filename)),
+	};
+}
+
 /** A handler named by a const that a visible factory call returns: each run rebuilds it from that call, then calls it. */
 export function factoryHandlerSource(
 	name: Node,

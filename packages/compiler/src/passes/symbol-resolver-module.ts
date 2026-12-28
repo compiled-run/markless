@@ -114,6 +114,7 @@ type BoundResolverShape = {
 	readonly callbackWriters: boolean;
 	readonly callbackCallers: boolean;
 	readonly routesCallbackSlots: boolean;
+	readonly readsRowValues: boolean;
 	readonly importedCaptureRows: boolean;
 	readonly callsBack: boolean;
 	readonly scopesHostHandles: boolean;
@@ -174,6 +175,9 @@ function boundResolverShape(input: SymbolResolverModuleInput): BoundResolverShap
 		callbackWriters,
 		callbackCallers,
 		routesCallbackSlots,
+		readsRowValues: (input.boundSymbols ?? []).some((row) =>
+			row.captureSlots.some((slot) => slot.route.kind === 'callback-route' && slot.route.value),
+		),
 		importedCaptureRows: input.importedCaptureRows === true,
 		callsBack: (input.boundSymbols ?? []).some((row) =>
 			row.captureSlots.some((slot) => isCallbackRoute(slot.route.kind)),
@@ -219,6 +223,7 @@ function boundResolverHelperNames(shape: BoundResolverShape): string[] {
 function boundResolverImports({
 	scopesWidgetGraphs,
 	routesCallbackSlots,
+	readsRowValues,
 	rowed,
 	keyedRowLocals,
 	callbackRowItems,
@@ -247,6 +252,9 @@ function boundResolverImports({
 		...(routesCallbackSlots
 			? [`import { marklessCallbackSlotTarget, marklessInvokeCallbackSlot } from '@markless/web/fns/callback-slot';`, '']
 			: []),
+		...(readsRowValues
+			? [`import { marklessRowValue } from '@markless/web/fns/row-value';`, '']
+			: []),
 		...(callbackCallers
 			? [`import { marklessWriterRowGraph } from '@markless/web/fns/row-bound-path';`, '']
 			: []),
@@ -272,6 +280,7 @@ function boundResolverHelperLines({
 	callbackWriters,
 	callbackCallers,
 	routesCallbackSlots,
+	readsRowValues,
 	importedCaptureRows,
 	callsBack,
 	scopesHostHandles,
@@ -323,6 +332,7 @@ function boundResolverHelperLines({
 		'			if (route.kind === "passthrough-route") return context.graph.read("prop:props", [route.propName, ...(route.path ?? []), ...(slot.path ?? [])]);',
 		`			if (route.kind === "row-local") return route.path.reduce((value, key) => value == null ? value : value[key], ${rowed && keyedRowLocals ? 'route.rows ? marklessRowLocal(bound, context.graph, route) : ' : ''}context.locals?.[route.itemName]);`,
 		// A prop the child's module could only read as a value may be filled with a callback here.
+		...(readsRowValues ? ['			if (route.kind === callbackRoute && route.value) return marklessRowValue(capture.invoke(slotId, []), route.value);'] : []),
 		'			if (route.kind === callbackRoute || route.kind === "callback-slot-route") return (...args) => capture.invoke(slotId, args);',
 		'			throw new Error(`Capture slot ${slotId} is a callback route`);',
 		'		},',
