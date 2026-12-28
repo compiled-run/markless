@@ -48,7 +48,7 @@ export function createRenderData(input: {
 		root: semanticGraph.markup.root,
 		chunks: semanticGraph.markup.chunks,
 		// What the build alone asks of an element stays out of the page.
-		hosts: semanticGraph.hostNodes.map(({ inputType: _inputType, ...host }) => ({ ...host, hostNodeId: host.id })),
+		hosts: semanticGraph.hostNodes.map(({ inputType: _inputType, inputReadonly: _inputReadonly, ...host }) => ({ ...host, hostNodeId: host.id })),
 		initialValues: semanticGraph.graphBindings.flatMap((binding) =>
 			initialValue(binding, symbolResolver),
 		),

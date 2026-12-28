@@ -748,8 +748,11 @@ is text, such as `n.toFixed(2)`. A write that changes the number, such as a
 limit or a button, lands as it is. The build marks the inputs this can happen
 to (`numberField` on the template read): `type="number"` or a type it cannot
 tell, and a text field whose value is not known to be text: state that starts as
-text, a template literal, `String(…)`, a string method, or text joined with `+`. Only the update of
-a marked input loads `@markless/web/fns/number-field`. Validated by
+text, a template literal, `String(…)`, a string method, or text joined with `+`.
+State whose first value is unknown counts as text when all that is stored in it is
+text, such as the field's own. State in a `shared()` instance follows the same
+rule. An input written `readonly` is never marked. Only the update of a marked
+input loads `@markless/web/fns/number-field`. Validated by
 `packages/router/test/vite/typing-into-fields.test.ts`.
 
 Choosing a radio button unchecks the one before it without an event, and that

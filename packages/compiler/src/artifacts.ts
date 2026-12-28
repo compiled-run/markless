@@ -1369,6 +1369,8 @@ export type SemanticHostNode = {
 	readonly tagName: string;
 	/** An input's type in lower case when it is written and not `text`; `unknown` when only the page knows it. */
 	readonly inputType?: string;
+	/** An input written `readonly`, so a visitor never types in it. */
+	readonly inputReadonly?: true;
 	/** Where the element is written; native builds name it in their refusals. */
 	readonly sourceSpan?: SourceSpan;
 	// Present when the element renders inside an @try/@pending/@catch arm:

@@ -245,6 +245,7 @@ export function collectElement(node: JSXElement, state: WalkState, walk: Semanti
 			id: hostNodeId,
 			tagName: tagName ?? '*',
 			...(inputType === 'text' ? {} : { inputType }),
+			...(tagName === 'input' && isWrittenReadonly(node) ? { inputReadonly: true as const } : {}),
 			...(hostSpan ? { sourceSpan: hostSpan } : {}),
 			...(state.currentAsyncBoundaryId
 				? {
@@ -2512,6 +2513,14 @@ function writtenInputType(node: JSXElement): string {
 	if (!type || isSpreadAttribute(type)) return attributes.some(isSpreadAttribute) ? 'unknown' : 'text';
 	const literal = unwrapExpressionContainer(type.value);
 	return literal?.type === 'Literal' && typeof literal.value === 'string' ? literal.value.toLowerCase() : 'unknown';
+}
+
+function isWrittenReadonly(node: JSXElement): boolean {
+	return getElementAttributes(node).some((attribute) => {
+		if (isSpreadAttribute(attribute) || getIdentifierName(attribute.name)?.toLowerCase() !== 'readonly') return false;
+		const literal = unwrapExpressionContainer(attribute.value);
+		return !attribute.value || (literal?.type === 'Literal' && literal.value === true);
+	});
 }
 
 // A hidden input or a button carries its value attribute as its value, which a form reset never changes.
