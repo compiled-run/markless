@@ -1,0 +1,22 @@
+import { computed, state } from '@markless/core';
+import { ask } from './answers.ts';
+
+export default function MeterPage() @{
+	let round = state(0);
+	const power = computed(async () => {
+		round;
+		return await ask('power');
+	});
+	const water = computed(async () => {
+		round;
+		return await ask('water');
+	});
+	<main>
+		<button type="button" data-measure onClick={() => round++}>measure</button>
+		@try {
+			<p data-meter>{power.value} kW, {water.value} l</p>
+		} @pending {
+			<p>Measuring</p>
+		}
+	</main>
+}
