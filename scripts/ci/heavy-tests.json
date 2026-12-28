@@ -302,6 +302,7 @@
 		"packages/router/test/vite/storage-in-shared.test.ts",
 		"packages/router/test/vite/storage-key-across-modules.test.ts",
 		"packages/router/test/vite/storage-key-sibling-modules.test.ts",
+		"packages/router/test/vite/storage-long-values.test.ts",
 		"packages/router/test/vite/storage-tabs.test.ts",
 		"packages/router/test/vite/stream-arm-adopted.test.ts",
 		"packages/router/test/vite/stream-settle-failure.test.ts",
