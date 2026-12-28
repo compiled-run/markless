@@ -1,0 +1,28 @@
+{
+	"changes": [
+		{
+			"surface": "perf-guards",
+			"path": [
+				"loadWeight",
+				"linux-x64",
+				"docs / scroll",
+				"jsGzipBytes"
+			],
+			"delta": 43,
+			"reason": "The runtime that draws the live examples in the browser, loaded after scrolling, looks whether the page it draws holds an onIdle before it starts it at idle, and cleans up a page that is taken away before it started. Nothing at load.",
+			"date": "2026-12-28"
+		},
+		{
+			"surface": "perf-guards",
+			"path": [
+				"loadWeight",
+				"linux-x64",
+				"docs /concepts/state scroll",
+				"jsGzipBytes"
+			],
+			"delta": 43,
+			"reason": "The runtime that draws the live examples in the browser, loaded after scrolling, looks whether the page it draws holds an onIdle before it starts it at idle, and cleans up a page that is taken away before it started. Nothing at load.",
+			"date": "2026-12-28"
+		}
+	]
+}
