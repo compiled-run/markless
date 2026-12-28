@@ -68,6 +68,7 @@ export function mdxTransformPlugin(): Plugin {
 					specifiers: route.specifiers.keys(),
 					spans: () => mdxImportSpans(code, filename, route.specifiers),
 					resolve: (specifier) => this.resolve(specifier, id, { skipSelf: true }),
+					environment: this.environment,
 				});
 				// An MDX page passes only literals, so the bundler can tell which arms each component it renders shows.
 				if (recordInstances) {

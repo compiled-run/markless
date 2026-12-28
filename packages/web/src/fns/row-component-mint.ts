@@ -61,6 +61,7 @@ import type {
 	ResumeDomComment,
 	ResumeDomElement,
 	ResumeDomNode,
+	PaintSnapshot,
 	ResumeKeyedRepeatRecord,
 	ResumeRenderDataThunk,
 	ResumeRowRoot,
@@ -70,6 +71,8 @@ import type {
 // False when no @for of the app joins its key from fields, so each joined-key branch folds away.
 declare const __MARKLESS_CLOSED_ROW_LISTS__: boolean;
 declare const __MARKLESS_JOINED_KEYS__: boolean;
+declare const __MARKLESS_ROW_PROP_VALUES__: boolean;
+const rowProps = typeof __MARKLESS_ROW_PROP_VALUES__ === 'undefined' || __MARKLESS_ROW_PROP_VALUES__;
 
 /**
  * The row a resumed client builds when the row IS a component.
@@ -116,6 +119,8 @@ export type MintedRow = {
 	readonly rowIndex: number;
 	/** The nodes of the row this one replaced under the same key. */
 	replaced?: ReadonlyArray<ResumeDomNode>;
+	/** Its `propSlots` values. */
+	propValues?: RowPropValues;
 };
 
 /** A row built and not registered yet. */
@@ -162,7 +167,7 @@ function subscriptionEnder(host: RowComponentMintHost): (node: ResumeDomNode) =>
 
 export type RowComponentMintApi = {
 	/** Ends every subscription inside the rows that leave; their handlers and handles stay for a dispatch still running in them. */
-	readonly releaseRows: (rows: ReadonlyArray<ResumeRowRoot>, staying: ReadonlySet<ResumeRowRoot>) => void;
+	readonly releaseRows: (rows: Iterable<ResumeRowRoot>, staying: ReadonlySet<ResumeRowRoot>) => void;
 	readonly renderEmptyArm: typeof renderEmptyArm;
 	readonly servedEmptyArm: typeof servedEmptyArm;
 	/** Only on a page with a list that text follows. */
@@ -196,8 +201,39 @@ export type RowComponentMintApi = {
 		live: Map<unknown, ResumeRowRoot>,
 		servedItems?: Map<unknown, readonly [unknown, number, unknown?]>,
 		registerRow?: (rowRoot: ResumeRowRoot, rowKey: unknown, arms?: true) => void,
+		/** What the served rows' `propSlots` read when those rows were painted. */
+		painted?: PaintedReads,
 	): Awaitable<() => Promise<void>>;
 };
+
+type PaintedReads = NonNullable<PaintSnapshot['moved']['values']>;
+/** What a row's `propSlots` hold, by source; a value only a closed @if arm of the row shows may not be readable and is left out. */
+type RowPropValues = ReadonlyMap<string, unknown>;
+/** Those values for an item, now or as `painted` had the page state. */
+type RowPropReader = (item: unknown, index: number, painted?: PaintedReads) => RowPropValues;
+
+function rowPropReader(repeat: ResumeKeyedRepeatRecord, graph: RuntimeGraph, read: RowSlotReader): RowPropReader {
+	return (item, index, painted) => {
+		const from: RowMintGraph = painted
+			? {
+					read(graphNodeId, path = []) {
+						for (const [at, value] of painted)
+							if (at.graphNodeId === graphNodeId && (at.path ?? []).every((step, depth) => step === path[depth]))
+								return path
+									.slice(at.path?.length ?? 0)
+									.reduce<unknown>((held, key) => Object(held)[key], value);
+						return graph.read(graphNodeId, path);
+					},
+				}
+			: graph;
+		const values = new Map<string, unknown>();
+		for (const { source } of repeat.rowTemplate!.propSlots!)
+			try {
+				values.set(source, read(source, item, index, from));
+			} catch {}
+		return values;
+	};
+}
 
 export function marklessRowComponentMint(
 	renderData: ResumeRenderDataThunk | undefined,
@@ -264,8 +300,22 @@ export function marklessRowComponentMint(
 	// The page's render data ships in the page's own pack, so the first row build evaluates it, not the mint's load.
 	void Promise.resolve(loadEvaluator()).catch(() => undefined);
 	void Promise.resolve(loadInstanceScope()).catch(() => undefined);
+	// Held once loaded, so a row drawn at the write waits for nothing.
+	const propReaders = new WeakMap<ResumeKeyedRepeatRecord, Awaitable<RowPropReader>>();
+	const propReader = (repeat: ResumeKeyedRepeatRecord): Awaitable<RowPropReader> | undefined => {
+		if (!repeat.rowComponent || !repeat.rowTemplate?.propSlots || !graph || !renderData) return undefined;
+		const held = propReaders.get(repeat);
+		if (held) return held;
+		const loading = marklessThen(marklessRowSlotReader(renderData, repeat, graph), (read) => {
+			const values = rowPropReader(repeat, graph, read!);
+			propReaders.set(repeat, values);
+			return values;
+		});
+		propReaders.set(repeat, loading);
+		return loading;
+	};
 	if (host) host.endInside ??= subscriptionEnder(host);
-	return {
+	const mint: RowComponentMintApi = {
 		releaseRows(rows, staying) {
 			for (const row of rows) if (!staying.has(row)) (row.nodeType === 1 ? [row] : rowRangeNodes(row)).forEach((node) => host?.endInside?.(node));
 		},
@@ -281,13 +331,22 @@ export function marklessRowComponentMint(
 			const rowKey = rowKeyOf(item, repeat),
 				row = prepared.get(listOf(repeat))?.get(rowKey);
 			if (row) renderedFor(repeat).set(rowKey, [itemCopy(item), row.rowIndex, itemCopy(outerRead(repeat))]);
+			if (rowProps && row) renderedFor(repeat).get(rowKey)![3] = row.propValues;
 			return row?.rowRoot;
 		},
 		slotReader: (repeat, rowGraph) => marklessRowSlotReader(renderData, repeat, rowGraph),
-		rows(repeat, parent, live, servedItems, registerRow) {
+		rows(repeat, parent, live, servedItems, registerRow, painted) {
 			// A refusal answers as a rejection, the shape every caller already has;
 			// only a warm build skips the wait.
 			try {
+				if (rowProps) {
+					const reader = propReader(repeat);
+					if (marklessIsThenable(reader))
+						return (reader as Promise<RowPropReader>).then(() =>
+							mint.rows(repeat, parent, live, servedItems, registerRow, painted),
+						);
+				}
+				const valuesOf = rowProps ? (propReaders.get(repeat) as RowPropReader | undefined) : undefined;
 				const preparedRows = new Map<unknown, MintedRow>();
 				const built = new Map<unknown, WaitingRow | undefined>();
 				prepared.set(listOf(repeat), preparedRows);
@@ -299,14 +358,17 @@ export function marklessRowComponentMint(
 				let wrapperRead: RowSlotReader | undefined;
 				const outer = outerRead(repeat);
 				// Rows the list took over as it was wired replace what it knew from the last time it was shown.
-				for (const [rowKey, [item, rowIndex]] of servedItems ?? [])
+				for (const [rowKey, [item, rowIndex]] of servedItems ?? []) {
 					rendered.set(rowKey, [item, rowIndex, outer && (repeat as NestedRecord).servedOuter]);
+					if (rowProps) rendered.get(rowKey)![3] = valuesOf?.(item, rowIndex, painted ?? []);
+				}
 				servedItems?.clear();
 				const sameOuter = (from: RenderedFrom | undefined) => !outer || sameItem(from?.[2], outer, 0);
 				// A row that shows its index, or the row around it, is stale once that changes, even under the same item.
 				const current = (item: unknown, rowIndex: number) => {
 					const rowKey = rowKeyOf(item, repeat),
 						from = rendered.get(rowKey);
+					if (rowProps && valuesOf && !sameItem(from?.[3], valuesOf(item, rowIndex), 0)) return false;
 					return (
 						live.has(rowKey) &&
 						sameItem(from?.[0], item, 0) &&
@@ -362,10 +424,13 @@ export function marklessRowComponentMint(
 												),
 											};
 											const liveRow = live.get(rowKey);
+											const drawnValues = valuesOf && (itemCopy(valuesOf(item, rowIndex)) as RowPropValues);
 											return marklessThen(renderComponentRow(rowInput), (after) => {
 												const wait = (next: WaitingRow | undefined): void => {
 													built.set(rowKey, next);
-													if (next) preparedRows.set(rowKey, next.row);
+													if (!next) return;
+													if (drawnValues) next.row.propValues = drawnValues;
+													preparedRows.set(rowKey, next.row);
 												};
 												if (!liveRow) return wait({ row: placeMintedRow(rowInput, after) });
 												const earlier = uncommitted.get(live)?.rows.get(rowKey);
@@ -377,6 +442,8 @@ export function marklessRowComponentMint(
 													!repeat.rowComponent?.rowChunkId &&
 													sameItem(from?.[0], item, 0) &&
 													sameOuter(from) &&
+													(!rowProps || sameItem(from?.[3], drawnValues, 0)) &&
+													!after.rendered.view.branches?.length &&
 													keepsState(after);
 												return marklessThen(
 													moved
@@ -386,9 +453,11 @@ export function marklessRowComponentMint(
 																item: from?.[0],
 																rowIndex: from?.[1] ?? rowIndex,
 																outer: from?.[2],
+																...(rowProps && { propValues: from?.[3] }),
 															}),
 													(before) => marklessThen(before && from && !moved && withoutArms?.(rowInput, from, liveRow, before, after), (still) => {
 														rendered.set(rowKey, [itemCopy(item), rowIndex, itemCopy(outer)]);
+														if (rowProps) rendered.get(rowKey)![3] = drawnValues;
 														const writes =
 															!unregistered && before && (moved ? [] : still ? still[1] : rowWrites(rowGraph, parent, repeat, before, after, liveRow));
 														if (writes) {
@@ -448,6 +517,7 @@ export function marklessRowComponentMint(
 			}
 		},
 	};
+	return mint;
 }
 
 /**
@@ -544,7 +614,8 @@ function oneRowRenderAtATime<T>(render: () => Awaitable<T>): Awaitable<T> {
 	return answered;
 }
 
-type RenderedFrom = readonly [item: unknown, rowIndex: number, outer?: unknown];
+/** What a live row was last drawn from. */
+export type RenderedFrom = [item: unknown, rowIndex: number, outer?: unknown, propValues?: RowPropValues];
 
 // The enclosing row, for a list whose rows are drawn again when it changes.
 function outerRead(repeat: ResumeKeyedRepeatRecord): unknown {
@@ -565,6 +636,8 @@ type ComponentRowInput = {
 	readonly rowIndex: number;
 	/** The enclosing row to render against; absent, the one the row stands in now. */
 	readonly outer?: unknown;
+	/** Its `propSlots` values to render with, by source; absent, each is worked out now. */
+	readonly propValues?: ReadonlyMap<string, unknown>;
 	readonly graph: RuntimeGraph;
 	readonly enclosing: EnclosingWidgets;
 	readonly loadSymbol: (symbolId: string) => unknown;
@@ -687,6 +760,8 @@ export function renderComponentRow(input: ComponentRowInput): Awaitable<Rendered
 						item: input.item,
 						rowKey: input.rowKey,
 						rowIndex: input.rowIndex,
+						...((typeof __MARKLESS_ROW_PROP_VALUES__ === 'undefined' || __MARKLESS_ROW_PROP_VALUES__) &&
+							input.propValues && { propValues: input.propValues }),
 						rowPlace: rowPlaceOf(input),
 						rowPath: (input.repeat as NestedRecord).rowPath,
 						loadSymbol: input.loadSymbol,
@@ -849,7 +924,7 @@ function replaceRow(
 	if (path && path.length && row.rowRoot.nodeType === 1) refocus(parent, [[row.rowRoot, path]]);
 }
 
-function sameItem(left: unknown, right: unknown, depth: number): boolean {
+export function sameItem(left: unknown, right: unknown, depth: number): boolean {
 	if (Object.is(left, right)) return true;
 	if (!left || !right || typeof left !== 'object' || typeof right !== 'object' || depth > 32)
 		return false;

@@ -1,0 +1,9 @@
+import Layout from './layout.tsui';
+
+export default function Titled({ children }: { children?: unknown }) @{
+	<Layout>
+		<h3>titled</h3>
+		{children}
+		<footer>end</footer>
+	</Layout>
+}

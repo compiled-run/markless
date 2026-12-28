@@ -1,0 +1,50 @@
+import { state } from '@markless/core';
+
+type Line = { readonly id: number; name: string; done: boolean };
+type Order = { lines: Line[] } | null;
+
+function Count({ at, value }: { at: string; value: number }) @{
+	<p data-at={at}>{value}</p>
+}
+
+function Names({ at, value }: { at: string; value: readonly Line[] }) @{
+	<ul data-at={at}>
+		@for (const line of value; key line.id) {
+			<li>{line.name}</li>
+		}
+	</ul>
+}
+
+function Badge({ at, value }: { at: string; value: { label: string; many: number } }) @{
+	<p data-at={at}>{value.label} {value.many}</p>
+}
+
+function Basket({ order }: { order: Order }) @{
+	<Count at="relayed" value={(order?.lines ?? []).filter((line) => line.done).length} />
+}
+
+export default function Page() @{
+	let order = state<Order>(null);
+	let label = state('new');
+	let tables = state([{ id: 1 }]);
+	function open() {
+		return (order?.lines ?? []).filter((line) => !line.done);
+	}
+	<main>
+		<button type="button" data-order onClick={() => (order = { lines: [{ id: 1, name: 'tea', done: false }, { id: 2, name: 'jam', done: false }] })}>order</button>
+		<button type="button" data-done onClick={() => { if (order) order.lines[0].done = true; }}>done</button>
+		<button type="button" data-label onClick={() => (label = 'paid')}>label</button>
+		<button type="button" data-cancel onClick={() => (order = null)}>cancel</button>
+		<Count at="count" value={(order?.lines ?? []).length} />
+		<Names at="names" value={(order?.lines ?? []).filter((line) => !line.done)} />
+		<Names at="helper" value={open()} />
+		<Badge at="badge" value={{ label, many: order?.lines.length ?? 0 }} />
+		<Basket order={order} />
+		@for (const table of tables; key table.id) {
+			<section>
+				<Names at="row-helper" value={open()} />
+				<Badge at="row-badge" value={{ label, many: 1 }} />
+			</section>
+		}
+	</main>
+}

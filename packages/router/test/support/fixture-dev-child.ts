@@ -10,7 +10,7 @@ const server = await createServer({
 	root,
 	configFile: false,
 	logLevel: 'warn',
-	resolve: { alias: { '@': root } },
+	resolve: { alias: { '@': root }, tsconfigPaths: process.argv[4] === 'tsconfig-paths' },
 	plugins: [markless(), router()],
 	// The fixture is copied outside the workspace; Nitro's dev entry and the packages stay inside it.
 	server: {

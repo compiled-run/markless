@@ -6,16 +6,17 @@ export function marklessTextBesideRows() {
 	return { firstRowPlace };
 }
 
-/** Where the first row goes when no row stays. Between two texts, an emptied list leaves the mark that a list served empty has. Asked for each row that leaves, once the row's own comments are gone; the last one has the answer. */
+/** What follows the list. Asked while its rows are on the page, but after the comments of those that leave are gone. Between two texts, a list that no row stays in gets the mark that a list served empty has. */
 function firstRowPlace(
 	parent: ResumeDomElement,
 	{ rowStartOffset, rowEndOffset, textBeside }: ResumeKeyedRepeatRecord,
 	last: ResumeDomNode | undefined,
+	staying: unknown,
 ): ResumeDomNode | undefined {
 	if (!textBeside) return undefined;
 	if (last) {
 		const next = (last as { readonly nextSibling?: ResumeDomNode | null }).nextSibling;
-		if (textBeside !== 'around' || next?.nodeType !== 3) return next ?? undefined;
+		if (staying || textBeside !== 'around' || next?.nodeType !== 3) return next ?? undefined;
 		const mark = (parent as MarkedParent).ownerDocument.createComment('');
 		(parent as MarkedParent).insertBefore(mark, next);
 		return mark;

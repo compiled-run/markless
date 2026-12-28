@@ -12,6 +12,7 @@ import {
 import { marklessSettled, marklessThen, type Awaitable } from '../ssr-data/awaitable.ts';
 
 declare const __MARKLESS_ROW_BEHAVIORS__: boolean;
+declare const __MARKLESS_ROW_PROP_VALUES__: boolean;
 import type {
 	ComposedArmRecordQualifier,
 	ResumeAsyncBoundaryRecord,
@@ -28,6 +29,7 @@ type RowTemplate = MarklessRowTemplate;
 type RowTemplateSlot =
 	| NonNullable<RowTemplate['textSlots']>[number]
 	| NonNullable<RowTemplate['attributeSlots']>[number]
+	| NonNullable<RowTemplate['propSlots']>[number]
 	| NonNullable<RowTemplate['branchSlots']>[number];
 
 // A composed child's compiled symbols spell the child module's own graph node
@@ -1214,6 +1216,8 @@ function composedBoundaryArmRecords(
 	});
 	const qualifyRowTemplate = (rowTemplate: RowTemplate): RowTemplate => ({
 		...qualifySlots(rowTemplate),
+		...((typeof __MARKLESS_ROW_PROP_VALUES__ === 'undefined' || __MARKLESS_ROW_PROP_VALUES__) &&
+			rowTemplate.propSlots && { propSlots: rowTemplate.propSlots.map(qualifyRowSlot) }),
 		...(rowTemplate.branchSlots && {
 			branchSlots: rowTemplate.branchSlots.map((branch) => ({
 				...qualifyRowSlot(branch),
