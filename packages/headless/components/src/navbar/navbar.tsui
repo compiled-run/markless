@@ -341,7 +341,7 @@ export function NavbarItemContent({
 			: undefined,
 	);
 
-	// Closed hides the panel, never detaches it: the trigger points at this element's minted id, and an enlisted element removed from the document leaves the overlay stack's marks behind.
+	// Closed hides the panel, never detaches it: the trigger points at this element's minted id.
 	// `overlay` is a bare attribute the primitive reads; while enlisted it reports Escape and outside presses as `dismiss`, closing nothing and moving no focus itself.
 	<div
 		{...rest}

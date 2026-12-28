@@ -46,14 +46,9 @@
  * reach includes the keyboard: a live region behind it stays announceable, so
  * focus that Tab carries out of the modal is sent back to where it came from.
  *
- * An enlisted element must still be attached when it hides. An element removed
- * from the document while it is on the stack leaves its background marks behind,
- * so families hide their surface rather than unmounting it. Teardown makes that
- * violation inevitable anyway - a navigation or a test unwind detaches whatever
- * was open - so the stack drops a detached entry the moment it would receive a
- * dismissal, and says so with a dev-build console.error naming the element.
- * Pruning is the repair, not the rule: without it the corpse is topmost and
- * every gesture aimed at the live surface underneath it disappears.
+ * An enlisted element that leaves the document, with the list row or the `@if` it
+ * stands in, leaves the stack too and gives back what it took from the page. Only
+ * while something is enlisted does this module watch for that.
  *
  * A dismissal that finds nothing live to report to is not spent. It is left
  * primed for the next installation, the same way the resumer leaves the Escape
@@ -131,6 +126,7 @@ const authoredMarks: Record<BackgroundAttribute, WeakSet<Element>> = {
 };
 
 let listeningDocument: Document | undefined;
+let removals: MutationObserver | undefined;
 let scrollLocks = 0;
 let releaseScroll: (() => void) | undefined;
 
@@ -248,8 +244,8 @@ function liveTop(accept: (entry: OverlayEntry) => boolean = () => true): Overlay
 	for (let index = stack.length - 1; index >= 0; index -= 1) {
 		const entry = stack[index];
 		if (!entry) continue;
+		// A gesture can come before the watcher has seen the removal.
 		if (!entry.element.isConnected) {
-			reportDetachedEntry(entry.element);
 			release(entry.element);
 			continue;
 		}
@@ -260,14 +256,6 @@ function liveTop(accept: (entry: OverlayEntry) => boolean = () => true): Overlay
 
 const isHint = (entry: OverlayEntry): boolean => entry.hint;
 const isSurface = (entry: OverlayEntry): boolean => !entry.hint;
-
-function reportDetachedEntry(element: HTMLElement): void {
-	if (!import.meta.env?.DEV) return;
-	console.error(
-		'markless: an overlay element was removed from the document while it was still enlisted, so it was dropped from the overlay stack. An enlisted element must still be attached when it hides - hide the surface instead of unmounting it.',
-		element,
-	);
-}
 
 function enlist(element: HTMLElement, becameShown: boolean): void {
 	if (findEntry(element)) return;
@@ -442,7 +430,7 @@ function lockScroll(owner: Document): () => void {
 	};
 }
 
-/* Document listeners, added only while something is enlisted */
+/* Document listeners and the watch for removals, there only while something is enlisted */
 
 function listen(owner: Document): void {
 	if (listeningDocument === owner) return;
@@ -450,6 +438,8 @@ function listen(owner: Document): void {
 	owner.addEventListener('keydown', onKeyDown, true);
 	owner.addEventListener('pointerdown', onPointerDown, true);
 	owner.addEventListener('focusin', onFocusIn, true);
+	removals = new MutationObserver(releaseRemoved);
+	removals.observe(owner, { childList: true, subtree: true });
 	listeningDocument = owner;
 }
 
@@ -458,7 +448,12 @@ function stopListening(): void {
 	listeningDocument.removeEventListener('keydown', onKeyDown, true);
 	listeningDocument.removeEventListener('pointerdown', onPointerDown, true);
 	listeningDocument.removeEventListener('focusin', onFocusIn, true);
-	listeningDocument = undefined;
+	removals?.disconnect();
+	listeningDocument = removals = undefined;
+}
+
+function releaseRemoved(): void {
+	for (const { element } of [...stack].reverse()) if (!element.isConnected) release(element);
 }
 
 function onFocusIn(event: FocusEvent): void {

@@ -1626,7 +1626,9 @@ function resolvePropCaptureRoute(
 				...(edge.keyedRepeatScopeIds.length > 0 && usesOwnInstance(callbackSymbol)
 					? { writerPieces: edgeIndex }
 					: {}),
-				...(input.inOwnRow && edge.keyedRepeatScopeIds.length === 0 && readsProps(callbackSymbol)
+				...(edge.keyedRepeatScopeIds.length === 0 &&
+				readsProps(callbackSymbol) &&
+				(input.inOwnRow || callbackSymbol.elementHandleReads?.length)
 					? { callerEdges: componentEdgePath.length - edgeIndex }
 					: {}),
 				...callbackRowItems(callbackSymbol.source, edge, input),
