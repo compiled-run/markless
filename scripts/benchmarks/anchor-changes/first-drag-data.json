@@ -1,0 +1,40 @@
+{
+	"changes": [
+		{
+			"surface": "perf-guards",
+			"path": [
+				"loadWeight",
+				"linux-x64",
+				"docs /concepts/state",
+				"executedChars"
+			],
+			"delta": 283,
+			"reason": "The playground's compile worker holds the page renderer, which now also writes the drag data script (#1261). It loads only when a playground scrolls into view.",
+			"date": "2026-12-27"
+		},
+		{
+			"surface": "perf-guards",
+			"path": [
+				"loadWeight",
+				"linux-x64",
+				"docs / scroll",
+				"jsGzipBytes"
+			],
+			"delta": 1189,
+			"reason": "The playground's compile worker holds the page renderer, which now also writes the drag data script (#1261). It loads only when a playground scrolls into view.",
+			"date": "2026-12-27"
+		},
+		{
+			"surface": "perf-guards",
+			"path": [
+				"loadWeight",
+				"linux-x64",
+				"docs /concepts/state scroll",
+				"jsGzipBytes"
+			],
+			"delta": 1189,
+			"reason": "The playground's compile worker holds the page renderer, which now also writes the drag data script (#1261). It loads only when a playground scrolls into view.",
+			"date": "2026-12-27"
+		}
+	]
+}
