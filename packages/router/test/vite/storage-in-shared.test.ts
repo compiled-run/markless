@@ -135,6 +135,48 @@ export default function Order() @{
 	</main>
 }
 `,
+	'lib/Buttons.tsui': `import { cart } from './Cart.tsui';
+
+export function Heading() @{
+	<h2>Order again</h2>
+}
+
+export function BuyCup() @{
+	<button type="button" data-cup onClick={() => cart.add('cup')}>Buy a cup</button>
+}
+
+function Plate() @{
+	<button type="button" data-plate onClick={() => cart.add('plate')}>Buy a plate</button>
+}
+
+export function Lines() @{
+	<i data-lines>{cart.count}</i>
+}
+
+export function PlateOffer() @{
+	<p>Plates <Plate /></p>
+}
+`,
+	'pages/buttons.tsui': `import Count from '../lib/Cart.tsui';
+import { BuyCup, PlateOffer } from '../lib/Buttons.tsui';
+
+export default function Buttons() @{
+	<main>
+		<Count />
+		<BuyCup />
+		<PlateOffer />
+	</main>
+}
+`,
+	'pages/lines.tsui': `import { BuyCup, Lines } from '../lib/Buttons.tsui';
+
+export default function Page() @{
+	<main>
+		<Lines />
+		<BuyCup />
+	</main>
+}
+`,
 	'pages/pre.tsui': `import Lamp from '../lib/Lamp.tsui';
 import Switch from '../lib/Switch.tsui';
 
@@ -298,4 +340,27 @@ test('on a page whose @try part arrived later, a handler reads a shared computed
 			await load(page, '/order', true);
 			expect(await text(page, '[data-count]')).toBe('2');
 		});
+});
+
+test('a button that is not the first component of its file reads a shared computed from its first press', async () => {
+	for (const [first, second] of [
+		['[data-cup]', '[data-plate]'],
+		['[data-plate]', '[data-cup]'],
+	] as const)
+		await withPage(async (page) => {
+			await load(page, '/buttons');
+			await page.locator(first).click();
+			await expect.poll(() => text(page, '[data-count]')).toBe('1');
+			await page.locator(second).click();
+			await expect.poll(() => text(page, '[data-count]')).toBe('2');
+		});
+});
+
+test('a value shown by a component that is not the first of its file follows a press', async () => {
+	await withPage(async (page) => {
+		await load(page, '/lines');
+		expect(await text(page, '[data-lines]')).toBe('0');
+		await page.locator('[data-cup]').click();
+		await expect.poll(() => text(page, '[data-lines]')).toBe('1');
+	});
 });
