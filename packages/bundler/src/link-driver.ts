@@ -24,6 +24,7 @@ import {
 	delegateChildRenderPlan,
 	delegateChildRendering,
 	delegateChildResolutionRequests,
+	importSpecifierSpans,
 	linkBarrelComponents,
 	linkClaimManifests,
 	linkDelegateChildren,
@@ -44,8 +45,10 @@ import { withQuery } from 'ufo';
 import type { BuildDelegateLoader, DelegateSpecifierResolve } from './build/delegate-loader.ts';
 import { yieldToEventLoop } from './event-loop.ts';
 import { fileUrlFor } from './file-url.ts';
+import { throwMissingImports } from './hooks/missing-imports.ts';
 import type { ModuleMetadataRegistry } from './module-metadata-registry.ts';
 import type { ModuleSources } from './module-sources.ts';
+import type { ListFiles } from './nearest-file.ts';
 import { MARKLESS_VIRTUAL_PREFIX } from './transform.ts';
 import type {
 	MarklessEnvironment,
@@ -199,6 +202,13 @@ export async function resolveImportedModuleInterfaces(
 // called again after every round until it asks for nothing more.
 const BARREL_WALK_ROUNDS = 32;
 
+/** What naming a re-export of a file that is not there asks of the project. */
+type ProjectFiles = {
+	getRoot(): string | undefined;
+	readonly listFiles: ListFiles;
+	readonly isFile: (path: string) => boolean;
+};
+
 export async function linkBarrelComponentInterfaces(
 	context: LinkResolveContext,
 	sources: ModuleSources,
@@ -206,6 +216,7 @@ export async function linkBarrelComponentInterfaces(
 	moduleImports: ReadonlyArray<{ readonly source: string }>,
 	artifacts: ReadonlyMap<string, MarklessModuleLinkArtifact>,
 	compileInput: (filename: string, source: string) => CompileTsrxModuleInput,
+	project: ProjectFiles,
 	resolvedImports: ReadonlyArray<LinkedModuleChildResolution> = [],
 ): Promise<{
 	readonly interfaces: Record<string, ModuleGraphInterfaceArtifact>;
@@ -290,7 +301,23 @@ export async function linkBarrelComponentInterfaces(
 	}
 	// The pass decides; a barrel it could not follow stays fail-closed.
 	const [diagnostic] = artifact.diagnostics;
-	if (diagnostic) throw new Error(diagnostic.message);
+	if (diagnostic) {
+		const barrel = diagnostic.source ?? parent;
+		const source = (await textOf(barrel)) ?? '';
+		const spans = importSpecifierSpans(source, barrel, { usedAsValue: true });
+		await throwMissingImports({
+			filename: barrel,
+			source,
+			root: project.getRoot(),
+			listFiles: project.listFiles,
+			isFile: project.isFile,
+			specifiers: spans.keys(),
+			spans: () => spans,
+			resolve: (specifier) => context.resolve(specifier, barrel, { skipSelf: true }),
+			compiling: parent,
+		});
+		throw new Error(diagnostic.message);
+	}
 	return {
 		interfaces: republishPackageBarrels(artifact.interfaces, packageBarrels),
 		children: artifact.children,
