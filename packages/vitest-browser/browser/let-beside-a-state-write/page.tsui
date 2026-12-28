@@ -1,0 +1,33 @@
+import { state } from '@markless/core';
+
+function Badge({ value }: { value: number }) @{ <b>{value}</b> }
+
+export default function Page() @{
+	let last = state(0);
+	let total = state(0);
+	let rows = state([1]);
+	let picked = state('');
+	let size = 1;
+	const sizes: number[] = [];
+	for (const each of [38, 39]) {
+		size = each;
+		sizes.push(each);
+		last = each;
+	}
+	let sum = 1;
+	for (const each of [38, 39]) {
+		sum = each;
+		total += each;
+	}
+	<main>
+		<button data-row onClick={() => { rows = [...rows, 2]; }}>Row</button>
+		<button data-pick onClick={() => { picked = sizes.join(' '); }}>Pick</button>
+		<p data-text>{size}</p>
+		<p data-title title={size}>size</p>
+		<p data-prop><Badge value={size} /></p>
+		<p data-list>{sizes.join(' ')}</p>
+		<p data-picked>{picked}</p>
+		<p data-sum>{sum}</p>
+		<ul>@for (const row of rows; key row) { <li>{size}</li> }</ul>
+	</main>
+}
