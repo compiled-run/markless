@@ -1,0 +1,19 @@
+import { state } from '@markless/core';
+import type { Item } from './note.tsui';
+
+function Signs({ signs }: { readonly signs: Item['signs'] }) @{
+	<p>
+		@for (const sign of signs; key sign.id) {
+			<b>{sign.id}{sign.count}</b>
+		}
+	</p>
+}
+
+export function Always({ item }: { readonly item: Item }) @{
+	const isOpen = state(false);
+
+	<li data-row={item.id} data-open={isOpen}>
+		<input />
+		<Signs signs={item.signs} />
+	</li>
+}

@@ -1,0 +1,6 @@
+import type { NoteView } from './desk.tsui';
+import Text from './text.tsui';
+
+export default function Note({ note }: { readonly note: NoteView }) @{
+	<article data-note={note.id}><Text blocks={note.blocks} /></article>
+}
