@@ -310,6 +310,7 @@ export function emitSourceModule(input: {
 	readonly linkedNestedRowCollections?: boolean;
 	readonly linkedRowBranches?: boolean;
 	readonly linkedRowTextRuns?: boolean;
+	readonly linkedTextBesideRows?: boolean;
 	readonly linkedEmptyArmSlots?: boolean;
 	readonly canonicalRenderData?: boolean;
 	readonly symbols: ReadonlyArray<SourceSymbolRow>;
@@ -346,7 +347,8 @@ export function emitSourceModule(input: {
 	readonly hasLiveSharedState?: boolean;
 	/** The module's tree reaches a storage() cell, its own or an imported child's. */
 	readonly storageCells?: boolean;
-	readonly hasIdleEvents?: boolean;
+	/** The component this module serves as a page draws an `onIdle`, itself or through what it renders. */
+	readonly rootWakesAtIdle?: boolean;
 	/** The document and window record names this module's own elements own (`document.keydown`). */
 	readonly globalEventNames?: ReadonlyArray<string>;
 	/** The events whose handlers read their form field, and the properties they read. */
@@ -449,9 +451,9 @@ export function emitSourceModule(input: {
 		input.environment === 'client' && input.storageCells === true
 			? emitStoragePlaneLoaderInstall()
 			: null,
-		// And for `onIdle`: a CSR mount gets the idle wake only from an app module with an idle record.
-		input.environment === 'client' && input.hasIdleEvents === true && !symbolsOnly
-			? emitIdleTriggerInstall()
+		// And for `onIdle`: a page drawn in the browser starts at idle only when its component draws one.
+		wakesAtIdle(input, symbolsOnly)
+			? "import { startMarklessIdleWake } from '@markless/web/fns/idle-trigger';"
 			: null,
 		// A composed page loads a child only as its symbols, so the relay rides there too.
 		input.environment === 'client' && (input.globalEventNames?.length ?? 0) > 0
@@ -562,6 +564,7 @@ export function emitSourceModule(input: {
 						: {}),
 					prerenderRecords: input.prerenderRecords,
 					dev: input.dev,
+					wakesAtIdle: wakesAtIdle(input, symbolsOnly),
 				}),
 		// Emitted in every variant, symbols-only included: a barrel re-exporting
 		// the name has to link whatever this build serves.
@@ -718,6 +721,13 @@ export function emitSharedPlaneInstall(): string {
 		"import { installMarklessSharedPlane } from '@markless/web/fns/shared-plane';",
 		'installMarklessSharedPlane();',
 	].join('\n');
+}
+
+function wakesAtIdle(
+	input: { readonly environment: string; readonly rootWakesAtIdle?: boolean },
+	symbolsOnly: boolean,
+): boolean {
+	return input.environment === 'client' && input.rootWakesAtIdle === true && !symbolsOnly;
 }
 
 export function emitIdleTriggerInstall(): string {
@@ -946,6 +956,7 @@ function componentRowLoader(input: {
 	readonly linkedNestedRowCollections?: boolean;
 	readonly linkedRowBranches?: boolean;
 	readonly linkedRowTextRuns?: boolean;
+	readonly linkedTextBesideRows?: boolean;
 	readonly linkedEmptyArmSlots?: boolean;
 }): string | undefined {
 	if (!input.renderDataId) return undefined;
@@ -969,6 +980,7 @@ function rowBranchesLoader(
 	linkedEmptyArms = false,
 	moments = demandsUpdateMoments(runtimeDemandMap),
 	linkedTextRuns = false,
+	linkedTextBesideRows = false,
 ): string | null {
 	const lines = [
 		linked || demandsKeyedRepeatModule(runtimeDemandMap, ROW_BRANCH_MINT_RUNTIME_MODULE_ID)
@@ -979,6 +991,9 @@ function rowBranchesLoader(
 			: null,
 		linkedEmptyArms || demandsKeyedRepeatModule(runtimeDemandMap, EMPTY_ARM_SLOTS_RUNTIME_MODULE_ID)
 			? "(globalThis.__marklessRowParts ??= {}).emptyArms ??= () => import('@markless/web/fns/empty-arm-slots').then((arms) => arms.marklessEmptyArmSlots());"
+			: null,
+		linkedTextBesideRows || demandsKeyedRepeatModule(runtimeDemandMap, TEXT_BESIDE_ROWS_RUNTIME_MODULE_ID)
+			? "(globalThis.__marklessRowParts ??= {}).textBeside ??= () => import('@markless/web/fns/text-beside-rows').then((text) => text.marklessTextBesideRows());"
 			: null,
 		// Rows with an onBeforeRemove handler: dropping a row hands it to that handler.
 		moments
@@ -1001,6 +1016,7 @@ function clientRowMintLoader(input: {
 	readonly linkedNestedRowCollections?: boolean;
 	readonly linkedRowBranches?: boolean;
 	readonly linkedRowTextRuns?: boolean;
+	readonly linkedTextBesideRows?: boolean;
 	readonly linkedEmptyArmSlots?: boolean;
 	readonly rendersBehaviors?: boolean;
 	readonly rendersRowBehaviors?: boolean;
@@ -1022,7 +1038,7 @@ function clientRowMintLoader(input: {
 			input.linkedNestedRowCollections,
 			input.linkedNestedPartRows,
 		),
-		rowBranchesLoader(input.runtimeDemandMap, input.linkedRowBranches, input.linkedEmptyArmSlots, undefined, input.linkedRowTextRuns),
+		rowBranchesLoader(input.runtimeDemandMap, input.linkedRowBranches, input.linkedEmptyArmSlots, undefined, input.linkedRowTextRuns, input.linkedTextBesideRows),
 		rowBehaviorsLoader(input.runtimeDemandMap, input.rendersRowBehaviors, input.behaviorCallbacks),
 		behaviorsLoader(input.runtimeDemandMap, input.rendersBehaviors, input.behaviorCallbacks),
 		lateCancelInstall(input.blockCancels),
@@ -1076,6 +1092,7 @@ const ROW_ARM_MINT_RUNTIME_MODULE_ID = 'web/fns/row-arm-mint';
 const ROW_BRANCH_MINT_RUNTIME_MODULE_ID = 'web/fns/row-branch-mint';
 const ROW_TEXT_RUNS_RUNTIME_MODULE_ID = 'web/fns/row-text-runs';
 const EMPTY_ARM_SLOTS_RUNTIME_MODULE_ID = 'web/fns/empty-arm-slots';
+const TEXT_BESIDE_ROWS_RUNTIME_MODULE_ID = 'web/fns/text-beside-rows';
 
 /** True when a handler of this module itself is an update moment. */
 function demandsUpdateMoments(runtimeDemandMap: unknown): boolean {
@@ -1168,6 +1185,7 @@ export function resumeModule(input: {
 	readonly linkedNestedRowCollections?: boolean;
 	readonly linkedRowBranches?: boolean;
 	readonly linkedRowTextRuns?: boolean;
+	readonly linkedTextBesideRows?: boolean;
 	readonly linkedEmptyArmSlots?: boolean;
 	// The page's component tree derives from an element() roster, possibly through a child module whose computeds this payload never holds.
 	readonly rosterDerivation?: boolean;
@@ -1328,7 +1346,7 @@ export function resumeModule(input: {
 			input.linkedNestedRowCollections,
 			input.linkedNestedPartRows,
 		),
-		rowBranchesLoader(input.runtimeDemandMap, input.linkedRowBranches, input.linkedEmptyArmSlots, input.updateMoments === true, input.linkedRowTextRuns),
+		rowBranchesLoader(input.runtimeDemandMap, input.linkedRowBranches, input.linkedEmptyArmSlots, input.updateMoments === true, input.linkedRowTextRuns, input.linkedTextBesideRows),
 		rowBehaviorsLoader(input.runtimeDemandMap, input.rendersRowBehaviors, input.behaviorCallbacks),
 		behaviorsLoader(input.runtimeDemandMap, input.rendersBehaviors, input.behaviorCallbacks),
 		scalarSpecializations.length > 0
@@ -1617,6 +1635,7 @@ function emitCompiledAppDefault(input: {
 	readonly lazyFullRenderDataId?: string;
 	readonly prerenderRecords?: boolean;
 	readonly dev?: boolean;
+	readonly wakesAtIdle: boolean;
 }): string {
 	const renderCsrEntry = input.csrRootName ? [`	renderCsr: ${input.csrRootName},`] : [];
 	const symbolLoaderEntry =
@@ -1723,6 +1742,7 @@ function emitCompiledAppDefault(input: {
 		...storageSeedImportLines,
 		'const marklessCompiledApp = {',
 		...renderCsrEntry,
+		...(input.wakesAtIdle ? ['	wakeAtIdle: startMarklessIdleWake,'] : []),
 		...renderDataEntry,
 		...symbolLoaderEntry,
 		...renderSsrEntry,

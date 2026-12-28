@@ -335,6 +335,7 @@ export async function assembleSsrContainer(
 	const sourceMatchesRenderMode = artifactSources?.executionLog === executionLog;
 	const syncPolicy = hasSyncPolicies(view);
 	const graphSyncPolicy = hasGraphSyncPolicies(view);
+	const guardTable = servesGuardTable(view);
 	const sharedGraphPolicy =
 		graphSyncPolicy && shouldEmitInlineRuntime(options.inlineRuntimeRegistry, 'sync-policy');
 	const defaultSource =
@@ -344,7 +345,9 @@ export async function assembleSsrContainer(
 					? artifactSources.graphSyncPolicyOwner
 					: artifactSources.graphSyncPolicyConsumer
 				: syncPolicy
-					? artifactSources.syncPolicy
+					? guardTable
+						? artifactSources.syncPolicy
+						: (artifactSources.markPolicy ?? artifactSources.syncPolicy)
 					: artifactSources.event
 			: defaultInlineResumerSource({
 					executionLog,
@@ -352,6 +355,7 @@ export async function assembleSsrContainer(
 					resumeModuleUrl,
 					sharedGraphPolicy,
 					syncPolicy,
+					guardTable,
 				});
 	const overlayPrimer = hasOverlayMark(output.html);
 	const fieldCapture = createInlineFieldCaptureSource(browserEvents(view), artifactSources?.fieldCapture);
@@ -381,6 +385,7 @@ export async function assembleSsrContainer(
 								renderInlineResumerPageSource(
 									defaultSource,
 									inlineResumerPage(view),
+									syncPolicy,
 								)),
 					options.nonce,
 					selectedResumeModuleUrl,
@@ -1445,6 +1450,7 @@ function storagePaintWiring(
 		inPlaceFormChecksSource(view, sources),
 		hasSyncPolicies(view),
 		hasGraphSyncPolicies(view),
+		servesGuardTable(view),
 		sharedWakeSource(state),
 		Object.keys(view.asyncRunners ?? {}),
 		hasUnsettledAsyncBoundaryRunner(view, state),
@@ -1658,6 +1664,16 @@ function hasSyncPolicies(view: ProtocolViewPayload): boolean {
 	return viewSyncPolicies(view).length > 0;
 }
 
+// A policy its mark cannot state is a row of the guard table. An arm still to come may bring one.
+function servesGuardTable(view: ProtocolViewPayload): boolean {
+	return (
+		view.asyncBoundaries.length > 0 ||
+		viewSyncPolicies(view).some(
+			(policy) => !constantSyncPolicyCode(policy) && !syncPolicyNeverActs(policy),
+		)
+	);
+}
+
 // An in-place form's submit stays the browser's until the boot is there to send it.
 function cancelsAtPress(view: ProtocolViewPayload): boolean {
 	return viewSyncPolicies(view).some((policy) => !isInPlaceSubmitPolicy(policy));
@@ -1701,6 +1717,7 @@ function defaultInlineResumerSource(options: {
 	readonly resumeModuleUrl: string | undefined;
 	readonly sharedGraphPolicy: boolean;
 	readonly syncPolicy: boolean;
+	readonly guardTable: boolean;
 }): string {
 	const debug = typeof __MARKLESS_DEBUG_ENABLED__ !== 'undefined' && __MARKLESS_DEBUG_ENABLED__;
 	return createInlineResumerSource({

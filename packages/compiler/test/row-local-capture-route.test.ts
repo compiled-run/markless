@@ -46,10 +46,10 @@ test('a member path of the row item keeps its own path ahead of the read', async
 	]);
 });
 
-test('a computed expression of the row item is still refused', async () => {
+test('a computed expression of the row item is a value of the row, not a path into it', async () => {
 	const { rowLocal, diagnostics } = await compile('{ ...entry }', 'cell.id');
 	expect(rowLocal).toEqual([]);
-	expect(diagnostics).toContain('MARKLESS_CAPTURE_OPAQUE_PROP');
+	expect(diagnostics).not.toContain('MARKLESS_CAPTURE_OPAQUE_PROP');
 });
 
 test.each(['rows', `[{ id: 'a' }]`, 'make()', 'rows.filter((row) => row.id)'])(

@@ -670,8 +670,8 @@ export const guides: Readonly<Record<string, GuideSource>> = {
 	},
 	MARKLESS_BODY_CHANGE_NOT_REPEATED: {
 		summary: 'The component changes a value in a statement the browser cannot run again, so the value can show without that change.',
-		what: 'A component body runs once. When a click handler, a `computed()` or an element that appears later needs a value from the body, the browser works it out again from the statements behind it. Here one of those statements does something that may happen only once: it also changes state it reads, returns, waits, or changes a value that came from elsewhere. The browser leaves it out, and the value shows as it was first declared.',
-		how: 'Keep the statements that fill a list apart from the rest: write state, call other code and return in statements of their own. For a value you got from a function, change a copy, such as `[...load()]` or `{ ...viewer() }`. When the value has to be waited for, make it a `computed(async () => ...)` and show it inside a `@try`.',
+		what: 'A component body runs once. When a click handler, a `computed()` or an element that appears later needs a value from the body, the browser works it out again from the statements behind it. A page the browser draws itself works out a `state()` the body changes in the same way. Here one of those statements does something that may happen only once: it also changes state it reads, returns, waits, or changes a value that came from elsewhere. The browser leaves it out, and the value shows as it was first declared.',
+		how: 'Keep the statements that fill a list apart from the rest: write state, call other code and return in statements of their own. For a value you got from a function, change a copy, such as `[...load()]` or `{ ...viewer() }`; for an object passed in as a prop, start from a copy: `state({ ...user })`. When the value has to be waited for, make it a `computed(async () => ...)` and show it inside a `@try`.',
 		before: [
 			"import { state } from '@markless/core';",
 			'',
@@ -761,9 +761,43 @@ export const guides: Readonly<Record<string, GuideSource>> = {
 		how: "Write the code directly: `total++`, not `eval('total++')`. For code that only needs globals, use `new Function(code)()` or `(0, eval)(code)`.",
 	},
 	MARKLESS_STORAGE_KEY_STATIC: {
-		summary: 'storage() gets a key or fallback that is not a string literal.',
-		what: 'Markless reads the `storage()` key and fallback when it builds your code. So both must be string literals.',
-		how: "Pass string literals, like `storage('theme', 'light')`. Or leave out the key: `storage('light')`.",
+		summary: 'storage() gets a key or a starting value that is not text in quotes.',
+		what: 'The browser saves only text. And Markless reads the key and the starting value when it builds your code. So both must be text in quotes, written in the call.',
+		how: "Write both as text, like `storage('theme', 'light')`. Keep a number as text and turn it back with `Number(…)`. Keep a list or an object as text with `JSON.stringify(…)`, and turn it back with `JSON.parse(…)`.",
+		before: [
+			"import { storage } from '@markless/core';",
+			'',
+			'export default function Visits() @{',
+			"\tlet visits = storage('visits', 0);",
+			'\t<button onClick={() => visits++}>{visits}</button>',
+			'}',
+		],
+		example: [
+			"let visits = storage('visits', '0');",
+			"let stars = storage('stars', '[]');",
+			'const list = computed(() => JSON.parse(stars) as string[]);',
+			'',
+			'<button onClick={() => { visits = String(Number(visits) + 1); }}>{visits}</button>',
+			"<button onClick={() => { stars = JSON.stringify([...list, 'talk-1']); }}>Star</button>",
+		],
+	},
+	MARKLESS_BROWSER_GLOBAL_BEFORE_BROWSER: {
+		summary: 'A component reads something only the browser has, like window or localStorage, while the page is first drawn.',
+		what: 'Markless draws the page once before the browser has it: on the server, or when you build. The body of a component runs then, and there is no `window`, `document` or `localStorage` yet. In the browser the body does not run again. Only event handlers, `attach` and updates do.',
+		how: 'Read it in an event handler or in `attach`, which run in the browser. For a value that should still be there after a reload, use `storage()` instead of `localStorage`.',
+		example: [
+			'let wide = state(false);',
+			'',
+			'<main attach={() => { wide = window.innerWidth > 800; }}>',
+			"\t{wide ? 'Wide' : 'Narrow'}",
+			'</main>',
+		],
+	},
+	MARKLESS_LINK_ROUTE_MISMATCH: {
+		summary: 'A link with a [name] in its address matches no page, or its params do not fit the page.',
+		what: "An address like `/talks/[id]` names the page file `pages/talks/[id].tsui`, and `params` gives `id` its value. The build looks the page up. It stops when there is no such page, or when `params` misses a name or has one the page does not know. The message shows the link's file and line, and the page with the nearest name.",
+		how: 'Correct the address, or add the page. Give `params` one value for each name in brackets.',
+		example: ["<Link href=\"/talks/[id]\" params={{ id: 'intro' }}>Intro</Link>"],
 	},
 	MARKLESS_STORAGE_FIRST_PAINT_UNPREPARED: {
 		summary: 'A prerendered page shows a storage() value in a way the build cannot fill in ahead of time.',

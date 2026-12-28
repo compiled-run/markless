@@ -1,0 +1,76 @@
+{
+	"changes": [
+		{
+			"surface": "perf-guards",
+			"path": [
+				"loadWeight",
+				"linux-x64",
+				"bench /",
+				"jsGzipBytes"
+			],
+			"delta": -1,
+			"reason": "The compiler loaded for the live examples after scrolling grew: it works out which component starts at idle, so the browser no longer searches for it. Nothing at load on those pages.",
+			"date": "2026-12-28"
+		},
+		{
+			"surface": "perf-guards",
+			"path": [
+				"loadWeight",
+				"linux-x64",
+				"bench /records",
+				"jsGzipBytes"
+			],
+			"delta": -1,
+			"reason": "The compiler loaded for the live examples after scrolling grew: it works out which component starts at idle, so the browser no longer searches for it. Nothing at load on those pages.",
+			"date": "2026-12-28"
+		},
+		{
+			"surface": "perf-guards",
+			"path": [
+				"loadWeight",
+				"linux-x64",
+				"bench /settings",
+				"jsGzipBytes"
+			],
+			"delta": -1,
+			"reason": "The compiler loaded for the live examples after scrolling grew: it works out which component starts at idle, so the browser no longer searches for it. Nothing at load on those pages.",
+			"date": "2026-12-28"
+		},
+		{
+			"surface": "perf-guards",
+			"path": [
+				"loadWeight",
+				"linux-x64",
+				"mdx /docs/getting-started",
+				"jsGzipBytes"
+			],
+			"delta": 1,
+			"reason": "The compiler loaded for the live examples after scrolling grew: it works out which component starts at idle, so the browser no longer searches for it. Nothing at load on those pages.",
+			"date": "2026-12-28"
+		},
+		{
+			"surface": "perf-guards",
+			"path": [
+				"loadWeight",
+				"linux-x64",
+				"docs / scroll",
+				"jsGzipBytes"
+			],
+			"delta": 170,
+			"reason": "The compiler loaded for the live examples after scrolling grew: it works out which component starts at idle, so the browser no longer searches for it. Nothing at load on those pages.",
+			"date": "2026-12-28"
+		},
+		{
+			"surface": "perf-guards",
+			"path": [
+				"loadWeight",
+				"linux-x64",
+				"docs /concepts/state scroll",
+				"jsGzipBytes"
+			],
+			"delta": 170,
+			"reason": "The compiler loaded for the live examples after scrolling grew: it works out which component starts at idle, so the browser no longer searches for it. Nothing at load on those pages.",
+			"date": "2026-12-28"
+		}
+	]
+}

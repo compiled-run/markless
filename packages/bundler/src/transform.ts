@@ -24,6 +24,7 @@ import {
 	importedEmptyArmSlots,
 	importedRowBranchMints,
 	importedRowTextRuns,
+	importedTextBesideRows,
 	importedRowComponentMints,
 	importedRowSlotReaders,
 	importedRowTemplateMints,
@@ -48,7 +49,6 @@ import {
 } from '@markless/compiler';
 import {
 	PROTOCOL_EVENT_ACTION_KIND,
-	PROTOCOL_IDLE_EVENT_NAME,
 	createStorageSeedMetadataFromGraphNodeId,
 	jsonSourceWithNonFiniteNumbers,
 	type ProtocolStatePayload,
@@ -826,6 +826,7 @@ export async function transformTsrxModuleWithPrerenderWakeClosure(
 		linkedNestedRowCollections: importedNestedRowCollections(input.importedModuleInterfaces),
 		linkedRowBranches: importedRowBranchMints(input.importedModuleInterfaces),
 		linkedRowTextRuns: importedRowTextRuns(input.importedModuleInterfaces),
+		linkedTextBesideRows: importedTextBesideRows(input.importedModuleInterfaces),
 		linkedEmptyArmSlots: importedEmptyArmSlots(input.importedModuleInterfaces),
 		rosterDerivation,
 		hasLiveSharedState,
@@ -985,6 +986,7 @@ export async function transformTsrxModuleWithPrerenderWakeClosure(
 							linkedNestedRowCollections: importedNestedRowCollections(input.importedModuleInterfaces),
 							linkedRowBranches: importedRowBranchMints(input.importedModuleInterfaces),
 							linkedRowTextRuns: importedRowTextRuns(input.importedModuleInterfaces),
+							linkedTextBesideRows: importedTextBesideRows(input.importedModuleInterfaces),
 							linkedEmptyArmSlots: importedEmptyArmSlots(input.importedModuleInterfaces),
 							prerenderTriggerGroups: prerenderTriggerGroups.map((group, index) => ({
 								...group,
@@ -1169,6 +1171,7 @@ export async function transformTsrxModuleWithPrerenderWakeClosure(
 		linkedNestedRowCollections: importedNestedRowCollections(input.importedModuleInterfaces),
 		linkedRowBranches: importedRowBranchMints(input.importedModuleInterfaces),
 		linkedRowTextRuns: importedRowTextRuns(input.importedModuleInterfaces),
+		linkedTextBesideRows: importedTextBesideRows(input.importedModuleInterfaces),
 		linkedEmptyArmSlots: importedEmptyArmSlots(input.importedModuleInterfaces),
 		clientOutput: input.clientOutput ?? 'full',
 		executionLog: input.executionLog,
@@ -1206,7 +1209,9 @@ export async function transformTsrxModuleWithPrerenderWakeClosure(
 		),
 		hasLiveSharedState,
 		storageCells,
-		hasIdleEvents: moduleHasIdleEvents(compiled.semanticGraph),
+		rootWakesAtIdle: compiled.moduleGraphInterface.render.components.some(
+			(component) => component.componentName === compiled.renderData.root?.componentName && component.idleRecords === true,
+		),
 		globalEventNames: moduleGlobalEventNames(compiled.semanticGraph),
 		fieldReads: moduleFieldReads(compiled.semanticGraph),
 		runtimeDemandMap: compiled.runtimeDemandMap,
@@ -2461,12 +2466,6 @@ function moduleGlobalEventNames(graph: {
 			graph.events.flatMap((event) => (protocolGlobalEvent(event.eventName) ? [event.eventName] : [])),
 		),
 	];
-}
-
-function moduleHasIdleEvents(graph: {
-	readonly events: ReadonlyArray<{ readonly eventName: string }>;
-}): boolean {
-	return graph.events.some((event) => event.eventName === PROTOCOL_IDLE_EVENT_NAME);
 }
 
 async function resolvedStylesheetImports(

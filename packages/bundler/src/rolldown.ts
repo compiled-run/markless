@@ -681,6 +681,7 @@ export const refuseMissingImports = (
 		listFiles,
 		isFile: isStoredFile,
 	});
+export { browserGlobalInFile } from './browser-global.ts';
 export { listFiles, readTextFiles, writeFiles } from './build/folder-files.ts';
 export { browserExternalId } from './vite/browser-node-guard.ts';
 export {
@@ -693,5 +694,6 @@ export {
 	MARKLESS_VIRTUAL_PREFIX,
 	prerenderWakeVirtualModuleId,
 	resumeVirtualModuleId,
+	throwIfBlocked,
 	transformTsrxModule,
 } from './transform.ts';

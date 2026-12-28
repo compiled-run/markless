@@ -17,7 +17,7 @@ import {
 	withEventHostMarks,
 } from '../src/render-to-string.ts';
 
-const bootTail = `(${INLINE_MODULE_LOADER_SOURCE},${INLINE_RESUMER_PAGE_TOKEN});`;
+const bootHead = `(${INLINE_MODULE_LOADER_SOURCE},${INLINE_RESUMER_PAGE_TOKEN}`;
 
 test.each(['click', 'keydown'])(
 	'inline capture retains a %s stop across module loading',
@@ -92,9 +92,9 @@ test.each(['click', 'keydown'])(
 				};
 			},
 		};
-		expect(source).toContain(bootTail);
+		expect(source).toContain(bootHead);
 		const runnable = renderInlineResumerPageSource(
-			source.replace(bootTail, `(__load,${INLINE_RESUMER_PAGE_TOKEN});`),
+			source.replace(bootHead, `(__load,${INLINE_RESUMER_PAGE_TOKEN}`),
 			inlineResumerPage(view as never),
 		);
 		new Function('document', 'addEventListener', '__load', runnable)(document, () => {}, load);
