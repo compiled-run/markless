@@ -886,17 +886,25 @@ function handlersRead(
 	);
 }
 
+type ArmOfRows = Pick<NonNullable<ProtocolViewPayload['keyedRepeats']>[number], 'branchArm'>;
+
+function besideRows(chunk: RenderDataArtifact['chunks'][number]): { readonly beside?: true } {
+	const onlyTheRows =
+		chunk.slots.length === 1 &&
+		chunk.statics.every((text) => text.replace(/<!--markless-slot:\d+-->/g, '').trim() === '');
+	return onlyTheRows ? {} : { beside: true };
+}
+
 // Rows written straight into a branch arm stand between its anchors only while that arm is shown.
 function branchArmField(
 	input: ProtocolViewPayloadInput,
 	repeat: PayloadKeyedRepeat,
-): { readonly branchArm?: { readonly branchId: string; readonly arm: number } } {
+): ArmOfRows {
 	if (repeat.enclosingRepeatId) return {};
 	const flips = supportedBranchIds(input);
-	const escalating = escalatingBranchIds(input);
 	const chunks = renderDataOf(input).chunks;
 	for (const branch of renderDataOf(input).branches) {
-		if (!flips.has(branch.branchSiteId) || escalating.has(branch.branchSiteId)) continue;
+		if (!flips.has(branch.branchSiteId)) continue;
 		const hasSymbol = input.symbolResolver.symbols.some(
 			(symbol) =>
 				symbol.kind === 'branch-update' && symbol.branchSiteId === branch.branchSiteId,
@@ -908,13 +916,8 @@ function branchArmField(
 			);
 			if (!chunk || !holdsRepeat) continue;
 			if (chunk.hosts.some((host) => host.hostNodeId === repeat.parentHostNodeId)) return {};
-			const onlyTheRows =
-				chunk.slots.length === 1 &&
-				chunk.statics.every(
-					(text) => text.replace(/<!--markless-slot:\d+-->/g, '').trim() === '',
-				);
-			return hasSymbol && onlyTheRows
-				? { branchArm: { branchId: branch.branchSiteId, arm } }
+			return hasSymbol
+				? { branchArm: { branchId: branch.branchSiteId, arm, ...besideRows(chunk) } }
 				: {};
 		}
 	}
@@ -925,7 +928,7 @@ function branchArmField(
 function asyncArmField(
 	input: ProtocolViewPayloadInput,
 	repeat: PayloadKeyedRepeat,
-): { readonly branchArm?: { readonly branchId: string; readonly arm: number } } {
+): ArmOfRows {
 	if (repeat.enclosingRepeatId) return {};
 	const chunks = renderDataOf(input).chunks;
 	for (const boundary of renderDataOf(input).boundaries) {
@@ -938,7 +941,9 @@ function asyncArmField(
 			);
 			if (!chunk || !holdsRepeat) continue;
 			if (chunk.hosts.some((host) => host.hostNodeId === repeat.parentHostNodeId)) return {};
-			return { branchArm: { branchId: boundary.boundaryId, arm: ASYNC_BOUNDARY_ARM[name] } };
+			return {
+				branchArm: { branchId: boundary.boundaryId, arm: ASYNC_BOUNDARY_ARM[name], ...besideRows(chunk) },
+			};
 		}
 	}
 	return {};
