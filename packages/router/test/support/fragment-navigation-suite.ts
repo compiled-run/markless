@@ -236,8 +236,8 @@ async function openAfterDeploy(browser: Browser, redeploy: boolean) {
 	return { page, documents };
 }
 
-/** Registers the fragment navigation suite against one engine; each engine has its own test file so the two run in parallel. */
-export function fragmentNavigationSuite(name: string, browserType: BrowserType): void {
+/** Registers the fragment navigation suite against each engine, over one build of its apps. */
+export function fragmentNavigationSuite(engines: Readonly<Record<string, BrowserType>>): void {
 	beforeAll(async () => {
 		const app = await serveFixture('fragment-app');
 		served.push(app);
@@ -257,6 +257,10 @@ export function fragmentNavigationSuite(name: string, browserType: BrowserType):
 		for (const app of served.splice(0)) await app.close();
 	});
 
+	for (const [name, browserType] of Object.entries(engines)) engineSuite(name, browserType);
+}
+
+function engineSuite(name: string, browserType: BrowserType): void {
 	describe(`fragment navigation (${name})`, () => {
 		let browser: Browser;
 		beforeAll(async () => {
