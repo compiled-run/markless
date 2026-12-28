@@ -85,7 +85,7 @@ jobs:
             - name: Check that no .tsrx file and no @tsrx package is left
               run: node scripts/ci/tsui-only.mjs
 
-            # The website's build reads the committed error pages; only its dev server regenerates them.
+            # The website's build reads the committed entries of the error pages; only its dev server regenerates them.
             - name: Check the website's error pages match the error codes in packages/*/src
               run: pnpm docs:errors:check
 
