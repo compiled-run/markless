@@ -164,6 +164,34 @@ test.each([
 	expect(reload).toHaveBeenCalledTimes(reloads);
 });
 
+// WebKit words both cases alike and names no file, so the page's own resume file is asked for.
+test.each([
+	['is gone', () => Promise.resolve({ ok: false }), 1],
+	['is still served', () => Promise.resolve({ ok: true }), 0],
+	['cannot be asked for', () => Promise.reject(new Error('left')), 0],
+])('in WebKit a click whose chunk fails reloads once when the page file %s', async (_, answer, reloads) => {
+	const reload = stubPage();
+	const ask = vi.fn(answer);
+	vi.stubGlobal('fetch', ask);
+	const failed = new TypeError('Importing a module script failed.');
+	const page = root('pages/left.tsui', ['/build/chunk-l.js', '$mlLeft']).element;
+	// The page file itself fails, or it runs and a handler's file fails.
+	for (const load of [
+		() => Promise.reject(failed),
+		async () => ({ $mlLeft: () => ({ resumeContainerEvent: () => Promise.reject(failed) }) }),
+	]) {
+		vi.stubGlobal('sessionStorage', {});
+		reload.mockClear();
+		const resume = entry(undefined, undefined, load);
+		const pressed = resume({ root: page, event: { type: 'click' } });
+		if (reloads) await pressed;
+		else await expect(pressed).rejects.toBe(failed);
+		expect(ask).toHaveBeenLastCalledWith('/build/chunk-l.js', { method: 'HEAD', cache: 'no-store' });
+		await expect(resume({ root: page, event: { type: 'click' } })).rejects.toBe(failed);
+		expect(reload).toHaveBeenCalledTimes(reloads);
+	}
+});
+
 test('a handler error or a handler chunk failure is judged the same way as the route chunk', async () => {
 	const reload = stubPage();
 	const handlerError = new Error('handler failed');

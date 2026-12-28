@@ -31,8 +31,11 @@ export async function resumeContainerEvent(input: {
 		) {
 			throw error;
 		}
-		// Firefox also fails every file still loading once the visitor leaves by a link or a form, and a reload would cancel that: there the server says whether the file is gone.
-		const url = /error loading .*: (\S+)$/.exec(failure)?.[1];
+		// Firefox and WebKit also fail every file still loading once the visitor leaves by a link or a form, and a reload would cancel that: there the server says whether the file is gone.
+		// WebKit names no file. The route's own file then answers for all: it names the others by their hashes, so a deploy that removes one removes it too.
+		const url = /script failed/.test(failure)
+			? route?.resume?.[0]
+			: /error loading .*: (\S+)$/.exec(failure)?.[1];
 		if (
 			url &&
 			(await fetch(url, { method: 'HEAD', cache: 'no-store' }).then(
