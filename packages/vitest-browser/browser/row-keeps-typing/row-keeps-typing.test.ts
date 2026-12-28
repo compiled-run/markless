@@ -38,8 +38,13 @@ const expected = (ann: string, on: boolean) => {
 const beside = (kind: string) => [...document.querySelector(`[data-at="${kind}"]`)!.children].map((row) => row.textContent);
 const besideField: Record<string, (value: string) => string> = {
 	required: (value) => (value ? '' : 'required'),
+	area: (value) => (value ? '' : 'required'),
+	far: (value) => (value ? '' : 'required'),
+	'far-whole': (value) => (value ? '' : 'required'),
 	short: (value) => (value.length < 3 ? 'too short' : ''),
 	clearable: (value) => (value ? 'clear' : ''),
+	cleared: (value) => (value ? 'clear' : ''),
+	'counted-within': (value) => (value ? 'tried 0' : ''),
 	counted: (value) => (value ? 'tried 0' : ''),
 	letters: (value) => value,
 };
@@ -96,7 +101,7 @@ for (const [mode, open] of [
 			for (const [index, input] of inputs.entries()) expect(input, at).toBe(before[at]![index]);
 	});
 
-	test.each(['required', 'short', 'clearable', 'counted', 'letters'])(`${mode}: every letter typed in a row's field lands in order (%s)`, async (kind) => {
+	test.each(['required', 'area', 'far', 'far-whole', 'short', 'clearable', 'cleared', 'counted-within', 'counted', 'letters'])(`${mode}: every letter typed in a row's field lands in order (%s)`, async (kind) => {
 		await (mode === 'browser' ? render(Form) : renderSSR(Form));
 		const first = document.querySelector<HTMLInputElement>(`#${kind}-name`)!;
 		first.focus();
@@ -115,5 +120,18 @@ for (const [mode, open] of [
 			expect(first.value).toBe(typed);
 		}
 		expect(beside(kind)[1]).toBe(besideField[kind]!(''));
+	});
+
+	test.each(['required', 'area', 'far', 'far-whole'])(`${mode}: a word typed before the page's code runs arrives whole (%s)`, async (kind) => {
+		await (mode === 'browser' ? render(Form) : renderSSR(Form));
+		const first = document.querySelector<HTMLInputElement>(`#${kind}-name`)!;
+		first.focus();
+		for (const letter of 'joe') document.execCommand('insertText', false, letter);
+		await expect.poll(() => beside(kind)[0]).toBe('');
+		await expect.poll(() => first.value).toBe('joe');
+		document.execCommand('insertText', false, 'y');
+		await new Promise((done) => setTimeout(done, 100));
+		expect(first.value).toBe('joey');
+		expect(document.activeElement).toBe(first);
 	});
 }

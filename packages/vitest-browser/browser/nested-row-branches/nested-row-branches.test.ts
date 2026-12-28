@@ -46,7 +46,7 @@ for (const mode of modes) {
 			const { container } = await page(mode);
 			const both = async (expected: string) => {
 				await expect.poll(() => lists(container, 'late')).toBe(expected);
-				expect(lists(container, 'early')).toBe(expected);
+				await expect.poll(() => lists(container, 'early')).toBe(expected);
 			};
 			expect(lists(container, 'early')).toBe('A1,off;B3');
 			expect(lists(container, 'late')).toBe('');

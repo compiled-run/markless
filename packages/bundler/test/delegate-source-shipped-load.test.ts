@@ -12,6 +12,8 @@ import {
 } from '../src/link-driver.ts';
 import { marklessClient } from '../src/rolldown.ts';
 import { moduleIdFor } from '../src/module-id.ts';
+import { listFiles } from '../src/build/folder-files.ts';
+import { isStoredFile } from '../src/installed-files.ts';
 import { createModuleSources } from '../src/module-sources.ts';
 import { callBuildStart, callLoad, callTransform } from './helpers.ts';
 
@@ -430,6 +432,7 @@ test('an externalized source-declared package does not publish compiled barrel t
 		[{ source: name }],
 		new Map(),
 		(filename, source) => ({ filename, source, symbols: [] }),
+		{ getRoot: () => undefined, listFiles, isFile: isStoredFile },
 	);
 	expect(result.interfaces).toEqual({});
 	expect(result.children).toEqual([]);

@@ -1,0 +1,96 @@
+import { element, state } from '@markless/core';
+import type { PropsOf } from '@markless/core';
+import { textbox } from '../../index.ts';
+import LateField from './own-id-late.tsui';
+
+function Wrapped({ label, ...rest }: { label: string; id?: string }) @{
+	<textbox.root>
+		<textbox.label>{label}</textbox.label>
+		<textbox.input {...rest} />
+	</textbox.root>
+}
+
+function WrappedInput({ ...rest }: { id?: string }) @{
+	<textbox.input {...rest} />
+}
+
+function Around({ children, ...rest }: PropsOf<'input'>) @{
+	<textbox.root>
+		{children}
+		<textbox.input {...rest} />
+	</textbox.root>
+}
+
+function NamedInput({ name }: { name: string }) @{
+	<textbox.input id={`${name}-field`} data-testid="named" />
+}
+
+function Local({ label, ...rest }: { label: string; id?: string }) @{
+	const field = element<HTMLInputElement | undefined>();
+
+	<div>
+		<label for={field}>{label}</label>
+		<input {...rest} el={field} />
+	</div>
+}
+
+// Every part can be given an id, and the parts that name it write the same one.
+export default function OwnIds() @{
+	let shown = state(false);
+	const rows = state([{ id: 'row-a' }, { id: 'row-b' }]);
+
+	<main>
+		<textbox.root>
+			<textbox.label id="before-label">Before</textbox.label>
+			<textbox.input id="before" />
+			<textbox.description id="before-help">Help</textbox.description>
+			<textbox.error id="before-error">Wrong</textbox.error>
+		</textbox.root>
+		<textbox.root>
+			<textbox.input id="after" />
+			<textbox.label>After</textbox.label>
+		</textbox.root>
+		<textbox.root>
+			<textbox.label>Around <textbox.input id="around" /></textbox.label>
+		</textbox.root>
+		<textbox.root>
+			<textbox.label id="long-label">Long</textbox.label>
+			<textbox.textarea id="long" />
+		</textbox.root>
+		<textbox.root>
+			<textbox.label>Plain</textbox.label>
+			<textbox.input data-testid="plain" />
+		</textbox.root>
+		<textbox.root>
+			<textbox.label>Empty</textbox.label>
+			<textbox.input id={undefined} data-testid="empty" />
+		</textbox.root>
+		<Wrapped label="Wrapped" id="wrapped" />
+		<textbox.root>
+			<textbox.label>Inner</textbox.label>
+			<WrappedInput id="inner" />
+		</textbox.root>
+		<Around id="built"><textbox.label>Built</textbox.label></Around>
+		<textbox.root>
+			<textbox.label>Named</textbox.label>
+			<NamedInput name="named" />
+		</textbox.root>
+		<LateField label="Later" id="later" />
+		<Local label="Local" id="local" />
+		<div>
+			@for (const row of rows; key row.id) {
+				<textbox.root>
+					<textbox.label>Row {row.id}</textbox.label>
+					<textbox.input id={row.id} />
+				</textbox.root>
+			}
+		</div>
+		<button type="button" data-testid="show" onClick={() => (shown = true)}>Show</button>
+		@if (shown) {
+			<textbox.root>
+				<textbox.label>Late</textbox.label>
+				<textbox.input id="late" />
+			</textbox.root>
+		}
+	</main>
+}
