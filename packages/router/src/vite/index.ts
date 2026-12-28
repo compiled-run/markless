@@ -979,7 +979,8 @@ function createNitroConfig(
 				},
 				cloudflare,
 			),
-			...(isBuild ? [buildFileCacheModule(), pageErrorsModule()] : []),
+			...(isBuild ? [buildFileCacheModule()] : []),
+			pageErrorsModule(isBuild),
 			pageServerHandlersModule(pageServerHandlers),
 			...(isBuild
 				? [

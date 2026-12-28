@@ -639,8 +639,8 @@ export const guides: Readonly<Record<string, GuideSource>> = {
 	},
 	MARKLESS_BODY_CHANGE_NOT_REPEATED: {
 		summary: 'The component changes a value in a statement the browser cannot run again, so the value can show without that change.',
-		what: 'A component body runs once. When a click handler, a `computed()` or an element that appears later needs a value from the body, the browser works it out again from the statements behind it. Here one of those statements does something that may happen only once: it also changes state it reads, returns, waits, or changes a value that came from elsewhere. The browser leaves it out, and the value shows as it was first declared.',
-		how: 'Keep the statements that fill a list apart from the rest: write state, call other code and return in statements of their own. For a value you got from a function, change a copy, such as `[...load()]` or `{ ...viewer() }`. When the value has to be waited for, make it a `computed(async () => ...)` and show it inside a `@try`.',
+		what: 'A component body runs once. When a click handler, a `computed()` or an element that appears later needs a value from the body, the browser works it out again from the statements behind it. A page the browser draws itself works out a `state()` the body changes in the same way. Here one of those statements does something that may happen only once: it also changes state it reads, returns, waits, or changes a value that came from elsewhere. The browser leaves it out, and the value shows as it was first declared.',
+		how: 'Keep the statements that fill a list apart from the rest: write state, call other code and return in statements of their own. For a value you got from a function, change a copy, such as `[...load()]` or `{ ...viewer() }`; for an object passed in as a prop, start from a copy: `state({ ...user })`. When the value has to be waited for, make it a `computed(async () => ...)` and show it inside a `@try`.',
 		before: [
 			"import { state } from '@markless/core';",
 			'',

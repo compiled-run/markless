@@ -1,0 +1,50 @@
+import { computed, state } from '@markless/core';
+import Far from './show.tsui';
+import { useCart } from './store.tsui';
+
+const shout = (value: string) => `${value}!`;
+
+function Show({ children }: { children?: unknown }) @{ <b>{children}</b> }
+function Wrap({ children }: { children?: unknown }) @{ <em><Show>{children}</Show></em> }
+function Marked({ on, children }: { on: boolean; children?: unknown }) @{ <b class={on ? 'on' : 'off'}>{children}</b> }
+function Keeps({ children }: { children?: unknown }) @{
+	let presses = state(0);
+	<b><i>{children}</i><button type="button" data-count onClick={() => presses++}>{presses}</button></b>
+}
+
+export default function Page() @{
+	let items = state([{ id: 1, name: 'x', parts: ['p'] }, { id: 2, name: 'y', parts: ['q', 'r'] }]);
+	let name = state('Ann');
+	let who = state({ first: 'Ann' });
+	const loud = computed(() => name.toUpperCase());
+	const cart = useCart();
+	<main>
+		<button data-change onClick={() => { name = 'Bob'; who = { first: 'Bob' }; cart.more(); }}>change</button>
+		<button data-item onClick={() => { items = items.map((item) => (item.id === 2 ? { ...item, name: 'z' } : item)); }}>item</button>
+		<button data-add onClick={() => { items = [{ id: 3, name: 'w', parts: ['s'] }, ...items]; }}>add</button>
+		<ul data-at="own">@for (const item of items; key item.id) { <li><Show>{name}</Show></li> }</ul>
+		<p data-at="bare">@for (const item of items; key item.id) { <Show>{name}</Show> }</p>
+		<ul data-at="far">@for (const item of items; key item.id) { <li><Far>{name}</Far></li> }</ul>
+		<ul data-at="words">@for (const item of items; key item.id) { <li><Show>hi {name}!</Show></li> }</ul>
+		<ul data-at="member">@for (const item of items; key item.id) { <li><Show>{who.first}</Show></li> }</ul>
+		<ul data-at="computed">@for (const item of items; key item.id) { <li><Show>{loud}</Show></li> }</ul>
+		<ul data-at="worked">@for (const item of items; key item.id) { <li><Show>{name.toUpperCase()}</Show></li> }</ul>
+		<ul data-at="helper">@for (const item of items; key item.id) { <li><Show>{shout(name)}</Show></li> }</ul>
+		<ul data-at="shared">@for (const item of items; key item.id) { <li><Show>{cart.many}</Show></li> }</ul>
+		<ul data-at="sharedmixed">@for (const item of items; key item.id) { <li><Show>{cart.many + item.id}</Show></li> }</ul>
+		<ul data-at="mixed">@for (const item of items; key item.id) { <li><Show>{name + item.name}</Show></li> }</ul>
+		<ul data-at="both">@for (const item of items; key item.id) { <li><Show>{name} {item.name}</Show></li> }</ul>
+		<ul data-at="index">@for (const item of items; index at; key item.id) { <li><Show>{name}{at}</Show></li> }</ul>
+		<ul data-at="wrap">@for (const item of items; key item.id) { <li><Wrap>{name}</Wrap></li> }</ul>
+		<ul data-at="inner">@for (const item of items; key item.id) { <li><Show><Far>{name}</Far></Show></li> }</ul>
+		<ul data-at="deep">@for (const item of items; key item.id) { <li><Show><u>{name + item.name}</u></Show></li> }</ul>
+		<ul data-at="marked">@for (const item of items; key item.id) { <Marked on={name === 'Bob'}><i>{name === 'Bob' && item.id === 2 ? 'yes' : 'no'}</i></Marked> }</ul>
+		<ul data-at="beside">@for (const item of items; key item.id) { <li><Show>{name}<u>{item.name}</u></Show></li> }</ul>
+		<ul data-at="two">@for (const item of items; key item.id) { <li><Show>{name}</Show><Far>{item.name}</Far></li> }</ul>
+		<ul data-at="arm">@for (const item of items; key item.id) { <li>@if (item.id > 0) { <Show>{name}</Show> }</li> }</ul>
+		<ul data-at="nested">@for (const item of items; key item.id) { <li>@for (const part of item.parts; key part) { <Show>{name + part}</Show> }</li> }</ul>
+		<ul data-at="keeps">@for (const item of items; key item.id) { <li><Keeps>{name}</Keeps></li> }</ul>
+		<ul data-at="keepswords">@for (const item of items; key item.id) { <li><Keeps>hi {name}, {item.name}</Keeps></li> }</ul>
+		<ul data-at="keepsbeside">@for (const item of items; key item.id) { <li><Keeps>{name}<u>{item.name}</u> {name}</Keeps></li> }</ul>
+	</main>
+}
