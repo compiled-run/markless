@@ -738,6 +738,23 @@ and so does one whose field shows a prop, a shared or stored value or takes a
 spread, one an `async` handler of the same edit runs beside, and every callback
 prop. Only a page with such a handler loads that module.
 
+A number has more than one spelling, and the visitor passes through several of
+them: `12.` on the way to 12.7, `1.0` to 1.05, `-` to -3, an emptied field to
+any. A write to the focused field is left out while its text already says the
+number (a decimal comma counts as a point), or is a number half typed. The
+state holds the number at once, and the field shows the state's own spelling
+when the visitor leaves it. In `type="number"` that also holds for a state that
+is text, such as `n.toFixed(2)`. A write that changes the number, such as a
+limit or a button, lands as it is. The build marks the inputs this can happen
+to (`numberField` on the template read): `type="number"` or a type it cannot
+tell, and a text field whose value is not known to be text: state that starts as
+text, a template literal, `String(…)`, a string method, or text joined with `+`.
+State whose first value is unknown counts as text when all that is stored in it is
+text, such as the field's own. State in a `shared()` instance follows the same
+rule. An input written `readonly` is never marked. Only the update of a marked
+input loads `@markless/web/fns/number-field`. Validated by
+`packages/router/test/vite/typing-into-fields.test.ts`.
+
 Choosing a radio button unchecks the one before it without an event, and that
 one's handler still finds it checked.
 
@@ -944,6 +961,19 @@ event target up to the nearest element whose entry for that event names a
 policy and run it before the event returns. The policy is never found by the
 element's position, so a script that changed the page before Markless woke
 cannot make a form submit natively.
+
+The inline boot is the last thing in the document, so a press can come while the
+parser is still above it. A capture script in the head keeps such events for the
+boot, which dispatches them in order, and applies the same `m:on` policy while
+the event is being sent: an unconditional `preventDefault` is called at once. A
+conditional policy may read state served at the end of the page, so an early
+`submit` or `click` with one is kept from the browser until the boot has run the
+policy; if that lets it go, the browser's own action is repeated then, unseen by
+handlers. The other event types are left to the browser, since their action
+cannot be repeated. The policy half ships only on a page whose records can cancel
+an event (`inline/early-events.ts`), and a form sent in place stays the browser's
+until the boot is there. Validated by
+`packages/router/test/vite/early-press.test.ts`.
 
 #### Data a browser takes only during the event
 
