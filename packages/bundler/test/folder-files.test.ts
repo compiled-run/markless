@@ -2,7 +2,12 @@ import { mkdir, mkdtemp, readFile, rm, symlink, writeFile } from 'node:fs/promis
 import { tmpdir } from 'node:os';
 import { join, relative } from 'pathe';
 import { afterAll, beforeAll, expect, test } from 'vitest';
-import { listFiles, readTextFiles, writeFiles } from '../src/build/folder-files.ts';
+import {
+	listFiles,
+	readableTextFiles,
+	readTextFiles,
+	writeFiles,
+} from '../src/build/folder-files.ts';
 
 let root = '';
 
@@ -48,6 +53,24 @@ test('a folder named from the working directory is listed, read and written like
 	await writeFiles(folder, new Map([['build/note.json', '{"kept":true}']]));
 	expect(await listFiles(folder)).toEqual(['build/note.json']);
 	expect([...(await readTextFiles([file]))]).toEqual([[file, '{"kept":true}']]);
+});
+
+test('lists what the patterns name, without node_modules and hidden files', async () => {
+	const folder = join(root, 'real');
+	expect(await listFiles(folder, ['/**/*.{js,css,png}', '/**/.*'])).toEqual([
+		"assets/it's [a] file.css",
+		'broken.js',
+	]);
+	expect(await listFiles(folder, ['/**/*.{js,css}', '!/**/assets/**'])).toEqual(['broken.js']);
+	expect(await listFiles(join(root, 'nowhere'), ['/**/*.js'])).toEqual([]);
+});
+
+test('leaves out a file that is not text and still reads the others', async () => {
+	const latin = join(root, 'latin.js');
+	const broken = join(root, 'real/broken.js');
+	await writeFile(latin, new Uint8Array([0x2f, 0x2f, 0xe9, 0x0a]));
+	expect(await readableTextFiles([latin, broken])).toEqual(new Map([[broken, 'not ( code']]));
+	await expect(readTextFiles([latin])).rejects.toThrow('latin.js');
 });
 
 test('writes text and bytes and leaves the other files of the folder alone', async () => {

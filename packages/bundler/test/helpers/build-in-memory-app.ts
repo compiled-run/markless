@@ -1,9 +1,9 @@
-// Builds the in-memory app in a process of its own and prints its code, the files the host was asked for and the app's modules.
+// Builds the in-memory app in a process of its own and prints its code, the files whose text a compile asked for and the app's modules.
 import { join } from 'pathe';
 import { createBuilder } from 'vite';
 import { appInMemory, root } from './in-memory-app.ts';
 
-const { asked, read, config } = appInMemory();
+const { asked, config } = appInMemory();
 const modules: string[] = [];
 const builder = await createBuilder({
 	...config,
@@ -30,7 +30,6 @@ const { output: files } = (Array.isArray(output) ? output[0] : output) as {
 console.log(
 	JSON.stringify({
 		asked: [...asked],
-		read: [...read],
 		modules: modules.sort(),
 		code: files.map((file) => file.code ?? '').join('\n'),
 	}),
