@@ -15,9 +15,8 @@ type Run = { load(specifier: string): Promise<unknown> };
 const RUNS = '__marklessCodeRuns';
 const runs = new Map<number, Run>();
 // A run a newer one replaced may still be settling its async values; its loads wait forever instead of failing as the newer run's error.
-(globalThis as Record<string, unknown>)[RUNS] = {
-	load: (id: number, specifier: string) => runs.get(id)?.load(specifier) ?? new Promise(() => {}),
-};
+const loadInRun = (id: number, specifier: string): Promise<unknown> => runs.get(id)?.load(specifier) ?? new Promise(() => {});
+(globalThis as Record<string, unknown>)[RUNS] = { load: loadInRun };
 
 const stage = document.querySelector<HTMLElement>('[data-code-frame]') ?? document.body;
 let latest = 0;
@@ -168,7 +167,7 @@ async function run(
 		forgetSharedInstances();
 		// render() types its target for the resume DOM too, so a real element needs the cast.
 		container = routed
-			? await routed.startRoutedRun({ modules, ...route!, load: (specifier) => runs.get(id)!.load(specifier), mount })
+			? await routed.startRoutedRun({ modules, ...route!, load: (specifier) => loadInRun(id, specifier), mount })
 			: await render(entry.default as Parameters<typeof render>[0], {
 					target: mount as unknown as RenderTarget,
 				});
@@ -203,7 +202,7 @@ async function run(
 			}
 		};
 		void import('./payload-frame.ts').then(async ({ watchPayload }) => {
-			const stop = await watchPayload({ modules, entry: entryId, load: (specifier) => runs.get(id)!.load(specifier), graph, root: mount, report: (cells) => reply({ type: 'code:payload', id, cells }) });
+			const stop = await watchPayload({ modules, entry: entryId, load: (specifier) => loadInRun(id, specifier), graph, root: mount, report: (cells) => reply({ type: 'code:payload', id, cells }) });
 			if (mountedRun === id) stopPayload = stop;
 			else stop();
 		}, () => {});
