@@ -57,6 +57,7 @@ export const timeboxState = shared(
 			readonly: false,
 			required: false,
 			invalid: false,
+			errors: 0,
 			name: '',
 		});
 		const descriptionEl = element<HTMLDivElement | undefined>();
@@ -410,12 +411,25 @@ export function TimeBoxDescription({ children, ...rest }: TimeBoxDescriptionProp
 	<div {...rest} el={timebox.descriptionEl}>{children}</div>
 }
 
-export function TimeBoxError({ children, ...rest }: TimeBoxErrorProps) @{
+export function TimeBoxError({ children, onIdle, ...rest }: TimeBoxErrorProps) @{
 	const timebox = timeboxState();
-	// Mounting the error part is what marks the boxes invalid.
+	// Marks the first paint; from then on `attach` counts the errors in the page.
 	timebox.invalid = true;
 
-	<div {...rest} el={timebox.errorEl}>{children}</div>
+	<div
+		{...rest}
+		el={timebox.errorEl}
+		// Written out, because beside a spread `attach` waits until the element is on screen.
+		onIdle={(event) => onIdle?.(event)}
+		attach={() => {
+			timebox.errors += 1;
+			timebox.invalid = true;
+			return () => {
+				timebox.errors -= 1;
+				timebox.invalid = timebox.errors > 0;
+			};
+		}}
+	>{children}</div>
 }
 
 // No handler of its own: the input is clipped, aria-hidden and out of the tab
