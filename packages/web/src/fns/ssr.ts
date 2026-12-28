@@ -40,6 +40,7 @@ import {
 	marklessWidgetHandleId,
 	marklessRowPath,
 } from './instance-scope.ts';
+import { SET_BY_COMPONENT } from './state-payload.ts';
 import { marklessSerializeGraphValue } from './state-serialize.ts';
 import type { SsrDataStructure } from '../ssr-data/renderer.ts';
 
@@ -307,8 +308,20 @@ export function marklessSsrComposeState<T extends ComposeStateDraft>(
 				(cell) => marklessRoutedPropCells.get(cell)?.(child.graphProps) ?? [cell],
 			);
 	}
+	marklessKeepSetCells([state, ...children.flatMap((child) => child.output?.state ?? [])]);
 	const composed = marklessComposeState(state, children);
 	return marklessCarryWidgetRegistry(composed, { ...composed, computed: marklessMergedAsyncRecords(composed.computed ?? []) });
+}
+
+// A shared() value a component set is the page's value, wherever a copy that still starts from the factory stands.
+function marklessKeepSetCells(states: ReadonlyArray<ComposeStateDraft>): void {
+	const isSet = (cell: ComposeStateNode) => Reflect.has(cell, SET_BY_COMPONENT);
+	const set = new Set(
+		states.flatMap((state) => (state.cells ?? []).filter(isSet).map((cell) => cell.graphNodeId)),
+	);
+	if (set.size === 0) return;
+	for (const state of states)
+		state.cells = (state.cells ?? []).filter((cell) => isSet(cell) || !set.has(cell.graphNodeId));
 }
 
 // Every component showing a shared() async value carries its record; the one that ran it holds the answer.

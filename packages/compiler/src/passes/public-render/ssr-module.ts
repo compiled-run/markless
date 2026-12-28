@@ -20,6 +20,7 @@ import {
 	componentSeedCellIndexes,
 	computedDependencyEdges,
 	payloadServedComputedGraphNodeIds,
+	servedDeriveGraphNodeIds,
 	servedIfDurableGraphNodeIds,
 	foreignSharedComputedScope,
 	orderComputedDerives,
@@ -1622,12 +1623,13 @@ function emitSsrDataLines(
 	// record, and a handler's first read after a resume has nowhere else to answer
 	// from.
 	const servedComputedGraphNodeIds = payloadServedComputedGraphNodeIds(input, componentName);
+	const servedDeriveIds = servedDeriveGraphNodeIds(input, componentName);
 	const allSharedComputedLines = orderComputedDerives(
 		input.protocolState.computed.flatMap((computed) =>
 			sharedComputedSources.has(computed.graphNodeId) &&
 			!asyncSettledGraphNodeIds.has(computed.graphNodeId) &&
 			(componentGraphNodeIds.has(computed.graphNodeId) ||
-				servedComputedGraphNodeIds.has(computed.graphNodeId))
+				servedDeriveIds.has(computed.graphNodeId))
 				? [computed.graphNodeId]
 				: [],
 		),

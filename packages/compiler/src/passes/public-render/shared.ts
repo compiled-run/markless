@@ -782,6 +782,11 @@ export function componentOwnedStateNodes(
 		exportedComponentUses(input, componentName),
 		input.semanticGraph,
 	);
+	// The server also works out what the component's own handlers read, whoever carries the record.
+	const seededGraphNodeIds = graphReadClosure(
+		componentUses(input, new Set([componentName])),
+		input.semanticGraph,
+	);
 	const readsPageNode = (graphNodeId: string) =>
 		isSharedPageNode(graphNodeId) &&
 		(readGraphNodeIds.has(graphNodeId) || usedGraphNodeIds.has(graphNodeId));
@@ -832,7 +837,8 @@ export function componentOwnedStateNodes(
 		),
 		seedCellIndexes: input.protocolState.cells.flatMap((cell, index) =>
 			cellIndexes.includes(index) ||
-			(isPageSpaceGraphNodeId(cell.graphNodeId) && readGraphNodeIds.has(cell.graphNodeId))
+			(isPageSpaceGraphNodeId(cell.graphNodeId) &&
+				(readGraphNodeIds.has(cell.graphNodeId) || seededGraphNodeIds.has(cell.graphNodeId)))
 				? [index]
 				: [],
 		),
@@ -861,10 +867,22 @@ function exportedComponentUses(
 				!exported.has(edge.childComponentName)
 			)
 				rendered.add(edge.childComponentName);
-	const chunks = input.renderData.chunks.filter((chunk) => rendered.has(chunk.componentName));
+	return componentUses(input, rendered);
+}
+
+function componentUses(
+	input: PublicRenderModuleInput,
+	componentNames: ReadonlySet<string>,
+): ReadonlyArray<string> {
+	const { componentEdges } = input.semanticGraph;
+	const chunks = input.renderData.chunks.filter((chunk) =>
+		componentNames.has(chunk.componentName),
+	);
 	const hosts = new Set(chunks.flatMap((chunk) => chunk.hosts.map((host) => host.hostNodeId)));
 	const edges = new Set(
-		componentEdges.flatMap((edge) => (rendered.has(edge.parentComponentName) ? [edge.id] : [])),
+		componentEdges.flatMap((edge) =>
+			componentNames.has(edge.parentComponentName) ? [edge.id] : [],
+		),
 	);
 	const handled = input.symbolResolver.symbols.flatMap((symbol) =>
 		(symbol.kind === 'event-handler' && hosts.has(symbol.hostNodeId)) ||
