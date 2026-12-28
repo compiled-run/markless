@@ -1,0 +1,12 @@
+import { state } from '@markless/core';
+import Dialog from './dialog.tsui';
+
+export default function Deep({ asked }: { readonly asked: boolean }) @{
+	let isOpen = state(false);
+	let picked = state('');
+
+	<div data-asked={asked}>
+		<button type="button" onClick={() => { picked = 'one'; isOpen = true; }}>Open</button>
+		<Dialog isOpen={isOpen} name={picked} onClose={() => (isOpen = false)} />
+	</div>
+}

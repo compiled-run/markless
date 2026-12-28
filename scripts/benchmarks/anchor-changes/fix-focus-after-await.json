@@ -1,0 +1,100 @@
+{
+	"changes": [
+		{
+			"surface": "perf-guards",
+			"path": [
+				"loadWeight",
+				"linux-x64",
+				"bench /",
+				"jsGzipBytes"
+			],
+			"delta": 8,
+			"reason": "each running handler keeps its own hold on focus(), so one that waits for a save still moves the focus after another press; any page with a handler can need it",
+			"date": "2026-12-28"
+		},
+		{
+			"surface": "perf-guards",
+			"path": [
+				"loadWeight",
+				"linux-x64",
+				"bench /records",
+				"jsGzipBytes"
+			],
+			"delta": 8,
+			"reason": "each running handler keeps its own hold on focus(), so one that waits for a save still moves the focus after another press; any page with a handler can need it",
+			"date": "2026-12-28"
+		},
+		{
+			"surface": "perf-guards",
+			"path": [
+				"loadWeight",
+				"linux-x64",
+				"bench /settings",
+				"jsGzipBytes"
+			],
+			"delta": 8,
+			"reason": "each running handler keeps its own hold on focus(), so one that waits for a save still moves the focus after another press; any page with a handler can need it",
+			"date": "2026-12-28"
+		},
+		{
+			"surface": "perf-guards",
+			"path": [
+				"loadWeight",
+				"linux-x64",
+				"docs /",
+				"jsGzipBytes"
+			],
+			"delta": 17,
+			"reason": "each running handler keeps its own hold on focus(), so one that waits for a save still moves the focus after another press; any page with a handler can need it",
+			"date": "2026-12-28"
+		},
+		{
+			"surface": "perf-guards",
+			"path": [
+				"loadWeight",
+				"linux-x64",
+				"docs /concepts/state",
+				"jsGzipBytes"
+			],
+			"delta": 17,
+			"reason": "each running handler keeps its own hold on focus(), so one that waits for a save still moves the focus after another press; any page with a handler can need it",
+			"date": "2026-12-28"
+		},
+		{
+			"surface": "perf-guards",
+			"path": [
+				"loadWeight",
+				"linux-x64",
+				"docs /ui/accordion",
+				"jsGzipBytes"
+			],
+			"delta": 17,
+			"reason": "each running handler keeps its own hold on focus(), so one that waits for a save still moves the focus after another press; any page with a handler can need it",
+			"date": "2026-12-28"
+		},
+		{
+			"surface": "perf-guards",
+			"path": [
+				"loadWeight",
+				"linux-x64",
+				"docs / scroll",
+				"jsGzipBytes"
+			],
+			"delta": -1,
+			"reason": "each running handler keeps its own hold on focus(), so one that waits for a save still moves the focus after another press; any page with a handler can need it",
+			"date": "2026-12-28"
+		},
+		{
+			"surface": "perf-guards",
+			"path": [
+				"loadWeight",
+				"linux-x64",
+				"docs /concepts/state scroll",
+				"jsGzipBytes"
+			],
+			"delta": -1,
+			"reason": "each running handler keeps its own hold on focus(), so one that waits for a save still moves the focus after another press; any page with a handler can need it",
+			"date": "2026-12-28"
+		}
+	]
+}
