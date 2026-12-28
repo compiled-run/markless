@@ -231,21 +231,23 @@ export function collectKeyedRepeat(node: JSXForExpression, state: WalkState): nu
 		);
 		// A collection that itself reads movable state changes which rows exist, so it is lifted too.
 		const movesRows =
-			!reactiveRead && !enclosing && firstReactiveCollectionRead(forNode.right, state);
+			!reactiveRead && !enclosing ? firstReactiveCollectionRead(forNode.right, state) : null;
 		const lifted =
 			(reactiveRead || movesRows) && !enclosing
 				? liftStaticCollection(forNode, forNode.right, itemName, state)
 				: null;
 		if (lifted?.kind === 'lifted') collection = { graphNodeId: lifted.graphNodeId, path: [] };
-		else if (reactiveRead) {
+		else if (reactiveRead || movesRows) {
+			const read = (reactiveRead ?? movesRows)!;
 			state.graph.diagnostics.push(
 				repeatFrozenRowsDiagnostic({
 					node,
 					itemName,
 					collectionSource,
 					rootName: splitStaticGraphPath(collectionSource)[0] ?? collectionSource,
-					readSource: reactiveRead.source,
-					readKind: reactiveRead.kind,
+					readSource: read.source,
+					readKind: read.kind,
+					readBy: reactiveRead ? 'row' : 'list',
 					nested: Boolean(enclosing),
 					filename: state.filename,
 				}),
