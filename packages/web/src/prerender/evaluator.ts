@@ -37,6 +37,7 @@ import {
 	marklessGraphWidgetRegistry,
 	marklessInstancePath,
 	marklessInstanceSegments,
+	marklessPageSpaceId,
 	marklessRecordRowScope,
 	marklessRowFreeSymbolId,
 	marklessRowPath,
@@ -1086,7 +1087,12 @@ export function armRender(
 			for (const id of ownCellIds) cellIds.add(pageCellIds.has(id) ? id : symbolPrefix + id);
 			// A sync value it works out replaces the one the last showing left, or a change back to that one looks like no change.
 			for (const computed of ownedComputed(definition))
-				if (computed.async === false) cellIds.add(symbolPrefix + computed.graphNodeId);
+				if (computed.async === false) {
+					cellIds.add(symbolPrefix + computed.graphNodeId);
+					// A shared one keeps its page id, and the page may hold it without a value.
+					if (marklessPageSpaceId(computed.graphNodeId) && graph.read(computed.graphNodeId) === undefined)
+						cellIds.add(computed.graphNodeId);
+				}
 			// Its derives read props off the graph, where nothing has written them yet.
 			if (definition.propCellId) cellIds.add(symbolPrefix + definition.propCellId);
 		},
