@@ -554,6 +554,14 @@ export function createViteHmr(options: ViteHmrOptions) {
 				endHotUpdatePass();
 			}
 		},
+		async fileAdded(file: string) {
+			const environment = server?.environments?.[options.clientEnvironment];
+			if (!server || !environment) return;
+			for (const { pluginContainer } of Object.values(server.environments))
+				await pluginContainer.watchChange(file, { event: 'create' });
+			// A reload told to the tab that is asking for the new page would cancel its request.
+			await followEdit(server, environment, 'create', file, (target, ctx) => refreshEdit(target, ctx, false));
+		},
 	};
 
 	function loadedOrInvalid(environments: Iterable<DevEnvironment>, file: string) {
@@ -632,29 +640,37 @@ export function createViteHmr(options: ViteHmrOptions) {
 			['add', 'create'],
 			['unlink', 'delete'],
 		] as const) {
-			nextServer.watcher?.on?.(event, async (path: string) => {
-				const file = normalizePath(path);
-				const ctx: HotUpdateOptions = {
-					type,
-					file,
-					timestamp: Date.now(),
-					modules: [...(environment.moduleGraph.getModulesByFile(file) ?? [])],
-					read: async () => {
-						const text = await bundledFile(file, 'text');
-						if (text === undefined) throw new Error(`${file} is gone`);
-						return text;
-					},
-					server: nextServer,
-				};
-				beginHotUpdatePass();
-				try {
-					if (!(await options.repeatsEdit?.(ctx))) await runHotUpdate(environment, ctx);
-				} catch (error) {
-					nextServer.config.logger.error(String(error));
-				} finally {
-					endHotUpdatePass();
-				}
-			});
+			nextServer.watcher?.on?.(event, (path: string) => followEdit(nextServer, environment, type, path));
+		}
+	}
+
+	async function followEdit(
+		nextServer: ViteDevServer,
+		environment: DevEnvironment,
+		type: HotUpdateOptions['type'],
+		path: string,
+		update = runHotUpdate,
+	) {
+		const file = normalizePath(path);
+		const ctx: HotUpdateOptions = {
+			type,
+			file,
+			timestamp: Date.now(),
+			modules: [...(environment.moduleGraph.getModulesByFile(file) ?? [])],
+			read: async () => {
+				const text = await bundledFile(file, 'text');
+				if (text === undefined) throw new Error(`${file} is gone`);
+				return text;
+			},
+			server: nextServer,
+		};
+		beginHotUpdatePass();
+		try {
+			if (!(await options.repeatsEdit?.(ctx))) await update(environment, ctx);
+		} catch (error) {
+			nextServer.config.logger.error(String(error));
+		} finally {
+			endHotUpdatePass();
 		}
 	}
 

@@ -410,7 +410,7 @@ function scriptValue(
 	const script = scriptOf(symbolId, state);
 	if (!script || script.declares.some(({ name }) => readsGraph(name, state))) return null;
 	const portable = { ...options, leaveCaptureOwned: false, forScript: true };
-	const own = new Set(script.declares.map(({ id }) => id));
+	const own = new Set([...script.declares, ...script.setsAside].map(({ id }) => id));
 	const within: Node[] = [];
 	const spliced = new Set<string>();
 	const freeNames = new Set<string>();

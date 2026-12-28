@@ -149,7 +149,12 @@ export const createHeldInputsPlane: HeldInputsPlaneFactory = (context) => {
 				for (const other of ancestors) if (other !== ancestor) (ancestor.readWith ??= new Set()).add(other);
 
 		const resolution = resolveAncestors(ancestors);
-		if (!resolution) return false;
+		if (!resolution) {
+			// The reader waits for the values still on their way: their landing reaches it even when their answer is the same as before.
+			for (const ancestor of ancestors)
+				if (ancestor.snapshot.status !== 'fulfilled') (ancestor.pinned ??= new Set()).add(dependencies);
+			return false;
+		}
 		const { pins, chosen, rejectedOnly } = resolution;
 
 		const written = dependencies.filter((dependency) => dependency.writtenByControl);
@@ -162,10 +167,11 @@ export const createHeldInputsPlane: HeldInputsPlaneFactory = (context) => {
 			(pin) => !readsAsWritten(pin) && !Object.is(pin.value, readGraph(pin.graphNodeId, pin.path)),
 		);
 		if (moved.length === 0 && chosen.size === 0) return undefined;
-		for (const ancestor of ancestors)
-			if (ancestor.valueInputs?.some((input) => moved.includes(input)) || chosen.has(ancestor)) (ancestor.pinned ??= new Set()).add(dependencies);
-
 		const movedIds = new Set(moved.map(inputId));
+		// By name: values fetched with one state each hold an input of their own for it, and `moved` has only one of them.
+		for (const ancestor of ancestors)
+			if (ancestor.valueInputs?.some((input) => movedIds.has(inputId(input))) || chosen.has(ancestor)) (ancestor.pinned ??= new Set()).add(dependencies);
+
 		// A conservative, coarse hold needs a sibling still live to justify it; a rejected one alone does not.
 		const heldWorthy = moved.filter((pin) => !rejectedOnly.has(inputId(pin)));
 		const heldWorthyIds = new Set(heldWorthy.map(inputId));
