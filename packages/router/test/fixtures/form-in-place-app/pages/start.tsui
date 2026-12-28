@@ -1,5 +1,7 @@
 export default function Start() @{
 	<main data-page="start">
 		<a data-to-shelf href="/">to the shelf</a>
+		<a href="/two-forms">to two forms</a>
+		<a href="/two-forms-redrawn">to two forms drawn again</a>
 	</main>
 }
