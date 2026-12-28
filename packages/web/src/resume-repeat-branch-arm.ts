@@ -6,6 +6,7 @@ import type {
 	ResumeKeyedRepeatRecord,
 	ResumeRowRoot,
 } from './resume-types.ts';
+import type { renderEmptyArm } from './fns/row-mint.ts';
 
 // Rows written straight into an arm share their parent with the other arm, so they follow the arm the branch painted.
 export function followBranchArm(
@@ -20,10 +21,11 @@ export function followBranchArm(
 	adopt: (rows: ReadonlyArray<ResumeDomNode>, items: ReadonlyArray<unknown>) => void,
 	// The list's items, read by the caller so this module, loaded on its own, imports none of the repeat runtime.
 	readItems: () => ReadonlyArray<unknown>,
-	catchUp: () => void,
+	catchUp: () => unknown,
+	rowRoots: ReadonlyMap<unknown, ResumeRowRoot> = new Map(),
 ): {
 	readonly showing: (rows?: ReadonlyMap<unknown, ResumeRowRoot>) => boolean;
-	readonly end: () => ResumeDomNode | undefined;
+	readonly end: (mint?: { readonly renderEmptyArm: typeof renderEmptyArm }) => ResumeDomNode | undefined;
 } | undefined {
 	const shown = branchArmEntry(parent, repeat, input.root);
 	if (!shown) return undefined;
@@ -32,19 +34,15 @@ export function followBranchArm(
 		!rows.some((row) => row.parentElement === parent) &&
 		rows.some((row) => row.__marklessRowParent !== parent);
 	// A list straight in an arm never has ranged rows: the compiler keeps those to one element.
-	const showing = (rows?: ReadonlyMap<unknown, ResumeRowRoot>) =>
+	const shows = (rows?: ReadonlyMap<unknown, ResumeRowRoot>) =>
 		shown.arm === repeat.branchArm!.arm &&
 		!(rows?.size && replaced([...rows.values()] as ResumeDomElement[]));
-	// The arm's first own element after the rows: new rows go in front of it.
-	let tail: ResumeDomNode | undefined;
 	// A refresh marks the rows busy, as it marks a list host inside the arm.
 	const source = {
 		graphNodeId: repeat.collectionGraphNodeId,
 		rows: () => {
-			if (!showing()) return [];
-			const rows = rowNodes(parent, shown, repeat).filter((node) => node.nodeType === 1);
-			const at = tail ? rows.indexOf(tail) : -1;
-			return at < 0 ? rows : rows.slice(0, at);
+			const rows = new Set<unknown>(rowRoots.values());
+			return shows() ? armContent(parent, shown, repeat).nodes.filter((node) => rows.has(node)) : [];
 		},
 	};
 	const sources = ((shown as { rowSources?: Set<typeof source> }).rowSources ??= new Set()).add(source);
@@ -61,22 +59,51 @@ export function followBranchArm(
 	};
 	const paint = () => {
 		if (shown.start) (shown.start as ArmRowsAnchor).__marklessArmRows = sources;
-		const nodes = showing() ? rowNodes(parent, shown, repeat) : [],
-			items = nodes.length ? (drawn ?? readItems()) : [],
-			rows = nodes.filter((node) => node.nodeType === 1);
-		arm.mounted = nodes.length > 0 && items.length === 0;
-		arm.nodes = arm.mounted ? nodes : [];
-		tail = arm.mounted ? undefined : rows[items.length];
-		adopt(arm.mounted ? [] : rows.slice(0, items.length), items);
+		const showing = shows(),
+			items = showing ? (drawn ?? readItems()) : [],
+			{ nodes, elements, lead } = armContent(parent, shown, repeat, items.length);
+		// Beside other content, the `@empty` nodes are found when a row first needs their place.
+		arm.mounted = showing && items.length === 0 && (repeat.branchArm!.beside ? !!repeat.emptyArm : nodes.length > 0);
+		arm.nodes = arm.mounted && !repeat.branchArm!.beside ? nodes : [];
+		adopt(elements.slice(lead, lead + items.length), items);
 		const now = drawn && readItems();
 		drawn = undefined;
-		if (now && (now.length !== items.length || now.some((item, index) => item !== items[index]))) catchUp();
+		if (now && (now.length !== items.length || now.some((item, index) => item !== items[index])))
+			void Promise.resolve(catchUp()).then((commit) => typeof commit === 'function' && commit());
 	};
 	shown.listeners.add(paint);
 	holds.add(hold);
 	input.storeContainerSubscription(() => (shown.listeners.delete(paint), holds.delete(hold), sources.delete(source)));
 	paint();
-	return { showing, end: () => tail ?? shown.end };
+	// New rows go right after the last one, or where the first would stand: what follows them may be another list's.
+	const end: NonNullable<ReturnType<typeof followBranchArm>>['end'] = (mint) => {
+		const { nodes, elements, lead } = armContent(parent, shown, repeat),
+			rows = new Set<unknown>(rowRoots.values()),
+			fromEnd = repeat.rowEndOffset !== undefined;
+		// Behind the text in front of the list and ahead of the text after it; between two texts an empty list has a mark.
+		const place = (textRows: boolean, marked: boolean) => {
+			const isText = (node: ResumeDomNode | undefined) => node?.nodeType === 3;
+			let at = lead ? nodes.indexOf(elements[lead - 1]!) + 1 : 0;
+			if (fromEnd) {
+				at = elements[lead] ? nodes.indexOf(elements[lead]) : nodes.length;
+				while (repeat.textBeside && isText(nodes[at - 1])) at--;
+				if (marked && repeat.textBeside === 'around') at--;
+			} else while (!textRows && repeat.textBeside !== 'after' && isText(nodes[at])) at++;
+			return at;
+		};
+		let last = nodes.findLastIndex((node) => rows.has(node));
+		if (last < 0 && arm.mounted) {
+			if (!arm.nodes.length && mint && repeat.emptyArm && readItems().length) {
+				const shape = mint.renderEmptyArm(parent, repeat),
+					at = place(shape[0]!.nodeType === 3, false) - (fromEnd ? shape.length : 0);
+				arm.nodes = nodes.slice(at, at + shape.length);
+			}
+			last = nodes.indexOf(arm.nodes.at(-1)!);
+		}
+		return nodes[last < 0 ? place(false, true) : last + 1] ?? shown.end;
+	};
+	// A list draws no row while its arm is hidden: that row would take over the events of the one the arm lands with.
+	return { showing: (rows = rowRoots) => shows(rows), end };
 }
 
 export type ArmRowsAnchor = {
@@ -115,21 +142,27 @@ function branchArmEntry(
 	return shown;
 }
 
-// The record counts rows from the parent's first element, so the arm's own elements in front of them come off first.
-function rowNodes(
+// The record counts from the parent's edge, so the elements around the arm come off first.
+function armContent(
 	parent: ResumeDomElement,
 	shown: ResumeBranchArmEntry,
 	repeat: ResumeKeyedRepeatRecord,
-): ResumeDomNode[] {
-	const children = Array.from(parent.childNodes ?? []);
-	const from = children.indexOf(shown.start!),
-		to = children.indexOf(shown.end!);
-	if (from < 0 || to < from) return [];
-	let lead =
-		repeat.rowEndOffset === undefined
-			? (repeat.rowStartOffset ?? 0) - children.slice(0, from).filter((node) => node.nodeType === 1).length
-			: 0,
-		at = from + 1;
-	while (lead > 0 && at < to) if (children[at++]!.nodeType === 1) lead--;
-	return children.slice(at, to);
+	rows = 0,
+) {
+	const children = Array.from(parent.childNodes ?? []),
+		from = children.indexOf(shown.start!),
+		to = children.indexOf(shown.end!),
+		only = (nodes: ReadonlyArray<ResumeDomNode>) => nodes.filter((node) => node.nodeType === 1),
+		nodes = from < 0 ? [] : children.slice(from + 1, to),
+		elements = only(nodes);
+	return {
+		nodes,
+		elements,
+		lead: Math.max(
+			0,
+			repeat.rowEndOffset === undefined
+				? (repeat.rowStartOffset ?? 0) - only(children.slice(0, from)).length
+				: elements.length - rows - repeat.rowEndOffset + only(children.slice(to)).length,
+		),
+	};
 }

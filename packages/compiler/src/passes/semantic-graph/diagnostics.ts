@@ -2512,6 +2512,38 @@ export function repeatFrozenRowsDiagnostic(input: {
 	});
 }
 
+export function timerInBodyDiagnostic(input: {
+	readonly timer: 'setInterval' | 'setTimeout';
+	readonly clear: 'clearInterval' | 'clearTimeout';
+	readonly span: SourceSpan | undefined;
+}): SemanticGraphDiagnostic {
+	return semanticGraphDiagnostic({
+		code: 'MARKLESS_TIMER_IN_BODY',
+		severity: 'warning',
+		title: 'A component body is the wrong place for a timer',
+		message: `This \`${input.timer}\` is in the component's body. A page drawn ahead, on a server or in a build, opens without starting it. In a part the browser draws itself it may start, and then nothing stops it when that part goes away.`,
+		why: 'The body is there to draw the component. On a server it runs again for each visitor. In the browser only the lines behind a value the markup or a handler reads run, so a timer starts there only when it is one of them.',
+		span: input.span,
+		suggestion: `Start it in an \`attach\` on an element, which runs in the browser, and stop it when the element goes away: \`<main attach={() => { const timer = ${input.timer}(() => { … }, 1000); return () => ${input.clear}(timer); }}>\`.`,
+		docsUrl: 'https://markless.dev/errors/MARKLESS_TIMER_IN_BODY',
+	});
+}
+
+export function pageTitleIgnoredDiagnostic(span: SourceSpan | undefined): SemanticGraphDiagnostic {
+	return semanticGraphDiagnostic({
+		code: 'MARKLESS_PAGE_TITLE_IGNORED',
+		severity: 'warning',
+		title: 'A page has a <title> that the browser passes over',
+		message:
+			'This page has its own <title>, but document.tsui has one too. The browser tab shows the one from document.tsui when someone opens this page.',
+		why: 'document.tsui is drawn around every page, so its <title> comes first in the HTML, and a browser uses the first one it finds.',
+		span,
+		suggestion:
+			'Remove the <title> from document.tsui and give each page its own. To keep one title for every page, remove this one.',
+		docsUrl: 'https://markless.dev/errors/MARKLESS_PAGE_TITLE_IGNORED',
+	});
+}
+
 export function repeatKeyIsIndexDiagnostic(input: {
 	readonly node: SourceNode;
 	readonly itemName: string;

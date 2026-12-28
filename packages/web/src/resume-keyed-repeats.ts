@@ -287,7 +287,8 @@ export function wireKeyedRepeats(
 					arm,
 					adopt,
 					latest,
-					() => void readyMint()?.then(apply),
+					(): unknown => redraw(),
+					rowRootsByKey,
 				)
 			: undefined;
 		if (!follow) {
@@ -303,12 +304,13 @@ export function wireKeyedRepeats(
 		}
 		if (typeof __MARKLESS_ROW_BEHAVIORS__ === 'undefined' || __MARKLESS_ROW_BEHAVIORS__) rowBehaviors?.sealed(input, repeat);
 		// A DOM property, as __marklessRowLocals: the handle registry's closure stays lean.
-		const onScreen = () => (follow && !follow.showing(rowRootsByKey) ? [] : [...rowRootsByKey.values()]);
+		const hidden = () => follow && !follow.showing(),
+			onScreen = () => (hidden() ? [] : [...rowRootsByKey.values()]);
 		const shown = (parent.__marklessRepeatRows ??= new Map()).set(repeat.id, onScreen);
 		input.storeContainerSubscription(() => shown.get(repeat.id) === onScreen && shown.delete(repeat.id));
 		if (!repeat.collectionGraphNodeId || repeat.fixed) continue;
 		const apply = (mint: RowMint | undefined): void => {
-			if (follow && !follow.showing(rowRootsByKey)) return;
+			if (hidden()) return;
 			const graph = mint?.shownRowGraph?.(input.graph, repeat, rowSlotReads(repeat)) ?? input.graph;
 			if (!graph) return;
 			applyKeyedRepeatRowOrder(
@@ -320,7 +322,7 @@ export function wireKeyedRepeats(
 				mint,
 				registerRowEvents,
 				slots,
-				follow?.end(),
+				follow?.end(mint),
 			);
 			if (typeof __MARKLESS_ROW_BEHAVIORS__ === 'undefined' || __MARKLESS_ROW_BEHAVIORS__)
 				rowBehaviors?.sync(input, repeat, rowRootsByKey);
@@ -370,7 +372,7 @@ export function wireKeyedRepeats(
 		if (repeat.rowTemplate?.branchSlots && loading) armsWired.push(loading.catch(() => undefined));
 		let pending: ReturnType<NonNullable<RowMint['rows']>> | undefined;
 		const drawRows = (mint: RowMint) =>
-			mint.rows?.(repeat, parent, rowRootsByKey, served, registerRowEvents, paint?.values);
+			hidden() ? undefined : mint.rows?.(repeat, parent, rowRootsByKey, served, registerRowEvents, paint?.values);
 		const settledMint = (): { mint?: RowMint } | undefined => {
 			if (!builds) return {};
 			if (!cell?.mint || !(slots.ready || slots.settled)) return;
@@ -467,16 +469,17 @@ function applyKeyedRepeatRowOrder(
 		// Set before the row's arm events register: they read which arm it now shows.
 		if (values) slots.values.set(rowKey, values);
 		let rowRoot = rowRootsByKey.get(rowKey);
-		// A ranged row is never patched in place: a moved value rebuilds it.
 		const focus =
 			rowRoot &&
 			mint &&
 			(!repeat.rowComponent || repeat.rowTemplate) &&
 			seen?.some((value, at) => !Object.is(value, values![at])) &&
-			(rowRoot.nodeType !== 1 ||
-				!mint.patchRow?.(rowRoot, repeat, seen, values!, () =>
+			!(
+				(rowRoot.nodeType === 1 || repeat.rowTemplate!.parts) &&
+				mint.patchRow?.(rowRoot as ResumeDomElement, repeat, seen, values!, () =>
 					registerRowEvents(rowRoot!, rowKey, true),
-				)) &&
+				)
+			) &&
 			!repeat.rowComponent
 				? (rowRoot.nodeType === 1 && mint.focusPath?.(rowRoot)) || []
 				: undefined;
@@ -491,8 +494,8 @@ function applyKeyedRepeatRowOrder(
 				continue;
 			}
 			if (!rowSource || !mint || !values) return;
-			if (repeat.emptyArm && arm.mounted && arm.nodes.length === 0)
-				arm.nodes = mint.servedEmptyArm(parent, repeat, rangeEnd);
+			if (repeat.emptyArm && arm.mounted && !arm.nodes.length)
+				arm.nodes = mint.servedEmptyArm(parent, repeat);
 			rowRoot = mint.mintRow(parent, repeat, item, graph, values, rowRanges?.wrapRowRange);
 			if (!rowRoot) return;
 			if (focus?.length && rowRoot.nodeType === 1) focused.push([rowRoot, focus]);

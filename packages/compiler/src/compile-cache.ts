@@ -66,6 +66,7 @@ function compileKey(input: CompileTsrxModuleInput): CompileKey | null {
 			input.childServerReads ?? null,
 			input.elementOnlyAttributes ?? null,
 			input.routeRoot === true,
+			input.documentTitle === true,
 			input.scriptRenderedExports ?? null,
 			input.changingProps ?? null,
 			input.nativeFacts !== undefined,

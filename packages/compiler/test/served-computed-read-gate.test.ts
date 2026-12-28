@@ -64,7 +64,7 @@ test('the computed a handler reads is served, and the one it does not read is no
 
 test('the serve pass runs after the render body, where every derive has happened', async () => {
 	const source = await ssr(HANDLER_READS_COMPUTED);
-	const derive = source.indexOf('#slider/computed:percent",(({read})');
+	const derive = source.indexOf('#slider/computed:percent",((marklessRun)');
 	const serve = source.indexOf('marklessSsrServeComputed(');
 	const html = source.indexOf('const marklessSsrHtml = marklessSsrRendered.html;');
 
@@ -94,7 +94,7 @@ export function Thumb() @{
 }
 `);
 
-	expect(source).toContain('#slider/computed:percent",(({read})');
+	expect(source).toContain('#slider/computed:percent",((marklessRun)');
 	expect(source).toContain(
 		'marklessSsrServeComputed(marklessSsrPayloadState, marklessSsrRenderStateValues, ["shared:src/slider.tsui#slider/computed:percent"]);',
 	);

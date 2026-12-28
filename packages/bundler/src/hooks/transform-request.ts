@@ -133,6 +133,8 @@ export function planTransformHookRequest(
 		routeRoot:
 			internalOptions.unimportedRouteModule?.(moduleIdFor(source, ctx.getRoot())) === true,
 		routeModule: internalOptions.routeModules?.(moduleIdFor(source, ctx.getRoot())) === true,
+		documentTitle:
+			internalOptions.titledDocumentPages?.(moduleIdFor(source, ctx.getRoot())) === true,
 		...(scriptRenderedExports ? { scriptRenderedExports } : {}),
 		changingProps: changingPropsOf(ctx, source),
 		dev: plan.dev,
@@ -256,6 +258,7 @@ export function interfaceCompileInput(ctx: MarklessHookContext) {
 			elementOnlyAttributes: internalOptions.elementOnlyAttributes,
 			deviceTargetFacts: internalOptions.deviceTargetFacts,
 			routeRoot: internalOptions.unimportedRouteModule?.(moduleId) === true,
+			documentTitle: internalOptions.titledDocumentPages?.(moduleId) === true,
 			changingProps: changingPropsOf(ctx, filename),
 			authoredPositions: internalOptions.dev === true,
 			executionLog: normalizeExecutionLogMode(internalOptions.executionLog),

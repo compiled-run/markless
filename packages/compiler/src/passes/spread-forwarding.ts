@@ -32,7 +32,7 @@ import { isDomPropertyBindingName } from './semantic-graph/collect-elements.ts';
  * passed only static props emits nothing at all.
  */
 // The module's view serves every component in it, so composition keeps a forwarded record only where its edge rendered, and drops this field.
-type StatedByEdge<T> = T & { readonly componentEdgeId: string };
+type StatedByEdge<T> = T & { readonly componentEdgeId: string; readonly late?: true };
 
 export function forwardedSpreadViewRecords(input: ProtocolViewPayloadInput): {
 	readonly locators: ReadonlyArray<StatedByEdge<ProtocolViewPayload['locators'][number]>>;
@@ -60,6 +60,7 @@ export function forwardedSpreadViewRecords(input: ProtocolViewPayloadInput): {
 
 	for (const { hostNodeId, edge, spread } of spreadHostsByEdge(input)) {
 		const before = events.length + elementHandles.length + domUpdates.length;
+		const stated = { componentEdgeId: edge.id, ...(spread.late ? { late: true as const } : {}) };
 		for (const prop of limitsBeforeValue(edge.props, (prop) => prop.name)) {
 			if (spread.destructuredNames.includes(prop.name)) continue;
 			if (
@@ -73,7 +74,7 @@ export function forwardedSpreadViewRecords(input: ProtocolViewPayloadInput): {
 					hostNodeId,
 					handleId: prop.graphNodeId,
 					name: prop.source,
-					componentEdgeId: edge.id,
+					...stated,
 				});
 				continue;
 			}
@@ -88,7 +89,7 @@ export function forwardedSpreadViewRecords(input: ProtocolViewPayloadInput): {
 					hostNodeId,
 					eventName: normalizeEventName(prop.name),
 					symbolIds: [symbolId],
-					componentEdgeId: edge.id,
+					...stated,
 					// Without this the consumer's preventDefault waits for the lazy
 					// callback symbol, which lands after the native default action:
 					// a forwarded onSubmit navigates the page.
@@ -103,7 +104,7 @@ export function forwardedSpreadViewRecords(input: ProtocolViewPayloadInput): {
 			domUpdates.push({
 				...update,
 				...(symbolId ? { symbolId } : {}),
-				componentEdgeId: edge.id,
+				...stated,
 			});
 		}
 		// Composition keeps a parent record only for a host the parent's own

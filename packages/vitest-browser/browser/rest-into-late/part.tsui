@@ -1,0 +1,13 @@
+import type { Children, PropsOf } from '@markless/core';
+
+export function Press({ children, ...rest }: PropsOf<'button'>) @{
+	<button type="button" {...rest}>{children}</button>
+}
+
+export function Named({ children, onClick, title }: { children?: Children; onClick?: () => void; title?: string }) @{
+	<button type="button" onClick={onClick} title={title}>{children}</button>
+}
+
+export function Form({ children, ...rest }: PropsOf<'form'>) @{
+	<form {...rest}>{children}</form>
+}

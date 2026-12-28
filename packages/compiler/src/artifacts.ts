@@ -86,6 +86,8 @@ export type SemanticGraphInput = {
 	 * renders it as a child, so its props never change in the browser.
 	 */
 	readonly routeRoot?: boolean;
+	/** The router renders this module as a page, inside a document that always has a `<title>`. */
+	readonly documentTitle?: boolean;
 	/**
 	 * The exports of this module that plain script code imports (`render(App, ...)`). When none of them is the
 	 * component the module would root at, the module roots at the first component exported under one of them.
@@ -880,6 +882,8 @@ export type ModuleGraphInterfaceArtifact = {
 	readonly blockCancels?: ReadonlyArray<string>;
 	/** A list of this module draws for its rows a component with a `@for` inside an `@if`, or that renders one with it. */
 	readonly closedRowLists?: true;
+	/** This module or one it renders hands props to an element that can appear after its component does. */
+	readonly lateSpreads?: true;
 	/** A component of this module resolves a shared() instance that outlives the page, itself or through a component it renders. */
 	readonly liveShared?: true;
 	/** A page of this module can hold a shared() definition: of this module, or of one it renders a component of. */
@@ -1142,6 +1146,8 @@ export type ModuleGraphInterfaceSpreadHost = {
 	readonly leadingClass?: string;
 	/** The element shows a spread-carried `value` in its content: a textarea its text, a select its option. */
 	readonly showsValue?: true;
+	/** The element stands in a block or a list row on the way, so it can appear long after its component does. */
+	readonly late?: true;
 };
 
 /**
@@ -1596,6 +1602,14 @@ export type FieldFollows = {
 	readonly graphNodeIds: ReadonlyArray<string>;
 };
 
+/** A value a component body waits for, with the error to give when the browser needs it. */
+export type AwaitedInBody = {
+	readonly componentName?: string;
+	/** The state that starts from it. */
+	readonly stateName?: string;
+	readonly diagnostic: SemanticGraphDiagnostic;
+};
+
 export type SemanticGraphDiagnostic = CompilerDiagnostic & {
 	readonly code:
 		| 'MARKLESS_PARSE_ERROR'
@@ -1627,6 +1641,7 @@ export type SemanticGraphDiagnostic = CompilerDiagnostic & {
 		| 'MARKLESS_STATE_ELEMENT_HANDLE_UNSERIALIZABLE'
 		| 'MARKLESS_STATE_FUNCTION_UNSERIALIZABLE'
 		| 'MARKLESS_STATE_INITIAL_ASYNC_VALUE'
+		| 'MARKLESS_AWAITED_VALUE_IN_BODY'
 		| 'MARKLESS_STATE_CLASS_METHOD_CALL'
 		| 'MARKLESS_STATE_CLASS_METHOD_UNBOUND'
 		| 'MARKLESS_TYPE_STRIP_PARAMETER_PROPERTY'
@@ -1715,6 +1730,8 @@ export type SemanticGraphDiagnostic = CompilerDiagnostic & {
 		| 'MARKLESS_CALL_WRITES_ASSUMED'
 		| 'MARKLESS_ROW_VALUE_LOCAL_UNFOLLOWED'
 		| 'MARKLESS_BODY_CHANGE_NOT_REPEATED'
+		| 'MARKLESS_TIMER_IN_BODY'
+		| 'MARKLESS_PAGE_TITLE_IGNORED'
 		| 'MARKLESS_SHARED_SETTER_UNSUPPORTED'
 		| 'MARKLESS_SHARED_THIS_UNSUPPORTED'
 		| 'MARKLESS_SHARED_IMPORT_UNKNOWN'
@@ -2641,9 +2658,14 @@ export type SemanticMarkupArtifact = {
 	readonly loneTextPaths?: Readonly<Record<string, ReadonlyArray<ReadonlyArray<number>>>>;
 	/** Each run of text with a value in it in a row's elements, by row chunk; absent when none. */
 	readonly rowTextRuns?: Readonly<Record<string, ReadonlyArray<SemanticTextRun>>>;
+	/** What stands at each child index of a row's or an arm's top level, by chunk; absent when it is one node. */
+	readonly topLevelNodes?: Readonly<Record<string, ReadonlyArray<SemanticTopLevelNode>>>;
 	/** The lists whose element holds more than the list: an element, text or another list; absent when none. */
 	readonly listsBesideNodes?: ReadonlyArray<string>;
 };
+
+/** Fixed text, text showing a value, an element, or anything else. */
+export type SemanticTopLevelNode = { readonly text: string } | 'value' | 'element' | 'other';
 
 /** Text a row element holds between its other children, with at least one value in it. */
 export type SemanticTextRun = {
@@ -2688,6 +2710,7 @@ export type SemanticGraphArtifact = {
 	}>;
 	/** Body statements that read async values and write a server-only prop: the server runs each once those values settle, before the response starts. */
 	readonly responseStatements?: ReadonlyArray<SemanticResponseStatement>;
+	readonly awaitedInBody?: ReadonlyArray<AwaitedInBody>;
 	/** The component-body statements that change a state as they run, by where each starts. */
 	readonly bodyStateChanges?: ReadonlyArray<{
 		readonly componentName?: string;
@@ -3530,6 +3553,7 @@ export type CaptureAnalysisDiagnostic = CompilerDiagnostic & {
 	readonly code:
 		| 'MARKLESS_ASYNC_BOUNDARY_REQUIRED'
 		| 'MARKLESS_CAPTURE_UNSUPPORTED_VALUE'
+		| 'MARKLESS_AWAITED_VALUE_IN_BODY'
 		| 'MARKLESS_CAPTURE_OPAQUE_PROP'
 		| 'MARKLESS_BEHAVIOR_SYMBOL_EMIT_UNSUPPORTED'
 		| 'MARKLESS_EVENT_HANDLER_EMIT_UNSUPPORTED'
@@ -4027,6 +4051,8 @@ export type RuntimeDemandMapArtifact = {
 	readonly blockCancels?: true;
 	/** A list of this module draws for its rows a component with a `@for` inside an `@if`, or that renders one with it, so a new row must leave such a list to its `@if`; absent otherwise. */
 	readonly closedRowLists?: true;
+	/** A component of this module hands `{...rest}` on into a block or a list row, so the app's browser runtime must keep what its callers stated for the element there; absent otherwise. */
+	readonly lateSpreads?: true;
 	/** Component rows whose list only props decide: `map` holds in place of this one while no caller changes the props `owners` name, which the build checks across every caller. Only the build-time pack planner reads it; absent otherwise. */
 	readonly propDecidedRows?: {
 		readonly owners: ReadonlyArray<{ readonly componentName: string; readonly props: ReadonlyArray<string> }>;

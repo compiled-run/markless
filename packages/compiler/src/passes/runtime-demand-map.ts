@@ -166,12 +166,16 @@ const ROW_ARM_MINT = ['web/fns/row-arm-mint'];
 const NESTED_ROW_COLLECTION = ['web/fns/nested-row-collection'];
 // The per-row @if flip, folded only into a repeat whose row template carries one.
 const ROW_BRANCH_MINT = ['web/fns/row-branch-mint'];
-// Text beside other nodes in a row that is only patched, folded only into a repeat that has some.
+// Text beside other nodes in a row that is only patched, and a row patched part by part, folded only into a repeat that has some.
 const ROW_TEXT_RUNS = ['web/fns/row-text-runs'];
-/** Whether a repeat's rows write text that stands beside other nodes, which only the text run module does. */
+/** Whether a repeat's rows write text that stands beside other nodes, or are patched part by part, which only the text run module does. */
 export const rowsWriteTextRuns = (record: {
-	readonly rowTemplate?: { readonly textSlots?: ReadonlyArray<Parameters<typeof isTextBesideNodes>[0]> };
-}): boolean => !!record.rowTemplate?.textSlots?.some(isTextBesideNodes);
+	readonly rowTemplate?: {
+		readonly textSlots?: ReadonlyArray<Parameters<typeof isTextBesideNodes>[0]>;
+		readonly parts?: unknown;
+	};
+}): boolean =>
+	!!(record.rowTemplate?.parts ?? record.rowTemplate?.textSlots?.some(isTextBesideNodes));
 // An @empty arm's live values, folded only into a repeat whose arm shows any.
 const EMPTY_ARM_SLOTS = ['web/fns/empty-arm-slots'];
 // Where the first row goes ahead of the text after a list, folded only into a repeat that text follows.
@@ -283,6 +287,8 @@ type RuntimeDemandInput = {
 	readonly blockCancels?: boolean;
 	/** A list draws for its rows a component with a `@for` inside an `@if` (the analyzer's `closedRowLists`). */
 	readonly closedRowLists?: boolean;
+	/** A component of this module hands `{...rest}` on into a block or a list row (the analyzer's `lateSpreads`). */
+	readonly lateSpreads?: boolean;
 	/** A @try of this module or one it imports holds a @try without a `@pending`. */
 	readonly blockingTry?: boolean;
 	/** Whether the handler that starts at this source offset can send a request. */
@@ -501,6 +507,7 @@ function demandMapOf(
 		...(armWidgets.length > 0 ? { armWidgets } : {}),
 		...(input.blockCancels ? { blockCancels: true as const } : {}),
 		...(input.closedRowLists ? { closedRowLists: true as const } : {}),
+		...(input.lateSpreads ? { lateSpreads: true as const } : {}),
 		recordKinds: recordKindPhases({ scalarEvents, scalarRows }),
 		symbols,
 		payloadRecords,

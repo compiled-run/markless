@@ -113,6 +113,22 @@ test('merges payload records over matching derived keys, including computed snap
 	);
 });
 
+test('carries what a caller stated for an element drawn later, only when the request states it differently', () => {
+	const stated = (symbol: string) => {
+		const page = records({});
+		const events = [{ hostNodeId: 'late', eventName: 'click', symbolIds: [symbol] }];
+		return { ...page, view: { ...page.view, lateSpreads: { events, domUpdates: [], elementHandles: [] } } };
+	};
+	expect(classifyResumeRecordDelta(stated('save'), stated('save')).kind).toBe('empty');
+	for (const built of [records({}), stated('save')]) {
+		const payload = classifyResumeRecordDelta(built, stated('send'));
+		expect(payload.kind).toBe('divergent');
+		if (payload.kind !== 'divergent') return;
+		expect(mergeResumeRecordDelta(built, payload.delta)).toEqual(stated('send'));
+	}
+	expect(mergeResumeRecordDelta(stated('save'), records({})).view).toEqual(stated('save').view);
+});
+
 test('rejects duplicate payload record keys while merging', () => {
 	const baseline = records({});
 	const duplicate = baseline.state.cells[0]!;
