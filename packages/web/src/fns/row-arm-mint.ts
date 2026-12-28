@@ -30,6 +30,9 @@ import {
 import { keptRowWrites } from './row-kept-writes.ts';
 import { withoutPlainContent, type SwappedContent } from './row-plain-content.ts';
 
+declare const __MARKLESS_ROW_PROP_VALUES__: boolean;
+const rowProps = typeof __MARKLESS_ROW_PROP_VALUES__ === 'undefined' || __MARKLESS_ROW_PROP_VALUES__;
+
 type Render = Awaited<ReturnType<typeof renderComponentRow>>;
 type Row = ResumeDomElement & { readonly __marklessRowLocals?: () => Record<string, unknown> };
 /** On a row's branch whose arm is drawn by itself when page state or the row's item picks another. */
@@ -88,7 +91,15 @@ export function marklessRowArmMint(
 		if (live.nodeType !== 1 || !repeat.rowTemplate?.branchSlots) return undefined;
 		return marklessThen(readers.get(repeat) ?? marklessRowSlotReader(renderData, repeat, graph!), (read) => {
 			const branches: ReadonlyArray<Branch> = repeat.rowTemplate!.branchSlots!,
-				old = branchValues(repeat, from[0], from[1], graph, read),
+				drawn = rowProps && from[3],
+				// Page state may have moved since, so a test the row was drawn by is asked for its value then.
+				old = branchValues(
+					repeat,
+					from[0],
+					from[1],
+					graph,
+					drawn && read ? (source, ...row) => (drawn.has(source) ? drawn.get(source) : read(source, ...row)) : read,
+				),
 				next = branchValues(repeat, input.item, input.rowIndex, graph, read),
 				moved = branches.filter((branch, at) => branch.drawnArms && old[at]![0] !== next[at]![0]);
 			if (moved.length === 0) return undefined;
@@ -107,7 +118,13 @@ export function marklessRowArmMint(
 				}),
 			};
 			return marklessThen(
-				renderComponentRow({ ...bare, item: from[0], rowIndex: from[1], outer: from[2] }),
+				renderComponentRow({
+					...bare,
+					item: from[0],
+					rowIndex: from[1],
+					outer: from[2],
+					...(rowProps && { propValues: from[3] }),
+				}),
 				(before) =>
 					marklessThen(renderComponentRow(bare), (after) => [
 						before,
@@ -256,8 +273,8 @@ export function marklessRowArmMint(
 	};
 
 	// Page state and an item can move together and leave the same arm picked, which no patch then draws.
-	const rows: RowComponentMintApi['rows'] = (repeat, parent, live, served, registerRow) =>
-		marklessThen(mint.rows(repeat, parent, live, served, registerRow), (commit) => async () => {
+	const rows: RowComponentMintApi['rows'] = (repeat, parent, live, served, registerRow, painted) =>
+		marklessThen(mint.rows(repeat, parent, live, served, registerRow, painted), (commit) => async () => {
 			await commit();
 			for (const [rowKey, row] of live) {
 				swaps.get(row)?.(graph!, register(row, rowKey, repeat));

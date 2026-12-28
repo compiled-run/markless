@@ -280,6 +280,7 @@ export const TITLES: Readonly<Record<string, string>> = {
 	MARKLESS_ARM_WIDGETS_REBUILD_UNAVAILABLE: 'A component with shared state in an @if needs Vite’s app builder',
 	MARKLESS_ROW_BEHAVIORS_REBUILD_UNAVAILABLE: 'attach on a list row needs Vite’s app builder',
 	MARKLESS_ROW_SKIP_REBUILD_UNAVAILABLE: 'A list that cannot build new rows needs Vite’s app builder to keep updating',
+	MARKLESS_ROW_PROP_VALUES_REBUILD_UNAVAILABLE: 'A list row’s value that mixes the row with page state needs Vite’s app builder',
 	MARKLESS_BLOCK_CANCELS_REBUILD_UNAVAILABLE: 'Cancelling an event inside a block that opens later needs Vite’s app builder',
 	MARKLESS_CLOSED_ROW_LISTS_REBUILD_UNAVAILABLE: 'A new row with a list in a closed @if needs Vite’s app builder to work',
 	MARKLESS_LEAN_PAYLOAD_MISSING: 'The page’s state data is missing',

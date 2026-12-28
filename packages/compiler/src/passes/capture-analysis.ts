@@ -56,6 +56,7 @@ import {
 } from './capture-semantics.ts';
 import { sharedCallbackSlotGraphNodeId } from './semantic-graph/collect-shared.ts';
 import { createSourceMemo } from './semantic-graph/shared-ast.ts';
+import { rowItemProp } from './public-render/component-wiring.ts';
 import { PROJECTION_PROP_NAME, readsProjectedChildren } from './public-render/shared-seed-pass.ts';
 import { isIdentifierName } from '@markless/yuku/yuku/utils';
 import { leadingName } from '../artifact-helpers/names.ts';
@@ -784,15 +785,18 @@ function symbolCaptureSlots(
 	// resume time: it rendered once, and the value has no live graph route that
 	// could schedule it again. Keep callback captures fail-closed above, but drop
 	// opaque routes (and empty slots) for update-only symbols.
-	return slots.flatMap((slot) => {
-		const routed = slot.routes.filter(
+	const routedOf = (slot: CaptureSlot) =>
+		slot.routes.filter(
 			(route) =>
 				(route.kind !== 'unsupported-opaque' && route.kind !== 'row-local') ||
 				behaviorCallsOpaque(symbol.kind, symbolSource(symbol), slot, route, semantics),
 		);
-		if (routed.length === 0) return [];
-		// One emitted body serves every use, so a use with no live route still answers the slot: from its own instance's props.
+	const bound = slots.some((slot) => routedOf(slot).length > 0);
+	return slots.flatMap((slot) => {
+		const routed = routedOf(slot);
+		// One emitted body serves every use and every slot, so what has no live route is still answered: from its own instance's props.
 		const ownRead = ownPropRead(symbol.kind, slot);
+		if (routed.length === 0 && !(bound && ownRead)) return [];
 		const routes = ownRead
 			? slot.routes.map((route) =>
 					routed.includes(route) || !route.componentEdgeId
@@ -1522,7 +1526,8 @@ function resolvePropCaptureRoute(
 					absentPropIsUndefined,
 					deriveRead,
 				);
-				if (upstream.kind !== 'row-local' || !deriveRead) return upstream;
+				if (!deriveRead || (upstream.kind !== 'row-local' && !(upstream.kind === 'unsupported-opaque' && upstream.heldByRow)))
+					return upstream;
 				return {
 					kind: 'graph-reference',
 					componentEdgeId: terminalEdgeId,
@@ -1630,6 +1635,7 @@ function resolvePropCaptureRoute(
 		expression: prop.source,
 		...(prop.sourceSpan ? { sourceSpan: prop.sourceSpan } : {}),
 		...(readsOnlyRowLocals(prop.source, edge, input) ? { rowValue: true as const } : {}),
+		...(rowItemProp(prop) ? { heldByRow: true as const } : {}),
 		...(prop.kind === 'opaque' && prop.fixedValue ? { fixedValue: true as const } : {}),
 		...('unroutableHandler' in prop && prop.unroutableHandler
 			? { unroutableHandler: prop.unroutableHandler }

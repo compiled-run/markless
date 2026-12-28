@@ -16,6 +16,7 @@ import {
 	type FunctionNode,
 } from '../../ast/nodes.ts';
 import { GLOBAL_CONVERSION_FUNCTIONS } from '../../ast/globals.ts';
+import { plainValue } from '../../ast/markup-values.ts';
 import { tsrxNode } from '../../ast/tsrx.ts';
 import { expressionSource, sourceSpan } from '../../ast/source.ts';
 import type { SemanticGraphDependency } from '../../artifacts.ts';
@@ -57,7 +58,6 @@ import { findSharedInstance, resolveSharedInstanceGraphPath } from './collect-sh
 import { repeatItemBindsName } from './collect-repeat.ts';
 import { readsHidingName } from './row-body-names.ts';
 import { patternPaths } from './repeat-item-binding.ts';
-import { readsRowItem } from './row-item-read.ts';
 import { getCallName, getFrameworkApiForCall, isFrameworkApiName } from './imports.ts';
 import {
 	constInitializer,
@@ -610,17 +610,33 @@ export function inlineNestedTemplateLocals(
 		: null;
 }
 
-/** A prop value naming a const of its row or arm, written with the definitions behind it; null when it names none. */
-export function splicedNestedValue(
+/** The value a name stands for where it is a const of the `@for` row or arm it is used in; any other expression is itself. */
+export function rowConstValue(expression: Node, state: WalkState): Node {
+	let value: Node = expression;
+	for (const seen = new Set<Node>(); value.type === 'Identifier' && !seen.has(value); ) {
+		seen.add(value);
+		const binding = bindingAt(value, state);
+		if (!binding || !inNestedTemplate(binding.declarations[0]?.start ?? -1, state)) break;
+		const declared = classifyDeclaration(binding, state, true, false);
+		if (declared.kind !== 'definition' || declared.pattern || scriptOf(binding.id, state)) break;
+		value = plainValue(declared.init)!;
+	}
+	return value;
+}
+
+/** An expression in a `@for` row with the consts of that row it names written out, and their definitions; null where one cannot be. */
+export function rowConstsWritten(
 	expression: Node,
 	state: WalkState,
-): {
-	readonly source: string;
-	readonly definitions: ReadonlyArray<Node>;
-	/** A computed of the value, when it reads page state and no row; null otherwise. */
-	readonly computed: () => { readonly graphNodeId: string } | null;
-} | null {
-	if (!inNestedTemplate(expression.start, state)) return null;
+): { readonly source: string; readonly definitions: ReadonlyArray<Node> } | null {
+	let named = false;
+	walkNode(expression, (node) => {
+		if (node.type !== 'Identifier') return;
+		const start = bindingAt(node, state)?.declarations[0]?.start ?? -1;
+		const inside = start >= expression.start && start < expression.end;
+		named ||= !inside && !repeatItemBindsName(node.name, state) && inNestedTemplate(start, state);
+	});
+	if (!named) return { source: expressionSource(expression, state.source), definitions: [] };
 	const inlined = inlineRenderLocals(expression, state, {
 		leaveCaptureOwned: true,
 		leaveRowItems: true,
@@ -628,22 +644,7 @@ export function splicedNestedValue(
 		inlineNestedFunctions: true,
 		inlineOnly: (start) => inNestedTemplate(start, state),
 	});
-	if (inlined.kind !== 'inlined' || inlined.definitions.length === 0) return null;
-	const { source, definitions } = inlined;
-	return {
-		source,
-		definitions,
-		computed: () => {
-			const read = [expression, ...definitions];
-			if (read.some((node) => readsRowItem(node, state))) return null;
-			const sources = joinReadSources(
-				read.map((node) =>
-					collectGraphDependencies(node, state).filter((each) => readsGraphRoot(each.source, state)),
-				),
-			);
-			return sources?.length ? mintTemplateExpressionComputed(source, sources, state) : null;
-		},
-	};
+	return inlined.kind === 'inlined' ? inlined : null;
 }
 
 /** `item.tags` for a row's `const tags = item.tags`; null when a step is more than a plain member read. */
@@ -873,11 +874,15 @@ export function liftRenderLocalComposite(
 	expression: Node,
 	state: WalkState,
 	options: CompositeReadOptions,
+	// A row's text is written again with its row; a value handed to a component in the row is not.
+	forProp = false,
 ): { readonly graphNodeId: string; readonly splicedSource?: string } | null {
-	if (state.currentKeyedRepeatScopeIds.length > 0 || state.currentSharedDefinitionId) return null;
+	if ((!forProp && state.currentKeyedRepeatScopeIds.length > 0) || state.currentSharedDefinitionId) return null;
+	const literal = is.oneOf(expression, ['ArrayExpression', 'ObjectExpression']);
 	if (
 		!isCompositeTemplateExpression(expression, options) &&
 		expression.type !== 'CallExpression' &&
+		!(forProp && literal) &&
 		!namesNestedTemplateLocal(expression, state)
 	)
 		return null;
@@ -893,13 +898,14 @@ export function liftRenderLocalComposite(
 		inlined.definitions.some((definition) => writesOutside(definition, state))
 	)
 		return null;
+	if (forProp && inlined.definitions.some((definition) => keepsFirstValue(definition, state))) return null;
 	const sources = joinReadSources([
 		(readSources ?? collectGraphDependencies(expression, state)).filter((read) =>
 			readsGraphRoot(read.source, state),
 		),
 		...inlined.definitions.map((definition) => collectGraphDependencies(definition, state)),
 	])!;
-	const lifted = mintTemplateExpressionComputed(inlined.source, sources, state);
+	const lifted = mintTemplateExpressionComputed(literal ? `(${inlined.source})` : inlined.source, sources, state);
 	if (lifted)
 		for (const definition of new Set(inlined.definitions))
 			collectDefinitionReads(definition, state);
@@ -907,6 +913,30 @@ export function liftRenderLocalComposite(
 	return lifted && inlineFunctions && inlined.definitions.length > 0
 		? { ...lifted, splicedSource: inlined.source }
 		: lifted;
+}
+
+// A const over state or a prop, also through a function of the component, keeps the value it had when the component ran.
+export function keepsFirstValue(definition: Node, state: WalkState): boolean {
+	if (isFunctionNode(definition)) return false;
+	const inlined = inlineRenderLocals(definition, state, { inlineFunctions: true, leaveRowItems: true });
+	return [definition, ...(inlined.kind === 'inlined' ? inlined.definitions : [])].some(
+		(node) => collectGraphDependencies(node, state).length > 0,
+	);
+}
+
+/** What the body locals an expression names read: `first-value` when one is a const over state or a prop, `live` when a function of the component reads state. */
+export function bodyLocalReads(expression: Node, state: WalkState): 'first-value' | 'live' | null {
+	const inlined = inlineRenderLocals(expression, state, { inlineFunctions: true, leaveRowItems: true });
+	if (inlined.kind !== 'inlined') return null;
+	if (inlined.definitions.some((definition) => keepsFirstValue(definition, state))) return 'first-value';
+	const read = new Set(
+		inlined.definitions.flatMap((definition) =>
+			collectGraphDependencies(definition, state).map(({ graphNodeId }) => graphNodeId),
+		),
+	);
+	return state.graph.graphBindings.some(({ id, kind }) => read.has(id) && (kind === 'state' || kind === 'computed'))
+		? 'live'
+		: null;
 }
 
 /** Markup values and writes each have their own diagnostic. */

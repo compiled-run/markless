@@ -22,6 +22,7 @@ import type { WalkState } from './types.ts';
 export function collectRowLocalReads(
 	expression: Node,
 	state: WalkState,
+	report = true,
 	followed = new Set<number>(),
 ): void {
 	const componentName = state.currentComponentName;
@@ -36,7 +37,7 @@ export function collectRowLocalReads(
 		const [declared] = semantic.bindings[symbolId]!.declarations;
 		const definition = declared && definitionOf(declared, semantic);
 		const spliced = definition && definition !== 'row' && insideRowBody(definition, semantic);
-		if (spliced) collectRowLocalReads(definition, state, followed);
+		if (spliced) collectRowLocalReads(definition, state, report, followed);
 		if (entries.some((entry) => entry.componentName === componentName && entry.name === name))
 			continue;
 		const reads: SemanticGraphDependency[] = [];
@@ -47,7 +48,7 @@ export function collectRowLocalReads(
 			reads: unique(reads),
 			...(unfollowed ? { unfollowed: true as const } : {}),
 		});
-		if (unfollowed && !spliced)
+		if (unfollowed && report && !spliced)
 			state.graph.diagnostics.push(
 				rowValueLocalUnfollowedDiagnostic({
 					localName: unfollowed,
