@@ -414,6 +414,7 @@ export function markless(options: MarklessViteOptions = {}): Plugin[] {
 			) => {
 				hmrOptions.pageForUrl = pageForUrl;
 			},
+			devFileAdded: hmr.fileAdded,
 			registerBundleGraphAdder: (adder: BundleGraphAdder) => bundleGraphAdders.add(adder),
 			registerDevInjection: (injection: GlobalInjections) => devTags.register(injection),
 			registerPreloadGraphEntries: (adder: PreloadGraphEntriesAdder) =>
@@ -1134,6 +1135,8 @@ type MarklessVitePluginApi = {
 	declarePageForUrl: (
 		pageForUrl: (url: string) => string | undefined | Promise<string | undefined>,
 	) => void;
+	/** Handles a file the watcher has not reported, or not yet, as added; done once the next request sees it. */
+	devFileAdded: (file: string) => Promise<void>;
 	registerBundleGraphAdder?: (adder: BundleGraphAdder) => void;
 	registerDevInjection?: (injection: GlobalInjections) => void;
 	registerPreloadGraphEntries?: (adder: PreloadGraphEntriesAdder) => void;

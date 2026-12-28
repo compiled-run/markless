@@ -69,6 +69,34 @@ test('a page added while the dev server runs opens, also after a page file the r
 	}
 });
 
+test('a page the watcher has not reported opens at the first request, by address and by link', async () => {
+	await mkdir(join(root, 'pages/guide'));
+	await writeFile(join(root, 'pages/guide/[...rest].tsui'), component('Any guide'));
+	expect(await status('/guide/unreported')).toBe(200);
+	expect(await status('/unreported')).toBe(404);
+	await writeFile(join(root, 'pages/unreported.tsui'), component('Unreported'));
+	await writeFile(join(root, 'pages/guide/unreported.mdx'), '# Its own page\n');
+	const both = await Promise.all([status('/unreported'), status('/unreported')]);
+	expect(both, dev.output()).toEqual([200, 200]);
+	const guide = await fetch(`${dev.origin}/guide/unreported`, { headers: { accept: 'text/html' } });
+	expect(await guide.text()).toContain('Its own page');
+
+	await writeFile(join(root, 'pages/linked.tsui'), component('Linked'));
+	const fragment = await fetch(`${dev.origin}/_markless/fragment/linked`);
+	expect(await fragment.text(), dev.output()).toContain('Linked');
+
+	const browser = await launchBrowser(chromium);
+	try {
+		const tab = await browser.newPage();
+		await tab.goto(dev.origin);
+		await writeFile(join(root, 'pages/same-tab.tsui'), component('Same tab'));
+		await tab.goto(`${dev.origin}/same-tab`);
+		expect(await tab.locator('h1').textContent()).toBe('Same tab');
+	} finally {
+		await browser.close();
+	}
+});
+
 test.each([
 	['an endpoint', 'api/leaving.ts', '/api/leaving'],
 	['a page', 'pages/leaving.tsui', '/leaving'],

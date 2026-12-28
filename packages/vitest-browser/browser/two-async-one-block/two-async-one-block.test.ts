@@ -1,7 +1,9 @@
 import { afterEach, expect, test } from 'vitest';
 import { cleanup, render, renderSSR } from '../../src/index.ts';
+import { asked, give } from './answers.ts';
 import HarborPage from './harbor-page.tsui';
 import LedgerPage from './ledger-page.tsui';
+import MeterPage from './meter-page.tsui';
 import ProfilePage from './profile-page.tsui';
 
 afterEach(async () => {
@@ -73,3 +75,34 @@ test('SSR: a rejection among two async values serves the @catch arm', async () =
 		.poll(() => [text('[data-failure]'), text('[data-owner]')])
 		.toEqual(['ledger offline', undefined]);
 });
+
+// One text reads both values. The answer that comes last is the same as before, so only the first one changes the text.
+for (const [first, last, shown] of [
+	['power', 'water', '7 kW, 0 l'],
+	['water', 'power', '0 kW, 7 l'],
+] as const) {
+	const refresh = async () => {
+		await expect.poll(() => text('[data-meter]')).toBe('0 kW, 0 l');
+		click('[data-measure]');
+		await expect.poll(asked).toEqual(['power', 'water']);
+		give(first, 7);
+		// A few frames with one answer in: the text keeps the old pair instead of mixing the two.
+		for (let frame = 0; frame < 3; frame++) await new Promise(requestAnimationFrame);
+		expect(text('[data-meter]')).toBe('0 kW, 0 l');
+		give(last, 0);
+		await expect.poll(() => text('[data-meter]')).toBe(shown);
+	};
+
+	test(`SSR: a first refresh shows the new ${first} answer when an unchanged ${last} answer comes after it`, async () => {
+		await renderSSR(MeterPage);
+		await refresh();
+	});
+
+	test(`CSR: a first refresh shows the new ${first} answer when an unchanged ${last} answer comes after it`, async () => {
+		await render(MeterPage);
+		await expect.poll(asked).toEqual(['power', 'water']);
+		give('power', 0);
+		give('water', 0);
+		await refresh();
+	});
+}
