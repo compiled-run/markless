@@ -1,8 +1,7 @@
 import type { CompilerDiagnostic, SourceSpan } from '@markless/compiler';
 import { isMarklessSourceFile, MARKLESS_SOURCE_ENDINGS } from '@markless/compiler/source-files';
 import { dirname, resolve } from 'pathe';
-import type { BuildHost } from '../build-host.ts';
-import { nearestImport } from '../nearest-file.ts';
+import { type ListFiles, nearestImport } from '../nearest-file.ts';
 import { throwIfBlocked } from '../transform.ts';
 import { isRelativeImport, pathname } from '../virtual-ids.ts';
 
@@ -11,7 +10,11 @@ type Importer = {
 	readonly filename: string;
 	readonly source: string;
 	readonly root?: string;
-	readonly host: BuildHost;
+	readonly listFiles: ListFiles;
+	/** Whether a file is stored there; far cheaper to ask than `resolve`, which goes through every plugin. */
+	readonly isFile: (path: string) => boolean;
+	/** Where the bundler finds what this file imports, or nothing. */
+	readonly resolve: (specifier: string) => Promise<unknown>;
 };
 
 // The files each refused importer waits for. Such a module has no finished compile that would name them.
@@ -33,17 +36,16 @@ export async function throwMissingImports(
 		readonly specifiers: Iterable<string>;
 		/** Where the text names each specifier that is loaded when it runs; asked only when one leads nowhere. */
 		readonly spans: () => ReadonlyMap<string, SourceSpan>;
-		readonly resolve: (specifier: string) => Promise<unknown>;
 	},
 ): Promise<void> {
-	const { filename, source, host } = importer;
+	const { filename, source, isFile } = importer;
 	// The disk says nothing about the neighbours of a file it does not hold.
-	if (!host.isFile(filename)) return;
+	if (!isFile(filename)) return;
 	const relative = [...new Set(importer.specifiers)].filter(isRelativeImport);
 	const found = await Promise.all(
 		relative.map(
 			async (specifier) =>
-				host.isFile(resolve(dirname(filename), pathname(specifier))) ||
+				isFile(resolve(dirname(filename), pathname(specifier))) ||
 				Boolean(await importer.resolve(specifier)),
 		),
 	);
@@ -61,33 +63,33 @@ export async function throwMissingImports(
 	);
 	await throwIfBlocked(
 		{ filename, source },
-		missing.map((specifier): CompilerDiagnostic => ({
-			code: 'MARKLESS_IMPORT_NOT_FOUND',
-			severity: 'error',
-			phase: 'semantic-graph',
-			title: 'An import leads to no file',
-			message: `The import ${JSON.stringify(specifier)} leads to no file.`,
-			why: `There is no file ${resolve(dirname(filename), pathname(specifier))}.`,
-			primarySpan: spans.get(specifier),
-			suggestions: [{ message: suggestion(importer, specifier) }],
-			docsUrl: 'https://markless.dev/errors/MARKLESS_IMPORT_NOT_FOUND',
-		})),
+		await Promise.all(
+			missing.map(async (specifier): Promise<CompilerDiagnostic> => ({
+				code: 'MARKLESS_IMPORT_NOT_FOUND',
+				severity: 'error',
+				phase: 'semantic-graph',
+				title: 'An import leads to no file',
+				message: `The import ${JSON.stringify(specifier)} leads to no file.`,
+				why: `There is no file ${resolve(dirname(filename), pathname(specifier))}.`,
+				primarySpan: spans.get(specifier),
+				suggestions: [{ message: await suggestion(importer, specifier) }],
+				docsUrl: 'https://markless.dev/errors/MARKLESS_IMPORT_NOT_FOUND',
+			})),
+		),
 	);
 }
 
-function suggestion({ filename, root, host }: Importer, specifier: string): string {
-	const folder = dirname(filename);
+async function suggestion(
+	{ filename, root, listFiles, isFile }: Importer,
+	specifier: string,
+): Promise<string> {
 	const ending = MARKLESS_SOURCE_ENDINGS.find((candidate) =>
-		host.isFile(resolve(folder, `${specifier}${candidate}`)),
+		isFile(resolve(dirname(filename), `${specifier}${candidate}`)),
 	);
 	if (ending)
 		return `Write ${JSON.stringify(`${specifier}${ending}`)}: an import of a ${ending} file needs the ending.`;
 	const written = pathname(specifier);
-	const near = nearestImport(host, filename, written, [
-		dirname(resolve(folder, written)),
-		folder,
-		...(root ? [root] : []),
-	]);
+	const near = await nearestImport(listFiles, filename, written, root);
 	if (!near)
 		return 'Create the file, or correct the path. No file in the project has a name like it.';
 	const endingLeftOut = isMarklessSourceFile(near) && !/\.\w+$/.test(written);

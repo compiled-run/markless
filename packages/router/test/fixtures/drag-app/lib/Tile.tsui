@@ -1,0 +1,5 @@
+export function Tile({ id }: { readonly id: string }) @{
+	<li id={'tile-' + id} draggable="true" style="width: 200px; height: 40px" onDragStart={(event) => event.dataTransfer?.setData('text/plain', id)}>
+		{id}
+	</li>
+}
