@@ -187,7 +187,20 @@ export async function buildClientInChildProcess(
 /** A failed build's errors as one error that lists each once; the bundler's own lists a file once for every way it is read. */
 export function readableBuildFailure(error: unknown): unknown {
 	const { errors } = (error ?? {}) as { errors?: unknown };
-	return Array.isArray(errors) && errors.length > 0 ? withoutStack(`The build failed.\n\n${clientBuildFailureReason(error)}`) : error;
+	return Array.isArray(errors) && errors.length > 0 ? new BuildFailure(clientBuildFailureReason(error), errors) : error;
+}
+
+class BuildFailure extends Error {
+	readonly #errors: ReadonlyArray<unknown>;
+	constructor(reason: string, errors: ReadonlyArray<unknown>) {
+		super(`The build failed.\n\n${reason}`);
+		this.stack = this.message;
+		this.#errors = errors;
+	}
+	// On the class: a printed error lists its own `errors` a second time.
+	get errors(): ReadonlyArray<unknown> {
+		return this.#errors;
+	}
 }
 
 // Our own stack would stand between the author and the last thing printed, the error itself.

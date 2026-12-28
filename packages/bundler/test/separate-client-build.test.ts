@@ -3,6 +3,7 @@ import { createHash } from 'node:crypto';
 import { createServer, type AddressInfo } from 'node:net';
 import { mkdtemp, readdir, readFile, realpath, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
+import { inspect } from 'node:util';
 import { join } from 'pathe';
 import { createBuilder } from 'vite';
 import { expect, onTestFinished, test } from 'vitest';
@@ -14,6 +15,7 @@ import {
 	clientConfigDiffersMessage,
 	configDifferences,
 	parseInlineConfig,
+	readableBuildFailure,
 	SEPARATE_CLIENT_BUILD_ENV,
 	waitForClientBuildProcess,
 } from '../src/vite/separate-client-build.ts';
@@ -188,6 +190,13 @@ test('a build failure names a file its message leaves out, shows a stack only fo
 	expect(clientBuildFailureReason(new Error('MARKLESS_BAD: change it'))).toBe('MARKLESS_BAD: change it');
 	const errors = Array.from({ length: 7 }, (_, index) => ({ message: `error ${index % 6}` }));
 	expect(clientBuildFailureReason({ errors })).toBe([0, 1, 2, 3, 4, 5].map((index) => `error ${index}`).join('\n\n'));
+});
+
+test('a build failure keeps the single errors for callers and prints each once', () => {
+	const errors = [new Error('MARKLESS_BAD: change it'), new Error('MARKLESS_BAD: change it')];
+	const failure = readableBuildFailure(Object.assign(new Error('all'), { errors })) as { errors: unknown };
+	expect(failure.errors).toBe(errors);
+	expect(inspect(failure).match(/MARKLESS_BAD/g)).toHaveLength(1);
 });
 
 const fakeBuilder = (inlineConfig: Record<string, unknown>, build: Record<string, unknown> = {}) =>
