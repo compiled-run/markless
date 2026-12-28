@@ -1,5 +1,5 @@
 import type { RuntimeGraph } from '@markless/runtime';
-import { addressSteps, elementsOf, marklessElementAt } from '../resume-anchor-census.ts';
+import { marklessElementAt } from '../resume-anchor-census.ts';
 import { protocolRowSegment } from '../../../serializer/src/protocol/instance-path.ts';
 import {
 	findRepeatItemByKey,
@@ -10,7 +10,6 @@ import {
 } from '../resume-keyed-repeats.ts';
 import type {
 	ResumeDomElement,
-	ResumeDomNode,
 	ResumeKeyedRepeatRecord,
 	ResumeRepeatRowHook,
 } from '../resume-types.ts';
@@ -28,11 +27,11 @@ export type NestedRecord = RowScopedRepeat & {
 	readonly authoredId?: string;
 	readonly rowOuter?: () => SsrDataRow;
 	readonly servedOuter?: unknown;
-	/** Where the first row goes when only `rowStartSteps` tells. */
-	readonly rowPlace?: () => ResumeDomNode | undefined;
 };
 type Scoped = { readonly graphNodeId: string; readonly path?: ReadonlyArray<string> };
 type RowCollections = typeof import('./nested-row-collection.ts').nestedRowCollections;
+type TextBeside = ReturnType<typeof import('./text-beside-rows.ts').marklessTextBesideRows>;
+let countBefore: TextBeside['countBefore'] | undefined;
 // False in a client build no module of which reads a nested list from an expression, so this module ships as it did before them.
 declare const __MARKLESS_ROW_COLLECTIONS__: boolean;
 
@@ -62,6 +61,10 @@ export function wireNestedRepeats(
 	for (const repeat of new Map([...(input.pageRepeats ?? []), ...repeats].map((each) => [each.id, each])).values()) {
 		const at = repeat.enclosingRow;
 		if (!at) continue;
+		if (!countBefore && repeat.rowStartSteps !== undefined)
+			return (globalThis as typeof globalThis & { readonly __marklessRowParts: { readonly textBeside: () => Promise<TextBeside> } })
+				.__marklessRowParts.textBeside()
+				.then((rows) => ((countBefore = rows.countBefore), wireNestedRepeats(input, rowComponentHost)));
 		const enclosingId = (at.prefix ?? '') + at.repeatId;
 		nested.set(enclosingId, [...(nested.get(enclosingId) ?? []), repeat]);
 	}
@@ -172,14 +175,7 @@ function nestedInstance(
 		rowOuter,
 		...(record.readsOuterRow && { servedOuter: itemCopy(rowOuter()) }),
 	};
-	const steps = record.rowStartSteps,
-		textAfter = record.textBeside === 'after';
-	// The @if before the rows can show another number of elements at every read.
-	if (steps !== undefined)
-		Object.defineProperties(instance, {
-			rowStartOffset: { enumerable: true, get: () => elementsOf(beforeRows(parent, steps, textAfter)).length },
-			rowPlace: { value: () => parent.childNodes?.[beforeRows(parent, steps, textAfter).length] },
-		});
+	countBefore?.(instance, parent);
 	const itemPath = enclosingRow?.itemPath;
 	if (!itemPath) return instance;
 	return Object.defineProperties(instance, {
@@ -193,14 +189,6 @@ function nestedInstance(
 			],
 		},
 	});
-}
-
-// The nodes before the first row, or before whatever stands in its place: past the steps, and past text unless that stands after the list.
-function beforeRows(parent: ResumeDomElement, steps: number, textAfter: boolean): ResumeDomNode[] {
-	const nodes = Array.from(parent.childNodes ?? []);
-	let at = nodes.indexOf(addressSteps(parent)[steps - 1]!) + 1;
-	while (!textAfter && nodes[at]?.nodeType === 3) at++;
-	return nodes.slice(0, at);
 }
 
 // The instance's own collection reads subscribe at the outermost collection and hold
