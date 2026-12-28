@@ -1,0 +1,23 @@
+import { state } from '@markless/core';
+import { Fields } from './fields.tsui';
+
+function Form() @{
+	let errors = state<Record<string, string>>({});
+
+	<form>
+		<button type="button" data-send onClick={() => (errors = { 'email.1': 'Not an email' })}>send</button>
+		<button type="button" data-fix onClick={() => (errors = {})}>fix</button>
+		<Fields name="email" errors={errors} />
+	</form>
+}
+
+export default function Page() @{
+	let open = state(false);
+
+	<main>
+		<button type="button" data-open onClick={() => (open = true)}>open</button>
+		@if (open) {
+			<Form />
+		}
+	</main>
+}

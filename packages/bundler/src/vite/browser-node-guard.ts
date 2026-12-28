@@ -33,6 +33,7 @@ export const NODE_IN_BROWSER_ERROR = 'MARKLESS_NODE_IN_BROWSER';
 const VITE_BROWSER_EXTERNAL = '__vite-browser-external';
 // The dependency optimizer names a browser-externalized built-in `browser-external:<specifier>`.
 const OPTIMIZER_BROWSER_EXTERNAL = 'browser-external:';
+const VITE_RESOLVE_PLUGIN = 'rolldown:vite-resolve';
 
 // Node gives a new module only a `node:` name, so the bare names no longer grow.
 // prettier-ignore
@@ -802,6 +803,7 @@ export function browserNodeGuard(
 		map.set(environment, list);
 		return list;
 	};
+	const judgedImports = new Map<string, Set<string>>();
 	let root = '';
 	let shownInPage = false;
 	return {
@@ -869,13 +871,25 @@ export function browserNodeGuard(
 			for (const map of [globalsByEnvironment, resolvesByEnvironment, standInsByEnvironment, findingsByEnvironment])
 				map.delete(this.environment.name);
 		},
+		// Vite warns as it resolves a built-in; this guard decides at the end whether the page keeps it.
+		onLog(_level, log) {
+			if (log.plugin !== VITE_RESOLVE_PLUGIN) return undefined;
+			for (const [specifier, importers] of judgedImports) {
+				if (!log.message.includes(`"${specifier}"`)) continue;
+				for (const importer of importers) if (log.message.includes(`"${importer}"`)) return false;
+			}
+			return undefined;
+		},
 		resolveId: {
 			order: 'pre',
 			filter: { id: [NODE_BUILTIN_SPECIFIER, SERVER_ENV_SPECIFIER_RE, NODE_GLOBAL_SPECIFIER_RE] },
 			async handler(source, importer, options) {
 				if (SERVER_ENV_SPECIFIER_RE.test(source) || NODE_GLOBAL_SPECIFIER_RE.test(source))
 					return { id: `\0${source}`, moduleSideEffects: false };
-				if (!importer || options.custom?.[CALL_REACH_RESOLVE]) return null;
+				if (!importer) return null;
+				if (this.environment.mode === 'build')
+					judgedImports.set(source, (judgedImports.get(source) ?? new Set()).add(importer));
+				if (options.custom?.[CALL_REACH_RESOLVE]) return null;
 				const resolved = await this.resolve(source, importer, { ...options, skipSelf: true });
 				if (!resolved) return null;
 				const reachesNode =

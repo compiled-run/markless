@@ -34,6 +34,16 @@ const files: Record<string, string> = {
 		"import { Shape } from '../lib/shapes';\nconst one: Shape = { name: 'a' };",
 		'{one.name}',
 	),
+	'lib/named.ts': "export const a = 1;\nexport { shout } from './shuot.ts';\n",
+	'lib/all.ts': "export const a = 1;\nexport * from './shuot.ts';\n",
+	'lib/typed.ts': "export type { Gone } from './gone.ts';\nexport const kept = 'kept';\n",
+	'components/Parts.tsui': "export { default as Card } from '../component/Card.tsui';\n",
+	'components/Later.ts': "export { default as Card } from './Made.tsui';\n",
+	'pages/named.tsui': page("import { shout } from '../lib/named.ts';", "{shout('a')}"),
+	'pages/all.tsui': page("import { shout } from '../lib/all.ts';", "{shout('a')}"),
+	'pages/parts.tsui': page("import { Card } from '../components/Parts.tsui';", '<Card />'),
+	'pages/typed.tsui': page("import { kept } from '../lib/typed.ts';", '{kept}'),
+	'pages/made.tsui': page("import { Card } from '../components/Later.ts';", '<Card />'),
 	'pages/later.tsui': page("import Later from '../components/Later.tsui';", '<Later />'),
 };
 
@@ -83,6 +93,9 @@ test.each([
 	['nested', 'components/Outer.tsui:1:18', 'Did you mean "./Card.tsui"?'],
 	['words', 'pages/words.mdx:3:18', 'Did you mean "../components/Card.tsui"?'],
 	['bare', 'pages/bare.mdx:3:1', 'needs the ending: write "../components/Card.tsui".'],
+	['named', 'lib/named.ts:2:23', 'Did you mean "./shout.ts"?'],
+	['all', 'lib/all.ts:2:15', 'Did you mean "./shout.ts"?'],
+	['parts', 'components/Parts.tsui:1:33', 'Did you mean "./Card.tsui"?'],
 ])('the page and the terminal say where %s imports a missing file, and what is near', async (path, place, advice) => {
 	const { status, text } = await open(path);
 	expect(status).toBe(500);
@@ -92,7 +105,7 @@ test.each([
 	}
 });
 
-test.each(['found', 'types', 'shapes'])('the page %s, with an import that is fine, is served', async (path) => {
+test.each(['found', 'types', 'shapes', 'typed'])('the page %s, with an import that is fine, is served', async (path) => {
 	expect((await open(path)).status, server.output()).toBe(200);
 });
 
@@ -102,4 +115,12 @@ test('the page works once the missing file is there', async () => {
 	await copyFile(join(root, 'components/Card.tsui'), file);
 	server.added(file);
 	await expect.poll(async () => (await open('later')).text).toContain('<p>card</p>');
+});
+
+test('the page works once the missing file of a re-export is there', async () => {
+	expect((await open('made')).text).toContain(`${join(root, 'components/Later.ts')}:1:33`);
+	const file = join(root, 'components/Made.tsui');
+	await copyFile(join(root, 'components/Card.tsui'), file);
+	server.added(file);
+	await expect.poll(async () => (await open('made')).text).toContain('<p>card</p>');
 });

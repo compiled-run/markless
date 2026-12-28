@@ -221,9 +221,10 @@ export function TagListInput({
 		aria-required={taglist.required ? 'true' : 'false'}
 		ui-empty={taglist.input === ''}
 		onInput={(event) => {
-			// The whole composition is taken once, at the end: a delimiter sitting
-			// inside a pre-edit is not a tag boundary yet.
+			// A delimiter sitting inside a pre-edit is not a tag boundary yet. The words
+			// are kept all the same: no input follows the end of a composition.
 			if ((event as unknown as InputEvent).isComposing === true) {
+				taglist.input = (event.target as HTMLInputElement).value;
 				onInput?.(event);
 				return;
 			}
