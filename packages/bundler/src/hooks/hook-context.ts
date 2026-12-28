@@ -70,6 +70,10 @@ export type InternalMarklessRolldownOptions = MarklessRolldownOptions & {
 	graphChunkEmitted?: (id: string) => void;
 	/** Builds only: the calls in a module the build ran ahead of time, each with the module that reads its result. */
 	buildResults?: BuildResultsFor;
+	/** The text of a file at its last save the dev server heard of. */
+	lastSavedText?: (file: string) => string | undefined;
+	/** The text of a file on disk now. Handed in, because this code also runs in the browser. */
+	readSavedText?: (file: string) => Promise<string | undefined>;
 	/** Builds only: the exports of a `.tsui` source that the plain scripts importing it render. */
 	scriptRenderedExports?: ScriptRenderedExportsFor;
 	// Set by the Vite plugin: the page imports that reach server-only code; without it every page is drawn in the browser.

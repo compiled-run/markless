@@ -44,17 +44,25 @@ test('a client render shows a value saved in localStorage in every spot derived 
 	expect(spots(container).direct).toBe('happy-sunny');
 });
 
-test('a client render reads the storage cookie before localStorage, as the page head script does', async () => {
-	localStorage.setItem('csr-mood', 'calm');
+test('a client render reads localStorage before the storage cookie, as the page head script does', async () => {
+	localStorage.setItem('csr-mood', 'happy-saved');
+	document.cookie = `${storageCookieName('csr-mood')}=${encodeURIComponent('calm')};path=/`;
+	const { container } = await render(MoodPage);
+
+	expect(spots(container).direct).toBe('happy-saved');
+	expect(spots(container).fn).toBe('Feeling happy after 0 taps');
+
+	container.querySelector('button')!.click();
+	await expect.poll(() => spots(container).fn).toBe('Feeling happy after 1 taps');
+	expect(spots(container).direct).toBe('happy-saved');
+});
+
+test('a client render reads the storage cookie when localStorage has no value', async () => {
 	document.cookie = `${storageCookieName('csr-mood')}=${encodeURIComponent('happy-cookie')};path=/`;
 	const { container } = await render(MoodPage);
 
 	expect(spots(container).direct).toBe('happy-cookie');
 	expect(spots(container).fn).toBe('Feeling happy after 0 taps');
-
-	container.querySelector('button')!.click();
-	await expect.poll(() => spots(container).fn).toBe('Feeling happy after 1 taps');
-	expect(spots(container).direct).toBe('happy-cookie');
 });
 
 test('a client render with nothing saved shows the starting value and still responds', async () => {

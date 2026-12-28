@@ -57,9 +57,18 @@ const importAndHandlerAdded = childSource({
 });
 
 type CompileRequester = 'client symbols module' | 'client source module' | 'server render';
+const requesters: CompileRequester[] = [
+	'client symbols module',
+	'client source module',
+	'server render',
+];
+const requested = {
+	'client symbols module': '/src/child.tsui?markless-symbols',
+	'client source module': '/src/child.tsui',
+} as const;
 
 describe('adding a handler to a .tsui source while a compile of the old text is running', () => {
-	test.each<CompileRequester>(['client symbols module', 'client source module', 'server render'])(
+	test.each(requesters)(
 		'serves one generation of symbol claims under a %s compile',
 		async (requester) => {
 			await expectEditServedWhileCompiling(requester, [handlerAdded]);
@@ -72,38 +81,80 @@ describe('adding a handler to a .tsui source while a compile of the old text is 
 			importAndHandlerAdded,
 		]);
 	});
+
+	test.each(requesters)(
+		'serves the edit when the old text was read for a %s compile that had not begun',
+		async (requester) => {
+			await expectEditServedWhileCompiling(requester, [handlerAdded], 'before the compile');
+		},
+	);
+});
+
+test('text another plugin changed on its way to the compile stays changed after a save', async () => {
+	const fixture = await createFixture();
+	const mark: Plugin = {
+		name: 'test-mark-output',
+		enforce: 'pre',
+		transform(code, id) {
+			if (id.startsWith(fixture.child))
+				return code.replace('<output>', '<output data-marked>');
+		},
+	};
+	const updates = followUpdates();
+	const server = await startServer(fixture.root, fixture.entry, [
+		mark,
+		...markless(),
+		updates.plugin,
+	]);
+	expect((await requestHtml(server)).body).toContain('data-marked');
+
+	await writeFile(fixture.child, handlerAdded);
+	server.watcher.emit('change', fixture.child);
+	await updates.ended(Object.keys(server.environments).length);
+
+	const html = await requestHtml(server);
+	expect(html.status).toBe(200);
+	expect(html.body).toContain('data-miss');
+	expect(html.body).toContain('data-marked');
 });
 
 async function expectEditServedWhileCompiling(
 	requester: CompileRequester,
 	sources: readonly string[],
+	held: 'in the compile' | 'before the compile' = 'in the compile',
 ) {
 	const fixture = await createFixture();
 	const environment = requester === 'server render' ? 'ssr' : 'client';
-	const badgeGate = holdFirstTransform(fixture.badge, environment);
+	const query = requester === 'client symbols module' ? '?markless-symbols' : '';
+	const gate = holdFirstTransform(
+		held === 'in the compile' ? fixture.badge : `${fixture.child}${query}`,
+		environment,
+	);
 	const plugins = markless();
-	const invalidation = releaseAfterInvalidation(plugins[0]!, badgeGate.release);
-	const server = await startServer(fixture.root, fixture.entry, [badgeGate.plugin, ...plugins]);
-	const reloaded = editDrivenReload(server, fixture.root);
+	if (held === 'in the compile') releaseAfterInvalidation(plugins[0]!, gate.release);
+	const updates = followUpdates();
+	const server = await startServer(fixture.root, fixture.entry, [
+		gate.plugin,
+		...plugins,
+		updates.plugin,
+	]);
+	const send = vi.spyOn(server.environments.client.hot, 'send');
 
 	const staleCompile =
 		requester === 'server render'
 			? requestHtml(server)
-			: server.environments.client.transformRequest(
-					requester === 'client symbols module'
-						? '/src/child.tsui?markless-symbols'
-						: '/src/child.tsui',
-				);
+			: server.environments.client.transformRequest(requested[requester]);
 	// A compile that started before the edit may fail or serve the old page; only what follows the edit is checked.
 	staleCompile.catch(() => undefined);
-	await badgeGate.held;
+	await gate.held;
 
 	for (const source of sources) {
 		await writeFile(fixture.child, source);
 		server.watcher.emit('change', fixture.child);
 	}
-	await invalidation.started;
-	await reloaded;
+	await updates.ended(sources.length * Object.keys(server.environments).length);
+	expect(editDrivenReloads(send, fixture.root)).toBeGreaterThan(0);
+	gate.release();
 	await staleCompile.catch(() => undefined);
 
 	const html = await requestHtml(server);
@@ -147,10 +198,7 @@ function releaseAfterInvalidation(plugin: { api?: unknown }, release: () => void
 		invalidateGeneratedModules: (...args: unknown[]) => unknown;
 	};
 	const invalidate = api.invalidateGeneratedModules;
-	let markStarted!: () => void;
-	const started = new Promise<void>((resolve) => (markStarted = resolve));
 	api.invalidateGeneratedModules = (...args: unknown[]) => {
-		markStarted();
 		const result = Promise.resolve(invalidate(...args));
 		const waited = setTimeout(release, 500);
 		void result.finally(() => {
@@ -159,7 +207,27 @@ function releaseAfterInvalidation(plugin: { api?: unknown }, release: () => void
 		});
 		return result;
 	};
-	return { started };
+}
+
+// Counts the update passes Vite has finished: one per saved file and environment, after every other plugin's.
+function followUpdates() {
+	let count = 0;
+	let wake = () => {};
+	const plugin: Plugin = {
+		name: 'test-follow-updates',
+		enforce: 'post',
+		hotUpdate: {
+			order: 'post',
+			handler() {
+				count += 1;
+				wake();
+			},
+		},
+	};
+	const ended = async (passes: number) => {
+		while (count < passes) await new Promise<void>((resolve) => (wake = resolve));
+	};
+	return { plugin, ended };
 }
 
 async function createFixture() {
@@ -208,20 +276,13 @@ async function requestHtml(server: ViteDevServer) {
 	return { status: response.status, body: await response.text() };
 }
 
-// The reload follows a whole compile, so it has the test's own time limit and no shorter one.
-function editDrivenReload({ environments }: ViteDevServer, fixtureRoot: string): Promise<void> {
-	const { hot } = environments.client;
-	const send = hot.send.bind(hot) as (...args: unknown[]) => void;
-	return new Promise((reloaded) => {
-		vi.spyOn(hot, 'send').mockImplementation((...args: unknown[]) => {
-			send(...args);
-			const message = args[0] as HotPayload;
-			if (
-				message.type === 'full-reload' &&
-				typeof message.triggeredBy === 'string' &&
-				message.triggeredBy.startsWith(fixtureRoot)
-			)
-				reloaded();
-		});
-	});
+function editDrivenReloads(send: ReturnType<typeof vi.spyOn>, fixtureRoot: string) {
+	return send.mock.calls.filter(([payload]) => {
+		const message = payload as HotPayload;
+		return (
+			message.type === 'full-reload' &&
+			typeof message.triggeredBy === 'string' &&
+			message.triggeredBy.startsWith(fixtureRoot)
+		);
+	}).length;
 }
