@@ -445,7 +445,12 @@ function importedCaptureSymbols(
 												slot.path,
 												input,
 												absentPropIsUndefined(slot),
-												undefined,
+												republished
+													? ownPropRead(slotKind(captureSymbol.kind, slot), {
+															propName: route.propName,
+															path: [...route.path, ...slot.path],
+														})
+													: undefined,
 												route.path,
 											);
 											return republished
@@ -455,11 +460,9 @@ function importedCaptureSymbols(
 									: [],
 							)
 						: slot.propName && !republished
-							? keepConstantFields(
+							? routesBeyondOwnRead(slot, keepConstantFields(
 									edgePaths.map((path) => {
-										const ownRead = captureSlotReadInContext(slot)
-											? ownPropRead(slotKind(captureSymbol.kind, slot), slot)
-											: undefined;
+										const ownRead = ownPropRead(slotKind(captureSymbol.kind, slot), slot);
 										const route = withAbsentUse(
 											propCaptureRoute(
 												path,
@@ -473,6 +476,7 @@ function importedCaptureSymbols(
 										);
 										// The child's symbol reads this slot, so a value worked out from the row, or fixed at render, comes from the instance's own props too.
 										return ownRead &&
+											captureSlotReadInContext(slot) &&
 											route.kind === 'unsupported-opaque' &&
 											(route.rowValue === true || route.fixedValue === true)
 											? ownInstancePropRoute(
@@ -483,7 +487,7 @@ function importedCaptureSymbols(
 											: route;
 									}),
 									slot.fieldPaths ?? [slot.path],
-								)
+								))
 							: slot.routes.flatMap((route): CaptureSlotRoute[] =>
 									republished && route.kind === 'callback-route'
 										? edgePaths.map((path) => republishedCallbackRoute(route, edge.id, path, input))
@@ -510,7 +514,7 @@ function importedCaptureSymbols(
 								),
 			}))
 			.filter((slot) => republished || !wasProjectedThroughComponentEdge(slot.propName, edge))
-			// An unrouted derive reads its own instance's props; a row's value rebuilds with the row, so only a callback needs it later.
+			// An unrouted derive reads its own instance's props, so only a callback needs a row's value from here.
 			.flatMap((slot) => {
 				const kind = slotKind(captureSymbol.kind, slot);
 				if (kind === 'event-handler' || kind === 'callback-prop') return [slot];
@@ -526,11 +530,16 @@ function importedCaptureSymbols(
 				);
 				return routes.length > 0 ? [{ ...slot, routes }] : [];
 			});
-		// A forwarded prop this module cannot route (a row's own value) leaves the claim to the child's binding, which reads it.
+		// A forwarded prop this module cannot route, or the child's own props hold, leaves the claim to the child's binding.
 		if (
 			republished &&
 			captureSymbol.kind !== 'behavior' &&
-			captureSlots.length < captureSymbol.captureSlots.length
+			(captureSlots.length < captureSymbol.captureSlots.length ||
+				captureSlots.every(
+					(slot, index) =>
+						slot.routes.every(readsOwnInstance) ||
+						!captureSymbol.captureSlots[index]!.routes.some((route) => route.kind === 'passthrough-route'),
+				))
 		)
 			return [];
 		return [
@@ -598,7 +607,7 @@ export function captureSlotReadInContext(slot: CaptureSlot): boolean {
 // A derive or runner the edge places in a row reads that row's item from its own instance's props, as a local symbol's does.
 function ownPropRead(
 	kind: PlannedSymbol['kind'],
-	slot: CaptureSlot,
+	slot: Pick<CaptureSlot, 'propName' | 'path'>,
 ): RowItemDeriveRead | undefined {
 	return slot.propName && (kind === 'sync-computed-derive' || kind === 'async-computed-runner')
 		? { graphNodeId: PROTOCOL_PROPS_GRAPH_NODE_ID, path: [slot.propName, ...slot.path] }
@@ -619,6 +628,18 @@ function ownInstancePropRoute(
 		path: read.path,
 		ownerEdgeCount: componentEdgePath.length,
 	};
+}
+
+// A body that reads its own instance's props by itself needs a route only where a composer in between holds the value.
+function routesBeyondOwnRead(
+	slot: CaptureSlot,
+	routes: CaptureSlotRoute[],
+): CaptureSlotRoute[] {
+	return captureSlotReadInContext(slot) || !routes.every(readsOwnInstance) ? routes : [];
+}
+
+function readsOwnInstance(route: CaptureSlotRoute): boolean {
+	return route.kind === 'graph-reference' && route.ownerEdgeCount === route.componentEdgePath?.length;
 }
 
 // A republished claim's graph reads name the child module's nodes, which this module holds under the edge's instance.
