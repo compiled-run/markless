@@ -1,4 +1,5 @@
 import { componentCatchErrorNames } from './boundary-runner.ts';
+import { servedSnapshotsExpression } from './served-reads.ts';
 import { parseModule } from '../../js-ast.ts';
 import { authoredPlace, componentPlace, definitionPlace } from './authored-place.ts';
 import { stripAuthoredExpression, stripAuthoredStatements } from './authored-strip.ts';
@@ -449,7 +450,7 @@ export function emitPublicSsrRenderModule(
 		`	const marklessSsrState = ${ssrComposeStateExpression(input, rootInfo.component, rootInfo.componentName)};`,
 		'	return {',
 		'		html: marklessSsrHtml,',
-		'		state: marklessSsrAttachSnapshots(marklessSsrState, marklessSsrAsyncSnapshots),',
+		`		state: marklessSsrAttachSnapshots(marklessSsrState, ${servedSnapshotsExpression(input, rootInfo.componentName, 'marklessSsrAsyncSnapshots')}),`,
 		'		view: { ...marklessSsrComposition.view, branches: marklessSsrMergeBranches(marklessSsrComposition.view.branches, marklessSsrBranches) },',
 		...(streamsArms ? ['		servedBranches: marklessSsrBranches,'] : []),
 		'		elementCount: marklessSsrComposition.elementCount,',
@@ -563,6 +564,7 @@ export function emitPublicSsrRenderModule(
 					'marklessSsrPrefixAnchorHtml',
 				],
 			},
+			{ module: 'ssr-served', names: ['marklessSsrServedSnapshots'] },
 			stateRuntimeImports,
 			{
 				module: 'html',

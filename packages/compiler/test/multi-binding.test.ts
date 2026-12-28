@@ -259,3 +259,39 @@ export function App() @{
 	expect(handles.map((handle) => handle.name)).toContain('mineEl');
 	expect(handles.filter((handle) => handle.name === 'mineEl')).toHaveLength(1);
 });
+
+async function listHandlers(handlers: string) {
+	const { symbolModules } = await compileTsrxModule({
+		filename: 'src/Send.tsui',
+		source: `import { state } from '@markless/core';
+import { save } from './save.ts';
+export function Send() @{
+	let note = state('');
+	<button onClick={${handlers}}>{note}</button>
+}
+`,
+		symbols: [],
+	});
+	return symbolModules.modules
+		.filter((module) => module.kind === 'event-handler')
+		.map((module) => module.source);
+}
+
+const listNamed = (source: string) => /marklessInList\(context, "(\w+)"/.exec(source)?.[1];
+
+test.each([
+	['async', "[async () => { note = 'a'; await save(); }, () => { note = 'b'; }]"],
+	['returning a promise', "[() => save(), () => { note = 'b'; }]"],
+	['imported', "[save, () => { note = 'b'; }]"],
+])('a list whose first handler is %s has each handler ask whether the list is over', async (_, handlers) => {
+	const names = (await listHandlers(handlers)).map(listNamed);
+	expect(names).toHaveLength(2);
+	expect(names[0]).toBeDefined();
+	expect(names[1]).toBe(names[0]);
+});
+
+test('a single handler, and a list where only the last handler can fail late, carry nothing for it', async () => {
+	const alone = await listHandlers('async () => { await save(); }');
+	const lastOnly = await listHandlers("[() => { note = 'a'; }, async () => { await save(); }]");
+	for (const source of [...alone, ...lastOnly]) expect(source).not.toContain('marklessInList');
+});

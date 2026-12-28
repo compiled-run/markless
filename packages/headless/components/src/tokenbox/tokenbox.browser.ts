@@ -5,6 +5,7 @@ import { expect, test } from 'vitest';
 import Controlled from './scenarios/controlled.tsui';
 import DisabledForm from './scenarios/disabled-form.tsui';
 import Mention from './scenarios/mention.tsui';
+import PageValue from './scenarios/page-value.tsui';
 import Prefilled from './scenarios/prefilled.tsui';
 import PromptForm from './scenarios/prompt-form.tsui';
 import TwoTokenBoxes from './scenarios/two-tokenboxes.tsui';
@@ -512,8 +513,7 @@ for (const mode of MODES) {
 		expect(since()).toBe('hi 你好;');
 	});
 
-	// repeat keys must be a static property path on the row item; positional keys re-render on echo - framework wall
-	test.fails(`${mode}: a controlled box passes its own emit back over without re-rendering`, async () => {
+	test(`${mode}: a controlled box passes its own emit back over without re-rendering`, async () => {
 		if (mode === 'CSR') await render(Controlled);
 		else await renderSSR(Controlled);
 
@@ -527,6 +527,61 @@ for (const mode of MODES) {
 		at('reset').click();
 		await expect.poll(() => tokensIn()).toEqual(['u_9']);
 		await expect.poll(() => el(Input).textContent).toBe('from Reset');
+	});
+
+	test(`${mode}: a value the page sets replaces whatever was typed`, async () => {
+		if (mode === 'CSR') await render(PageValue);
+		else await renderSSR(PageValue);
+		const surface = el(Input);
+		const shows = async (text: string) => {
+			await expect.poll(() => plainSpaces(surface.textContent)).toBe(text);
+			await expect
+				.poll(() => plainSpaces(el(Held).textContent).trim())
+				.toBe(text.replace('Alice', '[u_1]'));
+			expect(surface.contains(at('hint'))).toBe(true);
+		};
+		const typeAtEnd = async (text: string) => {
+			surface.focus();
+			const range = document.createRange();
+			range.setStartBefore(at('hint').parentElement as HTMLElement);
+			range.collapse(true);
+			window.getSelection()?.removeAllRanges();
+			window.getSelection()?.addRange(range);
+			await userEvent.keyboard(text);
+		};
+
+		await shows('ask Alice now');
+		await typeAtEnd('j');
+		await shows('ask Alice nowj');
+		// Back to the very value the box started with.
+		at('start').click();
+		await shows('ask Alice now');
+		expect(tokensIn()).toEqual(['u_1']);
+
+		at('clear').click();
+		await shows('');
+		for (const [button, after] of [['clear', ''], ['load', 'loaded']] as const) {
+			await typeAtEnd('abc');
+			await shows('abc');
+			at(button).click();
+			await shows(after);
+		}
+		// The caret the page's change left behind is at the end of its text.
+		surface.focus();
+		await userEvent.keyboard('!');
+		await shows('loaded!');
+	});
+
+	test(`${mode}: a deleted token stays deleted when its value comes back from the page`, async () => {
+		if (mode === 'CSR') await render(PageValue);
+		else await renderSSR(PageValue);
+
+		caretAfterToken('u_1');
+		await userEvent.keyboard('{Backspace}{Backspace}');
+		await expect.poll(() => tokensIn()).toEqual([]);
+		await expect.poll(() => el(Held).textContent).not.toContain('u_1');
+		await drained();
+		expect(tokensIn()).toEqual([]);
 	});
 
 	test(`${mode}: the form field carries the whole value as JSON`, async () => {
