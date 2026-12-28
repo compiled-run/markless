@@ -75,6 +75,12 @@
 				"default": "./dist/vite/route-types.js"
 			}
 		},
+		"marklessBrowserEntries": [
+			".",
+			"./client",
+			"./vite/runtime/create-route-discovery",
+			"./vite/runtime/mdx-route"
+		],
 		"provenance": true
 	},
 	"scripts": {

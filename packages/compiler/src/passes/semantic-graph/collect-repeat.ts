@@ -3,6 +3,7 @@ import type { Identifier, Node } from '@markless/yuku/yuku';
 import { is } from '@markless/yuku/yuku/utils';
 import { PROTOCOL_CONTAINER_HOST_NODE_ID } from '@markless/serializer';
 import { collectRowLocalReads } from './row-local-reads.ts';
+import { nestedLocalPath, splicedNestedValue } from './render-local-inline.ts';
 import type { ProtocolRepeatKeyParts } from '@markless/serializer';
 import { unwrapTypeAssertion, walkNode } from '../../ast/nodes.ts';
 import { expressionSource, sourceSpan } from '../../ast/source.ts';
@@ -42,6 +43,7 @@ import {
 	repeatItemPattern,
 	rowBoundNames,
 } from './repeat-item-binding.ts';
+import { bodyHidesName, readsHidingName } from './row-body-names.ts';
 import type { WalkState } from './types.ts';
 import { NATIVE_FACTS, nativeCollectors } from './native-facts-flag.ts';
 
@@ -129,27 +131,28 @@ export function collectKeyedRepeat(node: JSXForExpression, state: WalkState): nu
 	// ReferenceError with nothing said at build time. Attribute reads already
 	// resolve through the same fallback in collect-markup.
 	// An enclosing @for's row item owns its name, so no graph node of that name answers for it.
-	const rowBound = repeatRowBindsName(collectionSource, state);
-	const resolvedCollection = rowBound
-		? null
-		: (resolveGraphPath(
-				collectionSource,
-				graphBindingMap(
-					state.graph,
-					state.currentSharedDefinitionId ?? null,
-					state.currentComponentName ?? undefined,
-				),
-				semanticAliasMap(
-					state.graph,
-					state.currentSharedDefinitionId ?? null,
-					state.currentComponentName ?? undefined,
-				),
-			) ??
-			resolveSharedInstanceGraphPath(
-				collectionSource,
-				state.graph,
-				state.currentComponentName,
-			));
+	const resolveCollection = (source: string) =>
+		repeatRowBindsName(source, state)
+			? null
+			: (resolveGraphPath(
+					source,
+					graphBindingMap(
+						state.graph,
+						state.currentSharedDefinitionId ?? null,
+						state.currentComponentName ?? undefined,
+					),
+					semanticAliasMap(
+						state.graph,
+						state.currentSharedDefinitionId ?? null,
+						state.currentComponentName ?? undefined,
+					),
+				) ??
+				resolveSharedInstanceGraphPath(source, state.graph, state.currentComponentName));
+	const spliced = splicedNestedValue(collectionNode, state);
+	const evaluatedSource = spliced
+		? (nestedLocalPath(collectionNode, state) ?? spliced.source)
+		: collectionSource;
+	const resolvedCollection = resolveCollection(evaluatedSource);
 
 	if (!resolvedCollection && unresolvedSharedInstanceRoot(collectionSource, state)) {
 		state.graph.diagnostics.push(
@@ -182,10 +185,11 @@ export function collectKeyedRepeat(node: JSXForExpression, state: WalkState): nu
 	const forNode = node as Node as JSXForExpression;
 	const enclosing = enclosingKeyedRepeat(state);
 	const enclosingItemPath =
-		enclosing && !resolvedCollection ? enclosingRowItemPath(collectionSource, enclosing) : null;
+		enclosing && !resolvedCollection ? enclosingRowItemPath(evaluatedSource, enclosing) : null;
 	// A nested collection the browser reads per enclosing row follows the body locals it names, as a row value does.
 	if (enclosing && !resolvedCollection && !enclosingItemPath && collectionNode)
-		collectRowLocalReads(collectionNode, state);
+		for (const read of [collectionNode, ...(spliced?.definitions ?? [])])
+			collectRowLocalReads(read, state);
 	const rowHandlerCollection =
 		(enclosing ? nestedRowHandlers(forNode, enclosing) : null) ??
 		(resolvedCollection || enclosingItemPath
@@ -268,7 +272,8 @@ export function collectKeyedRepeat(node: JSXForExpression, state: WalkState): nu
 				}
 			: {}),
 		...(indexName ? { indexName } : {}),
-		collectionSource,
+		collectionSource: evaluatedSource,
+		...(spliced ? { writtenCollectionSource: collectionSource } : {}),
 		...(NATIVE_FACTS && state.nativeFacts
 			? {
 					collectionExpression: nativeCollectors(state.nativeFacts).expression(collectionNode),
@@ -476,6 +481,11 @@ function itemKeyParts(
  * a child's prop and the text beside it read the row's name the same way.
  */
 export function repeatRowBindsName(source: string, state: WalkState): boolean {
+	return bodyHidesName(source, state) || repeatItemBindsName(source, state);
+}
+
+/** An enclosing `@for` names its item, its index or a destructured part of the item so. */
+export function repeatItemBindsName(source: string, state: WalkState): boolean {
 	if (state.currentKeyedRepeatScopeIds.length === 0) return false;
 
 	return state.currentKeyedRepeatScopeIds.some((scopeId) => {
@@ -505,7 +515,7 @@ export function readsShadowingRowItem(expression: Node, state: WalkState): boole
 		if (node.type !== 'Identifier') return;
 		const { name } = node;
 		if (resolvedSymbolAt(semantic, node.start) === null || !bindings.has(name)) return;
-		if (repeatRowBindsName(name, state)) shadowed = true;
+		if (readsHidingName(node, state) || repeatItemBindsName(name, state)) shadowed = true;
 		else graphBound = true;
 	});
 	return shadowed && !graphBound;

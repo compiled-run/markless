@@ -484,13 +484,13 @@ if (isCiSuite) {
 	}
 }
 
-// 8. A sharded lane must not save its own marker: one green shard next to a red
+// 8. A lane split over a matrix must not save its own marker: one green job next to a red
 // one would let the whole lane skip on the next identical tree.
 for (const name of jobNames) {
 	const text = jobText(name);
-	const sharded = /strategy/.test(text) && /matrix/.test(text) && /shard/.test(text);
-	if (sharded && /actions\/cache\/save/.test(text))
-		fail(`Sharded lane \`${name}\` saves a cache marker from inside its own matrix, so one green shard could mark a red lane complete.`);
+	const matrix = jobs[name]?.strategy?.matrix !== undefined;
+	if (matrix && /actions\/cache\/save/.test(text))
+		fail(`Lane \`${name}\` saves a cache marker from inside its own matrix, so one green job could mark a red lane complete.`);
 }
 
 // 9. One Chromium download per run: only the prepare job installs a browser
