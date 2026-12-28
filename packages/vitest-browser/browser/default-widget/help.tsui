@@ -1,0 +1,5 @@
+import { Help } from './field.tsui';
+
+export default function Hint() @{
+	<div><Help>Hint</Help></div>
+}

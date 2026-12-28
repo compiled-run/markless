@@ -1,0 +1,15 @@
+import type { Children } from '@markless/core';
+import { Help, Input, Label, Root } from './field.tsui';
+
+/** A field of one's own over a widget, as an app writes it. */
+export default function Wrapped({ name, children }: { name: string; children: Children }) @{
+	<div class="wrapped"><Root name={name}>{children}</Root></div>
+}
+
+export function Named({ name, children }: { name: string; children: Children }) @{
+	<div class="wrapped"><Root name={name}>{children}</Root></div>
+}
+
+export function Parts() @{
+	<div><Label>Parts</Label><Input /><Help>Help</Help></div>
+}
