@@ -1,0 +1,100 @@
+{
+	"changes": [
+		{
+			"surface": "perf-guards",
+			"path": [
+				"loadWeight",
+				"linux-x64",
+				"bench /",
+				"jsGzipBytes"
+			],
+			"delta": -32,
+			"reason": "The code that wires a list was shortened to make room for rows that follow a handed value (#2216), and a page without such a value ships none of the new code.",
+			"date": "2026-12-28"
+		},
+		{
+			"surface": "perf-guards",
+			"path": [
+				"loadWeight",
+				"linux-x64",
+				"bench /records",
+				"jsGzipBytes"
+			],
+			"delta": -32,
+			"reason": "The code that wires a list was shortened to make room for rows that follow a handed value (#2216), and a page without such a value ships none of the new code.",
+			"date": "2026-12-28"
+		},
+		{
+			"surface": "perf-guards",
+			"path": [
+				"loadWeight",
+				"linux-x64",
+				"bench /settings",
+				"jsGzipBytes"
+			],
+			"delta": -32,
+			"reason": "The code that wires a list was shortened to make room for rows that follow a handed value (#2216), and a page without such a value ships none of the new code.",
+			"date": "2026-12-28"
+		},
+		{
+			"surface": "perf-guards",
+			"path": [
+				"loadWeight",
+				"linux-x64",
+				"docs /",
+				"jsGzipBytes"
+			],
+			"delta": -14,
+			"reason": "The code that wires a list was shortened to make room for rows that follow a handed value (#2216), and a page without such a value ships none of the new code.",
+			"date": "2026-12-28"
+		},
+		{
+			"surface": "perf-guards",
+			"path": [
+				"loadWeight",
+				"linux-x64",
+				"docs /concepts/state",
+				"jsGzipBytes"
+			],
+			"delta": 1,
+			"reason": "Compressed size moves by a byte with the list code of #2216; the page ships none of the code for rows that follow a handed value.",
+			"date": "2026-12-28"
+		},
+		{
+			"surface": "perf-guards",
+			"path": [
+				"loadWeight",
+				"linux-x64",
+				"docs /ui/accordion",
+				"jsGzipBytes"
+			],
+			"delta": -14,
+			"reason": "The code that wires a list was shortened to make room for rows that follow a handed value (#2216), and a page without such a value ships none of the new code.",
+			"date": "2026-12-28"
+		},
+		{
+			"surface": "perf-guards",
+			"path": [
+				"loadWeight",
+				"linux-x64",
+				"docs / scroll",
+				"jsGzipBytes"
+			],
+			"delta": 1737,
+			"reason": "Values handed to a component follow their state, also in list rows (#2216): the playground on a docs page compiles in the browser, so scrolling to it loads the compiler code that finds what such a value reads.",
+			"date": "2026-12-28"
+		},
+		{
+			"surface": "perf-guards",
+			"path": [
+				"loadWeight",
+				"linux-x64",
+				"docs /concepts/state scroll",
+				"jsGzipBytes"
+			],
+			"delta": 1775,
+			"reason": "Values handed to a component follow their state, also in list rows (#2216): the playground on a docs page compiles in the browser, so scrolling to it loads the compiler code that finds what such a value reads.",
+			"date": "2026-12-28"
+		}
+	]
+}

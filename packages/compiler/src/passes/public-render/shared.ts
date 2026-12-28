@@ -59,9 +59,11 @@ export function callbackSymbolIds(input: PublicRenderModuleInput): ReadonlyMap<s
 		...input.symbolResolver.symbols.flatMap((symbol) =>
 			symbol.kind === 'callback-prop'
 				? [[`${symbol.componentEdgeId}:${symbol.propName}`, symbol.id] as const]
-				: [],
+				: symbol.kind === 'dom-update' && symbol.contentOfEdgeId && symbol.target.kind === 'text'
+					? [[`${symbol.contentOfEdgeId}:text:${symbol.target.mark}`, symbol.id] as const]
+					: [],
 		),
-		...componentEdgeBoundSymbolEntries(input.captureAnalysis).map(
+		...componentEdgeBoundSymbolEntries(input.captureAnalysis, input.semanticGraph.componentEdges).map(
 			(entry) => [`bound:${entry.edgeId}:${entry.key}`, entry.rowId] as const,
 		),
 	]);
@@ -74,6 +76,7 @@ export function moduleScopeLines(source: string, filename: string): string[] {
 export type ModuleScopeDeclaration = {
 	readonly names: ReadonlyArray<string>;
 	readonly source: string;
+	readonly start: number;
 };
 
 // Asked once per emitted symbol module and once per residue read, all from the
@@ -120,7 +123,7 @@ function collectModuleScopeDeclarations(
 			!lowered.trimEnd().endsWith(';')
 				? `${lowered};`
 				: lowered;
-		return sourceText ? [{ names: declaredNames(declaration), source: sourceText }] : [];
+		return sourceText ? [{ names: declaredNames(declaration), source: sourceText, start: declaration.start }] : [];
 	});
 }
 
@@ -1062,8 +1065,46 @@ export function rendersTryInRows(chunks: ReadonlyArray<RenderDataChunk>): boolea
 	);
 }
 
-// A keyed row renders its projected elements under the row's segment, so the owner's records for them are filed per row.
-export function projectsElementsIntoRows(chunks: ReadonlyArray<RenderDataChunk>): boolean {
+type ChildComponentSlot = Extract<RenderDataChunk['slots'][number], { readonly kind: 'child-component' }>;
+
+// Whether a keyed row, or anything nested in it, holds such a component.
+function rowHoldsComponent(
+	chunks: ReadonlyArray<RenderDataChunk>,
+	matches: (slot: ChildComponentSlot) => boolean,
+): boolean {
+	const byId = new Map(chunks.map((chunk) => [chunk.id, chunk]));
+	const holds = (chunkId: string, seen: Set<string>): boolean => {
+		const chunk = byId.get(chunkId);
+		if (!chunk || seen.has(chunkId)) return false;
+		seen.add(chunkId);
+		return chunk.slots.some(
+			(slot) =>
+				(slot.kind === 'child-component' && matches(slot)) ||
+				nestedChunkIds(slot).some((id) => holds(id, seen)),
+		);
+	};
+	return chunks.some((chunk) =>
+		chunk.slots.some((slot) => slot.kind === 'repeat' && holds(slot.rowTemplateId, new Set())),
+	);
+}
+
+// The owner files its records for the element a row's component spreads the props it was given onto by that component's edge.
+export function spreadsInRows(
+	chunks: ReadonlyArray<RenderDataChunk>,
+	view: { readonly locators: ReadonlyArray<object> },
+): boolean {
+	const edgeIds = new Set(
+		view.locators.flatMap((locator) => ('componentEdgeId' in locator ? [locator.componentEdgeId] : [])),
+	);
+	return edgeIds.size > 0 && rowHoldsComponent(chunks, (slot) => edgeIds.has(slot.componentEdgeId));
+}
+
+// A keyed row renders its projected elements under the row's segment, so the owner's records for them are filed per row; so
+// are its records for the element a row's component spreads its props onto.
+export function projectsElementsIntoRows(
+	chunks: ReadonlyArray<RenderDataChunk>,
+	view: { readonly locators: ReadonlyArray<object> },
+): boolean {
 	const byId = new Map(chunks.map((chunk) => [chunk.id, chunk]));
 	const placesElements = (chunkId: string, seen: Set<string>): boolean => {
 		const chunk = byId.get(chunkId);
@@ -1078,20 +1119,11 @@ export function projectsElementsIntoRows(chunks: ReadonlyArray<RenderDataChunk>)
 			)
 		);
 	};
-	const projectsInRow = (chunkId: string, seen: Set<string>): boolean => {
-		const chunk = byId.get(chunkId);
-		if (!chunk || seen.has(chunkId)) return false;
-		seen.add(chunkId);
-		return chunk.slots.some((slot) =>
-			slot.kind === 'child-component' && slot.projectionChunkId
-				? placesElements(slot.projectionChunkId, new Set())
-				: nestedChunkIds(slot).some((id) => projectsInRow(id, seen)),
-		);
-	};
-	return chunks.some((chunk) =>
-		chunk.slots.some(
-			(slot) => slot.kind === 'repeat' && projectsInRow(slot.rowTemplateId, new Set()),
-		),
+	return (
+		rowHoldsComponent(
+			chunks,
+			(slot) => !!slot.projectionChunkId && placesElements(slot.projectionChunkId, new Set()),
+		) || spreadsInRows(chunks, view)
 	);
 }
 
@@ -1102,6 +1134,7 @@ export function ssrComposedPayloadView(
 ): string {
 	return projectsElementsIntoRows(
 		input.renderData.chunks.filter((chunk) => chunk.componentName === componentName),
+		input.protocolView,
 	)
 		? 'marklessSsrRowQualifiedView(marklessSsrRendered.structure, payloadView, marklessSsrIdPrefix)'
 		: 'payloadView';

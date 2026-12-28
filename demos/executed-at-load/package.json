@@ -13,7 +13,8 @@
 	},
 	"devDependencies": {
 		"playwright": "1.64.1",
-		"vitest": "5.0.5"
+		"vite": "8.4.5",
+		"vitest": "5.1.2"
 	},
 	"packageManager": "pnpm@10.33.2"
 }

@@ -1,0 +1,57 @@
+{
+	"event": "build-storage-radio-detent",
+	"range": [
+		20,
+		400
+	],
+	"takes": [
+		{
+			"take": "a",
+			"says": "Button Sounds: hi75-knob detent, unprocessed apart from level; the tuning knob clicking past each tenth of a megahertz",
+			"vary": {
+				"gain": 0
+			},
+			"layers": [
+				{
+					"files": [
+						"buttons/hi75-knob#down1",
+						"buttons/hi75-knob#down2",
+						"buttons/hi75-knob#down3"
+					],
+					"gain": 0
+				}
+			],
+			"bus": {
+				"tail": -50,
+				"fade": 10
+			}
+		},
+		{
+			"take": "b",
+			"says": "A bigger plastic knob: the hi75-knob detent three semitones down and softened above 4.5 kHz, so it reads as a car radio's tuning knob rather than a keyboard's",
+			"vary": {
+				"gain": 0
+			},
+			"layers": [
+				{
+					"files": [
+						"buttons/hi75-knob#down4",
+						"buttons/hi75-knob#down5",
+						"buttons/hi75-knob#down6"
+					],
+					"pitch": -3,
+					"filters": [
+						{
+							"type": "lowpass",
+							"freq": 4500
+						}
+					]
+				}
+			],
+			"bus": {
+				"tail": -50,
+				"fade": 10
+			}
+		}
+	]
+}

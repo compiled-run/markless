@@ -19,6 +19,8 @@ export type OwnerPlacedBy = {
 	/** Where the files declaring the holder and the placed component are rooted. */
 	readonly holderRoot: string;
 	readonly root: string;
+	/** The surface declaring the placed component. */
+	readonly surface: PrerenderDataSurface;
 	readonly parent?: OwnerPlacedBy;
 };
 
@@ -51,7 +53,7 @@ export function ownerPlacedBy(
 				if (!child) continue;
 				const path = segments.slice(0, next).join('');
 				const root = child === within ? holderRoot : path;
-				const placed = { edge, holder, path, holderRoot, root, ...(parent && { parent }) };
+				const placed = { edge, holder, path, holderRoot, root, surface: child, ...(parent && { parent }) };
 				const found =
 					next < segments.length
 						? from(child, [edge.childComponentName], next, root, placed)

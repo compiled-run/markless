@@ -2,6 +2,7 @@ import type {
 	ModuleGraphInterfaceArtifact,
 	ModuleGraphInterfaceConstructReach,
 	SemanticComponentEdge,
+	SemanticMarkupChunk,
 	SemanticMarkupArtifact,
 } from '../artifacts.ts';
 
@@ -167,4 +168,50 @@ function chunkRootBoundary(
 		);
 		return edge !== undefined && childRootBoundary(input, edge, slot.childTemplateId, seen);
 	});
+}
+
+const FORM_FIELDS = new Set(['input', 'textarea', 'select']);
+
+const holdsOwnField = ({ hosts }: SemanticMarkupChunk): boolean =>
+	hosts.some(({ tagName, editable }) => editable || FORM_FIELDS.has(tagName));
+
+/** Whether a row's markup, down through its components, holds a form field, or else an @if or @switch below the row's own ones. A nested list answers for its own @ifs. */
+export function rowHolds(
+	input: ConstructReachInput,
+	chunkId: string,
+	branches: 'below' | 'any' | 'none' = 'below',
+	seen = new Set<string>(),
+): 'field' | 'branches' | undefined {
+	const at = `${branches} ${chunkId}`;
+	if (seen.has(at)) return undefined;
+	seen.add(at);
+	const chunk = input.chunks.find((candidate) => candidate.id === chunkId);
+	if (!chunk) return undefined;
+	if (holdsOwnField(chunk)) return 'field';
+	const inside = branches === 'none' ? 'none' : 'any';
+	const below = (id: string | undefined, counted: typeof branches = inside) =>
+		id === undefined ? undefined : rowHolds(input, id, counted, seen);
+	const found = chunk.slots.flatMap((slot) => {
+		switch (slot.kind) {
+			case 'branch':
+				return [branches === 'any' ? 'branches' : undefined, ...slot.armTemplateIds.map((arm) => below(arm))];
+			case 'async':
+				return Object.values(slot.armTemplateIds).map((arm) => below(arm));
+			case 'repeat':
+				return [below(slot.rowTemplateId, 'none'), below(slot.emptyTemplateId, 'none')];
+			case 'dynamic-host':
+				return [below(slot.childChunkId)];
+			case 'child-component': {
+				const edge = input.componentEdges.find((candidate) => candidate.id === slot.componentEdgeId);
+				if (edge?.importSource === undefined) return [below(slot.projectionChunkId), below(slot.childTemplateId)];
+				const imported = input.importedModuleInterfaces?.[edge.importSource]?.render.components.find(
+					(candidate) => candidate.componentName === edge.childComponentName,
+				)?.rowHolds;
+				return [below(slot.projectionChunkId), inside === 'none' && imported === 'branches' ? undefined : imported];
+			}
+			default:
+				return [];
+		}
+	});
+	return found.includes('field') ? 'field' : found.includes('branches') ? 'branches' : undefined;
 }

@@ -1,0 +1,5 @@
+import Box from './box.tsui';
+
+export default function Layout({ children }: { children?: unknown }) @{
+	<Box>{children}</Box>
+}

@@ -18,11 +18,15 @@ beforeAll(async () => {
 	root = await realpath(await mkdtemp(join(tmpdir(), 'markless-dev-added-page-')));
 	await mkdir(join(root, 'pages'));
 	await writeFile(join(root, 'pages/index.tsui'), component('Home'));
+	await writeFile(join(root, 'pages/leaving.tsui'), component('Leaving'));
+	await mkdir(join(root, 'api'));
+	for (const name of ['leaving', 'staying'])
+		await writeFile(join(root, `api/${name}.ts`), `export default () => ({ name: '${name}' });\n`);
 	await mkdir(join(root, 'node_modules/@markless'), { recursive: true });
 	for (const pkg of ['core', 'router'])
 		await symlink(join(packagesRoot, pkg), join(root, 'node_modules/@markless', pkg), 'dir');
 	await symlink(resolve(packagesRoot, 'router/node_modules/nitro'), join(root, 'node_modules/nitro'), 'dir');
-	dev = await startFixtureDev(root, { watch: true });
+	dev = await startFixtureDev(root);
 });
 
 afterAll(async () => {
@@ -45,6 +49,7 @@ test('a page added while the dev server runs opens, also after a page file the r
 			const path = `/${file.replace(/\.\w+$/, '')}`;
 			expect(await status(path)).toBe(404);
 			await writeFile(join(root, 'pages', file), source);
+			dev.added(join(root, 'pages', file));
 			await expect.poll(() => status(path), { timeout: 15_000, message: dev.output() }).toBe(200);
 			const page = await browser.newPage();
 			await page.goto(dev.origin + path);
@@ -55,10 +60,68 @@ test('a page added while the dev server runs opens, also after a page file the r
 		await opens('component.tsui', component('Component'), 'Component');
 
 		await writeFile(join(root, 'pages/old.tsrx'), component('Old'));
+		dev.added(join(root, 'pages/old.tsrx'));
 		await expect.poll(() => dev.output(), { timeout: 15_000 }).toContain('MARKLESS_TSRX_FILE_UNSUPPORTED: pages/old.tsrx');
 		await opens('later.mdx', '# Later\n', 'Later');
 		await opens('later-component.tsui', component('Later component'), 'Later component');
 	} finally {
 		await browser.close();
 	}
+});
+
+test('a page the watcher has not reported opens at the first request, by address and by link', async () => {
+	await mkdir(join(root, 'pages/guide'));
+	await writeFile(join(root, 'pages/guide/[...rest].tsui'), component('Any guide'));
+	expect(await status('/guide/unreported')).toBe(200);
+	expect(await status('/unreported')).toBe(404);
+	await writeFile(join(root, 'pages/unreported.tsui'), component('Unreported'));
+	await writeFile(join(root, 'pages/guide/unreported.mdx'), '# Its own page\n');
+	const both = await Promise.all([status('/unreported'), status('/unreported')]);
+	expect(both, dev.output()).toEqual([200, 200]);
+	const guide = await fetch(`${dev.origin}/guide/unreported`, { headers: { accept: 'text/html' } });
+	expect(await guide.text()).toContain('Its own page');
+
+	await writeFile(join(root, 'pages/linked.tsui'), component('Linked'));
+	const fragment = await fetch(`${dev.origin}/_markless/fragment/linked`);
+	expect(await fragment.text(), dev.output()).toContain('Linked');
+
+	const browser = await launchBrowser(chromium);
+	try {
+		const tab = await browser.newPage();
+		await tab.goto(dev.origin);
+		await writeFile(join(root, 'pages/same-tab.tsui'), component('Same tab'));
+		await tab.goto(`${dev.origin}/same-tab`);
+		expect(await tab.locator('h1').textContent()).toBe('Same tab');
+	} finally {
+		await browser.close();
+	}
+});
+
+test.each([
+	['an endpoint', 'api/leaving.ts', '/api/leaving'],
+	['a page', 'pages/leaving.tsui', '/leaving'],
+])('%s deleted while the dev server runs answers 404 from the next request', async (_, file, path) => {
+	expect(await status(path)).toBe(200);
+	await rm(join(root, file));
+	await dev.removed(join(root, file));
+	expect(await status(path), dev.output()).toBe(404);
+	expect(await status('/api/staying')).toBe(200);
+	expect(await status('/')).toBe(200);
+});
+
+test('an address no page answers names the file in pages that was meant', async () => {
+	await writeFile(join(root, 'pages/shop.tsx'), 'export default () => null;\n');
+	await writeFile(join(root, 'pages/Cart.tsui'), component('Cart'));
+	dev.added(join(root, 'pages/Cart.tsui'));
+	await expect.poll(() => status('/Cart'), { timeout: 15_000, message: dev.output() }).toBe(200);
+	expect(dev.output()).not.toMatch(/shop\.tsx|Capital letters/);
+
+	expect(await status('/shop')).toBe(404);
+	await expect
+		.poll(() => dev.output())
+		.toContain('`pages/shop.tsx` is not a page. Pages end in `.tsui` or `.mdx`; rename it to `pages/shop.tsui`.');
+	expect(await status('/cart')).toBe(404);
+	await expect
+		.poll(() => dev.output())
+		.toContain('`pages/Cart.tsui` answers at `/Cart`. Capital letters count; for `/cart`, rename it to `cart.tsui`.');
 });

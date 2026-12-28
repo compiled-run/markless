@@ -1,0 +1,28 @@
+{
+	"changes": [
+		{
+			"surface": "perf-guards",
+			"path": [
+				"loadWeight",
+				"linux-x64",
+				"docs / scroll",
+				"jsGzipBytes"
+			],
+			"delta": 99,
+			"reason": "An imported component inside a list row's component follows its row (#2301): the playground on a docs page compiles in the browser, so scrolling to it loads the compiler code that makes the reader for it.",
+			"date": "2026-12-28"
+		},
+		{
+			"surface": "perf-guards",
+			"path": [
+				"loadWeight",
+				"linux-x64",
+				"docs /concepts/state scroll",
+				"jsGzipBytes"
+			],
+			"delta": 99,
+			"reason": "An imported component inside a list row's component follows its row (#2301): the playground on a docs page compiles in the browser, so scrolling to it loads the compiler code that makes the reader for it.",
+			"date": "2026-12-28"
+		}
+	]
+}

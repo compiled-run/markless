@@ -1,10 +1,10 @@
-// A chess board left mid-game and a score sheet: the next move lifts one piece, and nothing else moves.
+// A chess board left mid-game: the next move lifts one piece, and nothing else moves.
 import { centreOf, createCamera, ellipse, type P, type Point3, shadowOnDesk } from '../ink/desk.ts';
-import { clipTo, hatch, hull, line, outline, pathOf, pool, r1, stroke, wash } from '../ink/ink.ts';
-import { deskPlane, plane } from '../ink/plane.ts';
+import { clipTo, hatch, hull, line, outline, pathOf, r1, stroke, wash } from '../ink/ink.ts';
+import { plane } from '../ink/plane.ts';
 import { FILES, type Kind, PIECES } from './model.ts';
 
-export const WIDTH = 680;
+export const WIDTH = 520;
 export const HEIGHT = 420;
 
 const S = 1.5;
@@ -17,13 +17,12 @@ const BOARD = 8 * S;
 const camera = createCamera({
 	width: WIDTH,
 	height: HEIGHT - 26,
-	view: { azimuth: 94, elevation: 50, distance: 60, target: [9, 4.8, 0.8] },
+	view: { azimuth: 94, elevation: 50, distance: 60, target: [BOARD / 2, 4.8, 0.8] },
 	bounds: [
 		[-RIM - 0.6, -BACK - 0.4, 0],
-		[BOARD + RIM + 0.4, -BACK - 0.4, 0],
+		[BOARD + RIM + 0.6, -BACK - 0.4, 0],
 		[-RIM - 0.6, BOARD + RIM + 0.8, 0],
-		[BOARD + 9.2, 6, 0],
-		[BOARD + 9.2, BOARD + RIM + 0.8, 0],
+		[BOARD + RIM + 0.6, BOARD + RIM + 0.8, 0],
 		[4, -1, 3.4],
 	],
 	pad: 6,
@@ -162,7 +161,7 @@ function pieceArt(id: string, kind: Kind, white: boolean, square: string, seed: 
 		ink: outline(body, { w: 1.05, heavy: 0.9, centre, seed: seed + 60 }) + collars + flatTop,
 		topPaper: extra.length ? pathOf(extra, true) : '',
 		topTone: topShade + topDark,
-		topInk: extra.length ? outline(extra, { w: 1.05, heavy: 0.9, centre, seed: seed + 61 }) + (eye ? stroke([eye, [eye[0] + 0.8, eye[1] + 0.3]], { w: 0.9, seed: seed + 70, over: 0 }) : '') : '',
+		topInk: extra.length ? (kind === 'knight' ? outline([...extra.slice(1), extra[0]!], { w: 1.05, heavy: 0.9, centre, seed: seed + 61 }, false) : outline(extra, { w: 1.05, heavy: 0.9, centre, seed: seed + 61 })) + (eye ? stroke([eye, [eye[0] + 0.8, eye[1] + 0.3]], { w: 0.9, seed: seed + 70, over: 0 }) : '') : '',
 	};
 }
 
@@ -192,25 +191,6 @@ function dotsArt() {
 	return out;
 }
 
-/** The score sheet beside the board: paper, ruled lines, and where each written move goes. */
-function sheetArt() {
-	const sheet = deskPlane(at, [BOARD + 4.2, 6.4], 4.4, 6.6, 0.05);
-	const body = sheet.on([[0, 0], [4.4, 0], [4.4, 6.6], [0, 6.6]]);
-	const cast = hull([...body.map(([x, y]) => [x + 3, y + 3] as P), ...body]);
-	const rows = [1.4, 2.6, 3.8, 5.0];
-	return {
-		cast: wash(cast, 3500, 1, 2),
-		paper: pathOf(body, true),
-		ink: outline(body, { w: 1.1, heavy: 0.9, centre: centreOf(body), seed: 3501 }) + rows.map((v, i) => line(sheet.on([[0.35, v], [4.05, v]]), { w: 0.45, seed: 3510 + i, over: 0 })).join(''),
-		lines: rows.map((v) => sheet.matrix(0.5, v - 0.25, 0.1)),
-		crossed: { matrix: sheet.matrix(0.4, 6.05, 0.1), strike: line(sheet.on([[0.3, 5.82], [4.15, 5.7]]), { w: 0.8, seed: 3530, over: 0.3 }) },
-		spot: (() => {
-			const slot = sheet.on(ellipse(1.7, rows[0]! - 0.55, 1.4, 0.5, 26), 0.02);
-			return { wash: wash(slot, 3520, 1.2, 3), pool: wash(pool(slot, centreOf(slot), 0.55), 3521, 0.5, 2) };
-		})(),
-	};
-}
-
 /** The one margin note, top left, with a loose arrow to the board. */
 function noteArt() {
 	const aim = at([2.4, -BACK - 0.1, TOP + 0.3]);
@@ -237,8 +217,7 @@ export function drawing() {
 		pieces: ordered.map((piece, i) => pieceArt(piece.id, piece.kind, piece.white, piece.square, 4000 + i * 100)),
 		squares: squaresArt(),
 		dots: dotsArt(),
-		sheet: sheetArt(),
 		note: noteArt(),
-		desk: hatch(projAll([[-3, BOARD + RIM + 0.4, 0], [BOARD + 3, BOARD + RIM + 0.4, 0], [BOARD + 3, BOARD + RIM + 2.6, 0], [-3, BOARD + RIM + 2.6, 0]]).map(([x, y]) => [x, y + lift] as P), -0.5, 2.6, 3700, { cluster: 5, skip: 0.35, trim: 0.5 }),
+		desk: hatch(projAll([[-2, BOARD + RIM + 0.4, 0], [BOARD + 2, BOARD + RIM + 0.4, 0], [BOARD + 2, BOARD + RIM + 2.6, 0], [-2, BOARD + RIM + 2.6, 0]]).map(([x, y]) => [x, y + lift] as P), -0.5, 2.6, 3700, { cluster: 5, skip: 0.35, trim: 0.5 }),
 	};
 }

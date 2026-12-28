@@ -15,22 +15,18 @@ export async function drawnRows(
 	const own = new Map<string, unknown>(
 		[...(update.cells ?? []), ...(update.computed ?? [])].map((each: OwnValue) => [each.graphNodeId, each.value ?? each.directValue]),
 	);
+	let isDrawn = true;
+	const read: typeof graph.read = (node, path = []) =>
+		isDrawn && own.has(node) ? path.reduce<unknown>((held, key) => Object(held)[key], own.get(node)) : graph.read(node, path);
 	const collections = new Map<string, ReadonlyArray<unknown>>();
 	// Before the first await.
 	for (const { id, collectionGraphNodeId: node, collectionPath, enclosingRow } of rows) {
 		if (!node || enclosingRow) continue;
-		const items = update.drawn?.get(id) ?? (own.has(node) ? undefined : graph.read(node, collectionPath));
+		const items = update.drawn?.get(id) ?? read(node, collectionPath);
 		if (Array.isArray(items)) collections.set(id, items);
 	}
 	const { movedSincePaint } = await import('./resume-keyed-repeats-lazy.ts');
-	let isDrawn = true;
-	const moved = movedSincePaint(
-		{
-			read: (node, path = []) =>
-				isDrawn && own.has(node) ? path.reduce((value: any, key) => value?.[key], own.get(node)) : graph.read(node, path),
-		},
-		rows,
-	);
+	const moved = movedSincePaint({ read }, rows);
 	isDrawn = false;
 	return { moved, collections };
 }

@@ -1,114 +1,108 @@
-// The guest-list printout marked up by hand: yellow on every value, a bracket down the instructions, a legend on the desk.
-import { sheetAt, SHEET_H, SHEET_W } from '../ink/scene.ts';
-import { BODY, LINES } from './model.ts';
+// The guest-list printout beside the small page it produces: each pressable part of the file carries one mark, and each spot on the page knows which parts light it.
+import { ellipse, roundRect } from '../ink/scene.ts';
+import { outline, pathOf, r1, wash } from '../ink/ink.ts';
+import { type Guests, LINES, NOTES, PARTS } from './model.ts';
 import { baselineV, columnU, createPrintout, PRINT, type Token } from './printout.ts';
+import { sketcher } from './sketch.ts';
 
-export const WIDTH = 680;
-export const HEIGHT = 600;
+const print = createPrintout();
+const longest = Math.max(...LINES.map((line, i) => columnU(i, line.text.length)));
+const view = { width: r1((longest + PRINT.left) * print.scale), height: r1((baselineV(LINES.length - 1) + PRINT.padding) * print.scale) };
 
-const print = createPrintout(WIDTH, HEIGHT, [sheetAt(0, -2.2), sheetAt(SHEET_W, -2.2)], [9.8, -1.2, 0], 84, 91);
-const { matrixAt, pen, arrow, turnedAt, freeSwipe } = print;
+const percent = (n: number) => Math.round(n * 1000) / 1000 + '%';
 
-type Tone = 'sheet' | 'desk' | 'print';
-
-interface Swipe {
-	readonly key: number;
-	readonly d: string;
-	readonly length: number;
-	readonly width: number;
-	readonly at: number;
-	readonly desk: boolean;
+/** One mark per part: a yellow swipe over a value, a bracket beside anything else; and the box a press lands in, as CSS percentages of the view. */
+function parts() {
+	return PARTS.map((part, k) => {
+		const from = LINES[part.line]!.text.indexOf(part.text);
+		const to = from + part.text.length;
+		const swipe = part.kind === 'value' ? print.values.find((value) => value.part === part.key)! : undefined;
+		const mark = swipe ? { d: swipe.d, length: swipe.length, width: swipe.width } : { ...print.bracket(part.line, part.to, 7400 + k * 11), width: 0 };
+		const box = print.box(part.line, from, to);
+		return {
+			key: part.key,
+			kind: part.kind,
+			swipe: Boolean(swipe),
+			mark,
+			hint: print.hint(part.line, from, to, 7300 + k * 5),
+			hit: 'left:' + percent(box.x0 / view.width * 100) + ';top:' + percent(box.y0 / view.height * 100) + ';width:' + percent(((box.x1 - box.x0) / view.width) * 100) + ';height:' + percent(((box.y1 - box.y0) / view.height) * 100),
+			label: part.name,
+		};
+	});
 }
 
-interface Stroke {
-	readonly key: number;
-	readonly d: string;
-	readonly length: number;
-	readonly at: number;
-	readonly desk: boolean;
-}
+const on = (...keys: string[]) => keys.map((key) => 'on-' + key).join(' ');
 
-interface Note {
-	readonly key: number;
-	readonly matrix: string;
-	readonly text: string;
-	readonly at: number;
-	readonly tone: Tone;
-}
+function page() {
+	const width = 230;
+	const height = 270;
+	const k = sketcher(width, height, [], 14);
+	let seed = 8100;
+	const next = () => (seed += 7);
+	const win = { x0: 6, y0: 8, x1: 220, y1: 218 };
+	k.paper(win.x0, win.y0, win.x1, win.y1, 8);
+	k.shape(pathOf(roundRect(7, 9, 219, 44, 7), true), 'chrome');
+	k.shape(outline([[win.x0, 44], [win.x1, 44]], { w: 1.2, seed: next() }, false), 'ink');
+	for (const [i, color] of ['coral', 'honey', 'mint'].entries()) {
+		const dot = ellipse(18 + 12 * i, 26, 4, 4, 16);
+		k.shape(pathOf(dot, true), color);
+		k.shape(outline(dot, { w: 0.85, seed: next() }), 'ink');
+	}
+	const address = roundRect(54, 15, 187, 37, 10);
+	k.shape(pathOf(address, true), 'address');
+	k.shape(outline(address, { w: 1, seed: next() }), 'ink');
+	k.text(120, 30, 'guests.example', 'url mid');
+	const reload = { x: 203, y: 26 };
 
-interface Marks {
-	readonly swipes: Swipe[];
-	readonly pens: Stroke[];
-	readonly notes: Note[];
-	readonly slips: { readonly key: number; readonly d: string }[];
-}
+	const left = 24;
+	const rows = { ada: 80, grace: 112, ghost: 144, button: { y0: 164, y1: 196 } };
+	const strip = (base: number) => roundRect(left - 6, base - 20, 200, base + 8, 8);
+	const tight = (base: number, w: number) => roundRect(left - 5, base - 17, left + w, base + 6, 9);
+	const lit = (poly: [number, number][], cls: string) => k.shape(wash(poly, next(), 1.2, 2.2), 'wash ' + cls);
 
-/** Collects marks in drawing order, numbering each kind as it goes. */
-function markup() {
-	const marks: Marks = { swipes: [], pens: [], notes: [], slips: [] };
+	lit(roundRect(16, 52, 210, 208, 10), on('section'));
+	lit(strip(rows.ada), on('for') + ' full-only');
+	lit(strip(rows.grace), on('for') + ' full-only');
+	lit(strip(rows.ada), on('class') + ' full-only');
+	lit(tight(rows.ada, 34), on('name') + ' full-only');
+	lit(tight(rows.grace, 46), on('name') + ' full-only');
+	lit(tight(rows.ada, 86), on('if') + ' empty-only');
+	lit(roundRect(left - 4, rows.button.y0 - 3, 104, rows.button.y1 + 3, 9), on('onclick'));
+	k.shape(wash(roundRect(left + 2, rows.button.y0 + 2, 98, rows.button.y1 - 2, 6), next(), 0.8, 1.6), 'press');
+
+	const slot = roundRect(left - 4, rows.ghost - 19, 200, rows.ghost + 8, 6);
+	k.shape(pathOf(slot, true), 'ghost ' + on('if') + ' full-only');
+	k.text(left, rows.ghost, 'No one yet', 'ghost-text ' + on('if') + ' full-only');
+
+	k.text(left, rows.ada, 'Ada', 'ui host full-only ' + on('section', 'for', 'class', 'name'));
+	k.text(left, rows.grace, 'Grace', 'ui full-only ' + on('section', 'for', 'name'));
+	k.text(left, rows.ada, 'No one yet', 'ui empty-only ' + on('section', 'if'));
+	k.shape(outline(roundRect(left, rows.button.y0, 100, rows.button.y1, 6), { w: 1.3, heavy: 0.6, seed: next() }), 'ink');
+	k.text((left + 100) / 2, rows.button.y1 - 10, 'Clear', 'ui mid ' + on('section', 'onclick'));
+
+	const notes = PARTS.flatMap((part) =>
+		(['full', 'empty'] as const satisfies readonly Guests[]).map((guests) => ({ key: part.key + '-' + guests, cls: 'note ' + on(part.key) + ' ' + guests + '-only', text: NOTES[part.key]![guests] })),
+	);
+	const box = (x0: number, y0: number, x1: number, y1: number) =>
+		'left:' + percent((x0 / width) * 100) + ';top:' + percent((y0 / height) * 100) + ';width:' + percent(((x1 - x0) / width) * 100) + ';height:' + percent(((y1 - y0) / height) * 100);
 	return {
-		marks,
-		swipe: (s: { d: string; length: number; width: number }, at: number, desk = false) => marks.swipes.push({ key: marks.swipes.length, d: s.d, length: s.length, width: s.width, at, desk }),
-		pen: (s: { d: string; length: number }, at: number, desk = false) => marks.pens.push({ key: marks.pens.length, d: s.d, length: s.length, at, desk }),
-		note: (matrix: string, text: string, at: number, tone: Tone = 'sheet') => marks.notes.push({ key: marks.notes.length, matrix, text, at, tone }),
+		...k.out,
+		notes,
+		noteAt: { x: width / 2, y: 251 },
+		clear: box(left - 2, rows.button.y0 - 2, 102, rows.button.y1 + 2),
+		reload: box(reload.x - 16, reload.y - 17, reload.x + 16, reload.y + 17),
 	};
 }
 
-const v = baselineV;
-const lineEnd = (line: number) => columnU(line, LINES[line]!.text.length);
-const valueSpan = (k: number) => {
-	const value = print.values[k]!;
-	const from = LINES[value.line]!.text.indexOf(value.text);
-	return { line: value.line, from: columnU(value.line, from), to: columnU(value.line, from + value.text.length), mid: columnU(value.line, from + value.text.length / 2) };
-};
-const midline = (line: number) => v(line) - PRINT.size * 0.32;
-
-/** The whole file: yellow on every value, a bracket down the body, and a legend on the desk. */
-function overview(): Marks {
-	const m = markup();
-	print.values.forEach((value, k) => m.swipe(value, 200 + k * 380));
-	const bu = 1.4;
-	const top = v(BODY.from) - PRINT.size * 0.95;
-	const bottom = v(BODY.to) + 0.2;
-	const mid = (top + bottom) / 2;
-	m.pen(pen([[bu + 0.7, top], [bu, top + 0.12], [bu, mid - 0.35], [bu - 0.35, mid], [bu, mid + 0.35], [bu, bottom - 0.12], [bu + 0.7, bottom]], 7400, 3), 1800);
-	m.note(turnedAt(bu - 0.55, mid + 2.6, true), 'instructions', 2300);
-	print.values.forEach((_, k) => {
-		const span = valueSpan(k);
-		const text = LINES[span.line]!.text;
-		const atEnd = text.length - text.indexOf(print.values[k]!.text) - print.values[k]!.text.length <= 1;
-		if (atEnd) {
-			const tip = lineEnd(span.line) + 0.15;
-			m.pen(arrow([tip + 0.8, midline(span.line) - 0.05], [tip, midline(span.line)], 7600 + k * 9), 2500 + k * 250);
-			m.note(matrixAt(tip + 1, v(span.line)), 'value', 2650 + k * 250);
-		} else {
-			m.pen(arrow([span.mid - 0.1, v(span.line + 1) - PRINT.size * 0.2], [span.mid, v(span.line) + 0.2], 7600 + k * 9), 2500 + k * 250);
-			m.note(matrixAt(span.mid + 0.25, v(span.line + 1)), 'value', 2650 + k * 250);
-		}
-	});
-	m.swipe(freeSwipe(3, -1.05, 1.6, 7500), 3500, true);
-	m.note(matrixAt(5.1, -0.8), '= value  { }', 3600, 'desk');
-	m.pen(pen([[12.85, -1.65], [12.4, -1.53], [12.4, -0.63], [12.85, -0.51]], 7510, 2), 3700, true);
-	m.note(matrixAt(13.3, -0.8), '= instructions  @{ }', 3800, 'desk');
-	return m.marks;
-}
-
-/** The view box cropped to the sheet, its legend and its shadow, so no empty desk sits above or below the figure. */
-function cropped() {
-	const corners = [print.proj(sheetAt(-0.3, -2.1)), print.proj(sheetAt(SHEET_W + 0.9, -2.1)), print.proj(sheetAt(-0.3, SHEET_H + 0.7)), print.proj(sheetAt(SHEET_W + 0.9, SHEET_H + 0.7))];
-	const xs = corners.map((p) => p[0]);
-	const ys = corners.map((p) => p[1]);
-	const x0 = Math.floor(Math.min(...xs));
-	const y0 = Math.floor(Math.min(...ys));
-	return { x: x0, y: y0, width: Math.ceil(Math.max(...xs)) - x0, height: Math.ceil(Math.max(...ys)) - y0 };
-}
-
-/** The printout and its mark-up, frozen into printout.art.ts. `tokens` is the file in the site's code colours. */
+/** The printout and its page, frozen into printout.art.ts. `tokens` is the file in the site's code colours. */
 export function drawing(tokens: readonly (readonly Token[])[]) {
+	const all = parts();
 	return {
-		view: cropped(),
-		sheet: print.scene.sheetArt(),
+		view,
+		fontSize: PRINT.size * print.scale,
 		lines: print.lines(tokens),
-		marks: overview(),
+		parts: all,
+		hints: all.map((part) => part.hint).join(''),
+		page: page(),
 	};
 }

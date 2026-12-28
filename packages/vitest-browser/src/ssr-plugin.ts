@@ -1,9 +1,10 @@
-import { renderToString, type RenderToStringOptions, type SsrRenderable } from '@markless/web';
+import { renderToString, type RenderToStringOptions, type SsrRenderable, type SsrRenderOutput } from '@markless/web';
 import { renderToStream } from '@markless/web/render-to-stream';
-import { fileURLToPath } from 'node:url';
 import { isMarklessSourceFile } from '@markless/compiler/source-files';
 import { dirname, isAbsolute, resolve } from 'pathe';
 import type { Plugin, ViteDevServer } from 'vite';
+// Vitest's types add the `test` field to Vite's config.
+import type {} from 'vitest/config';
 import type { BrowserCommand } from 'vitest/node';
 // The production island merge itself. Reached by path because @markless/router
 // is not a dependency of this test-only package; emulating it here would make
@@ -19,6 +20,9 @@ import {
 import { protocolIslandSegment } from '../../serializer/src/protocol/constants.ts';
 // The per-root FIFO a composed route's resume entry dispatches through.
 import { emitQueuedResumeContainerEvent } from '../../bundler/src/source-module.ts';
+import { filePathFrom } from '../../bundler/src/file-url.ts';
+import { decodePaths, encodePaths } from './island-address.ts';
+import { residentLoads } from './resident-loads-plugin.ts';
 import { serverModuleRunner } from '../../bundler/src/vite/environment.ts';
 
 // Node-side vitest plugin for SSR/resume browser tests. It rewrites
@@ -60,15 +64,12 @@ const islandPrefix = protocolIslandSegment;
 // A real module id plus a query, not a bare `virtual:` id: the generated module
 // then resolves its own relative imports against this directory, and the served
 // URL is the same `/@fs/` form the framework's dev resume module already uses.
-const ISLAND_RESUME_ANCHOR = fileURLToPath(new URL('./island-resume.ts', import.meta.url));
+const ISLAND_RESUME_ANCHOR = filePathFrom(new URL('./island-resume.ts', import.meta.url).href);
 const ISLAND_RESUME_QUERY = 'markless-island-resume';
 const ISLAND_RESUME_ID = /[?&]markless-island-resume=([\w-]+)/;
 
 function islandResumeModuleUrl(islands: ReadonlyArray<SsrIslandInput>): string {
-	const encoded = Buffer.from(
-		JSON.stringify(islands.map((island) => island.componentModulePath)),
-		'utf8',
-	).toString('base64url');
+	const encoded = encodePaths(islands.map((island) => island.componentModulePath));
 	return `/@fs/${ISLAND_RESUME_ANCHOR.replace(/^\//, '')}?${ISLAND_RESUME_QUERY}=${encoded}`;
 }
 
@@ -168,7 +169,7 @@ const renderSsrIslandsCommand: BrowserCommand<
 	const composed = {
 		storageSeeds: artifacts.flatMap(
 			(artifact) =>
-				(typeof artifact === 'object' ? (artifact.storageSeeds ?? []) : []) as never[],
+				(typeof artifact === 'object' ? (artifact.storageSeeds ?? []) : []),
 		),
 		async renderSsr() {
 			const children: MdxChild[] = [];
@@ -185,12 +186,13 @@ const renderSsrIslandsCommand: BrowserCommand<
 					},
 				);
 			}
-			const state = composeMdxState(children);
-			const view = composeMdxView(parts, children, 0);
+			const state = composeMdxState(children) as SsrRenderOutput['state'];
+			const view = composeMdxView(parts, children, 0) as SsrRenderOutput['view'];
 			return { html, ...(state ? { state } : {}), ...(view ? { view } : {}) };
 		},
 		// The composed page is not a compiled artifact, so it carries no resume
 		// module of its own; the island resume module below is its entry.
+		// `renderSsr` is typed as if it answered at once; renderToString awaits it.
 	} as unknown as SsrRenderable;
 
 	return {
@@ -272,7 +274,11 @@ declare module 'vitest/browser' {
 	}
 }
 
-export function testSSR(): Plugin {
+export function testSSR(): Plugin[] {
+	return [residentLoads(), ssrMarkers()];
+}
+
+function ssrMarkers(): Plugin {
 	return {
 		name: 'markless:vitest-ssr-transform',
 		enforce: 'pre',
@@ -288,7 +294,7 @@ export function testSSR(): Plugin {
 						},
 					},
 				},
-			} as never;
+			};
 		},
 		// Claiming the id before vite:resolve means the `/@fs/` request prefix is
 		// still on it; strip it here or the generated module's own relative
@@ -300,9 +306,7 @@ export function testSSR(): Plugin {
 		load(id) {
 			const encoded = id.match(ISLAND_RESUME_ID)?.[1];
 			if (!encoded) return undefined;
-			return islandResumeModuleSource(
-				JSON.parse(Buffer.from(encoded, 'base64url').toString('utf8')) as string[],
-			);
+			return islandResumeModuleSource(decodePaths(encoded));
 		},
 		transform: {
 			filter: {

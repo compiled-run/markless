@@ -1,18 +1,20 @@
 // Scans packages/*/src for MARKLESS_* codes and writes the data behind /errors and /errors/<CODE>.
-// Run `node website/tooling/errors.ts` to regenerate; errors.test.ts fails when the data drifts.
+// entries/ is committed: `node website/tooling/errors.ts` regenerates it, and errors.test.ts fails when it drifts. The two lists are made from entries/ by every run that needs them.
 import { execFileSync } from 'node:child_process';
-import { existsSync, mkdirSync, readFileSync, readdirSync, rmSync, statSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, renameSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import { dirname, join, relative, resolve } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import type { Plugin } from 'vite';
 import { guides, type GuideSource } from '../components/docs/errors/guides.ts';
 import { DARK_THEME, LIGHT_THEME, NO_TIME_LIMIT } from './shiki-surface.ts';
+import { writeGenerated } from './write-generated.ts';
 import { AREA_ORDER, AREAS, areaOf, TITLES } from '../components/docs/errors/titles.ts';
 import type {
 	CodeLine,
 	ErrorData,
 	ErrorEntry,
 	ErrorGroup,
+	ErrorIndex,
 	ErrorSeverity,
 	ErrorStage,
 	Segment,
@@ -21,9 +23,8 @@ import type {
 export const DOCS_URL = 'https://markless.dev/errors/';
 const websiteRoot = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 export const repoRoot = resolve(websiteRoot, '..');
-export const codesFile = join(websiteRoot, 'components/docs/errors/errors-codes.ts');
-export const entriesDir = join(websiteRoot, 'components/docs/errors/entries');
-export const indexFile = join(websiteRoot, 'components/docs/errors/errors-index.ts');
+const errorsDir = join(websiteRoot, 'components/docs/errors');
+const entriesDir = join(errorsDir, 'entries');
 
 export type SourceFile = { readonly rel: string; readonly pkg: string; readonly src: string };
 
@@ -36,6 +37,8 @@ type Token = {
 	readonly template?: true;
 };
 
+// One order for the scan and for the files of entries/, or the dev server and a build would rewrite each other's lists.
+const byCode = (a: string, b: string) => a.localeCompare(b);
 const CODE_RE = /^MARKLESS_[A-Z0-9_]*[A-Z0-9]$/;
 const CODE_AT_START = /^(MARKLESS_[A-Z0-9_]*[A-Z0-9])(?=$|[:\s])/;
 const REGEX_PREV = new Set([
@@ -287,7 +290,7 @@ type Site = {
 	readonly why?: string | null;
 	readonly suggestion?: string | null;
 	/** The other arms of a ternary message, why or suggestion, in source order. */
-	readonly alternates?: Readonly<Partial<Record<'message' | 'why' | 'suggestion', readonly string[]>>>;
+	readonly alternates?: Readonly<Partial<Record<'message' | 'severity' | 'why' | 'suggestion', readonly string[]>>>;
 };
 
 /** What the scan knows about one code before it becomes page data. */
@@ -762,7 +765,11 @@ export function scanCodes(files: readonly SourceFile[]): ScannedCode[] {
 			);
 			const primary = raising[0] ?? sites[0]!;
 			const severities = [
-				...new Set(sites.map((s) => s.severity).filter((s): s is string => Boolean(s))),
+				...new Set(
+					sites
+						.flatMap((s) => [s.severity, ...(s.alternates?.severity ?? [])])
+						.filter((s): s is string => Boolean(s)),
+				),
 			].sort();
 			const scanned: ScannedCode = {
 				code,
@@ -797,7 +804,7 @@ export function scanCodes(files: readonly SourceFile[]): ScannedCode[] {
 				sourceFiles: ['packages/compiler/src/diagnostics.ts'],
 			} satisfies ScannedCode;
 		})
-		.sort((a, b) => a.code.localeCompare(b.code));
+		.sort((a, b) => byCode(a.code, b.code));
 }
 
 // compile: a structured compiler diagnostic. build: the Vite plugin or build tooling. runtime: while a page renders or runs.
@@ -891,7 +898,7 @@ export async function shikiHighlight(): Promise<Highlight> {
 	const dark = highlighter.getTheme(DARK_THEME).fg.toLowerCase();
 	return async (code) => {
 		const lines = highlighter.codeToTokens(code, {
-			lang: 'tsrx',
+			lang: 'tsui',
 			themes: { light: LIGHT_THEME, dark: DARK_THEME },
 			...NO_TIME_LIMIT,
 			defaultColor: 'light',
@@ -964,6 +971,10 @@ export async function buildErrorData(
 			moreSources: Math.max(0, e.sourceFiles.length - MAX_SOURCES),
 		});
 	}
+	return { entries, index: indexOf(entries) };
+}
+
+function indexOf(entries: readonly ErrorEntry[]): ErrorIndex {
 	const groups: ErrorGroup[] = AREA_ORDER.map((area) => ({ area, list: entries.filter((entry) => entry.area === area) }))
 		.filter(({ list }) => list.length > 0)
 		.map(({ area, list }) => ({
@@ -983,12 +994,9 @@ export async function buildErrorData(
 				})),
 		}));
 	return {
-		entries,
-		index: {
-			total: entries.length,
-			guided: entries.filter((entry) => entry.guide).length,
-			groups,
-		},
+		total: entries.length,
+		guided: entries.filter((entry) => entry.guide).length,
+		groups,
 	};
 }
 
@@ -1008,9 +1016,8 @@ export async function generateErrorData(root: string = repoRoot): Promise<ErrorD
 const GENERATED = '// Generated by website/tooling/errors.ts from packages/*/src. Do not edit.';
 
 type CodeFacts = ReturnType<typeof codeFacts>;
-type CodesModule = {
-	readonly errorCodes: Readonly<Record<string, CodeFacts & { readonly load: () => Promise<{ readonly entry: ErrorEntry }> }>>;
-};
+/** The files of entries/ by the code in their name; undefined for one that does not load. */
+export type EntryFiles = ReadonlyMap<string, ErrorEntry | undefined>;
 
 const entryFile = (dir: string, code: string) => join(dir, `${code}.ts`);
 
@@ -1028,37 +1035,43 @@ function codeFacts(entry: ErrorEntry) {
 	};
 }
 
-/** The committed modules, as data; undefined when any is missing or an entry module has no code in the index. */
-export async function readErrorData(
-	files: { readonly codes: string; readonly entries: string; readonly index: string } = {
-		codes: codesFile,
-		entries: entriesDir,
-		index: indexFile,
-	},
-): Promise<ErrorData | undefined> {
-	if (!existsSync(files.codes) || !existsSync(files.entries) || !existsSync(files.index)) return undefined;
-	const [{ errorCodes }, { errorIndex }] = (await Promise.all([
-		import(pathToFileURL(files.codes).href),
-		import(pathToFileURL(files.index).href),
-	])) as [CodesModule, { errorIndex: ErrorData['index'] }];
-	const codes = Object.keys(errorCodes);
-	const onDisk = readdirSync(files.entries);
-	if (onDisk.length !== codes.length || codes.some((code) => !existsSync(entryFile(files.entries, code))))
-		return undefined;
-	const entries = await Promise.all(
-		codes.map(async (code) => {
-			const { entry } = (await import(pathToFileURL(entryFile(files.entries, code)).href)) as {
-				entry: ErrorEntry;
-			};
-			return entry;
-		}),
+export async function readEntryFiles(dir: string = entriesDir): Promise<EntryFiles> {
+	const names = existsSync(dir) ? readdirSync(dir).filter((name) => name.endsWith('.ts')) : [];
+	const codes = names.map((name) => name.slice(0, -'.ts'.length)).sort(byCode);
+	return new Map(
+		await Promise.all(
+			codes.map(async (code) => {
+				const module = (await import(pathToFileURL(entryFile(dir, code)).href).catch(() => undefined)) as
+					| { entry?: ErrorEntry }
+					| undefined;
+				return [code, module?.entry] as const;
+			}),
+		),
 	);
-	const factsDrift = entries.some((entry) => {
-		const { load: _load, ...facts } = errorCodes[entry.code]!;
-		return JSON.stringify(facts) !== JSON.stringify(codeFacts(entry));
-	});
-	return factsDrift ? undefined : { entries, index: errorIndex };
 }
+
+/** Entry files that hold no entry, or the entry of another code, so one code would be listed twice. */
+function misnamed(files: EntryFiles): string[] {
+	return [...files].flatMap(([code, entry]) =>
+		entry?.code === code ? [] : [`entries/${code}.ts holds ${entry?.code ?? 'no entry'}`],
+	);
+}
+
+/** Every way entries/ differs from what a fresh scan produces. */
+export function entryProblems(files: EntryFiles, fresh: readonly ErrorEntry[]): string[] {
+	const raised = new Set(fresh.map((entry) => entry.code));
+	const wrong = misnamed(files);
+	return [
+		...wrong,
+		...fresh.filter((entry) => !files.has(entry.code)).map((entry) => `${entry.code} has no file in entries/`),
+		...[...files.keys()].filter((code) => !raised.has(code)).map((code) => `entries/${code}.ts is for a code nothing raises`),
+		...fresh
+			.filter((entry) => files.get(entry.code)?.code === entry.code && !same(files.get(entry.code), entry))
+			.map((entry) => `entries/${entry.code}.ts is out of date`),
+	];
+}
+
+const same = (a: unknown, b: unknown) => JSON.stringify(a) === JSON.stringify(b);
 
 const FLAGS = ['internal', 'guide', 'before', 'example', 'why', 'suggestion', 'allow'] as const satisfies readonly (keyof CodeFacts)[];
 
@@ -1078,68 +1091,78 @@ function codesModule(entries: readonly ErrorEntry[]): string {
 	].join('\n');
 }
 
-/** Writes the data modules when they differ from the committed ones, formatted the way the repo formats. */
-export async function writeErrorData(root: string = repoRoot): Promise<boolean> {
-	const data = await generateErrorData(root);
-	const current = await readErrorData();
-	if (current && JSON.stringify(current) === JSON.stringify(data)) return false;
-	rmSync(entriesDir, { recursive: true, force: true });
-	mkdirSync(entriesDir, { recursive: true });
-	const written = [codesFile, indexFile];
-	writeFileSync(codesFile, codesModule(data.entries));
-	writeFileSync(
-		indexFile,
-		[GENERATED, "import type { ErrorIndex } from './types.ts';", '', `export const errorIndex: ErrorIndex = ${JSON.stringify(data.index, null, '\t')};`, ''].join('\n'),
+function writeLists(entries: readonly ErrorEntry[], dir: string): boolean {
+	const codes = writeGenerated(join(dir, 'errors-codes.ts'), codesModule(entries));
+	const json = JSON.stringify(indexOf(entries), null, '\t');
+	const index = writeGenerated(
+		join(dir, 'errors-index.ts'),
+		[GENERATED, "import type { ErrorIndex } from './types.ts';", '', `export const errorIndex: ErrorIndex = ${json.replace(/^(\t+)"(\w+)":/gm, '$1$2:')};`, ''].join('\n'),
 	);
-	for (const entry of data.entries) {
-		const file = entryFile(entriesDir, entry.code);
-		writeFileSync(
-			file,
-			[GENERATED, "import type { ErrorEntry } from '../types.ts';", '', `export const entry: ErrorEntry = ${JSON.stringify(entry, null, '\t')};`, ''].join('\n'),
-		);
-		written.push(file);
-	}
-	execFileSync(join(root, 'node_modules/.bin/vp'), ['fmt', ...written], { cwd: root, stdio: 'ignore' });
-	return true;
+	return codes || index;
 }
 
-/** Regenerates the error data when the dev server starts; builds read the committed data, which CI checks. */
+/** Writes the two lists the error pages import from entries/, beside it. */
+export async function writeErrorLists(dir: string = errorsDir): Promise<boolean> {
+	const files = await readEntryFiles(join(dir, 'entries'));
+	const wrong = misnamed(files);
+	if (wrong.length > 0) throw new Error(`${wrong.join('\n')}\nRun node website/tooling/errors.ts.`);
+	return writeLists([...files.values()] as ErrorEntry[], dir);
+}
+
+/** Regenerates entries/ from the packages' source, formatted the way the repo formats, then the two lists. */
+export async function writeErrorData(root: string = repoRoot): Promise<boolean> {
+	const { entries } = await generateErrorData(root);
+	const files = await readEntryFiles();
+	const stale = entries.filter((entry) => !same(files.get(entry.code), entry));
+	if (stale.length > 0) {
+		mkdirSync(entriesDir, { recursive: true });
+		const made = mkdtempSync(join(errorsDir, 'entries-'));
+		try {
+			for (const entry of stale)
+				writeFileSync(
+					entryFile(made, entry.code),
+					[GENERATED, "import type { ErrorEntry } from '../types.ts';", '', `export const entry: ErrorEntry = ${JSON.stringify(entry, null, '\t')};`, ''].join('\n'),
+				);
+			execFileSync(join(root, 'node_modules/.bin/vp'), ['fmt', ...stale.map((entry) => entryFile(made, entry.code))], { cwd: root, stdio: 'ignore' });
+			for (const entry of stale) renameSync(entryFile(made, entry.code), entryFile(entriesDir, entry.code));
+		} finally {
+			rmSync(made, { recursive: true, force: true });
+		}
+	}
+	const raised = new Set(entries.map((entry) => entry.code));
+	const extra = [...files.keys()].filter((code) => !raised.has(code));
+	for (const code of extra) rmSync(entryFile(entriesDir, code), { force: true });
+	const lists = writeLists(entries, errorsDir);
+	return stale.length > 0 || extra.length > 0 || lists;
+}
+
+/** Writes the two lists before a build or a test run reads them; the dev server regenerates entries/ too. */
 export function errors(): Plugin {
-	let written: Promise<boolean> | undefined;
 	return {
 		name: 'markless-website:errors',
-		apply: 'serve',
-		async buildStart() {
-			// buildStart fires once per environment; one scan per process is enough.
-			written ??= writeErrorData();
-			await written;
+		config: {
+			order: 'pre',
+			async handler(_config, { command, mode, isPreview }) {
+				if (isPreview) return;
+				// A test run must not repair entries/, or the check of it could not fail.
+				if (command === 'serve' && mode !== 'test') await writeErrorData();
+				else await writeErrorLists();
+			},
 		},
 	};
 }
 
-/** True when the committed modules hold exactly what a fresh scan produces. */
-export async function errorDataIsCurrent(root: string = repoRoot): Promise<boolean> {
-	const current = await readErrorData();
-	return (
-		Boolean(current) &&
-		JSON.stringify(current) === JSON.stringify(await generateErrorData(root))
-	);
-}
-
 if (import.meta.main) {
 	if (process.argv.includes('--check')) {
-		const current = await errorDataIsCurrent();
+		const problems = entryProblems(await readEntryFiles(), (await generateErrorData()).entries);
 		console.log(
-			current
+			problems.length === 0
 				? 'error data is current'
-				: 'error data is stale: run node website/tooling/errors.ts',
+				: `error data is stale: run node website/tooling/errors.ts\n${problems.join('\n')}`,
 		);
-		process.exit(current ? 0 : 1);
+		process.exit(problems.length === 0 ? 0 : 1);
 	}
-	const changed = await writeErrorData();
-	console.log(
-		changed
-			? `wrote ${relative(repoRoot, codesFile)}, errors-index.ts and entries/`
-			: 'error data is current',
-	);
+	const lists = process.argv.includes('--lists');
+	const changed = lists ? await writeErrorLists() : await writeErrorData();
+	console.log(changed ? `wrote ${lists ? '' : 'entries/ and '}the error lists in ${relative(repoRoot, errorsDir)}` : 'error data is current');
 }

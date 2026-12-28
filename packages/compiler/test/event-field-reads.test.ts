@@ -3,10 +3,11 @@ import { compileTsrxModule } from '../src/index.ts';
 
 // Which form field properties a handler reads or writes is a build fact: an event record without it costs a page nothing.
 
-const compile = (markup: string, setup = '') =>
+const compile = (markup: string, setup = '', module = '') =>
 	compileTsrxModule({
 		filename: 'src/Field.tsui',
-		source: `import { computed, element, state } from '@markless/core';
+		source: `import { computed, element, shared, state } from '@markless/core';
+${module}
 export function App() @{
 	let text = state('');
 	let last = state('');
@@ -135,6 +136,46 @@ test.each([
 	expect(modules.includes('field-writes')).toBe(noted);
 });
 
+const limit = 'const most = 10; let n = state(5);';
+const number = (handler: string, value = 'n') => `<input type="number" value={${value}} onInput={(event) => { ${handler} }} />`;
+const rows = (body: string) => `@for (const row of rows; key row.id) { <input value={row.name} onInput={(event) => { ${body} }} /> }`;
+const people = `let rows = state([{ id: 1, name: 'a' }]);`;
+test.each([
+	['limits the number', number('n = Math.min(most, event.target.valueAsNumber);'), limit, ['n']],
+	['changes the text on the way', '<input value={text} onInput={(event) => (text = event.target.value.trim())} />', '', ['text']],
+	['writes what a shown computed is made of', number('n = event.target.valueAsNumber;', 'shown'), `${limit} const shown = computed(() => Math.min(most, n));`, ['n']],
+	['writes what a computed of a computed is made of', number('n = event.target.valueAsNumber;', 'shown'), `${limit} const half = computed(() => n / 2); const shown = computed(() => half * 2);`, ['n']],
+	['writes what the shown expression is made of', number('n = event.target.valueAsNumber;', 'Math.min(most, n)'), limit, ['n']],
+	['changes the text of its row', rows('row.name = event.target.value.trim();'), people, ['rows']],
+	['writes another part of the object it shows', '<input value={form.name} onInput={(event) => { form = { name: event.target.value.trim() }; }} />', `let form = state({ name: '' });`, ['form']],
+	['copies the field, or clears it', `<input value={text} onInput={(event) => { text = event.target.value; if (last) text = ''; }} />`, '', ['text']],
+	['adds to the text', '<input value={text} onInput={(event) => { text += event.target.value; }} />', '', ['text']],
+	['copies the field', typing, '', undefined],
+	['copies the text of its row', rows('row.name = event.target.value;'), people, undefined],
+	['copies it as a number', number('n = Number(event.target.value);'), limit, undefined],
+	['copies it through a local', '<input value={text} onInput={(event) => { const next = event.target.value; text = next; }} />', '', undefined],
+	['copies it by its name', '<input value={text} onInput={(event) => { const { value } = event.currentTarget; text = value; }} />', '', undefined],
+	['copies it from its element', `<input el={field} value={text} onInput={() => { text = field?.value ?? ''; }} />`, '', undefined],
+	['turns its state around', '<input type="checkbox" checked={on} onChange={() => { on = !on; }} />', 'let on = state(false);', undefined],
+	['stores something else when it is empty', `<input value={text} onInput={(event) => { text = event.target.value || 'none'; }} />`, '', ['text']],
+	['waits before it writes', '<input value={text} onInput={async (event) => { const next = event.target.value.trim(); await 0; text = next; }} />', '', undefined],
+	['keeps a draft beside what its field shows', '<input value={form.name} onInput={(event) => { form.draft = event.target.value; }} />', `let form = state({ name: '', draft: '' });`, undefined],
+	['keeps a draft beside what a shown computed reads', '<input value={shown} onInput={(event) => { form.draft = event.target.value; }} />', `let form = state({ name: '', draft: '' }); const shown = computed(() => form.name.trim());`, undefined],
+	['keeps a draft in its row', rows('row.draft = event.target.value;'), `let rows = state([{ id: 1, name: 'a', draft: '' }]);`, undefined],
+	['writes a state its field does not show', '<input value={text} onInput={(event) => { last = event.target.value.trim(); }} />', '', undefined],
+	['writes nothing', '<input value={text} onInput={(event) => log(event.target.value)} />', '', undefined],
+	['answers a key', `<input value={text} onKeyDown={() => { text = ''; }} />`, '', undefined],
+	['belongs to a select', `<select value={text} onChange={(event) => { text = event.target.value.trim(); }}><option>a</option></select>`, '', undefined],
+])('a field shows its state again after a handler that may store something else: one that %s', async (_, markup, setup, states) => {
+	const { protocolView, symbolModules } = await compile(markup, setup);
+	const follows = (protocolView.events as ReadonlyArray<{ fieldFollows?: { graphNodeIds: ReadonlyArray<string> } }>)
+		.flatMap((event) => event.fieldFollows?.graphNodeIds ?? []);
+	const modules = JSON.stringify(symbolModules);
+	expect(modules.includes('field-follows')).toBe(states !== undefined);
+	for (const state of states ?? []) expect(modules).toContain(`marklessFieldFollows(context, \\"value\\", [\\"state:${state}\\"])`);
+	expect(follows).toEqual([]);
+});
+
 test('only a handler that reads its field is compiled to run with it as it was', async () => {
 	const symbols = async (markup: string) => JSON.stringify((await compile(markup)).symbolModules);
 	expect(await symbols(`<input onInput={(event) => log(event.target.value)} />`)).toContain(
@@ -143,4 +184,55 @@ test('only a handler that reads its field is compiled to run with it as it was',
 	expect(await symbols(`<input onKeyDown={(event) => log(event.key)} />`)).not.toContain(
 		'marklessFieldAtEvent',
 	);
+});
+
+// Only an input that may show a number carries the code that keeps `12.` while it is typed.
+test.each([
+	['a number field', `<input type="number" value={text} onInput={(event) => { text = event.currentTarget.value; }} />`, true],
+	['a type known only on the page', `<input type={last} value={text} />`, true],
+	['a spread that may bring a type', `<input {...form} value={text} />`, true],
+	['a written type beside a spread', `<input {...form} type="text" value={text} />`, false],
+	['a text field over a number', `<input value={count} />`, true],
+	['a text field over a computed that adds a number', `<input value={added} />`, true],
+	['a text field over text joined to text', `<input value={shown} />`, false],
+	['a text field over a computed of a computed text', `<input value={louder} />`, false],
+	['a text field over a template', '<input value={`${count} kg`} />', false],
+	['a text field over text in capitals', `<input value={text.toUpperCase()} />`, false],
+	['a text field over part of a text', `<input value={text.slice(0, 3)} />`, false],
+	['a text field over part of something unknown', `<input value={form.rest.slice(0, 3)} />`, true],
+	['a text field over a list as text', `<input value={form.rest.join(', ')} />`, false],
+	['a text field over a number as text', `<input value={String(count)} />`, false],
+	['a text field over text or a number', `<input value={last ? text : count} />`, true],
+	['a text field over text or text', `<input value={text || 'none'} />`, false],
+	['a text field a number is stored for', `<input value={text} onInput={(event) => { text = Number(event.currentTarget.value) as never; }} />`, true],
+	['a text field over text', `<input value={text} onInput={(event) => { text = event.currentTarget.value; }} />`, false],
+	['a text field over text in an object', `<input value={form.name} onInput={(event) => { form.name = event.currentTarget.value.trim(); }} />`, false],
+	['a text field that alone fills a state from elsewhere', `<input value={given} onInput={(event) => { given = event.currentTarget.value; }} />`, false],
+	['a text field over a state from elsewhere, stored without its spaces', `<input value={given} onInput={({ target }) => { const typed = target.value; given = typed.trim(); }} />`, false],
+	['a text field over a state from elsewhere, stored as a number', `<input value={given} onInput={(event) => { given = Number(event.currentTarget.value); }} />`, true],
+	['a text field over a state from elsewhere, set by a button too', `<><input value={given} onInput={(event) => { given = event.currentTarget.value; }} /><button onClick={() => { given = limit; }}>limit</button></>`, true],
+	['a text field over a state from elsewhere that nothing stores to', `<input value={given} />`, true],
+	['a text field over text in shared state', `<input value={box.text} onInput={(event) => box.type(event.currentTarget.value)} />`, false],
+	['a text field over a number in shared state', `<input value={box.count} onInput={() => box.add()} />`, true],
+	['a text field over text in shared state a number is stored for', `<input value={box.mixed} onInput={() => box.add()} />`, true],
+	['a text field nobody can type in', `<input value={count} readonly />`, false],
+	['a text field that is at times read-only', `<input value={count} readonly={last === 'x'} />`, true],
+	['a password', `<input type="password" value={shown} />`, false],
+	['a textarea', `<textarea value={shown} />`, false],
+])('%s: the write of its value may be left out: %s', async (_shape, markup, held) => {
+	const { symbolModules } = await compile(
+		markup,
+		"let count = state(0); let form = state({ name: '', rest: [] as string[] }); const shown = computed(() => text + last); const louder = computed(() => { if (last) return 'last'; return shown; }); const added = computed(() => count + 1); let given = state(limit); const box = useBox();",
+		"import { limit } from './limits.ts'; const useBox = shared(() => { const kept = state({ text: '', count: 0, mixed: '' }); return { ...kept, type(next: string) { kept.text = next; }, add() { kept.count = kept.count + 1; kept.mixed = kept.count * 2 as never; } }; }, { scope: 'subtree' });",
+	);
+	const writes = symbolModules.modules.filter(({ source }) => source.includes('"setProp"'));
+	expect(writes.map(({ source }) => source.includes('@markless/web/fns/number-field'))).toEqual([held]);
+});
+
+test('the type of an input stays in the build: no page is sent it', async () => {
+	const { semanticGraph, publicRenderModule: { renderDataModuleSource } } = await compile('<input type="checkbox" checked={on} readonly />', 'let on = state(false);');
+	expect(semanticGraph.hostNodes).toContainEqual(expect.objectContaining({ inputType: 'checkbox' }));
+	expect(renderDataModuleSource).toContain('checkbox');
+	expect(renderDataModuleSource).not.toContain('inputType');
+	expect(renderDataModuleSource).not.toContain('inputReadonly');
 });

@@ -397,6 +397,7 @@ export function computeInteractionClosures(input: {
 			.filter(({ source }) => files.has(source.split('?')[0]!))
 			.map(({ map }) => map);
 		// Runtime a feature needs loads on this route only when the route's own demand maps name it.
+		const standIns = routeMaps.flatMap((map) => map?.rowStandIns ?? []);
 		const undemanded = withUndemandedReExportDoors(
 			modules,
 			routeUndemandedRuntime(routeMaps, reach),
@@ -573,6 +574,7 @@ export function computeInteractionClosures(input: {
 					widen('unlisted-records');
 					for (const id of merged.unknownRecordModuleIds) runtimeIds.add(id);
 				}
+				for (const { replaces, loads } of standIns) if (runtimeIds.has(replaces)) runtimeIds.add(loads);
 				// What a refresh runs is fetched once the page has settled, before a person can cause the first one.
 				const refreshIds = REFRESH_MARKS.filter((id) => runtimeIds.delete(id));
 				for (const runtimeId of refreshIds)
@@ -618,6 +620,8 @@ export function interactionClosuresAsset(input: {
 	readonly moduleHashes?: ReadonlyMap<string, string>;
 	// Per emitted stylesheet whose every style module the planner places: the routes that reach one of them.
 	readonly stylesheetRoutes?: ReadonlyMap<string, readonly string[]>;
+	// The other emitted stylesheets: some style module of theirs is outside every route's closure.
+	readonly stylesheetsOutsideRoutes?: readonly string[];
 	// Per route linking several planned stylesheets: those stylesheets in the order its imports apply them.
 	readonly stylesheetOrder?: ReadonlyMap<string, readonly string[]>;
 }): string {
@@ -727,6 +731,9 @@ export function interactionClosuresAsset(input: {
 							.map(([file, routes]) => [file, [...routes].sort()]),
 					),
 				}
+			: {}),
+		...(input.stylesheetsOutsideRoutes?.length
+			? { stylesheetsOutsideRoutes: [...input.stylesheetsOutsideRoutes].sort() }
 			: {}),
 		...(input.stylesheetOrder?.size
 			? {

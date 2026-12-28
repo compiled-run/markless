@@ -1,0 +1,56 @@
+{
+	"event": "contributing-improve-the-docs-run-bins",
+	"range": [
+		900,
+		2400
+	],
+	"takes": [
+		{
+			"take": "a",
+			"says": "Metal bins knocked over far below, muffled by the alley: where the courier lands",
+			"vary": {
+				"pitch": 0.8,
+				"gain": 1
+			},
+			"layers": [
+				{
+					"files": [
+						"freesound/498434.mp3@0+2200",
+						"freesound/498434.mp3@0+2200",
+						"freesound/498434.mp3@0+2200"
+					],
+					"filters": [
+						{
+							"type": "lowpass",
+							"freq": 2200
+						},
+						{
+							"type": "highpass",
+							"freq": 90
+						}
+					],
+					"env": {
+						"points": [
+							[
+								0,
+								1
+							],
+							[
+								1700,
+								0.4
+							],
+							[
+								2200,
+								0
+							]
+						]
+					}
+				}
+			],
+			"bus": {
+				"tail": -50,
+				"fade": 80
+			}
+		}
+	]
+}

@@ -1,0 +1,45 @@
+{
+	"event": "concepts-conditionals-battle-dew",
+	"range": [
+		200,
+		700
+	],
+	"takes": [
+		{
+			"take": "a",
+			"says": "Dew spray: a real spray-bottle spritz, about 400 ms, as the drops fly at Pip",
+			"vary": {
+				"pitch": 1,
+				"gain": 1
+			},
+			"layers": [
+				{
+					"files": [
+						"freesound/344411.mp3@245+420"
+					],
+					"env": {
+						"points": [
+							[
+								0,
+								1
+							],
+							[
+								300,
+								0.5
+							],
+							[
+								420,
+								0
+							]
+						]
+					},
+					"gain": 0
+				}
+			],
+			"bus": {
+				"tail": -46,
+				"fade": 30
+			}
+		}
+	]
+}

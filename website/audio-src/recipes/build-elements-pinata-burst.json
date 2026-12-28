@@ -1,0 +1,41 @@
+{
+	"event": "build-elements-pinata-burst",
+	"range": [120, 450],
+	"takes": [
+		{
+			"take": "a",
+			"says": "Split and rip: the hardest real punch on paper-covered cardboard with a real fast paper rip on top 10 ms later, as the donkey vanishes; about 300 ms",
+			"vary": { "pitch": 0.6, "gain": 1 },
+			"layers": [
+				{
+					"files": ["freesound/625306.mp3@1846+220", "freesound/625306.mp3@874+220", "freesound/625306.mp3@4274+220"],
+					"filters": [{ "type": "highpass", "freq": 80 }],
+					"env": { "attack": 0.2, "hold": 30, "decay": 200 },
+					"gain": 0
+				},
+				{
+					"files": ["freesound/232564.mp3@1012+290", "freesound/232564.mp3@1135+170", "freesound/232564.mp3@1012+290"],
+					"at": 10,
+					"filters": [{ "type": "highpass", "freq": 400 }],
+					"env": { "points": [[0, 1], [200, 0.8], [290, 0]] },
+					"gain": -3
+				}
+			],
+			"bus": { "tail": -46, "fade": 30 }
+		},
+		{
+			"take": "b",
+			"says": "Rip only: a real fast paper rip, no hit under it; the piñata's skin tearing open",
+			"vary": { "pitch": 0.8, "gain": 1 },
+			"layers": [
+				{
+					"files": ["freesound/232564.mp3@1012+290", "freesound/232564.mp3@1135+170", "freesound/232564.mp3@1012+290"],
+					"filters": [{ "type": "highpass", "freq": 300 }],
+					"env": { "points": [[0, 1], [200, 0.8], [290, 0]] },
+					"gain": 0
+				}
+			],
+			"bus": { "tail": -46, "fade": 30 }
+		}
+	]
+}

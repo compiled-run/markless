@@ -51,6 +51,12 @@ const scriptsOf = (html: string) =>
 		text: text!,
 	}));
 
+test('the drag script is no part of the shared file, so a page without drags does not fetch it', () => {
+	expect(sources.dragData).toBeTruthy();
+	expect(texts.some((text) => text.includes(sources.dragData!))).toBe(false);
+	expect(referencedSources(sources).dragData).toBe(sources.dragData);
+});
+
 test.each([
 	['a press', [event('h1', 'click')]],
 	['a prevented press', [event('h1', 'click', { syncPolicy: { when: { type: 'constant-truthy', value: true }, actions: ['preventDefault'] } })]],
@@ -110,8 +116,18 @@ test.each([
 
 test('a page swapped into a loaded document carries no early event capture, which does nothing there', async () => {
 	const artifact = page([event('h1', 'click')]) as never;
-	expect(await renderToString(artifact, {})).toContain('captureEarlyEvents');
-	expect(await renderToString(artifact, { arrives: true })).not.toContain('captureEarlyEvents');
+	expect(await renderToString(artifact, {})).toContain('__marklessEarlyCapture');
+	expect(await renderToString(artifact, { arrives: true })).not.toContain('__marklessEarlyCapture');
+});
+
+test('only a page whose handlers can cancel an event carries what cancels an early one', async () => {
+	const when = { type: 'constant-truthy', value: true };
+	const inPlace = { type: 'submits-in-place' };
+	const cancels = async (events: ReadonlyArray<object>) =>
+		(await renderToString(page(events) as never, {})).includes('requestSubmit.call(');
+	expect(await cancels([event('h1', 'click')])).toBe(false);
+	expect(await cancels([event('h1', 'submit', { syncPolicy: { when: inPlace, actions: ['preventDefault'] } })])).toBe(false);
+	expect(await cancels([event('h1', 'click', { syncPolicy: { when, actions: ['preventDefault'] } })])).toBe(true);
 });
 
 test('text that would end a script is the same however the script is served', () => {

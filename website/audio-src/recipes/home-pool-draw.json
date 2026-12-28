@@ -1,0 +1,48 @@
+{
+	"event": "home-pool-draw",
+	"range": [1100, 1280],
+	"takes": [
+		{
+			"take": "a",
+			"says": "The cue slides back with a soft wooden rasp that rises as the power bar fills",
+			"vary": { "pitch": 0.1, "gain": 0.4 },
+			"layers": [
+				{
+					"files": ["freesound/722675.mp3@4680+1260"],
+					"gain": 14,
+					"env": { "points": [[0, 0.45], [340, 0.6], [1040, 1], [1260, 0.5]] }
+				},
+				{
+					"files": ["freesound/482636.mp3@195+240"],
+					"pitch": -10,
+					"gain": -5,
+					"env": { "attack": 50, "hold": 200, "decay": 170 }
+				},
+				{
+					"files": ["freesound/482636.mp3@195+240"],
+					"at": 338,
+					"pitch": -5,
+					"gain": -4,
+					"env": { "attack": 60, "hold": 90, "decay": 160 }
+				},
+				{
+					"files": ["freesound/482636.mp3@195+240"],
+					"at": 610,
+					"gain": -3,
+					"env": { "attack": 40, "hold": 90, "decay": 110 }
+				},
+				{
+					"files": ["freesound/482636.mp3@195+240"],
+					"at": 857,
+					"pitch": 5,
+					"gain": -2,
+					"env": { "attack": 35, "hold": 60, "decay": 80 }
+				}
+			],
+			"bus": {
+				"filters": [{ "type": "highpass", "freq": 155 }, { "type": "lowpass", "freq": 4800 }],
+				"loop": 65
+			}
+		}
+	]
+}

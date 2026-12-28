@@ -9,8 +9,9 @@ export const entry: ErrorEntry = {
 	stage: 'build',
 	severity: 'error',
 	description: 'Code the browser loads reads a server env value or imports an env file.',
-	printed: ['MARKLESS_SERVER_IN_BROWSER: <browserRunCause>.'],
-	structured: false,
+	printed: [],
+	structured: true,
+	why: 'A browser reads a server env value as undefined, and an env file it imports ships its text to every visitor.',
 	guide: {
 		summary: 'Code the browser loads reads a server env value or imports an env file.',
 		what: [

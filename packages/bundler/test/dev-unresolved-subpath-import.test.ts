@@ -66,7 +66,7 @@ test('a page whose package subpath import no longer resolves names that import, 
 			},
 			plugins: [markless({ executionLog: 'never' })],
 			resolve: { alias: marklessSourceAliases(root) },
-			server: { middlewareMode: true, ws: false },
+			server: { middlewareMode: true, ws: false, watch: null },
 		});
 		const environments = [server.environments.ssr, server.environments.client];
 		const broken = await Promise.all(

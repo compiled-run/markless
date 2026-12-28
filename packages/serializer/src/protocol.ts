@@ -32,6 +32,8 @@ export {
 	protocolRowSegment,
 } from './protocol/constants.ts';
 export { PROTOCOL_CONTAINER_HOST_NODE_ID } from './protocol/page-markers.ts';
+// The comment in front of a text: it keeps `{children}` and the text beside it two text nodes, and one with a name finds its text again.
+export const protocolTextMark = (mark = ''): string => `<!--${mark}-->`;
 export {
 	PROTOCOL_STATE_PATCH_SCRIPT_TYPE,
 	PROTOCOL_STREAMED_ARM_SCRIPT_TYPE,
@@ -468,17 +470,23 @@ export type ProtocolEmptyArmSlot = {
 export type ProtocolRowTemplateArm = {
 	readonly html: string;
 	readonly textSlots?: ReadonlyArray<
-		{ readonly path: ReadonlyArray<number> } & ProtocolRowTemplateSlotValue
+		{
+			readonly path: ReadonlyArray<number>;
+			readonly fromEnd?: ReadonlyArray<number>;
+		} & ProtocolRowTemplateSlotValue
 	>;
+	/** `fromEnd` is a row template's: the depths counted from the end because a nested list stands in front. */
 	readonly attributeSlots?: ReadonlyArray<
 		{
 			readonly path: ReadonlyArray<number>;
+			readonly fromEnd?: ReadonlyArray<number>;
 			readonly name: string;
 		} & ProtocolRowTemplateSlotValue
 	>;
 };
 
 export type ProtocolRowTemplateBranchSlot = {
+	/** Empty for a branch the row hands a component as children: it is found by its markers, wherever the component puts it. */
 	readonly path: ReadonlyArray<number>;
 	readonly branchId: string;
 	readonly armTests?: ReadonlyArray<unknown>;
@@ -522,6 +530,8 @@ export type ProtocolViewPayload = {
 					 * component's element and this module has no element around the text.
 					 */
 					readonly sibling?: 'previous' | 'next';
+					/** The comment in front of the text this write owns, among the host's own child nodes. */
+					readonly mark?: string;
 			  }
 			| {
 					readonly kind: 'attribute';
@@ -602,7 +612,8 @@ export type ProtocolViewPayload = {
 		 * repeat's record by host keeps or moves this one with it.
 		 *
 		 * `parentHostPath` walks from an enclosing row's root to this repeat's parent,
-		 * ROW-ROOT-relative like `rowEvents[].hostPath`. `itemPath` is present when
+		 * ROW-ROOT-relative like `rowEvents[].hostPath`; `[]` in a `rowRange` row is the
+		 * element the row itself stands in. `itemPath` is present when
 		 * the collection is a path on the enclosing row's item (`group.items`); the
 		 * collection then reads the outermost enclosing collection with a `'*'`
 		 * segment for each enclosing row (`['*', 'items']`), which reads nothing on
@@ -793,6 +804,21 @@ export type ProtocolViewPayload = {
 			 * Pay-per-use: a row with no such branch omits the field.
 			 */
 			readonly branchSlots?: ReadonlyArray<ProtocolRowTemplateBranchSlot>;
+			/**
+			 * The values the row hands its components that page state changes too
+			 * (`selected={selectedId === item.id}`), by the source the reader answers:
+			 * a row is brought up to date when one of its own values moves. A row that
+			 * IS its component carries these beside an empty `html`.
+			 *
+			 * Pay-per-use: a row handing over no such value omits the field.
+			 */
+			readonly propSlots?: ReadonlyArray<{
+				readonly source: string;
+				readonly reads: ReadonlyArray<{
+					readonly graphNodeId: string;
+					readonly path: ReadonlyArray<string>;
+				}>;
+			}>;
 		};
 		/**
 		 * The parent graph node each prop a `rowTemplate` source slot reads follows,
@@ -848,6 +874,8 @@ export type ProtocolViewPayload = {
 			readonly itemPropName?: string;
 			readonly slotPath?: ReadonlyArray<number>;
 			readonly rowChunkId?: string;
+			/** The rows can change, and hold a form field or an `@if` the row's own `branchSlots` do not reach: what differs is written or swapped, and the rest of the row stays. */
+			readonly swapsContent?: true;
 		};
 		readonly rowElementHandles?: ReadonlyArray<{
 			readonly hostPath: ProtocolElementAddress;

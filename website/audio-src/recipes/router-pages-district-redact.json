@@ -1,0 +1,83 @@
+{
+	"event": "router-pages-district-redact",
+	"range": [
+		150,
+		900
+	],
+	"takes": [
+		{
+			"take": "a",
+			"says": "Three marker strokes black out the notice, one per bar at 0, 200 and 400 ms: real felt-pen strokes on paper (zembacraftworks)",
+			"vary": {
+				"pitch": 0.5,
+				"gain": 1
+			},
+			"layers": [
+				{
+					"files": [
+						"freesound/428338.mp3@215+245",
+						"freesound/428338.mp3@1365+245",
+						"freesound/428338.mp3@1440+235"
+					],
+					"at": 0,
+					"filters": [
+						{
+							"type": "highpass",
+							"freq": 300
+						}
+					],
+					"env": {
+						"attack": 1,
+						"hold": 180,
+						"decay": 60
+					},
+					"gain": 0
+				},
+				{
+					"files": [
+						"freesound/428338.mp3@1365+245",
+						"freesound/428338.mp3@1440+235",
+						"freesound/428338.mp3@215+245"
+					],
+					"at": 200,
+					"filters": [
+						{
+							"type": "highpass",
+							"freq": 300
+						}
+					],
+					"env": {
+						"attack": 1,
+						"hold": 180,
+						"decay": 60
+					},
+					"gain": -1
+				},
+				{
+					"files": [
+						"freesound/428338.mp3@1440+235",
+						"freesound/428338.mp3@215+245",
+						"freesound/428338.mp3@1365+245"
+					],
+					"at": 400,
+					"filters": [
+						{
+							"type": "highpass",
+							"freq": 300
+						}
+					],
+					"env": {
+						"attack": 1,
+						"hold": 180,
+						"decay": 60
+					},
+					"gain": -2
+				}
+			],
+			"bus": {
+				"tail": -46,
+				"fade": 20
+			}
+		}
+	]
+}

@@ -37,8 +37,10 @@ async function mounted(mode: 'csr' | 'ssr'): Promise<Regions> {
 	};
 }
 
-async function click(testId: string, regions: Regions): Promise<void> {
+// Quiet regions alone cannot tell "done" from "not started", so the press's own text comes first.
+async function click(testId: string, regions: Regions, region: string, text: string): Promise<void> {
 	el(testId).click();
+	await expect.poll(() => el(region).textContent).toBe(text);
 	await quietWatches(regions.all);
 }
 
@@ -71,7 +73,7 @@ for (const mode of ['csr', 'ssr'] as const) {
 			await firstGesture(regions);
 			regions.reset();
 
-			await click('tap', regions);
+			await click('tap', regions, 'live-slot', 'Taps: 1');
 			expect(el('live-slot').textContent).toBe('Taps: 1');
 			expect(regions.slot.total()).toBeGreaterThan(0);
 			expect(regions.branch.counts()).toEqual(SILENT);
@@ -80,11 +82,11 @@ for (const mode of ['csr', 'ssr'] as const) {
 
 			// The month moves, so both regions rendering the title are rewritten -
 			// and the tally, which nothing about the month touches, is not.
-			await click('retitle', regions);
+			await click('retitle', regions, 'live-branch', 'September 2026');
 			expect(el('live-branch').textContent).toBe('September 2026');
 			expect(el('live-flip').textContent).toBe('September 2026');
-			expect(regions.branch.counts().childList).toBeGreaterThan(0);
-			expect(regions.flip.counts().childList).toBeGreaterThan(0);
+			expect(regions.branch.total()).toBeGreaterThan(0);
+			expect(regions.flip.total()).toBeGreaterThan(0);
 			expect(regions.slot.counts()).toEqual(SILENT);
 		} finally {
 			regions.stop();
@@ -97,7 +99,7 @@ for (const mode of ['csr', 'ssr'] as const) {
 			await firstGesture(regions);
 			regions.reset();
 
-			await click('flip', regions);
+			await click('flip', regions, 'live-flip', 'Custom heading');
 			expect(el('live-flip').textContent).toBe('Custom heading');
 			expect(regions.flip.counts().childList).toBeGreaterThan(0);
 			expect(regions.branch.counts()).toEqual(SILENT);

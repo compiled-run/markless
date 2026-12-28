@@ -9,6 +9,7 @@ import { leadingName, namesIn } from '../../artifact-helpers/names.ts';
 import { childNodes, getIdentifierName, type FunctionNode } from '../../ast/nodes.ts';
 import { patternIdentifiers } from '../../ast/patterns.ts';
 import { expressionSource } from '../../ast/source.ts';
+import { authoredPlace, definitionPlace } from './authored-place.ts';
 import {
 	stripAuthoredExpression,
 	stripAuthoredStatements,
@@ -91,6 +92,10 @@ export function renderBodyLines(
 	const computedBindings = componentBindingMap(input, 'computed', rootInfo.componentName);
 	const sharedInstanceNames = sharedInstanceLocalNames(input.semanticGraph, rootInfo.componentName);
 	const lines: string[] = [...moduleStorageLines];
+	const stateChanges = (input.semanticGraph.bodyStateChanges ?? []).filter(
+		({ componentName }) => componentName === rootInfo.componentName,
+	);
+	const derived: { readonly binding: GraphBinding; readonly value: string }[] = [];
 	let emittedRoot = false;
 	let derivedSharedComputed = bodySharedComputedLines.length === 0;
 	const rootStatements = childNodes(body).filter((statement) =>
@@ -122,7 +127,7 @@ export function renderBodyLines(
 			stateValueFunctionName,
 			stateValuesName,
 			statePayloadName,
-			input.source.filename,
+			input,
 		);
 		if (stateLine) {
 			lines.push(stateLine);
@@ -136,27 +141,30 @@ export function renderBodyLines(
 			stateValueFunctionName,
 			stateValuesName,
 			statePayloadName,
-			input.source.filename,
+			input,
 		);
 		if (helperLine) {
 			lines.push(helperLine);
 			continue;
 		}
-		const computedLine = computedDeclarationLine(
+		const computed = computedDeclaration(
 			statement,
 			computedBindings,
 			input,
 			stateValuesName,
 			rootInfo.componentName,
 		);
-		if (computedLine) {
+		if (computed) {
 			// The local is evaluated here, so a factory computed it reads has to be
 			// derived above it — the render lines run too late for this read.
 			if (!derivedSharedComputed) {
 				lines.push(...bodySharedComputedLines);
 				derivedSharedComputed = true;
 			}
-			lines.push(computedLine);
+			const { binding, value } = computed;
+			derived.push(computed);
+			const kind = stateChanges.length > 0 ? 'let' : (binding.declarationKind ?? 'const');
+			lines.push(`${kind} ${binding.name} = ${value};`);
 			continue;
 		}
 		if (isLoweredFrameworkDeclaration(statement)) continue;
@@ -192,8 +200,11 @@ export function renderBodyLines(
 				stripAuthoredStatements(source, {
 					filename: input.source.filename,
 					what: 'a component-body statement carried into the SSR module',
+					...authoredPlace(input, statement.start),
 				}),
 			);
+		const change = stateChanges.find(({ start }) => start === statement.start);
+		if (change) lines.push(...derivedAgainLines(derived, change.graphNodeIds));
 	}
 	if (!emittedRoot) {
 		if (!derivedSharedComputed) lines.push(...bodySharedComputedLines);
@@ -233,6 +244,7 @@ function sharedStateSeedLine(
 	const value = strippedExpressionSource(assignment.right,input.source.source, {
 		filename: input.source.filename,
 		what: 'a shared-state seed value',
+		...authoredPlace(input, assignment.right.start),
 	});
 	const read = `${stateValuesName}.get(${JSON.stringify(resolved.binding.id)})`;
 	// The seed writes the served payload too: resume never re-runs the body, so a
@@ -322,13 +334,25 @@ function seedValueSource(
 	return `{ ...${readSource}, [${JSON.stringify(head)}]: ${nested} }`;
 }
 
-function computedDeclarationLine(
+function derivedAgainLines(
+	derived: ReadonlyArray<{ readonly binding: GraphBinding; readonly value: string }>,
+	changedIds: ReadonlyArray<string>,
+): string[] {
+	const changed = new Set(changedIds);
+	return derived.flatMap(({ binding, value }) => {
+		if (!binding.dependencies?.some(({ graphNodeId }) => changed.has(graphNodeId))) return [];
+		changed.add(binding.id);
+		return [`${binding.name} = ${value};`];
+	});
+}
+
+function computedDeclaration(
 	statement: Node,
 	computedBindings: ReadonlyMap<string, GraphBinding>,
 	input: PublicRenderModuleInput,
 	stateValuesName: string,
 	componentName: string,
-): string | null {
+): { readonly binding: GraphBinding; readonly value: string } | null {
 	const declaration = soleDeclarator(statement);
 	const name = getIdentifierName(declaration?.id);
 	const binding = name ? computedBindings.get(name) : undefined;
@@ -342,17 +366,16 @@ function computedDeclarationLine(
 		return null;
 	}
 
-	const declarationKind = binding.declarationKind ?? 'const';
 	const roster = (input.semanticGraph.elementRosterPositions ?? []).find(
 		(record) =>
 			record.computedGraphNodeId === binding.id && record.componentName === componentName,
 	);
-	if (roster) return rosterPositionDeclarationLine(declarationKind, binding.name, roster);
+	if (roster) return { binding, value: rosterPositionSource(roster) };
 	const count = (input.semanticGraph.elementRosterCounts ?? []).find(
 		(record) =>
 			record.computedGraphNodeId === binding.id && record.componentName === componentName,
 	);
-	if (count) return rosterCountDeclarationLine(declarationKind, binding.name, count);
+	if (count) return { binding, value: rosterCountSource(count) };
 	// No instance local exists here; rebuild it from the graph, as the residue readers do.
 	const prelude = sharedInstancePreludeLines(
 		input.semanticGraph,
@@ -365,12 +388,15 @@ function computedDeclarationLine(
 	const derive = stripAuthoredExpression(binding.functionSource, {
 		filename: input.source.filename,
 		what: 'a computed derive carried into the SSR module',
+		...definitionPlace(input, binding.id),
 	});
-	if (prelude.length === 0) {
-		return `${declarationKind} ${binding.name} = (${derive})();`;
-	}
-
-	return `${declarationKind} ${binding.name} = (() => { ${prelude.join(' ')} return (${derive})(); })();`;
+	return {
+		binding,
+		value:
+			prelude.length === 0
+				? `(${derive})()`
+				: `(() => { ${prelude.join(' ')} return (${derive})(); })()`,
+	};
 }
 
 /**
@@ -380,17 +406,13 @@ function computedDeclarationLine(
  * unanswered position throws by name rather than standing in as a number,
  * because every part would otherwise silently render position 0.
  */
-function rosterPositionDeclarationLine(
-	declarationKind: string,
-	name: string,
-	record: SemanticElementRosterPosition,
-): string {
+function rosterPositionSource(record: SemanticElementRosterPosition): string {
 	const unanswered = `(()=>{throw new Error(${JSON.stringify(
 		`MARKLESS_SSR_ROSTER_POSITION_UNANSWERED: ${record.computedGraphNodeId}`,
 	)});})`;
-	return `${declarationKind} ${name} = (marklessSsrRenderContext?.rosterPosition ?? ${unanswered})(${JSON.stringify(
+	return `(marklessSsrRenderContext?.rosterPosition ?? ${unanswered})(${JSON.stringify(
 		record.rosterGraphNodeId,
-	)}, ${JSON.stringify(record.handleGraphNodeId)});`;
+	)}, ${JSON.stringify(record.handleGraphNodeId)})`;
 }
 
 /**
@@ -398,17 +420,13 @@ function rosterPositionDeclarationLine(
  * terms as the position: standing in as a number would make every family render
  * a count of zero and say nothing about it.
  */
-function rosterCountDeclarationLine(
-	declarationKind: string,
-	name: string,
-	record: SemanticElementRosterCount,
-): string {
+function rosterCountSource(record: SemanticElementRosterCount): string {
 	const unanswered = `(()=>{throw new Error(${JSON.stringify(
 		`MARKLESS_SSR_ROSTER_COUNT_UNANSWERED: ${record.computedGraphNodeId}`,
 	)});})`;
-	return `${declarationKind} ${name} = (marklessSsrRenderContext?.rosterCount ?? ${unanswered})(${JSON.stringify(
+	return `(marklessSsrRenderContext?.rosterCount ?? ${unanswered})(${JSON.stringify(
 		record.rosterGraphNodeId,
-	)});`;
+	)})`;
 }
 
 function stateDeclarationLine(
@@ -417,7 +435,7 @@ function stateDeclarationLine(
 	stateValueFunctionName: string,
 	stateValuesName: string,
 	statePayloadName: string,
-	filename: string,
+	input: PublicRenderModuleInput,
 ): string | null {
 	const declaration = soleDeclarator(statement);
 	const name = getIdentifierName(declaration?.id);
@@ -435,8 +453,9 @@ function stateDeclarationLine(
 		: authoredInitializer === undefined
 			? undefined
 			: stripAuthoredExpression(authoredInitializer, {
-					filename,
+					filename: input.source.filename,
 					what: 'a state initializer',
+					...authoredPlace(input, firstArgumentStart(init)),
 				});
 	const args = [
 		stateValuesName,
@@ -457,7 +476,7 @@ function helperStateDeclarationLine(
 	stateValueFunctionName: string,
 	stateValuesName: string,
 	statePayloadName: string,
-	filename: string,
+	input: PublicRenderModuleInput,
 ): string | null {
 	const declaration = soleDeclarator(statement);
 	const name = getIdentifierName(declaration?.id);
@@ -478,9 +497,16 @@ function helperStateDeclarationLine(
 		JSON.stringify(binding.id),
 		initializer === undefined
 			? undefined
-			: stripAuthoredExpression(initializer, { filename, what: 'a helper state initializer' }),
+			: stripAuthoredExpression(initializer, {
+					filename: input.source.filename,
+					what: 'a helper state initializer',
+				}),
 	].filter((arg): arg is string => arg !== undefined);
 	return `let ${binding.name} = ${stateValueFunctionName}(${args.join(', ')});`;
+}
+
+function firstArgumentStart(call: Expression | null | undefined): number | undefined {
+	return call?.type === 'CallExpression' ? call.arguments[0]?.start : undefined;
 }
 
 function soleDeclarator(statement: Node): VariableDeclarator | undefined {
@@ -588,8 +614,9 @@ function frameworkCallName(node: Expression | null | undefined): string | null {
 	return node?.type === 'CallExpression' ? getIdentifierName(node.callee) : null;
 }
 
+// Only where a line starts: a tab inside authored code would become part of a template string that spans lines.
 function indentLines(lines: ReadonlyArray<string>): string[] {
-	return lines.flatMap((line) => line.split('\n').map((part) => `	${part}`));
+	return lines.map((line) => `	${line}`);
 }
 
 export function hasExecutableBodyStatements(

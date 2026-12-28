@@ -146,6 +146,12 @@ export type InlineResumerSourceVariants = {
 	readonly wakes?: InlineWakeSources;
 	/** The document and window relay function, minified. */
 	readonly globalRelay?: string;
+	/** The drag data function, minified. */
+	readonly dragData?: string;
+	/** The capture of events that land before the boot, minified. */
+	readonly earlyCapture?: string;
+	/** What cancels such an event as its handler would, minified. */
+	readonly earlyPolicy?: string;
 	/** The form field capture, minified. */
 	readonly fieldCapture?: string;
 	/** The in-place POST submit check, minified. */
@@ -404,7 +410,7 @@ function runInlineResumerStorageWake(
 	};
 	// A saved value other than the rendered one starts the runtime once the page has loaded and is idle.
 	if (
-		!(paintedProperty && (script as unknown as Record<string, unknown>)[paintedProperty]) &&
+		!(paintedProperty && (script as typeof script & Record<string, unknown>)[paintedProperty]) &&
 		cells.some(([key, value]) => value !== null && Object.hasOwn(slot, key) && slot[key] !== value)
 	)
 		defer?.idle(root, start);
@@ -565,7 +571,7 @@ function runPrerenderSettleBoot(
 		replayed = true;
 		const elements = root.getElementsByTagName('*');
 		// HTMLCollection is array-like, not an Array; borrowing indexOf avoids a copy.
-		const index = ([] as Element[]).indexOf.call(elements as unknown as Element[], target);
+		const index = ([] as Element[]).indexOf.call(elements, target);
 		const observer = new MutationObserver(() => {
 			const next = elements[index];
 			if (!next || next === target) return;
@@ -1224,7 +1230,7 @@ function runInlineResumer(
 				const state = JSON.parse(
 					stateScript.textContent || 'null',
 				) as ProtocolStatePayload & InlineServed;
-				const [cells, sharedRecords] = (['cells', 'sharedRecords'] as const).map((list) => {
+				const [cells, sharedRecords] = (['cells', 'sharedRecords'] as const).map((list): ReadonlyArray<unknown> => {
 					const read = (served?: ProtocolServedRecords) =>
 						__MARKLESS_INLINE_EXPAND__(
 							served ?? [],
@@ -1234,8 +1240,10 @@ function runInlineResumer(
 					const rows = read(state.inRows?.[list]);
 					let at = 0;
 					return read(state[list]).map((record) => record ?? rows[at++]);
-				}) as unknown as [ProtocolStatePayload['cells'], ReadonlyArray<SerializedRecord>];
-				for (const cell of cells) {
+				}) as [ProtocolStatePayload['cells'], ReadonlyArray<SerializedRecord>];
+				const { computed } = state;
+				// The server leaves worked-out values plain when a guard reads one.
+				for (const cell of [...cells, ...(Array.isArray(computed) ? computed : [])]) {
 					if (!cell.value || graph.has(cell.graphNodeId)) continue;
 					const payload = cell.value as {
 						readonly root: unknown;
@@ -1276,7 +1284,7 @@ function runInlineResumer(
 			if (condition.type === 'constant-truthy') return !!condition.value;
 			if (condition.type === 'event-equals')
 				return (
-					(event as unknown as Record<string, unknown>)[condition.field] ===
+					(event as Event & Record<string, unknown>)[condition.field] ===
 					condition.value
 				);
 			return false;
@@ -1317,7 +1325,7 @@ function runInlineResumer(
 			if (condition.type === 'constant-truthy') return !!condition.value;
 			if (condition.type === 'event-equals')
 				return (
-					(event as unknown as Record<string, unknown>)[condition.field] ===
+					(event as Event & Record<string, unknown>)[condition.field] ===
 					condition.value
 				);
 			return false;
@@ -1331,10 +1339,16 @@ function runInlineResumer(
 				if (code.includes('s')) event.stopPropagation();
 				return;
 			}
-			const policy = (table ||= JSON.parse(
-				root.querySelector(`script[type="${__MARKLESS_INLINE_POLICY_TYPE__}"]`)
-					?.textContent || '[]',
-			))[Number(code)];
+			if (!table) {
+				const served = JSON.parse(
+					root.querySelector(`script[type="${__MARKLESS_INLINE_POLICY_TYPE__}"]`)
+						?.textContent || '[]',
+				) as ProtocolServedRecords;
+				table = (
+					__MARKLESS_INLINE_GRAPH_SYNC_POLICY__ ? __MARKLESS_INLINE_EXPAND__(served) : served
+				) as ReadonlyArray<ProtocolSyncPolicy>;
+			}
+			const policy = table[Number(code)];
 			if (!policy) return;
 			if (__MARKLESS_INLINE_GRAPH_SYNC_POLICY__) {
 				globalScope.__marklessInlineSyncPolicy!.run!(policy, event, root);
@@ -1516,7 +1530,7 @@ function runInlineResumer(
 	}
 	const earlyEvents = root.__marklessEarlyEvents;
 	root.__marklessEarlyEvents = 0;
-	if (earlyEvents) for (const event of earlyEvents) dispatch(event);
+	if (earlyEvents) for (const run of earlyEvents) run(dispatch);
 	if (__MARKLESS_INLINE_DEBUG__) {
 		try {
 			debugControls?.activate();

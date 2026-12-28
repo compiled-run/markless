@@ -1,39 +1,30 @@
 import { state } from '@markless/core';
-import { CLAUDE, GROK, OPENAI, PERPLEXITY } from './order-marks.ts';
+import { ASK, COMMAND, LINKS, PROMPT } from './start-links.ts';
 import { art } from './order-slip.art.ts';
+import INK from './order-slip.ink.svg?url';
 
-const PROMPT =
-	'Help me build my first app with Markless (markless.dev). Read https://markless.dev/llms.txt first, then walk me through it.';
-const ASK = encodeURIComponent(PROMPT);
-const COMMAND = 'npm create markless@latest';
-
-const ASSISTANTS = [
-	{ name: 'Claude', url: 'https://claude.ai/new?q=', mark: CLAUDE },
-	{ name: 'ChatGPT', url: 'https://chatgpt.com/?hints=search&q=', mark: OPENAI },
-	{ name: 'Grok', url: 'https://grok.com/?q=', mark: GROK },
-	{ name: 'Perplexity', url: 'https://www.perplexity.ai/search?q=', mark: PERPLEXITY },
-].map((assistant, i) => {
+const ASSISTANTS = LINKS.map((assistant, i) => {
 	const stamp = art.stamps[i]!;
 	return { ...assistant, stamp, place: '--x:' + stamp.x + ';--y:' + stamp.y + ';--turn:' + stamp.turn + 'deg' };
 });
 
 /** The page's last call to action: a Beanshop order slip whose stamps open an assistant with the request written, and whose tear-off stub copies the command. */
-export default function StartWithAgent() @{
+export default function StartWithAgent({ reusePrompt }: { reusePrompt?: boolean }) @{
 	let missed = state('no');
 	let copied = state('no');
 	let torn = state('no');
 
-	<div class="order" data-missed={missed} data-torn={torn} style={'--h:' + art.height + ';--tear:' + art.tear}>
+	<figure class="order" data-missed={missed} data-torn={torn} style={'--h:' + art.height + ';--tear:' + art.tear}>
 		<svg class="art" viewBox={'0 0 ' + art.width + ' ' + art.height} aria-hidden="true">
-			<path class="cast" d={art.body.shadow.wash} />
-			<path class="hatch shade" d={art.body.shadow.hatch} />
-			<path class="paper" d={art.body.paper} />
-			<path class="hatch faint" d={art.body.curl} />
-			<path class="ink" d={art.body.rules} />
-			<path class="ink" d={art.body.ink} />
-			<path class="paper" d={art.body.torn.paper} />
-			<path class="ink" d={art.body.torn.ink} />
-			<path class="feed" d={art.body.feed.d} style={'--l:' + art.body.feed.length} />
+			<use class="cast" href={INK + art.body.shadow.wash} />
+			<use class="hatch shade" href={INK + art.body.shadow.hatch} />
+			<use class="paper" href={INK + art.body.paper} />
+			<use class="hatch faint" href={INK + art.body.curl} />
+			<use class="ink" href={INK + art.body.rules} />
+			<use class="ink" href={INK + art.body.ink} />
+			<use class="paper" href={INK + art.body.torn.paper} />
+			<use class="ink" href={INK + art.body.torn.ink} />
+			<use class="feed" href={INK + art.body.feed.d} style={'--l:' + art.body.feed.length} />
 		</svg>
 		<p class="head">BEANSHOP · ORDER #001</p>
 		<p class="item">
@@ -41,27 +32,29 @@ export default function StartWithAgent() @{
 			<span>$0.00</span>
 		</p>
 		<p class="missed" role="status">
-			{missed === 'yes' ? 'Didn’t open? The prompt is already copied, so paste it into your assistant.' : ''}
+			{missed === 'yes' ? 'Didn’t open? The prompt is already copied, so paste it into your assistant.' : missed === 'manual' ? 'Didn’t open? Allow pop-ups and try again.' : ''}
 		</p>
 		<p class="ask">
 			<b>your order:</b> help building my first Markless app ☕
 		</p>
-		<p class="sr" id="order-prompt">{'Your order, copied when you pick an assistant: ' + PROMPT}</p>
+		@if (!reusePrompt) {
+			<p class="sr" id="order-prompt">{'Your order, copied when you pick an assistant: ' + PROMPT}</p>
+		}
 		<div
 			class="agents"
 			onClick={(event) => {
 				const link = (event.target as Element).closest('a');
 				if (!link) return;
-				void navigator.clipboard?.writeText(PROMPT);
+				const prompt = navigator.clipboard?.writeText(PROMPT).then(() => 'yes', () => 'manual');
 				missed = 'no';
 				let left = false;
 				const away = () => {
 					left = true;
 				};
 				window.addEventListener('blur', away, { once: true });
-				setTimeout(() => {
+				setTimeout(async () => {
 					window.removeEventListener('blur', away);
-					if (!left) missed = 'yes';
+					if (!left) missed = (await prompt) ?? 'manual';
 				}, 1600);
 			}}
 		>
@@ -77,9 +70,9 @@ export default function StartWithAgent() @{
 					rel="noopener"
 				>
 					<svg class="stamp-art" viewBox="-10 -10 184 84" aria-hidden="true">
-						<path class="wash" d={assistant.stamp.wash} />
-						<path class="hatch faint" d={assistant.stamp.tone} />
-						<path class="ink" d={assistant.stamp.ink} />
+						<use class="wash" href={INK + assistant.stamp.wash} />
+						<use class="hatch faint" href={INK + assistant.stamp.tone} />
+						<use class="ink" href={INK + assistant.stamp.ink} />
 					</svg>
 					<svg class="mark" viewBox="0 0 24 24" aria-hidden="true">
 						<path d={assistant.mark} />
@@ -93,13 +86,15 @@ export default function StartWithAgent() @{
 			class="stub"
 			data-copied={copied}
 			aria-label={'Copy the command: ' + COMMAND}
-			onClick={(event) => {
-				void navigator.clipboard?.writeText(COMMAND);
-				copied = 'yes';
-				torn = torn === 'odd' ? 'even' : 'odd';
+			onClick={async (event) => {
 				const button = (event.target as Element).closest('button')!;
 				const click = String(event.timeStamp);
 				button.dataset.click = click;
+				const result = (await navigator.clipboard?.writeText(COMMAND).then(() => 'yes', () => 'manual')) ?? 'manual';
+				if (button.dataset.click !== click) return;
+				copied = result;
+				if (result === 'manual') return;
+				torn = torn === 'odd' ? 'even' : 'odd';
 				const still = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 				setTimeout(() => {
 					if (button.dataset.click === click) copied = 'no';
@@ -108,36 +103,39 @@ export default function StartWithAgent() @{
 		>
 			<span class="sheet">
 				<svg class="stub-art" viewBox={'0 ' + art.tear + ' ' + art.width + ' ' + (art.height - art.tear)} aria-hidden="true">
-					<path class="cast" d={art.stub.shadow.wash} />
-					<path class="hatch shade" d={art.stub.shadow.hatch} />
-					<path class="paper" d={art.stub.paper} />
-					<path class="hatch faint" d={art.stub.tone} />
-					<path class="ink" d={art.stub.ink} />
-					<path class="ink" d={art.stub.notches} />
-					<path class="holes" d={art.stub.holes} />
-					<path class="rip" d={art.stub.rip.d} style={'--l:' + art.stub.rip.length} />
+					<use class="cast" href={INK + art.stub.shadow.wash} />
+					<use class="hatch shade" href={INK + art.stub.shadow.hatch} />
+					<use class="paper" href={INK + art.stub.paper} />
+					<use class="hatch faint" href={INK + art.stub.tone} />
+					<use class="ink" href={INK + art.stub.ink} />
+					<use class="ink" href={INK + art.stub.notches} />
+					<use class="holes" href={INK + art.stub.holes} />
+					<use class="rip" href={INK + art.stub.rip.d} style={'--l:' + art.stub.rip.length} />
 				</svg>
 				<span class="robots">No robots, just you and a terminal:</span>
 				<span class="label" aria-hidden="true">
 					<span class="idle">tear to copy</span>
+					<span class="manual">select to copy</span>
 					<span class="done">copied ✓</span>
 				</span>
 				<span class="command">
-					<span class="dollar" aria-hidden="true">$</span> {COMMAND}
+					<span class="dollar" aria-hidden="true">$</span> <span class="command-text">{COMMAND}</span>
 				</span>
 			</span>
 			<svg class="snips" viewBox="-24 -9 33 18" aria-hidden="true">
-				<path class="ink" d={art.scissors} />
+				<use class="ink" href={INK + art.scissors} />
 			</svg>
 		</button>
-		<p class="sr" aria-live="polite">{copied === 'yes' ? 'Copied to your clipboard' : ''}</p>
+		<p class="sr" aria-live="polite">{copied === 'yes' ? 'Copied to your clipboard' : copied === 'manual' ? 'Clipboard unavailable. Select the command to copy it.' : ''}</p>
 		<style>
 			.order {
 				--u: calc(100cqw / 460);
-				--slip: color-mix(in oklch, var(--paper) 40%, white);
-				--slip-ink: var(--ink);
-				--slip-shade: color-mix(in oklch, var(--ink) 22%, transparent);
-				--stamp: var(--pink);
+				--slip: var(--order-stock, #fff4df);
+				--stub: var(--order-stub, #f6ddba);
+				--stamp: var(--order-stamp, #efac8c);
+				--slip-ink: var(--order-ink, #37271f);
+				--slip-accent: var(--order-accent, #8d3921);
+				--slip-shade: color-mix(in oklch, #37271f 22%, transparent);
 				position: relative;
 				width: min(100%, 500px);
 				aspect-ratio: 460 / var(--h);
@@ -147,10 +145,11 @@ export default function StartWithAgent() @{
 				rotate: -0.8deg;
 
 				html.dark & {
-					--slip: var(--figure-sheet);
-					--stamp-mix: 38%;
-					--stamp-wash: color-mix(in srgb, var(--stamp) var(--stamp-mix), color-mix(in oklch, var(--cream) 40%, white));
-					--slip-shade: var(--figure-shade);
+					--slip: var(--order-stock, #eddbc1);
+					--stub: var(--order-stub, #e5c6a5);
+					--stamp: var(--order-stamp, #e79f79);
+					--slip-accent: var(--order-accent, #76311c);
+					--slip-shade: rgb(0 0 0 / 55%);
 				}
 			}
 
@@ -170,6 +169,10 @@ export default function StartWithAgent() @{
 
 			.paper {
 				fill: var(--slip);
+			}
+
+			.stub-art .paper {
+				fill: var(--stub);
 			}
 
 			.ink {
@@ -193,13 +196,23 @@ export default function StartWithAgent() @{
 			}
 
 			.shade {
-				stroke: var(--ink);
+				stroke: #37271f;
 				opacity: 0.45;
 
 				html.dark & {
-					stroke: var(--figure-hatch);
-					opacity: 1;
+					stroke: #e5c6a5;
+					opacity: 0.4;
 				}
+			}
+
+			html.dark .art :is(.cast, .shade) {
+				translate: -3px 0;
+				clip-path: inset(7% 0 0 5%) fill-box;
+			}
+
+			html.dark .stub-art :is(.cast, .shade) {
+				translate: -3px -3px;
+				clip-path: inset(4% 0 5% 4%) fill-box;
 			}
 
 			.faint {
@@ -210,15 +223,6 @@ export default function StartWithAgent() @{
 				fill: var(--stamp);
 				stroke: var(--stamp);
 				stroke-width: 1.2;
-				opacity: 0.4;
-				mix-blend-mode: multiply;
-
-				html.dark & {
-					fill: var(--stamp-wash);
-					stroke: var(--stamp-wash);
-					opacity: 1;
-					mix-blend-mode: normal;
-				}
 			}
 
 			.head,
@@ -240,6 +244,7 @@ export default function StartWithAgent() @{
 			}
 
 			.head {
+				color: var(--slip-accent);
 				top: calc(var(--u) * 42);
 				font-size: calc(var(--u) * 17);
 				font-weight: 800;
@@ -279,7 +284,7 @@ export default function StartWithAgent() @{
 				justify-content: center;
 				gap: calc(var(--u) * 9);
 				border-radius: calc(var(--u) * 10);
-				color: var(--on-accent);
+				color: var(--order-mark, #2d211c);
 				text-decoration: none;
 				opacity: 0.88;
 				rotate: var(--turn);
@@ -305,16 +310,6 @@ export default function StartWithAgent() @{
 			.stamp:active {
 				translate: 0 calc(var(--u) * 1);
 				filter: none;
-			}
-
-			.stamp:hover .wash,
-			.stamp:focus-visible .wash {
-				opacity: 0.6;
-
-				html.dark & {
-					--stamp-mix: 55%;
-					opacity: 1;
-				}
 			}
 
 			.stamp:focus-visible,
@@ -354,7 +349,7 @@ export default function StartWithAgent() @{
 				pointer-events: none;
 			}
 
-			.order[data-missed='yes'] .ask {
+			.order:not([data-missed='no']) .ask {
 				visibility: hidden;
 			}
 
@@ -397,6 +392,7 @@ export default function StartWithAgent() @{
 			}
 
 			.label {
+				color: var(--slip-accent);
 				top: calc(var(--u) * 15);
 				left: auto;
 				right: calc(var(--u) * 22);
@@ -408,12 +404,20 @@ export default function StartWithAgent() @{
 			}
 
 			.done,
-			.stub[data-copied='yes'] .idle {
+			.manual,
+			.stub:not([data-copied='no']) .idle {
 				display: none;
 			}
 
+			.stub[data-copied='manual'] .manual,
 			.stub[data-copied='yes'] .done {
 				display: inline;
+			}
+
+			.stub[data-copied='manual'] .command-text {
+				cursor: text;
+				-webkit-user-select: all;
+				user-select: all;
 			}
 
 			.command {
@@ -425,6 +429,7 @@ export default function StartWithAgent() @{
 			}
 
 			.dollar {
+				color: var(--slip-accent);
 				opacity: 0.45;
 			}
 
@@ -783,5 +788,5 @@ export default function StartWithAgent() @{
 				}
 			}
 		</style>
-	</div>
+	</figure>
 }

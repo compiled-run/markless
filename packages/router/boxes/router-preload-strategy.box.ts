@@ -2,7 +2,11 @@ import { existsSync } from 'node:fs';
 import { readFile } from 'node:fs/promises';
 import { box } from '@async/witness';
 import type { Plugin } from 'vite';
-import { MARKLESS_EXECUTION_SIZES } from '../../bundler/src/build/chunking.ts';
+import type { ByteAttribution } from '../../bundler/src/build/byte-attribution.ts';
+import {
+	MARKLESS_BYTE_ATTRIBUTION,
+	MARKLESS_EXECUTION_SIZES,
+} from '../../bundler/src/build/chunking.ts';
 import { NAVIGATION_POLYFILL_MODULE } from '../src/navigation-polyfill.ts';
 import { readClientAssetsManifest } from '../src/vite/client-assets-manifest.ts';
 import { isLinkBridgeModulePath } from '../src/vite/runtime/link-bridge-module.ts';
@@ -355,6 +359,8 @@ async function deliveryPlan(
 	const docs = routePlan(DOCS_ROUTE, DOCS_PATH);
 	await expectHeadLanding(preview, index);
 	await expectHeadLanding(preview, docs);
+	await expectRuntimeLeftForPress(index);
+	await expectRuntimeLeftForPress(docs);
 	const polyfillHrefs = [...polyfillPaths].sort().map((path) => `/${path}`);
 	const polyfillInLanding = [...index.landing, ...docs.landing].filter((href) =>
 		polyfillPaths.has(pathOf(href).slice(1)),
@@ -406,6 +412,27 @@ async function expectHeadLanding(preview: Preview, route: RoutePlan): Promise<vo
 	if (head.length !== new Set(head).size || head.join('\n') !== landing.join('\n'))
 		throw new Error(
 			`Expected ${route.path} head to preload exactly its landing code.\nexpected: ${landing.join(', ')}\nsaw: ${head.join(', ')}`,
+		);
+}
+
+const PAGE_RUNTIME_MODULE = 'web/resume-runtime';
+
+async function expectRuntimeLeftForPress(route: RoutePlan): Promise<void> {
+	const { chunks } = JSON.parse(
+		await readFile(
+			marklessBuildManifestPath(`${FIXTURE}/${NITRO_OUTPUT_DIR}/public`, MARKLESS_BYTE_ATTRIBUTION),
+			'utf8',
+		),
+	) as ByteAttribution;
+	const holders = Object.entries(chunks)
+		.filter(([, chunk]) => chunk.modules.some(([, module]) => module === PAGE_RUNTIME_MODULE))
+		.map(([file]) => `/build/${file}`);
+	if (holders.length === 0)
+		throw new Error(`Expected the build to ship ${PAGE_RUNTIME_MODULE}, no file holds it.`);
+	const landed = route.landing.map(pathOf).filter((href) => holders.includes(href));
+	if (landed.length > 0)
+		throw new Error(
+			`Expected ${route.path} to leave the page runtime for the first press, its landing names: ${landed.join(', ')}`,
 		);
 }
 

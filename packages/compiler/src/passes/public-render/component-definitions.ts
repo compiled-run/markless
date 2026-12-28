@@ -1,3 +1,4 @@
+import { collectOwnIds } from '../semantic-graph/own-ids.ts';
 import {
 	renderAddressedHostNodeIds,
 	foldInertHosts,
@@ -37,11 +38,12 @@ import {
 	componentOwnedInitialValues,
 	componentOwnedStateNodes,
 	projectsElementsIntoRows,
+	spreadsInRows,
 	spreadsAttributes,
 	sameModuleComponentMap,
 	staticHostLocators,
 } from './shared.ts';
-import { collectSsrPropEvents, endTextRoute, neverMoves, rowItemProp } from './component-wiring.ts';
+import { collectSsrPropEvents, markedTextRoutes, neverMoves, passedOnTexts, rowItemProp } from './component-wiring.ts';
 import { browserRenderedParts } from './browser-rendered.ts';
 import { passesRowValues } from './row-values.ts';
 import { PROJECTION_PROP_NAME } from './shared-seed-pass.ts';
@@ -91,10 +93,10 @@ export function collectPublicRenderComponentDefinitions(
 		source: input.source,
 		semanticGraph: input.semanticGraph,
 		symbolResolver: input.symbolResolver,
-		captureAnalysis: input.captureAnalysis,
 		renderData: input.renderData,
 	});
 	const pageSpaceGraphNodeIds = pageSpaceStateNodeIds(input);
+	const ownIds = collectOwnIds(input.semanticGraph, input.source.importedModuleInterfaces);
 	return withoutSiblingDerives([...componentNames].flatMap((componentName) => {
 		const componentNode = componentMap.get(componentName);
 		const componentRoot = componentNode ? firstComponentRoot(componentNode) : null;
@@ -105,17 +107,18 @@ export function collectPublicRenderComponentDefinitions(
 		if (!rootChunk) return [];
 		const edges = componentEdgesFor(input, componentName).map((edge) => {
 			const declaredInputs = childComponentInputs(input, componentMap, edge);
-			const text = edge.props.some((prop) => prop.name === PROJECTION_PROP_NAME)
+			const authored = edge.props.some((prop) => prop.name === PROJECTION_PROP_NAME);
+			const texts = authored
 				? undefined
-				: edge.children.text;
-			const endText = edge.props.some((prop) => prop.name === PROJECTION_PROP_NAME)
-				? undefined
-				: edge.children.endText;
+				: (passedOnTexts(edge) ?? markedTextRoutes(edge, callbacks));
+			const text = authored || passedOnTexts(edge) ? undefined : edge.children.text;
 			const passedInputs = new Set([
 				...edge.props.map((prop) => prop.name),
-				...(text || endText ? [PROJECTION_PROP_NAME] : []),
+				...(text || texts ? [PROJECTION_PROP_NAME] : []),
 			]);
+			const edgeOwnIds = ownIds.ofEdge(edge);
 			return {
+				...(edgeOwnIds.length > 0 ? { ownIds: edgeOwnIds } : {}),
 				...projectionProp(
 					input.source.source,
 					edge.sourceSpan ? componentInvocations.get(edge.sourceSpan.start) : undefined,
@@ -172,12 +175,12 @@ export function collectPublicRenderComponentDefinitions(
 									projected: true,
 								},
 							]
-						: endText
+						: texts
 							? [
 									{
 										name: PROJECTION_PROP_NAME,
 										kind: 'projection',
-										text: endTextRoute(endText),
+										texts,
 									},
 								]
 							: []),
@@ -393,7 +396,8 @@ export function collectPublicRenderComponentDefinitions(
 					? { cellLessWidgetRoots: cellLessWidgetRoots(componentName) }
 					: {}),
 				// A build-time gate: the render-data module attaches the per-row record qualifier only here.
-				...(projectsElementsIntoRows(chunks) ? { projectsIntoRows: true } : {}),
+				...(projectsElementsIntoRows(chunks, input.protocolView) ? { projectsIntoRows: true } : {}),
+				...(spreadsInRows(chunks, input.protocolView) ? { spreadsInRows: true } : {}),
 				...(passesRowValues(input, componentName) ? { passesRowValues: true } : {}),
 				// A build-time gate: only a component that spreads props on another one routes them by name.
 				...(edges.some((edge) => edge.props.some((prop) => prop.kind === 'spread')) ? { spreadsProps: true } : {}),

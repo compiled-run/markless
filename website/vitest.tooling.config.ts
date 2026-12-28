@@ -1,6 +1,9 @@
+import { errors } from './tooling/errors.ts';
+
 // The site's build plugins are tested as plain modules: loaded into the test server, router() starts a Nitro dev server that keeps the run from exiting.
 export default {
 	root: import.meta.dirname,
+	plugins: [errors()],
 	test: {
 		name: 'website-tooling',
 		include: [

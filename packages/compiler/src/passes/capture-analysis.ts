@@ -24,6 +24,7 @@ import {
 	graphBindingMap,
 	resolveGraphPath,
 	semanticAliasMap,
+	valueAtPath,
 } from '../artifact-helpers/graph-paths.ts';
 import {
 	PROTOCOL_PROPS_GRAPH_NODE_ID,
@@ -56,7 +57,8 @@ import {
 } from './capture-semantics.ts';
 import { sharedCallbackSlotGraphNodeId } from './semantic-graph/collect-shared.ts';
 import { createSourceMemo } from './semantic-graph/shared-ast.ts';
-import { PROJECTION_PROP_NAME } from './public-render/shared-seed-pass.ts';
+import { rowItemProp } from './public-render/component-wiring.ts';
+import { PROJECTION_PROP_NAME, readsProjectedChildren } from './public-render/shared-seed-pass.ts';
 import { isIdentifierName } from '@markless/yuku/yuku/utils';
 import { leadingName } from '../artifact-helpers/names.ts';
 import { aliasedItemPath } from './semantic-graph/repeat-item-binding.ts';
@@ -140,6 +142,15 @@ export function analyzeCaptures(input: CaptureAnalysisInput): CaptureAnalysisArt
 			...(symbolTouchesPageSpaceGraph(symbol, captureSlots)
 				? { touchesPageSpaceGraph: true as const }
 				: {}),
+			...('elementHandleReads' in symbol && symbol.elementHandleReads?.length
+				? {
+						readsElementHandle: symbol.elementHandleReads.some(
+							(read) => protocolInstanceQualifies(read.handleId) !== false,
+						)
+							? ('own' as const)
+							: ('shared' as const),
+					}
+				: {}),
 			...(inOwnRow ? { inOwnRow } : {}),
 			captureSlots,
 		};
@@ -188,8 +199,9 @@ export function analyzeCaptures(input: CaptureAnalysisInput): CaptureAnalysisArt
 
 			// A child's symbol was written in the child's own file.
 			if (index >= localSymbols.length) return [];
+			const writtenIn = componentWrittenIn(input.symbolResolver.symbols[index], input.semanticGraph);
 			return componentScopeBindings.flatMap((binding) =>
-				freeNames.has(binding.name) && mayReach(symbol, binding) ? [unsupportedCaptureDiagnostic(symbol, binding)] : [],
+				freeNames.has(binding.name) && mayReach(symbol.owner?.componentName ?? writtenIn, binding) ? [unsupportedCaptureDiagnostic(symbol, binding)] : [],
 			);
 		}),
 		...classInstanceValueDiagnostics(input.semanticGraph),
@@ -203,10 +215,16 @@ export function analyzeCaptures(input: CaptureAnalysisInput): CaptureAnalysisArt
 	};
 }
 
-function writtenInOwnRow(symbol: PlannedSymbol, input: CaptureAnalysisInput): true | undefined {
+function writtenInOwnRow(
+	symbol: PlannedSymbol,
+	input: CaptureAnalysisInput,
+	seen: ReadonlySet<string> = new Set(),
+): true | undefined {
 	if (symbol.kind === 'callback-prop') {
 		const edge = input.semanticGraph.componentEdges.find((each) => each.id === symbol.componentEdgeId);
-		return edge && edge.keyedRepeatScopeIds.length > 0 ? true : undefined;
+		return edge && (edge.keyedRepeatScopeIds.length > 0 || calledFromOwnRow(symbol, edge, input, seen))
+			? true
+			: undefined;
 	}
 	return symbol.kind === 'event-handler'
 		? input.semanticGraph.events.find(
@@ -215,10 +233,79 @@ function writtenInOwnRow(symbol: PlannedSymbol, input: CaptureAnalysisInput): tr
 		: undefined;
 }
 
+function componentWrittenIn(symbol: PlannedSymbol, graph: CaptureAnalysisInput['semanticGraph']): string | undefined {
+	switch (symbol.kind) {
+		case 'event-handler':
+			return graph.events.find(
+				(event) => event.hostNodeId === symbol.hostNodeId && event.eventName === symbol.eventName,
+			)?.componentName;
+		case 'callback-prop':
+			return graph.componentEdges.find((edge) => edge.id === symbol.componentEdgeId)?.parentComponentName;
+		case 'dom-update':
+			return graph.templateReads.find(
+				(read) => read.hostNodeId === symbol.hostNodeId && read.source === symbol.source,
+			)?.componentName;
+		case 'behavior':
+			return graph.behaviors.find((behavior) => behavior.hostNodeId === symbol.hostNodeId)?.componentName;
+		case 'branch-update':
+			return graph.branchSites.find((site) => site.id === symbol.branchSiteId)?.componentName;
+		case 'shared-seed':
+			return symbol.componentName;
+		case 'async-boundary-update':
+			return undefined;
+		default:
+			return graph.graphBindings.find((binding) => binding.id === symbol.graphNodeId)?.componentName;
+	}
+}
+
+// Whether the component that gets this callback calls it from a keyed row of its own.
+function calledFromOwnRow(
+	symbol: CallbackPropSymbol,
+	edge: SemanticComponentEdge,
+	input: CaptureAnalysisInput,
+	seen: ReadonlySet<string>,
+): boolean {
+	const claimed = (input.symbols ?? []).some(
+		({ componentEdgeId, captureSymbol }) =>
+			componentEdgeId === edge.id &&
+			captureSymbol?.inOwnRow === true &&
+			captureSymbol.captureSlots.some(
+				(slot) =>
+					slot.propName === symbol.propName ||
+					slot.routes.some(
+						(route) => route.kind === 'passthrough-route' && route.propName === symbol.propName,
+					),
+			),
+	);
+	return (
+		claimed ||
+		input.symbolResolver.symbols.some(
+			(caller) =>
+				!seen.has(caller.id) &&
+				(caller.kind === 'event-handler' || caller.kind === 'callback-prop') &&
+				lazySymbolReads(caller, input).some(
+					(read) =>
+						read.graphNodeId.startsWith('prop:') &&
+						read.path[0] === symbol.propName &&
+						readComponentName(read, input) === edge.childComponentName,
+				) &&
+				writtenInOwnRow(caller, input, new Set([...seen, symbol.id])) === true,
+		)
+	);
+}
+
+function readComponentName(read: LoweredStateRead, input: CaptureAnalysisInput): string | undefined {
+	return propDeclaration(read, input)?.componentName ?? read.componentName;
+}
+
+function propDeclaration(read: LoweredStateRead, input: CaptureAnalysisInput) {
+	return read.bindingId
+		? input.semanticGraph.componentPropBindings.find(({ bindingId }) => bindingId === read.bindingId)
+		: undefined;
+}
+
 // A component's symbol cannot close over a local of another component's body.
-function mayReach(
-	symbol: CaptureAnalysisArtifact['extractedSymbols'][number], { componentName }: SemanticLocalBinding): boolean {
-	const owner = symbol.owner?.componentName;
+function mayReach(owner: string | undefined, { componentName }: SemanticLocalBinding): boolean {
 	return owner === undefined || componentName === undefined || owner === componentName;
 }
 
@@ -359,19 +446,24 @@ function importedCaptureSymbols(
 												slot.path,
 												input,
 												absentPropIsUndefined(slot),
-												undefined,
+												republished
+													? ownPropRead(slotKind(captureSymbol.kind, slot), {
+															propName: route.propName,
+															path: [...route.path, ...slot.path],
+														})
+													: undefined,
 												route.path,
 											);
-											return republished ? placedAtOwner(answered, path, input) : answered;
+											return republished
+												? calledBelow(placedAtOwner(answered, path, input), captureSymbol.innerRowPieces?.length ?? 0)
+												: answered;
 										})
 									: [],
 							)
 						: slot.propName && !republished
-							? keepConstantFields(
+							? routesBeyondOwnRead(slot, keepConstantFields(
 									edgePaths.map((path) => {
-										const ownRead = captureSlotReadInContext(slot)
-											? ownPropRead(slotKind(captureSymbol.kind, slot), slot)
-											: undefined;
+										const ownRead = ownPropRead(slotKind(captureSymbol.kind, slot), slot);
 										const route = withAbsentUse(
 											propCaptureRoute(
 												path,
@@ -385,6 +477,7 @@ function importedCaptureSymbols(
 										);
 										// The child's symbol reads this slot, so a value worked out from the row, or fixed at render, comes from the instance's own props too.
 										return ownRead &&
+											captureSlotReadInContext(slot) &&
 											route.kind === 'unsupported-opaque' &&
 											(route.rowValue === true || route.fixedValue === true)
 											? ownInstancePropRoute(
@@ -395,7 +488,7 @@ function importedCaptureSymbols(
 											: route;
 									}),
 									slot.fieldPaths ?? [slot.path],
-								)
+								))
 							: slot.routes.flatMap((route): CaptureSlotRoute[] =>
 									republished && route.kind === 'callback-route'
 										? edgePaths.map((path) => republishedCallbackRoute(route, edge.id, path, input))
@@ -422,7 +515,7 @@ function importedCaptureSymbols(
 								),
 			}))
 			.filter((slot) => republished || !wasProjectedThroughComponentEdge(slot.propName, edge))
-			// An unrouted derive reads its own instance's props; a row's value rebuilds with the row, so only a callback needs it later.
+			// An unrouted derive reads its own instance's props, so only a callback needs a row's value from here.
 			.flatMap((slot) => {
 				const kind = slotKind(captureSymbol.kind, slot);
 				if (kind === 'event-handler' || kind === 'callback-prop') return [slot];
@@ -438,11 +531,16 @@ function importedCaptureSymbols(
 				);
 				return routes.length > 0 ? [{ ...slot, routes }] : [];
 			});
-		// A forwarded prop this module cannot route (a row's own value) leaves the claim to the child's binding, which reads it.
+		// A forwarded prop this module cannot route, or the child's own props hold, leaves the claim to the child's binding.
 		if (
 			republished &&
 			captureSymbol.kind !== 'behavior' &&
-			captureSlots.length < captureSymbol.captureSlots.length
+			(captureSlots.length < captureSymbol.captureSlots.length ||
+				captureSlots.every(
+					(slot, index) =>
+						slot.routes.every(readsOwnInstance) ||
+						!captureSymbol.captureSlots[index]!.routes.some((route) => route.kind === 'passthrough-route'),
+				))
 		)
 			return [];
 		return [
@@ -456,6 +554,13 @@ function importedCaptureSymbols(
 			},
 		];
 	});
+}
+
+// A republished claim's caller stands further down than this module's edges reach.
+function calledBelow(route: CaptureSlotRoute, innerEdges: number): CaptureSlotRoute {
+	return route.kind === 'callback-route' && route.callerEdges !== undefined
+		? { ...route, callerEdges: route.callerEdges + innerEdges }
+		: route;
 }
 
 // The resolver takes a republished claim's node ids as they are, so a value another component of this module holds is named under that component's place here.
@@ -503,7 +608,7 @@ export function captureSlotReadInContext(slot: CaptureSlot): boolean {
 // A derive or runner the edge places in a row reads that row's item from its own instance's props, as a local symbol's does.
 function ownPropRead(
 	kind: PlannedSymbol['kind'],
-	slot: CaptureSlot,
+	slot: Pick<CaptureSlot, 'propName' | 'path'>,
 ): RowItemDeriveRead | undefined {
 	return slot.propName && (kind === 'sync-computed-derive' || kind === 'async-computed-runner')
 		? { graphNodeId: PROTOCOL_PROPS_GRAPH_NODE_ID, path: [slot.propName, ...slot.path] }
@@ -524,6 +629,18 @@ function ownInstancePropRoute(
 		path: read.path,
 		ownerEdgeCount: componentEdgePath.length,
 	};
+}
+
+// A body that reads its own instance's props by itself needs a route only where a composer in between holds the value.
+function routesBeyondOwnRead(
+	slot: CaptureSlot,
+	routes: CaptureSlotRoute[],
+): CaptureSlotRoute[] {
+	return captureSlotReadInContext(slot) || !routes.every(readsOwnInstance) ? routes : [];
+}
+
+function readsOwnInstance(route: CaptureSlotRoute): boolean {
+	return route.kind === 'graph-reference' && route.ownerEdgeCount === route.componentEdgePath?.length;
 }
 
 // A republished claim's graph reads name the child module's nodes, which this module holds under the edge's instance.
@@ -556,6 +673,7 @@ function republishedCallbackRoute(
 			componentEdgeInstancePath(path, input.semanticGraph.componentEdges) +
 			(route.composerPath ?? '') +
 			route.callbackSymbolId,
+		...(route.callerEdges === undefined ? {} : { callerEdges: route.callerEdges }),
 	};
 }
 
@@ -640,11 +758,13 @@ function edgePropBinding(
 	propName: string,
 ): SemanticComponentEdge['props'][number] | undefined {
 	const prop = edge.props.find((candidate) => candidate.name === propName);
-	if (prop || propName !== PROJECTION_PROP_NAME || !edge.children.text) return prop;
+	const text = edge.children.text;
+	// Children passed on ride the projection, so no value of the composer's stands for them.
+	if (prop || propName !== PROJECTION_PROP_NAME || !text || readsProjectedChildren(text)) return prop;
 	return {
 		name: propName,
 		kind: 'graph-reference',
-		...edge.children.text,
+		...text,
 	};
 }
 
@@ -687,15 +807,18 @@ function symbolCaptureSlots(
 	// resume time: it rendered once, and the value has no live graph route that
 	// could schedule it again. Keep callback captures fail-closed above, but drop
 	// opaque routes (and empty slots) for update-only symbols.
-	return slots.flatMap((slot) => {
-		const routed = slot.routes.filter(
+	const routedOf = (slot: CaptureSlot) =>
+		slot.routes.filter(
 			(route) =>
 				(route.kind !== 'unsupported-opaque' && route.kind !== 'row-local') ||
 				behaviorCallsOpaque(symbol.kind, symbolSource(symbol), slot, route, semantics),
 		);
-		if (routed.length === 0) return [];
-		// One emitted body serves every use, so a use with no live route still answers the slot: from its own instance's props.
+	const bound = slots.some((slot) => routedOf(slot).length > 0);
+	return slots.flatMap((slot) => {
+		const routed = routedOf(slot);
+		// One emitted body serves every use and every slot, so what has no live route is still answered: from its own instance's props.
 		const ownRead = ownPropRead(symbol.kind, slot);
+		if (routed.length === 0 && !(bound && ownRead)) return [];
 		const routes = ownRead
 			? slot.routes.map((route) =>
 					routed.includes(route) || !route.componentEdgeId
@@ -956,6 +1079,8 @@ function lazySymbolReads(
 	if ('reads' in symbol && symbol.reads) return symbol.reads;
 
 	if (symbol.kind === 'dom-update') {
+		// Its record hands it the value, and the element it writes is another component's.
+		if (symbol.contentOfEdgeId) return [];
 		return propReadForLazySymbol(
 			{
 				source: symbol.source,
@@ -1218,11 +1343,7 @@ function captureSlot(
 	semantics: SymbolSourceSemanticsReader,
 	ordinals: Map<string, number>,
 ): CaptureSlot {
-	const declaration = read.bindingId
-		? input.semanticGraph.componentPropBindings.find(
-				(binding) => binding.bindingId === read.bindingId,
-			)
-		: undefined;
+	const declaration = propDeclaration(read, input);
 	const componentName = declaration?.componentName ?? read.componentName;
 	const propName = read.graphNodeId.startsWith('prop:') ? read.path[0] : undefined;
 	const routePath = propName ? read.path.slice(1) : read.path;
@@ -1427,7 +1548,8 @@ function resolvePropCaptureRoute(
 					absentPropIsUndefined,
 					deriveRead,
 				);
-				if (upstream.kind !== 'row-local' || !deriveRead) return upstream;
+				if (!deriveRead || (upstream.kind !== 'row-local' && !(upstream.kind === 'unsupported-opaque' && upstream.heldByRow)))
+					return upstream;
 				return {
 					kind: 'graph-reference',
 					componentEdgeId: terminalEdgeId,
@@ -1504,6 +1626,9 @@ function resolvePropCaptureRoute(
 				...(edge.keyedRepeatScopeIds.length > 0 && usesOwnInstance(callbackSymbol)
 					? { writerPieces: edgeIndex }
 					: {}),
+				...(input.inOwnRow && edge.keyedRepeatScopeIds.length === 0 && readsProps(callbackSymbol)
+					? { callerEdges: componentEdgePath.length - edgeIndex }
+					: {}),
 				...callbackRowItems(callbackSymbol.source, edge, input),
 			};
 		}
@@ -1532,6 +1657,7 @@ function resolvePropCaptureRoute(
 		expression: prop.source,
 		...(prop.sourceSpan ? { sourceSpan: prop.sourceSpan } : {}),
 		...(readsOnlyRowLocals(prop.source, edge, input) ? { rowValue: true as const } : {}),
+		...(rowItemProp(prop) ? { heldByRow: true as const } : {}),
 		...(prop.kind === 'opaque' && prop.fixedValue ? { fixedValue: true as const } : {}),
 		...('unroutableHandler' in prop && prop.unroutableHandler
 			? { unroutableHandler: prop.unroutableHandler }
@@ -1545,6 +1671,10 @@ function usesOwnInstance(symbol: CallbackPropSymbol): boolean {
 	return [...(symbol.reads ?? []), ...(symbol.writes ?? [])].some(
 		({ graphNodeId }) => protocolInstanceQualifies(graphNodeId) === true,
 	);
+}
+
+function readsProps(symbol: CallbackPropSymbol): boolean {
+	return (symbol.reads ?? []).some(({ graphNodeId }) => graphNodeId.startsWith('prop:'));
 }
 
 function callbackRowItems(
@@ -1747,15 +1877,6 @@ function memberPathAbove(identifier: Node, semantic: AnalyzedModule): string[] {
 		current = parent;
 	}
 	return path;
-}
-
-function valueAtPath(value: unknown, path: ReadonlyArray<string>): unknown {
-	return path.reduce<unknown>((current, key) => {
-		if ((typeof current !== 'object' && typeof current !== 'function') || current === null) {
-			return undefined;
-		}
-		return (current as Record<string, unknown>)[key];
-	}, value);
 }
 
 // What would throw in `source` if the prop that `read` reads were missing, matched on the prop's own root binding.

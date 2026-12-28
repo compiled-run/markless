@@ -195,7 +195,7 @@ function payloadSeedReads(
 					...(seed.deriveKeys ?? []),
 					...(seed.rowKeys ?? []),
 					...(seed.staticRowKeys ?? []),
-				].includes(propName)
+				].includes(propName) || seed.restWithout?.includes(propName) === false
 			: seed.graphNodeId === `${PROTOCOL_PROP_GRAPH_NODE_PREFIX}${propName}`,
 	);
 	if (!carried) return [];

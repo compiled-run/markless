@@ -1,0 +1,38 @@
+{
+	"event": "shared-r4a-heist-snore",
+	"range": [
+		3500,
+		4200
+	],
+	"loudness": -10,
+	"takes": [
+		{
+			"take": "a",
+			"says": "The guard sleeps, loops: one real man's snore and the quiet after it",
+			"vary": {
+				"pitch": 0,
+				"gain": 0
+			},
+			"layers": [
+				{
+					"files": [
+						"freesound/739758.mp3@400+4000",
+						"freesound/739758.mp3@400+4000",
+						"freesound/739758.mp3@400+4000"
+					],
+					"filters": [
+						{
+							"type": "highpass",
+							"freq": 80
+						}
+					]
+				}
+			],
+			"bus": {
+				"tail": -90,
+				"fade": 0,
+				"loop": 60
+			}
+		}
+	]
+}

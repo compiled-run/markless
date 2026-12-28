@@ -18,7 +18,7 @@ export function inPlaceNavigation(event: SubmitEvent, later?: boolean): string |
 	const own = (name: string) =>
 		Object.getOwnPropertyDescriptor(HTMLFormElement.prototype, name)!.get!.call(form);
 	const chosen = (name: string, property: string) =>
-		by && by.hasAttribute('form' + name) ? (by as unknown as Record<string, string>)[property] : own(name);
+		by && by.hasAttribute('form' + name) ? (by as typeof by & Record<string, string>)[property] : own(name);
 	if (later) {
 		const marked = event as SubmitEvent & { __mGo?: 1 };
 		if (marked.__mGo) return;

@@ -1,15 +1,13 @@
-// A VS Code-style window: the Extensions sidebar with the TSUI extension and its Install button, and profile.tsui in the editor, plain before the install and in colour after, with a hover on `name` and a squiggle once `name` is misspelt.
+// A VS Code-style window: the Extensions sidebar with the TSUI extension and its Install button, and profile.tsui in the editor, plain before the install and in color after, with a hover on `name` and a squiggle once `name` is misspelled.
 import { roundRect } from '../ink/desk.ts';
 import { hatch, line, outline, pathOf, stroke } from '../ink/ink.ts';
 import { desk, type Run, type SheetSpec } from '../ink/sheets.ts';
 import { ADV, boxOf, part, PITCH, squiggle } from './ui.ts';
 
-/** The extension as the Marketplace lists it: name and description from packages/vscode/package.json, the publisher's display name and downloads from the Marketplace gallery API on 2026-12-25. */
+/** The extension as the Marketplace lists it: name, description, publisher and downloads from the Marketplace gallery API on 2026-12-25. */
 export const EXTENSION = { name: 'TSUI', description: 'TypeScript with user interface elements.', publisher: 'compiled.run', id: 'compiled.tsui', installs: '13' };
-/** The words a search matches, as the Marketplace matches name, description and publisher. */
-export const MATCHES = (EXTENSION.name + ' ' + EXTENSION.description + ' ' + EXTENSION.publisher).toLowerCase();
 /** The steps the figure walks the reader through, and the pencil hint for each. */
-export const HINTS = { search: 'Search tsui', install: 'Press Install', hover: 'Hover name', typo: 'Click {name} to make a typo' };
+export const HINTS = { install: 'Press Install', hover: 'Point at name', typo: 'Click {name} to make a typo' };
 /** What the editor shows: the hover on `name`, and the checker's message for the typo, from a real run. */
 export const HOVER = 'let name: string';
 export const TYPO = { message: "Cannot find name 'nmae'.", code: 2304 };
@@ -46,7 +44,7 @@ const INSTALL = { u0: ACT + 1.9, v0: BAR + 4.5, u1: ACT + 5.1, v1: BAR + 5.5 };
 const SEARCH = { u0: ACT + 0.3, v0: BAR + 1.25, u1: ACT + SIDE - 0.3, v1: BAR + 2.05 };
 const LOGO = { u: ACT + 1.0, v: BAR + 3.25, size: 0.82 };
 
-/** The TSUI extension's icon (packages/vscode/images/store-violet.svg): a filled square with UI lettered in its bottom-right corner. */
+/** The TSUI extension's icon: a filled square with UI lettered in its bottom-right corner. */
 function logo(k: ReturnType<typeof scene>, seed: number) {
 	const [u0, v0, u1, v1] = [LOGO.u - LOGO.size, LOGO.v - LOGO.size, LOGO.u + LOGO.size, LOGO.v + LOGO.size];
 	const [tu, tv] = [u1 - 0.86, v1 - 0.78];
@@ -98,9 +96,7 @@ export function drawing() {
 			k.raw.path(stroke(k.raw.on('win', [[d[0], d[1] - 0.25], [d[0], d[1] + 0.05]]), { w: 0.9, seed: 3960, over: 0 }) + stroke(k.raw.on('win', [[d[0] - 0.13, d[1] - 0.06], [d[0], d[1] + 0.07], [d[0] + 0.13, d[1] - 0.06]]), { w: 0.9, seed: 3961, over: 0 }) + stroke(k.raw.on('win', [[d[0] - 0.16, d[1] + 0.17], [d[0] + 0.16, d[1] + 0.17]]), { w: 0.9, seed: 3962, over: 0 }), 'sheet-ink');
 			k.row('win', d[0] + 0.3, BAR + 4.05, EXTENSION.installs, 'dim small');
 		}),
-		empty: draw((k) => k.row('win', ACT + 0.4, BAR + 2.85, 'No extensions found.', 'dim small')),
 		rings: {
-			search: draw((k) => k.ring('win', SEARCH.u0 + 0.1, SEARCH.u1 - 0.1, (SEARCH.v0 + SEARCH.v1) / 2 + 0.2, '', undefined, 0.75)),
 			install: draw((k) => k.ring('win', INSTALL.u0 + 0.1, INSTALL.u1 - 0.1, (INSTALL.v0 + INSTALL.v1) / 2 + 0.2, '', undefined, 0.85)),
 			hover: draw((k) => k.ring('win', U + NAME_DECL * ADV, U + (NAME_DECL + 4) * ADV, row(3), '', undefined, 0.55)),
 			typo: draw((k) => k.ring('win', U + NAME_USE * ADV - 0.2, U + (NAME_USE + 6) * ADV, row(H2), '', undefined, 0.55)),

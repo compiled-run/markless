@@ -17,7 +17,6 @@ import type { CsrRenderContainer, CsrRenderOptions, CsrRenderOutput } from './re
 import { marklessInstanceScopedLoadSymbol } from './fns/instance-scope.ts';
 import {
 	runSyncPolicyActions,
-	type SyncPolicyDomEvent,
 	type SyncPolicyGraph,
 } from './inline/sync-policy-core.ts';
 import { registerServedArmEventRecords } from './resume-arm-records.ts';
@@ -25,12 +24,13 @@ import type {
 	ResumeArmRegistration,
 	ResumeAsyncBoundaryPayload,
 	ResumeDispatchOptions,
-	ResumeDomElement,
 } from './resume-types.ts';
 import type { ResumeRuntime, ResumeRuntimeInput, ResumeSymbol } from './resume.ts';
 import type { RowBehaviorsRoot } from './fns/row-behaviors.ts';
+import type { BrowserDrawnRoot } from './fns/late-cancel.ts';
 
 declare const __MARKLESS_ROW_BEHAVIORS__: boolean;
+declare const __MARKLESS_BLOCK_CANCELS__: boolean;
 import { reportRuntimeErrorToHost } from './runtime-error-reporting.ts';
 import {
 	marklessControlEditsRead,
@@ -63,7 +63,7 @@ export async function renderCsrRuntime(input: {
 		void import('./debug-channel.ts')
 			.then((debug) =>
 				debug.__marklessDebugStartContainer(
-					output.root as unknown as Element,
+					output.root,
 					'csr',
 					false,
 				),
@@ -100,7 +100,7 @@ export async function renderCsrRuntime(input: {
 		// was aimed at is gone, so it has nothing left to run.
 		const dispatch = async () => {
 			if (disposed) return undefined;
-			(output.root as unknown as ResumeDomElement).__marklessReleaseDispatch = release;
+			output.root.__marklessReleaseDispatch = release;
 			return dispatchHandler(event, dispatchOptions);
 		};
 		const next = dispatchTail.then(dispatch, dispatch);
@@ -112,7 +112,7 @@ export async function renderCsrRuntime(input: {
 		(typeof __MARKLESS_ROW_BEHAVIORS__ === 'undefined' || __MARKLESS_ROW_BEHAVIORS__) &&
 		view.keyedRepeats?.some((repeat) => repeat.rowBehaviors)
 	)
-		(output.root as unknown as RowBehaviorsRoot).__marklessRowsBuilt = true;
+		(output.root as typeof output.root & RowBehaviorsRoot).__marklessRowsBuilt = true;
 	const cleanup = await activateBehaviorsOnMount(output, view, output.loadBehaviorSymbol ?? loadSymbol);
 	const demandRuntime = async (): Promise<ResumeRuntime> => {
 		if (!starting)
@@ -127,10 +127,10 @@ export async function renderCsrRuntime(input: {
 						hasAuthoredState: !!output.state,
 					}));
 				const { createResumeRuntime } = await import('./resume.ts');
-				const runtimeView = {
-					...view,
-					behaviors: graphBehaviors,
-				};
+				// A page taken away while this code loaded has no element left to find.
+				const runtimeView = disposed
+					? emptyViewPayload()
+					: { ...view, behaviors: graphBehaviors };
 				const applyDomJournal =
 					options.applyDomJournal ??
 					((entries: ReadonlyArray<DomJournalEntry>) =>
@@ -150,10 +150,21 @@ export async function renderCsrRuntime(input: {
 					delegatedTriggers,
 					renderData: output.renderData,
 				});
-				await runtime.start();
+				if (disposed) runtime.dispose();
+				// Taken away during the start, the page has no elements left for it to find.
+				await runtime.start().catch((error: unknown) => {
+					if (!disposed) throw error;
+				});
 				dispatchHandler = (event, dispatchOptions) =>
 					runtime!.dispatch(event, dispatchOptions);
-				if (disposed) runtime.dispose();
+				if (disposed) return runtime;
+				if (typeof __MARKLESS_BLOCK_CANCELS__ === 'undefined' || __MARKLESS_BLOCK_CANCELS__)
+					(output.root as BrowserDrawnRoot).__marklessDrawn = {
+						view,
+						graph,
+						runtime,
+						listen: delegatedTriggers.registerRowEventName,
+					};
 				return runtime;
 			})();
 		return starting;
@@ -186,6 +197,8 @@ export async function renderCsrRuntime(input: {
 			delegatedTriggers.dispose();
 			for (const release of cleanup.splice(0).reverse()) release();
 			runtime?.dispose();
+			if (typeof __MARKLESS_BLOCK_CANCELS__ === 'undefined' || __MARKLESS_BLOCK_CANCELS__)
+				(output.root as BrowserDrawnRoot).__marklessDrawn = undefined;
 		},
 		// Without a served @try or a started runtime nothing can be settling, so a route swap stays demand-loaded.
 		whenAsyncBoundariesSettled: async () => {
@@ -197,22 +210,29 @@ export async function renderCsrRuntime(input: {
 			await (await demandRuntime()).holdPendingSettleCommits?.(ms);
 		},
 	};
+	const syncPolicyGraph: SyncPolicyGraph = {
+		// The graph is demand-loaded, so a policy read before the first dispatch
+		// answers off the values the mount seeded its cells with.
+		read: (graphNodeId, path) =>
+			graph
+				? graph.read(graphNodeId, path)
+				: readSeededStateValue(state, graphNodeId, path),
+	};
 	const delegatedTriggers = installDelegatedTriggers(
 		output,
 		view,
 		dispatchQueued,
-		{
-			// The graph is demand-loaded, so a policy read before the first dispatch
-			// answers off the values the mount seeded its cells with.
-			read: (graphNodeId, path) =>
-				graph
-					? graph.read(graphNodeId, path)
-					: readSeededStateValue(state, graphNodeId, path),
-		},
+		syncPolicyGraph,
 		loadSymbol,
 	);
+	if (typeof __MARKLESS_BLOCK_CANCELS__ === 'undefined' || __MARKLESS_BLOCK_CANCELS__)
+		(output.root as BrowserDrawnRoot).__marklessDrawn = {
+			view,
+			graph: syncPolicyGraph,
+			anchors: output.structure?.anchors,
+		};
 	const claimPaintedArm = registerServedArmEventRecords(
-		output.root as unknown as ResumeDomElement,
+		output.root,
 		view.asyncBoundaries as ReadonlyArray<ResumeAsyncBoundaryPayload>,
 		delegatedTriggers.registerEventRecord,
 		(view.branches ?? []) as Parameters<typeof registerServedArmEventRecords>[3],
@@ -242,7 +262,7 @@ export async function renderCsrRuntime(input: {
 	)
 		await demandRuntime();
 	// Set only by an app module with an `onIdle` record; the runtime it starts at idle queues the hosts.
-	(globalThis as MarklessIdleHost).__mIdle?.wake(output.root, demandRuntime);
+	(globalThis as MarklessIdleHost).__mIdle?.wake(output.root, view, demandRuntime);
 	if (hasLiveSharedDefinitions(state))
 		(
 			await (globalThis as SharedInstancesHost).__marklessSharedInstances?.()
@@ -276,7 +296,7 @@ async function registerDelegatedTriggerDebug(
 	view: ProtocolViewPayload,
 ): Promise<void> {
 	const debug = await import('./debug-channel.ts');
-	debug.__marklessDebugStartContainer(output.root as unknown as Element, 'csr', false);
+	debug.__marklessDebugStartContainer(output.root, 'csr', false);
 	for (const record of view.events) {
 		if (record.eventName === PROTOCOL_VISIBLE_EVENT_NAME) continue;
 		const element =
@@ -286,8 +306,8 @@ async function registerDelegatedTriggerDebug(
 				: undefined);
 		if (!element) continue;
 		debug.__marklessDebugRecordInteraction(
-			output.root as unknown as Element,
-			element as unknown as Element,
+			output.root,
+			element,
 			record.eventName,
 			{
 				kind: 'delegated-csr',
@@ -397,10 +417,12 @@ function installDelegatedTriggers(
 	const rowPolicy = (row: RowNode, type: string, path: ReadonlyArray<unknown>) => {
 		for (const repeat of rowEventRepeats(view))
 			if (row.parentElement === output.liveHostNodes?.get(repeat.parentHostNodeId))
-				for (const { eventName, hostPath, syncPolicy } of repeat.rowEvents) {
+				for (const { arm, eventName, hostPath, syncPolicy } of repeat.rowEvents) {
 					let host: RowNode | undefined = row;
 					for (const index of hostPath) host = host?.childNodes?.[index];
-					if (syncPolicy && eventName === type && path.includes(host)) return syncPolicy;
+					// With an arm the path counts from the row's @if, not from the row.
+					if (!arm && syncPolicy && eventName === type && path.includes(host))
+						return syncPolicy;
 				}
 	};
 	const releases: Array<() => void> = [];
@@ -446,7 +468,7 @@ function installDelegatedTriggers(
 					runSyncPolicyActions(
 						policy,
 						syncPolicyGraph,
-						event as unknown as SyncPolicyDomEvent,
+						event,
 					);
 					syncPolicyApplied = true;
 				}
@@ -799,7 +821,7 @@ async function createFullRuntimeGraph(input: {
 function globalDocumentBranchHtml():
 	| ((
 			html: string,
-			parent?: import('./resume.ts').ResumeDomNode | null,
+			parent?: ParentNode | null,
 	  ) => ReadonlyArray<import('./resume.ts').ResumeDomNode>)
 	| undefined {
 	const documentHost = (

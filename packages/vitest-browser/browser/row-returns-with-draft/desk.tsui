@@ -1,0 +1,30 @@
+import { shared, state } from '@markless/core';
+
+export interface Spot {
+	readonly key: string;
+	readonly draft: string;
+	readonly notes: readonly string[];
+}
+
+export const desk = shared(() => {
+	let spots = state<readonly Spot[]>([]);
+	let words = state('');
+	return {
+		spots,
+		words,
+		write(next: string) {
+			words = next;
+		},
+		begin() {
+			spots = [{ key: 'line 3', draft: 'line 3', notes: [] }];
+		},
+		drop() {
+			spots = [];
+			words = '';
+		},
+		keep() {
+			spots = [{ key: 'line 3', draft: '', notes: [words] }];
+			words = '';
+		},
+	};
+}, { scope: 'app' });

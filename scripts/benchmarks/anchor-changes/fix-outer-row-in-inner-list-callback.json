@@ -1,0 +1,64 @@
+{
+	"changes": [
+		{
+			"surface": "perf-guards",
+			"path": [
+				"loadWeight",
+				"linux-x64",
+				"docs /",
+				"jsGzipBytes"
+			],
+			"delta": 63,
+			"reason": "A press in a list inside another list's row could read the outer row as undefined; finding the writer's row is one short function in the module every keyed row handler loads, and these pages load it for their own rows.",
+			"date": "2026-12-27"
+		},
+		{
+			"surface": "perf-guards",
+			"path": [
+				"loadWeight",
+				"linux-x64",
+				"docs / scroll",
+				"jsGzipBytes"
+			],
+			"delta": 275,
+			"reason": "The playground's compiler, fetched when a reader scrolls to it, now finds which list's row a callback written in an outer row belongs to; without it a press in the inner list read that row as undefined.",
+			"date": "2026-12-27"
+		},
+		{
+			"surface": "perf-guards",
+			"path": [
+				"loadWeight",
+				"linux-x64",
+				"docs /concepts/state",
+				"jsGzipBytes"
+			],
+			"delta": 63,
+			"reason": "A press in a list inside another list's row could read the outer row as undefined; finding the writer's row is one short function in the module every keyed row handler loads, and these pages load it for their own rows.",
+			"date": "2026-12-27"
+		},
+		{
+			"surface": "perf-guards",
+			"path": [
+				"loadWeight",
+				"linux-x64",
+				"docs /concepts/state scroll",
+				"jsGzipBytes"
+			],
+			"delta": 275,
+			"reason": "The playground's compiler, fetched when a reader scrolls to it, now finds which list's row a callback written in an outer row belongs to; without it a press in the inner list read that row as undefined.",
+			"date": "2026-12-27"
+		},
+		{
+			"surface": "perf-guards",
+			"path": [
+				"loadWeight",
+				"linux-x64",
+				"docs /ui/accordion",
+				"jsGzipBytes"
+			],
+			"delta": 63,
+			"reason": "A press in a list inside another list's row could read the outer row as undefined; finding the writer's row is one short function in the module every keyed row handler loads, and these pages load it for their own rows.",
+			"date": "2026-12-27"
+		}
+	]
+}

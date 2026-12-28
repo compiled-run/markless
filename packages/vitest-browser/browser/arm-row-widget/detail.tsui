@@ -1,0 +1,17 @@
+import { state } from '@markless/core';
+import { ListItem, ListRoot } from './family.tsui';
+
+export default function Detail({ id }: { readonly id: string }) @{
+	let names = state<readonly string[]>([]);
+
+	<section title={id}>
+		<button type="button" onClick={() => (names = ['one', 'two'])}>Load</button>
+		@if (names.length > 0) {
+			<ListRoot>
+				@for (const name of names; key name) {
+					<ListItem value={name} />
+				}
+			</ListRoot>
+		}
+	</section>
+}

@@ -1,6 +1,7 @@
-// Post-processes the emitted bundle: chunk removal, preload wrapper stripping, symbol tables,
+// Post-processes the emitted bundle: chunk removal, symbol tables,
 // facade cleanup, build metadata.
 import { type MarklessBuildMetadataBundle, createBuildMetadata } from './build-metadata.ts';
+import type { BuildFactAsset } from './build-manifests.ts';
 import { DEBUGGING_PLAYBOOK_HINT } from '@markless/compiler';
 import {
 	MARKLESS_BUNDLE_GRAPH,
@@ -12,8 +13,7 @@ import { createExecutionSizesAsset } from './execution-sizes.ts';
 import { executionDemandAsset } from './execution-demand.ts';
 import { collectRenderedModules, createByteAttributionAsset } from './byte-attribution.ts';
 import { clearParsedChunkCode } from './chunk-ast.ts';
-import { prefetchChunkDynamicImports, runChunkTask } from './chunk-workers.ts';
-import { unwrapAsyncImportWrappers } from './async-import-wrappers.ts';
+import { prefetchChunkDynamicImports } from './chunk-workers.ts';
 import { collapseInitFacadeImports } from './init-facade-imports.ts';
 import {
 	type AssetFileNames,
@@ -31,10 +31,6 @@ import {
 	preloadDynamicImportDependencies,
 } from './dynamic-import-preloads.ts';
 import { marklessDeferredChunkFileNames } from './route-pack-groups.ts';
-import {
-	type PreloadHelperChunk,
-	stripUnusedVitePreloadHelperFromBundle,
-} from './preload-helper-removal.ts';
 import {
 	compactGeneratedDirectSymbolLoaders,
 	rewriteGeneratedSymbolFacadeImports,
@@ -77,7 +73,6 @@ export type FinalizeBundleOptions = {
 	dev?: boolean;
 	inlineResumerDebug?: boolean;
 	chunkImportMap?: boolean;
-	documentStylesheets?: boolean;
 	routeModules?: (moduleId: string) => boolean;
 };
 
@@ -105,17 +100,17 @@ export async function finalizeBundle(
 		readonly hashCharacters?: HashCharacters | undefined;
 		readonly assetFileNames?: AssetFileNames | undefined;
 		readonly packs?: PackOwnership | undefined;
+		readonly emitBuildFact?: ((asset: BuildFactAsset) => void) | undefined;
 	},
 ): Promise<void> {
 	const { options, moduleMetadata } = input;
+	const emitBuildFact =
+		input.emitBuildFact ?? ((asset: BuildFactAsset) => void context.emitFile(asset));
 
 const renderedModules = collectRenderedModules(bundle, input.root);
-if (options.documentStylesheets) await dropStylesheetPreloadDependencies(bundle);
-await stripEmptyPreloadWrappersFromChunks(bundle);
 const removedSymbolFacades = new Set(rewriteGeneratedSymbolFacadeImports(bundle));
 await prefetchDynamicImportParses(bundle);
 for (const fileName of collapseInitFacadeImports(bundle)) removedSymbolFacades.add(fileName);
-await unwrapAsyncImportWrappers(bundle);
 rewriteGeneratedSymbolInitExports(bundle);
 compactGeneratedDirectSymbolLoaders(bundle);
 const manifestBundle = bundleWithoutRemovedChunks(bundle, removedSymbolFacades);
@@ -172,7 +167,7 @@ resortInteractionClosuresFiles(bundle);
 const importMap = specifiers?.importMap();
 if (importMap && Object.keys(importMap.imports).length > 0) {
 	injectImportMap(bundle, importMapScript(importMap));
-	context.emitFile({
+	emitBuildFact({
 		type: 'asset',
 		fileName: MARKLESS_IMPORT_MAP_ASSET,
 		source: JSON.stringify(importMap),
@@ -264,19 +259,19 @@ const pageScripts =
 		: undefined;
 if (pageScripts) context.emitFile({ type: 'asset', ...pageScripts });
 if (options.routeModules && !options.dev)
-	context.emitFile({
+	emitBuildFact({
 		type: 'asset',
 		fileName: MARKLESS_COMPILED_RECORDS,
 		source: JSON.stringify(
 			compiledRecordsAsset(context, input.virtualModules, options.routeModules, input.root),
 		),
 	});
-context.emitFile({
+emitBuildFact({
 	type: 'asset',
 	fileName: MARKLESS_BUNDLE_GRAPH,
 	source: JSON.stringify(clientManifest.bundleGraph),
 });
-context.emitFile(
+emitBuildFact(
 	await createExecutionSizesAsset(
 		manifestBundle,
 		clientManifest,
@@ -292,7 +287,7 @@ context.emitFile(
 		},
 	),
 );
-context.emitFile(
+emitBuildFact(
 	createByteAttributionAsset(
 		manifestBundle,
 		renderedModules,
@@ -304,7 +299,7 @@ context.emitFile(
 // The demand map lives in payload-module exports (tree-shaken from built
 // pages by design); ship it as a build asset so witness boxes and tooling
 // can derive allowed execution sets against real builds.
-context.emitFile({
+emitBuildFact({
 	type: 'asset',
 	fileName: MARKLESS_EXECUTION_DEMAND,
 	source: executionDemandAsset(
@@ -334,47 +329,6 @@ function bundleWithoutRemovedChunks(
 		next[key] = output;
 	}
 	return next;
-}
-
-async function dropStylesheetPreloadDependencies(bundle: Record<string, unknown>) {
-	const stylesheets = Object.values(bundle).flatMap((output) =>
-		isStylesheetAsset(output) ? [output.fileName] : [],
-	);
-	if (stylesheets.length === 0) return;
-	const chunks = Object.values(bundle).filter(
-		(output): output is { readonly type: 'chunk'; readonly fileName: string; code: string } =>
-			isChunkWithCode(output) && isChunkFile(output),
-	);
-	const dropped = await Promise.all(
-		chunks.map((chunk) =>
-			runChunkTask('stylesheetlessPreloads', chunk.fileName, chunk.code, stylesheets),
-		),
-	);
-	for (const [index, chunk] of chunks.entries()) chunk.code = dropped[index]!;
-}
-
-function isStylesheetAsset(output: unknown): output is { readonly fileName: string } {
-	if (!output || typeof output !== 'object') return false;
-	const asset = output as { readonly type?: unknown; readonly fileName?: unknown };
-	return asset.type === 'asset' && typeof asset.fileName === 'string' && asset.fileName.endsWith('.css');
-}
-
-async function stripEmptyPreloadWrappersFromChunks(bundle: Record<string, unknown>) {
-	const chunks = Object.values(bundle).filter(isChunkWithCode);
-	const stripped = await Promise.all(
-		chunks.map((chunk) => runChunkTask('strippedPreloadHelper', 'chunk.js', chunk.code)),
-	);
-	for (const [index, output] of chunks.entries()) {
-		const nextCode = stripped[index]!;
-		if (nextCode !== output.code) {
-			output.code = nextCode;
-		}
-	}
-	await stripUnusedVitePreloadHelperFromBundle(
-		Object.values(bundle).filter(
-			(output): output is PreloadHelperChunk => isChunkWithCode(output) && isChunkFile(output),
-		),
-	);
 }
 
 function prefetchDynamicImportParses(bundle: Record<string, unknown>): Promise<void> {

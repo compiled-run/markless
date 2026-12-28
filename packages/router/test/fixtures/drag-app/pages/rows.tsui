@@ -1,0 +1,25 @@
+import { state } from '@markless/core';
+
+export default function Page() @{
+	let got = state('');
+	const items = state([{ id: 'a' }, { id: 'b' }, { id: 'c' }]);
+
+	<main>
+		<ul>
+			@for (const item of items; key item.id) {
+				<li id={'row-' + item.id} draggable="true" style="width: 200px; height: 40px" onDragStart={(event) => event.dataTransfer?.setData('text/plain', item.id)}>{item.id}</li>
+			}
+		</ul>
+		<div
+			id="box"
+			style="width: 300px; height: 100px"
+			onDragOver={(event) => event.preventDefault()}
+			onDrop={(event) => {
+				event.preventDefault();
+				got = event.dataTransfer?.getData('text/plain') || 'nothing';
+			}}
+		>
+			<output>{got}</output>
+		</div>
+	</main>
+}

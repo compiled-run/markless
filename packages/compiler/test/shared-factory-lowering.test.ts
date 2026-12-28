@@ -476,8 +476,11 @@ export function Trigger() @{
 	expect(warning?.message).toContain('spike');
 	expect(warning?.message).toContain('Root');
 	expect(warning?.message).toContain('Trigger');
-	expect(JSON.stringify(warning)).toContain("{ scope: 'subtree' }");
-	expect(JSON.stringify(warning)).toContain("{ scope: 'app' }");
+	// The terminal and the browser print the first suggestion only.
+	const printed = warning?.suggestions[0]?.message;
+	expect(printed).toContain("{ scope: 'app' } to keep one value for the whole app");
+	expect(printed).toContain("{ scope: 'subtree' } to give each widget its own value");
+	expect(printed).toContain('side by side');
 	expect(errors(compiled)).toEqual([]);
 });
 

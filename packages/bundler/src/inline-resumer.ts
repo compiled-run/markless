@@ -14,6 +14,8 @@ import {
 } from '@markless/web/inline/resumer';
 import { __marklessDebugBootstrapSource } from '../../web/src/debug-channel.ts';
 import { createMarklessDefer } from '../../web/src/inline/defer.ts';
+import { authoredDragDataSource } from '../../web/src/inline/drag-data.ts';
+import { authoredEarlyCaptureSource, authoredEarlyPolicySource } from '../../web/src/inline/early-events.ts';
 import { authoredFieldCaptureSource } from '../../web/src/inline/field-capture.ts';
 import { authoredGlobalRelaySource } from '../../web/src/inline/global-relay.ts';
 import { inPlaceNavigation } from '../../web/src/inline/in-place-navigation.ts';
@@ -74,6 +76,9 @@ async function compileInlineResumerSourceVariants(options: {
 	return {
 		...shared,
 		globalRelay,
+		dragData: compileExpressionSource('markless-drag-data.js', authoredDragDataSource()),
+		earlyCapture: compileExpressionSource('markless-early-capture.js', authoredEarlyCaptureSource()),
+		earlyPolicy: compileExpressionSource('markless-early-policy.js', authoredEarlyPolicySource()),
 		fieldCapture: compileExpressionSource('markless-field-capture.js', authoredFieldCaptureSource()),
 		inPlaceCheck: compileExpressionSource('markless-in-place-check.js', inPlaceSubmission.toString()),
 		inPlaceNavigation: compileExpressionSource(

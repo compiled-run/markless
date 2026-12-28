@@ -275,3 +275,11 @@ export function splitStaticGraphPath(source: string): string[] {
 	}
 	return segments;
 }
+
+export function valueAtPath(value: unknown, path: ReadonlyArray<string>): unknown {
+	return path.reduce<unknown>(
+		(current, key) =>
+			(typeof current === 'object' || typeof current === 'function') && current !== null ? (Reflect.get(current, key) as unknown) : undefined,
+		value,
+	);
+}

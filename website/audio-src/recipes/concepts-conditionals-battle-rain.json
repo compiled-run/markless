@@ -1,0 +1,49 @@
+{
+	"event": "concepts-conditionals-battle-rain",
+	"range": [
+		600,
+		1100
+	],
+	"takes": [
+		{
+			"take": "a",
+			"says": "Rain falls: one second of a real rain recording, starting and stopping, as the cloud pours on Sprig for the 1 s the puddle shows",
+			"vary": {
+				"pitch": 1,
+				"gain": 1
+			},
+			"layers": [
+				{
+					"files": [
+						"freesound/320520.mp3@500+1000"
+					],
+					"env": {
+						"points": [
+							[
+								0,
+								0
+							],
+							[
+								60,
+								1
+							],
+							[
+								750,
+								1
+							],
+							[
+								1000,
+								0
+							]
+						]
+					},
+					"gain": 0
+				}
+			],
+			"bus": {
+				"tail": -46,
+				"fade": 50
+			}
+		}
+	]
+}

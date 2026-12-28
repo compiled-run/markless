@@ -1,0 +1,31 @@
+{
+	"event": "contributing-ci-checks-click",
+	"range": [
+		15,
+		260
+	],
+	"takes": [
+		{
+			"take": "a",
+			"says": "Button Sounds mouse click: the MX Master 3 press, for clicking a check, its run-at-home mark, the header or Merge when ready in the drawn pull request",
+			"vary": {
+				"pitch": 0.3,
+				"gain": 0.5
+			},
+			"layers": [
+				{
+					"files": [
+						"buttons/mx-master-3#down1",
+						"buttons/mx-master-3#down2",
+						"buttons/mx-master-3#down3"
+					],
+					"gain": 0
+				}
+			],
+			"bus": {
+				"tail": -46,
+				"fade": 15
+			}
+		}
+	]
+}

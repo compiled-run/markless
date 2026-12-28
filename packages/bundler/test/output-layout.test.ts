@@ -1,8 +1,15 @@
-import { mkdir, mkdtemp, readdir, rm, writeFile } from 'node:fs/promises';
+import { mkdtemp, readdir, readFile, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'pathe';
 import { afterEach, expect, test } from 'vitest';
-import { removeLegacyBuildManifestDir } from '../src/build/build-manifests.ts';
+import {
+	createBuildFacts,
+	marklessBuildManifestPath,
+	withAbsentFactsEmpty,
+	writeBuildFacts,
+} from '../src/build/build-manifests.ts';
+import { MARKLESS_ASSETS, MARKLESS_EXECUTION_SIZES } from '../src/build/chunking.ts';
+import { MARKLESS_IMPORT_MAP_ASSET } from '../src/build/content-hash-names.ts';
 import { marklessBuildManifestDir, marklessToolingDir } from '../src/output-layout.ts';
 
 let root: string | undefined;
@@ -17,24 +24,57 @@ test('build facts for .output/public land in .output/markless/build', () => {
 	expect(marklessBuildManifestDir('/app/dist')).toBe('/app/markless/build');
 });
 
-test('a build removes the .markless folder an earlier version wrote beside its client output', async () => {
+test('facts leave the bundle in memory and are written beside the client output', async () => {
 	root = await mkdtemp(join(tmpdir(), 'markless-output-layout-'));
-	const output = join(root, '.output');
-	await mkdir(join(output, '.markless/public'), { recursive: true });
-	await writeFile(join(output, '.markless/public/byte-attribution.json'), '{}');
-	await mkdir(join(output, 'public'), { recursive: true });
+	const clientDir = join(root, '.output/public');
+	const facts = createBuildFacts({ executionLogActive: true });
+	const asset = (fileName: string, source: string | Uint8Array) => ({
+		type: 'asset',
+		fileName,
+		source,
+	});
+	const bundle: Record<string, unknown> = {
+		'build/page.css': asset('build/page.css', 'a{}'),
+		[MARKLESS_ASSETS]: asset(MARKLESS_ASSETS, new TextEncoder().encode('{"files":["é"]}')),
+		[MARKLESS_EXECUTION_SIZES]: asset(MARKLESS_EXECUTION_SIZES, '{"sizes":1}'),
+	};
 
-	await removeLegacyBuildManifestDir(join(output, 'public'));
+	facts.takeFrom(bundle);
+	expect(facts.keep({ type: 'asset', fileName: MARKLESS_IMPORT_MAP_ASSET, source: '{}' })).toBe(
+		false,
+	);
+	// The in-page execution log fetches the sizes, so they stay served as well.
+	expect(Object.keys(bundle)).toEqual(['build/page.css', MARKLESS_EXECUTION_SIZES]);
 
-	expect(await readdir(output)).toEqual(['public']);
+	await writeBuildFacts(clientDir, facts.sources);
+	expect(await readdir(join(root, '.output'), { recursive: true })).toEqual([
+		'markless',
+		'markless/build',
+		'markless/build/assets.json',
+		'markless/build/execution-sizes.json',
+		'markless/build/import-map.json',
+	]);
+	expect(await readFile(marklessBuildManifestPath(clientDir, MARKLESS_ASSETS), 'utf8')).toBe(
+		'{"files":["é"]}',
+	);
 });
 
-test('the .markless folder stays when another client output still has facts in it', async () => {
+test('a build empties a fact an earlier build left and this one has none of', async () => {
 	root = await mkdtemp(join(tmpdir(), 'markless-output-layout-'));
-	await mkdir(join(root, '.markless/dist'), { recursive: true });
-	await mkdir(join(root, '.markless/other'), { recursive: true });
+	const clientDir = join(root, '.output/public');
+	const folder = marklessBuildManifestDir(clientDir);
+	const write = (facts: Record<string, string>) =>
+		writeBuildFacts(clientDir, withAbsentFactsEmpty(new Map(Object.entries(facts))));
+	await write({ [MARKLESS_IMPORT_MAP_ASSET]: '{"imports":{}}', [MARKLESS_ASSETS]: '{"old":1}' });
+	await writeFile(join(folder, 'someone-elses.json'), '{}');
+	const files = (await readdir(folder)).toSorted();
 
-	await removeLegacyBuildManifestDir(join(root, 'dist'));
+	await write({ [MARKLESS_ASSETS]: '{}' });
 
-	expect(await readdir(join(root, '.markless'))).toEqual(['other']);
+	expect((await readdir(folder)).toSorted()).toEqual(files);
+	const texts = await Promise.all(files.map((file) => readFile(join(folder, file), 'utf8')));
+	expect(files.filter((_, index) => texts[index] !== '')).toEqual([
+		'assets.json',
+		'someone-elses.json',
+	]);
 });

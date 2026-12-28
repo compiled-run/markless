@@ -1,10 +1,12 @@
 import { existsSync, readFileSync } from 'node:fs';
+import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
 import { drawing as compare, KNIGHT, PAWNS } from './compare.ts';
 import { addressOf, FOLDERS, NAMES } from './explorer.ts';
+import { compactArt } from '../ink/compact-path.ts';
+import { discoverPageFiles } from '../../../../packages/router/src/vite/route-typegen.ts';
 
 const site = (path: string) => new URL('../../../' + path, import.meta.url);
-const router = readFileSync(new URL('../../../../packages/router/src/vite/index.ts', import.meta.url), 'utf8');
 const toy = readFileSync(new URL('./explorer-figure.tsui', import.meta.url), 'utf8');
 
 describe('improve the docs explorer figure', () => {
@@ -13,8 +15,10 @@ describe('improve the docs explorer figure', () => {
 		for (const name of NAMES) expect(existsSync(site('pages/concepts/' + name + '.mdx'))).toBe(true);
 	});
 
-	it('serves a file at its path under pages/, and nothing outside it', () => {
-		expect(router).toContain("const pagesDir = join(root, 'pages');");
+	it('serves a file at its path under pages/, and nothing outside it', async () => {
+		const served = await discoverPageFiles(fileURLToPath(site('')));
+		for (const name of NAMES) expect(served).toContain('/pages/concepts/' + name + '.mdx');
+		expect(served.filter((file) => !file.startsWith('/pages/'))).toEqual([]);
 		expect(addressOf('pages/concepts/', 'state')).toBe('/concepts/state');
 		expect(addressOf('pages/', 'state')).toBe('/state');
 		expect(addressOf('components/', 'state')).toBe('');
@@ -41,7 +45,7 @@ describe('improve the docs explorer figure', () => {
 		const module = `// Written by docs-guide.test.ts from compare.ts. Refresh with the figure tests and -u.
 import type { drawing } from './compare.ts';
 
-export const art: ReturnType<typeof drawing> = ${JSON.stringify(art, null, '\t')};
+export const art: ReturnType<typeof drawing> = ${JSON.stringify(compactArt(art), null, '\t')};
 `;
 		await expect(module).toMatchFileSnapshot('./compare.art.ts');
 	});

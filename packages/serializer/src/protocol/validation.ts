@@ -4,6 +4,7 @@ import {
 	PROTOCOL_EVENT_ACTION_KIND,
 	PROTOCOL_SHARED_SCOPES,
 	STORAGE_PROTOCOL_VERSION,
+	type ProtocolAsyncBoundaryArm,
 	type ProtocolEventActionKind,
 	type ProtocolStatePayload,
 	type ProtocolViewPayload,
@@ -341,7 +342,7 @@ function assertNullableStringField(
 }
 
 function assertAsyncBoundaryArm(value: unknown, context: string): void {
-	if (!Object.values(ASYNC_BOUNDARY_ARM).includes(value as never)) {
+	if (!Object.values(ASYNC_BOUNDARY_ARM).includes(value as ProtocolAsyncBoundaryArm)) {
 		throw invalidPayloadShapeError(
 			contextPayloadType(context),
 			`Invalid ${context}: expected initiallyServedArm to name a protocol async boundary arm.`,
@@ -667,6 +668,7 @@ function assertOptionalRowTemplate(record: Record<string, unknown>, context: str
 	assertOptionalRowTemplateSlots(template.textSlots, `${context}.textSlots`);
 	assertOptionalRowTemplateSlots(template.attributeSlots, `${context}.attributeSlots`, true);
 	assertOptionalRowTemplateBranchSlots(template.branchSlots, `${context}.branchSlots`);
+	assertOptionalRowPropSlots(template.propSlots, `${context}.propSlots`);
 	type Slot = Record<string, unknown>;
 	const slotsOf = (owner: Slot): Slot[] => [
 		...((owner.textSlots as Slot[] | undefined) ?? []),
@@ -675,6 +677,7 @@ function assertOptionalRowTemplate(record: Record<string, unknown>, context: str
 	const branchSlots = (template.branchSlots as Slot[] | undefined) ?? [];
 	const expressionSlots = [
 		...slotsOf(template),
+		...((template.propSlots as Slot[] | undefined) ?? []),
 		...branchSlots,
 		...branchSlots.flatMap((branch) => (branch.arms as Slot[]).flatMap(slotsOf)),
 	].some((slot) => slot.source !== undefined);
@@ -683,6 +686,20 @@ function assertOptionalRowTemplate(record: Record<string, unknown>, context: str
 			contextPayloadType(context),
 			`Invalid ${context}: expected componentName exactly when a slot carries source.`,
 		);
+	}
+}
+
+function assertOptionalRowPropSlots(slots: unknown, context: string): void {
+	if (slots === undefined) return;
+	if (!Array.isArray(slots))
+		throw invalidPayloadShapeError(contextPayloadType(context), `Invalid ${context}: expected array.`);
+	for (const [index, slot] of slots.entries()) {
+		const slotContext = `${context}[${index}]`;
+		assertRecordShape(slot, slotContext);
+		assertStringField(slot, 'source', slotContext);
+		if (!Array.isArray(slot.reads))
+			throw invalidPayloadShapeError(contextPayloadType(slotContext), `Invalid ${slotContext}: expected reads array.`);
+		assertRowTemplateSlotValue(slot, slotContext);
 	}
 }
 

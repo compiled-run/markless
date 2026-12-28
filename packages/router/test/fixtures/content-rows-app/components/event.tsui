@@ -1,0 +1,7 @@
+import Link from './link.tsui';
+
+export default function Event({ id, onOpen }: { readonly id: string; readonly onOpen: (id: string) => void }) @{
+	<p>
+		<Link name={id} onOpen={onOpen} />
+	</p>
+}

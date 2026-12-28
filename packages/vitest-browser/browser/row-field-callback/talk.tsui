@@ -1,0 +1,8 @@
+import Said from './said.tsui';
+import type { Talk as One } from './talks.ts';
+
+export default function Talk({ talk, onSaid }: { readonly talk: One; readonly onSaid: (id: string) => void }) @{
+	<div>
+		<Said said={talk.first} onSaid={onSaid} />
+	</div>
+}

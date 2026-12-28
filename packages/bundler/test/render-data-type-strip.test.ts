@@ -46,7 +46,7 @@ const TONES = { calm: 'Calm', loud: 'Loud' };
 export default function UntypedTonePage({ tone }) @{
 	const view = state({ count: 0 });
 
-	<main data-label={((key) => TONES[key])(tone.key)}>{view.count}</main>
+	<main data-label={((key) => TONES[key])('calm')}>{view.count}</main>
 }
 `;
 
@@ -333,3 +333,11 @@ test.each(['server', 'client'] as const)(
 		expect(javaScriptParseErrors(callback!)).toEqual([]);
 	},
 );
+
+test.each([
+	['const read = (row?) => row;', 'const read = (row) => row;'],
+	['class Row { cells?; }', 'class Row {\n\tcells;\n}'],
+	['const read = (row) => row?.cells;', 'const read = (row) => row?.cells;'],
+])('a fragment whose only TypeScript is an optional mark loses it: %s', async (code, stripped) => {
+	expect(await stripEmittedTypesFromFragment(code, 'row.tsrx')).toBe(stripped);
+});

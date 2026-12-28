@@ -1,0 +1,36 @@
+import { shared, state } from '@markless/core';
+
+type View = {
+	readonly may: boolean;
+	readonly choices: readonly { readonly name: string }[];
+	readonly steps: readonly { readonly id: string; readonly kind: string; readonly given: readonly { readonly name: string }[] }[];
+};
+
+export const desk = shared(
+	() => {
+		let view = state<View>({ may: false, choices: [], steps: [] });
+		let picked = state('');
+		return {
+			view,
+			picked,
+			allow() {
+				view = { ...view, may: true };
+			},
+			open(may: boolean) {
+				view = {
+					may,
+					choices: [{ name: 'rocket' }, { name: 'heart' }],
+					steps: [
+						{ id: 'one', kind: 'comment', given: [] },
+						{ id: 'x', kind: 'event', given: [] },
+						{ id: 'two', kind: 'comment', given: [{ name: 'heart' }] },
+					],
+				};
+			},
+			pick(on: string, name: string) {
+				picked = `${on} ${name}`;
+			},
+		};
+	},
+	{ scope: 'app' },
+);

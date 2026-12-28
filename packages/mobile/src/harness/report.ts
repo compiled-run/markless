@@ -1,6 +1,6 @@
 import type { FlowFailure } from './maestro.ts';
 import { PROOF_PLATFORMS, type ProofPlatform } from './proof-app.ts';
-import type { StepCounts } from './speed-budget.ts';
+import type { StepCounts } from './checks/speed-budget.ts';
 
 export const PROOF_REPORT_VERSION = 'markless.proof-report/0';
 

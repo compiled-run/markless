@@ -1,0 +1,215 @@
+import { state } from '@markless/core';
+import {
+	textbox,
+	numberbox,
+	timebox,
+	datebox,
+	crop,
+	ink,
+	checkbox,
+	toggle,
+	radiogroup,
+	checklist,
+} from '../../index.ts';
+
+// Every family whose error part marks its field, with an error that opens later, one that is there at first, and one in a list row.
+export default function ErrorMarks() @{
+	let late = state(false);
+	let early = state(true);
+	let second = state(true);
+	const rows = state([
+		{ id: 'plain', bad: false },
+		{ id: 'wrong', bad: true },
+	]);
+
+	<main>
+		<button
+			type="button"
+			data-testid="flip"
+			onClick={() => {
+				late = !late;
+				early = !early;
+				for (const row of rows) row.bad = !row.bad;
+			}}
+		>Flip</button>
+		<button type="button" data-testid="drop-second" onClick={() => (second = false)}>Drop second</button>
+		<textbox.root>
+			<textbox.input data-testid="two-errors" />
+			<textbox.error>Too short</textbox.error>
+			@if (second) { <textbox.error>No digit</textbox.error> }
+		</textbox.root>
+		<textbox.root>
+			<textbox.input data-testid="other-error" />
+			@if (second) { <textbox.error>Empty</textbox.error> } @else { <textbox.error>Too long</textbox.error> }
+		</textbox.root>
+		<textbox.root>
+			<textbox.input data-testid="textbox-late" />
+			@if (late) { <textbox.error>Wrong</textbox.error> }
+		</textbox.root>
+		<textbox.root>
+			<textbox.input data-testid="textbox-early" />
+			@if (early) { <textbox.error>Wrong</textbox.error> }
+		</textbox.root>
+		<div>
+			@for (const row of rows; key row.id) {
+				<textbox.root>
+					<textbox.input data-testid={`textbox-${row.id}`} />
+					@if (row.bad) { <textbox.error>Wrong</textbox.error> }
+				</textbox.root>
+			}
+		</div>
+		<numberbox.root>
+			<numberbox.input data-testid="numberbox-late" />
+			@if (late) { <numberbox.error>Wrong</numberbox.error> }
+		</numberbox.root>
+		<numberbox.root>
+			<numberbox.input data-testid="numberbox-early" />
+			@if (early) { <numberbox.error>Wrong</numberbox.error> }
+		</numberbox.root>
+		<div>
+			@for (const row of rows; key row.id) {
+				<numberbox.root>
+					<numberbox.input data-testid={`numberbox-${row.id}`} />
+					@if (row.bad) { <numberbox.error>Wrong</numberbox.error> }
+				</numberbox.root>
+			}
+		</div>
+		<timebox.root locale="en-US">
+			<timebox.hourinput data-testid="timebox-late" />
+			@if (late) { <timebox.error>Wrong</timebox.error> }
+		</timebox.root>
+		<timebox.root locale="en-US">
+			<timebox.hourinput data-testid="timebox-early" />
+			@if (early) { <timebox.error>Wrong</timebox.error> }
+		</timebox.root>
+		<div>
+			@for (const row of rows; key row.id) {
+				<timebox.root locale="en-US">
+					<timebox.hourinput data-testid={`timebox-${row.id}`} />
+					@if (row.bad) { <timebox.error>Wrong</timebox.error> }
+				</timebox.root>
+			}
+		</div>
+		<datebox.root>
+			<datebox.monthinput data-testid="datebox-late" />
+			@if (late) { <datebox.error>Wrong</datebox.error> }
+		</datebox.root>
+		<datebox.root>
+			<datebox.monthinput data-testid="datebox-early" />
+			@if (early) { <datebox.error>Wrong</datebox.error> }
+		</datebox.root>
+		<div>
+			@for (const row of rows; key row.id) {
+				<datebox.root>
+					<datebox.monthinput data-testid={`datebox-${row.id}`} />
+					@if (row.bad) { <datebox.error>Wrong</datebox.error> }
+				</datebox.root>
+			}
+		</div>
+		<crop.root name="crop">
+			<crop.area><crop.selection /></crop.area>
+			<crop.field data-testid="crop-late" />
+			@if (late) { <crop.error>Wrong</crop.error> }
+		</crop.root>
+		<crop.root name="crop">
+			<crop.area><crop.selection /></crop.area>
+			<crop.field data-testid="crop-early" />
+			@if (early) { <crop.error>Wrong</crop.error> }
+		</crop.root>
+		<div>
+			@for (const row of rows; key row.id) {
+				<crop.root name="crop">
+					<crop.area><crop.selection /></crop.area>
+					<crop.field data-testid={`crop-${row.id}`} />
+					@if (row.bad) { <crop.error>Wrong</crop.error> }
+				</crop.root>
+			}
+		</div>
+		<ink.root name="ink">
+			<ink.area />
+			<ink.field data-testid="ink-late" />
+			@if (late) { <ink.error>Wrong</ink.error> }
+		</ink.root>
+		<ink.root name="ink">
+			<ink.area />
+			<ink.field data-testid="ink-early" />
+			@if (early) { <ink.error>Wrong</ink.error> }
+		</ink.root>
+		<div>
+			@for (const row of rows; key row.id) {
+				<ink.root name="ink">
+					<ink.area />
+					<ink.field data-testid={`ink-${row.id}`} />
+					@if (row.bad) { <ink.error>Wrong</ink.error> }
+				</ink.root>
+			}
+		</div>
+		<checkbox.root>
+			<checkbox.trigger data-testid="checkbox-late">Agree</checkbox.trigger>
+			@if (late) { <checkbox.error>Wrong</checkbox.error> }
+		</checkbox.root>
+		<checkbox.root>
+			<checkbox.trigger data-testid="checkbox-early">Agree</checkbox.trigger>
+			@if (early) { <checkbox.error>Wrong</checkbox.error> }
+		</checkbox.root>
+		<div>
+			@for (const row of rows; key row.id) {
+				<checkbox.root>
+					<checkbox.trigger data-testid={`checkbox-${row.id}`}>Agree</checkbox.trigger>
+					@if (row.bad) { <checkbox.error>Wrong</checkbox.error> }
+				</checkbox.root>
+			}
+		</div>
+		<toggle.root>
+			<toggle.trigger data-testid="toggle-late"><toggle.thumb /></toggle.trigger>
+			@if (late) { <toggle.error>Wrong</toggle.error> }
+		</toggle.root>
+		<toggle.root>
+			<toggle.trigger data-testid="toggle-early"><toggle.thumb /></toggle.trigger>
+			@if (early) { <toggle.error>Wrong</toggle.error> }
+		</toggle.root>
+		<div>
+			@for (const row of rows; key row.id) {
+				<toggle.root>
+					<toggle.trigger data-testid={`toggle-${row.id}`}><toggle.thumb /></toggle.trigger>
+					@if (row.bad) { <toggle.error>Wrong</toggle.error> }
+				</toggle.root>
+			}
+		</div>
+		<radiogroup.root data-testid="radiogroup-late">
+			<radiogroup.item value="a"><radiogroup.itemtrigger>A</radiogroup.itemtrigger></radiogroup.item>
+			@if (late) { <radiogroup.error>Wrong</radiogroup.error> }
+		</radiogroup.root>
+		<radiogroup.root data-testid="radiogroup-early">
+			<radiogroup.item value="a"><radiogroup.itemtrigger>A</radiogroup.itemtrigger></radiogroup.item>
+			@if (early) { <radiogroup.error>Wrong</radiogroup.error> }
+		</radiogroup.root>
+		<div>
+			@for (const row of rows; key row.id) {
+				<radiogroup.root data-testid={`radiogroup-${row.id}`}>
+					<radiogroup.item value="a"><radiogroup.itemtrigger>A</radiogroup.itemtrigger></radiogroup.item>
+					@if (row.bad) { <radiogroup.error>Wrong</radiogroup.error> }
+				</radiogroup.root>
+			}
+		</div>
+		<checklist.root values={['a']}>
+			<checklist.selectall data-testid="checklist-late">All</checklist.selectall>
+			<checklist.item value="a"><checklist.itemtrigger>A</checklist.itemtrigger></checklist.item>
+			@if (late) { <checklist.error>Wrong</checklist.error> }
+		</checklist.root>
+		<checklist.root values={['a']}>
+			<checklist.selectall data-testid="checklist-early">All</checklist.selectall>
+			<checklist.item value="a"><checklist.itemtrigger>A</checklist.itemtrigger></checklist.item>
+			@if (early) { <checklist.error>Wrong</checklist.error> }
+		</checklist.root>
+		<div>
+			@for (const row of rows; key row.id) {
+				<checklist.root values={['a']}>
+					<checklist.selectall data-testid={`checklist-${row.id}`}>All</checklist.selectall>
+					<checklist.item value="a"><checklist.itemtrigger>A</checklist.itemtrigger></checklist.item>
+					@if (row.bad) { <checklist.error>Wrong</checklist.error> }
+				</checklist.root>
+			}
+		</div>
+	</main>
+}

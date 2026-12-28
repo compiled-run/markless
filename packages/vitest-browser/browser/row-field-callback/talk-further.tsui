@@ -1,0 +1,10 @@
+import SaidFurther from './said-further.tsui';
+import type { Talk as One } from './talks.ts';
+
+export default function TalkFurther({ talk, onSaid }: { readonly talk: One; readonly onSaid: (id: string) => void }) @{
+	<div>
+		@if (talk.isOpen) {
+			<SaidFurther said={talk.first} onSaid={onSaid} />
+		}
+	</div>
+}

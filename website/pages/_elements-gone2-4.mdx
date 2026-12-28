@@ -1,0 +1,12 @@
+import WishDeskAnatomy from '../components/figures/elements2/wish-desk/wish-desk-anatomy.tsui';
+import TrialSound from '../components/figures/elements2/trial-sound.tsui';
+
+<TrialSound />
+
+# Midnight desk
+
+A function that reaches for an element that has left the page could stop with an error. With `?.`, the call does nothing instead. Press the stick to snap it and make your wish, then reach for it again.
+
+<WishDeskAnatomy />
+
+Idea test: the stick between finger and thumb snaps only while it is whole, reaching for it once it lies broken on the desk does nothing and nothing breaks, and that is exactly `stick?.animate(…)` on the element inside `@if (whole)`.

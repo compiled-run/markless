@@ -1,8 +1,9 @@
-import { readFileSync } from 'node:fs';
-import { gzipSync } from 'node:zlib';
 import type { LinkResolveContext } from '../link-driver.ts';
-import { planCall, setupCallLabel, sha256, type PlannedCall } from './call-plan.ts';
-import { callRuns, runResultFiles, type CallRuns, type CallRunsOptions } from './call-runs.ts';
+import type { ModuleSources } from '../module-sources.ts';
+import { gzipBytes } from '../build/gzip-bytes.ts';
+import { sha256Hex } from '../content-hash.ts';
+import { planCall, setupCallLabel, type PlannedCall } from './call-plan.ts';
+import { callRuns, type CallRuns, type CallRunsOptions } from './call-runs.ts';
 import type { SetupCall } from './candidates.ts';
 import { isDataModule } from '../hooks/call-reach.ts';
 import {
@@ -13,8 +14,8 @@ import {
 	type SetupCostDecision,
 } from './cost-model.ts';
 import { valueDifference } from './differences.ts';
-import type { SetupRunOutput } from './evaluate.ts';
 import type { SetupReason } from './policy.ts';
+import type { SetupRunOutput } from './evaluate.ts';
 import { unpackStoredValue } from './stored-setup-runtime.ts';
 
 export type SetupDecision = {
@@ -30,7 +31,10 @@ export type SetupDecision = {
 	readonly inputs?: { readonly modules: readonly string[]; readonly files: readonly string[] };
 };
 
-export type SetupDecideOptions = CallRunsOptions & { readonly display: (path: string) => string };
+export type SetupDecideOptions = CallRunsOptions & {
+	readonly display: (path: string) => string;
+	readonly sources: ModuleSources;
+};
 
 /**
  * Decides each call of one module on its own: the analysis first, then two runs, then the cost model. Anything that
@@ -45,7 +49,7 @@ export async function decideSetupCalls(
 	const labels = calls.map((call) => setupCallLabel(call, options.display(importer)));
 	const plans = await Promise.all(
 		calls.map((call, index) =>
-			safely(labels[index]!, () => planCall(context, importer, call, options.display)),
+			safely(labels[index]!, () => planCall(context, options.sources, importer, call, options.display)),
 		),
 	);
 	const runnable = plans.filter(isPlanned).filter((plan) => !boundedRefusal(plan));
@@ -54,17 +58,17 @@ export async function decideSetupCalls(
 			? new Map<string, CallRuns>()
 			: await safely(labels[0]!, () =>
 					callRuns(context, importer, runnable, options, (plan, first) =>
-						worthSecondRun(plan, first, options),
+						worthSecondRun(context, plan, first, options),
 					),
 				);
-	return plans.map((plan, index): SetupDecision => {
+	return Promise.all(plans.map(async (plan, index): Promise<SetupDecision> => {
 		if (isDecision(plan)) return plan;
 		if (!isPlanned(plan)) return { call: labels[index]!, chosen: false, reasons: [...plan] };
 		const bounded = boundedRefusal(plan);
 		if (bounded) return { call: plan.label, chosen: false, reasons: [...plan.reasons, bounded] };
 		if (isDecision(runs)) return { ...runs, call: plan.label };
-		return decidedSafely(plan, runs.get(plan.codeKey)!, options);
-	});
+		return safely(plan.label, () => decided(context, plan, runs.get(plan.codeKey)!, options));
+	}));
 }
 
 export async function decideSetupCall(
@@ -118,14 +122,6 @@ async function safely<T>(label: string, decide: () => Promise<T>): Promise<T | S
 	}
 }
 
-function decidedSafely(plan: PlannedCall, runs: CallRuns, options: SetupDecideOptions): SetupDecision {
-	try {
-		return decided(plan, runs, options);
-	} catch (error) {
-		return couldNotDecide(plan.label, error);
-	}
-}
-
 type Run = Extract<SetupRunOutput, { ok: true }>;
 
 /** What storing a call's first-run result would cost the visitor, or why it can't be stored at all. */
@@ -147,11 +143,13 @@ function firstRunRefusal(first: SetupRunOutput): SetupReason | null {
 	return null;
 }
 
-function priced(plan: PlannedCall, first: Run, options: SetupDecideOptions): Priced {
-	const stored = readFileSync(runResultFiles(options.workDir, plan.codeKey)[0]);
+async function priced(
+	context: LinkResolveContext,
+	plan: PlannedCall, first: Run, options: SetupDecideOptions): Promise<Priced> {
+	const stored = first.result;
 	const files = first.reads.map((read) => read.file!);
-	const key = sha256(
-		JSON.stringify([plan.codeKey, files.map((path) => sha256(readFileSync(path)))]),
+	const key = (
+		await sha256Hex(JSON.stringify([plan.codeKey, first.reads.map((read) => read.sha)]))
 	).slice(0, 16);
 	const inputs = {
 		modules: plan.reach.modules.map(options.display),
@@ -169,32 +167,49 @@ function priced(plan: PlannedCall, first: Run, options: SetupDecideOptions): Pri
 				text: `a sync call's result of ${stored.length} bytes is over the ${INLINE_SETUP_MAX_BYTES}-byte inline limit`,
 			},
 		};
-	const read = [...files, ...plan.reach.modules.filter(isDataModule)];
+	const dataBytes = await Promise.all(
+		plan.reach.modules
+			.filter(isDataModule)
+			.map(async (module) => gzipBytes((await options.sources.textOf(context, module)) ?? '')),
+	);
 	const cost = storingSetupPays({
-		resultGzipBytes: gzipSync(stored).length,
-		inputGzipBytes: read.reduce((total, path) => total + gzipSync(readFileSync(path)).length, 0),
+		resultGzipBytes: await gzipBytes(stored),
+		inputGzipBytes: [...first.reads.map((read) => read.gzipBytes!), ...dataBytes].reduce(
+			(total, bytes) => total + bytes,
+			0,
+		),
 		...(first.work === undefined ? {} : { work: first.work }),
 	});
 	return { stored, key, inputs, carried, cost };
 }
 
 /** A second run only checks a result the first run says is worth storing. */
-export function worthSecondRun(plan: PlannedCall, first: SetupRunOutput, options: SetupDecideOptions): boolean {
+export async function worthSecondRun(
+	context: LinkResolveContext,
+	plan: PlannedCall,
+	first: SetupRunOutput,
+	options: SetupDecideOptions,
+): Promise<boolean> {
 	if (firstRunRefusal(first)) return false;
-	const price = priced(plan, first as Run, options);
+	const price = await priced(context, plan, first as Run, options);
 	return !price.refusal && price.cost!.store;
 }
 
 // The first run's checks and the cost model, then the second run's check.
-function decided(plan: PlannedCall, { runs, reused }: CallRuns, options: SetupDecideOptions): SetupDecision {
+async function decided(
+	context: LinkResolveContext,
+	plan: PlannedCall,
+	{ runs, reused }: CallRuns,
+	options: SetupDecideOptions,
+): Promise<SetupDecision> {
 	const declined = (
 		reasons: readonly SetupReason[],
 		extra: Partial<SetupDecision> = {},
 	): SetupDecision => ({ call: plan.label, chosen: false, reasons: [...plan.reasons, ...reasons], ...extra });
-	const [first, second] = runs as [SetupRunOutput, SetupRunOutput | undefined];
+	const [first, second] = runs as readonly [SetupRunOutput, SetupRunOutput | undefined];
 	const refusal = firstRunRefusal(first);
 	if (refusal) return declined([refusal]);
-	const price = priced(plan, first as Run, options);
+	const price = await priced(context, plan, first as Run, options);
 	const finished: SetupReason = {
 		basis: 'checked',
 		text: 'finished in the build host, and its result is plain data',
@@ -206,7 +221,7 @@ function decided(plan: PlannedCall, { runs, reused }: CallRuns, options: SetupDe
 	if (!second.ok)
 		return declined([finished, { basis: 'checked', text: `the second run failed: ${second.reason}` }]);
 	if ((first as Run).sha !== second.sha)
-		return declined([finished, { basis: 'checked', text: differenceText(plan, options) }]);
+		return declined([finished, { basis: 'checked', text: describeDifference((first as Run).result, second.result) }]);
 	if (second.repeatSha !== undefined && second.repeatSha !== second.sha)
 		return declined([
 			finished,
@@ -257,11 +272,6 @@ function dataModuleReasons(plan: PlannedCall, options: SetupDecideOptions): Setu
 			text: `reads ${data.map(options.display).join(', ')}, frozen in its runs, so the call itself writes none; that no other module writes them after they load is assumed, not proven`,
 		},
 	];
-}
-
-function differenceText(plan: PlannedCall, options: SetupDecideOptions): string {
-	const [a, b] = runResultFiles(options.workDir, plan.codeKey);
-	return describeDifference(readFileSync(a), readFileSync(b));
 }
 
 function costText(cost: SetupCostDecision, bytes: number): string {

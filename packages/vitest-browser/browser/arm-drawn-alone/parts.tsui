@@ -1,0 +1,19 @@
+import { state } from '@markless/core';
+import type { Children } from '@markless/core';
+import { drew } from './api.ts';
+
+export function Counter({ name }: { name: string }) @{
+	let hits = state(0);
+	const label = drew(name);
+
+	<button type="button" data-counter={name} onClick={() => (hits = hits + 1)}>{label} {hits}</button>
+}
+
+export function Frame({ name, children }: { name: string; children: Children }) @{
+	const label = drew(name);
+
+	<section>
+		<h2>{label}</h2>
+		{children}
+	</section>
+}

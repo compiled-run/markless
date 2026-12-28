@@ -3,6 +3,9 @@ import { dirname, resolve } from 'pathe';
 import { existsSync, readFileSync } from 'node:fs';
 import { marklessClient } from '../src/rolldown.ts';
 import { moduleIdFor } from '../src/module-id.ts';
+import { listFiles } from '../src/build/folder-files.ts';
+import { isStoredFile } from '../src/installed-files.ts';
+import { createModuleSources } from '../src/module-sources.ts';
 import { callBuildStart, callLoad, callTransform } from './helpers.ts';
 
 // A headless component package ships its parts through a barrel, and an app may
@@ -96,13 +99,13 @@ export function App() @{
 	expect(renderData).not.toContain('"Badge"');
 });
 
-test('a barrel re-export that does not resolve names the specifier it could not follow', async () => {
+test('a re-export of a file that is not there names the file that wrote it, and its line', async () => {
 	await expect(
 		transformApp(`import * as broken from './broken-barrel.ts';
 export function App() @{
 	<broken.gone />
 }`),
-	).rejects.toThrow(/MARKLESS_COMPONENT_BARREL_UNRESOLVED.*missing-part\.tsui/s);
+	).rejects.toThrow(/MARKLESS_IMPORT_NOT_FOUND.*missing-part\.tsui.*broken-barrel\.ts:\d+:\d+/s);
 });
 
 test.each([
@@ -207,10 +210,12 @@ test('static barrel reads are watched per importing transform including cached l
 	const context = { resolve: fileResolve(), addWatchFile };
 	const result = await linkBarrelComponentInterfaces(
 		context,
+		createModuleSources(),
 		appFilename,
 		[{ source: './throwing-barrel.ts' }],
 		artifacts,
 		(filename, source) => ({ filename, source, symbols: [] }),
+		{ getRoot: () => undefined, listFiles, isFile: isStoredFile },
 	);
 	expect(result.children.some((child) => child.source === leaf)).toBe(true);
 	for (const dependency of [
@@ -223,10 +228,12 @@ test('static barrel reads are watched per importing transform including cached l
 	addWatchFile.mockClear();
 	await linkBarrelComponentInterfaces(
 		context,
+		createModuleSources(),
 		appFilename,
 		[{ source: './mixed-barrel.ts' }],
 		artifacts,
 		(filename, source) => ({ filename, source, symbols: [] }),
+		{ getRoot: () => undefined, listFiles, isFile: isStoredFile },
 	);
 	expect(addWatchFile).toHaveBeenCalledWith(`${fixtures}/mixed-barrel.ts`);
 	expect(addWatchFile).not.toHaveBeenCalledWith(`${fixtures}/throwing-barrel.ts`);

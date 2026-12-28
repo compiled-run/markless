@@ -12,13 +12,16 @@ import {
 	resolveGraphPath,
 	semanticAliasMap,
 	splitStaticGraphPath,
+	valueAtPath,
 } from '../../artifact-helpers/graph-paths.ts';
 import { asyncKeyInputs, asyncReach } from '../paired-async-values.ts';
 import { TEMPLATE_EXPRESSION_GRAPH_NODE_PREFIX } from '../public-render/boundary-runner.ts';
 import { asyncInputBesideValueDiagnostic, managedAriaBusyDiagnostic } from './diagnostics.ts';
-import { FIELD_TAGS, FOCUSED_FIELD_EVENTS, reachedFunctionSpans, writesEachRun } from './event-field-reads.ts';
+import { FIELD_TAGS, FOCUSED_FIELD_EVENTS, reachedFunctionSpans, writesEachRun, writesFieldAsTyped, writesNumber } from './event-field-reads.ts';
+import { resolveSharedInstanceGraphPath, type SharedInstanceGraph } from './collect-shared.ts';
 import { spreadHostsField } from './spread-hosts.ts';
 import type { ModuleSemantics } from './shared-ast.ts';
+import { answersText, expressionAt } from './text-answers.ts';
 import type { AuthoredAriaBusy, MutableSemanticGraphArtifact } from './types.ts';
 
 type RefreshGraph = Pick<
@@ -389,28 +392,13 @@ export function markBoundFieldWrites(
 	});
 }
 
-/**
- * A handler notes what it writes unless each write to a state its field shows is made in its first run, every time: then
- * what the field paints answers the handler that ran last. What a prop, a shared value or a spread brings is out of sight.
- */
-export function markNotedFieldWrites(
-	graph: Omit<RefreshGraph, 'events'> & Pick<MutableSemanticGraphArtifact, 'events' | 'markup'>,
-	hostParents: ReadonlyMap<string, string>,
+// What an expression over a keyed row names, which is not one graph path; a name from elsewhere leaves it out of sight.
+function rowReadNodes(
+	graph: RefreshGraph,
 	semantic: () => ModuleSemantics,
-): void {
-	if (!graph.events.some((event) => event.fieldReads)) return;
-	const { hostsById, bindingsById, readNodes, inputsOf } = refreshContext(graph);
-	const spreads = new Set(spreadHostsField(graph.markup.chunks).spreadHosts?.map((host) => host.hostNodeId));
-	const inSight = (node: string) => {
-		const binding = bindingsById.get(node);
-		return (
-			(binding?.kind === 'state' || (binding?.kind === 'computed' && !binding.async)) &&
-			!binding.sharedDefinitionId &&
-			!binding.storage
-		);
-	};
-	// What an expression over a keyed row names, which is not one graph path; a name from elsewhere leaves it out of sight.
-	const rowNodes = (read: SemanticTemplateRead): ReadonlyArray<string> | undefined => {
+	readNodes: (read: SemanticTemplateRead) => ReadonlyArray<string>,
+): (read: SemanticTemplateRead) => ReadonlyArray<string> | undefined {
+	return (read: SemanticTemplateRead): ReadonlyArray<string> | undefined => {
 		const span = read.sourceSpan;
 		if (read.computedGraphNodeId || !span || readNodes(read).length > 0) return undefined;
 		const bindings = graphBindingMap(graph, null, read.componentName);
@@ -431,6 +419,29 @@ export function markNotedFieldWrites(
 		}
 		return nodes;
 	};
+}
+
+/**
+ * A handler notes what it writes unless each write to a state its field shows is made in its first run, every time: then
+ * what the field paints answers the handler that ran last. What a prop, a shared value or a spread brings is out of sight.
+ */
+export function markNotedFieldWrites(
+	graph: Omit<RefreshGraph, 'events'> & Pick<MutableSemanticGraphArtifact, 'events' | 'markup'>,
+	hostParents: ReadonlyMap<string, string>,
+	semantic: () => ModuleSemantics,
+): void {
+	if (!graph.events.some((event) => event.fieldReads)) return;
+	const { hostsById, bindingsById, readNodes, inputsOf } = refreshContext(graph);
+	const spreads = new Set(spreadHostsField(graph.markup.chunks).spreadHosts?.map((host) => host.hostNodeId));
+	const inSight = (node: string) => {
+		const binding = bindingsById.get(node);
+		return (
+			(binding?.kind === 'state' || (binding?.kind === 'computed' && !binding.async)) &&
+			!binding.sharedDefinitionId &&
+			!binding.storage
+		);
+	};
+	const rowNodes = rowReadNodes(graph, semantic, readNodes);
 	const runsAtOnce = (event: RefreshGraph['events'][number]): boolean => {
 		if (!FIELD_TAGS.has(hostsById.get(event.hostNodeId)?.tagName ?? '') || spreads.has(event.hostNodeId)) return false;
 		const shown = graph.templateReads.flatMap((read) =>
@@ -464,3 +475,105 @@ export function markNotedFieldWrites(
 		event.fieldReads && !runsAtOnce(event) ? { ...event, notesFieldWrites: true as const } : event,
 	);
 }
+
+const FOLLOWED_EVENTS: ReadonlySet<string> = new Set(['input', 'change']);
+
+/**
+ * A handler that writes the state its own field shows, where what is shown may differ from what was typed: a value worked
+ * out from it, or one the handler changes first. The write may leave the state as it was, and then nothing paints the field.
+ * A write beside what the field shows is a draft of its own, and one after an `await` may answer older text: both leave it.
+ */
+export function markFieldFollows(
+	graph: Omit<RefreshGraph, 'events'> & Pick<MutableSemanticGraphArtifact, 'events'>,
+	semantic: () => ModuleSemantics,
+): void {
+	if (!graph.events.some((event) => event.fieldReads)) return;
+	const { hostsById, bindingsById, readNodes } = refreshContext(graph);
+	const rowNodes = rowReadNodes(graph, semantic, readNodes);
+	const statesBehind = (node: string, path: ReadonlyArray<string>, seen: ReadonlySet<string> = new Set()): ReadonlyArray<ShownPart> => {
+		const binding = bindingsById.get(node);
+		if (binding?.kind !== 'computed') return [{ node, path }];
+		return seen.has(node)
+			? []
+			: (binding.dependencies ?? []).flatMap((read) => statesBehind(read.graphNodeId, read.path, new Set([...seen, node])));
+	};
+	const shownBy = (read: SemanticTemplateRead): ReadonlyArray<ShownPart> => {
+		const [root, ...path] = splitStaticGraphPath(read.source);
+		const row = rowNodes(read);
+		if (row) return root ? row.map((node) => ({ node, path })) : [];
+		return readNodes(read).flatMap((node) => statesBehind(node, read.computedGraphNodeId ? [] : path));
+	};
+	graph.events = graph.events.map((event) => {
+		if (event.handlerIsAsync || event.handlerReturnsPromise) return event;
+		if (!event.fieldReads || !event.handlerSpan || !FOLLOWED_EVENTS.has(event.eventName)) return event;
+		if (!FOLLOWED_TAGS.has(hostsById.get(event.hostNodeId)?.tagName ?? '')) return event;
+		const spans = reachedFunctionSpans(semantic(), event.handlerSpan);
+		const writes = graph.stateWrites.flatMap((write) => {
+			const at = write.targetSpan?.start;
+			if (at === undefined || !spans.some((span) => at >= span.start && at <= span.end)) return [];
+			const node = write.rowRepeatId
+				? graph.keyedRepeats.find((repeat) => repeat.id === write.rowRepeatId)?.collectionGraphNodeId
+				: writtenNode(graph, write);
+			return node ? [{ node, path: splitStaticGraphPath(write.target).slice(1), write, at }] : [];
+		});
+		for (const read of graph.templateReads) {
+			if (read.hostNodeId !== event.hostNodeId || read.target.kind !== 'property') continue;
+			const property = read.target.name;
+			if (property !== 'value' && property !== 'checked') continue;
+			const parts = shownBy(read);
+			const shown = writes.filter(({ node, path }) =>
+				parts.some((part) => part.node === node && path.every((name, at) => (part.path[at] ?? name) === name)),
+			);
+			if (shown.every(({ write, at }) => write.target === read.source && writesFieldAsTyped(semantic(), at))) continue;
+			return { ...event, fieldFollows: { property, graphNodeIds: [...new Set(shown.map(({ node }) => node))] } };
+		}
+		return event;
+	});
+}
+
+type ShownPart = { readonly node: string; readonly path: ReadonlyArray<string> };
+
+// A select offers only its options, so nothing in it is refused.
+const FOLLOWED_TAGS: ReadonlySet<string> = new Set(['input', 'textarea']);
+
+/** An input shows a number when its type says so, or when what it shows is not known to be text. */
+export function markNumberFields(
+	graph: Omit<RefreshGraph, 'templateReads'> & Pick<MutableSemanticGraphArtifact, 'templateReads'> & SharedInstanceGraph,
+	semantic: () => ModuleSemantics,
+): void {
+	const isValue = (read: SemanticTemplateRead) => read.target.kind === 'property' && read.target.name === 'value';
+	if (!graph.templateReads.some(isValue)) return;
+	const hostsById = new Map(graph.hostNodes.map((host) => [host.id, host]));
+	const resolve = (source: string, componentName: string | undefined, definitionId?: string) => {
+		const [root, ...path] = splitStaticGraphPath(source);
+		const binding = root && graphBindingMap(graph, definitionId ?? null, componentName).get(root);
+		return binding ? { binding, path } : definitionId ? null : resolveSharedInstanceGraphPath(source, graph, componentName);
+	};
+	const written = graph.stateWrites.map((write) => ({ write, to: resolve(write.target, write.componentName, write.sharedDefinitionId) }));
+	const storesText = ({ valueSpan }: RefreshGraph['stateWrites'][number]) =>
+		!!valueSpan && answersText(semantic(), expressionAt(semantic(), valueSpan), () => false);
+	// Text to start with and never given a number; or from elsewhere, and only given text.
+	const isTextState = (source: string, componentName: string | undefined): boolean => {
+		const shown = resolve(source, componentName);
+		if (shown?.binding.kind !== 'state') return false;
+		const writes = written.flatMap(({ write, to }) =>
+			to?.binding === shown.binding && to.path.every((name, at) => (shown.path[at] ?? name) === name) ? [write] : [],
+		);
+		return typeof valueAtPath(shown.binding.initialValue, shown.path) === 'string'
+			? !writes.some(({ targetSpan }) => targetSpan && writesNumber(semantic(), targetSpan.start))
+			: writes.length > 0 && writes.every(storesText);
+	};
+	const showsText = (read: SemanticTemplateRead): boolean =>
+		!!read.sourceSpan &&
+		answersText(semantic(), expressionAt(semantic(), read.sourceSpan), (path) => isTextState(path.join('.'), read.componentName));
+	graph.templateReads = graph.templateReads.map((read) => {
+		const host = hostsById.get(read.hostNodeId);
+		if (!isValue(read) || host?.tagName !== 'input' || host.inputReadonly) return read;
+		const { inputType = 'text' } = host;
+		return NUMBER_TYPES.has(inputType) || (NUMBER_TEXT_TYPES.has(inputType) && !showsText(read)) ? { ...read, numberField: true as const } : read;
+	});
+}
+
+const NUMBER_TYPES: ReadonlySet<string> = new Set(['number', 'unknown']);
+// The types a visitor types a number into as text.
+const NUMBER_TEXT_TYPES: ReadonlySet<string> = new Set(['text', 'tel', 'search']);

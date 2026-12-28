@@ -1,0 +1,110 @@
+name: VS Code extension
+
+# Packs packages/vscode once and publishes that one file to the Visual Studio Marketplace and to Open VSX.
+#
+# Started by hand at a tag: gh workflow run vscode-extension.yml --ref extension-v0.3.0 -f publish=true
+# Without publish=true it only packs, at any ref, and keeps the file as an artifact.
+#
+# DO NOT RENAME THIS FILE OR THE ENVIRONMENT. Both stores trust this file name and the `extension-stores` environment by
+# name, and publish for no other. There is no stored token: each store trades GitHub's identity token for one that lasts minutes.
+
+on:
+    workflow_dispatch:
+        inputs:
+            publish:
+                description: 'Publish to both stores. Only at the tag extension-v<version>. Off packs the file and stops.'
+                type: boolean
+                default: false
+
+# Publishing cannot be undone, so a run in flight is never cancelled.
+concurrency:
+    group: vscode-extension
+    cancel-in-progress: false
+
+permissions:
+    contents: read
+
+defaults:
+    run:
+        working-directory: packages/vscode
+
+jobs:
+    pack:
+        if: github.repository == 'compiled-run/markless'
+        runs-on: ubuntu-latest
+        timeout-minutes: 10
+        outputs:
+            sha256: ${{ steps.pack.outputs.sha256 }}
+        steps:
+            - uses: actions/checkout@v4
+              with:
+                  fetch-depth: 0
+                  persist-credentials: false
+            - uses: actions/setup-node@v4
+              with:
+                  node-version: 24
+            - name: Publish only a tagged commit of main
+              if: inputs.publish
+              run: |
+                  set -euo pipefail
+                  expected="refs/tags/extension-v$(node -p "require('./package.json').version")"
+                  if [ "$GITHUB_REF" != "$expected" ]; then
+                    echo "::error::Started at $GITHUB_REF, but package.json asks for $expected."
+                    exit 1
+                  fi
+                  if ! git merge-base --is-ancestor HEAD origin/main; then
+                    echo "::error::The tagged commit is not on main."
+                    exit 1
+                  fi
+            - run: npm ci --ignore-scripts
+            - run: npm run typecheck
+            - id: pack
+              name: Pack
+              run: |
+                  set -euo pipefail
+                  npm run package -- --out extension.vsix
+                  sha256sum extension.vsix | tee -a "$GITHUB_STEP_SUMMARY"
+                  echo "sha256=$(sha256sum extension.vsix | cut -d' ' -f1)" >> "$GITHUB_OUTPUT"
+            - uses: actions/upload-artifact@v4
+              with:
+                  name: extension
+                  path: packages/vscode/extension.vsix
+                  if-no-files-found: error
+
+    # One job for each store, so a store that failed can be run again alone.
+    publish:
+        needs: pack
+        if: inputs.publish
+        runs-on: ubuntu-latest
+        timeout-minutes: 10
+        environment: extension-stores
+        permissions:
+            contents: read
+            id-token: write
+        strategy:
+            fail-fast: false
+            matrix:
+                include:
+                    - store: Visual Studio Marketplace
+                      command: vsce publish --oidc --packagePath extension.vsix
+                    - store: Open VSX
+                      command: ovsx publish --trusted-publishing --packagePath extension.vsix
+        name: publish (${{ matrix.store }})
+        steps:
+            - uses: actions/checkout@v4
+              with:
+                  persist-credentials: false
+            - uses: actions/setup-node@v4
+              with:
+                  node-version: 24
+            - run: npm ci --ignore-scripts
+            - uses: actions/download-artifact@v4
+              with:
+                  name: extension
+                  path: packages/vscode
+            - name: Check that it is the packed file
+              env:
+                  SHA256: ${{ needs.pack.outputs.sha256 }}
+              run: echo "$SHA256  extension.vsix" | sha256sum --check
+            - name: Publish
+              run: npx --no-install ${{ matrix.command }}

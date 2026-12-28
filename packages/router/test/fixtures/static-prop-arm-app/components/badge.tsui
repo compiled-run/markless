@@ -1,0 +1,13 @@
+import { state } from '@markless/core';
+
+export default function Badge({ kind }: { readonly kind: 'button' | 'label' }) @{
+	let name = state('Lalo');
+
+	<figure>
+		@if (kind === 'button') {
+			<button type="button" data-rename data-name={name === 'Lalo' ? 'own' : 'other'} onClick={() => (name = 'Jorge')}>{name}</button>
+		} @else {
+			<p>{name}</p>
+		}
+	</figure>
+}

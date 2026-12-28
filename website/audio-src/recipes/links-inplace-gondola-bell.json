@@ -1,0 +1,12 @@
+{
+	"event": "links-inplace-gondola-bell",
+	"range": [400, 1200],
+	"takes": [
+		{
+			"take": "a",
+			"says": "Pulling a district sign's cord: a real tram bell, struck once by the pull",
+			"layers": [{ "files": ["freesound/448366.mp3@6620+900", "freesound/448366.mp3@3920+900", "freesound/448366.mp3@11420+900"], "filters": [{ "type": "highpass", "freq": 300 }], "env": { "attack": 2, "hold": 300, "decay": 700 } }],
+			"bus": { "tail": -50, "fade": 120 }
+		}
+	]
+}
