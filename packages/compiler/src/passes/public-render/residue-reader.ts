@@ -901,6 +901,8 @@ function componentResidueLocals(
 		{ name: `marklessScript${index}`, source },
 		...names.map((name) => ({ name, source: `marklessScript${index}.${name}` })),
 	]);
+	const authored = (node: Node) =>
+		nodeSourceWithBuildResults(node, input.source.source, input.semanticGraph.buildResultCalls);
 	const declared = body.flatMap(
 		(statement) => {
 			if (statement.type === 'FunctionDeclaration') {
@@ -916,14 +918,14 @@ function componentResidueLocals(
 			}
 			if (statement.type !== 'VariableDeclaration') return [];
 			return statement.declarations.flatMap(({ id, init }) => {
-				if (!init || (statement.kind !== 'const' && isReassigned(id))) return [];
+				const isChanged = statement.kind !== 'const' && isReassigned(id);
+				// Its statements cannot run here: the first value stands in, and the build has warned of it.
+				if (isChanged && id.type === 'Identifier')
+					return scripted.has(id.name) || graphNames.has(id.name) || sharedNames.has(id.name)
+						? []
+						: [{ name: id.name, source: init ? authored(init) : 'undefined' }];
+				if (!init || isChanged) return [];
 				const name = getIdentifierName(id);
-				const authored = (node: Node) =>
-					nodeSourceWithBuildResults(
-						node,
-						input.source.source,
-						input.semanticGraph.buildResultCalls,
-					);
 				if (name)
 					return !graphNames.has(name) && !sharedNames.has(name)
 						? [{ name, source: authored(init) }]

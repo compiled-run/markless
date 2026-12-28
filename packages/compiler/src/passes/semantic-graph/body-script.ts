@@ -14,11 +14,15 @@ type Statement = {
 	readonly runsOnlyInBody: boolean;
 	/** Values from elsewhere that it changes. */
 	readonly foreign: ReadonlySet<ModuleBinding>;
+	readonly statesSet: ReadonlySet<ModuleBinding>;
+	readonly statesRead: ReadonlySet<ModuleBinding>;
 };
 
 export type BodyScript = {
 	readonly declares: ReadonlyArray<ModuleBinding>;
 	readonly statements: ReadonlyArray<Node>;
+	/** States the statements set and never read: a second run sets a local of that name instead. */
+	readonly setsAside: ReadonlyArray<ModuleBinding>;
 };
 
 export type BodyReading = {
@@ -36,10 +40,10 @@ export type BodyChange = {
 
 /** One expression that runs the statements and gives an object of the names they declare. */
 export const bodyScriptSource = (
-	{ declares, statements }: BodyScript,
+	{ declares, statements, setsAside }: BodyScript,
 	sourceOf: (statement: Node) => string,
 ): string =>
-	`(()=>{${statements.map(sourceOf).join('\n')}\nreturn {${declares.map(({ name }) => name).join(',')}};})()`;
+	`(()=>{${setsAside.length ? `let ${setsAside.map(({ name }) => name).join(',')};` : ''}${statements.map(sourceOf).join('\n')}\nreturn {${declares.map(({ name }) => name).join(',')}};})()`;
 
 /**
  * The body statements behind each local that changes after it is declared, in their order.
@@ -80,9 +84,13 @@ export function readBody(body: ReadonlyArray<Node>, semantics: ModuleSemantics):
 		scripts: scripts.flatMap((script) => {
 			const ordered = statements.filter((statement) => script.has(statement));
 			const declares = ordered.flatMap((statement) => [...statement.declares]);
-			const runnable = ordered.every(({ runsOnlyInBody }) => !runsOnlyInBody);
+			const setsAside = [...new Set(ordered.flatMap(({ statesSet }) => [...statesSet]))];
+			const runnable = ordered.every(
+				({ runsOnlyInBody, statesRead }) =>
+					!runsOnlyInBody && !setsAside.some((name) => statesRead.has(name)),
+			);
 			return runnable && declares.length > 0
-				? [{ declares, statements: ordered.map(({ node }) => node) }]
+				? [{ declares, statements: ordered.map(({ node }) => node), setsAside }]
 				: [];
 		}),
 	};
@@ -161,6 +169,8 @@ function readStatement(
 	const running: Uses = { reads: new Set(), changes: new Set() };
 	const called: Uses = { reads: new Set(), changes: new Set() };
 	const foreign = new Set<ModuleBinding>();
+	const statesSet = new Set<ModuleBinding>();
+	const statesRead = new Set<ModuleBinding>();
 	let runsOnlyInBody = leavesBody(node);
 	for (const reference of semantics.references) {
 		if (reference.node.start < node.start || reference.node.end > node.end) continue;
@@ -181,6 +191,16 @@ function readStatement(
 					? depth === 0
 					: ancestors[depth - 1]?.type === 'VariableDeclarator' && depth === 2),
 		);
+		if (isStateBinding(binding, semantics)) {
+			if (reference.isWrite && !inFunction) {
+				statesSet.add(binding);
+				const write = ancestors.at(-1);
+				if (write?.type === 'UpdateExpression' || (write?.type === 'AssignmentExpression' && write.operator !== '='))
+					statesRead.add(binding);
+				continue;
+			}
+			statesRead.add(binding);
+		}
 		const uses = inFunction ? called : running;
 		uses.reads.add(binding);
 		const change = changeTo(reference, ancestors, binding, semantics);
@@ -192,7 +212,17 @@ function readStatement(
 		if (change === null && !inFunction && mightFill(reference.node, ancestors, binding, semantics))
 			foreign.add(binding);
 	}
-	return { node, declares, running, called, runsOnlyInBody, foreign };
+	return { node, declares, running, called, runsOnlyInBody, foreign, statesSet, statesRead };
+}
+
+function isStateBinding(binding: ModuleBinding, semantics: ModuleSemantics): boolean {
+	const declarator = binding.declarations[0] && semantics.parentOf(binding.declarations[0]);
+	const callee =
+		declarator?.type === 'VariableDeclarator' && declarator.init?.type === 'CallExpression'
+			? declarator.init.callee
+			: null;
+	const imported = callee?.type === 'Identifier' ? semantics.referenceOf(callee)?.binding?.import : undefined;
+	return imported?.specifier === '@markless/core' && imported.name === 'state';
 }
 
 /** `own`: the binding, or a value the body made. `foreign`: a value from elsewhere, which only the render itself may change. */
