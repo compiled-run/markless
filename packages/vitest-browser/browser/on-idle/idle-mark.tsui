@@ -1,0 +1,13 @@
+type MarkProps = { name: string };
+
+export function Mark({ name }: MarkProps) @{
+	<em
+		data-mark={name}
+		onIdle={() => {
+			const host = globalThis as { __idleArmRuns?: number };
+			host.__idleArmRuns = (host.__idleArmRuns ?? 0) + 1;
+		}}
+	>
+		{name}
+	</em>
+}
