@@ -1,0 +1,13 @@
+import type { TalkView } from './desk.tsui';
+import Note from './note.tsui';
+
+export default function OpenTalk({ talk }: { readonly talk: TalkView }) @{
+	<section>
+		<Note note={talk.note} />
+		<div>
+			@for (const reply of talk.replies; key reply.id) {
+				<Note note={reply} />
+			}
+		</div>
+	</section>
+}

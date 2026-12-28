@@ -117,7 +117,7 @@ function initialValue(
 			: [];
 	}
 	if (binding.kind !== 'state') return [];
-	if (binding.initialValueKnown === true || !binding.initializerSource) {
+	if (!binding.drawnSource && (binding.initialValueKnown === true || !binding.initializerSource)) {
 		return binding.initialValueKnown === true || 'initialValue' in binding
 			? [{ graphNodeId: binding.id, value: { kind: 'constant', value: binding.initialValue } }]
 			: [];

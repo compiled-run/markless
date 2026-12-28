@@ -1,0 +1,18 @@
+import { computed, state } from '@markless/core';
+
+const load = async () => ({ names: ['ann', 'bob'] });
+
+export default async function Page() @{
+	let names = state<string[]>([]);
+	let count = state(0);
+	const next = computed(() => count + 1);
+	const loaded = await load();
+	names = loaded.names;
+	count = names.length;
+	<div>
+		<b data-count>{count}</b>
+		<b data-next>{next}</b>
+		<ul>@for (const name of names; key name) { <li>{name}</li> }</ul>
+		<button data-add onClick={() => { count++; names.push('eve'); }}>add</button>
+	</div>
+}
