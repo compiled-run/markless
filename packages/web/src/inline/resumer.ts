@@ -1530,11 +1530,7 @@ function runInlineResumer(
 	}
 	const earlyEvents = root.__marklessEarlyEvents;
 	root.__marklessEarlyEvents = 0;
-	if (earlyEvents)
-		for (const event of earlyEvents) {
-			dispatch(event);
-			if (__MARKLESS_INLINE_SYNC_POLICY__) event.__mAgain?.();
-		}
+	if (earlyEvents) for (const run of earlyEvents) run(dispatch);
 	if (__MARKLESS_INLINE_DEBUG__) {
 		try {
 			debugControls?.activate();

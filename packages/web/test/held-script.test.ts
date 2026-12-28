@@ -124,7 +124,7 @@ test('only a page whose handlers can cancel an event carries what cancels an ear
 	const when = { type: 'constant-truthy', value: true };
 	const inPlace = { type: 'submits-in-place' };
 	const cancels = async (events: ReadonlyArray<object>) =>
-		(await renderToString(page(events) as never, {})).includes('__mAgain=');
+		(await renderToString(page(events) as never, {})).includes('requestSubmit.call(');
 	expect(await cancels([event('h1', 'click')])).toBe(false);
 	expect(await cancels([event('h1', 'submit', { syncPolicy: { when: inPlace, actions: ['preventDefault'] } })])).toBe(false);
 	expect(await cancels([event('h1', 'click', { syncPolicy: { when, actions: ['preventDefault'] } })])).toBe(true);
