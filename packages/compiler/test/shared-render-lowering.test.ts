@@ -221,10 +221,10 @@ test('SSR derives a shared computed from the seeded factory nodes', async () => 
 	// Only the component that renders it derives it, and it derives from the
 	// seeded state node rather than a render-body local.
 	expect(ssr).toContain(
-		'marklessSsrRenderStateValues.set("shared:src/components.tsui#session/computed:signedIn",(({read})=>{const data=read("shared:src/components.tsui#session/state:data",[]);const derive=() => data.user !== \'none\';return derive()})',
+		'marklessSsrRenderStateValues.set("shared:src/components.tsui#session/computed:signedIn",((marklessRun)=>{const data=marklessRun.read("shared:src/components.tsui#session/state:data",[]);return (() => data.user !== \'none\')()})',
 	);
 	expect(
-		ssr.split('#session/computed:signedIn",(({read})').length - 1,
+		ssr.split('#session/computed:signedIn",((marklessRun)').length - 1,
 	).toBe(1);
 });
 

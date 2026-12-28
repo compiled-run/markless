@@ -63,7 +63,7 @@ test('a template expression over shared state handed only to a composed child is
 	// The derive itself, not the inert `typeof local !== 'undefined'` guard: the
 	// composing body declares no local for an expression only the child reads.
 	expect(source).toContain(
-		`marklessSsrRenderStateValues.set(${JSON.stringify(propRead?.[1] ?? '')},(({read})=>`,
+		`marklessSsrRenderStateValues.set(${JSON.stringify(propRead?.[1] ?? '')},((marklessRun)=>`,
 	);
 });
 

@@ -4687,13 +4687,12 @@ export function buildAsyncComputedRunnerEmission(
 						input.symbol.dependencies ?? [],
 						input.captureSlots,
 					),
-					constDeclarationNode('run', projection.runnerExpression),
 					returnStatementNode(
-						callNode(identifierNode('run'), [
+						callNode(projection.runnerExpression, [
 							objectNode([
 								propertyNode('key', memberChainNode('context.key')),
 								propertyNode('signal', memberChainNode('context.signal')),
-								shorthandPropertyNode('read'),
+								propertyNode('read', identifierNode(ASYNC_RUNNER_READ)),
 							]),
 						]),
 					),
@@ -4717,8 +4716,11 @@ export function emitAsyncComputedRunnerModuleNodes(
 	return printEmittedModule(buildAsyncComputedRunnerEmission(input));
 }
 
+/** The runner's own name for the graph's read: a plain `read` would hide the author's function or state of that name. */
+const ASYNC_RUNNER_READ = 'marklessRead';
+
 /**
- * `const read = context.graph?.read ? context.graph.read.bind(context.graph) : context.read;`
+ * `const marklessRead = context.graph?.read ? context.graph.read.bind(context.graph) : context.read;`
  *
  * The runner is handed a `read` that works against either shape of context: the
  * compiled graph exposes `context.graph.read`, which has to stay bound to the
@@ -4726,7 +4728,7 @@ export function emitAsyncComputedRunnerModuleNodes(
  */
 function asyncRunnerReadBindingStatement(): Statement {
 	return constDeclarationNode(
-		'read',
+		ASYNC_RUNNER_READ,
 		conditionalNode(
 			optionalMemberNode(memberChainNode('context.graph'), 'read'),
 			callNode(memberChainNode('context.graph.read.bind'), [
@@ -4780,7 +4782,7 @@ function asyncRunnerDependencyStatements(
 					value: read.slot
 						? captureSlotReadNode(read.slot)
 						: graphReadCall({
-								callee: 'read',
+								callee: ASYNC_RUNNER_READ,
 								graphNodeId: read.dependency.graphNodeId,
 								path: read.dependency.path,
 							}),
@@ -4797,7 +4799,7 @@ function asyncRunnerRootRead(read: {
 	return read.slot && read.binding.memberPath.length === 0
 		? captureSlotReadNode(read.slot)
 		: graphReadCall({
-				callee: 'read',
+				callee: ASYNC_RUNNER_READ,
 				graphNodeId: read.binding.graphNodeId,
 				path: read.binding.path,
 			});
