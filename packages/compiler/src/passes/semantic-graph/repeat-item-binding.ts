@@ -104,3 +104,11 @@ export function rowItemLabel(repeat: {
 }): string {
 	return repeat.itemPattern ?? repeat.itemName;
 }
+
+/** The collection as the author wrote it, for messages and for pairing a repeat with its `@for`. */
+export function writtenCollection(repeat: {
+	readonly collectionSource: string;
+	readonly writtenCollectionSource?: string;
+}): string {
+	return repeat.writtenCollectionSource ?? repeat.collectionSource;
+}

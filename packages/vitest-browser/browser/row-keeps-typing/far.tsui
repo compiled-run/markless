@@ -1,0 +1,8 @@
+type FieldProps = { id: string; value: string; onChange: (text: string) => void };
+
+export function Far({ id, value, onChange }: FieldProps) @{
+	<label><input id={id} value={value} onInput={(event) => onChange(event.currentTarget.value)} />@if (!value) { <em>required</em> }</label>
+}
+export function FarWhole(props: FieldProps) @{
+	<label><input id={props.id} value={props.value} onInput={(event) => props.onChange(event.currentTarget.value)} />@if (!props.value) { <em>required</em> }</label>
+}

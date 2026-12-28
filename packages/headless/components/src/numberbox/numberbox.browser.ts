@@ -23,6 +23,7 @@ import FineStep from './scenarios/fine-step.tsui';
 import Form from './scenarios/form.tsui';
 import Invalid from './scenarios/invalid.tsui';
 import MinMaxStep from './scenarios/min-max-step.tsui';
+import PageValue from './scenarios/page-value.tsui';
 import PartReadOnly from './scenarios/part-readonly.tsui';
 import ReadOnly from './scenarios/readonly.tsui';
 import Required from './scenarios/required.tsui';
@@ -809,6 +810,39 @@ test('CSR: onChange fires when the value settles, not per keystroke', async () =
 	await expect.poll(() => el(FirstValue).textContent).toBe('134');
 	await expect.poll(() => el(Calls).textContent).toBe('2');
 });
+
+for (const mode of MODES) {
+	for (const [edit, keys, held] of [
+		['typed', '51{Enter}', '51'],
+		['stepped', '{ArrowUp}', '13'],
+	] as const) {
+		test(`${mode}: a number the page sets is shown after one was ${edit}`, async () => {
+			if (mode === 'CSR') await render(PageValue);
+			else await renderSSR(PageValue);
+			const amount = page.getByTestId('amount');
+			const press = (id: string) => el(page.getByTestId(id)).click();
+
+			await focusSettled(Input);
+			el<HTMLInputElement>(Input).select();
+			await userEvent.keyboard(keys);
+			await expect.poll(() => el(amount).textContent).toBe(held);
+			expect(shown(Input)).toBe(held);
+
+			for (const [id, next] of [['set-40', '40'], ['set-12', '12'], ['clear', '']] as const) {
+				press(id);
+				await expect.poll(() => shown(Input)).toBe(next);
+				await expect.poll(() => el(ValueLabel).textContent).toBe(next);
+				await expect.poll(() => shown(Field)).toBe(next);
+			}
+
+			press('set-40');
+			await expect.poll(() => shown(Input)).toBe('40');
+			await typeInto(Input, '{ArrowUp}');
+			await expect.poll(() => el(amount).textContent).toBe('41');
+			expect(shown(Input)).toBe('41');
+		});
+	}
+}
 
 test('CSR: a locked field ignores every key and calls nothing', async () => {
 	await render(Controlled);

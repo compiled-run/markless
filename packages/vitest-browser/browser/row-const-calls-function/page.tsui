@@ -1,0 +1,45 @@
+import { state } from '@markless/core';
+
+function View({ label, mark }: { label: string; mark: string }) @{
+	let name = state('p');
+	let items = state([{ id: 1 }]);
+	const both = () => label + name;
+	const outer = () => both() + mark;
+	<main>
+		<button data-add onClick={() => { items = [...items, { id: 2 }]; }}>add</button>
+		<button data-rename onClick={() => { name = 'q'; }}>rename</button>
+		<ul data-at="text">
+			@for (const item of items; key item.id) {
+				const said = both();
+				<li>{said}</li>
+			}
+		</ul>
+		<ul data-at="chain">
+			@for (const item of items; key item.id) {
+				const first = outer();
+				const said = first + item.id;
+				<li>{said}</li>
+			}
+		</ul>
+		<ul data-at="branch">
+			@for (const item of items; key item.id) {
+				<li>
+					@if (item.id > 0) {
+						const said = both();
+						<b>{said}</b>
+					}
+				</li>
+			}
+		</ul>
+		<ul data-at="title">
+			@for (const item of items; key item.id) {
+				const said = both();
+				<li title={said}>{item.id}</li>
+			}
+		</ul>
+	</main>
+}
+
+export default function Page() @{
+	<View label="L" mark="!" />
+}

@@ -110,6 +110,7 @@ const warningsOfOneBuild = async (app: string) => {
 	});
 	return warnings.join('\n');
 };
+const unbuildableWarnings = builtOnce(() => warningsOfOneBuild(unbuildable));
 // A flag any one of these apps needed would be 'true' for all of them.
 const onceApps = builtOnce(() =>
 	build([
@@ -172,12 +173,12 @@ test('an app whose lists can all build their rows ships the same bytes as a runt
 });
 
 test('a build that cannot run its client again warns about such a list and still finishes', async () => {
-	expect(await warningsOfOneBuild(unbuildable)).toContain('MARKLESS_ROW_SKIP_REBUILD_UNAVAILABLE');
+	expect(await unbuildableWarnings()).toContain('MARKLESS_ROW_SKIP_REBUILD_UNAVAILABLE');
 });
 
 test('a build that cannot run its client again warns about a handler in an @if that cancels its event, and about no other app', async () => {
 	expect(await warningsOfOneBuild(cancelling)).toContain('MARKLESS_BLOCK_CANCELS_REBUILD_UNAVAILABLE');
-	expect(await warningsOfOneBuild(unbuildable)).not.toContain('MARKLESS_BLOCK_CANCELS_REBUILD_UNAVAILABLE');
+	expect(await unbuildableWarnings()).not.toContain('MARKLESS_BLOCK_CANCELS_REBUILD_UNAVAILABLE');
 });
 
 test('a single client build refuses an @if holding a component with shared() state in a component handed a value it follows, and takes any other', async () => {
@@ -187,7 +188,7 @@ test('a single client build refuses an @if holding a component with shared() sta
 
 test('a build that cannot run its client again warns about a list row whose component holds a list in an @if, and about no other app', async () => {
 	expect(await warningsOfOneBuild(closedLists)).toContain('MARKLESS_CLOSED_ROW_LISTS_REBUILD_UNAVAILABLE');
-	expect(await warningsOfOneBuild(unbuildable)).not.toContain('MARKLESS_CLOSED_ROW_LISTS_REBUILD_UNAVAILABLE');
+	expect(await unbuildableWarnings()).not.toContain('MARKLESS_CLOSED_ROW_LISTS_REBUILD_UNAVAILABLE');
 });
 
 test('an @if a prop decides builds the client once although a caller changes the prop, and a build without the builder refuses it', async () => {
