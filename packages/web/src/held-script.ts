@@ -48,6 +48,9 @@ function eachSource(
 		globalRelay: optional(sources.globalRelay),
 		// Few pages have a drag, so one that does carries this itself and no other page's file grows.
 		dragData: sources.dragData,
+		// Only a whole document serves these.
+		earlyCapture: sources.earlyCapture,
+		earlyPolicy: sources.earlyPolicy,
 		fieldCapture: optional(sources.fieldCapture),
 		inPlaceCheck: optional(sources.inPlaceCheck),
 		inPlaceNavigation: optional(sources.inPlaceNavigation),
