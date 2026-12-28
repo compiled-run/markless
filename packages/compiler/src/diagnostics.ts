@@ -44,6 +44,8 @@ export type CompilerDiagnostic = {
 		readonly readsGlobals?: true;
 		/** A caller that breaks it gets this diagnostic as a warning; without this, its build stops. */
 		readonly warns?: true;
+		/** Only a caller can act on it, so it is said where a build finds one that breaks it, and never here. */
+		readonly atCallers?: true;
 	};
 	/** A component renders `{children}` in an arm that redraws; a build refuses each caller that passes live children. `props: null` means the arm changes on its own. */
 	readonly projectionArm?: {

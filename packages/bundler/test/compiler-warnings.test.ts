@@ -337,6 +337,49 @@ test('a build prints no warning about an @if no caller changes, and the dev serv
 	}
 });
 
+// The component that names the element cannot do anything about an id its caller changes, so its own file never says so.
+const NAMED_FIELD_SOURCE = `import { element, state } from '@markless/core';
+
+function Field({ ...rest }: { id?: string }) @{
+	const input = element<HTMLInputElement | undefined>();
+	<div><label for={input}>Name</label><input {...rest} el={input} /></div>
+}
+
+export function App() @{
+	let which = state('first');
+	<main onClick={() => (which = 'second')}>
+		<Field id={which} />
+	</main>
+}
+`;
+
+test('a changing id is said at the caller in a build, and never at the component that reads it', async () => {
+	const said = (warnings: ReadonlyArray<string>) =>
+		warnings.filter((message) => message.includes('MARKLESS_ELEMENT_OWN_ID_CHANGES'));
+	const root = await createFixture();
+	await writeFile(join(root, 'src/root.tsui'), NAMED_FIELD_SOURCE);
+	const built = capturingLogger();
+	const served = capturingLogger();
+	const config = (customLogger: Logger) => ({
+		configFile: false as const,
+		root,
+		customLogger,
+		plugins: [markless({ executionLog: 'never' })],
+		resolve: { alias: marklessSourceAliases(repoRoot) },
+	});
+	await (await createBuilder({ ...config(built.logger), build: { write: false } })).buildApp();
+	expect(said(built.warnings).length).toBeGreaterThan(0);
+	for (const message of said(built.warnings)) expect(message).toMatch(/<Field>.*which/s);
+
+	const server = await createServer({ ...config(served.logger), server: { middlewareMode: true, ws: false, watch: null } });
+	try {
+		await server.environments.client.transformRequest('/src/root.tsui');
+		expect(said(served.warnings)).toEqual([]);
+	} finally {
+		await server.close();
+	}
+});
+
 const BASKET_SOURCE = `import { shared, state } from '@markless/core';
 
 export const basket = shared(() => {

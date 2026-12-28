@@ -8,7 +8,7 @@ import { buildBaseline, ledgerHistory } from '../benchmarks/perf-guards/baseline
 import { LOAD_PLATFORM } from '../benchmarks/perf-guards/evaluate.mjs';
 
 const ARTIFACT = 'perf-guards-measurement';
-const JOB = 'perf-guards';
+const JOB = 'perf-guards (pages)';
 // Past this many commits with runs, a page falls back to its anchor rather than spending minutes of API calls.
 const MAX_LOOKUPS = 40;
 const POLL_MS = 20_000;

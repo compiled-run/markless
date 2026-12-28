@@ -1,0 +1,21 @@
+import { state } from '@markless/core';
+
+export function Other() @{
+	<section><Picker name="other" /></section>
+}
+
+export function Picker({ name }: { name: string }) @{
+	let open = state(false);
+	let picked = state('none');
+
+	<div>
+		<button data-open onClick={() => (open = true)}>open</button>
+		<b data-picked>{picked}</b>
+		@if (open) {
+			<button data-pick onClick={() => {
+				open = false;
+				picked = `${picked}, ${name}`;
+			}}>pick</button>
+		}
+	</div>
+}

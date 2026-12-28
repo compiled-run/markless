@@ -10,6 +10,7 @@ import ContextKeyboard from './scenarios/context-keyboard.tsui';
 import Controlled from './scenarios/controlled.tsui';
 import Deep from './scenarios/deep.tsui';
 import Disabled from './scenarios/disabled.tsui';
+import OwnIds from './scenarios/own-id.tsui';
 import RadioItems from './scenarios/radio-items.tsui';
 import SlowOpening from './scenarios/slow-opening.tsui';
 import Submenu from './scenarios/submenu.tsui';
@@ -1160,3 +1161,18 @@ test('SSR: a pending long-press timer does not throw when the page goes', async 
 	el('root').remove();
 	await wait(700);
 });
+
+// A panel files its items' elements once more, which must not put back the ids Markless makes.
+for (const mode of MODES) {
+	test(`${mode}: nested items and panels name each other by the ids their author gave`, async () => {
+		if (mode === 'CSR') await render(OwnIds);
+		else await renderSSR(OwnIds);
+
+		const names = (id: string, attribute: string) => document.getElementById(id)?.getAttribute(attribute);
+		expect(names('recent', 'aria-controls')).toBe('recent-panel');
+		expect(names('recent-panel', 'aria-labelledby')).toBe('recent');
+		expect(names('archive', 'aria-controls')).toBe('archive-panel');
+		expect(names('archive-panel', 'aria-labelledby')).toBe('archive');
+		expect(names('panel', 'aria-labelledby')).toBe('open');
+	});
+}

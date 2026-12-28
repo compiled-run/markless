@@ -1,4 +1,3 @@
-import { optimizedDepsToInclude } from '@markless/bundler/preload';
 import { refuseMissingImports } from '@markless/bundler/rolldown';
 import { importSpecifierSpans, type SourceSpan } from '@markless/compiler';
 import { isMarklessSourceFile, refuseOldEnding } from '@markless/compiler/source-files';
@@ -31,9 +30,7 @@ import { behaviorsSourceReference } from '../../../bundler/src/behaviors-source.
 import { scalarPlanSourceReference } from '../../../bundler/src/scalar-plan-source.ts';
 import { servedRenderDataSourceReference } from '../../../bundler/src/served-render-data.ts';
 
-// Dev has to pre-bundle this or the first MDX route discovers it and Vite
-// re-optimizes mid-session.
-export const MDX_ROUTE_RUNTIME_SPECIFIER = '@markless/router/vite/runtime/mdx-route';
+const MDX_ROUTE_RUNTIME_SPECIFIER = '@markless/router/vite/runtime/mdx-route';
 
 type LiteralInstanceRecorder = (
 	source: string,
@@ -46,11 +43,6 @@ export function mdxTransformPlugin(): Plugin {
 	return {
 		name: 'markless-router:mdx',
 		enforce: 'pre',
-		config(config, env) {
-			if (env.command !== 'serve') return undefined;
-			const include = optimizedDepsToInclude([MDX_ROUTE_RUNTIME_SPECIFIER], config);
-			return include.length > 0 ? { optimizeDeps: { include } } : undefined;
-		},
 		configResolved(config) {
 			root = config.root;
 			const markless = config.plugins.find(
@@ -76,6 +68,7 @@ export function mdxTransformPlugin(): Plugin {
 					specifiers: route.specifiers.keys(),
 					spans: () => mdxImportSpans(code, filename, route.specifiers),
 					resolve: (specifier) => this.resolve(specifier, id, { skipSelf: true }),
+					environment: this.environment,
 				});
 				// An MDX page passes only literals, so the bundler can tell which arms each component it renders shows.
 				if (recordInstances) {

@@ -241,6 +241,15 @@ jobs:
                   echo "run_id=${run_id}" >> "$GITHUB_OUTPUT"
                   echo "Ecosystem CI run ${run_id} checks ${SHA}"
 
+            # Three apps built under Node, Bun and Deno on the release commit (runtime-builds.yml). Nothing waits for it.
+            - name: Start the runtime builds on the release commit
+              if: inputs.mode == 'cut' && steps.cut.outputs.resumed != 'true'
+              env:
+                  SHA: ${{ steps.cut.outputs.sha }}
+              run: |
+                  gh workflow run runtime-builds.yml --ref main -f ref="$SHA" ||
+                    echo "::warning::Could not start the runtime builds on ${SHA}; the release goes ahead without them."
+
             # The release commit changes nothing but versions and CHANGELOG.md on a main commit whose
             # push CI run passed, so running ci.yml again would test a tree CI already passed. This
             # proves that by diffing the two trees, then posts each check main requires as a commit

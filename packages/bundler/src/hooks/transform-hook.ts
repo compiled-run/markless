@@ -10,7 +10,7 @@ import { refuseOldEnding } from '@markless/compiler/source-files';
 import type { TransformPluginContext } from 'rolldown';
 import { importedModuleConstants, missingConstantSources } from './module-constants.ts';
 import { normalize } from 'pathe';
-import { throwMissingImports } from './missing-imports.ts';
+import { isMissingImport, throwMissingImports } from './missing-imports.ts';
 import { importedFunctionWrites, missingFunctionWriteSources } from './function-writes.ts';
 import {
 	MARKLESS_EXECUTION_LOG_MODULE_ID,
@@ -294,6 +294,8 @@ function refuseMissingImports(
 		],
 		spans: () => importSpecifierSpans(code, source, { usedAsValue: true }),
 		resolve: (specifier) => pluginContext.resolve(specifier, source, { skipSelf: true }),
+		// Vite's own field; Rolldown's type of the context does not name it.
+		environment: 'environment' in pluginContext ? pluginContext.environment : undefined,
 	});
 }
 
@@ -407,10 +409,11 @@ async function runFirstPassTransform(
 					provisional.moduleImports,
 					moduleLinkArtifacts,
 					interfaceCompileInput(ctx),
+					ctx,
 					provisionalImports,
 				);
-			} catch {
-				throw error;
+			} catch (barrelError) {
+				throw isMissingImport(barrelError) ? barrelError : error;
 			}
 			const provisionalChildren = mergeLinkedModuleChildren(
 				provisionalImports,

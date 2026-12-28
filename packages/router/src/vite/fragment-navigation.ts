@@ -113,17 +113,17 @@ export function startFragmentNavigation(
 	// What downloads last showed: true a fast link, false a slow one.
 	let proven: boolean | undefined;
 	// The downloads that ended after `after` in bytes, and the rate they crossed the link at, a lower bound on its speed; 0 before any has.
-	const crossed = (after = 0, files?: boolean, waits?: boolean) => {
+	const crossed = (after = 0, files?: boolean, rest = 0) => {
 		let bytes = 0;
 		const spans: [number, number][] = [];
 		for (const entry of [
 			...performance.getEntriesByType('navigation'),
 			...performance.getEntriesByType('resource'),
 		] as PerformanceResourceTiming[]) {
-			if (!(entry.transferSize > 0 && entry.responseEnd > after)) continue;
+			if (!(entry.transferSize > rest && entry.responseEnd > after)) continue;
 			if (files && !/link|script|css|img/.test(entry.initiatorType)) continue;
-			bytes += entry.transferSize;
-			spans.push([waits ? entry.requestStart : entry.responseStart, entry.responseEnd]);
+			bytes += entry.transferSize - rest;
+			spans.push([entry.responseStart, entry.responseEnd]);
 		}
 		let busy = 0;
 		let reach = 0;
@@ -141,10 +141,14 @@ export function startFragmentNavigation(
 		const [bytes, rate] = crossed(after, after > 0);
 		if (bytes >= intent.idleMeasuredBytes || (!after && rate >= intent.idleBytesPerSecond))
 			proven = rate >= intent.idleBytesPerSecond;
-		// The few files of a later page can each arrive at once on any link, so their wait counts too.
+		// What fits the first packet arrives at once on any link, so of a later page's few files only the rest can prove it fast.
+		// The wait for an answer proves nothing: a busy server and a long way there take it too.
 		else if (
 			after &&
-			Math.max(crossed(after, true, true)[1], crossed(after, false, true)[1]) >= intent.idleBytesPerSecond
+			[true, false].some((files) => {
+				const [rest, restRate] = crossed(after, files, 1500);
+				return rest >= 4096 && restRate >= intent.idleBytesPerSecond;
+			})
 		)
 			proven = true;
 		// Too few bytes crossed the link to tell round trips from bandwidth: the last proof stands, and without one only a browser reporting a fast connection says so.

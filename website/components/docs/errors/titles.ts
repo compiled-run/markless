@@ -123,6 +123,7 @@ export function areaOf(code: string, stage: 'compile' | 'build' | 'runtime', gui
 /** Plain titles: a short sentence a reader can scan, leading with what went wrong. */
 export const TITLES: Readonly<Record<string, string>> = {
 	// Codes with a written guide.
+	MARKLESS_MIXED_VERSIONS: 'Markless packages of different versions are installed',
 	MARKLESS_ROW_BEHAVIOR_INPUT_UNSUPPORTED: 'An attach argument reads its row in a way the browser cannot pass',
 	MARKLESS_GLOBAL_EVENT_UNKNOWN: 'onDocument or onWindow names an event that never gets there',
 	MARKLESS_GLOBAL_EVENT_IN_ROW: 'A document or window listener sits inside a list row',
@@ -167,6 +168,7 @@ export const TITLES: Readonly<Record<string, string>> = {
 	MARKLESS_COMPONENT_IMPORT_CYCLE: 'Two files render each other',
 	MARKLESS_COMPUTED_READ_CALLED: 'A computed() is called like a function',
 	MARKLESS_TEMPLATE_EXPRESSION_STATIC: 'This text never updates',
+	MARKLESS_BODY_CHANGE_NOT_REPEATED: 'A value can show without a later change',
 	MARKLESS_PARSE_ERROR: 'A .tsui file does not parse',
 	MARKLESS_IMPORT_NOT_FOUND: 'An import leads to no file',
 	MARKLESS_TSRX_FILE_UNSUPPORTED: 'A file still ends in .tsrx',
