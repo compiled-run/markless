@@ -376,6 +376,9 @@ export function createMarklessRolldownPlugin(input: {
 			declareRouteModules: (isRoute: (moduleId: string) => boolean) => {
 				internalOptions.routeModules = isRoute;
 			},
+			declareTitledDocumentPages: (isTitled: (moduleId: string) => boolean) => {
+				internalOptions.titledDocumentPages = isTitled;
+			},
 			declarePackOwnership: (packs: PackOwnership) => {
 				declaredPacks = packs;
 			},
