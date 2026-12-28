@@ -9,6 +9,7 @@ type PlannedAsset = {
 		readonly files?: { readonly firstUse: readonly string[]; readonly reveal?: readonly string[] };
 	}>;
 	readonly stylesheetRoutes?: Readonly<Record<string, readonly string[]>>;
+	readonly stylesheetsOutsideRoutes?: readonly string[];
 	readonly stylesheetOrder?: Readonly<Record<string, readonly string[]>>;
 };
 
@@ -50,6 +51,13 @@ export function plannedStylesheetOrder(
 	bundle: Readonly<Record<string, unknown>>,
 ): Map<string, readonly string[]> {
 	return new Map(Object.entries(plannedAsset(bundle)?.stylesheetOrder ?? {}));
+}
+
+// The emitted stylesheets the planner could not attribute to routes.
+export function stylesheetsOutsideRoutes(
+	bundle: Parameters<typeof plannedAsset>[0],
+): readonly string[] {
+	return plannedAsset(bundle)?.stylesheetsOutsideRoutes ?? [];
 }
 
 // Per emitted stylesheet the planner could attribute: the routes that render one of its style modules.

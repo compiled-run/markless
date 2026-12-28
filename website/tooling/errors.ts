@@ -290,7 +290,7 @@ type Site = {
 	readonly why?: string | null;
 	readonly suggestion?: string | null;
 	/** The other arms of a ternary message, why or suggestion, in source order. */
-	readonly alternates?: Readonly<Partial<Record<'message' | 'why' | 'suggestion', readonly string[]>>>;
+	readonly alternates?: Readonly<Partial<Record<'message' | 'severity' | 'why' | 'suggestion', readonly string[]>>>;
 };
 
 /** What the scan knows about one code before it becomes page data. */
@@ -765,7 +765,11 @@ export function scanCodes(files: readonly SourceFile[]): ScannedCode[] {
 			);
 			const primary = raising[0] ?? sites[0]!;
 			const severities = [
-				...new Set(sites.map((s) => s.severity).filter((s): s is string => Boolean(s))),
+				...new Set(
+					sites
+						.flatMap((s) => [s.severity, ...(s.alternates?.severity ?? [])])
+						.filter((s): s is string => Boolean(s)),
+				),
 			].sort();
 			const scanned: ScannedCode = {
 				code,

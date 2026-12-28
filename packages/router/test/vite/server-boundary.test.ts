@@ -883,6 +883,8 @@ describe('after a save, a server read reloads from the page, never running in th
 			await recordAccount(page.tab);
 			await cookie(page, 'signed-out', by);
 			const entries = await page.tab.evaluate(() => history.length);
+			// The page left is fetched once more for Back. The server counts that visit too, so it must be over before the next test starts the count anew.
+			const fetchedForBack = page.tab.waitForResponse((response) => new URL(response.url()).pathname === '/_markless/fragment/server-read-account');
 			await page.tab.click('[data-save]');
 			await expect.poll(() => page.tab.textContent('[data-sign-in]')).toBe(signInShown);
 			const landed = new URL(page.tab.url());
@@ -893,6 +895,7 @@ describe('after a save, a server read reloads from the page, never running in th
 			expect(page.requests.filter(({ values }) => values !== undefined).map(({ path }) => path)).toEqual([
 				'/server-read-account',
 			]);
+			await fetchedForBack;
 			expect(page.errors).toEqual([]);
 		} finally {
 			await page.close();

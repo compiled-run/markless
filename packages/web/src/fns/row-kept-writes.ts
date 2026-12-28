@@ -1,5 +1,6 @@
 import { marklessElementAt } from '../resume-anchor-census.ts';
 import type { RuntimeGraph } from '@markless/runtime';
+import type { ProtocolViewPayload } from '@markless/serializer';
 import type {
 	ResumeArmBranchRecord,
 	ResumeDomComment,
@@ -16,8 +17,10 @@ import {
 import {
 	armNodes,
 	comparedWrites,
+	nestedRepeatParents,
 	parsedRow,
 	rowComments,
+	rowElements,
 	rowPropCell,
 	rowUpdates,
 	sameItem,
@@ -50,15 +53,23 @@ export function keptRowWrites(
 	if (before.rendered.html === after.rendered.html) return arms(before) === arms(after) ? seeds : undefined;
 	const propCell = rowPropCell(graph, after);
 	const { follows, misses } = propFollower(propCell, after, seeded);
+	const updating = (lists: ProtocolViewPayload['keyedRepeats']) =>
+		(lists ?? []).filter(({ collectionGraphNodeId }) => !collectionGraphNodeId || !misses(collectionGraphNodeId));
 	const parsed = (render: RenderedComponentRow): ParsedRow => {
 		const { view } = render.rendered,
-			lists = (view.keyedRepeats ?? []).filter(({ collectionGraphNodeId }) => !collectionGraphNodeId || !misses(collectionGraphNodeId)),
+			lists = updating(view.keyedRepeats),
 			row = parsedRow(parent, repeat, { ...render, rendered: { ...render.rendered, view: { ...view, keyedRepeats: lists } } });
-		const inArms = row.branches.flatMap((branch) =>
-			(branch.armRecords?.[branch.takenArm!]?.repeatParents ?? []).flatMap(({ repeatId, parentHostPath }) =>
-				lists.some(({ id }) => id === repeatId) ? [marklessElementAt({ childNodes: armNodes(branch) }, parentHostPath)!] : [],
-			),
-		);
+		const inArms = row.branches.flatMap((branch) => {
+			const nodes = armNodes(branch),
+				// An arm that draws a component keeps its lists in records of its own.
+				own = branch.servedArmRecords as ProtocolViewPayload | undefined;
+			return [
+				...(branch.armRecords?.[branch.takenArm!]?.repeatParents ?? []).flatMap(({ repeatId, parentHostPath }) =>
+					lists.some(({ id }) => id === repeatId) ? [marklessElementAt({ childNodes: nodes }, parentHostPath)!] : [],
+				),
+				...(own ? nestedRepeatParents(rowElements(nodes), { ...own, keyedRepeats: updating(own.keyedRepeats) }) : []),
+			];
+		});
 		const { state } = render.rendered;
 		return {
 			...row,

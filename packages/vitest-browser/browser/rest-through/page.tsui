@@ -1,0 +1,45 @@
+import type { PropsOf } from '@markless/core';
+import { element, state } from '@markless/core';
+import Outer, { Counted, Fixed, IconButton, SearchField, SearchForm, Whole } from './icon-button.tsui';
+
+function Here({ children, ...rest }: PropsOf<'button'>) @{
+	<IconButton {...rest}>{children}</IconButton>
+}
+
+function Row({ name, onPick }: { name: string; onPick: (name: string) => void }) @{
+	<li><IconButton data-at={'inner-' + name} onClick={() => onPick(name)}>{name}</IconButton></li>
+}
+
+export default function Page() @{
+	let title = state('one');
+	let off = state(false);
+	let text = state('');
+	let log = state<string[]>([]);
+	let names = state(['a', 'b']);
+	const target = element<HTMLButtonElement | undefined>();
+	const say = (word: string) => { log = [...log, word]; };
+
+	<main>
+		<button type="button" data-change onClick={() => { title = 'two'; off = true; }}>Change</button>
+		<button type="button" data-more onClick={() => (names = [...names, 'c'])}>More</button>
+		<button type="button" data-reach onClick={() => target?.focus()}>Reach</button>
+		<output>{log.join(' ')}</output>
+		<IconButton data-at="two" title={title} aria-disabled={off} onClick={() => say('two')}>two</IconButton>
+		<Outer data-at="three" title={title} onClick={() => say('three')} el={target}>three</Outer>
+		<Outer data-at="other" title={title} onClick={() => say('other')}>other</Outer>
+		<Here data-at="here" title={title} onClick={() => say('here')}>here</Here>
+		<Whole data-at="whole" title={title} onClick={() => say('whole')}>whole</Whole>
+		<Fixed data-at="fixed" title={title} onFocus={() => say('focus')} onKeyDown={() => say('key')} onClick={() => say('fixed')}>fixed</Fixed>
+		<Counted data-at="counted" onClick={() => say('counted')}>counted</Counted>
+		<SearchForm data-form action="/elsewhere" onSubmit={(event) => { event.preventDefault(); say('sent:' + text); }}>
+			<SearchField data-at="field" class={title} value={text} onInput={(event) => (text = event.currentTarget.value.toUpperCase())} />
+			<button data-send>Send</button>
+		</SearchForm>
+		<ul>
+			@for (const name of names; key name) {
+				<li><Outer data-at={'row-' + name} title={title} onClick={() => say('row-' + name)}>{name}</Outer></li>
+			}
+		</ul>
+		<ul>@for (const name of names; key name) { <Row name={name} onPick={(picked) => say('picked-' + picked)} /> }</ul>
+	</main>
+}

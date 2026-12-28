@@ -36,11 +36,11 @@ import {
 	type CompileWorkerPool,
 } from '../build-workers.ts';
 import { outputDefaults } from '../build/chunking.ts';
-import { unwrapAsyncImportWrappers } from '../build/async-import-wrappers.ts';
 import { collapseInitFacadeImports } from '../build/init-facade-imports.ts';
 import { runtimePartNames, type RuntimeParts } from '../build/runtime-parts.ts';
 import { deferredRuntimePlugin } from '../build/deferred-runtime.ts';
 import { clearChunkFactCaches } from '../build/chunk-ast.ts';
+import { type ChunkStylesheets, chunkStylesheets, settleLazyStylesheets } from '../build/lazy-stylesheets.ts';
 import { dropRepeatedStylesheetRules } from '../build/stylesheet-repeats.ts';
 import { prefetchChunkDynamicImports } from '../build/chunk-workers.ts';
 import { nativePackingPlugins } from '../build/native-packing.ts';
@@ -107,6 +107,7 @@ import { emptyClosedServer } from './closed-server.ts';
 import { constantSlicesPlugin } from '../constant-slices.ts';
 import { createModuleSources, type ModuleSources } from '../module-sources.ts';
 import { buildTextLoader } from './text-loader.ts';
+import { noPreloadHelper } from './no-preload-helper.ts';
 import {
 	buildClientInChildProcess,
 	clientBuildRequest,
@@ -142,6 +143,7 @@ export interface MarklessViteOptions extends MarklessRolldownOptions {
 type MarklessOutputOptions = OutputOptions | OutputOptions[] | undefined;
 type InternalMarklessRolldownOptions = MarklessRolldownOptions & {
 	chunkImportMap?: boolean;
+	documentStylesheets?: boolean;
 	emitResumeModules?: boolean;
 	inlineResumerDebug?: boolean;
 	prerender?: boolean;
@@ -414,6 +416,7 @@ export function markless(options: MarklessViteOptions = {}): Plugin[] {
 			) => {
 				hmrOptions.pageForUrl = pageForUrl;
 			},
+			devFileAdded: hmr.fileAdded,
 			registerBundleGraphAdder: (adder: BundleGraphAdder) => bundleGraphAdders.add(adder),
 			registerDevInjection: (injection: GlobalInjections) => devTags.register(injection),
 			registerPreloadGraphEntries: (adder: PreloadGraphEntriesAdder) =>
@@ -754,10 +757,12 @@ export function markless(options: MarklessViteOptions = {}): Plugin[] {
 		configureVitest(context: VitestCacheKeyContext): void;
 	};
 
+	let writtenStylesheets: ChunkStylesheets = new Map();
 	return markFrameworkPlugins([
 		marklessPlugin,
 		sources.plugin,
 		appPluginTimingsPlugin(),
+		noPreloadHelper(),
 		browserSourceMaps(),
 		emptyClosedServer(),
 		...fileModulesPlugins(),
@@ -787,10 +792,14 @@ export function markless(options: MarklessViteOptions = {}): Plugin[] {
 		{
 			name: 'markless:stylesheet-repeats',
 			apply: 'build',
+			// One closure with markless:init-facade-imports and the router's calls to the base plugin.
+			sharedDuringBuild: true,
 			// Before any plugin reads the stylesheets, the router's inlined copies among them.
 			generateBundle: {
 				order: 'pre',
 				handler(_options, bundle) {
+					if (this.environment.config.consumer === 'client')
+						writtenStylesheets = chunkStylesheets(bundle);
 					dropRepeatedStylesheetRules(bundle);
 				},
 			},
@@ -800,19 +809,24 @@ export function markless(options: MarklessViteOptions = {}): Plugin[] {
 			apply: 'build',
 			// Ahead of every plugin that lists the bundle's chunks, the router's preloads among them.
 			enforce: 'pre',
+			sharedDuringBuild: true,
 			applyToEnvironment(environment) {
 				return environment.config.consumer === 'client';
 			},
 			generateBundle: {
 				order: 'post',
 				async handler(_options, bundle) {
+					settleLazyStylesheets(
+						bundle,
+						writtenStylesheets,
+						rolldownOptions.documentStylesheets === true,
+					);
 					await prefetchChunkDynamicImports(
 						Object.values(bundle).filter(
 							(output) => output.type === 'chunk' && output.code.includes('import('),
 						) as Array<{ readonly fileName: string; readonly code: string }>,
 					);
 					collapseInitFacadeImports(bundle);
-					await unwrapAsyncImportWrappers(bundle);
 					// Held to finalize, one entry per chunk with an import() grew with page count; finalize reads its own.
 					clearChunkFactCaches();
 				},
@@ -836,6 +850,7 @@ export function markless(options: MarklessViteOptions = {}): Plugin[] {
 						) as Plugin),
 						apply: 'build' as const,
 						enforce: 'post' as const,
+						sharedDuringBuild: true,
 						applyToEnvironment(environment: { config: { consumer: string } }) {
 							return environment.config.consumer === 'client';
 						},
@@ -1133,6 +1148,8 @@ type MarklessVitePluginApi = {
 	declarePageForUrl: (
 		pageForUrl: (url: string) => string | undefined | Promise<string | undefined>,
 	) => void;
+	/** Handles a file the watcher has not reported, or not yet, as added; done once the next request sees it. */
+	devFileAdded: (file: string) => Promise<void>;
 	registerBundleGraphAdder?: (adder: BundleGraphAdder) => void;
 	registerDevInjection?: (injection: GlobalInjections) => void;
 	registerPreloadGraphEntries?: (adder: PreloadGraphEntriesAdder) => void;

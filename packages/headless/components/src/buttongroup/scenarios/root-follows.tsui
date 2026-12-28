@@ -1,0 +1,14 @@
+import { state } from '@markless/core';
+import { buttongroup } from '../../index.ts';
+
+// The page's own handler and a changing attribute on the group itself.
+export default function RootFollows() @{
+	let presses = state(0);
+
+	<div>
+		<buttongroup.root title={'Pressed ' + presses} data-testid="root" onClick={() => presses++}>
+			<buttongroup.label data-testid="label">View</buttongroup.label>
+			<buttongroup.item value="grid" data-testid="grid">Grid</buttongroup.item>
+		</buttongroup.root>
+	</div>
+}

@@ -1,5 +1,5 @@
 import type { Node } from '@markless/yuku/yuku';
-import { hasNode, isFunctionNode } from '../../ast/nodes.ts';
+import { getIdentifierName, hasNode, isFunctionNode } from '../../ast/nodes.ts';
 import { callsFillingMethod, changesOwnValue, rebuiltLocalWrite } from './rebuilt-local-writes.ts';
 import type { ModuleBinding, ModuleSemantics } from './shared-ast.ts';
 
@@ -14,11 +14,15 @@ type Statement = {
 	readonly runsOnlyInBody: boolean;
 	/** Values from elsewhere that it changes. */
 	readonly foreign: ReadonlySet<ModuleBinding>;
+	readonly statesSet: ReadonlySet<ModuleBinding>;
+	readonly statesRead: ReadonlySet<ModuleBinding>;
 };
 
 export type BodyScript = {
 	readonly declares: ReadonlyArray<ModuleBinding>;
 	readonly statements: ReadonlyArray<Node>;
+	/** States the statements set and never read: a second run sets a local of that name instead. */
+	readonly setsAside: ReadonlyArray<ModuleBinding>;
 };
 
 export type BodyReading = {
@@ -36,10 +40,10 @@ export type BodyChange = {
 
 /** One expression that runs the statements and gives an object of the names they declare. */
 export const bodyScriptSource = (
-	{ declares, statements }: BodyScript,
+	{ declares, statements, setsAside }: BodyScript,
 	sourceOf: (statement: Node) => string,
 ): string =>
-	`(()=>{${statements.map(sourceOf).join('\n')}\nreturn {${declares.map(({ name }) => name).join(',')}};})()`;
+	`(()=>{${setsAside.length ? `let ${setsAside.map(({ name }) => name).join(',')};` : ''}${statements.map(sourceOf).join('\n')}\nreturn {${declares.map(({ name }) => name).join(',')}};})()`;
 
 /**
  * The body statements behind each local that changes after it is declared, in their order.
@@ -50,8 +54,34 @@ export const bodyScripts = (
 	semantics: ModuleSemantics,
 ): ReadonlyArray<BodyScript> => readBody(body, semantics).scripts;
 
-export function readBody(body: ReadonlyArray<Node>, semantics: ModuleSemantics): BodyReading {
-	const statements = readStatements(body, semantics, localsOf(body, semantics));
+type StateChanges = {
+	/** The statements behind each state the body itself changes, with the states as plain locals. */
+	readonly scripts: ReadonlyArray<BodyScript>;
+	readonly changes: ReadonlyArray<{ readonly statement: Node; readonly states: ReadonlyArray<ModuleBinding> }>;
+};
+
+export function readStateChanges(body: ReadonlyArray<Node>, semantics: ModuleSemantics): StateChanges {
+	const isState = (binding: ModuleBinding) => isStateBinding(binding, semantics);
+	const { scripts, statements } = readBody(
+		body.filter((node) => !callsFramework(node, semantics)),
+		semantics,
+		true,
+	);
+	return {
+		scripts: scripts.filter(({ declares }) => declares.some(isState)),
+		changes: statements.flatMap(({ node, running, foreign }) => {
+			const states = [...new Set([...running.changes, ...foreign])].filter(isState);
+			return states.length > 0 ? [{ statement: node, states }] : [];
+		}),
+	};
+}
+
+export function readBody(
+	body: ReadonlyArray<Node>,
+	semantics: ModuleSemantics,
+	statesAreLocals = false,
+): BodyReading & { readonly statements: ReadonlyArray<Statement> } {
+	const statements = readStatements(body, semantics, localsOf(body, semantics), statesAreLocals);
 	const scripts: Set<Statement>[] = [];
 	for (const changing of statements) {
 		if (changing.running.changes.size === 0) continue;
@@ -76,13 +106,18 @@ export function readBody(body: ReadonlyArray<Node>, semantics: ModuleSemantics):
 					changes.set(name, { statement: statement.node, beside: beside.map(({ node }) => node), foreign });
 	}
 	return {
+		statements,
 		changes,
 		scripts: scripts.flatMap((script) => {
 			const ordered = statements.filter((statement) => script.has(statement));
 			const declares = ordered.flatMap((statement) => [...statement.declares]);
-			const runnable = ordered.every(({ runsOnlyInBody }) => !runsOnlyInBody);
+			const setsAside = [...new Set(ordered.flatMap(({ statesSet }) => [...statesSet]))];
+			const runnable = ordered.every(
+				({ runsOnlyInBody, statesRead }) =>
+					!runsOnlyInBody && !setsAside.some((name) => statesRead.has(name)),
+			);
 			return runnable && declares.length > 0
-				? [{ declares, statements: ordered.map(({ node }) => node) }]
+				? [{ declares, statements: ordered.map(({ node }) => node), setsAside }]
 				: [];
 		}),
 	};
@@ -100,8 +135,9 @@ function readStatements(
 	body: ReadonlyArray<Node>,
 	semantics: ModuleSemantics,
 	locals: ReadonlySet<ModuleBinding>,
+	statesAreLocals: boolean,
 ): ReadonlyArray<Statement> {
-	const statements = body.map((node) => readStatement(node, semantics, locals));
+	const statements = body.map((node) => readStatement(node, semantics, locals, statesAreLocals));
 	const declaring = (names: ReadonlySet<ModuleBinding>) =>
 		statements.filter(({ declares }) => [...declares].some((name) => names.has(name)));
 	for (let grew = true; grew;) {
@@ -152,6 +188,7 @@ function readStatement(
 	node: Node,
 	semantics: ModuleSemantics,
 	locals: ReadonlySet<ModuleBinding>,
+	statesAreLocals: boolean,
 ): Statement {
 	const declares = new Set(
 		[...locals].filter(({ declarations }) =>
@@ -161,11 +198,17 @@ function readStatement(
 	const running: Uses = { reads: new Set(), changes: new Set() };
 	const called: Uses = { reads: new Set(), changes: new Set() };
 	const foreign = new Set<ModuleBinding>();
-	let runsOnlyInBody = leavesBody(node);
+	const statesSet = new Set<ModuleBinding>();
+	const statesRead = new Set<ModuleBinding>();
+	let runsOnlyInBody = leavesBody(node) || (statesAreLocals && hasNode(node, startsLater));
 	for (const reference of semantics.references) {
 		if (reference.node.start < node.start || reference.node.end > node.end) continue;
 		const { binding } = reference;
-		if (binding?.import?.specifier.startsWith('@markless/')) runsOnlyInBody = true;
+		if (
+			binding?.import?.specifier.startsWith('@markless/') &&
+			!(statesAreLocals && isStateImport(binding))
+		)
+			runsOnlyInBody = true;
 		if (!binding || !locals.has(binding)) continue;
 		const ancestors: Node[] = [];
 		for (
@@ -174,14 +217,36 @@ function readStatement(
 			at = semantics.parentOf(at)
 		)
 			ancestors.unshift(at);
-		const inFunction = ancestors.some(
-			(ancestor, depth) =>
-				isFunctionNode(ancestor) &&
-				(ancestor.type === 'FunctionDeclaration'
-					? depth === 0
-					: ancestors[depth - 1]?.type === 'VariableDeclarator' && depth === 2),
-		);
-		const uses = inFunction ? called : running;
+		const isDeclared = (ancestor: Node, depth: number) =>
+			isFunctionNode(ancestor) &&
+			(ancestor.type === 'FunctionDeclaration'
+				? depth === 0
+				: (ancestors[depth - 1]?.type === 'VariableDeclarator' && depth === 2) ||
+					(statesAreLocals && ancestors[depth - 1]?.type === 'Property'));
+		const inFunction = ancestors.some(isDeclared);
+		if (
+			statesAreLocals &&
+			ancestors.some(
+				(ancestor, depth) =>
+					isFunctionNode(ancestor) &&
+					!isDeclared(ancestor, depth) &&
+					!runsAtOnce(ancestor, ancestors[depth - 1]),
+			)
+		)
+			continue;
+		if (!statesAreLocals && isStateBinding(binding, semantics)) {
+			if (reference.isWrite && !inFunction) {
+				statesSet.add(binding);
+				const write = ancestors.at(-1);
+				if (write?.type === 'UpdateExpression' || (write?.type === 'AssignmentExpression' && write.operator !== '='))
+					statesRead.add(binding);
+				continue;
+			}
+			statesRead.add(binding);
+		}
+		// `const alias = add;` runs nothing until the alias is called.
+		const isAlias = statesAreLocals && ancestors.at(-1)?.type === 'VariableDeclarator';
+		const uses = inFunction || isAlias ? called : running;
 		uses.reads.add(binding);
 		const change = changeTo(reference, ancestors, binding, semantics);
 		if (change === 'own') uses.changes.add(binding);
@@ -192,7 +257,54 @@ function readStatement(
 		if (change === null && !inFunction && mightFill(reference.node, ancestors, binding, semantics))
 			foreign.add(binding);
 	}
-	return { node, declares, running, called, runsOnlyInBody, foreign };
+	return { node, declares, running, called, runsOnlyInBody, foreign, statesSet, statesRead };
+}
+
+function isStateBinding(binding: ModuleBinding, semantics: ModuleSemantics): boolean {
+	const declarator = binding.declarations[0] && semantics.parentOf(binding.declarations[0]);
+	const callee =
+		declarator?.type === 'VariableDeclarator' && declarator.init?.type === 'CallExpression'
+			? declarator.init.callee
+			: null;
+	return callee?.type === 'Identifier' && isStateImport(semantics.referenceOf(callee)?.binding);
+}
+
+const isStateImport = (binding: ModuleBinding | null | undefined): boolean =>
+	binding?.import?.specifier === '@markless/core' && binding.import.name === 'state';
+
+// `computed(...)`, `element()`: the page keeps these itself, so no statement of a script declares one.
+function callsFramework(statement: Node, semantics: ModuleSemantics): boolean {
+	const calls =
+		statement.type === 'VariableDeclaration'
+			? statement.declarations.map(({ init }) => init)
+			: [statement.type === 'ExpressionStatement' ? statement.expression : null];
+	return calls.some((call) => {
+		if (call?.type !== 'CallExpression' || call.callee.type !== 'Identifier') return false;
+		const binding = semantics.referenceOf(call.callee)?.binding;
+		return Boolean(binding?.import?.specifier.startsWith('@markless/')) && !isStateImport(binding);
+	});
+}
+
+const startsLater = (node: Node): boolean => isFunctionNode(node) && node.async === true;
+
+// `list.forEach(() => …)` and `(() => …)()`; any other function written in a statement runs later, as `setTimeout(() => …)` does.
+const runsAtOnce = (node: Node, parent: Node | undefined): boolean =>
+	parent?.type === 'CallExpression' &&
+	(parent.callee === node ||
+		(parent.callee.type === 'MemberExpression' &&
+			WALKS_LIST.has(getIdentifierName(parent.callee.property) ?? '')));
+
+const WALKS_LIST: ReadonlySet<string> = new Set([
+	'every', 'filter', 'find', 'findIndex', 'flatMap', 'forEach', 'map', 'reduce', 'reduceRight', 'some', 'sort',
+]);
+
+/** What a local starts from; a state starts from what `state()` is given. */
+function startOf(binding: ModuleBinding, semantics: ModuleSemantics): Node | null {
+	const declarator = binding.declarations[0] && semantics.parentOf(binding.declarations[0]);
+	const init = declarator?.type === 'VariableDeclarator' ? declarator.init : null;
+	return init?.type === 'CallExpression' && isStateBinding(binding, semantics)
+		? (init.arguments[0] ?? null)
+		: init;
 }
 
 /** `own`: the binding, or a value the body made. `foreign`: a value from elsewhere, which only the render itself may change. */
@@ -204,8 +316,7 @@ function changeTo(
 ): 'own' | 'foreign' | null {
 	if (isWrite) return 'own';
 	if (node.type !== 'Identifier') return null;
-	const declarator = binding.declarations[0] && semantics.parentOf(binding.declarations[0]);
-	const init = declarator?.type === 'VariableDeclarator' ? declarator.init : null;
+	const init = startOf(binding, semantics);
 	if (!init || isFunctionNode(init)) return null;
 	if (changesOwnValue(node, ancestors, init, semantics.source)) return 'own';
 	return rebuiltLocalWrite(node, ancestors, init, semantics.source)?.call === false

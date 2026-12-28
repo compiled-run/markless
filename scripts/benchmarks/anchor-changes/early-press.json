@@ -1,0 +1,100 @@
+{
+	"changes": [
+		{
+			"surface": "perf-guards",
+			"path": [
+				"loadWeight",
+				"linux-x64",
+				"bench /",
+				"jsGzipBytes"
+			],
+			"delta": 8,
+			"reason": "A press made while the page still loads is kept from the browser until its handler can run. The playground that a docs page loads on scroll draws pages itself, so it carries the head script that does this.",
+			"date": "2026-12-28"
+		},
+		{
+			"surface": "perf-guards",
+			"path": [
+				"loadWeight",
+				"linux-x64",
+				"bench /records",
+				"jsGzipBytes"
+			],
+			"delta": 8,
+			"reason": "A press made while the page still loads is kept from the browser until its handler can run. The playground that a docs page loads on scroll draws pages itself, so it carries the head script that does this.",
+			"date": "2026-12-28"
+		},
+		{
+			"surface": "perf-guards",
+			"path": [
+				"loadWeight",
+				"linux-x64",
+				"bench /settings",
+				"jsGzipBytes"
+			],
+			"delta": 8,
+			"reason": "A press made while the page still loads is kept from the browser until its handler can run. The playground that a docs page loads on scroll draws pages itself, so it carries the head script that does this.",
+			"date": "2026-12-28"
+		},
+		{
+			"surface": "perf-guards",
+			"path": [
+				"loadWeight",
+				"linux-x64",
+				"docs /",
+				"jsGzipBytes"
+			],
+			"delta": 18,
+			"reason": "A press made while the page still loads is kept from the browser until its handler can run. The playground that a docs page loads on scroll draws pages itself, so it carries the head script that does this.",
+			"date": "2026-12-28"
+		},
+		{
+			"surface": "perf-guards",
+			"path": [
+				"loadWeight",
+				"linux-x64",
+				"docs /concepts/state",
+				"jsGzipBytes"
+			],
+			"delta": 18,
+			"reason": "A press made while the page still loads is kept from the browser until its handler can run. The playground that a docs page loads on scroll draws pages itself, so it carries the head script that does this.",
+			"date": "2026-12-28"
+		},
+		{
+			"surface": "perf-guards",
+			"path": [
+				"loadWeight",
+				"linux-x64",
+				"docs /ui/accordion",
+				"jsGzipBytes"
+			],
+			"delta": 18,
+			"reason": "A press made while the page still loads is kept from the browser until its handler can run. The playground that a docs page loads on scroll draws pages itself, so it carries the head script that does this.",
+			"date": "2026-12-28"
+		},
+		{
+			"surface": "perf-guards",
+			"path": [
+				"loadWeight",
+				"linux-x64",
+				"docs / scroll",
+				"jsGzipBytes"
+			],
+			"delta": 500,
+			"reason": "A press made while the page still loads is kept from the browser until its handler can run. The playground that a docs page loads on scroll draws pages itself, so it carries the head script that does this.",
+			"date": "2026-12-28"
+		},
+		{
+			"surface": "perf-guards",
+			"path": [
+				"loadWeight",
+				"linux-x64",
+				"docs /concepts/state scroll",
+				"jsGzipBytes"
+			],
+			"delta": 511,
+			"reason": "A press made while the page still loads is kept from the browser until its handler can run. The playground that a docs page loads on scroll draws pages itself, so it carries the head script that does this.",
+			"date": "2026-12-28"
+		}
+	]
+}

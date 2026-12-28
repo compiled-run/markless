@@ -101,6 +101,7 @@ export function buildTimeSetup(sources: ModuleSources): Plugin & {
 		name: 'markless:build-time-setup',
 		apply: 'build',
 		enforce: 'pre',
+		sharedDuringBuild: true,
 		applyToEnvironment: (environment) => environment.config.consumer === 'client',
 		api: { buildResultsFor },
 		configResolved(resolved) {
