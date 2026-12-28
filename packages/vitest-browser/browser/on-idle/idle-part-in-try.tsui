@@ -1,0 +1,16 @@
+import { computed, state } from '@markless/core';
+import { Mark } from './idle-mark.tsui';
+
+export function App() @{
+	let name = state('try');
+	const greeting = computed(async () => await Promise.resolve({ text: `hello ${name}` }));
+
+	<>
+		@try {
+			<p>{greeting.text}</p>
+		} @pending {
+			<p>loading</p>
+		}
+		<Mark name={name} />
+	</>
+}
