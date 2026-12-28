@@ -1,0 +1,44 @@
+import { state } from '@markless/core';
+import { tokenbox } from '../../index.ts';
+import type { TokenBoxSegment } from '../tokenbox-types.ts';
+
+// The page holds the value and changes it from outside the box: a draft is loaded,
+// cleared and put back to what it started as. The hint rides along inside the surface.
+const START: readonly TokenBoxSegment[] = [
+	{ kind: 'text', text: 'ask ' },
+	{ kind: 'token', value: 'u_1', label: 'Alice' },
+	{ kind: 'text', text: ' now' },
+];
+
+export default function PageValue() @{
+	let value = state<readonly TokenBoxSegment[]>(START);
+
+	<main>
+		<tokenbox.root
+			data-testid="root"
+			name="prompt"
+			value={value}
+			onChange={(next: readonly TokenBoxSegment[]) => {
+				value = next;
+			}}
+		>
+			<tokenbox.label data-testid="label">Message</tokenbox.label>
+			<tokenbox.input data-testid="input">
+				<i contenteditable="false" data-testid="hint" />
+			</tokenbox.input>
+			<tokenbox.field data-testid="field" />
+		</tokenbox.root>
+		<button type="button" data-testid="start" onClick={() => { value = START; }}>Start</button>
+		<button type="button" data-testid="clear" onClick={() => { value = []; }}>Clear</button>
+		<button
+			type="button"
+			data-testid="load"
+			onClick={() => {
+				value = [{ kind: 'text', text: 'loaded' }];
+			}}
+		>Load</button>
+		<output data-testid="held">
+			{value.map((one) => (one.kind === 'token' ? `[${one.value}]` : one.text)).join('')}
+		</output>
+	</main>
+}
