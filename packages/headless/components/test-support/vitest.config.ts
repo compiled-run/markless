@@ -1,6 +1,7 @@
 import { markless } from '@markless/core/vite';
 import { playwright } from 'vite-plus/test/browser-playwright';
 import { defineConfig } from 'vitest/config';
+import { parkPointer } from '../../../../scripts/test-utils/park-pointer.ts';
 
 // Standalone project: the screen-reader lane is not in the root vite.config.ts
 // projects list, so `pnpm test:sr` points vitest straight at this file.
@@ -32,6 +33,7 @@ export default defineConfig({
 			),
 			screenshotDirectory: 'test/__screenshots__',
 			instances: [{ browser: 'chromium' }],
+			commands: { parkPointer },
 		},
 	},
 });

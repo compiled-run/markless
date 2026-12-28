@@ -32,11 +32,19 @@ export default box(
 		expect((await fetch(url)).status).toBe(200);
 		const browser = await chromium.launch({ headless: true });
 		try {
+			const card = 'figure.object[data-variant="alias-two"]';
+			// The dev server compiles what a press runs when the first one asks for it, which can outlast an assertion; a press on a page of its own waits for that.
+			const first = await browser.newPage({ viewport: { width: 1280, height: 900 } });
+			await first.goto(url, { waitUntil: 'networkidle' });
+			await first.locator(`${card} button`, { hasText: 'Go undercover' }).click();
+			await expect(first.locator(`${card} .name-row .now`)).toHaveText(UNDERCOVER.name, { timeout: 60_000 });
+			await first.close();
+
 			const page = await browser.newPage({ viewport: { width: 1280, height: 900 } });
 			const errors: string[] = [];
 			page.on('pageerror', (error) => errors.push(String(error)));
 			await page.goto(url, { waitUntil: 'networkidle' });
-			const figure = page.locator('figure.object[data-variant="alias-two"]');
+			const figure = page.locator(card);
 			await figure.scrollIntoViewIfNeeded();
 
 			let before = START;
