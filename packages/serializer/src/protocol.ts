@@ -804,6 +804,21 @@ export type ProtocolViewPayload = {
 			 * Pay-per-use: a row with no such branch omits the field.
 			 */
 			readonly branchSlots?: ReadonlyArray<ProtocolRowTemplateBranchSlot>;
+			/**
+			 * The values the row hands its components that page state changes too
+			 * (`selected={selectedId === item.id}`), by the source the reader answers:
+			 * a row is brought up to date when one of its own values moves. A row that
+			 * IS its component carries these beside an empty `html`.
+			 *
+			 * Pay-per-use: a row handing over no such value omits the field.
+			 */
+			readonly propSlots?: ReadonlyArray<{
+				readonly source: string;
+				readonly reads: ReadonlyArray<{
+					readonly graphNodeId: string;
+					readonly path: ReadonlyArray<string>;
+				}>;
+			}>;
 		};
 		/**
 		 * The parent graph node each prop a `rowTemplate` source slot reads follows,

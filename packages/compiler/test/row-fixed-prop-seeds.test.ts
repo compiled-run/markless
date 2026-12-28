@@ -88,9 +88,23 @@ export function Names({ items, plain, mixed, behind }) @{
 		{
 			graphNodeId: 'prop:props',
 			keys: [],
-			deriveKeys: ['plain', 'mixed', 'behind'],
+			deriveKeys: ['plain', 'behind'],
+			// `mixed` moves the rows of a fixed list too, so the list is kept whatever the caller fixed.
+			rowKeys: ['mixed', 'items'],
+		},
+	]);
+	expect(
+		await seeds(`function Name({ n }) @{ <i>{n}</i> }
+export function Names({ items, plain }) @{
+	<ul>@for (const item of items; key item.id) { <li><Name n={plain} /></li> }</ul>
+}`),
+	).toEqual([
+		{
+			graphNodeId: 'prop:props',
+			keys: [],
+			deriveKeys: ['plain'],
 			staticRowKeys: ['items'],
-			staticRowDerives: { plain: ['items'], mixed: ['items'], behind: ['items'] },
+			staticRowDerives: { plain: ['items'] },
 		},
 	]);
 	const [cell] = await seeds(`export function Names({ items, shown, most }) @{

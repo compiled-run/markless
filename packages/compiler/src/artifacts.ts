@@ -512,6 +512,8 @@ export type SemanticComponentPropBinding =
 			readonly rowRead?: SemanticComponentRowRead;
 			// The value is worked out from an enclosing `@for` row's item or index (`at={i + 1}`).
 			readonly readsRow?: true;
+			/** The `@for` whose rows are drawn again when what this row value reads outside its row changes (`on={selectedId === item.id}`); with `readsState`, a list that cannot do so stops the build. */
+			readonly rowFollows?: { readonly repeatId: string; readonly readsState?: true };
 			// The value is a text made of the row's key alone, the same for as long as the row stands.
 			readonly rowKeyText?: true;
 			// The value reads nothing the browser can change, so the child keeps the one it rendered with.
@@ -3621,6 +3623,8 @@ export type CaptureSlotRoute =
 			};
 			// The expression reads only the keyed row's item or index: rendered with the row, never live.
 			readonly rowValue?: true;
+			// The expression reads the keyed row, maybe with page state: the row keeps it current in the props of the component it is handed to.
+			readonly heldByRow?: true;
 			// The expression reads nothing the browser can change: the child's own props hold the value it rendered with.
 			readonly fixedValue?: true;
 			readonly unroutableHandler?: { readonly why: string; readonly rewrite: string };
@@ -3978,6 +3982,8 @@ export type RuntimeDemandMapArtifact = {
 	readonly joinedRepeatKeys?: true;
 	/** A nested `@for` of this module reads its list from an expression over its enclosing rows, so the app's browser runtime must work such lists out; absent otherwise. */
 	readonly nestedRowCollections?: true;
+	/** A component in a `@for` row of this module is handed a value that also reads page state, so the app's browser runtime must compare such values; absent otherwise. */
+	readonly rowPropValues?: true;
 	/** An element in a `@for` row of this module has `attach`, so the app's browser runtime must run row behaviors; absent otherwise. */
 	readonly rowBehaviors?: true;
 	/** An `@if`, `@switch` or `@try` arm of this module that the browser renders holds a component that seeds a `shared()` instance, so the parts rendered with it must read that seed; absent otherwise. */
