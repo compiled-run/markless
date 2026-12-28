@@ -31,6 +31,114 @@
 			"delta": 43,
 			"reason": "An empty list between two texts is drawn with a comment that keeps its place.",
 			"date": "2026-12-28"
+		},
+		{
+			"surface": "perf-guards",
+			"path": [
+				"loadWeight",
+				"linux-x64",
+				"bench /",
+				"jsGzipBytes"
+			],
+			"delta": 15,
+			"reason": "A list between two texts keeps its place when it is drawn empty: the list code asks for the place after the last row leaves, and the renderer writes a comment there.",
+			"date": "2026-12-28"
+		},
+		{
+			"surface": "perf-guards",
+			"path": [
+				"loadWeight",
+				"linux-x64",
+				"bench /records",
+				"jsGzipBytes"
+			],
+			"delta": 15,
+			"reason": "A list between two texts keeps its place when it is drawn empty: the list code asks for the place after the last row leaves, and the renderer writes a comment there.",
+			"date": "2026-12-28"
+		},
+		{
+			"surface": "perf-guards",
+			"path": [
+				"loadWeight",
+				"linux-x64",
+				"bench /settings",
+				"jsGzipBytes"
+			],
+			"delta": 15,
+			"reason": "A list between two texts keeps its place when it is drawn empty: the list code asks for the place after the last row leaves, and the renderer writes a comment there.",
+			"date": "2026-12-28"
+		},
+		{
+			"surface": "perf-guards",
+			"path": [
+				"loadWeight",
+				"linux-x64",
+				"docs /",
+				"jsGzipBytes"
+			],
+			"delta": 81,
+			"reason": "A list between two texts keeps its place when it is drawn empty: the list code asks for the place after the last row leaves, and the renderer writes a comment there.",
+			"date": "2026-12-28"
+		},
+		{
+			"surface": "perf-guards",
+			"path": [
+				"loadWeight",
+				"linux-x64",
+				"docs /concepts/state",
+				"jsGzipBytes"
+			],
+			"delta": 81,
+			"reason": "A list between two texts keeps its place when it is drawn empty: the list code asks for the place after the last row leaves, and the renderer writes a comment there.",
+			"date": "2026-12-28"
+		},
+		{
+			"surface": "perf-guards",
+			"path": [
+				"loadWeight",
+				"linux-x64",
+				"docs /ui/accordion",
+				"jsGzipBytes"
+			],
+			"delta": 40,
+			"reason": "A list between two texts keeps its place when it is drawn empty: the list code asks for the place after the last row leaves, and the renderer writes a comment there.",
+			"date": "2026-12-28"
+		},
+		{
+			"surface": "perf-guards",
+			"path": [
+				"loadWeight",
+				"linux-x64",
+				"mdx /docs/getting-started",
+				"jsGzipBytes"
+			],
+			"delta": 24,
+			"reason": "A list between two texts keeps its place when it is drawn empty: the list code asks for the place after the last row leaves, and the renderer writes a comment there.",
+			"date": "2026-12-28"
+		},
+		{
+			"surface": "perf-guards",
+			"path": [
+				"loadWeight",
+				"linux-x64",
+				"docs / scroll",
+				"jsGzipBytes"
+			],
+			"delta": 293,
+			"reason": "A list between two texts keeps its place when it is drawn empty: the list code asks for the place after the last row leaves, and the renderer writes a comment there.",
+			"date": "2026-12-28"
+		},
+		{
+			"surface": "perf-guards",
+			"path": [
+				"loadWeight",
+				"linux-x64",
+				"docs /concepts/state scroll",
+				"jsGzipBytes"
+			],
+			"delta": 293,
+			"reason": "A list between two texts keeps its place when it is drawn empty: the list code asks for the place after the last row leaves, and the renderer writes a comment there.",
+			"date": "2026-12-28"
 		}
 	]
 }
