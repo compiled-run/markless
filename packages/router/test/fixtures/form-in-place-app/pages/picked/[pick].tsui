@@ -1,0 +1,8 @@
+export default function Picked({ params }: { params: { pick: string } }) @{
+	<div data-page="picked">
+		<p>
+			Picked {params.pick}.
+			<a href="/pick">Pick another</a>
+		</p>
+	</div>
+}

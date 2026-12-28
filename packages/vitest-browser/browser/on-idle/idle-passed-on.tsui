@@ -1,0 +1,18 @@
+import type { PropsOf } from '@markless/core';
+
+function Passes({ children, ...rest }: PropsOf<'em'>) @{
+	<em {...rest}>{children}</em>
+}
+
+export default function App() @{
+	<p>
+		<Passes
+			onIdle={() => {
+				const host = globalThis as { __idleArmRuns?: number };
+				host.__idleArmRuns = (host.__idleArmRuns ?? 0) + 1;
+			}}
+		>
+			Passed on
+		</Passes>
+	</p>
+}
