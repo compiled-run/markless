@@ -1,10 +1,12 @@
+import type { Node } from '@markless/yuku/yuku';
 import type {
 	PlannedSymbol,
 	SemanticGraphArtifact,
-	SemanticStateWrite,
+	SemanticGraphBinding,
 	SymbolModulesDiagnostic,
 } from '../artifacts.ts';
 import type { SourceSpan } from '../diagnostics.ts';
+import { moduleSemantics } from './semantic-graph/shared-ast.ts';
 
 const BODY_VALUE_WRITES_STATE_CODE = 'MARKLESS_BODY_VALUE_WRITES_STATE';
 
@@ -12,49 +14,82 @@ const BODY_VALUE_WRITES_STATE_CODE = 'MARKLESS_BODY_VALUE_WRITES_STATE';
 export function bodyValueWriteDiagnostics(
 	derivedWrites: ReadonlyMap<PlannedSymbol, ReadonlyArray<string>>,
 	graph: SemanticGraphArtifact | undefined,
+	source: string,
 ): SymbolModulesDiagnostic[] {
-	if (!graph) return [];
+	if (!graph || derivedWrites.size === 0) return [];
 	const found = new Map<string, SymbolModulesDiagnostic>();
 	for (const [symbol, targets] of derivedWrites) {
 		const owner =
 			'graphNodeId' in symbol &&
 			graph.graphBindings.find(({ id }) => id === symbol.graphNodeId);
 		if (!owner) continue;
+		const shown = graph.templateReads.find(
+			(read) => read.computedGraphNodeId === owner.id,
+		)?.sourceSpan;
+		const code = codeBehind(owner, shown, graph, source);
+		const within = (span: SourceSpan | undefined) =>
+			span && code.some((part) => holds(part, span));
 		for (const target of targets) {
 			const refused = graph.diagnostics.some(
-				({ code, statePath }) =>
-					code === 'MARKLESS_STATE_WRITE_IN_COMPUTED' && statePath === target,
+				({ code: reported, statePath, primarySpan }) =>
+					reported === 'MARKLESS_STATE_WRITE_IN_COMPUTED' &&
+					statePath === target &&
+					within(primarySpan),
 			);
 			if (refused) continue;
-			const span =
-				bodyWrite(target, owner.componentName, graph)?.targetSpan ??
-				shownAt(owner.id, graph);
+			// A destructured write has no record of its own.
+			const write = graph.stateWrites.find(
+				(candidate) => candidate.target === target && within(candidate.targetSpan),
+			);
+			const span = write?.targetSpan ?? shown;
 			found.set(`${target}:${span?.start}`, bodyValueWriteDiagnostic(target, span));
 		}
 	}
 	return [...found.values()];
 }
 
-function bodyWrite(
-	target: string,
-	componentName: string | undefined,
+/** The expression a value is written as, with every definition of the component it names; another `computed()` answers for its own. */
+function codeBehind(
+	owner: SemanticGraphBinding,
+	shown: SourceSpan | undefined,
 	graph: SemanticGraphArtifact,
-): SemanticStateWrite | undefined {
-	const handlers = graph.events.flatMap(({ handlerSpan }) => handlerSpan ?? []);
-	return graph.stateWrites.find(
-		(write) =>
-			write.target === target &&
-			write.componentName === componentName &&
-			!handlers.some((handler) => write.targetSpan && holds(handler, write.targetSpan)),
+	source: string,
+): ReadonlyArray<Span> {
+	const semantics = moduleSemantics(source, graph.filename);
+	const computeds = new Set(
+		graph.graphBindings.flatMap(({ kind, writtenAt }) =>
+			kind === 'computed' ? (writtenAt ?? []) : [],
+		),
 	);
+	const definition = (name: Node): Node | undefined =>
+		[...semantics.ancestors(name)].find(
+			({ type }) => type === 'VariableDeclarator' || type === 'FunctionDeclaration',
+		);
+	const own = semantics.bindings.find(
+		({ name, declarations }) =>
+			name === owner.name && declarations[0]?.start === owner.writtenAt,
+	);
+	const start = shown ?? (own && definition(own.declarations[0]!));
+	const code: Span[] = start ? [start] : [];
+	for (const part of code)
+		for (const { node, binding } of semantics.references) {
+			const declared = binding?.declarations[0];
+			if (
+				!holds(part, node) ||
+				!declared ||
+				binding.scope.kind === 'module' ||
+				computeds.has(declared.start)
+			)
+				continue;
+			const defined = definition(declared);
+			if (defined && !code.some((known) => holds(known, defined))) code.push(defined);
+		}
+	return code;
 }
 
-// A destructured write has no record of its own.
-const shownAt = (graphNodeId: string, graph: SemanticGraphArtifact) =>
-	graph.templateReads.find((read) => read.computedGraphNodeId === graphNodeId)?.sourceSpan;
+type Span = Pick<SourceSpan, 'start' | 'end'>;
 
-const holds = (outer: SourceSpan, inner: SourceSpan) =>
-	inner.start >= outer.start && inner.end <= outer.end;
+const holds = (outer: Span, inner: Span) => inner.start >= outer.start && inner.end <= outer.end;
 
 function bodyValueWriteDiagnostic(
 	target: string,

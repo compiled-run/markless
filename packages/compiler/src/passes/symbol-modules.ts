@@ -440,7 +440,7 @@ export function emitSymbolModules(input: SymbolModulesInput): SymbolModulesArtif
 			...input.captureAnalysis.diagnostics,
 			...withoutAcceptedArmRefusals(branchArms.diagnostics, escalated),
 			...unaddressableElementDiagnostics(input),
-			...bodyValueWriteDiagnostics(derivedWrites, input.semanticGraph),
+			...bodyValueWriteDiagnostics(derivedWrites, input.semanticGraph, authoredSource),
 			...foreignScope.diagnostics,
 			...divergentModuleInstanceCarries(modules).map(divergentModuleInstanceDiagnostic),
 			...sharedResolvingExportedFunctions(input.source).map(

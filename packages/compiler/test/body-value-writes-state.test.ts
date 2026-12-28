@@ -110,3 +110,38 @@ test('a destructured write inside a shown value is named where the page shows it
 	);
 	expect(errors).toEqual([[CODE, expect.stringContaining('String(id)'), expect.any(Number)]]);
 });
+
+test.each([
+	[
+		'after an unrelated call that writes it',
+		'const other = listen(() => { n = 1; });',
+		'',
+		['n = 3'],
+	],
+	[
+		'beside another shown one',
+		'const other = listen(() => { n = 1; });',
+		'<i title={String(other)}>b</i>',
+		['n = 1', 'n = 3'],
+	],
+	[
+		'beside a handler that writes it',
+		'const other = () => { n = 1; };',
+		'<button onClick={other}>x</button>',
+		['n = 3'],
+	],
+])('a write %s is named at its own place', async (_, before, markup, written) => {
+	const setup = `${before} const id = listen(() => { n = 3; });`;
+	const errors = await found(setup, `<p title={String(id)}>a</p>${markup}`);
+	expect(errors.map(([, , start]) => start).sort()).toEqual(
+		written.map((write) => at(setup, write)),
+	);
+});
+
+test('a computed that writes the same state does not hide the write in a shown value', async () => {
+	const setup =
+		'const c = computed(() => { n = 4; return n; }); const id = listen(() => { n = 3; });';
+	const errors = await found(setup, '<p title={String(id)}>{c}</p>');
+	expect(errors.map(([code]) => code).sort()).toEqual([CODE, 'MARKLESS_STATE_WRITE_IN_COMPUTED']);
+	expect(errors.find(([code]) => code === CODE)![2]).toBe(at(setup, 'n = 3'));
+});
