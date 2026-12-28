@@ -1,0 +1,34 @@
+import type { PropsOf } from '@markless/core';
+import { state } from '@markless/core';
+import { Button, Field, Form } from './button.tsui';
+
+export function IconButton({ children, ...rest }: PropsOf<'button'>) @{
+	<Button {...rest}>{children}</Button>
+}
+
+export default function Outer({ children, ...rest }: PropsOf<'button'>) @{
+	<span><i>+</i><IconButton {...rest}>{children}</IconButton></span>
+}
+
+/** Takes one name out, and writes another one itself. */
+export function Fixed({ children, onFocus, ...rest }: PropsOf<'button'>) @{
+	<Button {...rest} title="own" onKeyDown={() => {}}>{children}</Button>
+}
+
+/** Has a handler of its own on the part. */
+export function Counted({ children, ...rest }: PropsOf<'button'>) @{
+	let count = state(0);
+	<b><Button {...rest} onPointerDown={() => count++}>{children}</Button><i data-count>{count}</i></b>
+}
+
+export function Whole(props: PropsOf<'button'>) @{
+	<Button {...props} />
+}
+
+export function SearchForm({ children, ...rest }: PropsOf<'form'>) @{
+	<Form {...rest}>{children}</Form>
+}
+
+export function SearchField({ ...rest }: PropsOf<'input'>) @{
+	<label>Find <Field {...rest} /></label>
+}
