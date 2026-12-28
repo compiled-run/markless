@@ -1,9 +1,3 @@
-import { readdirSync } from 'node:fs';
-import { readFile } from 'node:fs/promises';
-import { createRequire } from 'node:module';
-import { dirname, join } from 'node:path';
-import process from 'node:process';
-import { fileURLToPath } from 'node:url';
 import type { IconifyJSON } from '@iconify/types';
 import { getIconData, iconToSVG } from '@iconify/utils';
 import { parse } from '@markless/yuku';
@@ -14,6 +8,12 @@ export interface ResolvedIcon {
 	body: string;
 	attributes: { width?: string; height?: string; viewBox: string };
 	iconName: string;
+}
+
+/** The app being built: where it is, and how its build finds a package's file. */
+export interface IconApp {
+	root: string;
+	resolve(specifier: string, importer: string): Promise<string | undefined>;
 }
 
 export class CollectionLoader {
@@ -31,8 +31,9 @@ export class CollectionLoader {
 		file: string,
 		pack: string,
 		diagnostic?: (message: string) => void,
+		app?: IconApp,
 	): Promise<ResolvedIcon> {
-		const collection = await this.collection(prefix, file, pack, property);
+		const collection = await this.collection(prefix, file, pack, property, app);
 		let lookup = this.#lookups.get(prefix);
 		if (!lookup) {
 			lookup = new Map<string, string>();
@@ -67,10 +68,16 @@ export class CollectionLoader {
 		return { ...svg, body: sanitized.body, iconName };
 	}
 
-	private collection(prefix: string, file: string, pack: string, property: string) {
+	private collection(
+		prefix: string,
+		file: string,
+		pack: string,
+		property: string,
+		app: IconApp | undefined,
+	) {
 		let pending = this.#collections.get(prefix);
 		if (!pending) {
-			pending = this.load(prefix);
+			pending = this.load(prefix, app);
 			this.#collections.set(prefix, pending);
 		}
 		return pending.catch((error: unknown) => {
@@ -81,7 +88,7 @@ export class CollectionLoader {
 		});
 	}
 
-	private async load(prefix: string): Promise<IconifyJSON> {
+	private async load(prefix: string, app: IconApp | undefined): Promise<IconifyJSON> {
 		const injected =
 			this.#options.collections instanceof Map
 				? this.#options.collections.get(prefix)
@@ -89,82 +96,75 @@ export class CollectionLoader {
 		if (injected) return injected;
 		const loaded = await this.#options.loadCollection?.(prefix);
 		if (loaded) return loaded;
-		return JSON.parse(await readFile(resolveCollectionFile(prefix), 'utf8')) as IconifyJSON;
+		return readCollection(prefix, app);
 	}
 }
 
-/** Where a pack's icon data can live, per-pack package first, then the whole-set bundle. */
-function collectionSpecifiers(prefix: string): string[] {
-	return [`@iconify-json/${prefix}/icons.json`, `@iconify/json/json/${prefix}.json`];
-}
-
-function packageResolve(specifier: string): string {
-	// Resolve from the app as well as from here: a per-pack package is the app's dependency,
-	// which pnpm does not expose inside this package's own node_modules.
-	return createRequire(import.meta.url).resolve(specifier, {
-		paths: [process.cwd(), fileURLToPath(new URL('.', import.meta.url))],
-	});
-}
-
-export function resolveCollectionFile(
-	prefix: string,
-	resolve: (specifier: string) => string = packageResolve,
-): string {
-	for (const specifier of collectionSpecifiers(prefix)) {
-		try {
-			return resolve(specifier);
-		} catch {
-			continue;
+/** A pack's icon data: the app's per-pack package first, then its whole-set package, then the one this package brings. */
+export async function readCollection(prefix: string, app?: IconApp): Promise<IconifyJSON> {
+	const wholeSet = `@iconify/json/json/${prefix}.json`;
+	if (app) {
+		for (const specifier of [`@iconify-json/${prefix}/icons.json`, wholeSet]) {
+			const file = await app
+				.resolve(specifier, `${app.root}/package.json`)
+				.catch(() => undefined);
+			if (file) return importJson<IconifyJSON>(fileUrl(file));
 		}
 	}
-	throw new Error(
-		`@markless/ui: collection ${prefix} is not installed; add @iconify-json/${prefix} for this pack alone, or @iconify/json for every pack`,
+	try {
+		return await importJson<IconifyJSON>(wholeSet);
+	} catch (cause) {
+		throw new Error(
+			`@markless/ui: collection ${prefix} is not installed; add @iconify-json/${prefix} for this pack alone, or @iconify/json for every pack`,
+			{ cause },
+		);
+	}
+}
+
+interface PackageDependencies {
+	dependencies?: Record<string, string>;
+	devDependencies?: Record<string, string>;
+	optionalDependencies?: Record<string, string>;
+	peerDependencies?: Record<string, string>;
+}
+
+const PACK_PACKAGE = '@iconify-json/';
+
+/** Prefixes of the per-pack packages named by the app's package.json or one in a folder above it. */
+export async function appPrefixes(root: string): Promise<string[]> {
+	const parts = root.split('/');
+	const folders = parts.map((_, index) => parts.slice(0, parts.length - index).join('/'));
+	const manifests = await Promise.all(
+		folders.map((folder) =>
+			importJson<PackageDependencies>(fileUrl(`${folder}/package.json`)).catch(
+				() => undefined,
+			),
+		),
 	);
+	const names = manifests.flatMap((manifest) =>
+		Object.keys({
+			...manifest?.dependencies,
+			...manifest?.devDependencies,
+			...manifest?.optionalDependencies,
+			...manifest?.peerDependencies,
+		}),
+	);
+	return names
+		.filter((name) => name.startsWith(PACK_PACKAGE))
+		.map((name) => name.slice(PACK_PACKAGE.length));
 }
 
-/** Prefixes of the installed collections: every per-pack package plus the whole-set bundle. */
-export function installedPrefixes(roots: readonly string[] = searchRoots()): string[] {
-	const prefixes = new Set<string>();
-	for (const root of roots) {
-		for (const name of directoryNames(join(root, 'node_modules', '@iconify-json'))) {
-			prefixes.add(name);
-		}
-	}
-	let bundleDirectory: string | undefined;
-	try {
-		bundleDirectory = join(dirname(packageResolve('@iconify/json/package.json')), 'json');
-	} catch {
-		bundleDirectory = undefined;
-	}
-	if (bundleDirectory) {
-		for (const file of directoryNames(bundleDirectory)) {
-			if (file.endsWith('.json')) prefixes.add(file.slice(0, -'.json'.length));
-		}
-	}
-	return [...prefixes];
+async function importJson<T>(specifier: string): Promise<T> {
+	const module: { default: T } = await import(/* @vite-ignore */ specifier, {
+		with: { type: 'json' },
+	});
+	return module.default;
 }
 
-function directoryNames(directory: string): string[] {
-	try {
-		return readdirSync(directory).filter((name) => !name.startsWith('.'));
-	} catch {
-		return [];
-	}
-}
-
-/** Every directory from the app upward, so a per-pack package hoisted anywhere is found. */
-function searchRoots(): string[] {
-	const roots = new Set<string>();
-	for (const start of [process.cwd(), fileURLToPath(new URL('.', import.meta.url))]) {
-		let current = start;
-		while (true) {
-			roots.add(current);
-			const parent = dirname(current);
-			if (parent === current) break;
-			current = parent;
-		}
-	}
-	return [...roots];
+/** The `file:` URL of an absolute path spelled with forward slashes. */
+export function fileUrl(path: string): string {
+	const escaped = encodeURI(path).replace(/[?#]/g, encodeURIComponent);
+	return `file://${path.startsWith('/') ? '' : '/'}${escaped}`;
 }
 
 function sanitizeBody(body: string): { body: string; changed: boolean } {

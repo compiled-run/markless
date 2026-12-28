@@ -1,0 +1,145 @@
+import { state } from '@markless/core';
+
+type Entry = { id: number; name: string };
+
+function Item({ name }: { name: string }) @{
+	let count = state(0);
+	<i onClick={() => count++}>{name}{count}</i>
+}
+
+export default function Page() @{
+	let items = state<Entry[]>([{ id: 1, name: 'x' }, { id: 2, name: 'y' }]);
+	let open = state(true);
+	<main>
+		<button type="button" id="open" onClick={() => { open = !open; }}>open</button>
+		<button type="button" id="rename" onClick={() => { items[1].name += 'Y'; }}>rename</button>
+		<button type="button" id="add" onClick={() => { items.push({ id: 10 + items.length, name: 'n' + items.length }); }}>add</button>
+		<button type="button" id="drop" onClick={() => { items.splice(0, 1); }}>drop</button>
+		<button type="button" id="turn" onClick={() => { items.reverse(); }}>turn</button>
+		<button type="button" id="clear" onClick={() => { items = []; }}>clear</button>
+		<div id="alone">
+			@if (open) {
+				@for (const item of items; key item.id) { <Item name={item.name} /> }
+			}
+		</div>
+		<div id="between">
+			<b>h</b>
+			@if (open) {
+				@for (const item of items; key item.id) { <Item name={item.name} /> }
+			}
+			<b>t</b>
+		</div>
+		<div id="else">
+			@if (open) {
+				@for (const item of items; key item.id) { <Item name={item.name} /> }
+			} @else {
+				<u>closed</u>
+			}
+		</div>
+		<div id="beside-elements">
+			@if (open) {
+				<>
+					<b>h</b>
+					@for (const item of items; key item.id) { <Item name={item.name} /> }
+					<b>t</b>
+				</>
+			}
+		</div>
+		<div id="plain-rows">
+			@if (open) {
+				<>
+					<b>h</b>
+					@for (const item of items; key item.id) { <s>{item.name}</s> }
+					<b>t</b>
+				</>
+			}
+		</div>
+		<div id="after-component">
+			@if (open) {
+				<>
+					<Item name="own" />
+					@for (const item of items; key item.id) { <s>{item.name}</s> }
+				</>
+			}
+		</div>
+		<div id="before-component">
+			@if (open) {
+				<>
+					@for (const item of items; key item.id) { <s>{item.name}</s> }
+					<Item name="own" />
+				</>
+			}
+		</div>
+		<div id="two-lists">
+			@if (open) {
+				<>
+					@for (const item of items; key item.id) { <s>{item.name}</s> }
+					@for (const item of items; key item.id) { <Item name={item.name} /> }
+				</>
+			}
+		</div>
+		<div id="after-if">
+			@if (open) {
+				<>
+					@if (items.length > 2) { <b>many</b> }
+					@for (const item of items; key item.id) { <s>{item.name}</s> }
+				</>
+			}
+		</div>
+		<div id="empty-first">
+			@if (open) {
+				<>
+					@for (const item of items; key item.id) { <Item name={item.name} /> } @empty { <u>none</u> }
+					<Item name="own" />
+				</>
+			}
+		</div>
+		<div id="empty-between">
+			<b>top</b>
+			@if (open) {
+				<>
+					<b>h</b>
+					@for (const item of items; key item.id) { <s>{item.name}</s> } @empty { <u>none</u> }
+					<b>t</b>
+				</>
+			}
+		</div>
+		<div id="before-text">
+			@if (open) {
+				<>
+					@for (const item of items; key item.id) { <s>{item.name}</s> } end
+				</>
+			}
+		</div>
+		<div id="between-texts">
+			@if (open) {
+				<>
+					start @for (const item of items; key item.id) { <s>{item.name}</s> } end
+				</>
+			}
+		</div>
+		<div id="component-before-text">
+			@if (open) {
+				<>
+					<Item name="own" />
+					@for (const item of items; key item.id) { <s>{item.name}</s> } end
+				</>
+			}
+		</div>
+		<div id="component-between-texts">
+			@if (open) {
+				<>
+					<Item name="own" />
+					start @for (const item of items; key item.id) { <s>{item.name}</s> } end
+				</>
+			}
+		</div>
+		<div id="empty-between-texts">
+			@if (open) {
+				<>
+					start @for (const item of items; key item.id) { <s>{item.name}</s> } @empty { <u>none</u> } end
+				</>
+			}
+		</div>
+	</main>
+}

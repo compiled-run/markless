@@ -1,4 +1,6 @@
 import { markUnshownBrowserWrites } from './browser-object-writes.ts';
+import { collectBodyTimers } from './body-timers.ts';
+import { collectIgnoredPageTitles } from './page-titles.ts';
 import { collectStorageLookups } from './storage-lookup.ts';
 import { collectServedValueReads, componentPropReadsOf, propReadsField } from './served-value-reads.ts';
 import { parseModule } from '../../js-ast.ts';
@@ -62,7 +64,7 @@ import {
 } from './idle-records.ts';
 import { collectComponentPropSpends, collectElementRosterCounts } from './roster-count.ts';
 import { collectElementRosterPositions } from './roster-position.ts';
-import { spreadHostsField } from './spread-hosts.ts';
+import { reachedSpreadHosts } from './spread-hosts.ts';
 import { moduleRelayedProps, relayCancelDiagnostics } from './relayed-props.ts';
 import { callbackSlotPropsField, relayWidgetCallbackProps } from './widget-callback-relays.ts';
 import { elementOnlyAttributeDiagnostics } from './element-only-attributes.ts';
@@ -140,7 +142,8 @@ import {
 } from './types.ts';
 import { collectSemanticMarkup, componentStyleScopeClass } from './collect-markup.ts';
 import { moduleIdOf } from '../../module-id.ts';
-import { inlineNestedTemplateLocals, reportShownChangesNotRepeated } from './render-local-inline.ts';
+import { collectAwaitedInBody } from './awaited-in-body.ts';
+import { collectBodyStateChanges, inlineNestedTemplateLocals, reportShownChangesNotRepeated } from './render-local-inline.ts';
 import { readsHidingName } from './row-body-names.ts';
 import { collectComponentsWithoutBlock } from './component-without-block.ts';
 import { collectDirectEvalDiagnostics } from './direct-eval.ts';
@@ -154,6 +157,7 @@ import {
 	collectAsyncInputBesideValueDiagnostics,
 	markBoundFieldWrites,
 	markFieldFollows,
+	markNumberFields,
 	markNotedFieldWrites,
 	markControlWrittenInputs,
 	collectManagedAriaBusyDiagnostics,
@@ -224,6 +228,8 @@ export function buildSemanticGraphSync(input: SemanticGraphInput): SemanticGraph
 		})
 	)
 		graph.pageQueryInPlace = true;
+	if (input.documentTitle)
+		graph.diagnostics.push(...collectIgnoredPageTitles(state.semantic(), input.filename));
 	collectMemberTagTargets(program, state);
 	for (const statement of statements) {
 		const declaration = declarationOf(statement);
@@ -288,6 +294,9 @@ export function buildSemanticGraphSync(input: SemanticGraphInput): SemanticGraph
 		collectDirectSharedReferences(component, state);
 		walk(block, state);
 		reportShownChangesNotRepeated(component, state);
+		const awaited = collectAwaitedInBody(block, state);
+		if (awaited.length > 0) graph.awaitedInBody = [...(graph.awaitedInBody ?? []), ...awaited];
+		collectBodyStateChanges(block, state);
 		bodyStatementReads.push(...collectBodyStatementReads(component, state));
 		graph.diagnostics.push(
 			...collectDirectEvalDiagnostics({
@@ -302,6 +311,9 @@ export function buildSemanticGraphSync(input: SemanticGraphInput): SemanticGraph
 				filename: input.filename,
 				reported: state.handledTemplateValues,
 			}),
+			...(state.target === 'web'
+				? collectBodyTimers(component, state.semantic(), input.filename)
+				: []),
 		);
 		mergeComponentLocalDeclarations(state);
 		state.currentComponentName = previousComponentName;
@@ -402,9 +414,17 @@ export function buildSemanticGraphSync(input: SemanticGraphInput): SemanticGraph
 			? { importedModuleInterfaces: input.importedModuleInterfaces }
 			: {}),
 	});
+	const spreadHosts = reachedSpreadHosts({
+		components: graph.components,
+		componentEdges: graph.componentEdges,
+		chunks: graph.markup.chunks,
+		importedModuleInterfaces: input.importedModuleInterfaces,
+		alwaysShown: childrenAlways.chunk,
+	});
 	collectMaybeAbsentElementHandles(graph, elementHandleFacts, childrenAlways);
 	if (state.target === 'web') markNotedFieldWrites(graph, state.hostParents, state.semantic);
 	if (state.target === 'web') markFieldFollows(graph, state.semantic);
+	if (state.target === 'web') markNumberFields(graph, state.semantic);
 	// Needs the chunks, so it runs after them: a repeat inside a child's
 	// `{children}` renders into that child's markup, not the enclosing element of
 	// the tag that projected it.
@@ -513,6 +533,9 @@ export function buildSemanticGraphSync(input: SemanticGraphInput): SemanticGraph
 			? { blockCancels: [...new Set([...blockCancels.inBlock.values()].flatMap((names) => [...names]))].sort() }
 			: {}),
 		...(closedRowLists.inRow ? { closedRowLists: true as const } : {}),
+		...(graph.components.some((component) => spreadHosts(component.name).some((host) => host.late))
+			? { lateSpreads: true as const }
+			: {}),
 		...(liveSharedComponents.size > 0 ? { liveShared: true as const } : {}),
 		...(sharedRecordComponents.size > 0 ? { holdsShared: true as const } : {}),
 		render: {
@@ -563,7 +586,7 @@ export function buildSemanticGraphSync(input: SemanticGraphInput): SemanticGraph
 						...(componentRootBoundary(constructReachInput, root.id)
 							? { rootBoundary: true as const }
 							: {}),
-						...spreadHostsField(chunks),
+						...(spreadHosts(component.name).length > 0 ? { spreadHosts: spreadHosts(component.name) } : {}),
 						...(relayedProps.get(component.name)?.size
 							? { relayedProps: [...relayedProps.get(component.name)!].sort() }
 							: {}),

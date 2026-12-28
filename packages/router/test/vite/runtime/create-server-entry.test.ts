@@ -264,7 +264,7 @@ describe('server entry rendering', () => {
 		const response = await entry.fetch(new Request('http://markless-router.test/'));
 		const html = await response.text();
 
-		expect(html).toContain('globalThis.__routedCompiledResumer = [["click"],[],0];');
+		expect(html).toContain('globalThis.__routedCompiledResumer = [["click"],[],12];');
 		expect(html).not.toContain('__MARKLESS_INLINE_');
 		expect(html).not.toContain('runInlineResumer');
 	});

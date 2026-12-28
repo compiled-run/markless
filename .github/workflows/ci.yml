@@ -1815,6 +1815,7 @@ jobs:
             # corepack provisions yarn classic and yarn berry; the prompt would
             # hang a non-interactive runner.
             COREPACK_ENABLE_DOWNLOAD_PROMPT: '0'
+            PLAYWRIGHT_BROWSERS_PATH: ${{ github.workspace }}-ms-playwright
 
         steps:
             # A pull request is checked out as its merge into main, whose first parent is what it is compared with.
@@ -1824,45 +1825,81 @@ jobs:
                   fetch-depth: 2
 
             - name: Decide whether this change can reach a new app
-              id: lane
+              id: reach
               run: |
                   run=true
                   if [ "${{ github.event_name }}" = "pull_request" ] && git diff --quiet HEAD^1 HEAD -- packages/cli packages/router scripts/release 'packages/*/package.json' package.json pnpm-lock.yaml .github/workflows/ci.yml; then run=false; fi
                   echo "run=$run" >> "$GITHUB_OUTPUT"
 
+            # Only for the names of the browser caches; this job has no marker of its own.
+            - name: Name the browser caches
+              id: lane
+              if: steps.reach.outputs.run == 'true'
+              uses: ./.github/actions/lane-hash
+              with:
+                  lane: unit
+                  probe: 'false'
+
             - uses: pnpm/action-setup@v4
-              if: steps.lane.outputs.run == 'true'
+              if: steps.reach.outputs.run == 'true'
               with:
                   version: 10.33.2
 
             - uses: actions/setup-node@v4
-              if: steps.lane.outputs.run == 'true'
+              if: steps.reach.outputs.run == 'true'
               with:
                   # The oldest Node.js a new app runs on, as packages/cli/src/node-version.ts says.
                   node-version: 22.22.0
                   cache: ${{ runner.environment != 'self-hosted' && 'pnpm' || '' }}
 
             - uses: oven-sh/setup-bun@v2
-              if: steps.lane.outputs.run == 'true'
+              if: steps.reach.outputs.run == 'true'
 
             - uses: denoland/setup-deno@v2
 
             - name: Enable corepack for the yarn lanes
-              if: steps.lane.outputs.run == 'true'
+              if: steps.reach.outputs.run == 'true'
               run: corepack enable
 
             - name: Install Markless dependencies
-              if: steps.lane.outputs.run == 'true'
+              if: steps.reach.outputs.run == 'true'
               run: pnpm install --frozen-lockfile
 
             - name: Run the package-manager workspace matrix
-              if: steps.lane.outputs.run == 'true'
+              if: steps.reach.outputs.run == 'true'
               run: pnpm exec vp test run packages/cli/test/workspace-matrix.test.ts --project node
+
+            # The packed starter is also visited in a browser on four hosts.
+            - name: Restore the Playwright browser cache
+              id: playwright-cache
+              if: steps.reach.outputs.run == 'true'
+              uses: actions/cache/restore@v4
+              with:
+                  key: playwright-${{ runner.os }}-${{ steps.lane.outputs.image_os }}-chromium-webkit-${{ steps.lane.outputs.playwright_version }}
+                  path: ${{ github.workspace }}-ms-playwright
+
+            - name: Restore the Playwright system packages
+              if: steps.reach.outputs.run == 'true'
+              uses: actions/cache/restore@v4
+              with:
+                  key: playwright-apt-${{ runner.os }}-${{ steps.lane.outputs.image_os }}-${{ steps.lane.outputs.playwright_version }}-${{ steps.lane.outputs.image_version }}
+                  restore-keys: |
+                      playwright-apt-${{ runner.os }}-${{ steps.lane.outputs.image_os }}-
+                  path: ${{ github.workspace }}-playwright-apt
+
+            - name: Install Playwright system dependencies
+              if: steps.reach.outputs.run == 'true' && runner.environment == 'github-hosted'
+              run: scripts/ci/playwright-packages.sh install chromium
+
+            - name: Install the pinned Chromium
+              if: steps.reach.outputs.run == 'true' && steps.playwright-cache.outputs.cache-hit != 'true'
+              timeout-minutes: 10
+              run: pnpm --dir packages/vitest-browser exec playwright install chromium
 
             # Packs every release package, serves them from a local registry, and follows a visitor
             # with npm, pnpm 12 and bun: create, install again, add a package, run every script.
             - name: Create each starter from the packed packages and use it as a visitor does
-              if: steps.lane.outputs.run == 'true'
+              if: steps.reach.outputs.run == 'true'
               env:
                   MARKLESS_STARTER_INSTALL: '1'
               run: pnpm exec vp test run packages/cli/test/starter-packed-install.test.ts --project node --maxConcurrency=3
@@ -2064,6 +2101,7 @@ jobs:
             MARKLESS_JSFB_TRACES: /tmp/markless-ci-${{ github.run_id }}/markless-jsfb/traces-markless-ci
             JSFB_SERVER_LOG: /tmp/markless-ci-${{ github.run_id }}/jsfb-server.log
             MARKLESS_JSFB_CI_COUNT: '5'
+            MARKLESS_JSFB_CI_ROUNDS: '3'
             MARKLESS_JSFB_BENCHMARKS: ${{ matrix.benchmarks }}
             NPM_CONFIG_AUDIT: 'false'
             NPM_CONFIG_FUND: 'false'
@@ -2155,7 +2193,9 @@ jobs:
                     node "$MARKLESS_REPO_ROOT/scripts/benchmarks/jsfb-bundle-digest.mjs" digest frameworks/keyed/markless/dist "$1"
                   }
                   digest "$MARKLESS_BASE_REPO_ROOT" > "$RUNNER_TEMP/bundle-baseline.json"
+                  cp -R frameworks/keyed/markless "$RUNNER_TEMP/app-baseline"
                   digest "$MARKLESS_REPO_ROOT" > "$RUNNER_TEMP/bundle-current.json"
+                  cp -R frameworks/keyed/markless "$RUNNER_TEMP/app-current"
                   node "$MARKLESS_REPO_ROOT/scripts/benchmarks/jsfb-bundle-digest.mjs" compare \
                     "$RUNNER_TEMP/bundle-baseline.json" "$RUNNER_TEMP/bundle-current.json" |
                     tee "$MARKLESS_CI_TEMP/markless-jsfb/bundle-${{ matrix.shard }}.txt"
@@ -2174,26 +2214,24 @@ jobs:
                   cat "$JSFB_SERVER_LOG"
                   exit 1
 
-            # Baseline and current run back-to-back per benchmark so both sides
-            # of each guard ratio see the same runner speed; separated passes
-            # drift several percent on hosted runners and flake the guard.
             - name: Warm the runner's Chrome before the first timed launch
               run: node scripts/ci/warm-chrome.mjs
 
-            - name: Run interleaved baseline/current benchmark pairs
+            # Both sides of a row are timed back to back, in three rounds with the order swapped each
+            # round, and the guard takes the middle of all fifteen samples: five samples alone vary so
+            # much that an unchanged app failed the 3% limit (docs/ci-process.md, timing benchmarks).
+            # Each round uses the apps built above, so no time goes into building them again.
+            - name: Run interleaved baseline/current benchmark rounds
               if: steps.bundle.outputs.identical != 'true'
               working-directory: ${{ env.JSFB_ROOT }}
               run: |
                   set -o pipefail
-                  mkdir -p "$MARKLESS_CI_TEMP/markless-jsfb" \
-                    "$MARKLESS_JSFB_BASELINE_RESULTS" "$MARKLESS_JSFB_RESULTS" \
-                    "$MARKLESS_JSFB_BASELINE_TRACES" "$MARKLESS_JSFB_TRACES"
 
                   run_side() {
-                    side="$1"; bench="$2"; repo_root="$3"; results_dir="$4"; traces_dir="$5"
-                    rm -rf webdriver-ts/results webdriver-ts/traces
-                    node "$MARKLESS_REPO_ROOT/scripts/benchmarks/prepare-jsfb-markless.mjs" --jsfb-root "$JSFB_ROOT" --built-by "$repo_root"
-                    MARKLESS_REPO_ROOT="$repo_root" node --input-type=module -e "import { rebuildFrameworks } from './cli/rebuild-build-single.js'; if (!rebuildFrameworks(['keyed/markless'], true)) process.exit(1);"
+                    side="$1"; bench="$2"; repo_root="$3"; results_dir="$4/round-$6"; traces_dir="$5/round-$6"
+                    mkdir -p "$results_dir" "$traces_dir"
+                    rm -rf webdriver-ts/results webdriver-ts/traces frameworks/keyed/markless
+                    cp -R "$RUNNER_TEMP/app-$side" frameworks/keyed/markless
                     CHROME_BIN="$(command -v google-chrome || command -v google-chrome-stable || command -v chromium-browser || echo /usr/bin/google-chrome)"
                     MARKLESS_REPO_ROOT="$repo_root" npm run bench -- \
                       --headless \
@@ -2214,9 +2252,14 @@ jobs:
                     fi
                   }
 
+                  baseline() { run_side baseline "$1" "$MARKLESS_BASE_REPO_ROOT" "$MARKLESS_JSFB_BASELINE_RESULTS" "$MARKLESS_JSFB_BASELINE_TRACES" "$2"; }
+                  current() { run_side current "$1" "$MARKLESS_REPO_ROOT" "$MARKLESS_JSFB_RESULTS" "$MARKLESS_JSFB_TRACES" "$2"; }
+
                   for bench in $MARKLESS_JSFB_BENCHMARKS; do
-                    run_side baseline "$bench" "$MARKLESS_BASE_REPO_ROOT" "$MARKLESS_JSFB_BASELINE_RESULTS" "$MARKLESS_JSFB_BASELINE_TRACES"
-                    run_side current "$bench" "$MARKLESS_REPO_ROOT" "$MARKLESS_JSFB_RESULTS" "$MARKLESS_JSFB_TRACES"
+                    for round in $(seq "$MARKLESS_JSFB_CI_ROUNDS"); do
+                      if [ $((round % 2)) = 1 ]; then baseline "$bench" "$round"; current "$bench" "$round"
+                      else current "$bench" "$round"; baseline "$bench" "$round"; fi
+                    done
                   done
 
             - name: Upload JSFB shard results

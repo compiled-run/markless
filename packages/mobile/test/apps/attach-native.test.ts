@@ -1,4 +1,5 @@
 import { expect, test } from 'vitest';
+import { readWorkspaceModule } from '../../src/harness/rung.ts';
 import { compileNativeComponent } from '../../src/index.ts';
 
 // An element's attach behavior runs on phones as data: its own run when the element shows, its cleanup when it leaves.
@@ -101,4 +102,32 @@ export function Panel() @{
 	expect(diagnostics.map((diagnostic) => diagnostic.message)).toContainEqual(
 		expect.stringContaining('a phone runs for an attach only outside a list row so far'),
 	);
+});
+
+test('an error part counts itself as data, so one in a list row builds', async () => {
+	const { payload, diagnostics } = await compileNativeComponent({
+		filename: 'packages/mobile/test/apps/errors.tsui',
+		source: `import { state } from '@markless/core';
+import { textbox } from '@markless/ui';
+export default function App() @{
+	const rows = state([{ id: 'a', wrong: true }]);
+	<ul>
+		@for (const row of rows; key row.id) {
+			<li>
+				<textbox.root>
+					<textbox.input />
+					@if (row.wrong) { <textbox.error>Wrong</textbox.error> }
+				</textbox.root>
+			</li>
+		}
+	</ul>
+}
+`,
+		readModule: readWorkspaceModule,
+	});
+	expect(diagnostics.filter(({ severity }) => severity === 'error')).toEqual([]);
+	const bound = payload!.events.filter(({ event }) => event === 'attach' || event === 'detach');
+	expect(bound.map(({ event }) => event)).toEqual(['attach', 'detach']);
+	for (const { handler } of bound)
+		expect(payload!.handlers.find(({ id }) => id === handler)!.ops.map(({ op }) => op)).not.toContain('script');
 });

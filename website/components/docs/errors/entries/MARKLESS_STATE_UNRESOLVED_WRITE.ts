@@ -7,8 +7,8 @@ export const entry: ErrorEntry = {
 	area: 'state',
 	packageName: '@markless/compiler',
 	stage: 'compile',
-	severity: 'warning',
-	description: 'Host-object write is not tracked as state: a Markless build warning.',
+	severity: 'error-or-warning',
+	description: 'Host-object write is not tracked as state: a Markless build error.',
 	printed: [
 		'MARKLESS_STATE_UNRESOLVED_WRITE: The write to "<target>" runs imperatively, but Markless does not track it as graph state.',
 		'Member-expression writes can update host objects at runtime, but they do not produce resumable state graph updates.',

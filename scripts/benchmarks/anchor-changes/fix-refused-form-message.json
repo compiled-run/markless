@@ -1,0 +1,48 @@
+{
+	"changes": [
+		{
+			"surface": "perf-guards",
+			"path": [
+				"loadWeight",
+				"linux-x64",
+				"docs /concepts/state",
+				"jsGzipBytes"
+			],
+			"delta": 52,
+			"reason": "a form sent in place keeps its @try as it is when the send puts the old answer back: the block notes which answer the page came with",
+			"date": "2026-12-28"
+		},
+		{
+			"surface": "perf-guards",
+			"path": [
+				"runtimeModules",
+				"web/resume-async-wiring"
+			],
+			"delta": 304,
+			"reason": "a form sent in place keeps its @try as it is when the send puts the old answer back: the block notes which answer the page came with",
+			"date": "2026-12-28"
+		},
+		{
+			"surface": "fixture-runtime",
+			"path": [
+				"modules",
+				"@fixtures/vite-csr",
+				"web/resume-async-wiring"
+			],
+			"delta": 302,
+			"reason": "a form sent in place keeps its @try as it is when the send puts the old answer back: the block notes which answer the page came with",
+			"date": "2026-12-28"
+		},
+		{
+			"surface": "fixture-runtime",
+			"path": [
+				"modules",
+				"@fixtures/vite-plus",
+				"web/resume-async-wiring"
+			],
+			"delta": 302,
+			"reason": "a form sent in place keeps its @try as it is when the send puts the old answer back: the block notes which answer the page came with",
+			"date": "2026-12-28"
+		}
+	]
+}

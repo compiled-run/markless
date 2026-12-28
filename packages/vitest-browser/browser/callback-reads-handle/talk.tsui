@@ -1,0 +1,25 @@
+import { state } from '@markless/core';
+import type { TalkView } from './desk.tsui';
+import Note from './note.tsui';
+
+export default function Talk({ talk }: { readonly talk: TalkView }) @{
+	let isFolded = state(false);
+
+	<section>
+		<button data-fold onClick={() => {
+			isFolded = !isFolded;
+		}}>fold</button>
+		@if (!isFolded) {
+			<>
+				<Note note={talk.note} />
+				@if (talk.replies.length > 0) {
+					<div>
+						@for (const reply of talk.replies; key reply.id) {
+							<Note note={reply} />
+						}
+					</div>
+				}
+			</>
+		}
+	</section>
+}

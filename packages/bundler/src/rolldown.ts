@@ -21,9 +21,9 @@ import {
 	bundleWithBuildFacts,
 	createBuildFacts,
 	factsForLaterEnvironments,
+	withAbsentFactsEmpty,
 	writeBuildFacts,
 } from './build/build-manifests.ts';
-import { removeLegacyBuildManifestDir, removeStaleBuildFacts } from './build/old-build-facts.ts';
 import { executionLogActivationInjection } from './execution-log.ts';
 import { outputDefaults } from './build/chunking.ts';
 import { nativePackingPlugins, type PackOwnership } from './build/native-packing.ts';
@@ -226,6 +226,12 @@ export function createMarklessRolldownPlugin(input: {
 		return false;
 	}
 
+	// Some component of this build hands its rest props on into a block or a list row.
+	function lateSpreads() {
+		for (const map of runtimeDemandMaps()) if (map?.lateSpreads) return true;
+		return false;
+	}
+
 	// The props some caller of this build changes that decide an @if only the browser can render, by file.
 	function changingProps() {
 		return state.moduleMetadata.propFlow.changingProps();
@@ -319,6 +325,7 @@ export function createMarklessRolldownPlugin(input: {
 			armWidgets,
 			blockCancels,
 			closedRowLists,
+			lateSpreads,
 			changingProps,
 			unreachableChildren,
 			relinkCallerDecided: (busy: boolean, prepare: () => Promise<string | undefined>) =>
@@ -368,6 +375,9 @@ export function createMarklessRolldownPlugin(input: {
 			},
 			declareRouteModules: (isRoute: (moduleId: string) => boolean) => {
 				internalOptions.routeModules = isRoute;
+			},
+			declareTitledDocumentPages: (isTitled: (moduleId: string) => boolean) => {
+				internalOptions.titledDocumentPages = isTitled;
 			},
 			declarePackOwnership: (packs: PackOwnership) => {
 				declaredPacks = packs;
@@ -618,9 +628,7 @@ export function createMarklessRolldownPlugin(input: {
 					`Markless emitted chunks that import specifiers its import map does not resolve to an emitted chunk: ${unmapped.join(', ')}. A plugin changed chunk code or file names after the Markless finalize pass. ${DEBUGGING_PLAYBOOK_HINT}`,
 				);
 			if (output.dir) {
-				await removeLegacyBuildManifestDir(output.dir);
-				await removeStaleBuildFacts(output.dir, clientBuildFacts);
-				await writeBuildFacts(output.dir, clientBuildFacts);
+				await writeBuildFacts(output.dir, withAbsentFactsEmpty(clientBuildFacts));
 			}
 			clientBuildFacts = factsForLaterEnvironments(clientBuildFacts);
 		},
@@ -683,6 +691,7 @@ export const refuseMissingImports = (
 		listFiles,
 		isFile: isStoredFile,
 	});
+export { browserGlobalInFile } from './browser-global.ts';
 export { listFiles, readTextFiles, writeFiles } from './build/folder-files.ts';
 export { browserExternalId } from './vite/browser-node-guard.ts';
 export {
@@ -695,5 +704,6 @@ export {
 	MARKLESS_VIRTUAL_PREFIX,
 	prerenderWakeVirtualModuleId,
 	resumeVirtualModuleId,
+	throwIfBlocked,
 	transformTsrxModule,
 } from './transform.ts';

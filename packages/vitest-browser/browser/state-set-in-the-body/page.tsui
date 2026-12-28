@@ -1,0 +1,21 @@
+import { state } from '@markless/core';
+
+function Child({ value }: { value: number }) @{
+	<i data-prop>{value}</i>
+}
+
+export default function Page() @{
+	let n = state(0);
+	let before = state(9);
+	let after = state(9);
+	before = n;
+	n = 5;
+	after = n;
+	<p>
+		<b data-text>{n}</b>
+		<button data-add title={'n' + n} onClick={() => { n++; }}>add</button>
+		<Child value={n} />
+		<b data-before>{before}</b>
+		<b data-after>{after}</b>
+	</p>
+}

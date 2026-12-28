@@ -323,7 +323,7 @@ export function ComboboxTrigger({ children, onClick, ...rest }: ComboboxTriggerP
 	>{children}</button>
 }
 
-// Closed hides the list, never detaches it: the input points at this element's minted id, and an enlisted element removed from the document leaves the overlay stack's marks behind.
+// Closed hides the list, never detaches it: the input points at this element's minted id.
 // `overlay` is written unconditionally, which is a known deviation for `inline`.
 export function ComboboxContent({
 	children,

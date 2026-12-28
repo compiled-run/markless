@@ -1,0 +1,46 @@
+import { state } from '@markless/core';
+
+type Entry = { id: number; name: string };
+type Group = { id: string; items: Entry[] };
+
+function Item({ name, on, onPick }: { name: string; on: boolean; onPick: () => void }) @{
+	<button type="button" class="item" onClick={onPick}>{name}{on ? '*' : ''}</button>
+}
+
+function Section({ group, selected, closed, onPick, onToggle }: {
+	group: Group;
+	selected: number;
+	closed: boolean;
+	onPick: (id: number) => void;
+	onToggle: () => void;
+}) @{
+	<section>
+		<button type="button" id={group.id} onClick={onToggle}>{group.id}</button>
+		@if (!closed) {
+			@for (const item of group.items; key item.id) {
+				<Item name={item.name} on={selected === item.id} onPick={() => onPick(item.id)} />
+			}
+		}
+	</section>
+}
+
+export default function Page() @{
+	let groups = state<Group[]>([
+		{ id: 'g1', items: [{ id: 1, name: 'x' }, { id: 2, name: 'y' }] },
+		{ id: 'g2', items: [{ id: 3, name: 'z' }] },
+	]);
+	let selected = state(1);
+	let closed = state<string[]>([]);
+	<main>
+		<button type="button" id="rename" onClick={() => { groups[0].items[1].name = 'Y'; }}>rename</button>
+		@for (const group of groups; key group.id) {
+			<Section
+				group={group}
+				selected={selected}
+				closed={closed.includes(group.id)}
+				onPick={(id) => { selected = id; }}
+				onToggle={() => { closed = closed.includes(group.id) ? closed.filter((one) => one !== group.id) : [...closed, group.id]; }}
+			/>
+		}
+	</main>
+}

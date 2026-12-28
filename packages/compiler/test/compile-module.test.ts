@@ -5796,7 +5796,7 @@ test('compileTsrxModule emits async computed runner modules without serializing 
 		kind: 'async-computed-runner',
 		symbolId: 'symbol:1',
 	});
-	expect(runnerModule?.source).toContain('const query = read("state:query");');
+	expect(runnerModule?.source).toContain('const query = marklessRead("state:query");');
 	expect(runnerModule?.source).toContain(
 		"const response = await fetch('/api/details/' + q, { signal });",
 	);

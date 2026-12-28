@@ -581,6 +581,11 @@ function assertOptionalKeyedRepeats(record: Record<string, unknown>): void {
 			assertRecordShape(repeat.branchArm, `${context}.branchArm`);
 			assertStringField(repeat.branchArm, 'branchId', `${context}.branchArm`);
 			assertNonNegativeIntegerField(repeat.branchArm, 'arm', `${context}.branchArm`);
+			if (repeat.branchArm.beside !== undefined && repeat.branchArm.beside !== true)
+				throw invalidPayloadShapeError(
+					'markless/view',
+					`Invalid ${context}.branchArm: expected beside true when present.`,
+				);
 		}
 		assertStringField(repeat, 'itemName', context);
 		assertNonNegativeIntegerField(repeat, 'rowElementCount', context);
@@ -588,6 +593,11 @@ function assertOptionalKeyedRepeats(record: Record<string, unknown>): void {
 			assertNonNegativeIntegerField(repeat, 'rowStartOffset', context);
 		if (repeat.rowEndOffset !== undefined)
 			assertNonNegativeIntegerField(repeat, 'rowEndOffset', context);
+		if (repeat.textBeside !== undefined && repeat.textBeside !== 'after' && repeat.textBeside !== 'around')
+			throw invalidPayloadShapeError(
+				'markless/view',
+				`Invalid ${context}: expected textBeside after or around when present.`,
+			);
 		if (repeat.rowRange !== undefined && repeat.rowRange !== true)
 			throw invalidPayloadShapeError(
 				'markless/view',

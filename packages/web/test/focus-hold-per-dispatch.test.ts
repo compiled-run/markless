@@ -101,10 +101,8 @@ test('a dispatch that ends holding nothing leaves another dispatch’s hold alon
 	expect(owner.activeElement).toBe(target);
 });
 
-// What is per dispatch is the hold, not the window: one pointer names the
-// dispatch a refusal is held under, and a nested dispatch closing it leaves the
-// dispatch around it holding nothing - as it did before holds were split.
-test('a nested dispatch closing the window does not reopen it for the dispatch around it', () => {
+// A handler that awaits is still running when a press made meanwhile has come and gone, so what it focuses next is still its own.
+test('a dispatch that closed leaves the one still running its hold', () => {
 	const owner: FakeDocument = { activeElement: 'body' };
 	const target = makeElement('target', owner);
 
@@ -114,6 +112,18 @@ test('a nested dispatch closing the window does not reopen it for the dispatch a
 	handOut(target).focus();
 	target.hidden = false;
 	marklessEndFocusCommit(outer);
+
+	expect(owner.activeElement).toBe(target);
+});
+
+test('once every dispatch has closed, a refused focus is held by none', () => {
+	const owner: FakeDocument = { activeElement: 'body' };
+	const target = makeElement('target', owner);
+
+	marklessEndFocusCommit(marklessBeginFocusCommit());
+	handOut(target).focus();
+	target.hidden = false;
+	marklessEndFocusCommit(marklessBeginFocusCommit());
 
 	expect(owner.activeElement).toBe('body');
 });

@@ -51,7 +51,7 @@ import {
 	undeclaredCallDiagnostic,
 	handlerWritesRenderLocalDiagnostic,
 } from './diagnostics.ts';
-import { bodyScriptSource, readBody, type BodyReading, type BodyScript } from './body-script.ts';
+import { bodyScriptSource, readBody, readStateChanges, startOf, type BodyChange, type BodyReading, type BodyScript } from './body-script.ts';
 import { bodyChangeNotRepeatedDiagnostic, withValuesBehind } from './unrepeated-change.ts';
 import { mayChangeAgain, rebuiltLocalWrite, type RebuiltLocalWrite } from './rebuilt-local-writes.ts';
 import { findSharedInstance, resolveSharedInstanceGraphPath } from './collect-shared.ts';
@@ -206,6 +206,13 @@ function inlineWithin(
 	const ancestors: Node[] = [];
 	const visit = (candidate: Node, parent: Node | null): void => {
 		if (refusal) return;
+		if (options.forScript && candidate.type === 'CallExpression' && getFrameworkApiForCall(candidate, state.frameworkApiImports) === 'state') {
+			const [initial] = candidate.arguments;
+			const end = initial ? (candidate.typeArguments ?? candidate.callee).end : candidate.end;
+			replacements.push({ start: candidate.start, end, text: initial ? '' : 'undefined' });
+			if (initial) visit(initial, candidate);
+			return;
+		}
 		if (candidate.type === 'Identifier') {
 			const { name } = candidate;
 			const symbolId = resolvedSymbolAt(semantic, candidate.start);
@@ -409,8 +416,73 @@ function scriptValue(
 ): { readonly source: string; readonly marked: string; readonly freeNames: ReadonlySet<string> } | null {
 	const script = scriptOf(symbolId, state);
 	if (!script || script.declares.some(({ name }) => readsGraph(name, state))) return null;
+	const run = runScript(script, state, definitions, names, catches, inlining, options);
+	if (!run) return null;
+	const { name } = state.semantic().bindings[symbolId]!;
+	return { source: `${run.source}.${name}`, marked: `${run.marked}.${name}`, freeNames: run.freeNames };
+}
+
+/** Records the states a component's own statements change, and gives each the source of its value after them. */
+export function collectBodyStateChanges(block: Node, state: WalkState): void {
+	if (!isStatementBlock(block)) return;
+	const { scripts, changes, firstChanges } = readStateChanges(block.body.filter((node) => !isDrawn(node)), state.semantic());
+	if (changes.length === 0) return;
+	const componentName = state.currentComponentName ?? undefined;
+	const stateNamed = (name: string) => {
+		const binding = graphPathOfName(name, state)?.binding;
+		return binding?.kind === 'state' ? binding : undefined;
+	};
+	const recorded = changes.map(({ statement, states }) => ({
+		...(componentName ? { componentName } : {}),
+		start: statement.start,
+		graphNodeIds: states.flatMap(({ name }) => stateNamed(name)?.id ?? []),
+	}));
+	state.graph.bodyStateChanges = [...(state.graph.bodyStateChanges ?? []), ...recorded];
+	const isPropDefault = (name: string) =>
+		state.graph.componentPropBindings.some(
+			(prop) => prop.localName === name && prop.componentName === componentName && prop.defaultSource !== undefined,
+		);
+	const values = new Map<object, string>();
+	for (const script of scripts) {
+		const catches = { catchResets: new Map(), catchErrors: new Map(), catchErrorInstanceofs: [], catchErrorFields: new Map() };
+		const run = runScript(script, state, [], new Set(), catches, new Set(), DRAWN_STATE);
+		if (!run || [...run.freeNames].some((name) => graphPathOfName(name, state)?.binding.kind === 'computed' && !isPropDefault(name))) continue;
+		for (const { name } of script.declares) {
+			const binding = stateNamed(name);
+			if (binding) values.set(binding, `${run.source}.${name}`);
+		}
+	}
+	state.graph.graphBindings = state.graph.graphBindings.map((binding) => {
+		const drawnSource = values.get(binding);
+		return drawnSource ? { ...binding, drawnSource } : binding;
+	});
+	const semantics = state.semantic();
+	for (const [binding, change] of firstChanges) {
+		const cell = stateNamed(binding.name);
+		if (cell && !cell.drawnSource)
+			reportBodyChange(binding, startOf(binding, semantics), change, true, state);
+	}
+}
+
+const DRAWN_STATE: ScriptArguments[4] = {
+	leaveCaptureOwned: false,
+	leaveRowItems: false,
+	inlineFunctions: false,
+	inlineOnly: undefined,
+	inlineAliases: true,
+	inlineNestedFunctions: true,
+	refuseLets: false,
+	catchErrors: false,
+	forScript: true,
+};
+
+function runScript(
+	script: BodyScript,
+	state: WalkState,
+	...[definitions, names, catches, inlining, options]: ScriptArguments
+): { readonly source: string; readonly marked: string; readonly freeNames: ReadonlySet<string> } | null {
 	const portable = { ...options, leaveCaptureOwned: false, forScript: true };
-	const own = new Set(script.declares.map(({ id }) => id));
+	const own = new Set([...script.declares, ...script.setsAside].map(({ id }) => id));
 	const within: Node[] = [];
 	const spliced = new Set<string>();
 	const freeNames = new Set<string>();
@@ -429,9 +501,8 @@ function scriptValue(
 		return null;
 	definitions.push(...script.statements, ...within);
 	for (const name of spliced) names.add(name);
-	const { name } = state.semantic().bindings[symbolId]!;
 	const written = (form: 'source' | 'marked') =>
-		`${bodyScriptSource(script, (statement) => inlined.get(statement)![form])}.${name}`;
+		bodyScriptSource(script, (statement) => inlined.get(statement)![form]);
 	return { source: written('source'), marked: written('marked'), freeNames };
 }
 
@@ -444,6 +515,17 @@ function reportChangeNotRepeated(symbolId: number, state: WalkState): void {
 	const declarator = semantics.parentOf(binding.declarations[0]!);
 	const init = declarator?.type === 'VariableDeclarator' ? declarator.init : null;
 	if (change.foreign && init && mayBeImportedState(init, binding.name, state)) return;
+	reportBodyChange(binding, init, change, false, state);
+}
+
+function reportBodyChange(
+	binding: ModuleBinding,
+	init: Node | null,
+	change: BodyChange,
+	startsState: boolean,
+	state: WalkState,
+): void {
+	const semantics = state.semantic();
 	const own = new Set(change.beside);
 	const diagnostic = bodyChangeNotRepeatedDiagnostic({
 		name: binding.name,
@@ -451,7 +533,9 @@ function reportChangeNotRepeated(symbolId: number, state: WalkState): void {
 		change,
 		semantics,
 		filename: state.filename,
+		startsState,
 		isState: (name) => readsGraph(name, state),
+		isComputed: (name) => graphPathOfName(name, state)?.binding.kind === 'computed',
 		isElement: (name) => graphPathOfName(name, state)?.binding.kind === 'element',
 		changesOutside: (reference, ancestors) => {
 			const id = resolvedSymbolAt(semantics, reference.start);
@@ -849,6 +933,24 @@ export function inlineHandlerRenderLocals(
 			sourceSpan(definition, state.filename),
 		),
 		catchResets: inlined.catchResets,
+	};
+}
+
+/** A row value written so a handler can work it out in the browser, or null when it reads a local no definition answers. */
+export function rowHandlerValue(
+	expression: Node,
+	state: WalkState,
+): { readonly source: string; readonly definitionSpans: ReadonlyArray<SourceSpan> } | null {
+	const inlined = inlineRenderLocals(expression, state, {
+		leaveCaptureOwned: true,
+		leaveRowItems: true,
+		inlineFunctions: true,
+	});
+	if (inlined.kind !== 'inlined') return null;
+	for (const definition of inlined.definitions) collectDefinitionReads(definition, state);
+	return {
+		source: inlined.source,
+		definitionSpans: inlined.definitions.map((definition) => sourceSpan(definition, state.filename)),
 	};
 }
 

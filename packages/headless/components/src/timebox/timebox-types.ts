@@ -142,6 +142,8 @@ export type TimeBoxInstanceState = {
 	readonly: boolean;
 	required: boolean;
 	invalid: boolean;
+	/** How many error parts the browser has in the page. */
+	errors: number;
 	name: string;
 	onChange?: TimeBoxRootProps['onChange'];
 };

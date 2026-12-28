@@ -30,6 +30,8 @@ export type CsrIslandComponent = CsrRenderArtifact | (() => unknown);
 export type ComposedCsrIslands = {
 	/** The merged mount @markless/web render() starts one runtime over. */
 	readonly output: CsrRenderOutput;
+	/** Given when any island draws an `onIdle`. */
+	readonly wakeAtIdle: CsrRenderArtifact['wakeAtIdle'];
 	readonly state: CsrRenderOutput['state'];
 	readonly view: CsrRenderOutput['view'];
 };
@@ -111,6 +113,7 @@ export async function composeCsrIslands(
 				? { renderData: composeIslandRenderData(islandRenderData) as CsrRenderOutput['renderData'] }
 				: {}),
 		},
+		wakeAtIdle: components.flatMap((component) => ('wakeAtIdle' in component && component.wakeAtIdle) || [])[0],
 		state,
 		view,
 	};

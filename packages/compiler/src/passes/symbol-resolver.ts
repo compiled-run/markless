@@ -132,6 +132,9 @@ export function planSymbolResolver(input: SymbolResolverInput): SymbolResolverPl
 			required.names.has(call.handleName) ? { ...call, required: true as const } : call,
 		);
 	const entryMarksOf = entryMarksResolver(input.semanticGraph);
+	const numberReads = input.semanticGraph.templateReads.filter((read) => read.numberField);
+	const numberHosts = new Set(numberReads.map((read) => read.hostNodeId));
+	const rowNumberHosts = new Set(numberReads.flatMap((read) => (read.keyedRepeatId ? [read.hostNodeId] : [])));
 
 	// `onClick={[a, b]}` is several records on one host and event name. Their
 	// authored order is the order they run, and `order` is where the view payload
@@ -221,6 +224,7 @@ export function planSymbolResolver(input: SymbolResolverInput): SymbolResolverPl
 			...(event.eventName === 'submit' && (event.handlerReturnsPromise || event.handlerMayReject)
 				? { submitsOnce: true as const }
 				: {}),
+			...(event.fieldReads && !event.relayedPropName && rowNumberHosts.has(event.hostNodeId) ? { rowNumberField: true as const } : {}),
 			...(lists.has(orderKey) ? { inList: lists.get(orderKey)! } : {}),
 			...(event.fieldFollows && !event.relayedPropName ? { fieldFollows: event.fieldFollows } : {}),
 			...(event.fieldReads && !event.relayedPropName
@@ -230,8 +234,9 @@ export function planSymbolResolver(input: SymbolResolverInput): SymbolResolverPl
 	}
 
 	for (const edge of input.semanticGraph.componentEdges) {
-		for (const prop of edge.props) {
-			if (prop.kind !== 'callback') continue;
+		for (const edgeProp of edge.props) {
+			const prop = plannedCallback(edgeProp);
+			if (!prop) continue;
 			// A callback prop carries no runtime shared instance either, so a method
 			// it calls is inlined the way an event handler's is.
 			const inlined = inlineSharedMethodCalls(
@@ -275,6 +280,7 @@ export function planSymbolResolver(input: SymbolResolverInput): SymbolResolverPl
 				kind: 'callback-prop',
 				componentEdgeId: edge.id,
 				propName: prop.name,
+				...(prop.answersValue ? { answersValue: true as const } : {}),
 				source,
 				sourceSpan: prop.sourceSpan,
 				parameters: prop.parameters ?? [],
@@ -327,6 +333,9 @@ export function planSymbolResolver(input: SymbolResolverInput): SymbolResolverPl
 			graphNodeId: domUpdate.graphNodeId,
 			target: domUpdate.target,
 			...(asyncArmMark ? { asyncArmMark } : {}),
+			...(numberHosts.has(domUpdate.hostNodeId) && domUpdate.target?.kind === 'property' && domUpdate.target.name === 'value'
+				? { numberField: true as const }
+				: {}),
 		});
 	}
 
@@ -401,8 +410,8 @@ export function planSymbolResolver(input: SymbolResolverInput): SymbolResolverPl
 	}
 
 	for (const binding of input.semanticGraph.graphBindings) {
-		if (binding.kind !== 'state' || !binding.initializerSource || binding.initialValueKnown)
-			continue;
+		const source = binding.drawnSource ?? (binding.initialValueKnown ? undefined : binding.initializerSource);
+		if (binding.kind !== 'state' || !source) continue;
 		// A shared state adopted from another file reads that file's imports, which symbol-modules carries.
 		const definedIn = sharedDefinitionFilename(binding.id);
 		const moduleImports =
@@ -410,14 +419,14 @@ export function planSymbolResolver(input: SymbolResolverInput): SymbolResolverPl
 				? []
 				: referencedModuleImports(
 						input.semanticGraph.moduleImports,
-						binding.initializerSource,
+						source,
 					);
 		symbols.push({
 			id: `symbol:${nextSymbolId++}`,
 			kind: 'state-initializer',
 			graphNodeId: binding.id,
 			name: binding.name,
-			source: binding.initializerSource,
+			source,
 			...(moduleImports.length > 0 ? { moduleImports } : {}),
 		});
 	}
@@ -646,7 +655,11 @@ export function planBoundSymbolResolver(
 						: [];
 				});
 				if (symbol.kind === 'behavior') {
-					if (!edgeDependentSlots.some((slot) => slotMayRunCallback(slot, componentEdgePath)))
+					// A prop nothing can change is read from the instance it was drawn with.
+					if (
+						!edgeDependentSlots.some((slot) => slotMayRunCallback(slot, componentEdgePath)) &&
+						!captureSlots.some(({ route }) => route.kind === 'graph-reference')
+					)
 						continue;
 				} else if (captureSlots.length !== edgeDependentSlots.length) continue;
 				if (
@@ -1486,6 +1499,26 @@ function ownTurnWrites(
 	return writes.filter(
 		(write) => !handlerContainsWrite(handlerSource, write) || handlerContainsWrite(own, write),
 	);
+}
+
+type EdgeProp = SymbolResolverInput['semanticGraph']['componentEdges'][number]['props'][number];
+
+// A row value a handler of the child reads is a callback too: each read calls it, so it answers with the page as it is then.
+function plannedCallback(
+	prop: EdgeProp,
+): (Exclude<EdgeProp, { readonly kind: 'graph-reference' | 'spread' | 'element-handle-id' }> & { readonly answersValue?: true }) | undefined {
+	if (prop.kind === 'callback') return prop;
+	if (prop.kind !== 'opaque' || !prop.handlerValue) return undefined;
+	const { name, sourceSpan, handlerValue } = prop;
+	return {
+		name,
+		kind: 'callback',
+		source: `() => (${handlerValue.source})`,
+		definitionSpans: handlerValue.definitionSpans,
+		sourceSpan,
+		parameters: [],
+		answersValue: true,
+	};
 }
 
 function eventReads(

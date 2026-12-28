@@ -24,7 +24,7 @@ function buildFactFileName(fact: string): string {
 	return fact === MARKLESS_IMPORT_MAP_ASSET ? 'import-map.json' : basename(fact);
 }
 
-export const BUILD_FACTS: readonly string[] = [
+const BUILD_FACTS: readonly string[] = [
 	...MARKLESS_BUILD_METADATA_FILES,
 	MARKLESS_IMPORT_MAP_ASSET,
 ];
@@ -89,6 +89,13 @@ export function bundleWithBuildFacts(
 	for (const [fileName, source] of facts)
 		complete[fileName] = { type: 'asset', fileName, source } satisfies BuildFactAsset;
 	return complete;
+}
+
+/** `facts` with an empty text for each one this build has none of, so writing them leaves nothing an earlier build wrote. */
+export function withAbsentFactsEmpty(
+	facts: ReadonlyMap<string, string>,
+): ReadonlyMap<string, string> {
+	return new Map([...BUILD_FACTS.map((fact) => [fact, ''] as const), ...facts]);
 }
 
 /** Writes the facts beside the client output. Rolldown refuses a file outside its output folder, so they get a write of their own. */

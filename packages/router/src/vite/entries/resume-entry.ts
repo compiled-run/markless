@@ -31,6 +31,16 @@ export async function resumeContainerEvent(input: {
 		) {
 			throw error;
 		}
+		// Firefox also fails every file still loading once the visitor leaves by a link or a form, and a reload would cancel that: there the server says whether the file is gone.
+		const url = /error loading .*: (\S+)$/.exec(failure)?.[1];
+		if (
+			url &&
+			(await fetch(url, { method: 'HEAD', cache: 'no-store' }).then(
+				(answer) => answer.ok,
+				() => true,
+			))
+		)
+			throw error;
 		sessionStorage.mlChunkReload = failure;
 		location.reload();
 	}

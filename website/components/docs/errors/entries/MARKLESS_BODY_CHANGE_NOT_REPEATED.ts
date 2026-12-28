@@ -12,11 +12,11 @@ export const entry: ErrorEntry = {
 		'The component changes a value in a statement the browser cannot run again, so the value can show without that change.',
 	printed: [
 		'MARKLESS_BODY_CHANGE_NOT_REPEATED: <advice> <because>, so `<name>` can show without <value>.',
-		'A component body runs once. When a handler, a computed() or an element that appears later needs a value from the body, the browser works it out again from the statements behind it. A statement that also writes state, returns, waits, or changes a value from elsewhere cannot run a second time.',
+		'A component body runs once. When a handler, a computed() or an element that appears later needs a value from the body, the browser works it out again from the statements behind it. A page the browser draws itself works out a state() the body changes in the same way. A statement that also changes state it reads, returns, waits, or changes a value from elsewhere cannot run a second time.',
 		'https://markless.dev/errors/MARKLESS_BODY_CHANGE_NOT_REPEATED',
 	],
 	structured: true,
-	why: 'A component body runs once. When a handler, a computed() or an element that appears later needs a value from the body, the browser works it out again from the statements behind it. A statement that also writes state, returns, waits, or changes a value from elsewhere cannot run a second time.',
+	why: 'A component body runs once. When a handler, a computed() or an element that appears later needs a value from the body, the browser works it out again from the statements behind it. A page the browser draws itself works out a state() the body changes in the same way. A statement that also changes state it reads, returns, waits, or changes a value from elsewhere cannot run a second time.',
 	guide: {
 		summary:
 			'The component changes a value in a statement the browser cannot run again, so the value can show without that change.',
@@ -32,7 +32,16 @@ export const entry: ErrorEntry = {
 			},
 			{
 				id: 's2',
-				text: ' or an element that appears later needs a value from the body, the browser works it out again from the statements behind it. Here one of those statements does something that may happen only once: it also writes state, returns, waits, or changes a value that came from elsewhere. The browser leaves it out, and the value shows as it was first declared.',
+				text: ' or an element that appears later needs a value from the body, the browser works it out again from the statements behind it. A page the browser draws itself works out a ',
+			},
+			{
+				id: 's3',
+				text: 'state()',
+				code: true,
+			},
+			{
+				id: 's4',
+				text: ' the body changes in the same way. Here one of those statements does something that may happen only once: it also changes state it reads, returns, waits, or changes a value that came from elsewhere. The browser leaves it out, and the value shows as it was first declared.',
 			},
 		],
 		how: [
@@ -56,24 +65,33 @@ export const entry: ErrorEntry = {
 			},
 			{
 				id: 's4',
-				text: '. When the value has to be waited for, make it a ',
+				text: '; for an object passed in as a prop, start from a copy: ',
 			},
 			{
 				id: 's5',
-				text: 'computed(async () => ...)',
+				text: 'state({ ...user })',
 				code: true,
 			},
 			{
 				id: 's6',
-				text: ' and show it inside a ',
+				text: '. When the value has to be waited for, make it a ',
 			},
 			{
 				id: 's7',
-				text: '@try',
+				text: 'computed(async () => ...)',
 				code: true,
 			},
 			{
 				id: 's8',
+				text: ' and show it inside a ',
+			},
+			{
+				id: 's9',
+				text: '@try',
+				code: true,
+			},
+			{
+				id: 's10',
 				text: '.',
 			},
 		],
@@ -182,7 +200,7 @@ export const entry: ErrorEntry = {
 					},
 					{
 						id: 'r2',
-						text: ' last ',
+						text: ' total ',
 						style: 'color:var(--ink);--shiki-dark:var(--ink)',
 					},
 					{
@@ -367,7 +385,7 @@ export const entry: ErrorEntry = {
 				runs: [
 					{
 						id: 'r0',
-						text: '\tlast ',
+						text: '\ttotal ',
 						style: 'color:var(--ink);--shiki-dark:var(--ink)',
 					},
 					{
@@ -382,7 +400,7 @@ export const entry: ErrorEntry = {
 					},
 					{
 						id: 'r3',
-						text: '40',
+						text: '117',
 						style: 'color:#005cc5;--shiki-dark:var(--syntax-num)',
 					},
 					{
@@ -462,7 +480,7 @@ export const entry: ErrorEntry = {
 					},
 					{
 						id: 'r13',
-						text: '))}>Up to {last}</',
+						text: '))}>{total} in all</',
 						style: 'color:var(--ink);--shiki-dark:var(--ink)',
 					},
 					{
@@ -593,7 +611,7 @@ export const entry: ErrorEntry = {
 					},
 					{
 						id: 'r2',
-						text: ' last ',
+						text: ' total ',
 						style: 'color:var(--ink);--shiki-dark:var(--ink)',
 					},
 					{
@@ -788,12 +806,12 @@ export const entry: ErrorEntry = {
 				runs: [
 					{
 						id: 'r0',
-						text: '\t\tlast ',
+						text: '\t\ttotal ',
 						style: 'color:var(--ink);--shiki-dark:var(--ink)',
 					},
 					{
 						id: 'r1',
-						text: '=',
+						text: '+=',
 						style: 'color:#d73a49;--shiki-dark:var(--syntax-kw)',
 					},
 					{
@@ -883,7 +901,7 @@ export const entry: ErrorEntry = {
 					},
 					{
 						id: 'r13',
-						text: '))}>Up to {last}</',
+						text: '))}>{total} in all</',
 						style: 'color:var(--ink);--shiki-dark:var(--ink)',
 					},
 					{

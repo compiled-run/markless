@@ -63,6 +63,13 @@ type DispatchSymbolContext = Omit<ResumeSymbolContext, 'graph'> & {
 
 // Asked for once a submission is still running and never awaited on the way to a handler; a page whose forms need it preloads it.
 let submitHold: Promise<typeof import('./submit-hold.ts') | undefined> | undefined;
+// A build keeps the modules it has loaded; on a dev server a repeat import() costs a task, and a drag's data is gone by the next one.
+let devRepeats: typeof import('./resume-keyed-repeats-lazy.ts') | undefined;
+let devRowLocals: typeof import('./fns/row-locals.ts') | undefined;
+const loadDevRowModules = async () => {
+	devRepeats ??= await import('./resume-keyed-repeats-lazy.ts');
+	devRowLocals ??= await import('./fns/row-locals.ts');
+};
 const loadSubmitHold = () => (submitHold ??= import('./submit-hold.ts').catch(() => (submitHold = undefined)));
 // What a form sent in place carried when the runtime heard its press; a handler's form is read when the handler runs.
 const pressRecords = new WeakMap<object, string>();
@@ -146,13 +153,13 @@ type HandleElement = {
 
 const NATIVE_FOCUS = '__marklessNativeFocus';
 
-// The dispatch currently holding uncommitted writes, or 0 for none. A record is
+// The dispatches still running and whether each has writes to commit. A record is
 // held under the dispatch that made it and is landed only by that same dispatch:
 // a focus refused inside an abandoned or superseded dispatch must never be
 // replayed onto a page some later gesture has moved on, and dispatches overlap -
 // a handler that dispatches a synthetic event opens a second window inside the
 // first - so one ending must not take the other's hold with it.
-let openFocusDispatch = 0;
+const openFocusDispatches = new Map<number, (() => boolean) | undefined>();
 let nextFocusDispatch = 0;
 const pendingFocus = new Map<
 	number,
@@ -162,7 +169,6 @@ const pendingFocus = new Map<
 		readonly took: boolean;
 	}
 >();
-let openCommitPending: (() => boolean) | undefined;
 // The element a handler last focused and when, so a key that waited behind that handler can go where it put focus.
 let lastHandlerFocus: [HandleElement, number] | undefined;
 
@@ -175,8 +181,10 @@ function installFocusShim(target: HandleElement | undefined): void {
 			configurable: true,
 			writable: true,
 			value(options?: FocusOptions) {
+				// The newest dispatch still running: one that ended while this handler awaited leaves its hold alone.
+				const [dispatch, commitPending] = [...openFocusDispatches].at(-1) ?? [];
 				// Uncommitted writes land first, so focus never arrives on text about to change.
-				const held = openCommitPending?.() && marklessEditableControl(target);
+				const held = commitPending?.() && marklessEditableControl(target);
 				if (!held) {
 					native(options);
 					lastHandlerFocus = [target, performance.now()];
@@ -184,8 +192,8 @@ function installFocusShim(target: HandleElement | undefined): void {
 				// A call outside a dispatch has no commit to wait for. Inside one, the
 				// last call is the one the handler meant, whether the target refused it
 				// or took it: the commit can undo either.
-				if (openFocusDispatch !== 0)
-					pendingFocus.set(openFocusDispatch, {
+				if (dispatch)
+					pendingFocus.set(dispatch, {
 						target,
 						options,
 						took: target.ownerDocument?.activeElement === target,
@@ -223,8 +231,8 @@ export function marklessHandleFocusReader(
 
 /** Opens the window in which this dispatch's `focus()` is held for its commit; `commitPending` says writes still await it. */
 export function marklessBeginFocusCommit(commitPending?: () => boolean): number {
-	openCommitPending = commitPending;
-	return (openFocusDispatch = ++nextFocusDispatch);
+	openFocusDispatches.set(++nextFocusDispatch, commitPending);
+	return nextFocusDispatch;
 }
 
 /**
@@ -234,10 +242,7 @@ export function marklessBeginFocusCommit(commitPending?: () => boolean): number 
  * already fired, and the rows a keyed repeat re-inserted are back in place.
  */
 export function marklessEndFocusCommit(dispatch: number): void {
-	if (openFocusDispatch === dispatch) {
-		openFocusDispatch = 0;
-		openCommitPending = undefined;
-	}
+	openFocusDispatches.delete(dispatch);
 	const held = pendingFocus.get(dispatch);
 	if (!held) return;
 	pendingFocus.delete(dispatch);
@@ -376,7 +381,34 @@ export function createEventWiring(input: {
 				graph: RuntimeGraph,
 				event: ResumeDomEvent,
 		  ) => void);
+	// A build loads a page's handlers together; a dev server serves each as its own file, so a drag's are asked for
+	// here, with the callbacks they call: the browser takes and gives a drag's data only during its events.
+	const devAhead = new Set<string>();
+	const loadDevDrag = (
+		element: ResumeDomElement,
+		{ eventName, symbolIds }: { readonly eventName: string; readonly symbolIds: ReadonlyArray<string> },
+	): void => {
+		if (eventName !== 'dragstart' && eventName !== 'drop') return;
+		void Promise.all([loadDevRowModules(), input.prepareRuntimeShared()]).catch(() => {});
+		for (const symbolId of symbolIds) {
+			if (devAhead.has(symbolId)) continue;
+			devAhead.add(symbolId);
+			// The dispatch that needs one reports its failure.
+			void Promise.resolve(input.loadSymbol(symbolId))
+				.then((symbol) =>
+					symbol.marklessCalls?.(symbol, symbolId, {
+						graph: input.graph,
+						element,
+						getElementHandle: readHandle,
+						loadSymbol: input.loadSymbol,
+						callSymbol: (callee, _id, context) => callee(context),
+					}),
+				)
+				.catch(() => {});
+		}
+	};
 	const addEventRecord = (element: ResumeDomElement, record: ResumeEventRecord) => {
+		if (import.meta.env?.DEV) loadDevDrag(element, record);
 		let byName = eventRecords.get(element);
 		if (!byName) {
 			byName = new Map();
@@ -500,6 +532,7 @@ export function createEventWiring(input: {
 		pressPreload.release();
 	};
 	const addRowEvent = (host: ResumeDomElement, match: ResumeRowEventMatch) => {
+		if (import.meta.env?.DEV) loadDevDrag(host, match.rowEvent);
 		let byName = rowEventRecords.get(host);
 		if (!byName) {
 			byName = new Map();
@@ -722,7 +755,7 @@ export function createEventWiring(input: {
 				}
 				await settleWriteObservers();
 				return rowScope?.length
-					? (await import('./fns/row-locals.ts')).marklessRowLocals(input, element)
+					? ((import.meta.env?.DEV && devRowLocals) || (await import('./fns/row-locals.ts'))).marklessRowLocals(input, element)
 					: undefined;
 			},
 		);
@@ -735,7 +768,7 @@ export function createEventWiring(input: {
 		stopsImmediately?: () => boolean,
 	): Promise<void> {
 		const beforeExecution = marklessExecutionLogSnapshot();
-		const repeats = await import('./resume-keyed-repeats-lazy.ts');
+		const repeats = (import.meta.env?.DEV && devRepeats) || (await import('./resume-keyed-repeats-lazy.ts'));
 		const { repeat, rowKey, rowEvent } = match;
 		const item = () => repeats.findRepeatItemByKey(input.graph, repeat, rowKey);
 		// The row is out of the document AND its item is out of the collection, so
