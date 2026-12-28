@@ -1,0 +1,13 @@
+import { computed, shared, storage } from '@markless/core';
+
+export const cart = shared(() => {
+	let saved = storage('fixture-cart', '[]');
+	const lines = computed(() => JSON.parse(saved) as string[]);
+	const count = computed(() => lines.length);
+	return {
+		count,
+		add(id: string) {
+			saved = JSON.stringify([...lines, id]);
+		},
+	};
+});

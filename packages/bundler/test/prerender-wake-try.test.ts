@@ -116,6 +116,20 @@ test('wake-try/RowTryNames.tsui: rows keyed by their own value settle their @try
 	});
 }, 120_000);
 
+test('shared-storage/Page.tsui: a shared() value worked out from storage() counts presses and is there after a reload', async () => {
+	await withWokenPage('shared-storage/Page.tsui', async (tab) => {
+		expect(await texts(tab, '[data-count]')).toEqual(['0']);
+		await tab.locator('[data-add]').click();
+		await expect.poll(() => texts(tab, '[data-count]')).toEqual(['1']);
+		await tab.locator('[data-add]').click();
+		await expect.poll(() => texts(tab, '[data-count]')).toEqual(['2']);
+		await tab.reload();
+		await expect.poll(() => texts(tab, '[data-count]')).toEqual(['2']);
+		await tab.locator('[data-add]').click();
+		await expect.poll(() => texts(tab, '[data-count]')).toEqual(['3']);
+	});
+}, 120_000);
+
 test.fails('wake-try/RowTryAdd.tsui (waits on #776 and #784 landing together): a row added with its own @try shows its value, again after it is removed, and follows writes', async () => {
 	await withWokenPage('wake-try/RowTryAdd.tsui', async (tab) => {
 		await expect.poll(() => texts(tab, '[data-count]')).toEqual(['Pen: 3']);
