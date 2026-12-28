@@ -110,11 +110,8 @@ function composition(field: HTMLInputElement) {
 		},
 		/** The candidate that was chosen, which is not what the pre-edit showed. */
 		commit(text: string) {
-			write(text);
+			this.preEdit(text);
 			field.dispatchEvent(new CompositionEvent('compositionend', { bubbles: true, data: text }));
-			field.dispatchEvent(
-				new InputEvent('input', { bubbles: true, inputType: 'insertCompositionText', data: text }),
-			);
 		},
 	};
 }
@@ -857,6 +854,63 @@ test('CSR: a delimiter inside a pre-edit does not commit a tag', async () => {
 	compose.commit('你好');
 	await userEvent.keyboard('{Enter}');
 	await expect.poll(() => el(Held).textContent).toBe('alpha|beta|你好');
+});
+
+for (const mode of MODES) {
+	test(`${mode}: a composed tag is taken by Enter, twice in a row`, async () => {
+		if (mode === 'CSR') await render(Basic);
+		else await renderSSR(Basic);
+		const field = el<HTMLInputElement>(Input);
+		field.focus();
+
+		for (const [preEdit, word, held] of [
+			['nihao', '你好', 'alpha|beta|你好'],
+			['shijie', '世界', 'alpha|beta|你好|世界'],
+		] as const) {
+			const compose = composition(field);
+			compose.preEdit(preEdit);
+			compose.commit(word);
+			await userEvent.keyboard('{Enter}');
+			await expect.poll(() => el(Held).textContent).toBe(held);
+			await expect.poll(() => field.value).toBe('');
+		}
+	});
+}
+
+test('CSR: a delimiter in the composed words splits them when Enter takes them', async () => {
+	await render(Basic);
+	const field = el<HTMLInputElement>(Input);
+	field.focus();
+
+	composition(field).commit('你好,世');
+	await userEvent.keyboard('{Enter}');
+	await expect.poll(() => el(Held).textContent).toBe('alpha|beta|你好|世');
+	await expect.poll(() => field.value).toBe('');
+});
+
+// A write that changes the field's text ends the composition in every browser.
+test('CSR: nothing is written into the field while a composition is open', async () => {
+	await render(Basic);
+	const field = el<HTMLInputElement>(Input);
+	field.focus();
+
+	const text = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')!;
+	const written: string[] = [];
+	Object.defineProperty(field, 'value', {
+		configurable: true,
+		get: () => text.get!.call(field),
+		set: (next: string) => {
+			if (next !== text.get!.call(field)) written.push(next);
+			text.set!.call(field, next);
+		},
+	});
+
+	const compose = composition(field);
+	const steps = ['n', 'ni', 'nih', 'niha', 'nihao', 'niha'];
+	for (const step of steps) compose.preEdit(step);
+	await drained();
+	expect(written).toEqual(steps);
+	expect(field.value).toBe('niha');
 });
 
 test('CSR: an IME accept key in an edit field does not take the rename', async () => {

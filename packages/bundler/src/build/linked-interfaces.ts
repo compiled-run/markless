@@ -1,7 +1,6 @@
 // A `.tsui` that calls a sibling's state helper can only be compiled once that
 // sibling's module graph interface is supplied, so every caller of the pipeline
 // that compiles a module in isolation links its siblings through here first.
-import { readFile } from 'node:fs/promises';
 import { dirname, isAbsolute, join } from 'pathe';
 import {
 	compileTsrxModuleLinkArtifact,
@@ -19,27 +18,39 @@ export type DelegateSpecifierResolve = (
 	importer: string,
 ) => Promise<string | undefined>;
 
+/** A file's own text, read by the build; undefined when there is no such file. */
+export type SourceText = (file: string) => Promise<string | undefined>;
+
+export const requiredText = async (textOf: SourceText, file: string): Promise<string> => {
+	const text = await textOf(file);
+	if (text === undefined) throw new Error(`${file} does not exist`);
+	return text;
+};
+
 export type LinkedModuleInterfaces = {
-	interfaceFor(file: string, root: string | undefined): Promise<ModuleGraphInterfaceArtifact>;
+	interfaceFor(
+		file: string,
+		root: string | undefined,
+		textOf: SourceText,
+	): Promise<ModuleGraphInterfaceArtifact>;
 	importedInterfacesFor(
 		file: string,
 		source: string,
 		resolve: DelegateSpecifierResolve,
 		root: string | undefined,
+		textOf: SourceText,
 	): Promise<Record<string, ModuleGraphInterfaceArtifact>>;
 	clear(): void;
 };
 
-const textOf = (file: string) => readFile(file, 'utf8').catch(() => undefined);
-
 export function createLinkedModuleInterfaces(): LinkedModuleInterfaces {
 	let interfaces = new Map<string, Promise<ModuleGraphInterfaceArtifact>>();
 
-	function interfaceFor(file: string, root: string | undefined) {
+	function interfaceFor(file: string, root: string | undefined, textOf: SourceText) {
 		const sourceFile = pathname(file);
 		const known = interfaces.get(sourceFile);
 		if (known) return known;
-		const started = readFile(sourceFile, 'utf8').then(
+		const started = requiredText(textOf, sourceFile).then(
 			async (source) => {
 				await learnModuleId(sourceFile, root, textOf);
 				const linked = await compileTsrxModuleLinkArtifact({
@@ -56,7 +67,7 @@ export function createLinkedModuleInterfaces(): LinkedModuleInterfaces {
 
 	return {
 		interfaceFor,
-		async importedInterfacesFor(file, source, resolve, root) {
+		async importedInterfacesFor(file, source, resolve, root, textOf) {
 			await learnModuleId(file, root, textOf);
 			const linked = await compileTsrxModuleLinkArtifact({
 				filename: file,
@@ -77,7 +88,7 @@ export function createLinkedModuleInterfaces(): LinkedModuleInterfaces {
 								if (!imported || !isAbsolute(pathname(imported))) return null;
 								return [
 									moduleImport.source,
-									await interfaceFor(imported, root),
+									await interfaceFor(imported, root, textOf),
 								] as const;
 							}),
 					)

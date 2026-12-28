@@ -47,8 +47,10 @@ import {
 import { bodyScripts, bodyScriptSource, type BodyScript } from './body-script.ts';
 import { mayChangeAgain, rebuiltLocalWrite, type RebuiltLocalWrite } from './rebuilt-local-writes.ts';
 import { findSharedInstance, resolveSharedInstanceGraphPath } from './collect-shared.ts';
-import { repeatRowBindsName } from './collect-repeat.ts';
+import { repeatItemBindsName } from './collect-repeat.ts';
+import { readsHidingName } from './row-body-names.ts';
 import { patternPaths } from './repeat-item-binding.ts';
+import { readsRowItem } from './row-item-read.ts';
 import { getCallName, getFrameworkApiForCall, isFrameworkApiName } from './imports.ts';
 import {
 	constInitializer,
@@ -203,7 +205,8 @@ function inlineWithin(
 			if (symbolId !== null) {
 				const { scope, declarations } = semantic.bindings[symbolId]!;
 				const declaredAt = declarations[0]?.start ?? -1;
-				const renamesRead = scope.kind !== 'module' && readsGraph(name, state);
+				const hides = readsHidingName(candidate, state);
+				const renamesRead = scope.kind !== 'module' && !hides && readsGraph(name, state);
 				if (
 					script.has(symbolId) ||
 					(scope.node.start >= region.start && scope.node.end <= region.end)
@@ -233,7 +236,7 @@ function inlineWithin(
 						if (parent?.type === 'BinaryExpression' && parent.operator === 'instanceof' && parent.left === candidate)
 							catches.catchErrorInstanceofs.push(parent);
 					}
-				} else if (repeatRowBindsName(name, state)) {
+				} else if (!hides && repeatItemBindsName(name, state)) {
 					if (options.leaveRowItems) freeNames.add(name);
 					else refusal = { kind: 'row-item', name };
 				} else if (
@@ -296,7 +299,9 @@ function inlineWithin(
 						const next = new Set([...inlining, symbolId]);
 						const inner =
 							scriptValue(symbolId, state, definitions, names, catches, next, options) ??
-							inlineWithin(definition, state, definitions, names, catches, next, options);
+							(local.rewritten
+								? ({ kind: 'render-local', name } as const)
+								: inlineWithin(definition, state, definitions, names, catches, next, options));
 						const value =
 							'source' in inner && local.pattern
 								? patternValue(name, inner.source, local.pattern, state)
@@ -364,16 +369,22 @@ function inlineWithin(
 
 const scriptsByBody = new WeakMap<Node, ReadonlyArray<BodyScript>>();
 
-// The script behind a body local that changes after it is declared.
+const isStatementBlock = (node: Node) =>
+	node.type === 'JSXCodeBlock' || node.type === 'BlockStatement';
+
+// A branch or a row holds the element it draws among its statements.
+const isDrawn = (statement: Node): boolean =>
+	is.JSX(statement.type === 'ExpressionStatement' ? statement.expression : statement);
+
+// The script behind a local of a component, branch or row that changes after it is declared.
 function scriptOf(symbolId: number, state: WalkState): BodyScript | undefined {
 	const semantic = state.semantic();
 	const binding = semantic.bindings[symbolId]!;
 	const declared = binding.declarations[0]!;
-	if (inNestedTemplate(declared.start, state)) return undefined;
-	const block = [...semantic.ancestors(declared)].find((node) => node.type === 'JSXCodeBlock');
+	const block = [...semantic.ancestors(declared)].find(isStatementBlock);
 	if (!block) return undefined;
 	let scripts = scriptsByBody.get(block);
-	if (!scripts) scriptsByBody.set(block, (scripts = bodyScripts(block.body, semantic)));
+	if (!scripts) scriptsByBody.set(block, (scripts = bodyScripts(block.body.filter((node) => !isDrawn(node)), semantic)));
 	return scripts.find(({ declares }) => declares.includes(binding));
 }
 
@@ -514,6 +525,65 @@ export function inlineNestedTemplateLocals(
 		: null;
 }
 
+/** A prop value naming a const of its row or arm, written with the definitions behind it; null when it names none. */
+export function splicedNestedValue(
+	expression: Node,
+	state: WalkState,
+): {
+	readonly source: string;
+	readonly definitions: ReadonlyArray<Node>;
+	/** A computed of the value, when it reads page state and no row; null otherwise. */
+	readonly computed: () => { readonly graphNodeId: string } | null;
+} | null {
+	if (!inNestedTemplate(expression.start, state)) return null;
+	const inlined = inlineRenderLocals(expression, state, {
+		leaveCaptureOwned: true,
+		leaveRowItems: true,
+		inlineAliases: true,
+		inlineNestedFunctions: true,
+		inlineOnly: (start) => inNestedTemplate(start, state),
+	});
+	if (inlined.kind !== 'inlined' || inlined.definitions.length === 0) return null;
+	const { source, definitions } = inlined;
+	return {
+		source,
+		definitions,
+		computed: () => {
+			const read = [expression, ...definitions];
+			if (read.some((node) => readsRowItem(node, state))) return null;
+			const sources = joinReadSources(
+				read.map((node) =>
+					collectGraphDependencies(node, state).filter((each) => readsGraphRoot(each.source, state)),
+				),
+			);
+			return sources?.length ? mintTemplateExpressionComputed(source, sources, state) : null;
+		},
+	};
+}
+
+/** `item.tags` for a row's `const tags = item.tags`; null when a step is more than a plain member read. */
+export function nestedLocalPath(expression: Node, state: WalkState): string | null {
+	const value = unwrapTypeAssertion(expression);
+	if (is.StaticMemberExpression(value)) {
+		const base = nestedLocalPath(value.object, state);
+		return base && graphMemberSource(base, value.property.name);
+	}
+	if (value.type !== 'Identifier') return null;
+	const { name } = value;
+	const symbolId = resolvedSymbolAt(state.semantic(), value.start);
+	if (symbolId === null) return name;
+	const declared = state.semantic().bindings[symbolId]!.declarations[0];
+	if (!declared || !inNestedTemplate(declared.start, state)) return name;
+	const local = classifyLocal(symbolId, name, state);
+	if (local.kind === 'row-binding') return name;
+	if (local.kind !== 'definition' || scriptOf(symbolId, state)) return null;
+	const path = local.pattern
+		? patternPaths(local.pattern)?.find((alias) => alias.name === name)?.path
+		: [];
+	const base = path && nestedLocalPath(local.init, state);
+	return base ? path.reduce(graphMemberSource, base) : null;
+}
+
 /** An expression as the component's own body can evaluate it. */
 export const bodyScopedSource = (node: Node, state: WalkState): string =>
 	inlineNestedTemplateLocals(node, state, true) ?? expressionSource(node, state.source);
@@ -608,7 +678,7 @@ type Span = { readonly start: number; readonly end: number };
 const nestedTemplateScopeCache = new WeakMap<WalkState, ReadonlyArray<Span>>();
 
 // Every control-flow body, and every `@{ ... }` written among template children rather than as a function body.
-function nestedTemplateScopes(state: WalkState): ReadonlyArray<Span> {
+export function nestedTemplateScopes(state: WalkState): ReadonlyArray<Span> {
 	const cached = nestedTemplateScopeCache.get(state);
 	if (cached) return cached;
 	const spans: Span[] = [];
@@ -848,7 +918,7 @@ export function liftArmRenderLocalValue(
 	)
 		return null;
 	const read = memberReadPath(expression);
-	if (read && readsGraphRoot(read, state)) return null;
+	if (read && !readsHidingName(expression, state) && readsGraphRoot(read, state)) return null;
 	const inlined = inlineRenderLocals(expression, state);
 	if (inlined.kind !== 'inlined') return null;
 	// A plain read already resolves to its graph node; a props-only composite has no other route a flip can rebuild from.
@@ -1040,6 +1110,8 @@ type LocalKind =
 			readonly init: Node;
 			readonly named?: boolean;
 			readonly pattern?: Node;
+			/** Written again after its declaration, so only the script behind it gives its value. */
+			readonly rewritten?: true;
 	  };
 
 // What a component-body local is, from its declaration: a graph cell declared later in the
@@ -1126,7 +1198,10 @@ function classifyDeclaration(
 	if (inlineFunctions && constant && isFunctionNode(init)) return { kind: 'definition', init };
 	if (isFunctionNode(init) || isClassInstanceValue(init, state.semantic))
 		return { kind: 'capture-owned' };
-	return constant ? { kind: 'definition', init: declaring.init } : { kind: 'opaque' };
+	if (constant) return { kind: 'definition', init: declaring.init };
+	return nested && !refuseLets && scriptOf(binding.id, state)
+		? { kind: 'definition', init: declaring.init, rewritten: true }
+		: { kind: 'opaque' };
 }
 
 const contains = (outer: Node, inner: Node): boolean =>

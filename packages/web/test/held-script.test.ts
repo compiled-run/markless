@@ -51,6 +51,12 @@ const scriptsOf = (html: string) =>
 		text: text!,
 	}));
 
+test('the drag script is no part of the shared file, so a page without drags does not fetch it', () => {
+	expect(sources.dragData).toBeTruthy();
+	expect(texts.some((text) => text.includes(sources.dragData!))).toBe(false);
+	expect(referencedSources(sources).dragData).toBe(sources.dragData);
+});
+
 test.each([
 	['a press', [event('h1', 'click')]],
 	['a prevented press', [event('h1', 'click', { syncPolicy: { when: { type: 'constant-truthy', value: true }, actions: ['preventDefault'] } })]],

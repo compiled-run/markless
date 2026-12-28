@@ -1,0 +1,26 @@
+import { state } from '@markless/core';
+
+type Errors = Record<string, string>;
+const messageAt = (errors: Errors, name: string) => errors[name] ?? '';
+
+function Kind({ initial }: { initial: string }) @{
+	let kind = state(initial);
+
+	<button type="button" data-kind onClick={() => (kind = 'home')}>{kind}</button>
+}
+
+export function Fields({ name, errors }: { name: string; errors: Errors }) @{
+	let rows = state([0, 1].map((key) => ({ key, field: `${name}.${key}`, kind: 'work' })));
+
+	<ul>
+		@for (const row of rows; key row.key) {
+			<li>
+				<input name={row.field} aria-invalid={messageAt(errors, row.field) ? 'true' : 'false'} />
+				@if (messageAt(errors, row.field)) {
+					<p>{messageAt(errors, row.field)}</p>
+				}
+				<Kind initial={row.kind} />
+			</li>
+		}
+	</ul>
+}

@@ -126,6 +126,7 @@ import { asyncRunnerScopeNames } from './capture-semantics.ts';
 import { componentsSeedingShared, componentsWithLiveShared, componentsWithRows, componentsWithWidgets } from './semantic-graph/idle-records.ts';
 import { importedEdgeComponent } from './link/component-target.ts';
 import { readRoot } from './semantic-graph/collect-expressions.ts';
+import { slotChunkIds } from './semantic-graph/slot-chunks.ts';
 import { createSourceMemo, moduleSemantics } from './semantic-graph/shared-ast.ts';
 import { collectModuleImports, valueModuleImports } from './semantic-graph/imports.ts';
 import { readsFollowedPageQuery } from './semantic-graph/page-query-reads.ts';
@@ -228,7 +229,8 @@ export function callerOpenedBranches(
 	readonly symbolIds: ReadonlySet<string>;
 	readonly armChunks: ReadonlyArray<RenderDataArtifact['chunks'][number]>;
 } {
-	if (!input.source?.changingProps) return { symbolIds: new Set(), armChunks: [] };
+	const changing = input.source?.changingProps;
+	if (!changing || (changing !== true && Object.keys(changing).length === 0)) return { symbolIds: new Set(), armChunks: [] };
 	const opened = renderBranchArms(
 		input as SymbolModulesInput,
 		asyncComputedGraphNodeIds(input.semanticGraph),
@@ -1978,15 +1980,6 @@ function* armSlots(
 			pending.push(...slotChunkIds(slot));
 		}
 	}
-}
-
-// The chunks a slot renders in the same component: arms, rows, projected children, an element's own content.
-export function slotChunkIds(slot: RenderDataArtifact['chunks'][number]['slots'][number]): ReadonlyArray<string> {
-	if (slot.kind === 'child-component') return slot.projectionChunkId ? [slot.projectionChunkId] : [];
-	if (slot.kind === 'branch') return slot.armTemplateIds;
-	if (slot.kind === 'repeat') return [slot.rowTemplateId, ...(slot.emptyTemplateId ? [slot.emptyTemplateId] : [])];
-	if (slot.kind === 'async') return Object.values(slot.armTemplateIds).flatMap((arm) => (arm ? [arm] : []));
-	return slot.kind === 'dynamic-host' ? [slot.childChunkId] : [];
 }
 
 // A computed over props counts as one, except an async one (a save or retry reads it again) or one over a query its page follows in place.
@@ -6289,6 +6282,7 @@ const EVENT_SCALAR_LEAF_MARKER = ' scalar leaf marker: context.graph.update({ ';
 
 const FIELD_AT_EVENT_FN = 'marklessFieldAtEvent';
 const SUBMIT_ONCE_FN = 'marklessSubmitOnce';
+const IN_LIST_FN = 'marklessInList';
 const NOTE_FIELD_WRITES_FN = 'marklessNoteFieldWrites';
 const FIELD_FOLLOWS_FN = 'marklessFieldFollows';
 
@@ -6354,6 +6348,7 @@ export function buildEventHandlerEmission(
 		!readsAfterWrite &&
 		!entryMarks &&
 		!catchRunner &&
+		!(symbol.kind === 'event-handler' && symbol.inList) &&
 		!input.buildResultCalls?.length
 			? eventHandlerScalarLeafStatements(input, projection)
 			: null;
@@ -6394,11 +6389,16 @@ export function buildEventHandlerEmission(
 		!importedReference &&
 		(symbol.source.trimStart().startsWith('async ') ||
 			input.captureSlots.some((slot) => resolvedCallbackSlotRoute(slot) !== undefined));
+	const inList = symbol.kind === 'event-handler' ? symbol.inList : undefined;
+	// Inside the `@catch` wrap, so the list hears of the failure before the `@catch` takes it.
+	const ownStatements = inList
+		? [returnStatementNode(inListNode(inList, isAsync, carried.bodyStatements))]
+		: carried.bodyStatements;
 	const bodyStatements = !catchRunner
-		? carried.bodyStatements
+		? ownStatements
 		: isAsync
-			? [handlerCatchNode(carried.bodyStatements, catchRunner)]
-			: carried.bodyStatements.map((statement) =>
+			? [handlerCatchNode(ownStatements, catchRunner)]
+			: ownStatements.map((statement) =>
 					catchReturnedPromises(statement, catchRunner),
 				);
 	const catchFn = isAsync ? HANDLER_CATCH_FN : HANDLER_CATCH_RETURNED_FN;
@@ -6552,6 +6552,15 @@ export function buildEventHandlerEmission(
 							kind: 'named' as const,
 							localName: FIELD_AT_EVENT_FN,
 							source: '@markless/web/fns/field-at-event',
+						}),
+					]
+				: []),
+			...(inList
+				? [
+						moduleImportNode({
+							kind: 'named' as const,
+							localName: IN_LIST_FN,
+							source: '@markless/web/fns/handler-list',
 						}),
 					]
 				: []),
@@ -8347,6 +8356,14 @@ function handlerCatchNode(
 			]),
 		}),
 	});
+}
+
+function inListNode(list: string, isAsync: boolean, body: ReadonlyArray<BodyStatement>): Expression {
+	return callNode(identifierNode(IN_LIST_FN), [
+		identifierNode('context'),
+		literalNode(list),
+		b.ArrowFunctionExpression({ async: isAsync, params: [], body: blockStatementNode(body) }),
+	]);
 }
 
 // A plain handler's returned promise rejects into its nearest `@catch`; one it only starts does not.

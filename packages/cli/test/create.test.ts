@@ -496,6 +496,7 @@ test('creates a minimal Markless Router app with TSUI pages and Nitro-backed dep
 	});
 	expect(tsconfig.include).toEqual([
 		'.output/markless/types/routes.d.ts',
+		'**/*.tsui',
 		'document.tsui',
 		'pages',
 		'vite.config.ts',
@@ -552,8 +553,10 @@ test('every starter type-checks exactly the files and folders it writes, with th
 		]);
 		expect(tsconfig, starter).not.toHaveProperty('tsrx');
 		expect(tsconfig.compilerOptions.plugins, starter).toBeUndefined();
-		const [routeTypes, ...written] = tsconfig.include;
+		const [routeTypes, components, ...written] = tsconfig.include;
 		expect(routeTypes, starter).toBe('.output/markless/types/routes.d.ts');
+		// The resolver applies tsconfig paths only to files `include` names, and a folder's name takes in no .tsui file.
+		expect(components, starter).toBe('**/*.tsui');
 		for (const path of written) {
 			await expect(exists(join(appRoot, path)), `${starter} ${path}`).resolves.toBe(true);
 		}
@@ -582,7 +585,7 @@ test('every starter type-checks exactly the files and folders it writes, with th
 			JSON.parse(await readFile(join(root, 'typed-app/tsconfig.json'), 'utf-8')) as {
 				include: string[];
 			}
-		).include.slice(1);
+		).include.slice(2);
 	};
 	expect(await includes('full-stack')).toEqual([
 		'api',
