@@ -25,7 +25,7 @@ export type ToggleRootProps = Omit<PropsOf<'div'>, 'onChange'> & {
 
 /**
  * The shared instance every toggle part reads and writes: the root's seeded
- * fields, plus what no prop carries - `invalid`, set by a mounted error part,
+ * fields, plus what no prop carries - `invalid` and `errors`, set by the error parts,
  * and the consumer's `onChange`, stored by the root for `flip()` to call.
  */
 export type ToggleInstanceState = Seeded<
@@ -33,6 +33,8 @@ export type ToggleInstanceState = Seeded<
 	'checked' | 'disabled' | 'required' | 'name' | 'value'
 > & {
 	invalid: boolean;
+	/** How many error parts the browser has in the page. */
+	errors: number;
 	onChange?: ToggleRootProps['onChange'];
 };
 

@@ -127,10 +127,10 @@ export async function renderCsrRuntime(input: {
 						hasAuthoredState: !!output.state,
 					}));
 				const { createResumeRuntime } = await import('./resume.ts');
-				const runtimeView = {
-					...view,
-					behaviors: graphBehaviors,
-				};
+				// A page taken away while this code loaded has no element left to find.
+				const runtimeView = disposed
+					? emptyViewPayload()
+					: { ...view, behaviors: graphBehaviors };
 				const applyDomJournal =
 					options.applyDomJournal ??
 					((entries: ReadonlyArray<DomJournalEntry>) =>
@@ -150,11 +150,15 @@ export async function renderCsrRuntime(input: {
 					delegatedTriggers,
 					renderData: output.renderData,
 				});
-				await runtime.start();
+				if (disposed) runtime.dispose();
+				// Taken away during the start, the page has no elements left for it to find.
+				await runtime.start().catch((error: unknown) => {
+					if (!disposed) throw error;
+				});
 				dispatchHandler = (event, dispatchOptions) =>
 					runtime!.dispatch(event, dispatchOptions);
-				if (disposed) runtime.dispose();
-				else if (typeof __MARKLESS_BLOCK_CANCELS__ === 'undefined' || __MARKLESS_BLOCK_CANCELS__)
+				if (disposed) return runtime;
+				if (typeof __MARKLESS_BLOCK_CANCELS__ === 'undefined' || __MARKLESS_BLOCK_CANCELS__)
 					(output.root as BrowserDrawnRoot).__marklessDrawn = {
 						view,
 						graph,
@@ -258,7 +262,7 @@ export async function renderCsrRuntime(input: {
 	)
 		await demandRuntime();
 	// Set only by an app module with an `onIdle` record; the runtime it starts at idle queues the hosts.
-	(globalThis as MarklessIdleHost).__mIdle?.wake(output.root, demandRuntime);
+	(globalThis as MarklessIdleHost).__mIdle?.wake(output.root, view, demandRuntime);
 	if (hasLiveSharedDefinitions(state))
 		(
 			await (globalThis as SharedInstancesHost).__marklessSharedInstances?.()

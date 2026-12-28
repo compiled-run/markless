@@ -475,7 +475,7 @@ async function roundTrip(page: Page, path: string) {
 }
 
 /** Each section of the site with a box of its own; `others` is every published page outside them, so no page is left out. */
-const SECTIONS = ['/concepts/', '/build/', '/router/'] as const;
+const SECTIONS = ['/concepts/', '/build/', '/router/', '/how-it-works/'] as const;
 type Section = (typeof SECTIONS)[number] | 'others';
 const sectionOf = (path: string): Section => SECTIONS.find((section) => path.startsWith(section)) ?? 'others';
 
