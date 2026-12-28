@@ -738,6 +738,23 @@ and so does one whose field shows a prop, a shared or stored value or takes a
 spread, one an `async` handler of the same edit runs beside, and every callback
 prop. Only a page with such a handler loads that module.
 
+A number has more than one spelling, and the visitor passes through several of
+them: `12.` on the way to 12.7, `1.0` to 1.05, `-` to -3, an emptied field to
+any. A write to the focused field is left out while its text already says the
+number (a decimal comma counts as a point), or is a number half typed. The
+state holds the number at once, and the field shows the state's own spelling
+when the visitor leaves it. In `type="number"` that also holds for a state that
+is text, such as `n.toFixed(2)`. A write that changes the number, such as a
+limit or a button, lands as it is. The build marks the inputs this can happen
+to (`numberField` on the template read): `type="number"` or a type it cannot
+tell, and a text field whose value is not known to be text: state that starts as
+text, a template literal, `String(…)`, a string method, or text joined with `+`.
+State whose first value is unknown counts as text when all that is stored in it is
+text, such as the field's own. State in a `shared()` instance follows the same
+rule. An input written `readonly` is never marked. Only the update of a marked
+input loads `@markless/web/fns/number-field`. Validated by
+`packages/router/test/vite/typing-into-fields.test.ts`.
+
 Choosing a radio button unchecks the one before it without an event, and that
 one's handler still finds it checked.
 
