@@ -836,6 +836,7 @@ export function markless(options: MarklessViteOptions = {}): Plugin[] {
 						) as Plugin),
 						apply: 'build' as const,
 						enforce: 'post' as const,
+						sharedDuringBuild: true,
 						applyToEnvironment(environment: { config: { consumer: string } }) {
 							return environment.config.consumer === 'client';
 						},
