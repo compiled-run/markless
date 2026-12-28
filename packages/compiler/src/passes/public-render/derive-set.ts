@@ -90,9 +90,7 @@ function authoredHandlerReads(
 export function resumeReadGraphNodeIds(input: PublicRenderModuleInput): ReadonlySet<string> {
 	const moduleConstants = moduleConstantComputedGraphNodeIds(input);
 	return new Set(
-		[...requiredResumeReads(input), ...keyedCollectionGraphNodeIds(input), ...readBackComputedPropGraphNodeIds(input)].filter(
-			(id) => !moduleConstants.has(id),
-		),
+		[...requiredResumeReads(input), ...durableResumeReads(input)].filter((id) => !moduleConstants.has(id)),
 	);
 }
 
@@ -102,8 +100,21 @@ export function resumeReadGraphNodeIds(input: PublicRenderModuleInput): Readonly
  */
 export function servedIfDurableGraphNodeIds(input: PublicRenderModuleInput): ReadonlySet<string> {
 	const required = new Set(requiredResumeReads(input));
-	return new Set(
-		[...keyedCollectionGraphNodeIds(input), ...readBackComputedPropGraphNodeIds(input)].filter((id) => !required.has(id)),
+	return new Set(durableResumeReads(input).filter((id) => !required.has(id)));
+}
+
+function durableResumeReads(input: PublicRenderModuleInput): ReadonlyArray<string> {
+	return [
+		...keyedCollectionGraphNodeIds(input),
+		...readBackComputedPropGraphNodeIds(input),
+		...rowCollectionReadGraphNodeIds(input),
+	];
+}
+
+// A list inside a row works its items out as it is wired, before resume derives anything.
+function rowCollectionReadGraphNodeIds(input: PublicRenderModuleInput): ReadonlyArray<string> {
+	return (input.protocolView.keyedRepeats ?? []).flatMap((repeat) =>
+		(repeat.enclosingRow?.collection?.reads ?? []).map((read) => read.graphNodeId),
 	);
 }
 
