@@ -11,11 +11,11 @@ export default function Collapsible({
 	readonly summary: string;
 	/** One paragraph; pass children instead for several. */
 	readonly text?: string;
-	/** `thought-bubble` (the default), or an ink mark drawn beside the summary: `balance`, the scales for a comparison, or `bulb` for a question. */
+	/** `thought-bubble` (the default), or an ink mark drawn beside the summary: `balance`, the scales for a comparison, `bulb` for a question, or `globe` for something found all over the world. */
 	readonly sprite?: string;
 	readonly children?: Children;
 }) @{
-	const mark = sprite === 'balance' || sprite === 'bulb' ? sprite : 'thought-bubble';
+	const mark = sprite === 'balance' || sprite === 'bulb' || sprite === 'globe' ? sprite : 'thought-bubble';
 
 	<div class="collapsible">
 		<details class="collapsible-note">
@@ -31,6 +31,10 @@ export default function Collapsible({
 				} @else if (mark === 'bulb') {
 					<svg class="collapsible-sprite" viewBox="0 0 108 108" aria-hidden="true">
 						<use href={asset(INK_MARKS) + '#bulb'} />
+					</svg>
+				} @else if (mark === 'globe') {
+					<svg class="collapsible-sprite" viewBox="0 0 108 108" aria-hidden="true">
+						<use href={asset(INK_MARKS) + '#globe'} />
 					</svg>
 				} @else {
 					<svg class="collapsible-mark" viewBox="0 0 24 24" aria-hidden="true">

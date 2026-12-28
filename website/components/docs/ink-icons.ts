@@ -249,7 +249,13 @@ export const ICONS = {
 	'sidebar-panel': path(frame(1.5, 3, 21, 18, 1.5, 1.4), rect(3.8, 5.3, 5.4, 13.4, 0.6)),
 	'tick-box': path(frame(2.5, 2.5, 19, 19, 1.8, 3)),
 	'step-bolt': path([[13.6, 1.5], [9.3, 7.9], [4.4, 13.6], [10.8, 13.6], [9.4, 22.5], [14.2, 16.4], [19.6, 9.6], [12.6, 9.6]]),
+	globe: path(
+		ring(12, 12, 10.8, 1.5),
+		[[4.6, 8.4], [6.4, 5.9], [8.8, 4.3], [11.4, 4.2], [11.9, 5.9], [10.2, 7.2], [9.4, 9], [7.6, 9.8], [8.6, 11.2], [10.8, 12.3], [11.6, 14], [10.2, 16.2], [9.2, 19], [7.9, 17.4], [7.4, 14.4], [5.9, 12], [4.4, 10.4]],
+		[[14.2, 5.2], [16.6, 5.3], [18.4, 7], [17, 8.1], [14.8, 7.6]],
+		[[14.7, 9.4], [18.4, 9.2], [20.2, 11.4], [18.9, 14], [17.6, 17], [16.2, 16.2], [15.7, 13.4], [13.8, 11.8]],
+	),
 };
 
 /** Marks a control shows rather than a page, so no `nav.ts` entry names them. */
-export const BUTTON_MARKS = ['copy', 'copied', 'sidebar-panel', 'tick-box', 'step-bolt'] as const satisfies readonly (keyof typeof ICONS)[];
+export const BUTTON_MARKS = ['copy', 'copied', 'sidebar-panel', 'tick-box', 'step-bolt', 'globe'] as const satisfies readonly (keyof typeof ICONS)[];

@@ -40,19 +40,27 @@ Create one on their [sign-up page](https://dash.cloudflare.com/sign-up). Already
 
 ## 2. Tell your app where it's going
 
-Two files in your app's folder need changing. Add the lines that stand out, and save.
+Open your app's folder in your code editor. Two files need changing: add the lines that stand out, and save.
 
 <GuideSetup />
 
+Change `my-app` to your app's name. Already have an app on Cloudflare with that name? Pick another, or this one replaces it.
+
 ## 3. Send it to Cloudflare
 
-From now on, going live is one command, in your app's folder:
+From now on, going live is one command. [Open a terminal](https://developer.mozilla.org/en-US/docs/Learn_web_development/Getting_started/Environment_setup/Command_line#how_do_you_access_the_terminal) in your app's folder and run:
 
 <GuideFirstDeploy />
 
 The questions set up a free web address for your apps, so they only come the first time.
 
-Your app now runs on **Workers**, Cloudflare's home for apps.
+Your app now runs on Cloudflare as a **Worker**.
+
+<Collapsible sprite="globe" summary="What's a Worker?">
+
+It's a function that runs your app each time someone visits. It runs on Cloudflare's computers, in hundreds of cities, and one near each visitor answers. So your link opens fast anywhere, even when your own computer is off.
+
+</Collapsible>
 
 ## 4. Open your link
 
