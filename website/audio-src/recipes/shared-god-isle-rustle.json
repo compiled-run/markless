@@ -1,0 +1,52 @@
+{
+	"event": "shared-god-isle-rustle",
+	"range": [
+		250,
+		800
+	],
+	"takes": [
+		{
+			"take": "a",
+			"says": "The palm is shaken: a real leafy branch shaken by hand, a dry rustle of about 500 ms, as the coconut lets go",
+			"vary": {
+				"pitch": 0.8,
+				"gain": 1
+			},
+			"layers": [
+				{
+					"files": [
+						"freesound/672572.mp3@40+520",
+						"freesound/106113.mp3@0+480",
+						"freesound/672572.mp3@560+520"
+					],
+					"filters": [
+						{
+							"type": "highpass",
+							"freq": 300
+						}
+					],
+					"env": {
+						"points": [
+							[
+								0,
+								1
+							],
+							[
+								300,
+								0.6
+							],
+							[
+								520,
+								0
+							]
+						]
+					}
+				}
+			],
+			"bus": {
+				"tail": -46,
+				"fade": 60
+			}
+		}
+	]
+}

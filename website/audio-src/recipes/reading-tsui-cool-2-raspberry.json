@@ -1,0 +1,43 @@
+{
+	"event": "reading-tsui-cool-2-raspberry",
+	"range": [
+		500,
+		1400
+	],
+	"loudness": 0,
+	"takes": [
+		{
+			"take": "a",
+			"says": "The balloon flapping empty: real balloons let go (hareball101, Ow.ethan.james)",
+			"vary": {
+				"pitch": 0.4,
+				"gain": 1
+			},
+			"layers": [
+				{
+					"files": [
+						"freesound/326756.mp3@240+1200",
+						"freesound/765811.mp3@225+1200",
+						"freesound/326756.mp3@780+1200"
+					],
+					"filters": [
+						{
+							"type": "highpass",
+							"freq": 90
+						}
+					],
+					"env": {
+						"attack": 2,
+						"hold": 850,
+						"decay": 330
+					},
+					"gain": 0
+				}
+			],
+			"bus": {
+				"tail": -46,
+				"fade": 60
+			}
+		}
+	]
+}

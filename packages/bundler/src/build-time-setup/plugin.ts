@@ -1,23 +1,24 @@
-import { createHash } from 'node:crypto';
-import { mkdirSync, writeFileSync } from 'node:fs';
-import { join, relative } from 'node:path';
-import { fileURLToPath } from 'node:url';
+import { join, relative } from 'pathe';
 import { RolldownMagicString } from 'rolldown';
 import type { Plugin, ResolvedConfig } from 'vite';
 import { MARKLESS_BUILD_TIME_SETUP_REPORT } from '../build/chunking.ts';
 import { machinePathRoots } from '../build/machine-paths.ts';
+import { base64Of, integrityOf } from '../content-hash.ts';
+import { filePathFrom } from '../file-url.ts';
 import type { LinkResolveContext } from '../link-driver.ts';
 import { moduleIdFor } from '../module-id.ts';
+import type { ModuleSources } from '../module-sources.ts';
 import { setupCalls, type SetupCall } from './candidates.ts';
 import { decideSetupCalls, type SetupDecideOptions, type SetupDecision } from './decide.ts';
+import { writeWorkFile } from './run-process.ts';
 
 const APP_SCRIPT = /\.[cm]?[jt]sx?$/;
 const RUNTIME_SPECIFIER = '\0markless:stored-setup';
-const RUNTIME_FILE = fileURLToPath(
+const RUNTIME_FILE = filePathFrom(
 	new URL(
 		import.meta.url.endsWith('.ts') ? './stored-setup-runtime.ts' : './stored-setup-runtime.js',
 		import.meta.url,
-	),
+	).href,
 );
 // What emitted code imports to read one stored result; each names the result by its key.
 const READER_SPECIFIER = 'markless:build-result/';
@@ -40,7 +41,7 @@ type StoredResult = { readonly chosen: 'file' | 'inline'; readonly bytes: Uint8A
  * Runs, at build time, calls whose inputs the build knows and whose reach reads nothing of the page, and has each
  * chosen call read its stored result instead. A module with no chosen call is left exactly as it was.
  */
-export function buildTimeSetup(): Plugin & {
+export function buildTimeSetup(sources: ModuleSources): Plugin & {
 	readonly api: { readonly buildResultsFor: BuildResultsFor };
 } {
 	let config: ResolvedConfig;
@@ -48,7 +49,7 @@ export function buildTimeSetup(): Plugin & {
 	// Modules finish deciding in whatever order the build transforms them; the report lists them by place.
 	const byPlace = (a: ReportedDecision, b: ReportedDecision) =>
 		a.file === b.file ? a.start - b.start : a.file < b.file ? -1 : 1;
-	const chosenByModule = new Map<string, Promise<ChosenCall[]>>();
+	const chosenByModule = new Map<string, Map<string, Promise<ChosenCall[]>>>();
 	const storedByKey = new Map<string, StoredResult>();
 
 	const isAppModule = (file: string) =>
@@ -57,16 +58,19 @@ export function buildTimeSetup(): Plugin & {
 	const decideOptions = (): SetupDecideOptions => ({
 		publicDir: config.publicDir,
 		workDir: join(config.cacheDir, 'markless-build-time-setup'),
+		tell: (message) => config.logger.info(`Markless: ${message}.`),
 		// The report is client output: it names modules root-relative, as every id written there must.
 		display: (path: string) => moduleIdFor(path, config.root),
 		env: config.env,
+		sources,
 	});
 
 	// Each module is decided once per source, however many times and environments transform it.
 	const chosenCalls = (context: LinkResolveContext, file: string, source: string) => {
-		const memo = `${file}\n${sha256(source)}`;
-		let chosen = chosenByModule.get(memo);
-		if (!chosen) chosenByModule.set(memo, (chosen = decideModule(context, file, source)));
+		let bySource = chosenByModule.get(file);
+		if (!bySource) chosenByModule.set(file, (bySource = new Map()));
+		let chosen = bySource.get(source);
+		if (!chosen) bySource.set(source, (chosen = decideModule(context, file, source)));
 		return chosen;
 	};
 
@@ -151,8 +155,6 @@ export function buildTimeSetup(): Plugin & {
 	};
 }
 
-const sha256 = (data: string | Uint8Array) => createHash('sha256').update(data).digest();
-
 // A reason can quote an error that names a file by its path on this machine; the report names it from the app root.
 function rootRelative(report: string, root: string): string {
 	let text = report;
@@ -190,13 +192,11 @@ type ReportedDecision = Omit<SetupDecision, 'stored' | 'cost' | 'runsReused'> & 
  * The module that reads one stored result. A sync result travels inside it. An async result is a file the module
  * imports, so the file is fetched with the code that imports it: a handler's result with that handler's code.
  */
-function readerModule(resultsDir: string, key: string, stored: StoredResult): string {
+async function readerModule(resultsDir: string, key: string, stored: StoredResult): Promise<string> {
 	const runtime = JSON.stringify(RUNTIME_SPECIFIER);
 	if (stored.chosen === 'inline')
-		return `import { inlineSetup } from ${runtime};\nexport default () => inlineSetup(${JSON.stringify(Buffer.from(stored.bytes).toString('base64'))});\n`;
-	mkdirSync(resultsDir, { recursive: true });
-	const file = join(resultsDir, `${key}.bin`);
-	writeFileSync(file, stored.bytes);
-	const integrity = `sha256-${sha256(stored.bytes).toString('base64')}`;
+		return `import { inlineSetup } from ${runtime};\nexport default () => inlineSetup(${JSON.stringify(base64Of(stored.bytes))});\n`;
+	const file = await writeWorkFile(resultsDir, `${key}.bin`, stored.bytes);
+	const integrity = await integrityOf(stored.bytes);
 	return `import url from ${JSON.stringify(file)};\nimport { storedSetupFile } from ${runtime};\nexport default storedSetupFile(url, ${JSON.stringify(integrity)});\n`;
 }

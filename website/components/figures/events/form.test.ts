@@ -2,6 +2,7 @@ import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { describeSubmit, describeSwitch, EMAILS, nextEmail } from './form-model.ts';
 import { drawing } from './form.ts';
+import { compactArt } from '../ink/compact-path.ts';
 
 const formArt = drawing();
 const piece = readFileSync(new URL('./form-anatomy.tsui', import.meta.url), 'utf8');
@@ -33,7 +34,7 @@ describe('frozen art', () => {
 		const module = `// Written by form.test.ts from form.ts. Run the figure tests with -u to refresh.
 import type { drawing } from './form.ts';
 
-export const art: ReturnType<typeof drawing> = ${JSON.stringify(formArt, null, '\t')};
+export const art: ReturnType<typeof drawing> = ${JSON.stringify(compactArt(formArt), null, '\t')};
 `;
 		await expect(module).toMatchFileSnapshot('./form.art.ts');
 	});

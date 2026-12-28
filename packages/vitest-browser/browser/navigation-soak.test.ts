@@ -1,5 +1,6 @@
 import { expect, test } from 'vitest';
-import { dispatchRouteUpdate, startRouteUpdateRenderer } from '@markless/core/router';
+import { dispatchRouteUpdate } from '@markless/core/router';
+import { startRouteUpdateRenderer } from '@markless/router/client';
 import SlowPage from './fixtures/nav-page-slow.tsui?markless-route';
 import AlphaPage from './fixtures/nav-soak-alpha.tsui?markless-route';
 import BetaPage from './fixtures/nav-soak-beta.tsui?markless-route';

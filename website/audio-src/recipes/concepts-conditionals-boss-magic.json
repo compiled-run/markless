@@ -1,0 +1,299 @@
+{
+	"event": "concepts-conditionals-boss-magic",
+	"range": [
+		200,
+		800
+	],
+	"takes": [
+		{
+			"take": "a",
+			"says": "Little spell: a real recorded spell shimmer for the 420 ms the wizard's star flies, then a real puff of smoke where it lands, about 650 ms",
+			"vary": {
+				"pitch": 1,
+				"gain": 1
+			},
+			"layers": [
+				{
+					"files": [
+						"freesound/495453.mp3@0+430"
+					],
+					"env": {
+						"points": [
+							[
+								0,
+								0.5
+							],
+							[
+								80,
+								1
+							],
+							[
+								330,
+								0.6
+							],
+							[
+								430,
+								0
+							]
+						]
+					},
+					"gain": -4
+				},
+				{
+					"files": [
+						"freesound/714257.mp3@0+260"
+					],
+					"at": 420,
+					"env": {
+						"points": [
+							[
+								0,
+								1
+							],
+							[
+								180,
+								0.5
+							],
+							[
+								260,
+								0
+							]
+						]
+					},
+					"gain": 0
+				}
+			],
+			"bus": {
+				"tail": -46,
+				"fade": 30
+			}
+		},
+		{
+			"take": "b",
+			"says": "Bell tree and poof: a real bell-tree shimmer while the pink star flies, then a real recorded poof as it turns to smoke on her at 420 ms, about 580 ms",
+			"vary": {
+				"pitch": 1,
+				"gain": 1
+			},
+			"layers": [
+				{
+					"files": [
+						"freesound/375596.mp3@70+380"
+					],
+					"env": {
+						"points": [
+							[
+								0,
+								0.6
+							],
+							[
+								70,
+								1
+							],
+							[
+								300,
+								0.5
+							],
+							[
+								380,
+								0
+							]
+						]
+					},
+					"gain": -5
+				},
+				{
+					"files": [
+						"freesound/802472.mp3@10+150"
+					],
+					"at": 410,
+					"filters": [
+						{
+							"type": "highpass",
+							"freq": 60
+						}
+					],
+					"env": {
+						"points": [
+							[
+								0,
+								1
+							],
+							[
+								60,
+								0.4
+							],
+							[
+								150,
+								0
+							]
+						]
+					},
+					"gain": 0
+				}
+			],
+			"bus": {
+				"tail": -46,
+				"fade": 30
+			}
+		},
+		{
+			"take": "c",
+			"says": "Mark tree and puff: a real mark tree running down while the star flies, then a real puff of smoke at 420 ms, about 700 ms",
+			"vary": {
+				"pitch": 1,
+				"gain": 1
+			},
+			"layers": [
+				{
+					"files": [
+						"freesound/796546.mp3@0+420"
+					],
+					"env": {
+						"points": [
+							[
+								0,
+								0.7
+							],
+							[
+								150,
+								1
+							],
+							[
+								330,
+								0.5
+							],
+							[
+								420,
+								0
+							]
+						]
+					},
+					"gain": -6
+				},
+				{
+					"files": [
+						"freesound/714257.mp3@0+300"
+					],
+					"at": 420,
+					"env": {
+						"points": [
+							[
+								0,
+								1
+							],
+							[
+								200,
+								0.4
+							],
+							[
+								300,
+								0
+							]
+						]
+					},
+					"gain": 0
+				}
+			],
+			"bus": {
+				"tail": -46,
+				"fade": 30
+			}
+		},
+		{
+			"take": "d",
+			"says": "Knock, twinkle, poof: a wooden knock as she points the staff, a real glass twinkle as the star leaves, then a real poof at 420 ms, about 580 ms",
+			"vary": {
+				"pitch": 1,
+				"gain": 1
+			},
+			"layers": [
+				{
+					"files": [
+						"impact/impactWood_light_000.ogg",
+						"impact/impactWood_light_001.ogg",
+						"impact/impactWood_light_002.ogg"
+					],
+					"trim": [
+						0,
+						120
+					],
+					"env": {
+						"points": [
+							[
+								0,
+								1
+							],
+							[
+								50,
+								0.3
+							],
+							[
+								120,
+								0
+							]
+						]
+					},
+					"gain": -4
+				},
+				{
+					"files": [
+						"freesound/390735.mp3@135+200"
+					],
+					"at": 40,
+					"pitch": 5,
+					"env": {
+						"points": [
+							[
+								0,
+								1
+							],
+							[
+								100,
+								0.4
+							],
+							[
+								200,
+								0
+							]
+						]
+					},
+					"gain": -7
+				},
+				{
+					"files": [
+						"freesound/802472.mp3@10+150"
+					],
+					"at": 410,
+					"filters": [
+						{
+							"type": "highpass",
+							"freq": 60
+						}
+					],
+					"env": {
+						"points": [
+							[
+								0,
+								1
+							],
+							[
+								60,
+								0.4
+							],
+							[
+								150,
+								0
+							]
+						]
+					},
+					"gain": 0
+				}
+			],
+			"bus": {
+				"tail": -46,
+				"fade": 30
+			}
+		}
+	]
+}

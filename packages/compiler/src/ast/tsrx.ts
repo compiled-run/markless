@@ -233,3 +233,20 @@ export function escapeHtml(value: string): string {
 export function escapeAttribute(value: string): string {
 	return escapeHtml(value).replaceAll('"', '&quot;');
 }
+
+export const attributeName = (attribute: JSXAttributeItem): string | null =>
+	isSpreadAttribute(attribute) ? null : getIdentifierName(attribute.name);
+
+const INPUT_LIMITS: ReadonlySet<string | null> = new Set(['type', 'min', 'max', 'step']);
+
+/** An input cuts a value off at the limits it has when the value arrives, so its value comes after the limits written behind it, up to the next spread. */
+export function limitsBeforeValue<T>(items: ReadonlyArray<T>, nameOf: (item: T) => string | null): ReadonlyArray<T> {
+	const value = items.findIndex((item) => nameOf(item) === 'value');
+	const spread = items.findIndex((item, index) => index > value && nameOf(item) === null);
+	const limit = items.findLastIndex(
+		(item, index) => (spread < 0 || index < spread) && INPUT_LIMITS.has(nameOf(item)),
+	);
+	return value < 0 || limit < value
+		? items
+		: [...items.slice(0, value), ...items.slice(value + 1, limit + 1), items[value]!, ...items.slice(limit + 1)];
+}

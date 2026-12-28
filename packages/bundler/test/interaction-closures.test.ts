@@ -1224,6 +1224,48 @@ test('runtime a feature needs stays out of a route whose own demand maps never n
 });
 
 // The planner splits landing packs only for controls the compiler serves without the full resume runtime.
+test('row code the start code loads for the whole page is in the first use of every list that builds rows', () => {
+	const file = `${root}/pages/list.tsui`;
+	const nav = `${root}/nav.tsui`;
+	const component = runtime('fns/row-component-mint');
+	const arms = runtime('fns/row-arm-mint');
+	const modules = new Map<string, InteractionClosureModule>([
+		[`${file}?markless-resume`, { dependencies: [`${nav}?markless-resume`, runtime('resume-events')], source: file }],
+		[`${nav}?markless-resume`, { dependencies: [], dynamicDependencies: [arms], source: nav }],
+		[runtime('resume-events'), { dependencies: [], source: runtime('resume-events') }],
+		[arms, { dependencies: [component], source: arms }],
+		[component, { dependencies: [], source: component }],
+	]);
+	const click = (runtimeModuleIds: string[]) =>
+		demandMap({
+			payloadRecords: [{ recordId: 'event:h1:click', kind: 'event', symbolIds: [], runtimeModuleIds }],
+			actions: [{ hostNodeId: 'h1', eventName: 'click', recordKind: 'event', recordKinds: ['event'], payloadRecordIds: ['event:h1:click'], runtimeModuleIds }],
+			unknown: ['web/fns/row-component-mint', 'web/fns/row-arm-mint'],
+		});
+	const firstUse = (runtimeModuleIds: string[], standsIn: boolean) =>
+		computeInteractionClosures({
+			root,
+			modules,
+			routes: new Map([['pages/list.tsui', [`${file}?markless-resume`]]]),
+			demand: [
+				{ source: `${file}?markless-resume`, map: { ...click(runtimeModuleIds), capabilityModuleIds: [], nestedRecordModuleIds: [] } },
+				{
+					source: `${nav}?markless-resume`,
+					// Its own list never changes, so nothing here asks for the row code its start code loads.
+					map: {
+						...demandMap({ unknown: ['web/fns/row-component-mint', 'web/fns/row-arm-mint'] }),
+						capabilityModuleIds: [],
+						nestedRecordModuleIds: [],
+						...(standsIn && { rowStandIns: [{ replaces: 'web/fns/row-component-mint', loads: 'web/fns/row-arm-mint' }] }),
+					},
+				},
+			],
+		})[0]!.consumers.find((consumer) => consumer.kind === 'action')!.modules;
+	expect(firstUse(['web/resume-events', 'web/fns/row-component-mint'], true)).toContain(arms);
+	expect(firstUse(['web/resume-events', 'web/fns/row-component-mint'], false)).not.toContain(arms);
+	expect(firstUse(['web/resume-events'], true)).not.toContain(arms);
+});
+
 test('marks an action lean by its lean dispatch runtime and joins controls written inside arms', () => {
 	for (const [lean, full, arm, marker] of [
 		['h1', 'h2', 'h7', LEAN_DISPATCH_MARKER_MODULES.scalar[0]],

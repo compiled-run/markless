@@ -114,7 +114,7 @@ export default function Checks() @{
 }
 `,
 	);
-	const tsc = join(repoRoot, 'scripts/typescript-7/node_modules/typescript/bin/tsc');
+	const tsc = join(repoRoot, 'node_modules/typescript/bin/tsc');
 	const run = spawnSync(process.execPath, [tsc, '-p', project, '--runExternalCode', '--noEmit'], {
 		cwd: project,
 		encoding: 'utf8',

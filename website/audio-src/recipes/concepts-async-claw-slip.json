@@ -1,0 +1,66 @@
+{
+	"event": "concepts-async-claw-slip",
+	"range": [
+		400,
+		700
+	],
+	"takes": [
+		{
+			"take": "a",
+			"says": "It slipped: a small real metal tick as the arms spring open, then a real soft thump at 365 ms as the plush toy drops back into its gap and squashes (claw-fall reaches the floor at 70% of 0.4 s after an 80 ms let-go), and a lighter one at 490 ms as it bounces and settles",
+			"vary": {
+				"pitch": 0.6,
+				"gain": 1
+			},
+			"layers": [
+				{
+					"files": [
+						"impact/impactMetal_light_000.ogg",
+						"impact/impactMetal_light_002.ogg",
+						"impact/impactMetal_light_003.ogg"
+					],
+					"pitch": 5,
+					"trim": [
+						0,
+						90
+					],
+					"env": {
+						"attack": 0.3,
+						"decay": 80
+					},
+					"gain": -9
+				},
+				{
+					"files": [
+						"impact/impactSoft_medium_001.ogg",
+						"impact/impactSoft_medium_003.ogg",
+						"impact/impactSoft_medium_004.ogg"
+					],
+					"at": 365,
+					"env": {
+						"attack": 0.5,
+						"decay": 160
+					}
+				},
+				{
+					"files": [
+						"impact/impactSoft_medium_002.ogg",
+						"impact/impactSoft_medium_000.ogg",
+						"impact/impactSoft_medium_001.ogg"
+					],
+					"at": 490,
+					"pitch": 3,
+					"env": {
+						"attack": 0.5,
+						"decay": 100
+					},
+					"gain": -10
+				}
+			],
+			"bus": {
+				"tail": -46,
+				"fade": 20
+			}
+		}
+	]
+}

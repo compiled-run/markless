@@ -491,11 +491,14 @@ async function prepareBoundarySettle(
 	const commit = async (
 		update: Omit<ArmCommitUpdate, 'arm' | 'after'>,
 		ownRecords = true,
-	): Promise<RuntimeGraphCommit> => {
+	): Promise<RuntimeGraphCommit | void> => {
 		const rows = update.armRecords.keyedRepeats;
 		// Read before the first await, so a write landing while the arm loads is applied over these rows; the arm's own values are absent or stale until it registers.
 		const collections: PaintSnapshot['collections'] = new Map();
+		const drawn = input.root.__marklessBranchArms?.get(boundary.id)?.hold?.(arm);
 		const owned = new Set([...(update.cells ?? []), ...(update.computed ?? [])].map((each) => each.graphNodeId));
+		// The async values this block waited for are settled, and are what it was drawn from; a plain computed among its reads may be stale.
+		for (const read of boundary.asyncReads) if (read.runnerSymbolId) owned.delete(read.graphNodeId);
 		for (const { id, collectionGraphNodeId: node, collectionPath, enclosingRow } of rows ?? []) {
 			const items = node && !enclosingRow && !owned.has(node) && input.graph.read(node, collectionPath);
 			if (Array.isArray(items)) collections.set(id, items);
@@ -514,11 +517,13 @@ async function prepareBoundarySettle(
 			arm,
 			...(after && { after: true }),
 		});
+		// Another settle of this block got here first: drawing the arm again would replace content a press is on.
+		if (arm === ASYNC_BOUNDARY_ARM.try && !rerender && !boundary.rerendersOnRefresh && !kept && showsTry(boundary)) return;
 		return landShown(
 			input,
 			boundary,
 			after ? SHOWN_TRY_KEPT : arm === ASYNC_BOUNDARY_ARM.catch ? shownFor(snapshot) : ownRecords ? arm : SHOWN_TRY_PLAIN,
-			land,
+			() => (drawn?.(), land()),
 		);
 	};
 	// A composed child's arm records arrive in its own id space; installMarklessComposedArmRecords re-spells them.

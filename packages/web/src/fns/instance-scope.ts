@@ -12,6 +12,7 @@ import {
 import { marklessSettled, marklessThen, type Awaitable } from '../ssr-data/awaitable.ts';
 
 declare const __MARKLESS_ROW_BEHAVIORS__: boolean;
+declare const __MARKLESS_ROW_PROP_VALUES__: boolean;
 import type {
 	ComposedArmRecordQualifier,
 	ResumeAsyncBoundaryRecord,
@@ -28,6 +29,7 @@ type RowTemplate = MarklessRowTemplate;
 type RowTemplateSlot =
 	| NonNullable<RowTemplate['textSlots']>[number]
 	| NonNullable<RowTemplate['attributeSlots']>[number]
+	| NonNullable<RowTemplate['propSlots']>[number]
 	| NonNullable<RowTemplate['branchSlots']>[number];
 
 // A composed child's compiled symbols spell the child module's own graph node
@@ -46,6 +48,7 @@ export function marklessInstancePath(prefix: string | undefined): string {
 }
 
 const ROW_SEGMENT = /r:[^:]*:/g;
+const LAST_ROW = /r:[^:]*:((?:[cpm]\d+:)*)$/;
 
 // Restates protocolRowSegment for the reason INSTANCE_PATH restates the grammar.
 export function marklessRowSegment(key: unknown): string {
@@ -282,7 +285,6 @@ function marklessRowRootedGraphNodeId(
 	scope: MarklessRowScope,
 	registry: MarklessWidgetRegistry,
 ): string | undefined {
-	if (registry.rowRooted.size === 0) return undefined;
 	const definitionId = byDefinition(sharedId, (key) =>
 		registry.rowRooted.has(key) ? key : undefined,
 	);
@@ -394,23 +396,20 @@ export function marklessIslandSpacedSymbol(
 ): ResumeSymbol {
 	const island = ISLAND_SEGMENT.exec(symbolPrefix)?.[0];
 	if (!island) return symbol;
+	const onIsland = (symbolId: string) =>
+		ISLAND_SEGMENT.test(symbolId) ? symbolId : island + symbolId;
 	const spaced: ResumeSymbol = (context: ResumeSymbolContext) => {
-		const invokeSymbol = context.invokeSymbol;
-		return symbol(
-			invokeSymbol
-				? {
-						...context,
-						invokeSymbol: (symbolId, invokeContext) =>
-							invokeSymbol(
-								ISLAND_SEGMENT.test(symbolId) ? symbolId : island + symbolId,
-								invokeContext,
-							),
-					}
-				: context,
-		);
+		const { invokeSymbol, loadSymbol } = context;
+		return symbol({
+			...context,
+			...(invokeSymbol && {
+				invokeSymbol: (symbolId, invokeContext) => invokeSymbol(onIsland(symbolId), invokeContext),
+			}),
+			...(loadSymbol && { loadSymbol: (symbolId) => loadSymbol(onIsland(symbolId)) }),
+		});
 	};
 	if (composedSymbols.has(symbol)) composedSymbols.add(spaced);
-	return spaced;
+	return Object.assign(spaced, { marklessCalls: symbol.marklessCalls });
 }
 
 export function marklessInstanceScopedLoadSymbol(
@@ -482,7 +481,11 @@ function scopeSymbol(symbol: ResumeSymbol, instancePath: string): ResumeSymbol {
 				: {}),
 		});
 	};
-	return Object.assign(scoped, { marklessScopedBase: symbol, marklessScopedPath: instancePath });
+	return Object.assign(scoped, {
+		marklessScopedBase: symbol,
+		marklessScopedPath: instancePath,
+		marklessCalls: symbol.marklessCalls,
+	});
 }
 
 /**
@@ -557,9 +560,8 @@ export function marklessInstanceScopedElementHandle(
 		);
 		// The qualified key alone: the compiled id names every instance on the page,
 		// and `scoped === handleIdOrName` is exactly the id no rendered widget owns.
-		return scoped === handleIdOrName
-			? getElementHandle(handleIdOrName, ownScope ?? hostScope)
-			: getElementHandle(scoped, ownScope ?? hostScope);
+		// `/` marks a whole scope: a layer above, which knows its own whole path too, adds nothing.
+		return getElementHandle(scoped, ownScope?.[0] === '/' ? ownScope : `/${hostScope}${ownScope ?? ''}`);
 	};
 	(scopedReader as ScopedHandleReader).marklessHandleScope = instancePath;
 	return scopedReader;
@@ -976,8 +978,9 @@ function enclosingRootPathFor(
  * projected INTO an outside root from inside the repeat carries the row in its
  * own path regardless. The walk below chops segments off the right, so a leading
  * `r:<key>:` blocks it from ever reaching that root. Rows are asked first, so a
- * per-row root always wins over the row-free reading; only a path no rendered
- * row answers is asked again with its rows dropped.
+ * per-row root always wins over the row-free reading; a path no rendered row
+ * answers drops its innermost row and asks again, so a root standing in an outer
+ * row still answers the parts of a list inside it.
  */
 function marklessWidgetRootPathThroughRows(
 	graphNodeId: string,
@@ -986,9 +989,10 @@ function marklessWidgetRootPathThroughRows(
 ): string {
 	// A root above the first row is the row-free walk's to answer: it also sees any deeper root the row hid.
 	const rowStart = instancePath.search(ROW_SEGMENT);
-	const withRows = widgetRootPathFor(graphNodeId, instancePath, registry, rowStart);
-	if (withRows !== undefined || rowStart < 0) return withRows ?? '';
-	return widgetRootPathFor(graphNodeId, instancePath.replace(ROW_SEGMENT, ''), registry) ?? '';
+	return (
+		widgetRootPathFor(graphNodeId, instancePath, registry, rowStart) ??
+		(rowStart < 0 ? '' : marklessWidgetRootPathThroughRows(graphNodeId, instancePath.replace(LAST_ROW, '$1'), registry))
+	);
 }
 
 /**
@@ -1020,9 +1024,7 @@ function marklessUnresolvedWidgetGraphNodeId(
 	instancePath: string,
 	registry: MarklessWidgetRegistry,
 ): string {
-	const rowRooted = registry.rowRooted;
-	if (instancePath.includes('r:') || rowRooted.size === 0) return graphNodeId;
-	return byDefinition(graphNodeId, (key) => rowRooted.has(key) || undefined)
+	return !instancePath.includes('r:') && byDefinition(graphNodeId, (key) => registry.rowRooted.has(key) || undefined)
 		? instancePath + graphNodeId
 		: graphNodeId;
 }
@@ -1035,12 +1037,11 @@ function widgetRootPathFor(
 	registry: MarklessWidgetRegistry,
 	floor = 0,
 ): string | undefined {
-	const widgetRootPaths = registry.rootPaths;
-	if (widgetRootPaths.size === 0) return undefined;
+	if (!registry.rootPaths.size) return undefined;
 	for (let end = instancePath.length; end > floor; end--) {
 		if (instancePath[end - 1] !== ':') continue;
 		const prefix = instancePath.slice(0, end);
-		const rootPath = byDefinition(graphNodeId, (key) => widgetRootPaths.get(prefix + key));
+		const rootPath = byDefinition(graphNodeId, (key) => registry.rootPaths.get(prefix + key));
 		if (rootPath !== undefined) return rootPath;
 	}
 	return undefined;
@@ -1162,6 +1163,11 @@ function composedBoundaryArmRecords(
 			graphNodeId: marklessComposedGraphNodeId(read.graphNodeId, instancePath, registry),
 		}),
 	});
+	const qualifyRoutes = (nested: Pick<ResumeAsyncBoundaryRecord, 'composedInstancePath' | 'composedGraphProps'>) =>
+		nested.composedGraphProps && {
+			composedInstancePath: instancePath + (nested.composedInstancePath ?? ''),
+			composedGraphProps: nested.composedGraphProps.map((route) => qualifyRead({ ...route, path: route.path ?? [] })),
+		};
 	const ownSymbol = (record: { readonly symbolId?: unknown }) =>
 		record.symbolId ? { symbolId: symbol(String(record.symbolId)) } : {};
 	const qualifyBehavior = <T extends BehaviorReads>(behavior: T): T => ({
@@ -1186,14 +1192,15 @@ function composedBoundaryArmRecords(
 	// space, exactly as the repeat's collection id does; a slot reading the item
 	// carries no graph id and rides through untouched.
 	const qualifyRowSlot = <S extends RowTemplateSlot>(slot: S): S => {
-		const loose = slot as unknown as Record<string, unknown> & {
+		const loose = slot as S & {
+			graphNodeId?: string;
 			reads?: ReadonlyArray<{ graphNodeId: string; path: ReadonlyArray<string> }>;
 			graphPath?: ReadonlyArray<string>;
 		};
-		if (loose.reads) return { ...loose, reads: loose.reads.map(qualifyRead) } as unknown as S;
+		if (loose.reads) return { ...loose, reads: loose.reads.map(qualifyRead) };
 		if (typeof loose.graphNodeId !== 'string') return slot;
 		const read = qualifyRead({ graphNodeId: loose.graphNodeId, path: loose.graphPath ?? [] });
-		return { ...loose, graphNodeId: read.graphNodeId, graphPath: read.path } as unknown as S;
+		return { ...loose, graphNodeId: read.graphNodeId, graphPath: read.path };
 	};
 	const qualifySlots = <
 		T extends {
@@ -1209,6 +1216,8 @@ function composedBoundaryArmRecords(
 	});
 	const qualifyRowTemplate = (rowTemplate: RowTemplate): RowTemplate => ({
 		...qualifySlots(rowTemplate),
+		...((typeof __MARKLESS_ROW_PROP_VALUES__ === 'undefined' || __MARKLESS_ROW_PROP_VALUES__) &&
+			rowTemplate.propSlots && { propSlots: rowTemplate.propSlots.map(qualifyRowSlot) }),
 		...(rowTemplate.branchSlots && {
 			branchSlots: rowTemplate.branchSlots.map((branch) => ({
 				...qualifyRowSlot(branch),
@@ -1251,9 +1260,10 @@ function composedBoundaryArmRecords(
 				)),
 			instancePath: instancePath + (repeat.instancePath ?? ''),
 			rowElementHandles: repeat.rowElementHandles?.map(ownHandle),
-			...(routes.length > 0 && {
-				propRoutes: routes.map((route) => ({ ...route, path: route.path ?? [] })),
-			}),
+			// A list inside a row's component has routes of its own, which name nodes of this module.
+			propRoutes:
+				repeat.propRoutes?.map(qualifyRead) ??
+				(routes[0] && routes.map((route) => ({ ...route, path: route.path ?? [] }))),
 			...(repeat.rowTemplate && { rowTemplate: qualifyRowTemplate(repeat.rowTemplate) }),
 			...(repeat.emptyArm && { emptyArm: qualifySlots(repeat.emptyArm) }),
 			rowEvents: repeat.rowEvents.map((event) => ({
@@ -1268,6 +1278,8 @@ function composedBoundaryArmRecords(
 						id: prefix + branch.id,
 						sourceId: branch.sourceId ?? branch.id,
 						testReads: branch.testReads.map(qualifyRead),
+						// An @if a component in the arm draws names its props in this module's space.
+						...(marklessInstancePath(branch.id) && qualifyRoutes(branch)),
 						...(branch.armSeeds && {
 							armSeeds: branch.armSeeds.map((seed) => ({ ...seed, graphNodeId: node(seed.graphNodeId) })),
 						}),
@@ -1324,14 +1336,7 @@ function composedBoundaryArmRecords(
 						composedGraphProps: routes,
 					}),
 					// The owner's render spelled the nested boundary's own routes in its space.
-					...(moduleRootPath !== undefined &&
-						nested.composedGraphProps && {
-							composedInstancePath: instancePath + (nested.composedInstancePath ?? ''),
-							composedGraphProps: nested.composedGraphProps.map((route) => ({
-								...route,
-								...qualifyRead({ graphNodeId: route.graphNodeId, path: route.path ?? [] }),
-							})),
-						}),
+					...(moduleRootPath !== undefined && qualifyRoutes(nested)),
 					...(symbols !== prefix && { composedSymbolPrefix: symbols }),
 					...(moduleRootPath !== undefined &&
 						nested.updateSymbolId && {

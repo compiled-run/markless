@@ -32,7 +32,7 @@ import {
 	throwLinkedModuleChildDiagnostics,
 	warnDelegateImportFailures,
 } from '../link-driver.ts';
-import { moduleIdFor, sourceForModuleId } from '../module-id.ts';
+import { learnModuleId, moduleIdFor, sourceForModuleId } from '../module-id.ts';
 import { transformTsrxModuleWithPrerenderWakeClosure } from '../transform.ts';
 import type {
 	MarklessModuleLinkArtifact,
@@ -120,6 +120,7 @@ async function scopedDelegateMaterializations(
 	const barrelComponents = await sourceBarrelComponents(request, transformed);
 	const delegates = await materializeDelegateChildren(
 		pluginContext,
+		ctx.sources,
 		source,
 		transformed.artifactChildren,
 		{ ...delegateLoadOptions(ctx, pluginContext), interfaces: barrelComponents.interfaces },
@@ -135,10 +136,12 @@ export function sourceBarrelComponents(
 ) {
 	return linkBarrelComponentInterfaces(
 		request.pluginContext,
+		request.ctx.sources,
 		request.plan.manifestSource,
 		transformed.moduleImports,
 		request.ctx.state.moduleLinkArtifacts(request.currentEnvironment),
 		interfaceCompileInput(request.ctx),
+		request.ctx,
 	);
 }
 
@@ -167,10 +170,12 @@ export async function linkTransformChildren(
 	const linkBarrels = (moduleImports: typeof transformed.moduleImports) =>
 		linkBarrelComponentInterfaces(
 			pluginContext,
+			ctx.sources,
 			manifestSource,
 			moduleImports,
 			moduleLinkArtifacts,
 			interfaceCompileInput(ctx),
+			ctx,
 			resolvedInterfaceImports,
 		);
 	// A walk run before this one skipped `.tsui` imports; only their re-exports are added to it.
@@ -224,6 +229,11 @@ export async function linkTransformChildren(
 		manifestSource,
 		transformed.manifest,
 		fallbackImportedSource,
+	);
+	await Promise.all(
+		resolvedChildren.map((child) =>
+			learnModuleId(child.source, ctx.getRoot(), (file) => ctx.sources.textOf(pluginContext, file)),
+		),
 	);
 	for (const child of resolvedChildren) {
 		linkedChildren.set(linkedModuleChildKey(child), child);

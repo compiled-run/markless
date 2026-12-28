@@ -1,4 +1,5 @@
 import type { ProtocolViewPayload } from '@markless/serializer';
+import { limitsBeforeValue } from '../ast/tsrx.ts';
 import { isEventAttribute, normalizeEventName } from '../ast/events.ts';
 import type {
 	ModuleGraphInterfaceSpreadHost,
@@ -9,6 +10,7 @@ import type {
 	SemanticGraphArtifact,
 	SymbolResolverInput,
 } from '../artifacts.ts';
+import { isDomPropertyBindingName } from './semantic-graph/collect-elements.ts';
 
 /**
  * Owned by the `protocol-view` pass; the `symbol-resolver` pass reads the same
@@ -58,7 +60,7 @@ export function forwardedSpreadViewRecords(input: ProtocolViewPayloadInput): {
 
 	for (const { hostNodeId, edge, spread } of spreadHostsByEdge(input)) {
 		const before = events.length + elementHandles.length + domUpdates.length;
-		for (const prop of edge.props) {
+		for (const prop of limitsBeforeValue(edge.props, (prop) => prop.name)) {
 			if (spread.destructuredNames.includes(prop.name)) continue;
 			if (
 				prop.kind === 'graph-reference' &&
@@ -163,7 +165,7 @@ export function forwardedUpdateKey(
 // final at render, and an expression with no cell of its own (a `@for` row's
 // read) is rendered by the row. The element's own attribute wins over a
 // spread-carried one, except `class`, which the element composes behind its
-// scope class rather than replacing.
+// scope class rather than replacing, and a `value` it shows in its content.
 function forwardedAttributeUpdate(
 	hostNodeId: string,
 	spread: ModuleGraphInterfaceSpreadHost,
@@ -172,13 +174,14 @@ function forwardedAttributeUpdate(
 	if (prop.kind !== 'graph-reference' || prop.graphBindingKind === 'element') return null;
 	if (!isSpreadAttributeName(prop.name)) return null;
 	const composesClass = prop.name === 'class' && spread.leadingClass !== undefined;
-	if (spread.excludeNames.includes(prop.name) && !composesClass) return null;
+	const showsValue = prop.name === 'value' && spread.showsValue;
+	if (spread.excludeNames.includes(prop.name) && !composesClass && !showsValue) return null;
 	const target: ForwardedAttributeUpdate['target'] =
 		prop.name === 'class'
 			? { kind: 'class', ...(composesClass ? { leadingClass: spread.leadingClass } : {}) }
 			: prop.name === 'style'
 				? { kind: 'style' }
-				: { kind: 'attribute', name: prop.name };
+				: { kind: isDomPropertyBindingName(prop.name) ? 'property' : 'attribute', name: prop.name };
 	return {
 		hostNodeId,
 		source: prop.source,

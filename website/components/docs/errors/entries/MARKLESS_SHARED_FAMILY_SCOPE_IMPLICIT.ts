@@ -10,14 +10,15 @@ export const entry: ErrorEntry = {
 	severity: 'warning',
 	description: 'Several components share a shared() definition that has no scope.',
 	printed: [
-		'MARKLESS_SHARED_FAMILY_SCOPE_IMPLICIT: <length> components in this module resolve shared() "<definitionName>" (<components>), which is the shape of a widget family, but no scope is declared so it has one copy for the whole app.',
-		'An app-scoped family gives every widget of that family on one page the same graph, so two of them move together. That is a real choice, but silence makes it a surprise.',
-		"Add { scope: 'subtree' } to give each rendered widget its own graph.",
+		'MARKLESS_SHARED_FAMILY_SCOPE_IMPLICIT: <length> components in this file use shared() "<definitionName>" (<components>), and it has no scope, so there is one copy for the whole app.',
+		'One copy is right when these components show the same value. It is wrong when they are the parts of a widget that a page uses twice, because both widgets then change together.',
+		"Write { scope: 'app' } to keep one value for the whole app, as it works now: right for a score that one component changes and another shows. Write { scope: 'subtree' } to give each widget its own value: right for the parts inside one component, such as a menu's button and list, and wrong for components that stand side by side, which then stop sharing.",
 		'https://markless.dev/errors/MARKLESS_SHARED_FAMILY_SCOPE_IMPLICIT',
 	],
 	structured: true,
-	why: 'An app-scoped family gives every widget of that family on one page the same graph, so two of them move together. That is a real choice, but silence makes it a surprise.',
-	suggestion: "Add { scope: 'subtree' } to give each rendered widget its own graph.",
+	why: 'One copy is right when these components show the same value. It is wrong when they are the parts of a widget that a page uses twice, because both widgets then change together.',
+	suggestion:
+		"Write { scope: 'app' } to keep one value for the whole app, as it works now: right for a score that one component changes and another shows. Write { scope: 'subtree' } to give each widget its own value: right for the parts inside one component, such as a menu's button and list, and wrong for components that stand side by side, which then stop sharing.",
 	guide: {
 		summary: 'Several components share a shared() definition that has no scope.',
 		what: [
@@ -32,7 +33,7 @@ export const entry: ErrorEntry = {
 			},
 			{
 				id: 's2',
-				text: ' value, and it has no scope. So every copy of the widget on the page shares one value.',
+				text: ' value, and it has no scope. So there is one value for the whole app. Markless asks whether you meant that.',
 			},
 		],
 		how: [
@@ -42,21 +43,30 @@ export const entry: ErrorEntry = {
 			},
 			{
 				id: 's1',
-				text: "{ scope: 'subtree' }",
-				code: true,
-			},
-			{
-				id: 's2',
-				text: ' to give each widget its own value. Pass ',
-			},
-			{
-				id: 's3',
 				text: "{ scope: 'app' }",
 				code: true,
 			},
 			{
+				id: 's2',
+				text: ' when the components should all see the same value, such as a score that one changes and another shows. It works as it does now. Pass ',
+			},
+			{
+				id: 's3',
+				text: "{ scope: 'subtree' }",
+				code: true,
+			},
+			{
 				id: 's4',
-				text: ' if one value for the whole app is what you want.',
+				text: " when they are the parts inside one component, such as a menu's button and list, and each menu needs its own value. Components that stand side by side stop sharing with ",
+			},
+			{
+				id: 's5',
+				text: "'subtree'",
+				code: true,
+			},
+			{
+				id: 's6',
+				text: '.',
 			},
 		],
 		example: [],

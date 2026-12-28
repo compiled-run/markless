@@ -4,268 +4,1379 @@ import KeycardAnatomy from '../../components/figures/events/keycard-anatomy.tsui
 import FormAnatomy from '../../components/figures/events/form-anatomy.tsui';
 import SiteNavbar from '../../components/docs/navbar/site-navbar.tsui';
 import Sidebar from '../../components/docs/sidebar.tsui';
+import Collapsible from '../../components/docs/collapsible.tsui';
 
 <SiteNavbar />
 <Sidebar />
 
 # Events
 
-<PageMeta time="5 min" assumes="state" />
+<PageMeta time="8 min" assumes="state" />
 
-<Subtitle text="An event prop runs your handler when the browser fires one of its events, and hands it the real event object." terms="events" />
+<Subtitle text="To react to clicks, key presses and other browser events, give the element a function. It runs when the event happens." terms="events" />
 
-```tsrx title="composer.tsui"
+```tsui title="skip-ad.tsui"
 import { state } from '@markless/core';
 
-export default function Composer() @{
-	let draft = state('');
+export default function SkipAd() @{
+	let seconds = state(5);
 
-	<label>
-		Message
-		<input
-			value={draft}
-			onInput={(event) =>
-				(draft = event.currentTarget.value)
-			}
-		/>
-		<p>{draft.length} characters</p>
-	</label>
+	function skip() {
+		// every single time 🙄
+		seconds += 5;
+	}
+
+	<section>
+		<p>Your video starts in {seconds} seconds.</p>
+		<button onClick={skip}>Skip ad</button>
+	</section>
 }
 ```
 
-**`onInput`** is `on` plus the browser's `input` event. The **`event`** your handler gets is the real one, so `event.currentTarget.value` is what was typed.
+**`onClick`** is `on` plus the browser's `click` event. The button is given a function, and it runs each time the button is pressed, never before. Every DOM event works this way: `onKeyDown`, `onInput`, `onPointerMove`, `onFocus`.
 
-## A handler gets the browser's own event
+## Pass your own values
 
-An *event* is something a person does: a key press, a click, a tap. Your handler runs once for each one, and never before.
+To pass a value, wrap the call in an arrow function: `onClick={() => go(3)}`. A function that needs no value can be given by name, as `ground` is here.
 
-- Name the prop `on` plus the event name, with a capital letter: `onClick`, `onKeyDown`.
-- The browser makes the event, with every field it always has.
-- Your handler gets that same object: `event.key`, `event.target`, `event.preventDefault()`.
+<Code steps={[{ label: 'Press 3. `go` gets 3, the car rides up to the top floor, and the panel reads Floor 3.', shows: 'Floor 3' }, { label: 'Send the G button through `go` instead: change its `onClick` to `() => go(0)`.', source: 'onClick={() => go(0)}' }, { label: 'Try breaking it: take the arrow off one button, `onClick={go(2)}`. The build stops, because that runs `go` once while the page is set up and gives `onClick` its result instead of a function.', fails: 'MARKLESS_EVENT_HANDLER_NOT_A_FUNCTION' }]}>
+```tsui title="lift.tsui"
+import { state } from '@markless/core';
+
+export default function Lift() @{
+	let floor = state(0);
+
+	function go(to: number) {
+		floor = to;
+	}
+	function ground() {
+		floor = 0;
+	}
+
+	<section class="lift" data-floor={floor}>
+		<div class="shaft">
+			<i class="car" />
+		</div>
+		<div class="panel">
+			<p>Floor {floor === 0 ? 'G' : floor}</p>
+			<button onClick={() => go(3)}>3</button>
+			<button onClick={() => go(2)}>2</button>
+			<button onClick={() => go(1)}>1</button>
+			<button onClick={ground}>G</button>
+		</div>
+	</section>
+}
+```
+```css title="style.css"
+/* The drawn building: 1rem is 12.5 units. */
+.lift {
+	position: relative;
+	display: grid;
+	grid-template-columns: 12rem 6rem;
+	gap: 0.8rem;
+	width: 18.8rem;
+	height: 18.4rem;
+	margin: 0 auto;
+	background: 0 0 / 12rem no-repeat
+		url(/examples/ink/events-pass-building.svg);
+	font-family: 'Shantell Sans', sans-serif;
+	user-select: none;
+}
+
+/* The cut-away shaft hides the cable above. */
+.lift .shaft {
+	position: absolute;
+	top: 3.04rem;
+	left: 1.6rem;
+	width: 3.04rem;
+	height: 14.4rem;
+	overflow: hidden;
+}
+
+.lift .car {
+	position: absolute;
+	bottom: 0;
+	width: 100%;
+	height: 18.4rem;
+	background: 0 0 / 100% no-repeat
+		url(/examples/ink/events-pass-car.svg);
+	/* Speed up, cruise, brake,
+	   settle at the floor. */
+	transition: bottom 1.8s linear(
+		0, 0.03 10%, 0.12 20%, 0.5 46%, 0.88 72%,
+		0.985 84%, 1.014 91%, 1.004 96%, 1
+	);
+}
+
+/* One storey is 3.6rem. */
+.lift[data-floor='1'] .car { bottom: 3.6rem; }
+.lift[data-floor='2'] .car { bottom: 7.2rem; }
+.lift[data-floor='3'] .car { bottom: 10.8rem; }
+
+.lift .panel {
+	display: grid;
+	grid-column: 2;
+	justify-items: center;
+	align-content: start;
+	gap: 0.5rem;
+	padding-top: 1.5rem;
+	background: top / 6rem no-repeat
+		url(/examples/ink/events-pass-panel.svg);
+}
+
+.lift p {
+	width: 4.6rem;
+	margin: 0 0 1.4rem;
+	font-size: 0.8rem;
+	font-weight: 700;
+	line-height: 2rem;
+	text-align: center;
+}
+
+.lift button {
+	width: 2.7rem;
+	aspect-ratio: 1;
+	padding: 0;
+	border: 0;
+	border-radius: 50%;
+	background: center / contain no-repeat
+		url(/examples/ink/events-pass-key.svg);
+	color: inherit;
+	font: inherit;
+	font-weight: 700;
+	cursor: pointer;
+}
+
+.lift button:focus-visible {
+	outline: 2px dashed currentColor;
+	outline-offset: 2px;
+}
+
+.lift button:hover,
+.lift button:focus-visible {
+	background-image:
+		url(/examples/ink/events-pass-key.svg),
+		url(/examples/ink/events-pass-key-press.svg);
+	color: #2d2a24;
+}
+
+/* The key for the car's floor stays lit. */
+.lift[data-floor='3'] button:nth-of-type(1),
+.lift[data-floor='2'] button:nth-of-type(2),
+.lift[data-floor='1'] button:nth-of-type(3),
+.lift[data-floor='0'] button:nth-of-type(4) {
+	background-image:
+		url(/examples/ink/events-pass-key.svg),
+		url(/examples/ink/events-pass-key-lit.svg);
+	color: #2d2a24;
+}
+
+@media (prefers-reduced-motion: reduce) {
+	.lift .car {
+		transition: none;
+	}
+}
+```
+</Code>
+
+
+## Your function gets the browser's event
+
+Your function is handed the browser's own event object, so every property and method you know from JavaScript works: `event.key`, `event.target`, `event.preventDefault()`.
 
 Press a key on the drawing, or type on your own keyboard.
 
 <KeycardAnatomy />
 
-<Code steps={[{ label: 'Type hello.', shows: '5 characters' }, { label: 'Under the count, add `<p>{draft.toUpperCase()}</p>`, and type again.', source: '{draft.toUpperCase()}' }]}>
-```tsrx title="composer.tsui"
-import { state } from '@markless/core';
-
-export default function Composer() @{
-	let draft = state('');
-
-	<label>
-		Message
-		<input
-			value={draft}
-			onInput={(event) =>
-				(draft = event.currentTarget.value)
-			}
-		/>
-		<p>{draft.length} characters</p>
-	</label>
-}
-```
-</Code>
-
-## Pass your own values to a handler
-
-Wrap the call in an arrow function, `onClick={() => pick('red')}`, to pass a value. A function from the component body works as a handler too.
-
-<Code steps={[{ label: 'Press Blue.', shows: 'Picked: blue' }, { label: "Add a Green button that calls `pick('green')`.", source: "pick('green')" }]}>
-```tsrx title="colours.tsui"
-import { state } from '@markless/core';
-
-export default function Colours() @{
-	let picked = state('none');
-	function pick(colour: string) {
-		picked = colour;
-	}
-
-	<section>
-		<button onClick={() => pick('red')}>
-			Red
-		</button>
-		<button onClick={() => pick('blue')}>
-			Blue
-		</button>
-		<p>Picked: {picked}</p>
-	</section>
-}
-```
-</Code>
-
 ## Read the key with event.key
 
-`event.key` is the key's name: `'Enter'`, `'Escape'`, `'a'`. `event.shiftKey` is true while Shift is held. Here Enter sends the message, and Escape empties the box.
+`event.key` is the name of the key that was pressed: `'Enter'`, `'Escape'`, `'a'`, `'1'`.
 
-<Code steps={[{ label: 'Type hello and press Enter.', shows: 'Sent: hello' }, { label: "Add a Clear button that runs `sent = ''`.", source: "sent = ''" }, { label: "Make Shift+Enter not send: `event.key === 'Enter' && !event.shiftKey`.", source: '!event.shiftKey' }]}>
-```tsrx title="shortcuts.tsui"
-import { state } from '@markless/core';
+<Code steps={[{ label: 'Click the safe and type 1 9 4, the code on the sticky note, or press it on the keypad.', shows: 'Open!' }, { label: "Let Enter shut it again: inside `dial`, add `if (key === 'Enter') code = '';`.", source: "key === 'Enter'" }]}>
+```tsui title="safe.tsui"
+import { element, state } from '@markless/core';
+import {
+	CAPS, KEYS, SECRET, rattle,
+} from './safe.ts';
 
-export default function Shortcuts() @{
-	let draft = state('');
-	let sent = state('nothing yet');
+export default function Safe() @{
+	let code = state('');
+	const door = element<HTMLDivElement>();
 
-	<section>
-		<input
-			value={draft}
-			onInput={(event) =>
-				(draft = event.currentTarget.value)
-			}
-			onKeyDown={(event) => {
-				if (event.key === 'Enter') sent = draft;
-				if (event.key === 'Escape') draft = '';
-			}}
-		/>
-		<p>Sent: {sent}</p>
+	function dial(key: string) {
+		if (key === 'Escape') code = '';
+		if (key === 'Backspace') {
+			code = code.slice(0, -1);
+		}
+		const digit = '0123456789'.includes(key);
+		if (digit && code.length < 3) code += key;
+		if (code.length === 3 && code !== SECRET) {
+			rattle(door, () => (code = ''));
+		}
+	}
+
+	<section
+		class="safe" tabindex="0"
+		onKeyDown={(event) => dial(event.key)}
+	>
+		<div
+			el={door}
+			class={code === SECRET ? 'open' : 'shut'}
+			style={`--digit: ${code.at(-1) ?? 0}`}
+		>
+			<output>{code}</output>
+		</div>
+		<p>{code === SECRET ? 'Open!' : 'Locked'}</p>
+		@for (const key of KEYS; key key) {
+			<button
+				data-key={key}
+				aria-label={key}
+				onClick={() => dial(key)}
+			>{CAPS[key] ?? key}</button>
+		}
 	</section>
+}
+```
+```ts title="safe.ts"
+export const KEYS = [
+	'1', '2', '3', '4', '5', '6',
+	'7', '8', '9', 'Escape', '0', 'Backspace',
+];
+
+// What the keycap shows when
+// the key's name is long.
+export const CAPS: Record<string, string> = {
+	Escape: 'esc',
+	Backspace: '⌫',
+};
+
+// The code on the sticky note.
+export const SECRET = '194';
+
+// A wrong code: the door rattles, then resets.
+export async function rattle(
+	door: HTMLElement | undefined,
+	reset: () => void,
+) {
+	const shake = {
+		translate: ['0', '-5px', '5px', '-3px', '0'],
+	};
+	await door?.animate(shake, 350).finished;
+	reset();
+}
+```
+```css title="style.css"
+.safe {
+	container-type: inline-size;
+	display: grid;
+	grid-template-columns:
+		repeat(6, minmax(0, 1fr));
+	gap: 0.3rem;
+	width: min(17rem, 100%);
+	margin: auto;
+	padding: 0.6rem;
+	box-sizing: border-box;
+	border-radius: 14px;
+	outline: none;
+	font-family: 'Shantell Sans', sans-serif;
+	user-select: none;
+}
+
+/* Listening for keys: a dashed line round it. */
+.safe:focus-within {
+	outline: 3px dashed currentColor;
+	outline-offset: -3px;
+}
+
+.safe::before {
+	content: '';
+	grid-area: 1 / 1 / 2 / -1;
+	aspect-ratio: 200 / 206;
+	background:
+		url(/examples/ink/events-key-safe.svg)
+		center / contain no-repeat;
+}
+
+/* The door fills the opening, hinged left. */
+.safe div {
+	grid-area: 1 / 1 / 2 / -1;
+	position: relative;
+	width: 71%;
+	aspect-ratio: 142 / 162;
+	margin: 11% 0 0 10%;
+	background:
+		url(/examples/ink/events-key-safe-door.svg)
+		center / contain no-repeat;
+	transform-origin: 0 50%;
+	transition: transform 0.6s ease-in-out;
+}
+
+.safe .open {
+	transform: perspective(60rem) rotateY(-68deg);
+}
+
+/* The dial turns the last digit to the top. */
+.safe div::before {
+	content: '';
+	position: absolute;
+	left: 29.5%;
+	top: 20.5%;
+	width: 41%;
+	aspect-ratio: 1;
+	background:
+		url(/examples/ink/events-key-dial.svg)
+		center / contain no-repeat;
+	rotate: calc(var(--digit) * -36deg);
+	transition: rotate 0.45s ease-out;
+}
+
+.safe output {
+	position: absolute;
+	left: 34%;
+	top: 62%;
+	width: 32%;
+	height: 6.4%;
+	display: grid;
+	place-items: center;
+	font-size: 4.4cqw;
+	font-weight: 700;
+	line-height: 1;
+	letter-spacing: 0.3em;
+}
+
+.safe p {
+	grid-column: 1 / -1;
+	margin: 0;
+	text-align: center;
+	font-weight: 700;
+}
+
+.safe button {
+	margin: 0;
+	aspect-ratio: 1;
+	padding: 0 0 8%;
+	border: 0;
+	background:
+		url(/examples/ink/events-key-button.svg)
+		center / contain no-repeat;
+	box-shadow: none;
+	color: inherit;
+	font: 700 1.1rem 'Shantell Sans', sans-serif;
+	cursor: pointer;
+	touch-action: manipulation;
+}
+
+.safe button:active {
+	background-image:
+		url(/examples/ink/events-key-button-on.svg);
+	translate: 0 2px;
+}
+
+.safe [data-key='Escape'] {
+	font-size: 0.85rem;
+}
+
+@media (prefers-reduced-motion: reduce) {
+	.safe div,
+	.safe div::before {
+		transition: none;
+	}
 }
 ```
 </Code>
 
-## Stop a form reloading the page
+## Read what was typed or chosen
 
-A form's submit reloads the page, which throws away what was typed. Call `event.preventDefault()` in `onSubmit` to keep the page. `new FormData(event.currentTarget)` reads the fields by their `name`.
+Give a control its value from state, and write the new value back in your function. The new value is on the element itself, which is `event.currentTarget`:
+
+- **Text box, text area:** `onInput`, then `event.currentTarget.value`.
+- **Number, range:** `onInput`, then `event.currentTarget.valueAsNumber`.
+- **Select:** `onChange`, then `event.currentTarget.value`.
+- **Checkbox:** `onChange`, then `event.currentTarget.checked`.
+- **Radio:** `onChange`, and set the value that radio stands for.
+
+<Code steps={[{ label: 'Drag Wind right, tick Rain and choose Night. The tree bends, rain falls and the moon comes up. Then press Fair weather: every control jumps back with the sky.', shows: 'Wind 0' }, { label: 'Add a Storm button that sets `wind = 50` and `rain = true`.', source: 'wind = 50' }]}>
+```tsui title="weather.tsui"
+import { state } from '@markless/core';
+
+export default function Weather() @{
+	let wind = state(10);
+	let rain = state(false);
+	let time = state('day');
+
+	<section class={'weather ' + time}>
+		<div class="view" style={'--wind:' + wind}>
+			@if (rain) {
+				<i class="rain" />
+			}
+		</div>
+		<label>
+			Wind {wind}
+			<input type="range" max="50" value={wind}
+				onInput={(event) =>
+					(wind =
+						event.currentTarget.valueAsNumber)}
+			/>
+		</label>
+		<label>
+			<input type="checkbox" checked={rain}
+				onChange={(event) =>
+					(rain = event.currentTarget.checked)} />
+			Rain
+		</label>
+		<label>
+			<input type="radio" name="sky"
+				checked={time === 'day'}
+				onChange={() => (time = 'day')} />
+			Day
+		</label>
+		<label>
+			<input type="radio" name="sky"
+				checked={time === 'night'}
+				onChange={() => (time = 'night')} />
+			Night
+		</label>
+		<button onClick={() => {
+			wind = 0;
+			rain = false;
+			time = 'day';
+		}}>Fair weather</button>
+	</section>
+}
+```
+```css title="style.css"
+.weather {
+	position: relative;
+	display: flex;
+	flex-wrap: wrap;
+	justify-content: center;
+	align-items: center;
+	gap: 0.5rem 1rem;
+	width: 100%;
+	max-width: 20rem;
+	margin: 0 auto;
+	font-family: 'Shantell Sans', sans-serif;
+	user-select: none;
+}
+
+/* Outside first, then the cloud, the tree,
+   the rain, and the window frame on top. */
+.weather .view {
+	position: relative;
+	flex: 1 0 100%;
+	overflow: hidden;
+	aspect-ratio: 220 / 180;
+	background: 0 0 / 100% no-repeat,
+		0 0 / 100% no-repeat;
+	background-image:
+		url(/examples/ink/events-controls-scene.svg),
+		url(/examples/ink/events-controls-day.svg);
+}
+.weather.night .view {
+	background-image:
+		url(/examples/ink/events-controls-scene.svg),
+		url(/examples/ink/events-controls-night.svg);
+}
+
+.weather .view::before,
+.weather .view::after,
+.weather::after {
+	content: '';
+	position: absolute;
+	inset: 0;
+	background: 0 0 / 100% no-repeat;
+}
+
+/* The wind pushes the cloud along. */
+.weather .view::before {
+	background-image:
+		url(/examples/ink/events-controls-cloud.svg);
+	translate: calc(var(--wind) * 0.5%) 0;
+	transition: translate 1.2s ease-out;
+}
+
+/* The tree bends from its foot, and sways
+   harder the stronger the wind. */
+.weather .view::after {
+	background-image:
+		url(/examples/ink/events-controls-tree.svg);
+	transform-origin: 31.8% 67.2%;
+	animation: sway 1.6s ease-in-out infinite
+		alternate;
+}
+
+@keyframes sway {
+	from { rotate: calc(var(--wind) * 0.08deg); }
+	to { rotate: calc(var(--wind) * 0.2deg); }
+}
+
+.weather::after {
+	z-index: 2;
+	bottom: auto;
+	aspect-ratio: 220 / 180;
+	background-image: url(
+		/examples/ink/events-controls-curtains.svg
+	),
+		url(/examples/ink/events-controls-window.svg);
+	pointer-events: none;
+}
+
+/* Rain falls inside the panes, under a storm. */
+.weather .rain {
+	position: absolute;
+	z-index: 1;
+	inset: 13.3% 15.5% 23.3%;
+}
+
+.weather .rain::before,
+.weather .rain::after {
+	content: '';
+	position: absolute;
+}
+
+.weather .rain::before {
+	inset: -21% -22.4% -36.8%;
+	background: 0 0 / 100% no-repeat
+		url(/examples/ink/events-controls-storm.svg);
+}
+
+.weather .rain::after {
+	inset: 0;
+	background: 0 0 / 6rem 3rem
+		url(/examples/ink/events-controls-rain.svg);
+	transform-origin: top;
+	skew: calc(var(--wind) * -0.5deg) 0;
+	animation: fall 0.5s linear infinite;
+}
+
+@keyframes fall {
+	to { background-position: 0 3rem; }
+}
+
+.weather label {
+	display: flex;
+	align-items: center;
+	gap: 0.35rem;
+}
+
+.weather label:first-of-type {
+	flex: 1 0 100%;
+}
+
+.weather input[type='range'] {
+	flex: 1;
+}
+
+.weather input {
+	margin: 0;
+	accent-color: var(--ink);
+}
+
+.weather button {
+	padding: 0.35em 1em;
+	border: 2px solid;
+	border-radius: 9px 4px 8px 5px;
+	background: none;
+	color: inherit;
+	font: inherit;
+	cursor: pointer;
+}
+
+.weather button:hover,
+.weather button:focus-visible {
+	background: #ffd84d66;
+}
+
+@media (prefers-reduced-motion: reduce) {
+	.weather .view::after,
+	.weather .rain::after {
+		animation: none;
+	}
+}
+```
+</Code>
+
+`event.target` is different: it is whatever was actually pressed, which can be something inside the element.
+
+## Stop what the browser would do
+
+Submitting a form loads a new page unless your `onSubmit` function calls `event.preventDefault()`. With the page kept, `new FormData(event.currentTarget)` reads each field by its `name`.
 
 <FormAnatomy />
 
-<Code steps={[{ label: 'Type ada@example.com and press Join.', shows: 'ada@example.com' }, { label: 'Add `required` to the input, and press Join with the box empty. The browser stops the submit before your handler runs.', source: 'required' }]}>
-```tsrx title="signup.tsui"
+<Code steps={[{ label: 'Press Join the waitlist, or type your name and press Enter. The toast pops up with your name burnt in.', shows: 'Toast for Robin is on the list.' }, { label: 'The form finds the field by its `name`. Rename the input to `name="guest"`, change `data.get(\'name\')` to match, and press Join the waitlist again.', source: "data.get('guest')" }]}>
+```tsui title="toaster.tsui"
 import { state } from '@markless/core';
 
-export default function Signup() @{
-	let joined = state('');
+export default function Toaster() @{
+	let name = state('');
 
 	<form
+		class={name ? 'toaster up' : 'toaster'}
 		onSubmit={(event) => {
 			event.preventDefault();
 			const form = event.currentTarget;
 			const data = new FormData(form);
-			joined = String(data.get('email'));
+			const text = data.get('name');
+			if (typeof text === 'string') name = text;
 		}}
 	>
-		<input name="email" type="email" />
-		<button type="submit">Join</button>
-		<p>{joined}</p>
+		<div class="slots">
+			<b>{name.slice(0, 6)}</b>
+			<i />
+			<strong>The Deep Toast Co.</strong>
+		</div>
+		<p>It thinks, so you don't have to.</p>
+		<input name="name" aria-label="Name"
+			value="Robin" />
+		<button>Join the waitlist</button>
+		@if (name) {
+			<p class="listed">
+				Toast for {name} is on the list.
+			</p>
+		}
 	</form>
 }
 ```
-</Code>
-
-`preventDefault()` works on the very first submit, because the build puts that call in the page itself.
-
-## Read the right property for each control
-
-There is no shortcut that ties a field to state. Set the value, and write it back in the handler:
-
-- **Text box, text area:** `onInput`, read `.value`.
-- **Number, range:** `onInput`, read `.valueAsNumber`.
-- **Select:** `onChange`, read `.value`.
-- **Checkbox:** `onChange`, read `.checked`.
-- **Radio:** `onChange`, and set the value that radio stands for.
-
-<Code steps={[{ label: 'Untick the box.', shows: 'off, Medium, 50' }, { label: 'Add `<option>Large</option>` to the select, and pick it.', source: '<option>Large</option>' }]}>
-```tsrx title="controls.tsui"
-import { state } from '@markless/core';
-
-export default function Settings() @{
-	let sound = state(true);
-	let size = state('Medium');
-	let volume = state(50);
-
-	<section>
-		<input
-			type="checkbox"
-			checked={sound}
-			onChange={(event) =>
-				(sound = event.currentTarget.checked)
-			}
-		/>
-		<select
-			value={size}
-			onChange={(event) =>
-				(size = event.currentTarget.value)
-			}
-		>
-			<option>Small</option>
-			<option>Medium</option>
-		</select>
-		<input
-			type="range"
-			value={volume}
-			onInput={(event) =>
-				(volume =
-					event.currentTarget.valueAsNumber)
-			}
-		/>
-		<p>
-			{sound ? 'on' : 'off'}, {size}, {volume}
-		</p>
-	</section>
+```css title="style.css"
+.toaster {
+	display: grid;
+	gap: 0.5rem;
+	width: 19rem;
+	max-width: 100%;
+	margin: 0 auto;
+	font-family: 'Shantell Sans', sans-serif;
 }
-```
-</Code>
 
-## Every other DOM event works the same way
+/* The drawn toaster; the toast sits behind it. */
+.toaster .slots {
+	position: relative;
+	grid-column: 1 / -1;
+	justify-self: center;
+	width: min(15rem, 100%);
+	aspect-ratio: 160 / 122;
+	margin-top: 2.6rem;
+}
 
-`onPointerMove`, `onFocus`, `onBlur`, `onWheel`, `onDblClick` and the rest follow the same pattern: `on` plus the event name.
+.toaster .slots::after {
+	content: '';
+	position: absolute;
+	inset: 0;
+	background: center / contain no-repeat
+		url(/examples/ink/events-form-toaster.svg);
+}
 
-<Code steps={[{ label: 'Move the pointer over the text.', rewrites: 1 }, { label: "Add `onPointerLeave` that writes `x = 0`.", source: 'onPointerLeave' }]}>
-```tsrx title="pad.tsui"
-import { state } from '@markless/core';
+/* Your slice on the left, a plain one beside. */
+.toaster b,
+.toaster .slots::before {
+	content: '';
+	position: absolute;
+	top: 9.8%;
+	left: 10%;
+	width: 37.5%;
+	aspect-ratio: 60 / 62;
+	background: center / contain no-repeat
+		url(
+			/examples/ink/events-form-toaster-toast.svg
+		);
+	transition: translate 0.55s
+		cubic-bezier(0.3, 1.7, 0.5, 1);
+}
 
-export default function Pad() @{
-	let x = state(0);
-	let y = state(0);
+.toaster .slots::before {
+	left: 52.5%;
+	transition-delay: 0.06s;
+}
 
-	<div
-		onPointerMove={(event) => {
-			x = event.offsetX;
-			y = event.offsetY;
-		}}
-	>
-		Pen at {x}, {y}
-	</div>
+/* Popped, each slice still stands in its slot. */
+.toaster.up b {
+	translate: 0 -58%;
+}
+.toaster.up .slots::before {
+	translate: 0 -48%;
+}
+
+/* The name, burnt in: six letters fit. */
+.toaster b {
+	display: grid;
+	place-items: center;
+	padding: 0.5rem 0.4rem 0;
+	box-sizing: border-box;
+	color: #6b3a1a;
+	font: 800 0.85rem/1 'Shantell Sans', sans-serif;
+	white-space: nowrap;
+	overflow: hidden;
+	filter: blur(0.3px);
+	opacity: 0.9;
+}
+
+/* Steam off a fresh slice. */
+.toaster.up b::after {
+	content: '';
+	position: absolute;
+	bottom: 100%;
+	left: 0;
+	width: 100%;
+	aspect-ratio: 48 / 44;
+	background: center / contain no-repeat
+		url(
+			/examples/ink/events-form-toaster-steam.svg
+		);
+	animation: steam 2.4s 0.5s ease-out infinite
+		both;
+}
+
+@keyframes steam {
+	from {
+		translate: 0 0.6rem;
+		opacity: 0;
+	}
+	40% {
+		opacity: 1;
+	}
+	to {
+		translate: 0 -0.6rem;
+		opacity: 0;
+	}
+}
+
+/* The lever: down while toasting, up on a pop. */
+.toaster i {
+	position: absolute;
+	z-index: 1;
+	top: 65.6%;
+	left: 83.1%;
+	width: 16.25%;
+	aspect-ratio: 26 / 16;
+	background: center / contain no-repeat
+		url(
+			/examples/ink/events-form-toaster-lever.svg
+		);
+	transition: top 0.25s ease-out;
+}
+
+.toaster.up i {
+	top: 32.8%;
+}
+
+/* The name plate on the front. */
+.toaster strong {
+	position: absolute;
+	z-index: 1;
+	top: 36%;
+	left: 18.75%;
+	display: grid;
+	place-items: center;
+	width: 62.5%;
+	height: 29.5%;
+	margin: 0;
+	padding: 0 12%;
+	box-sizing: border-box;
+	color: #2d2a24;
+	font-family: inherit;
+	font-size: 0.95rem;
+	line-height: 1.1;
+	text-align: center;
+	text-wrap: balance;
+}
+
+.toaster p {
+	grid-column: 1 / -1;
+	margin: 0;
+	font-size: 0.9rem;
+	text-align: center;
+}
+
+.toaster input,
+.toaster button {
+	min-width: 0;
+	padding: 0.4em 1em;
+	border: 2px solid;
+	border-radius: 6px;
+	background: none;
+	color: inherit;
+	font: inherit;
+}
+
+.toaster input {
+	padding-inline: 0.6em;
+}
+
+.toaster button {
+	cursor: pointer;
+}
+
+.toaster :is(input, button):focus-visible {
+	outline: 2px dashed currentColor;
+	outline-offset: 2px;
+}
+
+.toaster .listed {
+	padding: 0.2rem 0.6rem;
+	border: 2px dashed;
+	border-radius: 6px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+	.toaster b,
+	.toaster i,
+	.toaster .slots::before {
+		transition: none;
+	}
+	.toaster.up b::after {
+		animation: none;
+	}
 }
 ```
 </Code>
 
 ## Stop a click reaching the parent
 
-A click on a button inside a clickable row reaches the row too. Call `event.stopPropagation()` to keep it on the button:
+A click on the tag also reaches the box it hangs on, so both functions run. Call `event.stopPropagation()` in the tag's function to keep the click on the tag.
 
-```tsrx
-<li onClick={() => (open = id)}>
-	{title}
-	<button
-		onClick={(event) => {
-			event.stopPropagation();
-			remove(id);
-		}}
-	>
-		Delete
-	</button>
-</li>
+<Code steps={[{ label: 'Press the tag to read it. The box opens too.', shows: 'Too soon!' }, { label: "Add `event.stopPropagation();` above `turned = !turned;`. Now only the tag turns.", source: 'event.stopPropagation()' }]}>
+```tsui title="gift.tsui"
+import { state } from '@markless/core';
+
+export default function Gift() @{
+	let opened = state(false);
+	let turned = state(false);
+
+	function unwrap() {
+		opened = !opened;
+	}
+
+	<section class="gift" onClick={unwrap}>
+		<button
+			class="lid"
+			aria-label="Gift box"
+			aria-expanded={opened}
+		/>
+		@if (opened) {
+			<p class="duck">Too soon!</p>
+		}
+		<button
+			class="tag"
+			onClick={(event) => {
+				turned = !turned;
+			}}
+		>
+			@if (turned) {
+				<b>Not till Sunday!</b>
+			} @else {
+				<b>To Sam, love Gran</b>
+			}
+		</button>
+	</section>
+}
+```
+```css title="style.css"
+/* The drawn gift; it shrinks
+   to fit a narrow column. */
+.gift {
+	position: relative;
+	width: 18rem;
+	max-width: 100%;
+	aspect-ratio: 200 / 244;
+	margin: 0 auto;
+	container-type: inline-size;
+	background: 0 0 / 100% no-repeat
+		url(/examples/ink/events-stop-inside.svg);
+	font-family: 'Shantell Sans', sans-serif;
+	user-select: none;
+	pointer-events: none;
+}
+
+/* Only the box takes a click,
+   not the air round it. */
+.gift::after {
+	content: '';
+	position: absolute;
+	top: 48.4%;
+	left: 18%;
+	width: 74%;
+	height: 48.4%;
+	background: center / contain no-repeat
+		url(/examples/ink/events-stop-box.svg);
+	pointer-events: auto;
+	cursor: pointer;
+}
+
+.gift button {
+	position: absolute;
+	z-index: 1;
+	padding: 0;
+	border: 0;
+	background: center / contain no-repeat;
+	color: inherit;
+	font: inherit;
+	pointer-events: auto;
+	cursor: pointer;
+}
+
+.gift button:focus-visible {
+	outline: 2px dashed currentColor;
+	outline-offset: 2px;
+}
+
+.gift .lid {
+	top: 36.1%;
+	left: 16%;
+	width: 78%;
+	height: 27%;
+	background-image:
+		url(/examples/ink/events-stop-lid.svg);
+	transition: translate 0.5s, rotate 0.5s;
+	transition-timing-function:
+		cubic-bezier(0.3, 1.5, 0.6, 1);
+}
+
+.gift .lid:hover {
+	translate: 0 -4%;
+}
+
+/* Open: the lid pops off and hangs in the air. */
+.gift .lid[aria-expanded='true'] {
+	translate: -4% -114%;
+	rotate: -8deg;
+}
+
+/* The duck rises out of the
+   box, under its front. */
+.gift .duck {
+	position: absolute;
+	top: 27%;
+	left: 30%;
+	width: 68%;
+	height: 31%;
+	margin: 0;
+	padding: 5cqw 0 0 35cqw;
+	box-sizing: border-box;
+	background:
+		right top / 36cqw no-repeat
+			url(/examples/ink/events-stop-bubble.svg),
+		3cqw bottom / 29cqw no-repeat
+			url(/examples/ink/events-stop-duck.svg);
+	font-size: 4.6cqw;
+	font-weight: 700;
+	text-align: center;
+	animation: rise 0.6s 0.1s
+		cubic-bezier(0.3, 1.5, 0.6, 1) backwards;
+}
+
+@keyframes rise {
+	from {
+		translate: 0 50%;
+	}
+}
+
+/* The tag hangs from its string by the hole. */
+.gift .tag {
+	top: 75.6%;
+	left: 53.1%;
+	z-index: 2;
+	width: 32.5%;
+	height: 19.5%;
+	rotate: -6deg;
+	transform-origin: 15% 48%;
+	transition: rotate 0.3s;
+}
+
+.gift .tag:hover {
+	rotate: 4deg;
+}
+
+.gift .tag b {
+	display: grid;
+	place-items: center;
+	height: 100%;
+	padding: 0 2cqw 0 7.5cqw;
+	background: center / contain no-repeat
+		url(/examples/ink/events-stop-tag.svg);
+	font-size: 4.5cqw;
+	line-height: 1.1;
+	animation: turn 0.35s ease-out;
+}
+
+@keyframes turn {
+	from {
+		rotate: y 90deg;
+	}
+}
+
+@media (prefers-reduced-motion: reduce) {
+	.gift .lid,
+	.gift .tag {
+		transition: none;
+	}
+	.gift .duck,
+	.gift .tag b {
+		animation: none;
+	}
+}
+```
+</Code>
+
+There is no shortcut like `onClick|once`. You write the call, as in plain JavaScript.
+
+## Events that happen by themselves
+
+`onVisible` and `onIdle` are given a function like `onClick`, but no person starts them. `onVisible` runs it the first time the element scrolls into view.
+
+<Code bleed steps={[{ label: 'Scroll down the well. `wake` has run 0 times until the frog comes into view.', shows: 'Ribbit!' }, { label: 'Scroll up and down again. It stays at 1: `onVisible` runs once. Then swap it for `onClick={wake}`, and the frog sleeps until you press it.', source: 'onClick={wake}' }]}>
+```tsui title="well.tsui"
+import { state } from '@markless/core';
+
+export default function Well() @{
+	let woken = state(0);
+
+	function wake() {
+		woken++;
+	}
+
+	<section class="well" data-woken={woken}>
+		<div class="shaft">
+			<div class="scene">
+				<i class="frog" onVisible={wake} />
+				@if (woken > 0) {
+					<b class="croak">Ribbit!</b>
+				}
+			</div>
+		</div>
+		<p class="sign">
+			<code>wake</code> ran: <b>{woken}</b>
+		</p>
+	</section>
+}
+```
+```css title="style.css"
+/* Places on the drawing are % of its size. */
+.well {
+	font-family: 'Shantell Sans', sans-serif;
+	user-select: none;
+}
+
+/* A short window onto a deep shaft. */
+.well .shaft {
+	height: 21rem;
+	overflow-y: auto;
+	overscroll-behavior: contain;
+	border-bottom: 2px solid;
+	scrollbar-width: thin;
+	scrollbar-color:
+		color-mix(
+			in oklch, currentColor 16%, transparent
+		)
+		transparent;
+}
+
+.well .scene {
+	position: relative;
+	aspect-ratio: 175 / 575;
+	background: top / 100% no-repeat
+		url(/examples/ink/events-wake-well.svg);
+}
+
+.well .frog {
+	position: absolute;
+	top: 87.3%;
+	left: 31.7%;
+	width: 36.6%;
+	aspect-ratio: 56 / 44;
+	background: center / contain no-repeat
+		url(/examples/ink/events-wake-frog.svg);
+}
+
+/* Awake: open eyes, a hop, a croak. */
+.well:not([data-woken='0']) .frog {
+	background-image:
+		url(/examples/ink/events-wake-frog-awake.svg);
+	animation: hop 0.5s ease-out;
+}
+
+@keyframes hop {
+	50% {
+		translate: 0 -1.2rem;
+	}
+}
+
+.well .croak {
+	position: absolute;
+	top: 81.4%;
+	left: 60%;
+	padding: 0.1rem 0.5rem;
+	border: 2px solid;
+	border-radius: 9px 9px 9px 2px;
+	background: #ffd84d;
+	color: #2d2a24;
+	font-size: 0.75rem;
+	rotate: -6deg;
+	animation: hop 0.5s ease-out;
+}
+
+/* The counter under the window. */
+.well .sign {
+	margin: 0.6rem 0;
+	font-size: 0.9rem;
+	text-align: center;
+}
+
+.well .sign b {
+	display: inline-grid;
+	place-items: center;
+	width: 1.8rem;
+	aspect-ratio: 1;
+	border: 2px solid;
+	border-radius: 50% 45% 55% 48%;
+}
+
+.well:not([data-woken='0']) .sign b {
+	background: #ffd84d;
+	color: #2d2a24;
+}
+
+@media (prefers-reduced-motion: reduce) {
+	.well .frog,
+	.well .croak {
+		animation: none;
+	}
+}
+```
+</Code>
+
+`onIdle` runs your function once the page has loaded and the browser has nothing else to do. Use it for work nobody has asked for yet, like loading a chat widget, so it never slows down the first look or the first press:
+
+```tsui
+<button onIdle={connectChat}>Chat with us</button>
 ```
 
-There are no shortcuts like `onClick|once`. You write the call, as in plain JavaScript.
+## Events from anywhere on the screen
 
-## Run several handlers on one event
+`onPointerMove` follows the pointer over your element. **`onDocumentPointerMove`** follows it anywhere on the screen.
+
+Wake the owl, then move your pointer around the screen.
+
+<Code bleed steps={[{ label: 'Press the owl to wake it. Then move your pointer to the far left of this page: its eyes follow, and it says Looking left.', shows: 'Looking left' }, { label: 'Change `onDocumentPointerMove` to `onDocumentPointerDown`. Now the owl only looks where you press.', source: 'onDocumentPointerDown={' }]}>
+```tsui title="owl.tsui"
+import { element, state } from '@markless/core';
+import { aim } from './owl.ts';
+
+export default function Owl() @{
+	let awake = state(false);
+	let gaze = state(aim());
+	const owl = element<HTMLButtonElement>();
+
+	<section class="perch">
+		@if (awake) {
+			<i
+				onDocumentPointerMove={(event) => {
+					gaze = aim(owl, event);
+				}}
+				class="eyes"
+				style={gaze.style}
+			/>
+		}
+
+		<button
+			el={owl}
+			class="owl"
+			aria-label="Owl"
+			onClick={() => (awake = !awake)}
+		/>
+
+		<p>{awake ? gaze.way : 'Fast asleep'}</p>
+	</section>
+}
+```
+```ts title="owl.ts"
+// Where the eyes look, toward the pointer.
+export function aim(
+	owl?: HTMLElement,
+	event?: PointerEvent,
+) {
+	if (!owl || !event) {
+		return { style: '', way: 'Looking at you' };
+	}
+	const box = owl.getBoundingClientRect();
+	const middle = box.x + box.width / 2;
+	const eyeLine = box.y + box.height / 3;
+	const across = event.clientX - middle;
+	const down = event.clientY - eyeLine;
+	const distance = Math.hypot(across, down);
+	const reach = Math.min(1, distance / 150);
+	const angle = Math.atan2(down, across);
+	const pupilX = Math.cos(angle) * reach;
+	const pupilY = Math.sin(angle) * reach;
+	return {
+		style: `--x: ${pupilX}; --y: ${pupilY}`,
+		way: 'Looking ' + wayOf(pupilX, pupilY),
+	};
+}
+
+function wayOf(across: number, down: number) {
+	const words: string[] = [];
+	if (down < -0.5) words.push('up');
+	if (down > 0.5) words.push('down');
+	if (across < -0.5) words.push('left');
+	if (across > 0.5) words.push('right');
+	return words.join(' and ') || 'at you';
+}
+```
+```css title="style.css"
+/* 240 x 320 drawing: 1 unit is 100cqw / 240. */
+.perch {
+	container-type: inline-size;
+	position: relative;
+	max-width: 26rem;
+	margin: 0 auto;
+	font-family: 'Shantell Sans', sans-serif;
+	text-align: center;
+	user-select: none;
+}
+
+.perch::before {
+	content: '';
+	display: block;
+	aspect-ratio: 240 / 320;
+	background: 0 0 / 100% no-repeat url(
+		/examples/ink/events-anywhere-owl-night.svg
+	);
+}
+
+/* The owl, on the branch. */
+.perch .owl {
+	position: absolute;
+	left: 30cqw;
+	top: 37cqw;
+	width: 40cqw;
+	aspect-ratio: 70 / 96;
+	padding: 0;
+	border: 0;
+	background: 0 0 / 100% no-repeat url(
+		/examples/ink/events-anywhere-owl-body.svg
+	);
+	box-shadow: none;
+	cursor: pointer;
+}
+
+.perch .owl:focus-visible {
+	outline: 2px dashed currentColor;
+	outline-offset: 2px;
+}
+
+/* Both pupils, in a 56 x 28 box over its eyes. */
+.perch .eyes {
+	position: absolute;
+	left: 33.43cqw;
+	top: 48.43cqw;
+	width: 32cqw;
+	aspect-ratio: 2;
+	z-index: 1;
+	pointer-events: none;
+	background: center / 100% no-repeat url(
+		/examples/ink/events-anywhere-owl-pupils.svg
+	);
+	translate:
+		calc(var(--x) * 9%) calc(var(--y) * 18%);
+	transition: translate 0.08s linear;
+}
+
+/* Fetch the pupils early, so they
+   are there on the first wake. */
+.perch::after {
+	content: '';
+	position: absolute;
+	width: 1px;
+	height: 1px;
+	opacity: 0;
+	background: url(
+		/examples/ink/events-anywhere-owl-pupils.svg
+	);
+}
+
+/* Asleep: no eyes, so shut lids and a snore. */
+.perch:not(:has(.eyes)) .owl::before,
+.perch:not(:has(.eyes)) .owl::after {
+	content: '';
+	position: absolute;
+	background: center / 100% no-repeat;
+}
+
+.perch:not(:has(.eyes)) .owl::before {
+	left: 8.57%;
+	top: 20.83%;
+	width: 80%;
+	aspect-ratio: 2;
+	background-image: url(
+		/examples/ink/events-anywhere-owl-lids.svg
+	);
+}
+
+.perch:not(:has(.eyes)) .owl::after {
+	left: 91.4%;
+	top: -10.4%;
+	width: 62.9%;
+	aspect-ratio: 44 / 38;
+	background-image: url(
+		/examples/ink/events-anywhere-owl-snore.svg
+	);
+}
+
+.perch p {
+	margin: 0.4rem 0 0.8rem;
+	font-weight: 700;
+}
+
+@media (prefers-reduced-motion: reduce) {
+	.perch .eyes {
+		transition: none;
+	}
+}
+```
+</Code>
+
+Press the owl again and it falls asleep. Its eyes are removed, so Markless stops listening.
+
+Every event has these two forms: `onDocumentKeyDown`, `onWindowScroll`, `onWindowResize`.
+
+<Collapsible sprite="bulb" summary="When do I need a document or window event?">
+
+- **A click outside closes a menu:** `onDocumentPointerDown`
+- **Escape closes a dialog, or a shortcut opens search:** `onDocumentKeyDown`
+- **A button shows after scrolling:** `onWindowScroll`
+- **A notice shows when the connection drops:** `onWindowOffline`
+
+Here Escape closes the dialog wherever focus is on the screen:
+
+```tsui
+<dialog
+	onDocumentKeyDown={(event) => {
+		if (event.key === 'Escape') open = false;
+	}}
+>
+```
+
+</Collapsible>
+
+## Your function's code waits for its event
+
+Your component runs once, to set up the screen. The functions you give to events aren't part of that: each one runs only when its event happens.
+
+<Collapsible sprite="bulb" summary="Can one event run several functions?">
 
 Pass an array, and they run in order. If one throws an error, the ones after it don't run.
 
-```tsrx
+```tsui
 <button onClick={[send, clearDraft]}>Send</button>
 ```
 
-## A handler that awaits can fail
+</Collapsible>
 
-A handler can be `async`. If an `await` in it fails inside a `@try` that has a `@catch`, the error shows in the nearest `@catch` around the element, and the content stays. A handler that returns a promise works the same way. See [a failing handler](/concepts/async#a-failing-handler-shows-in-catch).
+<Collapsible sprite="bulb" summary="What if my function awaits something and it fails?">
 
-Anywhere else, the handler stops at that `await`, state it changed before keeps its new value, and the browser reports an uncaught error. To show a message there, wrap the `await` in `try` and `catch`, and keep the message in state:
+Your function can be `async`. If something it awaits fails, catch the error and keep a message in state:
 
-```tsrx
+```tsui
 <button
 	onClick={async () => {
 		try {
@@ -280,31 +1391,8 @@ Anywhere else, the handler stops at that `await`, state it changed before keeps 
 </button>
 ```
 
-## A form shows that it is sending
+If you don't catch it, your function stops at that `await` and the browser reports an uncaught error. The Async page shows another way, where [the error shows in a `@catch`](/concepts/async#when-loading-fails-say-so-and-try-again) around the element.
 
-You don't need to write `aria-disabled` or `disabled` on a form's submit button to show it is sending. Markless marks the button for you. You may still write your own; see the end of this section.
-
-While an `onSubmit` handler that returns a promise is still running, Markless marks the form for you. The form gets `aria-busy="true"`, and the button that sent it gets `aria-disabled="true"`. If the handler saved something and the page loads its data again because of it, the marks stay until that new data is on screen. Otherwise they go away when the promise finishes, whether it worked or failed. You write no extra state for this, only CSS:
-
-```css
-form[aria-busy='true'] {
-	opacity: 0.6;
-}
-form[aria-busy='true'] button {
-	cursor: progress;
-}
-```
-
-`aria-busy` on a form tells assistive tech that its contents are being updated, so many screen readers hold back announcing changes inside it until it clears; most don't announce the busy state itself. `aria-disabled` makes the button report as unavailable. Unlike `disabled`, it keeps keyboard focus on the button, so a keyboard user is not sent back to the top of the page.
-
-`aria-disabled` doesn't stop the button working on its own. Markless stops a press that would send exactly what is already being sent: the same values in every field, from the same button. That press does nothing, with no message. If the person changed a field first, or pressed a different submit button, that is a new submission, and it is sent at once. A press made before Markless has loaded the code that does this, on the very first submit of a page, can still be sent twice. A handler that returns no promise marks nothing. A form with no handler that posts to your own [API route](/router/api-routes) is marked the same way while Markless sends it. Each such form is sent with what it held at the press, and other forms are sent alongside it, not after it. When the answer comes back, the form is cleared only if nothing in it has changed since the press, so anything the person typed meanwhile stays.
-
-If you write `aria-disabled` on a submit button yourself, for example `aria-disabled={!ready}` to show the form isn't ready, Markless leaves `aria-disabled` alone on every button of that form and still marks the form busy. Your attribute then follows your own state. State your handler sets before its first `await` shows on the page at the same moment as the form's `aria-busy`. Style the sending state from the form's `aria-busy`, as above.
-
-Markless sets the form's `aria-busy`, so the build refuses an `aria-busy` you write on such a form. To mark a form that is busy for another reason, use a class or a `data-` attribute. See [`MARKLESS_ASYNC_ARIA_BUSY_MANAGED`](/errors/MARKLESS_ASYNC_ARIA_BUSY_MANAGED).
-
-## A handler's code waits for its event
-
-Your component runs once, to set up the page. A handler's code isn't part of that: it runs only when its event fires. Two event props run without a person: `onIdle` once the page is idle, and `onVisible` once the element scrolls into view.
+</Collapsible>
 
 [Computed values](/concepts/computed) work a value out from your state, so it can never go stale.

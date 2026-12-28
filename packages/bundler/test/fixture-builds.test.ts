@@ -223,8 +223,10 @@ const ASYNC_PLANES = [
 	'runtime/graph-async-refresh',
 	'runtime/graph-held',
 	'web/fns/async-plane',
+	'web/fns/blocking-try',
 	'web/fns/chain-shown',
 	'web/fns/held-inputs-plane',
+	'web/fns/unsent-reads',
 ];
 
 // Runtime modules the build emits; with `entryHtml`, only those the page preloads or loads, plus their static imports.

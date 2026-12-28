@@ -5,10 +5,14 @@ import { mkdtemp, readdir, readFile, realpath, rm, writeFile } from 'node:fs/pro
 import { tmpdir } from 'node:os';
 import { join } from 'pathe';
 import { createBuilder } from 'vite';
-import { expect, test } from 'vitest';
+import { expect, onTestFinished, test } from 'vitest';
 import { generateBuildScaleApp } from '../../../scripts/benchmarks/build-scale/generate.mjs';
 import {
+	buildClientInChildProcess,
+	clientBuildFailureReason,
 	clientBuildRequest,
+	clientConfigDiffersMessage,
+	configDifferences,
 	parseInlineConfig,
 	SEPARATE_CLIENT_BUILD_ENV,
 	waitForClientBuildProcess,
@@ -67,7 +71,8 @@ async function build(app: string, pidLog: string, separate: boolean) {
 					.digest('hex'),
 			);
 		}
-	return { pids, files };
+	const compiles = (await readdir(join(app, 'node_modules/.vite/markless-compile'), { recursive: true })).sort();
+	return { pids, files, compiles };
 }
 
 // Nitro stamps its build time, and its public asset table lists each file's write time in completion order.
@@ -81,6 +86,31 @@ async function comparable(name: string, path: string): Promise<string> {
 		.sort()
 		.join('\n');
 }
+
+// First: once this process has built an app itself, a child no longer resolves the same config.
+test('a failed client build ends with the error itself, once per file', { timeout: 120_000 }, async () => {
+	const scratch = await realpath(await mkdtemp(join(tmpdir(), 'markless-client-failure-')));
+	try {
+		const app = join(scratch, 'app');
+		await generateBuildScaleApp({ dir: app, pages: 2, components: 2, perPage: 1, layers: 1 });
+		await writeConfig(app, join(scratch, 'pids.txt'));
+		await writeFile(
+			join(app, 'pages/broken.tsui'),
+			'export default function Broken() @{\n\t<p>one</p>\n\t<p>two</p>\n}\n',
+		);
+		const failure = await build(app, join(scratch, 'pids.txt'), true).then(
+			() => undefined,
+			(error: Error) => error,
+		);
+		expect(failure?.message).toMatch(/^MARKLESS_CLIENT_BUILD_FAILED: the client build failed\.\n\n/);
+		expect(failure?.message.match(/MARKLESS_BLOCK_SIBLING_NODES: /g)).toHaveLength(1);
+		expect(failure?.message).toContain(join(app, 'pages/broken.tsui'));
+		expect(failure?.message).not.toContain(SEPARATE_CLIENT_BUILD_ENV);
+		expect(failure?.stack).toBe(failure?.message);
+	} finally {
+		await rm(scratch, { recursive: true, force: true });
+	}
+});
 
 // Rolldown frees a build's native memory only when its process exits, so the client graph builds in a child process.
 test(
@@ -109,6 +139,8 @@ test(
 			const together = await build(app, pidLog, false);
 			expect(together.pids.client).toBe(String(process.pid));
 			expect(together.pids.ssr).toBe(String(process.pid));
+			// The server build finds what the client's process compiled.
+			expect(separate.compiles).toEqual(together.compiles);
 
 			expect(together.files.size).toBeGreaterThan(0);
 			expect(separate.files).toEqual(together.files);
@@ -117,6 +149,16 @@ test(
 		}
 	},
 );
+
+test('a build failure names a file its message leaves out, and a long list is cut short', () => {
+	const loc = { line: 3, column: 4 };
+	expect(
+		clientBuildFailureReason({ message: 'all', errors: [{ message: 'bad link', id: '/app/a.tsui?x', loc }] }),
+	).toBe('/app/a.tsui:3:4: bad link');
+	expect(clientBuildFailureReason(new Error('no config'))).toBe('no config');
+	const errors = Array.from({ length: 7 }, (_, index) => ({ message: `error ${index}` }));
+	expect(clientBuildFailureReason({ errors })).toMatch(/error 4\n\n2 more errors are printed above\.$/);
+});
 
 const fakeBuilder = (inlineConfig: Record<string, unknown>, build: Record<string, unknown> = {}) =>
 	({
@@ -165,6 +207,32 @@ console.log(String(clientBuildRequest(builder, 'client')));`;
 	).toBe('undefined');
 });
 
+test('a config that comes out differently in the child names the settings that differ, never their values', async () => {
+	const root = await realpath(await mkdtemp(join(tmpdir(), 'markless-config-differs-')));
+	onTestFinished(() => rm(root, { recursive: true, force: true }));
+	const configFile = join(root, 'vite.config.ts');
+	await writeFile(
+		configFile,
+		`export default {
+	define: { STARTED_BY: JSON.stringify('process ' + process.pid) },
+	plugins: [{ name: 'stamp', api: { pid: process.pid } }],
+	environments: { ssr: {} },
+};
+`,
+	);
+	const builder = await createBuilder({ root, configFile, logLevel: 'silent' });
+	const child = await buildClientInChildProcess(clientBuildRequest(builder, 'client')!);
+	const { differs } = child as { differs: string[] };
+	expect(differs).toContain('define.STARTED_BY');
+	expect(differs.some((name) => name.endsWith('plugins.stamp.api.pid'))).toBe(true);
+	expect(differs.join()).not.toContain(String(process.pid));
+});
+
+test('settings that differ only in their order are named as such, and a long list is cut short', () => {
+	expect(configDifferences('{"a":{"b":1,"c":2}}', '{"a":{"c":2,"b":1}}')).toEqual(['the order of a']);
+	expect(clientConfigDiffersMessage(['a', 'b', 'c', 'd', 'e', 'f', 'g'])).toMatch(/: a, b, c, d, e and 2 more\.$/);
+});
+
 const stallChild = (mode: 'stall' | 'busy' | 'long-step' | 'io', ...args: string[]) =>
 	spawn(
 		process.execPath,
@@ -176,7 +244,7 @@ const stallChild = (mode: 'stall' | 'busy' | 'long-step' | 'io', ...args: string
 
 test('a client build process that waits on something that never settles fails the build', async () => {
 	const child = stallChild('stall');
-	await expect(waitForClientBuildProcess(child)).rejects.toThrow('MARKLESS_CLIENT_BUILD_STALLED');
+	await expect(waitForClientBuildProcess(child, 4)).rejects.toThrow('MARKLESS_CLIENT_BUILD_STALLED');
 	expect(child.killed).toBe(true);
 }, 30_000);
 

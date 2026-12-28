@@ -1,0 +1,17 @@
+import { state } from '@markless/core';
+
+type Option = { value: string; label: string };
+const label = (options: readonly Option[], value: string) => options.find((option) => option.value === value)?.label ?? '-';
+
+export function Choice({ id, options, initial }: { id: string; options: Option[]; initial: string }) @{
+	let value = state(initial);
+	let open = state(false);
+	<div id={id}>
+		<button type="button" data-open onClick={() => { open = !open; }}>{label(options, value)}</button>
+		@if (open) {
+			<ul onClick={(event) => { value = (event.target as HTMLElement).dataset.value ?? ''; open = false; }}>
+				@for (const option of options; key option.value) { <li data-value={option.value}>{option.label}{option.value === value ? '*' : ''}</li> }
+			</ul>
+		}
+	</div>
+}

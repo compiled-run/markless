@@ -1,0 +1,21 @@
+import { state } from '@markless/core';
+import { textbox } from '../../index.ts';
+
+// A field of its own file, drawn later by its own button.
+export default function LateField({ label, ...rest }: { label: string; id?: string }) @{
+	let shown = state(false);
+
+	<div>
+		<button type="button" data-testid="show-field" onClick={() => (shown = true)}>Show {label}</button>
+		@if (shown) {
+			<textbox.root>
+				<textbox.label>{label}</textbox.label>
+				<textbox.input {...rest} />
+			</textbox.root>
+		}
+	</div>
+}
+
+export function PlainInput() @{
+	<textbox.input />
+}

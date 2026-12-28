@@ -1,0 +1,8 @@
+import { Link } from '@markless/router';
+
+export default function Page() @{
+	<nav>
+		<Link href="/uncaught" prefetch={false}>Uncaught</Link>
+		<Link href="/uncaught-late" prefetch={false}>Uncaught late</Link>
+	</nav>
+}

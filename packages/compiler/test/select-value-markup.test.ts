@@ -145,3 +145,44 @@ test("a phone build follows a bound select value through each option's selected,
 		['selected'],
 	]);
 });
+
+test('options in a list inside the select\'s own row are named by that row, unless both call their item the same', async () => {
+	const nested = (item: string) =>
+		chunks(
+			`<ul>@for (const row of sizes; key row.id) {<li><select value={row.label}>@for (const ${item} of names; key ${item}) {<option value={${item}}>{${item}}</option>}</select></li>}</ul>`,
+		);
+	const marks = async (item: string) =>
+		(await nested(item)).filter((chunk) => chunk.kind === 'repeat-row').flatMap(selected);
+	expect(await marks('name')).toEqual(['selected', 'String((row.label))===String((name))']);
+	expect(await marks('row')).toEqual([]);
+});
+
+const pageUpdates = async (body: string) => {
+	const result = await compileTsrxModule({
+		filename: 'src/Order.tsui',
+		source: `
+import { state } from '@markless/core';
+
+export default function Order() @{
+	let open = state(false);
+	let size = state('m');
+	const names = state(['Red', 'Blue']);
+
+	<main><button onClick={() => (open = !open)}>Open</button>@if (open) { ${body} }</main>
+}
+`,
+		symbols: [],
+	});
+	expect(result.symbolModules.diagnostics).toEqual([]);
+	return result.symbolModules.modules.map((module) => module.source).join('\n');
+};
+
+test('an @if that opens writes the mark on the options, and only a page with such a select loads what does', async () => {
+	const fixed = await pageUpdates('<select value={size}><option value="s">Small</option></select>');
+	expect(fixed).toContain('{ "selected": [{ "read": { "graphNodeId": "state:size", "path": [] } }, { "literal": "s" }] }');
+	const listed = await pageUpdates(
+		'<select value={size}>@for (const name of names; key name) { <option value={name}>{name}</option> }</select>',
+	);
+	expect(listed).toContain('{ "selected": [{ "read": { "graphNodeId": "state:size", "path": [] } }, { "itemPath": [] }] }');
+	expect(await pageUpdates('<select><option value="s">Small</option></select>')).not.toContain('elected');
+});

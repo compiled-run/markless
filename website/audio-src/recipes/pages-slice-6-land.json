@@ -1,0 +1,30 @@
+{
+	"event": "pages-slice-6-land",
+	"range": [80, 400],
+	"loudness": -5,
+	"takes": [
+		{
+			"take": "a",
+			"says": "The cut rounds hit the bare earth together: two heavy wood knocks, their tops cut so they land dull on dirt (Kenney impact sounds, heavy wood), about 300 ms",
+			"vary": { "pitch": 0.5, "gain": 1.5 },
+			"layers": [
+				{
+					"files": ["impact/impactWood_heavy_000.ogg", "impact/impactWood_heavy_001.ogg", "impact/impactWood_heavy_002.ogg"],
+					"filters": [{ "type": "highpass", "freq": 70 }, { "type": "lowpass", "freq": 2600 }],
+					"env": { "attack": 2, "decay": 260 },
+					"pitch": -2,
+					"gain": 0
+				},
+				{
+					"files": ["impact/impactWood_heavy_004.ogg", "impact/impactWood_heavy_002.ogg", "impact/impactWood_heavy_000.ogg"],
+					"filters": [{ "type": "highpass", "freq": 70 }, { "type": "lowpass", "freq": 2200 }],
+					"env": { "attack": 2, "decay": 220 },
+					"at": [28, 36, 22],
+					"pitch": -4,
+					"gain": -5
+				}
+			],
+			"bus": { "tail": -46, "fade": 20 }
+		}
+	]
+}

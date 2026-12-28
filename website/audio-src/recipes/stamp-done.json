@@ -1,0 +1,125 @@
+{
+	"event": "stamp-done",
+	"range": [
+		25,
+		300
+	],
+	"takes": [
+		{
+			"take": "a",
+			"says": "Rubber stamp on paper: three real stamps by one recordist, one per variation, 70 to 85 ms; DONE lands on the to-do the moment it is pressed (no animation)",
+			"vary": {
+				"pitch": 0.5,
+				"gain": 1
+			},
+			"layers": [
+				{
+					"files": [
+						"freesound/362622.mp3@54+200",
+						"freesound/362623.mp3@29+200",
+						"freesound/362624.mp3@72+200"
+					],
+					"filters": [
+						{
+							"type": "highpass",
+							"freq": 80
+						}
+					],
+					"env": {
+						"attack": 0.3,
+						"hold": 20,
+						"decay": 170
+					}
+				}
+			],
+			"bus": {
+				"tail": -46,
+				"fade": 20
+			}
+		},
+		{
+			"take": "b",
+			"says": "Desk stamp, crisp: three hits from a second real rubber stamp recording, high-passed so the paper slap leads, 120 to 155 ms",
+			"vary": {
+				"pitch": 0.5,
+				"gain": 1
+			},
+			"layers": [
+				{
+					"files": [
+						"freesound/448474.mp3@1006+200",
+						"freesound/448474.mp3@3036+200",
+						"freesound/448474.mp3@4452+200"
+					],
+					"filters": [
+						{
+							"type": "highpass",
+							"freq": 150
+						}
+					],
+					"env": {
+						"attack": 0.3,
+						"hold": 20,
+						"decay": 160
+					}
+				}
+			],
+			"bus": {
+				"tail": -46,
+				"fade": 20
+			}
+		},
+		{
+			"take": "c",
+			"says": "Self-inking office stamp: the real spring-loaded clack of an office stamp pressed down, three presses, 75 to 100 ms",
+			"vary": {
+				"pitch": 0.5,
+				"gain": 1
+			},
+			"layers": [
+				{
+					"files": [
+						"freesound/514486.mp3@88+220",
+						"freesound/514486.mp3@1142+220",
+						"freesound/514486.mp3@3108+220"
+					],
+					"filters": [
+						{
+							"type": "highpass",
+							"freq": 100
+						}
+					],
+					"env": {
+						"attack": 0.3,
+						"hold": 20,
+						"decay": 180
+					}
+				}
+			],
+			"bus": {
+				"tail": -46,
+				"fade": 20
+			}
+		},
+		{
+			"take": "d",
+			"says": "Button Sounds: low-thumps press, unprocessed apart from level; the to-do card is a button, and this is a soft press on paper, the site's paper tap",
+			"vary": {
+				"gain": 0
+			},
+			"layers": [
+				{
+					"files": [
+						"buttons/low-thumps#down1",
+						"buttons/low-thumps#down2",
+						"buttons/low-thumps#down3"
+					]
+				}
+			],
+			"bus": {
+				"tail": -50,
+				"fade": 10
+			}
+		}
+	]
+}

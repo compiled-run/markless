@@ -1,0 +1,74 @@
+{
+	"changes": [
+		{
+			"surface": "perf-guards",
+			"path": [
+				"runtimeModules",
+				"web/held-script"
+			],
+			"delta": 539,
+			"reason": "The first press on a page whose guard reads a prop now reads values worked out on the server and unpacks a packed guard table, so the inline event code carries both reads.",
+			"date": "2026-12-27"
+		},
+		{
+			"surface": "perf-guards",
+			"path": [
+				"loadWeight",
+				"linux-x64",
+				"docs /",
+				"jsGzipBytes"
+			],
+			"delta": 66,
+			"reason": "Guards on a prop are answered before any code loads: 66 B on a docs page, and 711 B in the playground's copy of the compiler.",
+			"date": "2026-12-27"
+		},
+		{
+			"surface": "perf-guards",
+			"path": [
+				"loadWeight",
+				"linux-x64",
+				"docs / scroll",
+				"jsGzipBytes"
+			],
+			"delta": 711,
+			"reason": "Guards on a prop are answered before any code loads: 66 B on a docs page, and 711 B in the playground's copy of the compiler.",
+			"date": "2026-12-27"
+		},
+		{
+			"surface": "perf-guards",
+			"path": [
+				"loadWeight",
+				"linux-x64",
+				"docs /concepts/state",
+				"jsGzipBytes"
+			],
+			"delta": 66,
+			"reason": "Guards on a prop are answered before any code loads: 66 B on a docs page, and 711 B in the playground's copy of the compiler.",
+			"date": "2026-12-27"
+		},
+		{
+			"surface": "perf-guards",
+			"path": [
+				"loadWeight",
+				"linux-x64",
+				"docs /concepts/state scroll",
+				"jsGzipBytes"
+			],
+			"delta": 711,
+			"reason": "Guards on a prop are answered before any code loads: 66 B on a docs page, and 711 B in the playground's copy of the compiler.",
+			"date": "2026-12-27"
+		},
+		{
+			"surface": "perf-guards",
+			"path": [
+				"loadWeight",
+				"linux-x64",
+				"docs /ui/accordion",
+				"jsGzipBytes"
+			],
+			"delta": 66,
+			"reason": "Guards on a prop are answered before any code loads: 66 B on a docs page, and 711 B in the playground's copy of the compiler.",
+			"date": "2026-12-27"
+		}
+	]
+}

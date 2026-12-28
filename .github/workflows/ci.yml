@@ -33,9 +33,11 @@ jobs:
         runs-on: ${{ github.event_name == 'merge_group' && (contains(format(' {0} ', vars.MERGE_QUEUE_RUNNER_JOBS), ' agent-files ') && vars.MERGE_QUEUE_RUNNER || vars.MERGE_QUEUE_LINUX_RUNNER) || 'ubuntu-26.04' }}
         timeout-minutes: 10
         steps:
+            # Two commits: the source rules check and the release checks below compare with the merge's first parent.
             - uses: actions/checkout@v4
               with:
                   persist-credentials: false
+                  fetch-depth: 2
 
             - uses: pnpm/action-setup@v4
               with:
@@ -70,13 +72,47 @@ jobs:
             - name: Check that production packages know no library
               run: node scripts/ci/library-neutral.mjs
 
+            # "No dependence on Node" and "Strict types" in .ruler/AGENTS.md: no changed file may have more than at the base.
+            - name: Check that packages/*/src gains no Node use and no loose types
+              env:
+                  # Not set in the commit hook and ci:local, where the script finds the base itself.
+                  BASE: ${{ github.event.merge_group.base_sha || 'HEAD^1' }}
+              run: |
+                  if [ "${BASE:-HEAD^1}" != 'HEAD^1' ]; then git fetch --no-tags --depth=1 origin "$BASE"; fi
+                  node scripts/ci/source-rules.mjs ${BASE:+--base "$BASE"}
+
             # Markless files end in .tsui and its parser and tools are @markless packages, checked on paths, manifests and the yuku project graph.
             - name: Check that no .tsrx file and no @tsrx package is left
               run: node scripts/ci/tsui-only.mjs
 
-            # The website's build reads the committed error pages; only its dev server regenerates them.
+            # The website's build reads the committed entries of the error pages; only its dev server regenerates them.
             - name: Check the website's error pages match the error codes in packages/*/src
               run: pnpm docs:errors:check
+
+            # A release runs these two after its tag exists, too late to stop for a manifest. An unreadable base runs them.
+            - name: Decide whether a package manifest or a release script changed
+              id: release-files
+              if: github.event_name != 'push'
+              env:
+                  BASE: ${{ github.event.merge_group.base_sha || 'HEAD^1' }}
+              run: |
+                  git cat-file -e "$BASE^{commit}" 2>/dev/null || git fetch --no-tags --depth=1 origin "$BASE" || true
+                  changed=true
+                  if git diff --quiet "$BASE" HEAD -- ':(glob)**/package.json' pnpm-workspace.yaml scripts/release; then changed=false; fi
+                  echo "changed=$changed" >> "$GITHUB_OUTPUT"
+                  echo "a package manifest or a release script changed since $BASE: $changed"
+
+            - name: Build the packages as a release does
+              if: steps.release-files.outputs.changed == 'true'
+              run: pnpm build
+
+            - name: Check that every release package is ready to publish
+              if: steps.release-files.outputs.changed == 'true'
+              run: node scripts/release/verify-publish-ready.mjs --all
+
+            - name: Check the tarballs a release would upload
+              if: steps.release-files.outputs.changed == 'true'
+              run: node scripts/release/verify-packed-manifests.mjs
 
     # Fast static gate in front of the 30-minute `test` job, so type red kills
     # the run in seconds instead of half an hour. tsc is the gate of record;
@@ -463,7 +499,7 @@ jobs:
                   if-no-files-found: error
 
     # The real-Chromium browser and @markless/ui projects, each in jobs of its own. Both run their files one at a
-    # time: about 1,340 s of files for browser and 750 s for ui, so a third ui job would not end the lane sooner.
+    # time: about 1,430 s of files for browser and 680 s for ui, so four and two jobs end at about the same time.
     browser:
         runs-on: ${{ github.event_name == 'merge_group' && vars.MERGE_QUEUE_LINUX_RUNNER || 'ubuntu-26.04' }}
         outputs:
@@ -478,9 +514,10 @@ jobs:
             fail-fast: false
             matrix:
                 include:
-                    - { project: browser, shard: 1/3 }
-                    - { project: browser, shard: 2/3 }
-                    - { project: browser, shard: 3/3 }
+                    - { project: browser, shard: 1/4 }
+                    - { project: browser, shard: 2/4 }
+                    - { project: browser, shard: 3/4 }
+                    - { project: browser, shard: 4/4 }
                     - { project: ui, shard: 1/2 }
                     - { project: ui, shard: 2/2 }
         env:
@@ -950,8 +987,9 @@ jobs:
                       demos/music-player-ssr/.witness/receipts
 
     # The docs site's own boxes, against its dev server: they read the site's pages
-    # and components, so copy and markup edits that strand them fail here. About
-    # 30 seconds of boxes. Not part of the receipt set: they write no analyzer receipts.
+    # and components, so copy and markup edits that strand them fail here. Four
+    # runners, divided by measured time (website/scripts/run-boxes.ts): one held 19 minutes
+    # of boxes. Not part of the receipt set: they write no analyzer receipts.
     website-boxes:
         runs-on: ubuntu-26.04
         outputs:
@@ -962,6 +1000,10 @@ jobs:
             # The lane probe reads the merge queue's CI run for this commit.
             actions: read
         timeout-minutes: 20
+        strategy:
+            fail-fast: false
+            matrix:
+                shard: ['1/4', '2/4', '3/4', '4/4']
         env:
             PLAYWRIGHT_BROWSERS_PATH: ${{ github.workspace }}-ms-playwright
             NPM_CONFIG_AUDIT: 'false'
@@ -1027,7 +1069,7 @@ jobs:
 
             # The website tooling tests ride this lane: its key hashes website/ and the UI API manifest they read.
             - name: Run website tooling tests
-              if: steps.lane.outputs.run == 'true'
+              if: steps.lane.outputs.run == 'true' && matrix.shard == '1/4'
               run: pnpm --dir website exec vp test run --config vitest.tooling.config.ts
 
             - name: Warm the runner's Chrome before the first timed launch
@@ -1036,28 +1078,17 @@ jobs:
 
             - name: Run website boxes
               if: steps.lane.outputs.run == 'true'
-              run: node scripts/ci/memory-watch.mjs -- pnpm --dir website test:boxes
+              run: node scripts/ci/memory-watch.mjs -- pnpm --dir website test:boxes --shard=${{ matrix.shard }}
 
             # A failed box's receipt (its click and request timeline, each request's timings and initiator frames) is the only evidence of what it saw.
             - name: Upload the box receipts of a failed run
               if: steps.lane.outputs.run == 'true' && failure()
               uses: actions/upload-artifact@v4
               with:
-                  name: box-receipts-website
+                  name: box-receipts-website-${{ strategy.job-index }}
                   path: website/.witness/receipts/
                   include-hidden-files: true
                   retention-days: 14
-
-            - name: Mark the website box lane complete
-              if: steps.lane.outputs.run == 'true'
-              run: echo ok > website-boxes-completed.txt
-
-            - name: Save the website box lane marker
-              if: steps.lane.outputs.run == 'true'
-              uses: actions/cache/save@v4
-              with:
-                  key: ${{ steps.lane.outputs.key }}
-                  path: website-boxes-completed.txt
 
     # The deterministic performance guards (scripts/benchmarks/perf-guards):
     # bytes, fetch rounds, requests and executed code on production builds of
@@ -1065,16 +1096,24 @@ jobs:
     # runner gives the same answer. The full set runs on every PR in parallel
     # with the box lanes; docs/ci-process.md has the measured cost.
     perf-guards:
+        name: perf-guards (${{ matrix.part }})
         runs-on: ${{ github.event_name == 'merge_group' && vars.MERGE_QUEUE_LINUX_RUNNER || 'ubuntu-26.04' }}
         outputs:
             run: ${{ steps.lane.outputs.run }}
             key: ${{ steps.lane.outputs.key }}
-        # Slowest of 165 jobs took 14.3 min; the G16 baseline adds up to 10 min of waiting and ~1 min of downloads: 25.3, so 40 leaves 14.7.
+        # Slowest of 165 jobs took 14.3 min with both parts in one; the G16 baseline adds up to 10 min of waiting and ~1 min of downloads: 25.3, so 40 leaves 14.7.
         timeout-minutes: 40
         permissions:
             contents: read
             # Reads the CI measurements of the commits G16 judges each page's download against.
             actions: read
+        # The page measurements, and the builds that must write the same bytes twice: neither reads the other's output.
+        strategy:
+            fail-fast: false
+            matrix:
+                include:
+                    - { part: pages, files: "--exclude '**/*-determinism.guard.ts'" }
+                    - { part: builds, files: determinism }
         env:
             PLAYWRIGHT_BROWSERS_PATH: ${{ github.workspace }}-ms-playwright
             NPM_CONFIG_AUDIT: 'false'
@@ -1145,11 +1184,11 @@ jobs:
               env:
                   GH_TOKEN: ${{ github.token }}
                   MARKLESS_PERF_GUARD_BASELINE: ci
-              run: pnpm perf:guard
+              run: pnpm perf:guard ${{ matrix.files }}
 
             # A Linux anchor is accepted from this file: pnpm perf:guard:accept <guard> <subject> --from last-measurement.json
             - name: Upload the perf-guards measurement
-              if: steps.lane.outputs.run == 'true' && always()
+              if: steps.lane.outputs.run == 'true' && matrix.part == 'pages' && always()
               uses: actions/upload-artifact@v4
               with:
                   name: perf-guards-measurement
@@ -1157,17 +1196,6 @@ jobs:
                   if-no-files-found: ignore
                   # Later runs judge downloads against it until the page's anchor next changes.
                   retention-days: 14
-
-            - name: Mark the perf-guards lane complete
-              if: steps.lane.outputs.run == 'true'
-              run: echo ok > perf-guards-completed.txt
-
-            - name: Save the perf-guards lane marker
-              if: steps.lane.outputs.run == 'true'
-              uses: actions/cache/save@v4
-              with:
-                  key: ${{ steps.lane.outputs.key }}
-                  path: perf-guards-completed.txt
 
     # Witness boxes of two demos no other lane builds, and the compiler-only
     # half of demos/executed-at-load. The box receipts are not part of the
@@ -1301,6 +1329,7 @@ jobs:
                   GH_TOKEN: ${{ github.token }}
               run: |
                   for lane in unit browser boxes-bundler boxes-router boxes-music-player boxes-music-player-ssr website-boxes perf-guards demo-boxes build-scale build-warnings receipts; do echo ok > "$lane-completed.txt"; done
+                  echo 'unit=success unit-budget=success' > unit-completed.txt
                   names=$(gh api "repos/${GITHUB_REPOSITORY}/actions/runs/${{ needs.lanes.outputs.queue_run }}/artifacts?per_page=100" --jq '[.artifacts[].name] | join(" ")')
                   echo "artifacts=$names" >> "$GITHUB_OUTPUT"
 
@@ -1484,6 +1513,7 @@ jobs:
                   if [ -n "$BASE" ] && git cat-file -e "$BASE^{commit}" 2>/dev/null; then
                     git diff --name-only --diff-filter=AMR "$BASE" HEAD > "$RUNNER_TEMP/changed-files.txt"
                     echo "$(wc -l < "$RUNNER_TEMP/changed-files.txt") files changed against $BASE"
+                    git show "$BASE:scripts/ci/unit-budget.json" > "$RUNNER_TEMP/base-unit-budget.json"
                   fi
 
             # The run is compared with main's median over its last landed runs, under the committed anchors' ceiling.
@@ -1492,21 +1522,28 @@ jobs:
                   GH_TOKEN: ${{ github.token }}
               run: node scripts/ci/unit-budget.mjs main --out "$RUNNER_TEMP/unit-budget-main"
 
+            # Each shard looks the marker up for itself, so another run's marker can appear between two of them. Read once, after all of them.
+            - name: Read the unit lane's green marker, for shards that skipped on it
+              uses: actions/cache/restore@v4
+              with:
+                  key: ${{ needs.unit.outputs.key }}
+                  path: unit-completed.txt
+
             - name: Check the unit shards against their CPU and memory budget
               run: |
                   changed=()
-                  if [ -f "$RUNNER_TEMP/changed-files.txt" ]; then changed=(--changed "$RUNNER_TEMP/changed-files.txt"); fi
-                  node scripts/ci/unit-budget.mjs check --measurements "$RUNNER_TEMP/unit-budget" --main "$RUNNER_TEMP/unit-budget-main" "${changed[@]}"
+                  if [ -f "$RUNNER_TEMP/changed-files.txt" ]; then changed=(--changed "$RUNNER_TEMP/changed-files.txt" --base-budget "$RUNNER_TEMP/base-unit-budget.json"); fi
+                  node scripts/ci/unit-budget.mjs check --measurements "$RUNNER_TEMP/unit-budget" --main "$RUNNER_TEMP/unit-budget-main" --marker unit-completed.txt "${changed[@]}"
 
     save-lane-markers:
-        needs: [unit, unit-budget, browser]
+        needs: [unit, unit-budget, browser, website-boxes, perf-guards]
         if: always()
         runs-on: ${{ github.event_name == 'merge_group' && vars.MERGE_QUEUE_RUNNER || 'ubuntu-26.04' }}
         timeout-minutes: 5
         steps:
             - name: Mark the unit lane complete
               if: needs.unit.outputs.run == 'true' && needs.unit.result == 'success' && needs.unit-budget.result == 'success'
-              run: echo ok > unit-completed.txt
+              run: echo 'unit=${{ needs.unit.result }} unit-budget=${{ needs.unit-budget.result }}' > unit-completed.txt
 
             - name: Save the unit lane marker
               if: needs.unit.outputs.run == 'true' && needs.unit.result == 'success' && needs.unit-budget.result == 'success'
@@ -1525,6 +1562,28 @@ jobs:
               with:
                   key: ${{ needs.browser.outputs.key }}
                   path: browser-completed.txt
+
+            - name: Mark the website box lane complete
+              if: needs.website-boxes.outputs.run == 'true' && needs.website-boxes.result == 'success'
+              run: echo ok > website-boxes-completed.txt
+
+            - name: Save the website box lane marker
+              if: needs.website-boxes.outputs.run == 'true' && needs.website-boxes.result == 'success'
+              uses: actions/cache/save@v4
+              with:
+                  key: ${{ needs.website-boxes.outputs.key }}
+                  path: website-boxes-completed.txt
+
+            - name: Mark the perf-guards lane complete
+              if: needs.perf-guards.outputs.run == 'true' && needs.perf-guards.result == 'success'
+              run: echo ok > perf-guards-completed.txt
+
+            - name: Save the perf-guards lane marker
+              if: needs.perf-guards.outputs.run == 'true' && needs.perf-guards.result == 'success'
+              uses: actions/cache/save@v4
+              with:
+                  key: ${{ needs.perf-guards.outputs.key }}
+                  path: perf-guards-completed.txt
 
     # The required status check. It holds the name branch protection already
     # points at, and it is red unless every lane above went green or hit its
@@ -1579,7 +1638,6 @@ jobs:
                       demo-boxes=${{needs.demo-boxes.result}}
                       build-scale=${{needs.build-scale.result}}
                       build-warnings=${{needs.build-warnings.result}}
-                      package-manager-matrix=${{needs.package-manager-matrix.result}}
               run: |
                   results="${{ join(needs.*.result, ',') }}"
                   echo "lane results: $results"
@@ -1749,7 +1807,6 @@ jobs:
     # gets its own toolchain and its own 20 minutes instead of slowing the main
     # suite. `test` needs it, so a failure stops the merge.
     package-manager-matrix:
-        if: github.event_name != 'pull_request'
         runs-on: ${{ github.event_name == 'merge_group' && vars.MERGE_QUEUE_LINUX_RUNNER || 'ubuntu-26.04' }}
         timeout-minutes: 20
         env:
@@ -1760,34 +1817,52 @@ jobs:
             COREPACK_ENABLE_DOWNLOAD_PROMPT: '0'
 
         steps:
+            # A pull request is checked out as its merge into main, whose first parent is what it is compared with.
             - uses: actions/checkout@v4
               with:
                   persist-credentials: false
+                  fetch-depth: 2
+
+            - name: Decide whether this change can reach a new app
+              id: lane
+              run: |
+                  run=true
+                  if [ "${{ github.event_name }}" = "pull_request" ] && git diff --quiet HEAD^1 HEAD -- packages/cli packages/router scripts/release 'packages/*/package.json' package.json pnpm-lock.yaml .github/workflows/ci.yml; then run=false; fi
+                  echo "run=$run" >> "$GITHUB_OUTPUT"
 
             - uses: pnpm/action-setup@v4
+              if: steps.lane.outputs.run == 'true'
               with:
                   version: 10.33.2
 
             - uses: actions/setup-node@v4
+              if: steps.lane.outputs.run == 'true'
               with:
                   # The oldest Node.js a new app runs on, as packages/cli/src/node-version.ts says.
                   node-version: 22.22.0
                   cache: ${{ runner.environment != 'self-hosted' && 'pnpm' || '' }}
 
             - uses: oven-sh/setup-bun@v2
+              if: steps.lane.outputs.run == 'true'
+
+            - uses: denoland/setup-deno@v2
 
             - name: Enable corepack for the yarn lanes
+              if: steps.lane.outputs.run == 'true'
               run: corepack enable
 
             - name: Install Markless dependencies
+              if: steps.lane.outputs.run == 'true'
               run: pnpm install --frozen-lockfile
 
             - name: Run the package-manager workspace matrix
+              if: steps.lane.outputs.run == 'true'
               run: pnpm exec vp test run packages/cli/test/workspace-matrix.test.ts --project node
 
             # Packs every release package, serves them from a local registry, and follows a visitor
             # with npm, pnpm 12 and bun: create, install again, add a package, run every script.
             - name: Create each starter from the packed packages and use it as a visitor does
+              if: steps.lane.outputs.run == 'true'
               env:
                   MARKLESS_STARTER_INSTALL: '1'
               run: pnpm exec vp test run packages/cli/test/starter-packed-install.test.ts --project node --maxConcurrency=3

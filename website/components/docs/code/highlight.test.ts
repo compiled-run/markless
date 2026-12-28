@@ -1,5 +1,5 @@
-import { describe, expect, it, vi } from 'vitest';
-import { codePane } from '../../../tooling/code-blocks.ts';
+import { beforeAll, describe, expect, it, vi } from 'vitest';
+import { codePane, type CodeLine } from '../../../tooling/code-blocks.ts';
 import { loadHighlighter } from './highlight.ts';
 
 const counter = `import { state } from '@markless/core';
@@ -34,6 +34,14 @@ function painted(runs: readonly { readonly text: string; readonly style?: string
 	);
 }
 
+/** A pane line's runs in reading order, its bare text as unstyled runs. */
+function paneRuns(line: CodeLine): { text: string; style?: string }[] {
+	return [
+		...line.runs.flatMap((run) => [...(run.lead ? [{ text: run.lead }] : []), { text: run.text, style: run.style }]),
+		...(line.tail ? [{ text: line.tail }] : []),
+	];
+}
+
 function runsOf(markup: string): { text: string; style?: string }[] {
 	return [...markup.matchAll(/<span style="([^"]*)">([^<]*)<\/span>|([^<]+)/g)].map((match) =>
 		match[3] === undefined
@@ -42,15 +50,24 @@ function runsOf(markup: string): { text: string; style?: string }[] {
 	);
 }
 
-// A cold shiki start takes 2 to 3.3 s on an M-series Mac and passed 5 s on CI's runner.
-describe('browser highlighter', { timeout: 20_000 }, () => {
+// Starting the highlighter takes up to 5 s on CI and belongs to no test, so each test keeps its own limit.
+beforeAll(async () => {
+	const [highlighter] = await Promise.all([
+		loadHighlighter(['counter.tsui']),
+		codePane({ name: 'counter.tsui', code: counter }),
+	]);
+	// The first line painted compiles the grammar.
+	highlighter.lines(counter, 'counter.tsui');
+}, 60_000);
+
+describe('browser highlighter', () => {
 	it('paints each line of a .tsui file as the build does, and returns one entry per line', async () => {
 		const highlighter = await loadHighlighter(['counter.tsui']);
 		const pane = await codePane({ name: 'counter.tsui', code: counter });
 		const lines = highlighter.lines(pane.code, 'counter.tsui');
 		expect(lines).toHaveLength(pane.code.split('\n').length);
 		expect(lines.map((line) => painted(runsOf(line)))).toEqual(
-			pane.lines.map((line) => painted(line.runs)),
+			pane.lines.map((line) => painted(paneRuns(line))),
 		);
 	});
 
@@ -64,7 +81,7 @@ describe('browser highlighter', { timeout: 20_000 }, () => {
 		const pane = await codePane({ name: 'pair.ts', code });
 		const highlighter = await loadHighlighter(['pair.ts']);
 		expect(highlighter.lines(pane.code, 'pair.ts').map((line) => painted(runsOf(line)))).toEqual(
-			pane.lines.map((line) => painted(line.runs)),
+			pane.lines.map((line) => painted(paneRuns(line))),
 		);
 	});
 

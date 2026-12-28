@@ -1,6 +1,6 @@
 import { execFileSync } from 'node:child_process';
 import { existsSync, readdirSync, readFileSync, statSync } from 'node:fs';
-import { describe, expect, it } from 'vitest';
+import { beforeAll, describe, expect, it } from 'vitest';
 import { commandVariants, type CommandKind } from './commands.ts';
 import { COMMON_FILES, DEFAULT_APP, createCommand, MANAGERS, scriptCommand, SHOWN_SCRIPTS, STARTERS } from './facts.ts';
 
@@ -26,6 +26,13 @@ function filesUnder(dir: URL, prefix = ''): string[] {
 }
 
 const starterDirs: Record<string, string[]> = { minimal: ['minimal'], app: ['minimal', 'app'], 'full-stack': ['minimal', 'app', 'full-stack'], docs: ['docs'] };
+
+// Starting the highlighter takes up to 5 s on CI and belongs to no test, so each test keeps its own limit.
+const variants = (['create', 'dev', 'ship'] as CommandKind[]).flatMap((kind) => commandVariants(kind));
+let rendered: string[];
+beforeAll(() => {
+	rendered = renderBashFences(variants.map((variant) => variant.code));
+}, 60_000);
 
 describe('the Walkthrough facts match create-markless', () => {
 	it('only runs scripts every starter format has', () => {
@@ -86,8 +93,6 @@ describe('the package-manager commands', () => {
 	});
 
 	it('colours every block exactly as the site highlights a bash fence', () => {
-		const variants = (['create', 'dev', 'ship'] as CommandKind[]).flatMap((kind) => commandVariants(kind));
-		const rendered = renderBashFences(variants.map((variant) => variant.code));
 		for (const [index, variant] of variants.entries()) {
 			const fenced = rendered[index]!.split('<span class="line">').slice(1).map((line) => [...line.matchAll(/<span style="([^"]*)">([^<]*)<\/span>/g)].map(([, style, text]) => [style, text]));
 			expect(variant.lines.map((line) => line.runs.map((run) => [run.style, run.text])), variant.code).toEqual(fenced);

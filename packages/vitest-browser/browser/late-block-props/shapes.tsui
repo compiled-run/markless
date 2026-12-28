@@ -1,0 +1,64 @@
+import { state } from '@markless/core';
+import Box from './box.tsui';
+
+type Props = { label: string; title?: string };
+
+export function Else({ label, ...rest }: Props) @{
+	let first = state(true);
+	<div><button type="button" data-open onClick={() => (first = false)}>Show</button>@if (first) { <i>first</i> } @else { <Box data-near="else" {...rest}>{label}</Box> }</div>
+}
+export function Switch({ label, ...rest }: Props) @{
+	let at = state('a');
+	<div>
+		<button type="button" data-open onClick={() => (at = 'b')}>Show</button>
+		@switch (at) {
+			@case 'a': { <i>first</i> }
+			@case 'b': { <Box data-near="switch" {...rest}>{label}</Box> }
+		}
+	</div>
+}
+export function Nested({ label, ...rest }: Props) @{
+	let outer = state(false);
+	let inner = state(false);
+	<div>
+		<button type="button" data-open onClick={() => { outer = true; }}>Show</button>
+		<button type="button" data-inner onClick={() => { inner = true; }}>Show</button>
+		@if (outer) { <Box><i>out</i>@if (inner) { <Box data-near="nested" {...rest}>{label}</Box> }</Box> }
+	</div>
+}
+export function Rows({ label, ...rest }: Props) @{
+	let shown = state(false);
+	const list = state(['a', 'b']);
+	<div>
+		<button type="button" data-open onClick={() => { shown = true; }}>Show</button>
+		@if (shown) { <Box><ul>@for (const item of list; key item) { <li><Box data-near="rows" {...rest}>{label}</Box></li> }</ul></Box> }
+	</div>
+}
+export function Added({ label, ...rest }: Props) @{
+	const list = state<string[]>([]);
+	<div>
+		<button type="button" data-open onClick={() => { list.push('a'); }}>Show</button>
+		<ul>@for (const item of list; key item) { <li><Box data-near="added" {...rest}>{label}</Box></li> }</ul>
+	</div>
+}
+export function Tried({ label, ...rest }: Props) @{
+	let shown = state(false);
+	<div>
+		<button type="button" data-open onClick={() => { shown = true; }}>Show</button>
+		@if (shown) { @try { <Box data-near="tried" {...rest}>{label}</Box> } @catch (error) { <i>failed</i> } }
+	</div>
+}
+export function Over({ label, ...rest }: Props) @{
+	let shown = state(false);
+	<div>
+		<button type="button" data-open onClick={() => { shown = true; }}>Show</button>
+		@if (shown) { <Box {...rest} data-near="over" title={label}>{label}</Box> }
+	</div>
+}
+export function Whole(props: Props) @{
+	let shown = state(false);
+	<div>
+		<button type="button" data-open onClick={() => { shown = true; }}>Show</button>
+		@if (shown) { <Box data-near="whole" title={props.title}>{props.label}</Box> }
+	</div>
+}

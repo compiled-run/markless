@@ -20,7 +20,8 @@ import {
 import type { SourceSpan } from '../../diagnostics.ts';
 import { placeAsyncArmText } from './collect-elements.ts';
 import { readLocal } from './composite-reads.ts';
-import { repeatRowBindsName } from './collect-repeat.ts';
+import { repeatItemBindsName } from './collect-repeat.ts';
+import { readsHidingName } from './row-body-names.ts';
 import { resolveSharedInstanceGraphPath } from './collect-shared.ts';
 import {
 	readRoot,
@@ -52,6 +53,7 @@ export function collectAsyncBoundary(
 		id: boundaryId,
 		anchorOrder: state.nextAnchorOrder++,
 		...(previousBoundaryId ? { parentBoundaryId: previousBoundaryId } : {}),
+		...(previousBoundaryId && previousArm ? { parentBoundaryArm: previousArm } : {}),
 		...(state.currentComponentName ? { componentName: state.currentComponentName } : {}),
 		...(errorParam?.type === 'Identifier' ? { errorName: errorParam.name } : {}),
 		keywordSpan: {
@@ -419,7 +421,7 @@ function graphDependency(
 
 	const source = expressionSource(node, state.source);
 	const root = leadingName(source);
-	if (root && repeatRowBindsName(root, state)) return null;
+	if (readsHidingName(node, state) || (root && repeatItemBindsName(root, state))) return null;
 	// Own scope first: a factory local and the instance local naming it routinely collide.
 	const resolved =
 		resolveGraphPath(source, bindings, aliases) ??

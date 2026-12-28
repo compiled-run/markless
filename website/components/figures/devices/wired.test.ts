@@ -2,6 +2,8 @@ import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { CODE_TAG, DEVICES, describe as say, FINDINGS, spoken, toggle, VALUE, WROTE } from './model.ts';
 import { drawing } from './wired.ts';
+import { compactArt } from '../ink/compact-path.ts';
+import { spriteArt } from '../ink/sprite.ts';
 
 const art = drawing();
 
@@ -94,12 +96,15 @@ describe('one API, every device', () => {
 		expect(piece.match(/class="strike"/g)).toHaveLength(2);
 	});
 
-	it('sits on the intro page under the three outcome lines and before the counter', () => {
-		expect(page).toContain("import DevicesAnatomy from '../components/figures/devices/devices-anatomy.tsui';");
-		const at = page.indexOf('<DevicesAnatomy />');
-		expect(at).toBeGreaterThan(page.indexOf('title="One API, every device."'));
-		expect(page.indexOf('title="Code your agent picks up in one read."')).toBeGreaterThan(page.indexOf('<IntroAnatomy />'));
-		expect(at).toBeLessThan(page.indexOf('Here is an order like the one in the drawing, as code.'));
+	it('shows Coffee Bird and distinguishes the native previews before the breakfast playground', () => {
+		expect(page).toContain("import Flight from '../components/figures/home-flight/flight.tsui';");
+		const at = page.indexOf('<Flight />');
+		const heading = page.indexOf('## One function, three devices');
+		expect(heading).toBeGreaterThan(page.indexOf('<IntroAnatomy />'));
+		expect(page.slice(heading, at)).toContain('**Coffee Bird**');
+		expect(page.slice(at, page.indexOf('title="breakfast.tsui"'))).toContain('You can build for the web today. [Native iOS and Android support](/how-it-works/native-targets) is in development. The Mac is a concept.');
+		expect(at).toBeGreaterThan(heading);
+		expect(at).toBeLessThan(page.indexOf('title="breakfast.tsui"'));
 	});
 
 	it('draws the same scene every time', () => {
@@ -109,11 +114,13 @@ describe('one API, every device', () => {
 
 describe('frozen art', () => {
 	it('freezes the drawing into a plain-data module the compiler can read (run with -u after editing)', async () => {
+		const sprite = spriteArt(compactArt(art));
 		const module = `// Written by wired.test.ts from wired.ts. Run \`vp test -u\` to refresh.
 import type { drawing } from './wired.ts';
 
-export const art: ReturnType<typeof drawing> = ${JSON.stringify(art, null, '\t')};
+export const art: ReturnType<typeof drawing> = ${JSON.stringify(sprite.art, null, '\t')};
 `;
 		await expect(module).toMatchFileSnapshot('./wired.art.ts');
+		await expect(sprite.svg).toMatchFileSnapshot('./wired.ink.svg');
 	});
 });

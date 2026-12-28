@@ -1,0 +1,30 @@
+import { state } from '@markless/core';
+import { DialMember, DialPlain, DialRoot, DialTotal } from './dial.tsui';
+import { Counter } from './parts.tsui';
+
+export default function DialPage() @{
+	let member = state(false);
+	let total = state(false);
+	let extra = state(false);
+
+	<main>
+		<button type="button" data-open-member onClick={() => (member = !member)}>Member</button>
+		<button type="button" data-open-total onClick={() => (total = !total)}>Total</button>
+		<button type="button" data-open-extra onClick={() => (extra = !extra)}>Extra</button>
+		<Counter name="above" />
+		@if (extra) {
+			<Counter name="extra" />
+		}
+		<DialRoot code="x">
+			<DialMember name="alpha" />
+			<DialMember name="delta" />
+			@if (member) {
+				<DialMember name="charlie" />
+			}
+			<DialPlain name="bravo" />
+			@if (total) {
+				<DialTotal />
+			}
+		</DialRoot>
+	</main>
+}

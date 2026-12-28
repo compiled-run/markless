@@ -51,61 +51,79 @@ export const entry: ErrorEntry = {
 			},
 			{
 				id: 's6',
-				text: ') is not treated as one. This comes with the refusal of the instance itself. What the build does not catch yet: an instance returned from a function or a static factory (',
+				text: ') is not treated as one. For an instance in the starting value, this comes with the refusal of the instance itself. For one a handler puts in state (',
 			},
 			{
 				id: 's7',
-				text: 'state(makeCart())',
-				code: true,
-			},
-			{
-				id: 's8',
-				text: ', ',
-			},
-			{
-				id: 's9',
-				text: 'Cart.create()',
-				code: true,
-			},
-			{
-				id: 's10',
-				text: '), one nested in an array of arrays, inside an object in an array, behind a condition (',
-			},
-			{
-				id: 's11',
-				text: 'ok ? new Cart() : null',
-				code: true,
-			},
-			{
-				id: 's12',
-				text: '), as a Map value, under a computed key, made with ',
-			},
-			{
-				id: 's13',
-				text: 'Object.create',
-				code: true,
-			},
-			{
-				id: 's14',
-				text: ', or assigned or pushed later in a handler (',
-			},
-			{
-				id: 's15',
 				text: 'cart = new Cart()',
 				code: true,
 			},
 			{
-				id: 's16',
+				id: 's8',
+				text: "), only a method that changes the instance is refused: one that only reads works. A class from another file is checked by the method's name alone, so ",
+			},
+			{
+				id: 's9',
+				text: 'cart.fill()',
+				code: true,
+			},
+			{
+				id: 's10',
+				text: ' on it can still build and leave the page stale. What the build does not catch yet: an instance returned from a function or a static factory (',
+			},
+			{
+				id: 's11',
+				text: 'state(makeCart())',
+				code: true,
+			},
+			{
+				id: 's12',
 				text: ', ',
 			},
 			{
+				id: 's13',
+				text: 'Cart.create()',
+				code: true,
+			},
+			{
+				id: 's14',
+				text: '), one nested in an array of arrays, inside an object in an array, behind a condition (',
+			},
+			{
+				id: 's15',
+				text: 'ok ? new Cart() : null',
+				code: true,
+			},
+			{
+				id: 's16',
+				text: '), as a Map value, under a computed key, or made with ',
+			},
+			{
 				id: 's17',
-				text: 'carts.push(new Cart())',
+				text: 'Object.create',
 				code: true,
 			},
 			{
 				id: 's18',
-				text: '). Those still build, then fail at server render or leave the page stale.',
+				text: '. Those still build, then fail at server render or leave the page stale. An instance a handler puts in state (',
+			},
+			{
+				id: 's19',
+				text: 'cart = new Cart()',
+				code: true,
+			},
+			{
+				id: 's20',
+				text: ', ',
+			},
+			{
+				id: 's21',
+				text: 'carts.push(new Cart())',
+				code: true,
+			},
+			{
+				id: 's22',
+				text: ') builds, and changing its fields updates the page.',
 			},
 		],
 		how: [

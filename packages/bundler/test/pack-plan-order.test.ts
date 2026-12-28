@@ -42,7 +42,7 @@ async function plannedModules(root: string, lateFirst: boolean) {
 	}
 	const { modules, compressedBytes } = vi.mocked(planner.planRoutePackGroups).mock.calls.at(-1)![0];
 	const ids = [...modules.keys()];
-	return { ids: ids.map((id) => id.replace(root, '')), bytes: compressedBytes!(ids), sizes: ids.map((id) => modules.get(id)!.size) };
+	return { ids: ids.map((id) => id.replace(root, '')), bytes: await compressedBytes!(ids), sizes: ids.map((id) => modules.get(id)!.size) };
 }
 
 test('the pack planner sees the same modules in the same order and weight, whichever loads first and wherever the app is', async () => {

@@ -851,6 +851,11 @@ test('the submit hold is demanded by an async submit handler and the in-place se
 			expect(action.runtimeModuleIds).not.toContain(sender);
 		}
 	}
+	// The check for a repeat travels in the async submit handler's own module, so no other page loads it.
+	const once = result.symbolModules.modules.filter((module) => module.source.includes('@markless/web/fns/submit-once'));
+	const submits = result.symbolResolver.symbols.filter((symbol) => symbol.kind === 'event-handler' && symbol.submitsOnce);
+	expect(submits).toHaveLength(1);
+	expect(once.map((module) => module.symbolId)).toEqual(submits.map((symbol) => symbol.id));
 });
 
 test('busy marks, the refresh announcement and the async refresh half are demanded only by a control whose writes reach an async value', async () => {
@@ -948,8 +953,31 @@ test.each([
 		`,
 		updates: 2,
 	},
+	{
+		name: 'text and an attribute inside an @if on a prop',
+		source: `
+			import { state } from '@markless/core';
+			export default function Card({ kind }: { readonly kind: string }) @{
+				let name = state('a');
+				<figure>@if (kind === 'card') { <button data-name={name === 'a' ? 'own' : 'other'} onClick={() => (name = 'b')}>{name}</button> }</figure>
+			}
+		`,
+		updates: 2,
+	},
+	{
+		name: 'text inside an @if on a prop, inside an @if on a state this click leaves alone',
+		source: `
+			import { state } from '@markless/core';
+			export default function Panel({ big }: { readonly big: boolean }) @{
+				let open = state(true);
+				let count = state(0);
+				<div onKeyDown={() => (open = false)}>@if (open) { <section>@if (big) { <button onClick={() => count++}>{count}</button> }</section> }</div>
+			}
+		`,
+		updates: 1,
+	},
 ])(
-	'a control inside a branch that never flips takes the updates its write reaches into its first use: $name',
+	'a control inside a branch its write does not flip takes the updates its write reaches into its first use: $name',
 	async ({ source, updates }) => {
 		const { compileTsrxModule } = await import('../src/index.ts');
 		const result = await compileTsrxModule({ filename: '/workspace/src/Page.tsui', symbols: [], source });
@@ -967,6 +995,53 @@ test.each([
 		}
 	},
 );
+
+test('a click names no update of a text that reads only module constants', async () => {
+	const { compileTsrxModule } = await import('../src/index.ts');
+	const result = await compileTsrxModule({
+		filename: '/workspace/src/Order.tsui',
+		symbols: [],
+		source: `
+			import { state } from '@markless/core';
+			import { PROMPT } from './links.ts';
+			export default function Order({ short }: { readonly short?: boolean }) @{
+				let copied = state('no');
+				<figure>@if (!short) { <p>{'Your order: ' + PROMPT}</p> }<button data-copied={copied} onClick={() => (copied = 'yes')}>Copy</button></figure>
+			}
+		`,
+	});
+	const map = result.runtimeDemandMaps.prerender;
+	const click = map.actions.find((action) => action.eventName === 'click')!;
+	const { symbolIds } = click.firstUse as { readonly symbolIds: ReadonlyArray<string> };
+	const updates = map.symbols.filter((symbol) => symbol.kind === 'dom-update');
+	expect(updates).toHaveLength(2);
+	expect(updates.filter((symbol) => symbolIds.includes(symbol.symbolId))).toHaveLength(1);
+});
+
+test('a click that opens an @if names the values shown in it, also one that reads only module constants', async () => {
+	const { compileTsrxModule } = await import('../src/index.ts');
+	const result = await compileTsrxModule({
+		filename: '/workspace/src/Bill.tsui',
+		symbols: [],
+		source: `
+			import { computed, state } from '@markless/core';
+			import { art } from './art.ts';
+			export default function Bill() @{
+				let open = state(false);
+				let price = state(2);
+				const total = computed(() => price * 3);
+				<main><button onClick={() => (open = !open)}>Open</button>@if (open) { <p title={art.ink}>{total}</p> }</main>
+			}
+		`,
+	});
+	const map = result.runtimeDemandMaps.prerender;
+	const { symbolIds } = map.actions.find((action) => action.eventName === 'click')!.firstUse as {
+		readonly symbolIds: ReadonlyArray<string>;
+	};
+	const derives = result.protocolState.computed.flatMap((node) => node.deriveSymbolId ?? []);
+	expect(derives).toHaveLength(2);
+	expect(symbolIds).toEqual(expect.arrayContaining(derives));
+});
 
 // A row rooted by a component, or an arm that runs one, renders records its own component declared in this
 // module, so this module's view enumerates them; an imported child's records are its own module's map.

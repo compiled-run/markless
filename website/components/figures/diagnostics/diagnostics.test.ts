@@ -31,7 +31,7 @@ describe('diagnostics overlay figure', () => {
 	it('shows the error the compiler emits for the list with no key', async () => {
 		const [error] = await diagnose(list(FOR.none));
 		expect(error).toEqual({ code: ERROR.code, message: ERROR.message, why: ERROR.why, fix: ERROR.fix, docs: ERROR.docs, suppressed: false });
-		expect(page).toContain(FOR.keyed);
+		expect(page).toContain(`${ERROR.code}: ${ERROR.message} (${ERROR.location})`);
 	});
 
 	it('builds clean with the key, and warns with an index key', async () => {
@@ -53,6 +53,6 @@ describe('diagnostics overlay figure', () => {
 	});
 
 	it('answers press and keys, speaks each change, and drops animation under reduced motion', () => {
-		for (const hook of ["setKey('keyed')", 'onClick={() => cycleAllow()}', "event.key === 'Escape'", 'aria-live="polite"', 'prefers-reduced-motion: reduce']) expect(toy).toContain(hook);
+		for (const hook of ['onClick={() => setKeyed(true)}', 'onClick={() => setKeyed(false)}', "event.key === '2'", 'aria-live="polite"', 'prefers-reduced-motion: reduce']) expect(toy).toContain(hook);
 	});
 });

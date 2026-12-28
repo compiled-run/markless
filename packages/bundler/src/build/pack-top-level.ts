@@ -1,122 +1,89 @@
 import { RolldownMagicString, type Plugin } from 'rolldown';
+import type { Binding, CallExpression, Node, VariableDeclaration } from '@markless/yuku/yuku';
 import { parseChunkCode } from './chunk-ast.ts';
 import { runChunkTask } from './chunk-workers.ts';
 
 // Top-level statements of a pack run when it evaluates, even for modules it only declares. Two
 // rewrites shrink them: namespace objects are built on first read, and bare `var` lists merge.
 
-type Syntax = { type?: string; start: number; end: number; [key: string]: unknown };
 type Edit = { readonly start: number; readonly end: number; readonly source: string };
+
+type Namespace = {
+	readonly binding: Binding;
+	readonly declaration: VariableDeclaration;
+	readonly init: CallExpression;
+};
 
 const NAMESPACE_HELPER = '__exportAll';
 
 export function lazyNamespaceObjects(fileName: string, code: string): Edit[] {
 	if (!code.includes(NAMESPACE_HELPER)) return [];
-	const parsed = parseChunkCode(fileName, code);
-	if (parsed.errors.length) return [];
-	const body = parsed.program.body as unknown as Syntax[];
+	const { file, program, errors } = parseChunkCode(fileName, code);
+	if (errors.length) return [];
 	const helpers = new Set<string>();
-	const exported = new Set<string>();
-	for (const node of body) {
-		if (node.type === 'ImportDeclaration')
-			for (const specifier of node.specifiers as Syntax[]) {
-				const imported = specifier.imported as Syntax | undefined;
-				if (
-					specifier.type === 'ImportSpecifier' &&
-					(imported?.name ?? imported?.value) === NAMESPACE_HELPER
-				)
-					helpers.add((specifier.local as Syntax).name as string);
-			}
-		else if (node.type === 'ExportNamedDeclaration') {
-			const declaration = node.declaration as Syntax | null;
-			if (declaration?.type === 'VariableDeclaration')
-				for (const declarator of declaration.declarations as Syntax[])
-					exported.add(((declarator.id as Syntax).name as string) ?? '');
-			else if (declaration)
-				exported.add(((declaration.id as Syntax | null)?.name as string) ?? '');
-			for (const specifier of node.specifiers as Syntax[])
-				exported.add(
-					((specifier.local as Syntax).name ??
-						(specifier.local as Syntax).value) as string,
-				);
-		} else if (node.type === 'ExportDefaultDeclaration' || node.type === 'ExportAllDeclaration')
+	for (const { kind, name, local } of file.imports)
+		if (kind === 'named' && name === NAMESPACE_HELPER && local) helpers.add(local.name);
+	for (const node of program.body) {
+		if (node.type === 'ExportDefaultDeclaration' || node.type === 'ExportAllDeclaration')
 			return [];
-	}
-	for (const node of body)
-		for (const declarator of declaratorsOf(node))
+		if (node.type !== 'VariableDeclaration') continue;
+		for (const { id, init } of node.declarations)
 			if (
-				(declarator.id as Syntax).name === NAMESPACE_HELPER &&
-				(declarator.init as Syntax | null)?.type === 'ArrowFunctionExpression'
+				id.type === 'Identifier' &&
+				id.name === NAMESPACE_HELPER &&
+				init?.type === 'ArrowFunctionExpression'
 			)
 				helpers.add(NAMESPACE_HELPER);
+	}
 	if (!helpers.size) return [];
 
-	const candidates = new Map<string, Syntax>();
-	for (const node of body) {
+	const exported = new Set(file.exports.map(({ local }) => local));
+	const candidates = new Map<string, Namespace>();
+	for (const node of program.body) {
 		if (node.type !== 'VariableDeclaration' || node.kind !== 'var') continue;
-		const declarations = node.declarations as Syntax[];
-		if (declarations.length !== 1) continue;
-		const declarator = declarations[0]!;
-		const id = declarator.id as Syntax;
-		const init = declarator.init as Syntax | null;
+		if (node.declarations.length !== 1) continue;
+		const { id, init } = node.declarations[0]!;
 		if (
 			id.type !== 'Identifier' ||
 			init?.type !== 'CallExpression' ||
-			(init.callee as Syntax).type !== 'Identifier' ||
-			!helpers.has((init.callee as Syntax).name as string) ||
-			exported.has(id.name as string)
+			init.callee.type !== 'Identifier' ||
+			!helpers.has(init.callee.name)
 		)
 			continue;
-		candidates.set(id.name as string, node);
+		const binding = file.bindingOf(id);
+		if (!binding || exported.has(binding)) continue;
+		candidates.set(id.name, { binding, declaration: node, init });
 	}
 	if (!candidates.size) return [];
 
-	const bindings = new Map<string, number>();
-	const references = new Map<string, { node: Syntax; shorthand?: Syntax }[]>();
-	const names = new Set<string>();
-	const written = new Set<string>();
-	walk(parsed.program as unknown as Syntax, (node, parent, grandparent) => {
-		if (node.type !== 'Identifier') return;
-		const name = node.name as string;
-		names.add(name);
-		if (!candidates.has(name)) return;
-		if (isWrite(node, parent, grandparent)) written.add(name);
-		else if (isBinding(node, parent)) bindings.set(name, (bindings.get(name) ?? 0) + 1);
-		else if (isReference(node, parent)) {
-			const list = references.get(name) ?? [];
-			list.push({
-				node,
-				...(parent?.type === 'Property' && parent.shorthand ? { shorthand: parent } : {}),
-			});
-			references.set(name, list);
-		}
-	});
+	const declared = new Map<string, number>();
+	for (const { name, declarations } of file.bindings)
+		declared.set(name, (declared.get(name) ?? 0) + declarations.length);
+	const names = new Set(declared.keys());
+	for (const { name } of file.references) names.add(name);
 
 	const getters = new Map<string, string>();
-	for (const name of candidates.keys()) {
-		// A second binding of the name anywhere would make a reference ambiguous without scope analysis.
-		if (bindings.get(name) !== 1 || written.has(name)) continue;
+	for (const [name, { binding }] of candidates) {
+		// A name declared a second time anywhere stays eager.
+		if (declared.get(name) !== 1) continue;
+		if (binding.references.some((reference) => reference.isWrite)) continue;
 		let getter = `${name}$namespace`;
 		for (let attempt = 1; names.has(getter); attempt++) getter = `${name}$namespace${attempt}`;
 		names.add(getter);
 		getters.set(name, getter);
 	}
 	const referenceEdits: Edit[] = [...getters].flatMap(([name, getter]) =>
-		(references.get(name) ?? []).map((reference) =>
-			reference.shorthand
-				? {
-						start: reference.shorthand.start,
-						end: reference.shorthand.end,
-						source: `${name}:${getter}()`,
-					}
-				: { start: reference.node.start, end: reference.node.end, source: `${getter}()` },
-		),
+		candidates.get(name)!.binding.references.map(({ node }) => {
+			const parent: Node | null = file.parentOf(node);
+			return parent?.type === 'Property' && parent.shorthand
+				? { start: parent.start, end: parent.end, source: `${name}:${getter}()` }
+				: { start: node.start, end: node.end, source: `${getter}()` };
+		}),
 	);
 	const edits: Edit[] = [];
 	const folded = new Set<Edit>();
 	for (const [name, getter] of getters) {
-		const declaration = candidates.get(name)!;
-		const init = (declaration.declarations as Syntax[])[0]!.init as Syntax;
+		const { declaration, init } = candidates.get(name)!;
 		// A namespace that re-exports another reads it inside this init, so its getter call is written here.
 		const inner = referenceEdits
 			.filter((edit) => edit.start >= init.start && edit.end <= init.end)
@@ -144,19 +111,17 @@ export function mergedBareVarDeclarations(fileName: string, code: string): Edit[
 	if (!hasTwoBareVarStatements(code)) return [];
 	const parsed = parseChunkCode(fileName, code);
 	if (parsed.errors.length) return [];
-	const bare = (parsed.program.body as unknown as Syntax[]).filter(
-		(node) =>
-			node.type === 'VariableDeclaration' &&
-			node.kind === 'var' &&
-			(node.declarations as Syntax[]).every(
-				(item) => item.init === null && (item.id as Syntax).type === 'Identifier',
-			),
-	);
+	const bare: { readonly node: VariableDeclaration; readonly names: readonly string[] }[] = [];
+	for (const node of parsed.program.body) {
+		if (node.type !== 'VariableDeclaration' || node.kind !== 'var') continue;
+		const names = node.declarations.flatMap(({ id, init }) =>
+			init === null && id.type === 'Identifier' ? [id.name] : [],
+		);
+		if (names.length === node.declarations.length) bare.push({ node, names });
+	}
 	if (bare.length < 2) return [];
-	const names = bare.flatMap((node) =>
-		(node.declarations as Syntax[]).map((item) => (item.id as Syntax).name as string),
-	);
-	return bare.map((node, index) => ({
+	const names = bare.flatMap((statement) => statement.names);
+	return bare.map(({ node }, index) => ({
 		start: node.start,
 		end: node.end,
 		source: index === 0 ? `var ${names.join(',')};` : '',
@@ -194,103 +159,4 @@ export function packTopLevelPlugin(): Plugin {
 			};
 		},
 	};
-}
-
-function declaratorsOf(node: Syntax): Syntax[] {
-	return node.type === 'VariableDeclaration' ? (node.declarations as Syntax[]) : [];
-}
-
-function walk(
-	root: Syntax,
-	visit: (node: Syntax, parent: Syntax | undefined, grandparent: Syntax | undefined) => void,
-): void {
-	const pending: [unknown, Syntax | undefined, Syntax | undefined][] = [
-		[root, undefined, undefined],
-	];
-	while (pending.length) {
-		const [item, parent, grandparent] = pending.pop()!;
-		if (!item || typeof item !== 'object') continue;
-		if (Array.isArray(item)) {
-			for (const child of item) pending.push([child, parent, grandparent]);
-			continue;
-		}
-		const node = item as Syntax;
-		const typed = typeof node.type === 'string';
-		if (typed) visit(node, parent, grandparent);
-		for (const key in node) {
-			const value = node[key];
-			if (key !== 'type' && value && typeof value === 'object')
-				pending.push(typed ? [value, node, parent] : [value, parent, grandparent]);
-		}
-	}
-}
-
-function isBinding(node: Syntax, parent: Syntax | undefined): boolean {
-	if (!parent) return false;
-	switch (parent.type) {
-		case 'VariableDeclarator':
-			return parent.id === node;
-		case 'FunctionDeclaration':
-		case 'FunctionExpression':
-		case 'ArrowFunctionExpression':
-			return parent.id === node || (parent.params as Syntax[]).includes(node);
-		case 'ClassDeclaration':
-		case 'ClassExpression':
-			return parent.id === node;
-		case 'CatchClause':
-			return parent.param === node;
-		case 'ImportSpecifier':
-		case 'ImportDefaultSpecifier':
-		case 'ImportNamespaceSpecifier':
-			return parent.local === node;
-		default:
-			return false;
-	}
-}
-
-// Pattern targets, assignments and updates: any of them makes the name unsafe to turn into a call.
-function isWrite(
-	node: Syntax,
-	parent: Syntax | undefined,
-	grandparent: Syntax | undefined,
-): boolean {
-	switch (parent?.type) {
-		case 'ArrayPattern':
-		case 'RestElement':
-			return true;
-		case 'AssignmentPattern':
-			return parent.left === node;
-		case 'Property':
-			return parent.value === node && grandparent?.type === 'ObjectPattern';
-		case 'AssignmentExpression':
-			return parent.left === node;
-		case 'UpdateExpression':
-			return true;
-		case 'ForInStatement':
-		case 'ForOfStatement':
-			return parent.left === node;
-		default:
-			return false;
-	}
-}
-
-function isReference(node: Syntax, parent: Syntax | undefined): boolean {
-	if (!parent) return true;
-	switch (parent.type) {
-		case 'MemberExpression':
-			return parent.object === node || !!parent.computed;
-		case 'Property':
-			return parent.value === node || (!!parent.computed && parent.key === node);
-		case 'MethodDefinition':
-		case 'PropertyDefinition':
-			return !!parent.computed && parent.key === node;
-		case 'ExportSpecifier':
-		case 'ImportSpecifier':
-		case 'LabeledStatement':
-		case 'BreakStatement':
-		case 'ContinueStatement':
-			return false;
-		default:
-			return true;
-	}
 }

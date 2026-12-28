@@ -1,5 +1,5 @@
-// A door and two keys: the key cut for a route that exists turns and opens it; the typo key stops at the lock and slides back.
 import { state } from '@markless/core';
+import { capture as setPointerCapture } from '../ink/pointer.ts';
 import { describeTry, flip, GOOD, LOCK_NEAR, type Tried, TYPO } from './model.ts';
 import { art } from './key.art.ts';
 
@@ -25,7 +25,7 @@ export default function RouteKey() @{
 	const start = (event: PointerEvent, key: 'good' | 'typo') => {
 		touched = true;
 		const el = event.currentTarget as SVGGElement;
-		el.setPointerCapture(event.pointerId);
+		setPointerCapture(event);
 		el.dataset.x = String(event.clientX);
 		el.dataset.y = String(event.clientY);
 		dragKey = key;
@@ -50,7 +50,7 @@ export default function RouteKey() @{
 
 	<figure class="anatomy">
 		<svg class="scene" data-tried={tried} data-beat={beat} viewBox={'0 0 ' + art.width + ' ' + art.height}>
-			<g class="door">
+			<g class="door" data-door={tried === 'good' ? 'open' : 'shut'}>
 				<path class="frame-fill" d={art.door.frame} />
 				<path class="hatch faint" d={art.door.frameShade} />
 				<path class="ink" d={art.door.frameInk} />
@@ -93,6 +93,7 @@ export default function RouteKey() @{
 					}
 				}}
 			>
+				<path class="hit" d={art.good.metal} />
 				<g class="lift">
 					<path class="hatch light" d={art.good.shadow} />
 					<path class="metal" d={art.good.metal} />
@@ -126,6 +127,7 @@ export default function RouteKey() @{
 					}
 				}}
 			>
+				<path class="hit" d={art.typo.metal} />
 				<g class="lift">
 					<path class="hatch light" d={art.typo.shadow} />
 					<path class="metal" d={art.typo.metal} />
@@ -154,21 +156,19 @@ export default function RouteKey() @{
 				touch-action: pan-y;
 				user-select: none;
 				-webkit-user-select: none;
-				--sheet: color-mix(in oklch, var(--paper) 50%, white);
 				--wood: color-mix(in oklch, var(--paper) 62%, oklch(64% 0.08 55));
 				--frame: color-mix(in oklch, var(--paper) 45%, oklch(58% 0.07 55));
 				--metal: color-mix(in oklch, var(--paper) 55%, oklch(74% 0.09 85));
 
 				html.dark & {
-					--sheet: var(--figure-sheet);
-					--wood: var(--figure-sheet);
-					--frame: var(--slab);
-					--metal: var(--raised);
+					--wood: oklch(72% 0.075 65);
+					--frame: oklch(60% 0.075 58);
+					--metal: oklch(81% 0.105 85);
 				}
 			}
 
 			.paper {
-				fill: var(--sheet);
+				fill: var(--figure-sheet);
 			}
 
 			.leaf {
@@ -186,7 +186,11 @@ export default function RouteKey() @{
 			}
 
 			.gap {
-				fill: color-mix(in oklch, var(--yellow) 55%, var(--sheet));
+				fill: color-mix(in oklch, var(--yellow) 55%, var(--figure-sheet));
+			}
+
+			html.dark .gap {
+				fill: color-mix(in oklch, var(--yellow) 40%, var(--cream));
 			}
 
 			.open .hatch {
@@ -194,7 +198,7 @@ export default function RouteKey() @{
 			}
 
 			.ink {
-				fill: var(--ink);
+				fill: var(--on-accent);
 			}
 
 			.hatch {
@@ -206,6 +210,11 @@ export default function RouteKey() @{
 
 			.light {
 				opacity: 0.5;
+			}
+
+			.faint,
+			.open .hatch {
+				stroke: var(--on-accent);
 			}
 
 			.faint {
@@ -239,7 +248,16 @@ export default function RouteKey() @{
 				cursor: grabbing;
 			}
 
+			/* Stays put under the pointer while the key lifts. */
+			.hit {
+				fill: transparent;
+				stroke: transparent;
+				stroke-width: 12;
+				pointer-events: all;
+			}
+
 			.lift {
+				pointer-events: none;
 				transform-box: fill-box;
 				transform-origin: center;
 				transition: transform 180ms ease;

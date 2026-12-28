@@ -1,0 +1,45 @@
+{
+	"event": "concepts-conditionals-boss-flee",
+	"range": [
+		600,
+		1200
+	],
+	"takes": [
+		{
+			"take": "a",
+			"says": "They run: a real recording of running through grass, about 1.1 s, fading as the party runs off the left edge",
+			"vary": {
+				"pitch": 1,
+				"gain": 1
+			},
+			"layers": [
+				{
+					"files": [
+						"freesound/411148.mp3@60+1100"
+					],
+					"env": {
+						"points": [
+							[
+								0,
+								1
+							],
+							[
+								700,
+								0.8
+							],
+							[
+								1100,
+								0
+							]
+						]
+					},
+					"gain": 0
+				}
+			],
+			"bus": {
+				"tail": -46,
+				"fade": 80
+			}
+		}
+	]
+}

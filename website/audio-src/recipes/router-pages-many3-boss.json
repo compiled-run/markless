@@ -1,0 +1,26 @@
+{
+	"event": "router-pages-many3-boss",
+	"range": [400, 1000],
+	"takes": [
+		{
+			"take": "a",
+			"says": "The boss arrives in his lair: the crack of a real thunderclap with a real heavy stone thud under it as he lands, about 800 ms",
+			"vary": { "pitch": 0.5, "gain": 1 },
+			"layers": [
+				{
+					"files": ["freesound/475094.mp3@175+800"],
+					"env": { "points": [[0, 1], [400, 0.6], [800, 0]] },
+					"gain": -2
+				},
+				{
+					"files": ["freesound/513694.mp3@95+450"],
+					"at": 30,
+					"filters": [{ "type": "lowshelf", "freq": 150, "gain": 3 }],
+					"env": { "points": [[0, 1], [200, 0.4], [450, 0]] },
+					"gain": -1
+				}
+			],
+			"bus": { "tail": -46, "fade": 60 }
+		}
+	]
+}

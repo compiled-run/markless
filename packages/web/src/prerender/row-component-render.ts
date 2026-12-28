@@ -43,6 +43,8 @@ import {
 	type SsrComposableView,
 } from './evaluator.ts';
 
+declare const __MARKLESS_ROW_PROP_VALUES__: boolean;
+
 export type RepeatRowComponentRender = {
 	readonly html: string;
 	readonly state: ProtocolStatePayload;
@@ -62,6 +64,7 @@ const SHARED_INSTANCE_NODE = /^(?:shared|storage):/;
  * paints from an empty queue and joins the DOM wrong, with a follow-up refresh to
  * correct it. A subtree-scoped id is instance-prefixed in page space, so only a
  * app-scoped instance answers here; what the graph lacks keeps its factory.
+ * The components inside this one read the same seeds, so theirs are added here.
  */
 function liveSharedInstanceSeeds(
 	surface: PrerenderDataSurface,
@@ -70,15 +73,22 @@ function liveSharedInstanceSeeds(
 	seeded: ReadonlyMap<string, unknown> | undefined,
 ): ReadonlyMap<string, unknown> | undefined {
 	let merged: Map<string, unknown> | undefined;
-	for (const initial of surface.components[componentName]?.initialValues ?? []) {
-		const graphNodeId = initial.graphNodeId;
-		if (!SHARED_INSTANCE_NODE.test(graphNodeId)) continue;
-		if (seeded?.has(graphNodeId) || merged?.has(graphNodeId)) continue;
+	const add = (graphNodeId: string) => {
+		if (seeded?.has(graphNodeId) || merged?.has(graphNodeId)) return;
 		const live = read(graphNodeId, []);
-		if (live === undefined) continue;
-		merged ??= new Map(seeded ?? []);
-		merged.set(graphNodeId, live);
-	}
+		if (live !== undefined) (merged ??= new Map(seeded ?? [])).set(graphNodeId, live);
+	};
+	for (const { graphNodeId } of surface.components[componentName]?.initialValues ?? [])
+		if (SHARED_INSTANCE_NODE.test(graphNodeId)) add(graphNodeId);
+	const seen = new Set<PrerenderDataDefinition>();
+	const addInside = (within: PrerenderDataSurface | undefined, name: string): void => {
+		const definition = within?.components[name];
+		if (!definition || seen.has(definition)) return;
+		seen.add(definition);
+		for (const graphNodeId of definition.pageCellIds ?? []) add(graphNodeId);
+		for (const edge of definition.edges ?? []) addInside(childEdgeSurface(within!, edge), edge.childComponentName);
+	};
+	addInside(surface, componentName);
 	return merged ?? seeded;
 }
 
@@ -107,6 +117,8 @@ export type RepeatRowComponentInput = {
 	readonly item: unknown;
 	readonly rowKey: unknown;
 	readonly rowIndex: number;
+	/** What the row's values that read page state too held when it was drawn, by source; absent, each is worked out now. */
+	readonly propValues?: ReadonlyMap<string, unknown>;
 	/** Set for a row of a nested list: its own repeat as the module spells it, and the row around it. */
 	readonly rowPlace?: Pick<SsrDataRow, 'repeatId' | 'repeatOuter'>;
 	/** The segments of the rows around a nested list's row, which lead its own as in the served page. */
@@ -135,15 +147,21 @@ export type RepeatRowComponentInput = {
 	readonly projectedView?: (
 		view: import('@markless/serializer').ProtocolViewPayload,
 		chunks: ReadonlyArray<PrerenderRenderData['chunks'][number]>,
-		projectionChunkId: string,
+		chunkId: string | undefined,
 		structure: SsrDataStructure,
 		idPrefix: string,
-	) => import('@markless/serializer').ProtocolViewPayload;
+	) => import('@markless/serializer').ProtocolViewPayload | undefined;
 };
 
 export function renderRepeatRowComponent(
-	input: RepeatRowComponentInput,
+	given: RepeatRowComponentInput,
 ): Awaitable<RepeatRowComponentRender> {
+	const input: RepeatRowComponentInput = {
+		...given,
+		// The resume loader spells what a symbol reads from the page; this render, like the server's, from the symbol's own file.
+		loadSymbol: (symbolId) =>
+			marklessThen(given.loadSymbol(symbolId) as Awaitable<{ readonly marklessScopedBase?: unknown } | undefined>, (loaded) => loaded?.marklessScopedBase ?? loaded),
+	};
 	// A refusal still answers as a rejection, so only a warm render skips the wait.
 	try {
 		if (!input.enclosingWidgetRoots?.size) return renderRowComponentEdge(input);
@@ -187,8 +205,21 @@ function renderRowComponentEdge(
 			? (graphNodeId, path) =>
 					input.read(marklessEnclosingWidgetGraphNodeId(graphNodeId, enclosingRoots), path)
 			: input.read;
-	const readDecision = (source: string | undefined, context: SsrDataReadContext | undefined) =>
-		source &&
+	// A component further down reads the row component's props by its place in the module.
+	const composer: PrerenderBoundComposer = {
+		symbolPrefix: ownerSymbolPrefix,
+		module: { rootPrefix: ownerSymbolPrefix, instanceReads: new Map([[ownerSymbolPrefix, read]]) },
+		...input.composer,
+		read,
+	};
+	const readDecision = (source: string | undefined, context: SsrDataReadContext | undefined) => {
+		if (
+			(typeof __MARKLESS_ROW_PROP_VALUES__ === 'undefined' || __MARKLESS_ROW_PROP_VALUES__) &&
+			input.propValues?.has(source!) &&
+			(!context || context.repeatItem === input.item)
+		)
+			return input.propValues.get(source!);
+		return source &&
 		definition.readResidue?.(
 			{ kind: 'authored-expression', source },
 			{
@@ -200,6 +231,7 @@ function renderRowComponentEdge(
 				idPrefix: ownerIdPrefix,
 			},
 		);
+	};
 	const ownerChunks = input.surface.renderData.chunks.filter(
 		(chunk) => chunk.componentName === input.ownerComponentName,
 	);
@@ -281,8 +313,8 @@ function renderRowComponentEdge(
 				elementIdScope: input.elementIdScope,
 				symbolPrefix: ownerSymbolPrefix + rowSegment + projectedEdge.symbolPrefix,
 				boundSymbols: projectedEdge.boundSymbols,
-				composer: { symbolPrefix: ownerSymbolPrefix, ...input.composer, read },
-				...(partSurface === input.surface && { module: input.composer?.module }),
+				composer,
+				...(partSurface === input.surface && { module: composer.module }),
 				graphProps: edgeRoutes(definition, projectedEdge, read),
 				loadSymbol: input.loadSymbol,
 				graph: undefined,
@@ -458,8 +490,8 @@ function renderRowComponentEdge(
 					elementIdScope: input.elementIdScope,
 					symbolPrefix: ownerSymbolPrefix + symbolPrefix,
 					boundSymbols: edge.boundSymbols,
-					composer: { symbolPrefix: ownerSymbolPrefix, ...input.composer, read },
-					...(childSurface === input.surface && { module: input.composer?.module }),
+					composer,
+					...(childSurface === input.surface && { module: composer.module }),
 					graphProps: edgeRoutes(definition, edge, read),
 					loadSymbol: input.loadSymbol,
 					graph: undefined,
@@ -509,39 +541,8 @@ function renderRowComponentEdge(
 					// Projected first, the order the served path pushes them in: the projection
 					// renders before the component it is written into.
 					const children = [...projected, child];
-					const asyncSnapshots = [...projectedOutputs, output].flatMap((composed) =>
-						(composed.state?.computed ?? []).flatMap((computed) =>
-							computed.async && computed.snapshot
-								? [{ graphNodeId: computed.graphNodeId, snapshot: computed.snapshot }]
-								: [],
-						),
-					);
-					// The row chunk is nothing but this edge, so the child's own structure IS the
-					// row's: view composition first, then state, the order composition requires.
-					const composition = marklessSsrComposeView(
-						output.structure!,
-						((projectionChunkId &&
-							input.projectedView?.(
-								definition.view,
-								ownerChunks,
-								projectionChunkId,
-								output.structure!,
-								ownerIdPrefix,
-							)) ??
-							emptyRowView()) as SsrComposableView,
-						definition.rowHosts?.follow?.(children) ?? children,
-						asyncSnapshots,
-						ownerIdPrefix,
-					);
-					const state = marklessSsrAttachSnapshots(
-						marklessComposeState(emptyRowState(), children),
-						asyncSnapshots,
-					);
-					return {
-						html: output.html,
-						state: state as unknown as ProtocolStatePayload,
-						view: composition.view as unknown as import('@markless/serializer').ProtocolViewPayload,
-					};
+					// The row chunk is nothing but this edge, so the child's own structure IS the row's.
+					return composeOwnerRow(definition, input, ownerChunks, projectionChunkId, output, children, [...projectedOutputs, output], []);
 					},
 				),
 			);
@@ -589,35 +590,53 @@ function renderRowChunk(
 			renderChild: scope.renderPart,
 			selectBranchArm: scope.selectBranchArm,
 		}),
-		(rendered) => {
-			const asyncSnapshots = scope.projectedOutputs.flatMap((composed) =>
-				(composed.state?.computed ?? []).flatMap((computed) =>
-					computed.async && computed.snapshot
-						? [{ graphNodeId: computed.graphNodeId, snapshot: computed.snapshot }]
-						: [],
-				),
-			);
-			// The owner's @try records, named by the row each one renders in.
-			const composition = marklessSsrComposeView(
-				rendered.structure,
-				{
-					...emptyRowView(),
-					asyncBoundaries: definition.view.asyncBoundaries,
-				} as unknown as SsrComposableView,
-				definition.rowHosts?.follow?.(scope.projected) ?? scope.projected,
-				asyncSnapshots,
-				scope.ownerIdPrefix,
-			);
-			return {
-				html: rendered.html,
-				state: marklessSsrAttachSnapshots(
-					marklessComposeState(emptyRowState(), scope.projected),
-					asyncSnapshots,
-				) as unknown as ProtocolStatePayload,
-				view: composition.view as unknown as import('@markless/serializer').ProtocolViewPayload,
-			};
-		},
+		// The owner's @try records, named by the row each one renders in.
+		(rendered) =>
+			composeOwnerRow(definition, input, scope.ownerChunks, rowChunkId, rendered, scope.projected, scope.projectedOutputs, definition.view.asyncBoundaries),
 	);
+}
+
+/** View composition first, then state, the order composition requires. */
+function composeOwnerRow(
+	definition: PrerenderDataDefinition,
+	input: RepeatRowComponentInput,
+	chunks: ReadonlyArray<PrerenderRenderData['chunks'][number]>,
+	chunkId: string | undefined,
+	{ html, structure }: { readonly html: string; readonly structure?: SsrDataStructure },
+	children: ReadonlyArray<MarklessSsrComposedChild>,
+	outputs: RowChunkScope['projectedOutputs'],
+	asyncBoundaries: import('@markless/serializer').ProtocolViewPayload['asyncBoundaries'],
+): RepeatRowComponentRender {
+	const idPrefix = input.idPrefix ?? '';
+	const asyncSnapshots = outputs.flatMap((composed) =>
+		(composed.state?.computed ?? []).flatMap((computed) =>
+			computed.async && computed.snapshot
+				? [{ graphNodeId: computed.graphNodeId, snapshot: computed.snapshot }]
+				: [],
+		),
+	);
+	const { view } = marklessSsrComposeView(
+		structure!,
+		{
+			...((definition.rowSpreads ?? input.projectedView)?.(
+				definition.view,
+				chunks,
+				chunkId,
+				structure!,
+				idPrefix,
+				input,
+			) ?? emptyRowView()),
+			asyncBoundaries,
+		} as SsrComposableView,
+		definition.rowHosts?.follow?.(children) ?? children,
+		asyncSnapshots,
+		idPrefix,
+	);
+	return {
+		html,
+		state: marklessSsrAttachSnapshots(marklessComposeState(emptyRowState(), children), asyncSnapshots),
+		view,
+	};
 }
 
 function emptyRowState(): ProtocolStatePayload {

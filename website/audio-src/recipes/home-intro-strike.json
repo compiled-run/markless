@@ -1,0 +1,35 @@
+{
+	"event": "home-intro-strike",
+	"range": [
+		60,
+		300
+	],
+	"takes": [
+		{
+			"take": "a",
+			"says": "Marker line through the old number: one real quick bold pen flick, about 110 ms, as the strike crosses the sticker's digit in 240 ms",
+			"vary": {
+				"pitch": 0.8,
+				"gain": 1
+			},
+			"layers": [
+				{
+					"files": [
+						"freesound/173079.mp3"
+					],
+					"filters": [
+						{
+							"type": "highpass",
+							"freq": 250
+						}
+					],
+					"gain": 0
+				}
+			],
+			"bus": {
+				"tail": -46,
+				"fade": 15
+			}
+		}
+	]
+}

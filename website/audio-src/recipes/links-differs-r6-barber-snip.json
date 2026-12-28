@@ -1,0 +1,26 @@
+{
+	"event": "links-differs-r6-barber-snip",
+	"range": [220, 450],
+	"takes": [
+		{
+			"take": "a",
+			"says": "Two quick snips of real barber's scissors (megashroom) as the new haircut appears",
+			"vary": { "pitch": 0.6, "gain": 1 },
+			"layers": [
+				{
+					"files": ["freesound/390169.mp3@225+160", "freesound/390169.mp3@545+170", "freesound/390169.mp3@880+190"],
+					"filters": [{ "type": "highpass", "freq": 200 }, { "type": "lowpass", "freq": 14000 }],
+					"env": { "points": [[0, 0], [8, 1], [50, 0.9], [160, 0]] }
+				},
+				{
+					"files": ["freesound/390169.mp3@545+170", "freesound/390169.mp3@880+190", "freesound/390169.mp3@225+160"],
+					"at": 150,
+					"filters": [{ "type": "highpass", "freq": 200 }, { "type": "lowpass", "freq": 14000 }],
+					"env": { "points": [[0, 0], [8, 1], [50, 0.9], [160, 0]] },
+					"gain": -2
+				}
+			],
+			"bus": { "tail": -46, "fade": 60 }
+		}
+	]
+}

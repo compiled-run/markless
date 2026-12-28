@@ -123,13 +123,9 @@ export default function MugStudio() @{
 	);
 
 	<div class="mascot">
-		<p class="saved-note">
-			Your choices are saved in this browser and follow you through the docs.
-		</p>
 		<div class="studio">
 			<section class="stage" aria-label="Mug preview">
 				<div class="stage-top">
-					<span class="eyebrow">A little daily companion</span>
 					<button
 						class="pause"
 						type="button"
@@ -186,7 +182,6 @@ export default function MugStudio() @{
 			<section class="motion-panel" aria-label="Animation controls">
 				<div class="section-title">
 					<h2>Make a little moment</h2>
-					<span>12 motions</span>
 				</div>
 				<div class="motions">
 					<button
@@ -522,14 +517,13 @@ export default function MugStudio() @{
 							}, 48000);
 						}}
 					>
-						{playing ? 'Stop tour' : 'Play all motions'}
+						{playing ? 'Stop' : 'Play all twelve'}
 						<span aria-hidden="true">{playing ? '■' : '▷'}</span>
 					</button>
-					<span class="play-note">A 48-second coffee break</span>
+					<span class="play-note">Four seconds each, 48 in all</span>
 				</div>
 				<div class="section-title glaze-title">
 					<h2>Pick a glaze</h2>
-					<span>Same mug. Your color.</span>
 				</div>
 				<div class="glazes" aria-label="Glaze">
 					<button
@@ -794,8 +788,7 @@ export default function MugStudio() @{
 					</button>
 				</div>
 				<div class="pour-title section-title">
-					<h2>Pour</h2>
-					<span>Latte art</span>
+					<h2>Latte art</h2>
 				</div>
 				<div class="pours" aria-label="Pour">
 					<button
@@ -907,7 +900,6 @@ export default function MugStudio() @{
 			<section class="expression-panel" aria-label="Expression controls">
 				<div class="section-title">
 					<h2>It’s all in the eyes</h2>
-					<span>Choose a face to try it on</span>
 				</div>
 				<div class="expressions">
 					<button
@@ -1872,10 +1864,9 @@ export default function MugStudio() @{
  .mascot { --spring: linear(0, 0.027 1.1%, 0.103 2.3%, 0.583 7.5%, 0.792 10.4%, 0.932 13.6%, 0.977 15.4%, 1.006 17.4%, 1.02 19.4%, 1.024 21.7%, 1 38.4%, 1); --snap: linear(0, 0.029 0.8%, 0.13 1.8%, 0.908 7.2%, 1.051 9.1%, 1.112 11.2%, 1.116 12.2%, 1.106 13.4%, 1.007 19.5%, 0.987 23.1%, 1.001 35%, 1); container-type: inline-size; margin: 1.5rem 0 2rem; color: var(--ink); }
  .studio { --lilac: #d9c8ef; --accent: #f3d567; display: grid; grid-template-columns: 1fr 1fr; border: 1px solid var(--ink); border-radius: 3px; box-shadow: 3px 3px 0 var(--lilac); background: color-mix(in srgb, var(--paper) 70%, transparent); overflow: clip; }
  .stage { min-width: 0; display: flex; flex-direction: column; border-right: 1px solid color-mix(in srgb, var(--ink) 25%, transparent); padding: 18px; }
- .stage-top { display: flex; align-items: start; justify-content: space-between; gap: 8px; }
- .eyebrow { font-size: 11px; line-height: 1.4; max-width: 100px; opacity: .7; }
+ .stage-top { display: flex; align-items: start; justify-content: end; gap: 8px; }
  button { font: inherit; color: inherit; cursor: pointer; border: 1px solid var(--ink); background: color-mix(in srgb, var(--paper) 85%, transparent); border-radius: 3px; box-shadow: 0 2px 0 var(--lilac); touch-action: manipulation; }
- button:hover { background: color-mix(in srgb, var(--lilac) 35%, var(--paper)); }
+ button:hover { background: color-mix(in srgb, var(--lilac) 14%, var(--paper)); }
  button:focus-visible { outline: 1px dashed var(--ink); outline-offset: 4px; }
  button[aria-pressed='true'] { background: color-mix(in srgb, var(--lilac) 48%, var(--paper)); border-color: var(--ink); box-shadow: none; }
  .pause { padding: 6px 8px; font-size: 12px; white-space: nowrap; }
@@ -1887,14 +1878,13 @@ export default function MugStudio() @{
  .motion-panel { padding: 20px 18px; min-width: 0; }
  .section-title { display: flex; align-items: baseline; justify-content: space-between; gap: 10px; margin-bottom: 13px; flex-wrap: wrap; }
  .section-title h2 { font-family: 'Joy Elia', cursive; font-size: 24px; line-height: 1.2; font-weight: 500; margin: 0; border: 0; padding: 0; text-shadow: -1px 1px 0 var(--lilac); }
- .section-title > span { font-size: 10px; opacity: .7; }
  .motions { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 7px; }
  .motion-pick { min-height: 62px; display: grid; place-content: center; gap: 2px; padding: 5px 2px; font-size: 12px; line-height: 1.3; }
  .motion-icon { width: 32px; height: 28px; fill: none; stroke: currentColor; stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round; justify-self: center; overflow: visible; }
  .playback { margin: 16px 0 24px; display: grid; gap: 6px; }
  .play { display: flex; align-items: center; justify-content: space-between; gap: 12px; background: var(--accent); color: #292728; border-color: #292728; padding: 9px 12px; font-size: 13px; box-shadow: 0 2px 0 var(--lilac); }
  .play:hover { background: #ffe28a; }
- .play-note { font-size: 10px; opacity: .65; }
+ .play-note { font-size: 12px; opacity: .75; }
  .glaze-title { margin-bottom: 10px; }
  .glazes { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 5px; }
  .glaze-pick, .glaze-pick[aria-pressed='true'], .glaze-pick:hover { border: 0; background: transparent; box-shadow: none; }
@@ -1911,7 +1901,7 @@ export default function MugStudio() @{
  .pours { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 6px; }
  .pour-pick { min-height: 44px; padding: 6px 2px; font-size: 12px; }
  @container (max-width: 800px) { .expressions { grid-template-columns: repeat(4, minmax(0, 1fr)); } }
- @container (max-width: 620px) { .studio { display: block; } .stage { position: sticky; top: var(--header-height); z-index: 3; display: grid; grid-template-columns: 125px minmax(0, 1fr); gap: 4px 10px; align-items: center; padding: 8px 12px; border-right: 0; border-bottom: 1px solid var(--ink); background: var(--paper); } .stage-top { grid-column: 2; grid-row: 1; align-self: end; } .eyebrow { display: none; } .drawing { --mug-width:125px; --mug-height:150px; grid-column: 1; grid-row: 1 / span 2; min-height: 150px; } .stage-caption { grid-column: 2; grid-row: 2; align-self: start; text-align: left; min-height: 0; } .stage-caption strong { font-size: 17px; } .stage-caption span { font-size: 11px; } .motion-panel { padding: 20px 16px; } .motion-pick { font-size: 12px; } .expressions { grid-template-columns: repeat(4, minmax(0, 1fr)); } .face-pick { font-size: 12px; } .face-pick span { overflow-wrap: anywhere; } .swatch { height: 27px; } .glaze-pick { font-size: 11px; } }
+ @container (max-width: 620px) { .studio { display: block; } .stage { position: sticky; top: var(--header-height); z-index: 3; display: grid; grid-template-columns: 125px minmax(0, 1fr); gap: 4px 10px; align-items: center; padding: 8px 12px; border-right: 0; border-bottom: 1px solid var(--ink); background: var(--paper); } .stage-top { grid-column: 2; grid-row: 1; align-self: end; justify-content: start; }.drawing { --mug-width:125px; --mug-height:150px; grid-column: 1; grid-row: 1 / span 2; min-height: 150px; } .stage-caption { grid-column: 2; grid-row: 2; align-self: start; text-align: left; min-height: 0; } .stage-caption strong { font-size: 17px; } .stage-caption span { font-size: 11px; } .motion-panel { padding: 20px 16px; } .motion-pick { font-size: 12px; } .expressions { grid-template-columns: repeat(4, minmax(0, 1fr)); } .face-pick { font-size: 12px; } .face-pick span { overflow-wrap: anywhere; } .swatch { height: 27px; } .glaze-pick { font-size: 11px; } }
  
  .decoration-controls { grid-column:1/-1; padding:18px; border-top:1px solid color-mix(in srgb,var(--ink) 25%,transparent); }
  .decoration-grid { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:18px; }

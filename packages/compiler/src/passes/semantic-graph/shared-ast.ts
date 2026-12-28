@@ -1,4 +1,4 @@
-import type { Expression, Node } from '@markless/yuku/yuku';
+import type { ClassDeclaration, Expression, Node } from '@markless/yuku/yuku';
 import { is } from '@markless/yuku/yuku/utils';
 import {
 	analyzeModule,
@@ -153,6 +153,35 @@ export function soleDefinition(
 	return declared && declarations.length === 1 && !references.some(({ isWrite }) => isWrite)
 		? declaredValue(declared, semantic)
 		: null;
+}
+
+type ModuleOrigin = { readonly specifier: string; readonly name: string };
+
+/** The module an export passes on a name of, and that name: `*` for the whole module; undefined for one this module declares. */
+export function exportOrigin(
+	{ fromName, kind, local, specifier }: ModuleSemantics['exports'][number],
+	semantic: ModuleSemantics,
+): ModuleOrigin | undefined {
+	if (specifier !== null) return { specifier, name: kind === 'reExport' ? (fromName ?? '*') : '*' };
+	return local ? importOrigin(local, semantic) : undefined;
+}
+
+/** The module a name is imported from, and what it is called there: `*` for the whole module. */
+export function importOrigin(
+	binding: ModuleBinding,
+	semantic: ModuleSemantics,
+): ModuleOrigin | undefined {
+	const entry = semantic.imports.find(({ local, typeOnly }) => local === binding && !typeOnly);
+	return entry && { specifier: entry.specifier, name: entry.kind === 'named' ? (entry.name ?? '*') : '*' };
+}
+
+/** The class declaration a name stands for; null for any other binding. */
+export function declaredClass(
+	{ declarations: [name] }: ModuleBinding,
+	semantic: ModuleSemantics,
+): ClassDeclaration | null {
+	const parent = name && semantic.parentOf(name);
+	return parent?.type === 'ClassDeclaration' && parent.id === name ? parent : null;
 }
 
 /** A node with the casts and parentheses around it, which leave it the same value, and what holds the result. */

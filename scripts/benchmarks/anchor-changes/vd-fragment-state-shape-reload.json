@@ -1,0 +1,110 @@
+{
+	"changes": [
+		{
+			"surface": "perf-guards",
+			"path": [
+				"loadWeight",
+				"linux-x64",
+				"bench /",
+				"jsGzipBytes"
+			],
+			"delta": 54,
+			"reason": "a tab whose inline navigation script is from another framework version loads its next page as a document; the state shape rides in the inline navigation config of every page that navigates in place (the bench pages link to each other)",
+			"date": "2026-12-18"
+		},
+		{
+			"surface": "perf-guards",
+			"path": [
+				"loadWeight",
+				"linux-x64",
+				"bench /records",
+				"jsGzipBytes"
+			],
+			"delta": 54,
+			"reason": "a tab whose inline navigation script is from another framework version loads its next page as a document; the state shape rides in the inline navigation config of every page that navigates in place (the bench pages link to each other)",
+			"date": "2026-12-18"
+		},
+		{
+			"surface": "perf-guards",
+			"path": [
+				"loadWeight",
+				"linux-x64",
+				"bench /settings",
+				"jsGzipBytes"
+			],
+			"delta": 54,
+			"reason": "a tab whose inline navigation script is from another framework version loads its next page as a document; the state shape rides in the inline navigation config of every page that navigates in place (the bench pages link to each other)",
+			"date": "2026-12-18"
+		},
+		{
+			"surface": "perf-guards",
+			"path": [
+				"runtimeModules",
+				"router/vite/entries/fragment-entry"
+			],
+			"delta": 113,
+			"reason": "a tab whose inline navigation script is from another framework version loads its next page as a document instead of throwing; only pages that navigate in place load this module",
+			"date": "2026-12-18"
+		},
+		{
+			"surface": "perf-guards",
+			"path": [
+				"loadWeight",
+				"linux-x64",
+				"docs /ui/accordion",
+				"jsGzipBytes"
+			],
+			"delta": 44,
+			"reason": "a tab whose inline navigation script is from another framework version loads its next page as a document; the state shape rides in the navigation code of every page that navigates in place",
+			"date": "2026-12-26"
+		},
+		{
+			"surface": "perf-guards",
+			"path": [
+				"loadWeight",
+				"linux-x64",
+				"docs /",
+				"jsGzipBytes"
+			],
+			"delta": 44,
+			"reason": "a tab whose inline navigation script is from another framework version loads its next page as a document; the state shape rides in the navigation code of every page that navigates in place",
+			"date": "2026-12-26"
+		},
+		{
+			"surface": "perf-guards",
+			"path": [
+				"loadWeight",
+				"linux-x64",
+				"docs / playground",
+				"jsGzipBytes"
+			],
+			"delta": 33,
+			"reason": "a tab whose inline navigation script is from another framework version loads its next page as a document; the state shape rides in the navigation code of every page that navigates in place",
+			"date": "2026-12-26"
+		},
+		{
+			"surface": "perf-guards",
+			"path": [
+				"loadWeight",
+				"linux-x64",
+				"docs /concepts/state",
+				"jsGzipBytes"
+			],
+			"delta": 44,
+			"reason": "a tab whose inline navigation script is from another framework version loads its next page as a document; the state shape rides in the navigation code of every page that navigates in place",
+			"date": "2026-12-26"
+		},
+		{
+			"surface": "perf-guards",
+			"path": [
+				"loadWeight",
+				"linux-x64",
+				"docs /concepts/state playground",
+				"jsGzipBytes"
+			],
+			"delta": 33,
+			"reason": "a tab whose inline navigation script is from another framework version loads its next page as a document; the state shape rides in the navigation code of every page that navigates in place",
+			"date": "2026-12-26"
+		}
+	]
+}

@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { art, BAR } from './screen.ts';
+import { spriteArt } from './sprite.ts';
 
 const drawn = art();
 
@@ -26,5 +27,16 @@ import type { art as drawing } from './screen.ts';
 export const art: ReturnType<typeof drawing> = ${JSON.stringify(drawn, null, '\t')};
 `;
 		await expect(module).toMatchFileSnapshot('./screen.art.ts');
+	});
+
+	it('freezes the ink button with its outlines in a sprite file (run with -u after changing screen.ts)', async () => {
+		const sprite = spriteArt(drawn.button);
+		const module = `// Written by screen.test.ts from screen.ts. Run \`vp test -u\` to refresh.
+import type { art as drawing } from './screen.ts';
+
+export const button: ReturnType<typeof drawing>['button'] = ${JSON.stringify(sprite.art, null, '\t')};
+`;
+		await expect(module).toMatchFileSnapshot('./button.art.ts');
+		await expect(sprite.svg).toMatchFileSnapshot('./button.ink.svg');
 	});
 });

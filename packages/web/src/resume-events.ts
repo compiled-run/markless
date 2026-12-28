@@ -1,3 +1,4 @@
+import type { InteractionInput } from './debug-channel.ts';
 import type { RuntimeGraph } from '@markless/runtime';
 import {
 	PROTOCOL_IDLE_EVENT_NAME,
@@ -66,7 +67,7 @@ const loadSubmitHold = () => (submitHold ??= import('./submit-hold.ts').catch(()
 // What a form sent in place carried when the runtime heard its press; a handler's form is read when the handler runs.
 const pressRecords = new WeakMap<object, string>();
 const submittedForm = (event: ResumeDomEvent) =>
-	event.type === 'submit' && event.target?.tagName === 'FORM' ? (event.target as unknown as HTMLFormElement) : undefined;
+	event.type === 'submit' && event.target?.tagName === 'FORM' ? (event.target as Element as HTMLFormElement) : undefined;
 
 export type ResumeRowEventMatch = {
 	readonly repeat: ResumeKeyedRepeatRecord;
@@ -251,12 +252,12 @@ export function marklessEndFocusCommit(dispatch: number): void {
 
 // A key pressed while an earlier dispatch ran goes where that dispatch's handler then put focus, as if it had run at once.
 function keyTargetAfterHandlerFocus(event: ResumeDomEvent, root: ResumeDomElement) {
-	const key = event as unknown as KeyboardEvent;
+	const key = event;
 	const active =
 		key.key &&
 		key.isTrusted &&
 		lastHandlerFocus &&
-		lastHandlerFocus[1] > key.timeStamp &&
+		lastHandlerFocus[1] > key.timeStamp! &&
 		lastHandlerFocus[0];
 	return active &&
 		active !== event.target &&
@@ -409,8 +410,8 @@ export function createEventWiring(input: {
 		if (typeof __MARKLESS_DEBUG_ENABLED__ !== 'undefined' && __MARKLESS_DEBUG_ENABLED__)
 			trackDebug(
 				recordDebugInteraction(
-					input.root as unknown as Element,
-					element as unknown as Element,
+					input.root,
+					element,
 					record.eventName,
 					{
 						kind: 'resume-record',
@@ -487,7 +488,7 @@ export function createEventWiring(input: {
 		// The crossing that woke this runtime happened before the wiring existed,
 		// and a resting pointer sends no second one; the boot leaves it here.
 		preloadSymbolsFor(
-			(input.root as unknown as { readonly __marklessPrimedHover?: ResumeDomElement })
+			(input.root as ResumeDomElement & { readonly __marklessPrimedHover?: ResumeDomElement })
 				.__marklessPrimedHover,
 			() => PRESS_EVENT_NAMES,
 		);
@@ -511,8 +512,8 @@ export function createEventWiring(input: {
 		if (typeof __MARKLESS_DEBUG_ENABLED__ !== 'undefined' && __MARKLESS_DEBUG_ENABLED__)
 			trackDebug(
 				recordDebugInteraction(
-					input.root as unknown as Element,
-					host as unknown as Element,
+					input.root,
+					host,
 					match.rowEvent.eventName,
 					{
 						kind: 'row-record',
@@ -807,7 +808,7 @@ export function createEventWiring(input: {
 		const form = submittedForm(event);
 		const userActionToken: DispatchSpan = {
 			open: true,
-			control: event.type === 'submit' ? undefined : (element as unknown as Element),
+			control: event.type === 'submit' ? undefined : element,
 		};
 		// What the hold's repeat check compares with: the form as the handler reads it, or as an in-place send took it.
 		let sent: string | undefined;
@@ -823,6 +824,15 @@ export function createEventWiring(input: {
 			const rowScope = marklessRecordRowScope(hostNodeId, input.graph, (record as ResumeEventRecord).forwarded);
 			const locals = await prepare(rowScope);
 			// A widget rooted inside this row files its handles under the row, which only the row-scoped qualifier reaches.
+			const runHere: NonNullable<ResumeSymbolContext['callSymbol']> = (symbol, symbolId, context) =>
+				runAsDispatchOwn(userActionToken, () =>
+					marklessRunAtCurrentTarget(context.event, element, symbol, {
+						...context,
+						...(rowScope && marklessIsBoundSymbolId(symbolId)
+							? marklessRowScopedSymbolContext(context as DispatchSymbolContext, rowScope)
+							: {}),
+					}),
+				);
 			const runSymbol = async (
 				symbolId: string,
 				context: DispatchSymbolContext,
@@ -834,21 +844,14 @@ export function createEventWiring(input: {
 				let quiet = false;
 				try {
 					const symbol = await input.loadSymbol(symbolId);
+					if (symbol.marklessCalls)
+						context = (await symbol.marklessCalls(symbol, symbolId, context)) as DispatchSymbolContext;
 					quiet = context.quietTurn === true;
 					if (quiet) graph.markQuietStart?.();
 					marklessControlEditsRead(event);
 					if (form && !held) sent ??= submitRecord(form);
 					// A write sent in this synchronous run is this dispatch's own.
-					const result = runAsDispatchOwn(userActionToken, () =>
-						marklessRunAtCurrentTarget(context.event, element, symbol, {
-							...context,
-							...(rowScope && marklessIsBoundSymbolId(symbolId)
-								? marklessRowScopedSymbolContext(context, rowScope)
-								: {}),
-							invokeCallback,
-							invokeSymbol,
-						}),
-					);
+					const result = runHere(symbol, symbolId, context);
 					// The hold covers the callee's synchronous run; its writes after an await land when they happen.
 					releaseFlush?.();
 					if (typeof (result as PromiseLike<unknown> | undefined)?.then !== 'function') return result;
@@ -860,7 +863,7 @@ export function createEventWiring(input: {
 							.then((module) =>
 								module?.holdSubmit(
 									form,
-									(event as unknown as SubmitEvent).submitter,
+									event.submitter as HTMLElement | null,
 									sent!,
 									record.authoredSubmitAriaDisabled,
 									painted,
@@ -919,7 +922,8 @@ export function createEventWiring(input: {
 				userActionToken,
 			} as DispatchSymbolContext;
 			const invokeCallback = (symbolId: string, args: ReadonlyArray<unknown>) =>
-				invokeSymbol(symbolId, { ...baseContext, args, invokeCallback, invokeSymbol });
+				invokeSymbol(symbolId, { ...baseContext, args });
+			Object.assign(baseContext, { invokeCallback, invokeSymbol, callSymbol: runHere, loadSymbol: input.loadSymbol });
 			for (const symbolId of record.symbolIds) {
 				activeSymbolId = symbolId;
 				await runSymbol(symbolId, baseContext);
@@ -936,7 +940,7 @@ export function createEventWiring(input: {
 						// The submission is this dispatch's own save, so its reload is the one the form's hold waits for.
 						(module) =>
 							runAsDispatchOwn(userActionToken, () =>
-								module.sendInPlace(event as unknown as SubmitEvent, kept, record, pressRecords.get(event) ?? submitRecord(form!), (end) => {
+								module.sendInPlace(event as ResumeDomEvent & SubmitEvent, kept, record, pressRecords.get(event) ?? submitRecord(form!), (end) => {
 									hold = Promise.resolve(end);
 									// Waiting on the answer is this dispatch's own await, so the next gesture starts now.
 									options.releaseQueue?.();
@@ -1033,7 +1037,7 @@ export function marklessRowScopedSymbolContext(
 	};
 }
 
-function recordDebugInteraction(root: Element, element: Element, eventName: string, record: any) {
+function recordDebugInteraction(root: Element, element: Element, eventName: string, record: InteractionInput) {
 	const rootRef = new WeakRef(root),
 		elementRef = new WeakRef(element);
 	return import('./debug-channel.ts')
@@ -1140,7 +1144,7 @@ function trackPropagationStops(
 	readonly stoppedImmediate: () => boolean;
 	readonly release: () => void;
 } {
-	const host = event as unknown as Record<string, unknown>;
+	const host = event as ResumeDomEvent & Record<string, unknown>;
 	// Native dispatch can clear cancelBubble before the lazy handoff resumes.
 	let stopped = initiallyStopped || host.cancelBubble === true;
 	// stopImmediatePropagation is the DOM's own answer for several listeners on

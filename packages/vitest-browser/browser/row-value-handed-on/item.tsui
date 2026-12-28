@@ -1,0 +1,5 @@
+import { Mark } from './mark.tsui';
+
+export function FileItem({ name, on, onPick }: { name: string; on: boolean; onPick: () => void }) @{
+	<li onClick={onPick}><Mark text={name} on={on} /></li>
+}

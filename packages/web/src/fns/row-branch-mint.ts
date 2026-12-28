@@ -121,7 +121,7 @@ function mintArm(
 	if (!arm) return [];
 	const host = parent.ownerDocument as MintingDocument,
 		nodes = markupNodes<ResumeDomNode>(host.createElement!('template'), arm.html, parent as MarkupParent),
-		holder = (nodes[0] as { readonly parentNode?: ResumeDomNode | null } | undefined)?.parentNode;
+		holder = nodes[0]?.parentNode;
 	const texts = arm.textSlots ?? [],
 		attributes = arm.attributeSlots ?? [],
 		anchors = texts.map((slot) => nodeAtPath(nodes, slot.path) as ReplaceableNode | undefined),
@@ -130,7 +130,7 @@ function mintArm(
 		throw new Error(`MARKLESS_REPEAT_ROW_MINT_EMPTY: ${branch.branchId} arm ${String(values[0])}`);
 	for (const [at, slot] of attributes.entries())
 		writeAttribute(
-			hosts[at] as AttributableNode & Record<string, unknown>,
+			hosts[at] as AttributableNode,
 			slot.name,
 			values[1 + texts.length + at],
 			hosts[at]!.getAttribute?.(slot.name),
@@ -163,7 +163,7 @@ function slotWrites(
 		const value = after[at];
 		if (Object.is(value, before[at])) continue;
 		const [address, source] = targets[at - from] ?? [];
-		const element = address && (marklessElementAt(holder, address) as (AttributableNode & Record<string, unknown>) | undefined);
+		const element = address && (marklessElementAt(holder, address) as AttributableNode | undefined);
 		if (!element) return;
 		if (at - from < texts) {
 			if (Array.from(element.childNodes ?? []).some((kid, index) => index || kid.nodeType !== 3))
@@ -188,7 +188,7 @@ function slotTargets(owner: Template | Arm, sample: ResumeDomNode): ReadonlyArra
 	targets = [...texts, ...(owner.attributeSlots ?? [])].map((slot, at) => {
 		const path = at < texts.length ? slot.path.slice(0, -1) : slot.path,
 			element = nodeAtPath(nodes, path) as AttributableNode | undefined,
-			address = templateAddress(nodes, path, blocks);
+			address = templateAddress(nodes, path, blocks, slot.fromEnd);
 		return element?.nodeType === 1 && address && (at >= texts.length || element.childNodes?.length === 1)
 			? ([address, element] as const)
 			: undefined;
@@ -198,8 +198,8 @@ function slotTargets(owner: Template | Arm, sample: ResumeDomNode): ReadonlyArra
 }
 
 function parse(html: string, sample: ResumeDomNode): ReadonlyArray<ResumeDomNode> {
-	const host = (sample as ResumeDomElement).ownerDocument!.createElement!('template');
-	return markupNodes<ResumeDomNode>(host, html, (sample as { readonly parentNode?: MarkupParent }).parentNode);
+	const host = sample.ownerDocument!.createElement!('template');
+	return markupNodes<ResumeDomNode>(host, html, sample.parentNode);
 }
 
 function markerBlocks(owner: Template | Arm, nodes: ReadonlyArray<ResumeDomNode>): ReadonlySet<ResumeDomNode> {
@@ -216,13 +216,17 @@ function templateAddress(
 	nodes: ReadonlyArray<ResumeDomNode>,
 	path: ReadonlyArray<number>,
 	blocks: ReadonlySet<ResumeDomNode>,
+	fromEnd: ReadonlyArray<number> = [],
 ): number[] | undefined {
 	const address: number[] = [];
 	let siblings = nodes;
-	for (const index of path) {
+	for (const [depth, index] of path.entries()) {
 		const node = siblings[index];
 		if (node?.nodeType !== 1) return;
-		address.push(siblings.slice(0, index).filter((sibling) => sibling.nodeType === 1 || blocks.has(sibling)).length);
+		const steps = siblings.filter((sibling) => sibling.nodeType === 1 || blocks.has(sibling)),
+			step = steps.indexOf(node);
+		// The rows of a list in front of it are only in the live row.
+		address.push(fromEnd.includes(depth) ? step - steps.length : step);
 		siblings = Array.from(node.childNodes ?? []);
 	}
 	return address;
@@ -267,30 +271,30 @@ function patchBranches(
 	return true;
 }
 
-// Where a branch's shown arm stands in a live row: between its anchor pair in the marker's element, or the row itself.
+// Where a branch's shown arm stands in a live row: between its anchor pair, or the row itself.
 export function armRange(
 	row: ResumeDomElement,
 	repeat: ResumeKeyedRepeatRecord,
 	branch: BranchSlot,
 ): ArmRange | undefined {
-	const template = repeat.rowTemplate!;
-	if (rowIsBranch(template)) return { childNodes: [row] };
-	let address = markerParents.get(branch);
-	if (!address) {
-		const nodes = parse(template.html, row);
-		address = templateAddress(nodes, branch.path.slice(0, -1), markerBlocks(template, nodes));
-		if (!address) return;
-		markerParents.set(branch, address);
-	}
+	if (branch.path.length && rowIsBranch(repeat.rowTemplate!)) return { childNodes: [row] };
 	const id = anchorId(repeat, branch),
-		children = Array.from(marklessElementAt({ childNodes: [row] }, address)?.childNodes ?? []),
-		start = children.findIndex((node) => isAnchor(node, `markless:branch:${id}`)),
-		end = children.findIndex((node, at) => at > start && isAnchor(node, `/markless:branch:${id}`));
-	if (start < 0 || end < 0) return;
-	return { childNodes: children.slice(start + 1, end), end: children[end] };
+		childNodes: Linked[] = [];
+	let node = markerIn(row, `markless:branch:${id}`);
+	while ((node = node?.nextSibling) && !isAnchor(node, `/markless:branch:${id}`)) childNodes.push(node);
+	return node ? { childNodes, end: node } : undefined;
 }
 
-const markerParents = new WeakMap<object, number[]>();
+type Linked = ResumeDomNode & { readonly firstChild?: Linked | null; readonly nextSibling?: Linked | null };
+
+function markerIn(within: Linked, data: string): Linked | null | undefined {
+	let node = within.firstChild;
+	for (; node; node = node.nextSibling) {
+		const found = isAnchor(node, data) ? node : markerIn(node, data);
+		if (found) return found;
+	}
+	return node;
+}
 
 function isAnchor(node: ResumeDomNode, data: string): boolean {
 	return node.nodeType === 8 && (node as { readonly data?: string }).data === data;

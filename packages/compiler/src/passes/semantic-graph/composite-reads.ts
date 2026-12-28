@@ -10,6 +10,7 @@ import {
 	walkNode,
 } from '../../ast/nodes.ts';
 import { expressionSource } from '../../ast/source.ts';
+import { placeAuthored, rememberAuthored } from '../../authored-positions.ts';
 import type {
 	SemanticGraphAlias,
 	SemanticGraphBinding,
@@ -28,12 +29,13 @@ import {
 	rootBindsInsideRegion,
 	resolvedSymbolAt,
 } from './collect-expressions.ts';
-import { repeatRowBindsName } from './collect-repeat.ts';
+import { repeatRowBindsName, staticRootIdentifier } from './collect-repeat.ts';
 import { resolveSharedInstanceGraphPath } from './collect-shared.ts';
 import {
 	armShownGuard,
 	collectDefinitionReads,
 	markArmGuardDependencies,
+	spliceNestedRenames,
 } from './render-local-inline.ts';
 import type { WalkState } from './types.ts';
 import { rememberComputedBody, type ComputedBody } from './storage-lookup.ts';
@@ -84,6 +86,8 @@ export type CompositeReadOptions = {
 	/** A branch condition and a recombined expression say yes: `(a as T).b` reads `a.b`. Alone in a text such a read stays with
 	 * the server, which `{(http.locals as Locals).id}` depends on. */
 	readonly throughTypeAssertions?: boolean;
+	/** `(rows ?? []).length` and `new Set(rows).size` read what the value before the member reads. */
+	readonly workedOutMembers?: boolean;
 };
 
 type ArrowReadOptions = CompositeReadOptions & {
@@ -109,6 +113,7 @@ export function isCompositeTemplateExpression(
 			((hasOptionalLink(node.expression) && !isDottedPath(node.expression)) ||
 				isCompositeTemplateExpression(node.expression, options))) ||
 		readsThroughDynamicKey(node) ||
+		(options.workedOutMembers === true && (node.type === 'NewExpression' || readsWorkedOutMember(node))) ||
 		(options.methodCalls === true &&
 			(isMethodCallExpression(node) || isNamedFunctionCall(node))) ||
 		// `delete` mutates rather than reads; the read collector already refuses it,
@@ -236,13 +241,22 @@ export function pureCompositeReadSources(
 	if (node.type === 'BinaryExpression') {
 		return joinReadSources([
 			pureCompositeReadSources(node.left, state, options),
-			pureCompositeReadSources(node.right, state, options),
+			branchReadSources(node.right, state, options),
 		]);
+	}
+	if (node.type === 'NewExpression' && options.workedOutMembers === true) {
+		const constructor = staticRootIdentifier(node.callee);
+		if (!constructor || !isModuleOrGlobal(constructor, state)) return null;
+		return joinReadSources(
+			node.arguments.map((argument) => callOperandReadSources(argument, state, options)),
+		);
 	}
 	if (node.type === 'UnaryExpression') {
 		if (node.operator === 'delete') return null;
 		return pureCompositeReadSources(node.argument, state, options);
 	}
+	if (node.type === 'SequenceExpression')
+		return joinReadSources(node.expressions.map((part) => branchReadSources(part, state, options)));
 	if (node.type === 'TemplateLiteral') {
 		return joinReadSources(
 			node.expressions.map((part) => pureCompositeReadSources(part, state, options)),
@@ -292,10 +306,12 @@ function methodCallReadSources(
 function callOperandReadSources(
 	operand: Node,
 	state: WalkState,
-	options: CompositeReadOptions,
+	options: ArrowReadOptions,
 ): ReadonlyArray<GraphReadSource> | null {
 	// `({ live }).live(item.label)` stays an expression the render runs, with its imports.
 	const node = operand.type === 'ParenthesizedExpression' ? operand : unwrapTypeAssertion(operand);
+	if (node.type === 'SpreadElement' && options.workedOutMembers === true)
+		return callOperandReadSources(node.argument, state, options);
 	if (node.type === 'ObjectExpression') {
 		return joinReadSources(
 			node.properties.map((property) => {
@@ -331,7 +347,7 @@ export function arrowReadSources(
 	options: ArrowReadOptions,
 ): ReadonlyArray<GraphReadSource> | null {
 	if (options.arrowArguments !== true || async || body.type === 'BlockStatement') return null;
-	return pureCompositeReadSources(body, state, {
+	return callOperandReadSources(body, state, {
 		...options,
 		arrowRegions: [...(options.arrowRegions ?? []), { start, end }],
 	});
@@ -343,6 +359,29 @@ function callsModuleFunction({ name, start }: Identifier, state: WalkState): boo
 	if (symbolId === null) return GLOBAL_CONVERSION_FUNCTIONS.has(name);
 	return semantic.bindings[symbolId]!.scope.kind === 'module';
 }
+
+function isModuleOrGlobal({ start }: Identifier, state: WalkState): boolean {
+	const semantic = state.semantic();
+	const symbolId = resolvedSymbolAt(semantic, start);
+	return symbolId === null || semantic.bindings[symbolId]!.scope.kind === 'module';
+}
+
+// A member of anything but a name: a call, a literal, a choice between values.
+function readsWorkedOutMember(node: Node): boolean {
+	if (node.type !== 'MemberExpression') return false;
+	let root: Node = node;
+	while (is.oneOf(root, VALUE_WRAPPERS)) root = root.type === 'MemberExpression' ? root.object : root.expression;
+	return !is.oneOf(root, ['Identifier', 'ThisExpression']);
+}
+
+const VALUE_WRAPPERS = [
+	'ChainExpression',
+	'MemberExpression',
+	'ParenthesizedExpression',
+	'TSAsExpression',
+	'TSNonNullExpression',
+	'TSSatisfiesExpression',
+] as const;
 
 // A member chain with a `[key]` whose key is not a literal: `LABELS[tone]`, `rows[index].label`.
 function readsThroughDynamicKey(node: Node): boolean {
@@ -357,6 +396,14 @@ function memberReadSources(
 	options: CompositeReadOptions,
 ): ReadonlyArray<GraphReadSource> | null {
 	const { object, property, computed } = node;
+	if (options.workedOutMembers === true && readsWorkedOutMember(node)) {
+		let value: Node = object;
+		while (value.type === 'ParenthesizedExpression') value = value.expression;
+		return joinReadSources([
+			callOperandReadSources(value, state, options),
+			computed ? pureCompositeReadSources(property, state, options) : [],
+		]);
+	}
 	// An optional link can short-circuit, so the read stops at the value before it, as a computed() body's does.
 	if (hasOptionalLink(node)) {
 		return computed
@@ -450,9 +497,10 @@ export function collectCompositeTemplateExpression(
 	const readSources = pureCompositeReadSources(node, state, options);
 	if (!readSources) return null;
 
+	const spliced = spliceNestedRenames(node, state);
 	return mintTemplateExpressionComputed(
-		expressionSource(node, state.source),
-		readSources,
+		spliced?.source ?? expressionSource(node, state.source),
+		spliced ? joinReadSources([readSources, spliced.reads])! : readSources,
 		state,
 		options.scope,
 		false,
@@ -472,9 +520,10 @@ export function collectLiteralTemplateExpression(
 	if (node.type !== 'ArrayExpression' && node.type !== 'ObjectExpression') return null;
 	const readSources = callOperandReadSources(node, state, options);
 	if (!readSources) return null;
+	const spliced = spliceNestedRenames(node, state);
 	return mintTemplateExpressionComputed(
-		expressionSource(node, state.source),
-		readSources,
+		spliced?.source ?? expressionSource(node, state.source),
+		spliced ? joinReadSources([readSources, spliced.reads])! : readSources,
 		state,
 		undefined,
 		false,
@@ -568,6 +617,19 @@ export function mintTemplateExpressionComputed(
 	const graphNodeId = `computed:templateExpression:${index}`;
 	const nativeExpression =
 		NATIVE_FACTS && node && state.nativeFacts ? nativeCollectors(state.nativeFacts).expression(node) : undefined;
+	const functionSource = (value: string, shown: string | undefined) =>
+		shown
+			? `() => (${shown}) ? ${value} : undefined`
+			: `() => ${node && opensWithObjectLiteral(node) ? `(${value})` : value}`;
+	const { authoredTexts } = state.graph;
+	const writtenAt = node?.start ?? state.currentComponentBodyStart;
+	if (authoredTexts && writtenAt !== null)
+		rememberAuthored(
+			authoredTexts,
+			functionSource(expression, guard?.source),
+			writtenAt,
+			functionSource(placeAuthored(authoredTexts, expression, writtenAt, state.source), guard?.source),
+		);
 	const binding: SemanticGraphBinding = {
 		id: graphNodeId,
 		name: `marklessTemplateExpression${index}`,
@@ -575,10 +637,8 @@ export function mintTemplateExpressionComputed(
 		writable: false,
 		async: false,
 		asyncCapable: false,
-		functionSource: guard
-			? `() => (${guard.source}) ? ${expression} : undefined`
-			: `() => ${node && opensWithObjectLiteral(node) ? `(${expression})` : expression}`,
-		...writtenAtField(node?.start ?? state.currentComponentBodyStart),
+		functionSource: functionSource(expression, guard?.source),
+		...writtenAtField(writtenAt),
 		dependencies: uniqueDependencies(guard ? [...dependencies, ...guard.reads] : dependencies),
 		...(nativeExpression ? { nativeExpression } : {}),
 		...(joinsText ? { joinsText: true as const } : {}),

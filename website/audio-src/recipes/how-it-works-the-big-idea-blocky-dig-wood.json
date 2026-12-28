@@ -1,0 +1,40 @@
+{
+	"event": "how-it-works-the-big-idea-blocky-dig-wood",
+	"range": [
+		100,
+		500
+	],
+	"takes": [
+		{
+			"take": "a",
+			"says": "Knock out a planks block: a real piece of wood dropped (CosmoX45)",
+			"vary": {
+				"pitch": 0.5,
+				"gain": 1
+			},
+			"layers": [
+				{
+					"files": [
+						"freesound/723568.mp3",
+						"freesound/723568.mp3",
+						"freesound/723568.mp3"
+					],
+					"filters": [
+						{
+							"type": "highpass",
+							"freq": 80
+						}
+					],
+					"env": {
+						"attack": 0.5,
+						"decay": 220
+					}
+				}
+			],
+			"bus": {
+				"tail": -48,
+				"fade": 40
+			}
+		}
+	]
+}

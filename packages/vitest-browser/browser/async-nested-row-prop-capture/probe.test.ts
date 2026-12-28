@@ -51,8 +51,7 @@ for (const { name, Probe } of depths) {
 }
 
 // The row is in the document before its records register; the first flush after them must not rewind text no handler has read.
-test('CSR: text typed into an owner row the moment it is placed is the text its draft saves', async () => {
-	const container = (await render(ProbeDepth1)).container as HTMLElement;
+async function typesAtPlacement(container: HTMLElement) {
 	const typedAtPlacement = new Promise<HTMLElement>((resolve) => {
 		const observer = new MutationObserver(() => {
 			const list = container.querySelectorAll<HTMLElement>('[data-todos]')[1];
@@ -72,6 +71,14 @@ test('CSR: text typed into an owner row the moment it is placed is the text its 
 		.poll(() => list.querySelector('[data-saving-row] [data-confirmed]')?.textContent, LOADS)
 		.toBe('Typed at placement');
 	expect(saveCalls().map((call) => call.title)).toEqual(['Typed at placement']);
+}
+
+test('CSR: text typed into an owner row the moment it is placed is the text its draft saves', async () => {
+	await typesAtPlacement((await render(ProbeDepth1)).container as HTMLElement);
+});
+
+test('SSR: text typed into an owner row the moment it is placed is the text its draft saves', async () => {
+	await typesAtPlacement((await renderSSR(ProbeDepth1)).container as HTMLElement);
 });
 
 // renderSSR resolves its component by static import name, so each fixture gets its own call.

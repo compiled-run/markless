@@ -1,0 +1,37 @@
+import { computed, state } from '@markless/core';
+
+function Door() @{
+	let presses = state(0);
+	const shut = () => presses > 0;
+	function label() {
+		return 'door';
+	}
+	const late = () => 'never';
+	<section>
+		<p data-door title={shut() ? 'shut' : 'open'}>{label()} {late()} {shut() ? 'shut' : 'open'}</p>
+		<button data-press-door onClick={() => { presses = presses + 1; }}>Door</button>
+	</section>
+}
+
+function Sign({ label, onTurn }: { label: string; onTurn: () => void }) @{
+	<section>
+		<p data-sign>{label}</p>
+		<button data-turn onClick={() => onTurn()}>Turn</button>
+	</section>
+}
+
+export default function Shop() @{
+	let hour = state(9);
+	let late = state('no');
+	const shut = computed(() => hour > 17);
+	const notice = computed(() => (shut ? 'come back' : 'come in'));
+	<main>
+		<Door />
+		<Sign label={shut ? 'sign closed' : 'sign open'} onTurn={() => { late = shut ? 'yes' : 'early'; }} />
+		<p data-text class={shut ? 'closed' : 'opened'} attach={(element) => { element.setAttribute('data-first', shut ? 'closed' : 'opened'); }}>{shut ? 'closed' : 'open'} {notice} {late}</p>
+		@if (shut) {
+			<b data-night>night</b>
+		}
+		<button data-later onClick={() => { hour = hour + 10; }}>Later</button>
+	</main>
+}

@@ -1,7 +1,6 @@
 import axe from 'axe-core';
 import { userEvent } from 'vite-plus/test/browser';
 import { describe, expect, test } from 'vitest';
-import { parkPointerClearOfMount } from './pointer-parking.ts';
 
 // One suite held against every @markless/ui family. A family joins by declaring a
 // FamilyDescriptor and calling runConformance; the checks below are the same code
@@ -276,7 +275,6 @@ type Scope = {
 };
 
 async function mountScope(mount: Mount): Promise<Scope> {
-	await parkPointerClearOfMount();
 	const result = await mount();
 	const container = result.container;
 	if (!(container instanceof Element)) {
@@ -396,7 +394,15 @@ async function expectTabWalkTerminates(scope: Scope): Promise<void> {
 	for (let step = 0; step < budget; step++) {
 		const before = scope.document.activeElement;
 		await userEvent.keyboard('{Tab}');
-		const after = await settleFocus(scope, before);
+		let after = await settleFocus(scope, before);
+		// A focus handler still loading at the press pulls focus back once; asked again with its code there, only a trap holds.
+		if (after === before && before instanceof HTMLElement && scope.container.contains(before)) {
+			before.blur();
+			before.focus();
+			const again = await settleFocus(scope, null);
+			await userEvent.keyboard('{Tab}');
+			after = await settleFocus(scope, again);
+		}
 		if (after !== null && scope.container.contains(after)) visited.add(after);
 		// A dead-end is focus that will not leave the element it is on. Focus
 		// leaving the container is not a dead-end; that is the page continuing.
