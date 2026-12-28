@@ -1,4 +1,5 @@
 import { computed, state } from '@markless/core';
+import { loading } from './loads.ts';
 
 function Ticker({ symbol }: { symbol: string }) @{
 	<b data-ticker>{symbol}</b>
@@ -10,12 +11,12 @@ export function ForecastDesk() @{
 	let volume = state(5);
 	const weather = computed(async () => {
 		const at = city;
-		await new Promise((resolve) => setTimeout(resolve, at === 'Oslo' ? 10 : 400));
+		await loading('weather', at === 'Oslo');
 		return { sky: 'Sky ' + at };
 	});
 	const stocks = computed(async () => {
 		const m = market;
-		await new Promise((resolve) => setTimeout(resolve, m === 'A' ? 10 : 1_300));
+		await loading('stocks', m === 'A');
 		return { top: 'Top ' + m, rows: m === 'A' ? [{ code: 'x' }, { code: 'y' }] : [{ code: 'z' }] };
 	});
 	const summary = computed(() => 'Forecast: ' + weather.sky);
