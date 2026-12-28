@@ -1,0 +1,34 @@
+import { state } from '@markless/core';
+import { Tile } from '../lib/Tile.tsui';
+
+export default function Page() @{
+	let columns = state([
+		{ id: 'todo', cards: [{ id: 'a' }, { id: 'b' }] },
+		{ id: 'done', cards: [{ id: 'c' }] },
+	]);
+
+	<main>
+		@for (const column of columns; key column.id) {
+			<ul
+				id={column.id}
+				style="width: 300px; min-height: 140px"
+				onDragOver={(event) => event.preventDefault()}
+				onDrop={(event) => {
+					event.preventDefault();
+					const id = event.dataTransfer?.getData('text/plain') || 'nothing';
+					columns = columns.map((each) => ({
+						...each,
+						cards: [
+							...each.cards.filter((card) => card.id !== id),
+							...(each.id === column.id ? [{ id }] : []),
+						],
+					}));
+				}}
+			>
+				@for (const card of column.cards; key card.id) {
+					<Tile id={card.id} />
+				}
+			</ul>
+		}
+	</main>
+}
