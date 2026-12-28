@@ -847,7 +847,7 @@ function replaceRow(
 	if (path && path.length && row.rowRoot.nodeType === 1) refocus(parent, [[row.rowRoot, path]]);
 }
 
-function sameItem(left: unknown, right: unknown, depth: number): boolean {
+export function sameItem(left: unknown, right: unknown, depth: number): boolean {
 	if (Object.is(left, right)) return true;
 	if (!left || !right || typeof left !== 'object' || typeof right !== 'object' || depth > 32)
 		return false;

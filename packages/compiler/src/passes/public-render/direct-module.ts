@@ -17,6 +17,7 @@ import { createPublicProtocolView } from './view-filter.ts';
 export function emitDirectPublicRenderModule(input: {
 	readonly rootSelection: PublicRenderRootSelection | null;
 	readonly componentCount: number;
+	readonly listsBesideNodes: ReadonlyArray<string> | undefined;
 	readonly publicRenderPlan: PublicRenderPlanArtifact;
 	readonly renderData: RenderDataArtifact;
 	readonly protocolState: PublicRenderModuleInput['protocolState'];
@@ -28,7 +29,7 @@ export function emitDirectPublicRenderModule(input: {
 		!input.renderData.root ||
 		!componentName ||
 		input.componentCount !== 1 ||
-		!canEmitPublicRenderModule(input.renderData)
+		!canEmitPublicRenderModule(input.renderData, input.listsBesideNodes)
 	) {
 		return '';
 	}

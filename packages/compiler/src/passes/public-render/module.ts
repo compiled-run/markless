@@ -78,6 +78,7 @@ export function emitPublicRenderModule(input: PublicRenderModuleInput): PublicRe
 		? emitDirectPublicRenderModule({
 				rootSelection,
 				componentCount,
+				listsBesideNodes: input.semanticGraph.markup.listsBesideNodes,
 				publicRenderPlan: input.publicRenderPlan,
 				renderData: input.renderData,
 				protocolState: input.protocolState,
