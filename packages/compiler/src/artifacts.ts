@@ -1013,6 +1013,8 @@ export type ModuleGraphInterfaceArtifact = {
 			readonly rowTextRuns?: true;
 			/** Present when this component's tree holds a keyed repeat whose `@empty` arm shows a live value. */
 			readonly emptyArmSlots?: true;
+			/** Present when this component's tree holds a keyed repeat that text follows. */
+			readonly textBesideRows?: true;
 			/** Present when this component's tree holds an @if or @switch that more than its props decides. */
 			readonly stateBranch?: true;
 			/**

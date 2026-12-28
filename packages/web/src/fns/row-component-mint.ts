@@ -40,7 +40,6 @@ import {
 	servedEmptyArm,
 	shownRowGraph,
 	slotValue,
-	firstRowPlace,
 	writeAttribute,
 	type RowMintGraph,
 	type RowRangeWrap,
@@ -166,7 +165,8 @@ export type RowComponentMintApi = {
 	readonly releaseRows: (rows: ReadonlyArray<ResumeRowRoot>, staying: ReadonlySet<ResumeRowRoot>) => void;
 	readonly renderEmptyArm: typeof renderEmptyArm;
 	readonly servedEmptyArm: typeof servedEmptyArm;
-	readonly firstRowPlace: typeof firstRowPlace;
+	/** Only on a page with a list that text follows. */
+	readonly firstRowPlace?: ReturnType<typeof import('./text-beside-rows.ts').marklessTextBesideRows>['firstRowPlace'];
 	readonly focusPath: typeof focusPath;
 	readonly refocus: typeof refocus;
 	readonly patchRow: typeof patchRow;
@@ -271,7 +271,6 @@ export function marklessRowComponentMint(
 		},
 		renderEmptyArm,
 		servedEmptyArm,
-		firstRowPlace,
 		focusPath,
 		patchRow,
 		refocus,

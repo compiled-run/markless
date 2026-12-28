@@ -1,0 +1,58 @@
+{
+	"changes": [
+		{
+			"surface": "fixture-runtime",
+			"path": [
+				"modules",
+				"@fixtures/vite-csr",
+				"web/resume-keyed-repeats"
+			],
+			"delta": 223,
+			"reason": "An empty list between two texts is drawn with a comment that keeps its place.",
+			"date": "2026-12-28"
+		},
+		{
+			"surface": "fixture-runtime",
+			"path": [
+				"modules",
+				"@fixtures/vite-csr",
+				"web/ssr-data/renderer"
+			],
+			"delta": 43,
+			"reason": "An empty list between two texts is drawn with a comment that keeps its place.",
+			"date": "2026-12-28"
+		},
+		{
+			"surface": "fixture-runtime",
+			"path": [
+				"modules",
+				"@fixtures/vite-plus",
+				"web/resume-keyed-repeats"
+			],
+			"delta": 223,
+			"reason": "An empty list between two texts is drawn with a comment that keeps its place.",
+			"date": "2026-12-28"
+		},
+		{
+			"surface": "fixture-runtime",
+			"path": [
+				"modules",
+				"@fixtures/vite-plus",
+				"web/ssr-data/renderer"
+			],
+			"delta": 43,
+			"reason": "An empty list between two texts is drawn with a comment that keeps its place.",
+			"date": "2026-12-28"
+		},
+		{
+			"surface": "perf-guards",
+			"path": [
+				"runtimeModules",
+				"web/ssr-data/renderer"
+			],
+			"delta": 43,
+			"reason": "An empty list between two texts is drawn with a comment that keeps its place.",
+			"date": "2026-12-28"
+		}
+	]
+}

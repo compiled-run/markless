@@ -520,11 +520,8 @@ function applyKeyedRepeatRowOrder(
 	// Every attach and detach is reported to the pinned census, or later indexes shift.
 	const census = censusRoot(parent),
 		staying = new Set(nextRows),
-		lastStaying = currentRows.findLast((row) => staying.has(row)),
-		// Asked while the rows that leave still show where they stood.
-		place = lastStaying
-			? undefined
-			: mint?.firstRowPlace?.(parent, repeat, currentNodes.at(-1) ?? arm.nodes.at(-1));
+		lastStaying = currentRows.findLast((row) => staying.has(row));
+	let place = currentRows[0] ? undefined : mint?.firstRowPlace?.(parent, repeat, arm.nodes.at(-1));
 	if (arm.mounted && nextRows.length > 0 && arm.nodes.length > 0) {
 		for (const node of arm.nodes) mutableParent.removeChild?.(node);
 		if (census) spliceDomOrderCensus(census, arm.nodes, []);
@@ -548,16 +545,16 @@ function applyKeyedRepeatRowOrder(
 				slots.values.delete(rowKey);
 			}
 	const left = currentRows.filter((rowRoot) => !staying.has(rowRoot)).flatMap(rowNodes);
-	for (const rowRoot of currentRows)
+	for (const rowRoot of currentRows) {
 		if (staying.has(rowRoot)) continue;
-		else if (rowRoot.nodeType !== 1)
-			for (const node of rowNodes(rowRoot)) mutableParent.removeChild?.(node);
-		else {
-			mint?.dropRow?.(rowRoot, repeat);
-			mint?.leaveRow?.(rowRoot);
-			mutableParent.removeChild?.(rowRoot);
-			(rowRoot as DisposedRepeatRow).__marklessRowParent = parent;
-		}
+		const element = rowRoot.nodeType === 1 && rowRoot;
+		if (element) mint?.dropRow?.(element, repeat);
+		// Asked once the row's own comments are gone; the last row to leave has the answer.
+		if (!lastStaying) place = mint?.firstRowPlace?.(parent, repeat, rowNodes(rowRoot).at(-1));
+		if (element) mint?.leaveRow?.(element);
+		for (const node of rowNodes(rowRoot)) mutableParent.removeChild?.(node);
+		(rowRoot as DisposedRepeatRow).__marklessRowParent = parent;
+	}
 	const anchor =
 		rangeEnd ??
 		place ??
@@ -599,12 +596,12 @@ function applyKeyedRepeatRowOrder(
 // Rows counted from the start go right after the last row or the elements before them, ahead of an @if after them.
 function rowsAnchor(parent: ResumeDomElement, repeat: ResumeKeyedRepeatRecord, last?: ResumeDomNode) {
 	if (repeat.rowEndOffset !== undefined)
-		return (repeat.textBeside && (last as Sibling)?.nextSibling) || undefined;
+		return repeat.textBeside && (last as Sibling)?.nextSibling;
 	const offset = rowsFrom(parent, repeat);
 	let node = (last ?? elementChildren(parent)[offset - 1]) as Sibling | null | undefined;
 	node = node ? node.nextSibling : (pageNodes(parent)[0] as Sibling | undefined);
 	while (!last && node?.nodeType === 3) node = node.nextSibling;
-	return node ?? undefined;
+	return node;
 }
 type MountedEmptyArm = { mounted: boolean; nodes: ReadonlyArray<ResumeDomNode> };
 type MutableRepeatParent = ResumeDomElement & {
