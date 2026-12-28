@@ -1,0 +1,20 @@
+const picks = ['1', '2', '3'];
+
+// A refused form with nothing loaded in its @try, and a page a visitor returns to it from.
+export default function Pick() @{
+	<div data-page="pick">
+		<i></i>
+		@try {
+			<form method="post" action="/api/pick">
+				@for (const pick of picks; key pick) {
+					<button name="pick" value={pick}>{pick}</button>
+				}
+			</form>
+		} @catch (error) {
+			<p data-refused>
+				<b>{error.message}</b>
+				<a href="/pick">Try another</a>
+			</p>
+		}
+	</div>
+}

@@ -15,7 +15,7 @@ async function warnings(body: string, read = "list.join('-')", markup = MARKUP, 
 		filename: 'src/page.tsui',
 		symbols: [],
 		importedFunctionWrites: importedFunctionWrites as typeof ANSWERED,
-		source: `import { element, state } from '@markless/core';
+		source: `import { computed, element, state } from '@markless/core';
 import { load, makeLog, viewer } from './load.ts';
 class Counter { count = 1; }
 export default ${body.includes('await') ? 'async ' : ''}function Page() @{
@@ -119,4 +119,46 @@ export default function Page() @{
 	expect(inEditor('const list: number[] = []; for (const x of [1]) { list.push(x); n += x; }', 'list.length')).toEqual([
 		'MARKLESS_BODY_CHANGE_NOT_REPEATED',
 	]);
+});
+
+test.each([
+	[
+		'set after an await',
+		'const got = await load(); n = got.length;',
+		['Make `n` a `computed(async () => ...)` that does the waiting itself, and show it inside a `@try`.'],
+	],
+	[
+		'set by an async function the body calls',
+		'const fill = async () => { n = await load(); }; fill();',
+		['Make `n` a `computed(async () => ...)` that does the waiting itself, and show it inside a `@try`.'],
+	],
+	[
+		'set after an await, with a second state worked out from it',
+		'let m = state(0); n = await load(); m = n + 1;',
+		['Make `n` a `computed(async () => ...)`', 'or make it a `computed(() => ...)`. `m` is changed'],
+	],
+	[
+		'an object from elsewhere, with one field changed',
+		"let own = state(viewer()); own.name = 'Bo';",
+		['Change a copy: `let own = state({ ...viewer() });`.'],
+	],
+	[
+		'a list from elsewhere, with an item added',
+		'let own = state(load().names); own.push(1);',
+		['Change a copy: `let own = state([...load().names]);`.'],
+	],
+	['set with a computed', 'const twice = computed(() => n * 2); n = twice + 1;', ['with the computed `twice`']],
+])('a state %s is reported with what to do', async (_, body, advice) => {
+	const reported = await warnings(body, 'n');
+	expect(reported.map(({ severity }) => severity)).toEqual(advice.map(() => 'warning'));
+	for (const [index, text] of advice.entries()) expect(reported[index]?.message).toContain(text);
+});
+
+test.each([
+	['set from values the body has', 'n = 5; for (const x of [1, 2]) n += x;'],
+	['set only by a handler', 'const add = async () => { n = await load(); };'],
+	['set from a timer', 'setTimeout(() => { n = 2; });'],
+	['started from a copy', "let own = state({ ...viewer() }); own.name = 'Bo';"],
+])('a state %s is not reported', async (_, body) => {
+	expect(await warnings(body, 'n')).toEqual([]);
 });
