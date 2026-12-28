@@ -1,0 +1,64 @@
+{
+	"changes": [
+		{
+			"surface": "perf-guards",
+			"path": [
+				"loadWeight",
+				"linux-x64",
+				"docs /",
+				"jsGzipBytes"
+			],
+			"delta": 70,
+			"reason": "text between a component's tags in a list row follows the page: the code that builds component rows, which the docs pages load, fills it in, and the playground's compiler learns to place it",
+			"date": "2026-12-28"
+		},
+		{
+			"surface": "perf-guards",
+			"path": [
+				"loadWeight",
+				"linux-x64",
+				"docs /concepts/state",
+				"jsGzipBytes"
+			],
+			"delta": 70,
+			"reason": "text between a component's tags in a list row follows the page: the code that builds component rows, which the docs pages load, fills it in, and the playground's compiler learns to place it",
+			"date": "2026-12-28"
+		},
+		{
+			"surface": "perf-guards",
+			"path": [
+				"loadWeight",
+				"linux-x64",
+				"docs /ui/accordion",
+				"jsGzipBytes"
+			],
+			"delta": 70,
+			"reason": "text between a component's tags in a list row follows the page: the code that builds component rows, which the docs pages load, fills it in, and the playground's compiler learns to place it",
+			"date": "2026-12-28"
+		},
+		{
+			"surface": "perf-guards",
+			"path": [
+				"loadWeight",
+				"linux-x64",
+				"docs / scroll",
+				"jsGzipBytes"
+			],
+			"delta": 342,
+			"reason": "text between a component's tags in a list row follows the page: the code that builds component rows, which the docs pages load, fills it in, and the playground's compiler learns to place it",
+			"date": "2026-12-28"
+		},
+		{
+			"surface": "perf-guards",
+			"path": [
+				"loadWeight",
+				"linux-x64",
+				"docs /concepts/state scroll",
+				"jsGzipBytes"
+			],
+			"delta": 342,
+			"reason": "text between a component's tags in a list row follows the page: the code that builds component rows, which the docs pages load, fills it in, and the playground's compiler learns to place it",
+			"date": "2026-12-28"
+		}
+	]
+}

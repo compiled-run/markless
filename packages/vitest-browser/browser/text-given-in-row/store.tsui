@@ -1,0 +1,6 @@
+import { shared, state } from '@markless/core';
+
+export const useCart = shared(() => {
+	let many = state(1);
+	return { many, more: () => { many++; } };
+});
