@@ -10,6 +10,7 @@ import type {
 	ViteBuilder,
 	ViteDevServer,
 } from 'vite';
+import { bundledFile } from '../bundled-file.ts';
 import { isCSSRequest } from 'vite';
 import type { OutputOptions } from 'rolldown';
 import { resolve } from 'pathe';
@@ -143,6 +144,8 @@ export interface MarklessViteOptions extends MarklessRolldownOptions {
 
 type MarklessOutputOptions = OutputOptions | OutputOptions[] | undefined;
 type InternalMarklessRolldownOptions = MarklessRolldownOptions & {
+	lastSavedText?: (file: string) => string | undefined;
+	readSavedText?: (file: string) => Promise<string | undefined>;
 	chunkImportMap?: boolean;
 	documentStylesheets?: boolean;
 	emitResumeModules?: boolean;
@@ -197,6 +200,11 @@ export function markless(options: MarklessViteOptions = {}): Plugin[] {
 		...rest,
 		packing: nativePackingEnabled(options),
 		chunkImportMap: options.experimentalNativePacking === true,
+		lastSavedText(file) {
+			const accepted = acceptedTsrxSources.get(file);
+			return accepted?.timestamp === undefined ? undefined : accepted.sources[0];
+		},
+		readSavedText: (file) => bundledFile(file, 'text'),
 	};
 	const sources = createModuleSources(buildTextLoader);
 	rolldownOptions.sources = sources;

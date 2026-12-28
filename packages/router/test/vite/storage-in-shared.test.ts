@@ -96,6 +96,38 @@ export default function Home() @{
 	</main>
 }
 `,
+	'lib/Again.tsui': `import { computed } from '@markless/core';
+import { cart } from './Cart.tsui';
+
+export default function Again() @{
+	const last = computed(async () => {
+		await new Promise((done) => setTimeout(done, 50));
+		return 'mug';
+	});
+	<section>
+		@try {
+			<button type="button" data-late onClick={() => cart.add('mug')}>{last}</button>
+		} @pending {
+			<p>Loading</p>
+		}
+	</section>
+}
+`,
+	'pages/opened.tsui': `import { state } from '@markless/core';
+import Count from '../lib/Cart.tsui';
+import Again from '../lib/Again.tsui';
+
+export default function Opened() @{
+	let open = state(false);
+	<main>
+		<Count />
+		<button type="button" data-open onClick={() => (open = !open)}>Open</button>
+		@if (open) {
+			<Again />
+		}
+	</main>
+}
+`,
 	'lib/Cart.tsui': `import { computed, shared, storage } from '@markless/core';
 
 export const cart = shared(() => {
@@ -283,6 +315,15 @@ test('a page built ahead of time shows the value saved in this browser from its 
 
 		await page.locator('[data-flip]').click();
 		await expect.poll(() => text(page, '[data-lamp]')).toBe('on');
+	});
+});
+
+test('in a part opened later, a handler reads a shared computed from its first press', async () => {
+	await withPage(async (page) => {
+		await load(page, '/opened');
+		await page.locator('[data-open]').click();
+		await page.locator('[data-late]').click();
+		await expect.poll(() => text(page, '[data-count]')).toBe('1');
 	});
 });
 

@@ -86,6 +86,22 @@ test('wake-try/NestedTryOwnValue.tsui: an inner @try and its outer @try each ref
 	});
 }, 120_000);
 
+test('late-mount/SettleOnlyButton.tsui: the only button of a page is in a @try that arrives later', async () => {
+	await withWokenPage('late-mount/SettleOnlyButton.tsui', async (tab) => {
+		await tab.locator('[data-tap]').click();
+		await expect.poll(() => texts(tab, '[data-taps]')).toEqual(['1/0']);
+		await expect.poll(() => texts(tab, '[data-tap]')).toEqual(['Tap 1']);
+		await tab.locator('[data-tap]').dispatchEvent('dblclick');
+		await expect.poll(() => texts(tab, '[data-taps]')).toEqual(['1/1']);
+	});
+}, 120_000);
+
+test('late-mount/SettleOnlySeen.tsui: an onVisible in a @try that arrives later runs without a press', async () => {
+	await withWokenPage('late-mount/SettleOnlySeen.tsui', async (tab) => {
+		await expect.poll(() => texts(tab, '[data-seen]')).toEqual(['1']);
+	});
+}, 120_000);
+
 test('wake-try/RowTry.tsui: each keyed row over a state list settles its own @try and follows writes', async () => {
 	await withWokenPage('wake-try/RowTry.tsui', async (tab) => {
 		await expect.poll(() => texts(tab, '[data-count]')).toEqual(['Pen: 3', 'Ink: 5']);
