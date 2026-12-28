@@ -2,7 +2,7 @@ import { execFileSync } from 'node:child_process';
 import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { describe, expect, it } from 'vitest';
+import { beforeAll, describe, expect, it } from 'vitest';
 import { collectTsrxModuleDiagnostics, compileTsrxModule } from '../../packages/compiler/src/index.ts';
 import { errorIndex } from '../components/docs/errors/errors-index.ts';
 import { guides } from '../components/docs/errors/guides.ts';
@@ -231,6 +231,11 @@ describe('entries/ and the two lists made from it', () => {
 });
 
 describe('the committed error data', () => {
+	let raisedCodes: ReturnType<typeof scanCodes>;
+	beforeAll(() => {
+		raisedCodes = scanCodes(readSourceFiles());
+	});
+
 	// A child process, because shiki's wasm engine loads under Node but not under Vite's module runner.
 	it('matches a fresh scan of packages/*/src, so a new or changed code fails here until it is regenerated', () => {
 		const script = new URL('./errors.ts', import.meta.url).pathname;
@@ -240,7 +245,7 @@ describe('the committed error data', () => {
 	}, 60_000);
 
 	it('has a raised code behind every hand-written guide', () => {
-		expect(orphanGuides(scanCodes(readSourceFiles()))).toEqual([]);
+		expect(orphanGuides(raisedCodes)).toEqual([]);
 	});
 
 	it('gives every code a plain title and an area, and names no code that is not raised', async () => {
@@ -271,7 +276,7 @@ describe('the committed error data', () => {
 	});
 
 	it('serves every code the diagnostics page links to', () => {
-		const known = new Set(scanCodes(readSourceFiles()).map((entry) => entry.code));
+		const known = new Set(raisedCodes.map((entry) => entry.code));
 		const page = readFileSync(
 			new URL('../pages/tooling/diagnostics.mdx', import.meta.url),
 			'utf8',
