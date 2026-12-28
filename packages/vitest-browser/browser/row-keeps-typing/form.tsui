@@ -1,0 +1,49 @@
+import { state } from '@markless/core';
+import { Far, FarWhole } from './far.tsui';
+
+type FieldProps = { id: string; value: string; onChange: (text: string) => void };
+
+function Required({ id, value, onChange }: FieldProps) @{
+	<label><input id={id} value={value} onInput={(event) => onChange(event.currentTarget.value)} />@if (!value) { <em>required</em> }</label>
+}
+function Area({ id, value, onChange }: FieldProps) @{
+	<label><textarea id={id} value={value} onInput={(event) => onChange(event.currentTarget.value)} />@if (!value) { <em>required</em> }</label>
+}
+function Short({ id, value, onChange }: FieldProps) @{
+	<label><input id={id} value={value} onInput={(event) => onChange(event.currentTarget.value)} />{value.length < 3 ? 'too short' : ''}</label>
+}
+function Clearable({ id, value, onChange }: FieldProps) @{
+	<div>@if (value) { <button type="button" data-clear={id} onClick={() => onChange('')}>clear</button> }<input id={id} value={value} onInput={(event) => onChange(event.currentTarget.value)} /></div>
+}
+function Clear({ onClear }: { onClear: () => void }) @{
+	<button type="button" onClick={() => onClear()}>clear</button>
+}
+function Cleared({ id, value, onChange }: FieldProps) @{
+	<label><input id={id} value={value} onInput={(event) => onChange(event.currentTarget.value)} />@if (value) { <Clear onClear={() => onChange('')} /> }</label>
+}
+function Tries() @{
+	let count = state(0);
+	<button type="button" data-try onClick={() => count++}>tried {count}</button>
+}
+function Counted({ id, value, onChange }: FieldProps) @{
+	<div><input id={id} value={value} onInput={(event) => onChange(event.currentTarget.value)} />@if (value) { <Tries /> }</div>
+}
+function Letters({ id, value, onChange }: FieldProps) @{
+	<div><input id={id} value={value} onInput={(event) => onChange(event.currentTarget.value)} />@if (value) { <ul>@for (const letter of [...value]; key letter) { <li>{letter}</li> }</ul> }</div>
+}
+
+export function Form() @{
+	let fields = state([{ id: 'name', value: '' }, { id: 'email', value: '' }]);
+	<main>
+		<section data-at="required">@for (const field of fields; key field.id) { <Required id={'required-' + field.id} value={field.value} onChange={(text) => { fields = fields.map((one) => (one.id === field.id ? { ...one, value: text } : one)); }} /> }</section>
+		<section data-at="area">@for (const field of fields; key field.id) { <Area id={'area-' + field.id} value={field.value} onChange={(text) => { fields = fields.map((one) => (one.id === field.id ? { ...one, value: text } : one)); }} /> }</section>
+		<section data-at="far">@for (const field of fields; key field.id) { <Far id={'far-' + field.id} value={field.value} onChange={(text) => { fields = fields.map((one) => (one.id === field.id ? { ...one, value: text } : one)); }} /> }</section>
+		<section data-at="far-whole">@for (const field of fields; key field.id) { <FarWhole id={'far-whole-' + field.id} value={field.value} onChange={(text) => { fields = fields.map((one) => (one.id === field.id ? { ...one, value: text } : one)); }} /> }</section>
+		<section data-at="short">@for (const field of fields; key field.id) { <Short id={'short-' + field.id} value={field.value} onChange={(text) => { fields = fields.map((one) => (one.id === field.id ? { ...one, value: text } : one)); }} /> }</section>
+		<section data-at="clearable">@for (const field of fields; key field.id) { <Clearable id={'clearable-' + field.id} value={field.value} onChange={(text) => { fields = fields.map((one) => (one.id === field.id ? { ...one, value: text } : one)); }} /> }</section>
+		<section data-at="cleared">@for (const field of fields; key field.id) { <div><Cleared id={'cleared-' + field.id} value={field.value} onChange={(text) => { fields = fields.map((one) => (one.id === field.id ? { ...one, value: text } : one)); }} /></div> }</section>
+		<section data-at="counted-within">@for (const field of fields; key field.id) { <div><Counted id={'counted-within-' + field.id} value={field.value} onChange={(text) => { fields = fields.map((one) => (one.id === field.id ? { ...one, value: text } : one)); }} /></div> }</section>
+		<section data-at="counted">@for (const field of fields; key field.id) { <Counted id={'counted-' + field.id} value={field.value} onChange={(text) => { fields = fields.map((one) => (one.id === field.id ? { ...one, value: text } : one)); }} /> }</section>
+		<section data-at="letters">@for (const field of fields; key field.id) { <Letters id={'letters-' + field.id} value={field.value} onChange={(text) => { fields = fields.map((one) => (one.id === field.id ? { ...one, value: text } : one)); }} /> }</section>
+	</main>
+}

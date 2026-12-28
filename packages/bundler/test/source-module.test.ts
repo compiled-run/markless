@@ -34,6 +34,17 @@ const baseInput = {
 	symbolRoutes: [],
 };
 
+test('only a page that can hold a shared() definition loads the shared() half of the graph', () => {
+	const install = 'installMarklessSharedPlane();';
+
+	expect(emitResumeModule({ ...baseInput, holdsShared: true })).toContain(install);
+	expect(emitResumeModule(baseInput)).not.toContain(install);
+
+	expect(emitSourceModule({ ...baseInput, holdsShared: true })).toContain(install);
+	expect(emitSourceModule(baseInput)).not.toContain(install);
+	expect(emitSourceModule({ ...baseInput, environment: 'server', holdsShared: true })).not.toContain(install);
+});
+
 test('emitSourceModule keeps full resume behind a dynamic handoff', () => {
 	const code = emitSourceModule({
 		...baseInput,
@@ -196,7 +207,7 @@ test('ordinary client entries pair initializer loaders with canonical render dat
 	);
 	expect(code).toContain('\trenderData: marklessPrerenderData,');
 	expect(code).toContain('\tloadSymbol: loadSymbol,');
-	expect(code).not.toContain('\trenderSsr(props, marklessRenderContext)');
+	expect(code).not.toContain('\trenderSsr: marklessRenderSsr');
 
 	const devCode = emitSourceModule({
 		...baseInput,
@@ -207,7 +218,7 @@ test('ordinary client entries pair initializer loaders with canonical render dat
 		publicRenderSsrExportName: 'marklessRenderSsr',
 	});
 	expect(devCode).toContain('\trenderData: marklessPrerenderData,');
-	expect(devCode).toContain('\trenderSsr(props, marklessRenderContext)');
+	expect(devCode).toContain('\trenderSsr: marklessRenderSsr');
 });
 
 test('a client module carrying the SSR body binds the render data it spreads', () => {

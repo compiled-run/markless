@@ -1,0 +1,24 @@
+{
+	"event": "how-it-works-state-graph-mirror-card",
+	"range": [100, 400],
+	"loudness": -4,
+	"takes": [
+		{
+			"take": "a",
+			"says": "The question card is set down on the wooden ledge in front of the mirror: one real card laid on a table (Kenney casino audio), about 200 ms",
+			"vary": { "pitch": 0.5, "gain": 1 },
+			"layers": [
+				{
+					"files": [
+						"casino/card-place-1.ogg",
+						"casino/card-place-2.ogg",
+						"casino/card-place-3.ogg"
+					],
+					"filters": [{ "type": "highpass", "freq": 120 }],
+					"env": { "attack": 2, "decay": 200 }
+				}
+			],
+			"bus": { "tail": -46, "fade": 20 }
+		}
+	]
+}

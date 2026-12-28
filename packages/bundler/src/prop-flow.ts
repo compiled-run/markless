@@ -1,6 +1,6 @@
 // A warning that holds only while some props never change is safe only if no caller this build compiled can change them.
 import { MarklessCompileError } from './dev-error/index.ts';
-import { componentExportPath, derivesFromPageQuery, PROJECTION_LIVE_IN_BRANCH_CODE, propDecidedArm, propsDeciding, rowsDecidedBy, type KnownPropValue } from '@markless/compiler';
+import { componentExportPath, PROJECTION_LIVE_IN_BRANCH_CODE, passedProp, propDecidedArm, rowsDecidedBy, type KnownPropValue, type PassedProp } from '@markless/compiler';
 import type {
 	CompileTsrxModuleResult,
 	CompilerDiagnostic,
@@ -8,11 +8,9 @@ import type {
 	PropDecidedBranch,
 	SemanticBranchArm,
 	SemanticBranchSite,
-	SemanticComponentPropBinding,
 	SemanticModuleImport,
 	ServerKnownComputed,
 } from '@markless/compiler';
-import { PROTOCOL_PROP_GRAPH_NODE_PREFIX } from '@markless/serializer';
 import {
 	SERVER_READ_IN_BROWSER_BRANCH,
 	gateVerdict,
@@ -25,14 +23,6 @@ import {
 	type GateFound,
 	type OpenedGate,
 } from './server-read-branches.ts';
-
-type PassedProp =
-	// `value` is set when the build knows what the caller passes;
-	// `pageQuery` when it reads the query of a page that follows a query-only navigation in place.
-	| { readonly kind: 'fixed'; readonly value?: { readonly value: unknown } }
-	| { readonly kind: 'changing'; readonly source: string }
-	| { readonly kind: 'forwarded'; readonly props: ReadonlyArray<string>; readonly source: string; readonly pageQuery?: true }
-	| { readonly kind: 'unknown'; readonly source: string };
 
 export type ModulePropFlow = {
 	readonly components: ReadonlyArray<{ readonly name: string; readonly exportNames?: ReadonlyArray<string> }>;
@@ -80,6 +70,8 @@ export type ModulePropFlow = {
 			readonly componentName: string;
 		}
 	>;
+	/** The lists whose rows only props decide and that this compile took for fixed: their rows hold a field or an @if, which a caller that changes the props needs kept. */
+	readonly fixedRows?: ReadonlyArray<{ readonly componentName: string; readonly props: ReadonlyArray<string> }>;
 	/** Which branches stand around the module's server reads and components; client builds with the Vite plugin only. */
 	readonly serverReads?: ModuleServerReads;
 };
@@ -110,8 +102,14 @@ export function modulePropFlow(
 			? [{ code: diagnostic.code, docsUrl: diagnostic.docsUrl, ...diagnostic.projectionArm }]
 			: [],
 	);
+	const fixedRows = (compiled.protocolView.keyedRepeats ?? []).flatMap(({ id, rowComponent }) => {
+		const repeat = graph.keyedRepeats.find((candidate) => candidate.id === id);
+		const props = rowComponent && !rowComponent.swapsContent && repeat?.rowHolds ? rowsDecidedBy(repeat, graph) : null;
+		return props?.length ? [{ componentName: rowComponent!.componentName, props }] : [];
+	});
 	return {
 		...(serverReads ? { serverReads } : {}),
+		...(fixedRows.length ? { fixedRows } : {}),
 		...(projectionArms.length ? { projectionArms } : {}),
 		...(compiled.projectionArms?.components.length
 			? { liveComponents: compiled.projectionArms.components }
@@ -182,73 +180,6 @@ export function modulePropFlow(
 				: [],
 		),
 	};
-}
-
-function passedProp(
-	prop: SemanticComponentPropBinding,
-	graph: CompileTsrxModuleResult['semanticGraph'],
-	caller: string,
-	repeatIds: ReadonlyArray<string> = [],
-): PassedProp {
-	const row = rowValue(prop, graph, repeatIds);
-	if (row !== undefined)
-		return !row
-			? { kind: 'changing', source: prop.source }
-			: row.length === 0
-				? { kind: 'fixed' }
-				: { kind: 'forwarded', props: row, source: prop.source };
-	switch (prop.kind) {
-		case 'serializable':
-			return 'value' in prop ? { kind: 'fixed', value: { value: prop.value } } : { kind: 'fixed' };
-		case 'callback':
-		case 'element-handle-id':
-			return { kind: 'fixed' };
-		case 'opaque':
-			return prop.buildTimeValue
-				? { kind: 'fixed', value: prop.buildTimeValue }
-				: { kind: 'unknown', source: prop.source };
-		case 'graph-reference':
-		case 'spread': {
-			if (prop.kind === 'graph-reference' && prop.graphBindingKind === 'element')
-				return { kind: 'fixed' };
-			if (prop.kind === 'spread' && prop.graphNodeId.startsWith(PROTOCOL_PROP_GRAPH_NODE_PREFIX))
-				return { kind: 'forwarded', props: [], source: prop.source };
-			const deciding = propsDeciding(prop.graphNodeId, prop.path, graph);
-			if (!deciding) return { kind: 'changing', source: prop.source };
-			return deciding.length === 0
-				? { kind: 'fixed' }
-				: {
-						kind: 'forwarded',
-						props: deciding,
-						source: prop.source,
-						...(derivesFromPageQuery(prop.graphNodeId, prop.path, caller, graph) ? { pageQuery: true as const } : {}),
-					};
-		}
-		default:
-			return { kind: 'unknown', source: (prop as { source?: string }).source ?? '' };
-	}
-}
-
-// A value read off a @for row changes only when the list it comes from does; its key never does, since another key is another row.
-function rowValue(
-	prop: SemanticComponentPropBinding,
-	graph: CompileTsrxModuleResult['semanticGraph'],
-	repeatIds: ReadonlyArray<string>,
-): ReadonlyArray<string> | null | undefined {
-	if (prop.kind !== 'opaque' || prop.buildTimeValue || !prop.rowRead) return undefined;
-	const { repeatId, path, index } = prop.rowRead;
-	if (!repeatIds.includes(repeatId)) return undefined;
-	const repeat = graph.keyedRepeats.find((candidate) => candidate.id === repeatId);
-	if (!repeat) return undefined;
-	if (
-		!index &&
-		!repeat.indexKey &&
-		!repeat.keyParts &&
-		path.length === repeat.keyPath.length &&
-		path.every((segment, at) => segment === repeat.keyPath[at])
-	)
-		return [];
-	return rowsDecidedBy(repeat, graph);
 }
 
 type FlowEdge = ModulePropFlow['edges'][number];
@@ -817,7 +748,7 @@ export class PropFlowRegistry {
 		return refusals;
 	}
 
-	/** Per file, the props of its components some caller changes that decide an @if the browser can render but this build did not link. */
+	/** Per file, the props of its components some caller changes that decide an @if the browser can render but this build did not link, or rows it took for fixed. */
 	changingProps(): ReadonlyMap<string, ChangingProps> {
 		const changing = new Map<string, ChangingProps>();
 		for (const [source, { flow }] of this.#modules) {
@@ -826,6 +757,9 @@ export class PropFlowRegistry {
 				for (const prop of browserRender === 'available' ? props : [])
 					if (!byComponent[componentName]?.includes(prop) && this.#changes(source, componentName, prop, new Set(), undefined, { flips: true }))
 						(byComponent[componentName] ??= []).push(prop);
+			for (const { componentName, props } of flow.fixedRows ?? [])
+				if (this.#callerSites(source, componentName).length > 0 && !this.neverChanges(source, componentName, props))
+					byComponent[componentName] = [...new Set([...(byComponent[componentName] ?? []), ...props])];
 			if (Object.keys(byComponent).length) changing.set(source, byComponent);
 		}
 		return changing;
@@ -835,6 +769,7 @@ export class PropFlowRegistry {
 	callersDecide(source: string): boolean {
 		return (
 			this.#modules.get(source)?.flow.decided.some(({ browserRender }) => browserRender === 'available') === true ||
+			this.#modules.get(source)?.flow.fixedRows !== undefined ||
 			this.#clientReads.get(source)?.reads.some((read) => read.needs) === true
 		);
 	}

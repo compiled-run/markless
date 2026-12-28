@@ -83,7 +83,7 @@ export const entry: ErrorEntry = {
 			},
 			{
 				id: 's13',
-				text: '), as a Map value, under a computed key, made with ',
+				text: '), as a Map value, under a computed key, or made with ',
 			},
 			{
 				id: 's14',
@@ -92,7 +92,7 @@ export const entry: ErrorEntry = {
 			},
 			{
 				id: 's15',
-				text: ', or assigned or pushed later in a handler (',
+				text: '. Those still build, then fail at server render or leave the page stale. An instance a handler puts in state (',
 			},
 			{
 				id: 's16',
@@ -110,7 +110,7 @@ export const entry: ErrorEntry = {
 			},
 			{
 				id: 's19',
-				text: '). Those still build, then fail at server render or leave the page stale.',
+				text: ') builds, and changing its fields updates the page.',
 			},
 		],
 		how: [

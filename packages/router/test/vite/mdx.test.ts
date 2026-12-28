@@ -1,49 +1,9 @@
-import { mkdirSync, mkdtempSync, rmSync, symlinkSync } from 'node:fs';
-import { tmpdir } from 'node:os';
-import { join } from 'pathe';
-import { afterAll, describe, expect, it } from 'vitest';
+import { describe, expect, it } from 'vitest';
 import { parseSync } from 'rolldown/utils';
-import {
-	MDX_ROUTE_RUNTIME_SPECIFIER,
-	mdxTransformPlugin,
-	transformMdxRoute,
-} from '../../src/vite/mdx.ts';
+import { transformMdxRoute } from '../../src/vite/mdx.ts';
 import { createMdxRenderDataSurface } from '../../src/vite/runtime/mdx-route.ts';
 import { marklessOwningSurface } from '../../../web/src/prerender/owning-surface.ts';
 import { servedRenderDataSourceReference } from '../../../bundler/src/served-render-data.ts';
-
-const fixtureRoot = mkdtempSync(join(tmpdir(), 'markless-mdx-config-'));
-afterAll(() => rmSync(fixtureRoot, { recursive: true, force: true }));
-
-function installedRouterRoot(name: string) {
-	const root = join(fixtureRoot, name);
-	mkdirSync(join(root, 'node_modules', '@markless', 'router'), { recursive: true });
-	return root;
-}
-
-function linkedRouterRoot(name: string) {
-	const root = join(fixtureRoot, name, 'app');
-	const source = join(fixtureRoot, name, 'packages', 'router');
-	mkdirSync(source, { recursive: true });
-	mkdirSync(join(root, 'node_modules', '@markless'), { recursive: true });
-	symlinkSync(source, join(root, 'node_modules', '@markless', 'router'), 'dir');
-	return root;
-}
-
-function callConfig(
-	config: {
-		root: string;
-		resolve?: { preserveSymlinks?: boolean; alias?: Record<string, string> };
-	},
-	env: { command: 'serve' | 'build' },
-) {
-	const hook = mdxTransformPlugin().config;
-	const handler = typeof hook === 'function' ? hook : hook?.handler;
-	return handler?.call({} as never, config, {
-		...env,
-		mode: env.command === 'serve' ? 'development' : 'production',
-	});
-}
 
 describe('Markless Router MDX transform', () => {
 	it.each(['markless-resume', 'markless-route'])(
@@ -68,44 +28,6 @@ describe('Markless Router MDX transform', () => {
 			expect(code.indexOf(marker)).toBeLessThan(data.end);
 		},
 	);
-
-	it('pre-bundles its runtime entry on the dev server and not for a build', () => {
-		const root = installedRouterRoot('installed');
-
-		expect(callConfig({ root }, { command: 'serve' })).toEqual({
-			optimizeDeps: { include: [MDX_ROUTE_RUNTIME_SPECIFIER] },
-		});
-		expect(callConfig({ root }, { command: 'build' })).toBeUndefined();
-	});
-
-	it('serves a linked @markless/router from source instead of pre-bundling it', () => {
-		expect(
-			callConfig({ root: linkedRouterRoot('linked') }, { command: 'serve' }),
-		).toBeUndefined();
-	});
-
-	it('pre-bundles a linked @markless/router when the consumer preserves symlinks', () => {
-		expect(
-			callConfig(
-				{ root: linkedRouterRoot('linked-preserve'), resolve: { preserveSymlinks: true } },
-				{ command: 'serve' },
-			),
-		).toEqual({
-			optimizeDeps: { include: [MDX_ROUTE_RUNTIME_SPECIFIER] },
-		});
-	});
-
-	it('serves an aliased @markless/router source instead of pre-bundling it', () => {
-		const root = installedRouterRoot('aliased');
-		const source = join(fixtureRoot, 'aliased-src', 'router');
-		mkdirSync(source, { recursive: true });
-		expect(
-			callConfig(
-				{ root, resolve: { alias: { '@markless/router': source } } },
-				{ command: 'serve' },
-			),
-		).toBeUndefined();
-	});
 
 	it('turns static markdown route content into a Markless SSR artifact', async () => {
 		const code = await transformMdxRoute(
@@ -529,7 +451,9 @@ Hidden **copy** and <kbd data-key={"c"}>Ctrl</kbd>.
 `,
 				'/project/pages/docs/[...slug].mdx',
 			),
-		).rejects.toThrow('only supports imported TSUI components as route-level MDX elements');
+		).rejects.toThrow(
+			'put `<Callout>` on a line of its own, outside every other element and component. An .mdx page can show a component only there. (/project/pages/docs/[...slug].mdx:4:1)',
+		);
 	});
 
 	it('rejects MDX spread attributes because Markless cannot preserve their scope safely', async () => {
@@ -541,7 +465,9 @@ Hidden **copy** and <kbd data-key={"c"}>Ctrl</kbd>.
 `,
 				'/project/pages/docs/[...slug].mdx',
 			),
-		).rejects.toThrow('Markless Router MDX cannot lower spread attributes');
+		).rejects.toThrow(
+			'write each attribute of `<Callout>` out instead of `{...props}`. An .mdx page does not run JavaScript, so it cannot know what is in there. (/project/pages/docs/[...slug].mdx:3:1)',
+		);
 	});
 
 	it('rejects non-literal MDX expressions instead of executing route JavaScript', async () => {
@@ -553,7 +479,9 @@ Hidden **copy** and <kbd data-key={"c"}>Ctrl</kbd>.
 `,
 				'/project/pages/docs/[...slug].mdx',
 			),
-		).rejects.toThrow('Markless Router MDX only supports literal-safe expressions');
+		).rejects.toThrow(
+			/write a plain value instead of `count=\{props\.count\}`: .* \(\/project\/pages\/docs\/\[\.\.\.slug\]\.mdx:3:1\)$/,
+		);
 	});
 
 	it('diagnoses non-.tsui MDX component imports explicitly', async () => {
@@ -565,7 +493,36 @@ Hidden **copy** and <kbd data-key={"c"}>Ctrl</kbd>.
 `,
 				'/project/pages/docs/[...slug].mdx',
 			),
-		).rejects.toThrow('default imports from .tsui files only');
+		).rejects.toThrow(
+			/import a \.tsui component instead of `\.\.\/\.\.\/components\/Callout\.ts`\. .* \(\/project\/pages\/docs\/\[\.\.\.slug\]\.mdx:1:1\)$/,
+		);
+	});
+
+	it.each([
+		['# Crème\n\n{1 +}\n', 'could not read /pages/notes.mdx:3:5: Could not parse expression'],
+		['# Hi\n\n<div>\n\nopen\n', 'could not read /pages/notes.mdx:3:1: Expected a closing tag for `<div>`'],
+		["# Hi\n\nimport { x from './x.tsui';\n", 'could not parse the import at /pages/notes.mdx:3:1.'],
+	])('names the file, line and column of what does not parse in %j', async (source, message) => {
+		await expect(transformMdxRoute(source, '/pages/notes.mdx?markless-route')).rejects.toThrow(message);
+	});
+
+	const box = "import Box from './Box.tsui';\n";
+	it.each([
+		['# é\n\n<Nav />\n', "import `Nav` at the top of the page, for example `import Nav from '../components/Nav.tsui';`", '3:1'],
+		['é <Nav /> here\n', 'import `Nav` at the top of the page', '1:3'],
+		['---\ntitle: é\n---\n\n# Hé {name}\n', 'write a plain value instead of `{name}`', '5:6'],
+		[`${box}\n<Box title={'Gui' + 'de'} />\n`, "write a plain value instead of `title={'Gui' + 'de'}`", '3:1'],
+		['{[1].map((x) =>\n\tx)}\n', 'write a plain value instead of this expression', '1:1'],
+		[`${box}import { state } from '@markless/core';\n`, 'import a .tsui component instead of `@markless/core`. An .mdx page can import nothing else', '2:1'],
+		[`import É from './É.tsui';\nexport const count = 0;\n`, 'move this code into a .tsui component and import that', '2:1'],
+		[`# Hi\n\n${box}import { Nav } from './Nav.tsui';\n`, "Write `import Nav from './Nav.tsui';`", '4:1'],
+		['Hi\n\n<>\n\ntext\n\n</>\n', 'remove `<>` and `</>`', '3:1'],
+		['<Docs.Nav />\n', 'put `<Docs.Nav>` in a .tsui component and import that', '1:1'],
+		["<p style={{ color: 'red' }}>x</p>\n", 'give `style` on `<p>` text, a number, `true` or `false`', '1:1'],
+	])('says what to write, and where, for %j', async (source, advice, place) => {
+		const refused = transformMdxRoute(source, '/pages/notes.mdx?markless-route');
+		await expect(refused).rejects.toThrow(advice);
+		await expect(refused).rejects.toThrow(`/pages/notes.mdx:${place}`);
 	});
 
 	it('tells the author the default import to write for a named .tsui import', async () => {

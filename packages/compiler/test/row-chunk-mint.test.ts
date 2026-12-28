@@ -83,6 +83,117 @@ export function Board() @{
 	expect(drawsArms(byKey)).toBe(false);
 });
 
+test.each([
+	['an @if in a component', '<li><Count /><Shut item={item} /></li>', true],
+	['an @if inside another', '<li><Count />@if (all) { <p>@if (item.on) { <b>on</b> }</p> }</li>', true],
+	["only the row's own @if", '<li><Count />@if (item.on) { <b>on</b> }</li>', false],
+	['no @if', '<li><Count /><Count /></li>', false],
+])('a row says whether an @if stands below its own ones: %s', async (_name, row, swaps) => {
+	const { repeat } = await compile(`
+import { state } from '@markless/core';
+
+function Count() @{
+	let count = state(0);
+	<b onClick={() => count++}>{count}</b>
+}
+
+function Shut({ item }) @{
+	<i>@if (item.on) { <b>on</b> }</i>
+}
+
+export function App() @{
+	let items = state([{ id: 'a', on: true }]);
+	let all = state(true);
+	<ul onClick={() => { items = items.map((item) => ({ ...item, on: !item.on })); all = !all; }}>
+		@for (const item of items; key item.id) { ${row} }
+	</ul>
+}
+`);
+	expect(repeat?.rowComponent?.rowChunkId).toBeDefined();
+	expect(repeat?.rowComponent?.swapsContent).toBe(swaps || undefined);
+});
+
+const fields = (field: string, list = 'let items = state([{ id: 1, on: true }]);') => `
+import { state } from '@markless/core';
+
+function Field({ on }) @{ <div>${field}</div> }
+
+export function App() @{
+	${list}
+	<ul onClick={() => { items = items.map((item) => ({ ...item, on: !item.on })); }}>
+		@for (const item of items; key item.id) { <Field on={item.on} /> }
+	</ul>
+}
+`;
+
+test.each([
+	['an @if', '@if (on) { <b>on</b> }', true],
+	['a field beside text', "<input />{on ? 'on' : ''}", true],
+	['a select', "<select><option>a</option></select>{on ? 'on' : ''}", true],
+	['an editable element', "<p contentEditable>a</p>{on ? 'on' : ''}", true],
+	['a field in a nested list', "<ul>@for (const n of [1, 2]; key n) { <li><textarea /></li> }</ul>{on ? 'on' : ''}", true],
+	['an @if only in a nested list', "<ul>@for (const n of [1, 2]; key n) { <li>@if (on) { <b>{n}</b> }</li> }</ul>", false],
+	['neither', "<b>{on ? 'on' : ''}</b>", false],
+])('a row that is one component is marked when it holds a field or an @if: %s', async (_name, content, swaps) => {
+	const { protocolView, semanticGraph } = await compileTsrxModule({ filename: 'src/Page.tsui', source: fields(content), symbols: [] });
+	const items = semanticGraph.keyedRepeats.find(({ collectionSource }) => collectionSource === 'items')!;
+	const repeat = protocolView.keyedRepeats?.find(({ id }) => id === items.id);
+	expect(repeat?.rowComponent).toBeDefined();
+	expect(repeat?.rowComponent?.rowChunkId).toBeUndefined();
+	expect(repeat?.rowComponent?.swapsContent).toBe(swaps || undefined);
+});
+
+test.each([
+	['a constant', '<List items={ITEMS} />', '', undefined, undefined],
+	['a constant, two components up', '<Between items={ITEMS} />', '', undefined, undefined],
+	['state', '<List items={items} />', '', undefined, true],
+	['a constant, but the list can be used in other files', '<List items={ITEMS} />', 'export ', undefined, true],
+	['a constant, and no other file changes it', '<List items={ITEMS} />', 'export ', {}, undefined],
+	['a constant, and another file changes it', '<List items={ITEMS} />', 'export ', { List: ['items'] }, true],
+	['state in this file, whatever other files do', '<List items={items} />', 'export ', {}, true],
+])('rows with an @if are marked only while something can change them: the list is given %s', async (_name, use, exported, changingProps, swaps) => {
+	const result = await compileTsrxModule({
+		filename: 'src/Page.tsui',
+		source: `
+import { state } from '@markless/core';
+
+const ITEMS = [{ id: 1, on: true }];
+
+function Row({ on }) @{ <li>@if (on) { <b>on</b> }</li> }
+
+${exported}function List({ items }) @{ <ul>@for (const item of items; key item.id) { <Row on={item.on} /> }</ul> }
+
+${use.includes('Between') ? 'function Between({ items }) @{ <List items={items} /> }' : ''}
+
+export function App() @{
+	let items = state([{ id: 1, on: true }]);
+	<main onClick={() => { items = []; }}>${use}</main>
+}
+`,
+		symbols: [],
+		...(changingProps && { changingProps }),
+	});
+	expect(result.protocolView.keyedRepeats?.[0]?.rowComponent).toBeDefined();
+	expect(result.protocolView.keyedRepeats?.[0]?.rowComponent?.swapsContent).toBe(swaps);
+});
+
+test.each([
+	['a field', "<label><input />{on ? 'on' : ''}</label>", true],
+	['an @if beside a list', '<div>@if (on) { <b>on</b> }<ul>@for (const n of [1, 2]; key n) { <li>{n}</li> }</ul></div>', true],
+	['neither', "<b>{on ? 'on' : ''}</b>", undefined],
+])('a row component from another file says what its rows hold: %s', async (_name, markup, swaps) => {
+	const child = await compileTsrxModule({ filename: 'src/field.tsui', source: `export function Field({ on }) @{ ${markup} }`, symbols: [] });
+	const importedModuleInterfaces = { './field.tsui': child.moduleGraphInterface };
+	const page = await compileTsrxModule({
+		filename: 'src/Page.tsui',
+		source: fields('').replace(/function Field.*\n/, '').replace("from '@markless/core';", "from '@markless/core';\nimport { Field } from './field.tsui';"),
+		symbols: [],
+		importedModuleInterfaces,
+	});
+	expect(page.protocolView.keyedRepeats?.[0]?.rowComponent).toBeDefined();
+	expect(page.protocolView.keyedRepeats?.[0]?.rowComponent?.swapsContent).toBe(swaps);
+});
+
 test('a nested @for whose rows hold an @if gives the enclosing row markup to build from', async () => {
 	const result = await compileTsrxModule({
 		filename: 'src/Page.tsui',

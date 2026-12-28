@@ -1072,7 +1072,9 @@ test('a less-than inside an expression container is text, not a parse error', as
 	const literal = await compileContainer('<3');
 	const plain = await compileContainer('ok');
 
-	expect(literal.semanticGraph.diagnostics).toEqual([]);
+	// Markup in braces is refused whatever text it holds; a parse error would be another code.
+	for (const { semanticGraph } of [literal, plain])
+		expect(semanticGraph.diagnostics.map(({ code }) => code)).toEqual(['MARKLESS_TEMPLATE_AS_VALUE']);
 	expect(literal.publicRenderPlan.diagnostics.map((diagnostic) => diagnostic.code)).toEqual(
 		plain.publicRenderPlan.diagnostics.map((diagnostic) => diagnostic.code),
 	);
@@ -6436,6 +6438,29 @@ export default function Page() @{
 	expect(handler?.source).toContain('nextIssueId');
 	expect(handler?.source).toContain('import { sendJson }');
 	expect(handler?.source).toContain('import { currentActor }');
+});
+
+test('only a list that has its element to itself is drawn by the module that replaces everything in it', async () => {
+	const list = '@for (const tag of tags; key tag) { <b>{tag}</b> }';
+	const drawnDirectly = async (children: string) => {
+		const result = await compileTsrxModule({
+			filename: 'src/Tags.tsui',
+			source: `import { state } from '@markless/core';
+export function Tags() @{
+	let tags = state(['wood']);
+	<main><button onClick={() => { tags = ['sail']; }}>Swap</button><p>${children}</p></main>
+}`,
+			symbols: [],
+		});
+		expect(result.semanticGraph.diagnostics).toEqual([]);
+		return result.publicRenderModule.moduleSource.includes('createMarklessDirectChunkRenderer');
+	};
+
+	expect(await drawnDirectly(list)).toBe(true);
+	expect(await drawnDirectly(`Tags: ${list}`)).toBe(false);
+	expect(await drawnDirectly(`${list} and more`)).toBe(false);
+	expect(await drawnDirectly(`${list}<i>more</i>`)).toBe(false);
+	expect(await drawnDirectly(`${list}${list}`)).toBe(false);
 });
 
 test('compiled CSR keyed row behaviors attach once per key and clean removed records once', async () => {

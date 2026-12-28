@@ -1,0 +1,5 @@
+export function FarText({ value, pairs }) @{ <em>{Object.values(pairs).join()}@if (value === null) { <b>none of {Object.keys(pairs).length}</b> } @else { <b>{value}</b> }</em> }
+export function FarList({ pairs }) @{ <ul>@for (const [name, entry] of Object.entries(pairs); key name) { <li title={entry}>{name}{entry}</li> }</ul> }
+export function FarArms({ value, pairs }) @{
+	<em>@if (value === null) { <ul>@for (const [name, entry] of Object.entries(pairs); key name) { <li title={entry}>{name}{entry}</li> }</ul> } @else { <ol>@for (const [name, entry] of Object.entries(pairs); key name) { <li title={entry}>{entry}{name}</li> }</ol> }</em>
+}

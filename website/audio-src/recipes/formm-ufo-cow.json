@@ -1,0 +1,43 @@
+{
+	"event": "formm-ufo-cow",
+	"loudness": -3,
+	"range": [
+		700,
+		1400
+	],
+	"takes": [
+		{
+			"take": "a",
+			"says": "The cow lifted off the field: a real cow mooing (spurioustransients)",
+			"vary": {
+				"pitch": 0.2,
+				"gain": 1
+			},
+			"layers": [
+				{
+					"files": [
+						"freesound/513565.mp3@3640+1300",
+						"freesound/513565.mp3@680+820",
+						"freesound/513565.mp3@2380+400"
+					],
+					"gain": 0,
+					"env": {
+						"attack": 20,
+						"hold": 800,
+						"decay": 300
+					},
+					"filters": [
+						{
+							"type": "highpass",
+							"freq": 80
+						}
+					]
+				}
+			],
+			"bus": {
+				"tail": -50,
+				"fade": 30
+			}
+		}
+	]
+}

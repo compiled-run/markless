@@ -32,7 +32,7 @@ function renderLiveEmptyArm(
 		markers = textSlots.map((slot) => nodeAtPath(nodes, slot.path) as ReplaceableNode | undefined),
 		elements = attributeSlots.map(
 			(slot) =>
-				nodeAtPath(nodes, slot.path) as (AttributableNode & Record<string, unknown>) | undefined,
+				nodeAtPath(nodes, slot.path) as AttributableNode | undefined,
 		);
 	if (
 		markers.some((marker) => !marker?.replaceWith) ||

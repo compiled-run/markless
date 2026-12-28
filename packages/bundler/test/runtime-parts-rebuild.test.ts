@@ -5,6 +5,7 @@ import { build as viteBuild, createLogger, type Plugin } from 'vite';
 import { markless } from '../src/vite/index.ts';
 import { marklessSourceAliases } from './helpers.ts';
 import {
+	attached,
 	build,
 	builtOnce,
 	notedPanel,
@@ -14,6 +15,8 @@ import {
 	picks,
 	repoRoot,
 	shipsWhatItWasTold,
+	cancelling,
+	closedLists,
 	unbuildable,
 	withoutRowSkip,
 	writeApp,
@@ -58,20 +61,56 @@ const externalScript = builtOnce(async () => {
 	await writeFile(join(root, 'src/main.ts'), `import 'https://example.test/x.js';\n${await readFile(join(root, 'src/main.ts'), 'utf8')}`);
 	return { decided: await build([], { root }), told: await build([], { root, told: ['joinedRepeatKeys'] }) };
 });
-const warningsOfOneBuild = builtOnce(async () => {
+// Packages nobody finds in builds that succeed all the same, so taking the build for failed is wrong.
+const PACKAGE = 'gone-package';
+const missingPackages: Record<string, { readonly plugins?: Plugin[]; readonly after?: Plugin[] }> = {
+	'a plugin tells the bundler to ignore': {
+		plugins: [{ name: 'ignores', onLog: (_level, log) => (log.code === 'UNRESOLVED_IMPORT' ? false : undefined) }],
+	},
+	'a plugin after every other one answers': {
+		after: [
+			{
+				name: 'answers-late',
+				enforce: 'post',
+				resolveId: { order: 'post', handler: (id) => (id === PACKAGE ? `\0${PACKAGE}` : null) },
+				load: (id) => (id === `\0${PACKAGE}` ? 'export {};' : null),
+			},
+		],
+	},
+	'a function marks external': {
+		plugins: [{ name: 'marks', config: () => ({ build: { rolldownOptions: { external: (id: string) => id === PACKAGE } } }) }],
+	},
+};
+const succeedsWithout = builtOnce(async () => {
+	const built = new Map<string, { decided: Awaited<ReturnType<typeof build>>; told: Awaited<ReturnType<typeof build>>; plain: number }>();
+	for (const [name, extra] of Object.entries(missingPackages)) {
+		const root = await writeApp(unbuildable, joined, attached);
+		const plain = await writeApp(page('seat.row'));
+		for (const app of [root, plain])
+			await writeFile(join(app, 'src/main.ts'), `import '${PACKAGE}';\n${await readFile(join(app, 'src/main.ts'), 'utf8')}`);
+		built.set(name, {
+			decided: await build([], { root, ...extra, write: true }),
+			told: await build([], { root, ...extra, told: ['unbuiltRows', 'joinedRepeatKeys', 'rowBehaviors'] }),
+			plain: (await build([], { root: plain, ...extra })).builds,
+		});
+	}
+	return built;
+});
+const warningsOfOneBuild = async (app: string) => {
 	const warnings: string[] = [];
 	const customLogger = createLogger('silent');
 	customLogger.warn = (message) => void warnings.push(message);
 	await viteBuild({
 		configFile: false,
-		root: await writeApp(unbuildable),
+		root: await writeApp(app),
 		customLogger,
 		plugins: [markless({ executionLog: 'never' })],
 		resolve: { alias: marklessSourceAliases(repoRoot) },
 		build: { write: false },
 	});
-	return warnings;
-});
+	return warnings.join('\n');
+};
+const unbuildableWarnings = builtOnce(() => warningsOfOneBuild(unbuildable));
 // A flag any one of these apps needed would be 'true' for all of them.
 const onceApps = builtOnce(() =>
 	build([
@@ -112,6 +151,19 @@ test('an import the build leaves external does not keep the runtime waiting', as
 	shipsWhatItWasTold(pair);
 });
 
+test.each([
+	['a plugin tells the bundler to ignore', 2],
+	['a plugin after every other one answers', 2],
+	['a function marks external', 1],
+])('an app with a package %s ships every part it needs', async (name, builds) => {
+	const app = (await succeedsWithout()).get(name)!;
+	shipsWhatItWasTold(app);
+	expect(app.decided.builds).toBe(builds);
+	expect(app.decided.unaccounted).toEqual([]);
+	// An app that needs no part is built again too: what it shipped was decided from half of it.
+	expect(app.plain).toBe(builds);
+});
+
 test('an app whose lists can all build their rows ships the same bytes as a runtime without the row skip', async () => {
 	const { shipped } = await plainApp();
 	const without = await plainAppWithoutRowSkip();
@@ -121,12 +173,22 @@ test('an app whose lists can all build their rows ships the same bytes as a runt
 });
 
 test('a build that cannot run its client again warns about such a list and still finishes', async () => {
-	expect((await warningsOfOneBuild()).join('\n')).toContain('MARKLESS_ROW_SKIP_REBUILD_UNAVAILABLE');
+	expect(await unbuildableWarnings()).toContain('MARKLESS_ROW_SKIP_REBUILD_UNAVAILABLE');
+});
+
+test('a build that cannot run its client again warns about a handler in an @if that cancels its event, and about no other app', async () => {
+	expect(await warningsOfOneBuild(cancelling)).toContain('MARKLESS_BLOCK_CANCELS_REBUILD_UNAVAILABLE');
+	expect(await unbuildableWarnings()).not.toContain('MARKLESS_BLOCK_CANCELS_REBUILD_UNAVAILABLE');
 });
 
 test('a single client build refuses an @if holding a component with shared() state in a component handed a value it follows, and takes any other', async () => {
 	await expect(followedPanelInOneBuild()).rejects.toThrow('MARKLESS_ARM_WIDGETS_REBUILD_UNAVAILABLE');
 	expect((await otherPanelsInOneBuild()).builds).toBe(1);
+});
+
+test('a build that cannot run its client again warns about a list row whose component holds a list in an @if, and about no other app', async () => {
+	expect(await warningsOfOneBuild(closedLists)).toContain('MARKLESS_CLOSED_ROW_LISTS_REBUILD_UNAVAILABLE');
+	expect(await unbuildableWarnings()).not.toContain('MARKLESS_CLOSED_ROW_LISTS_REBUILD_UNAVAILABLE');
 });
 
 test('an @if a prop decides builds the client once although a caller changes the prop, and a build without the builder refuses it', async () => {

@@ -21,9 +21,24 @@ const PACKAGES: Readonly<Record<string, { readonly name: string; readonly versio
 	'@tsrx/oxc': { name: '@markless/oxc', version: '0.27.0' },
 };
 export const REMOVED_PACKAGE = '@tsrx/content-mapper';
+/** Read pages for TypeScript 5. TypeScript 7.1 reads them through `@markless/compiler`. */
+export const REMOVED_PLUGIN = '@markless/typescript-plugin';
+export const REMOVED_PLUGINS: readonly string[] = [
+	REMOVED_PLUGIN,
+	'@markless/router/typescript-plugin',
+];
 const RENAMED_SUBPATHS: Readonly<Record<string, string>> = {
 	'@tsrx/yuku/yuku-tsrx.wasm': '@markless/yuku/yuku-tsui.wasm',
 };
+
+/** Every place a text names the old ending, a renamed package or a removed one. */
+export const oldNames = (text: string): number[] =>
+	Array.from(
+		text.matchAll(
+			/\.tsrx(?![\w-])|@tsrx\/|"tsrx"|(?<=[({,|])tsrx(?=[,}|)])|@markless\/(?:router\/)?typescript-plugin/g,
+		),
+		(match) => match.index,
+	);
 
 export const renamedPackage = (name: string): string | undefined => PACKAGES[name]?.name;
 

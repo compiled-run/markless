@@ -1,3 +1,4 @@
+import { parseSync } from 'rolldown/utils';
 import { describe, expect, test } from 'vitest';
 import { stripEmptyVitePreloadWrappers } from '../src/build/preload-cleanup.ts';
 
@@ -211,6 +212,27 @@ describe('Vite preload cleanup', () => {
 		expect(stripEmptyVitePreloadWrappers(code)).toBe(
 			'import{__esmMin as e}from"./shared.js";function run(q){for(let l of q)g(),l(),h();try{g()}catch(l){g(),l(),h()}}var A=e((()=>{f(),m=["./symbol.js"]}));e((()=>{A()}))();',
 		);
+	});
+
+	test('strips the wrapper of a pack load whose loader the minifier put at its only call', () => {
+		const loader = 'function(e,t,n){let r=packs?.[e];return r?$(r[t]):n().then(e=>e[t]())}';
+		const load = '(`./chunk-a.js`,`$mlLNhe`,()=>import(`./chunk-a.js`))';
+		const resident = 'function(e){return Promise.resolve(e())}';
+
+		expect(
+			stripEmptyVitePreloadWrappers(
+				`a=Promise.all([i(()=>${loader}${load},[]),i(()=>(${loader})${load},[]),i(()=>${resident}($mlAb12),void 0)]);`,
+			),
+		).toBe(`a=Promise.all([(${loader}${load}),(${loader})${load},(${resident}($mlAb12))]);`);
+		const statement = stripEmptyVitePreloadWrappers(`i(()=>${loader}${load},[]);`);
+		expect(parseSync('chunk.js', statement).errors).toEqual([]);
+	});
+
+	test('keeps a call that only looks like a wrapped pack load', () => {
+		const code =
+			'memo(()=>function(e){return e}(value),[]);memo(()=>(a,b)(`./x.js`,`y`,()=>import(`./x.js`)),[]);';
+
+		expect(stripEmptyVitePreloadWrappers(code)).toBe(code);
 	});
 
 	test('removes the helper init called inside a catch whose pattern has a key named like it', () => {

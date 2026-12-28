@@ -1,0 +1,56 @@
+{
+	"event": "shared-god-jar-pour",
+	"range": [
+		500,
+		1200
+	],
+	"takes": [
+		{
+			"take": "a",
+			"says": "The can pours: a real stream of water poured into a vessel, its pitch rising as it fills, cut to the can's 900 ms tip",
+			"vary": {
+				"pitch": 0.6,
+				"gain": 1
+			},
+			"layers": [
+				{
+					"files": [
+						"freesound/207781.mp3@80+950",
+						"freesound/207781.mp3@700+950",
+						"freesound/207781.mp3@1300+950"
+					],
+					"filters": [
+						{
+							"type": "highpass",
+							"freq": 150
+						}
+					],
+					"env": {
+						"points": [
+							[
+								0,
+								0
+							],
+							[
+								40,
+								1
+							],
+							[
+								700,
+								0.9
+							],
+							[
+								950,
+								0
+							]
+						]
+					}
+				}
+			],
+			"bus": {
+				"tail": -46,
+				"fade": 120
+			}
+		}
+	]
+}

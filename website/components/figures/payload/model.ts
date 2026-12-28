@@ -72,9 +72,9 @@ export const NOTES: Record<string, string> = {
 	day: 'a day button: m:on names its click, and the view says h3’s click runs symbol:0',
 	state: 'markless/state: the values, as JSON',
 	view: 'markless/view: which element does what, as JSON',
-	chunk: 'the click code, fetched on the first press',
+	chunk: 'the click code: downloaded while the page loaded, run on the first press',
 };
 
 export const describeDay = (day: number, first: boolean) =>
-	`Booked March ${day}.${first ? ' Only now did a small chunk with the click code download; the payload itself is just data.' : ' The click code was already here, so nothing new downloaded.'}`;
+	`Booked March ${day}.${first ? ' The click code downloaded while the page loaded, and only now did it run.' : ' The click code had already run, so nothing new downloaded.'}`;
 export const START_SAID = 'A calendar beside its View Source: real HTML, plus two small data blocks, markless/state and markless/view.';

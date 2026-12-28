@@ -1,0 +1,88 @@
+{
+	"changes": [
+		{
+			"surface": "perf-guards",
+			"path": [
+				"loadWeight",
+				"linux-x64",
+				"bench /",
+				"jsGzipBytes"
+			],
+			"delta": 15,
+			"reason": "The router's link measurement, on every page with the router, counts only how fast bytes arrive and leaves the wait for an answer out, so a busy or distant server no longer keeps a fast link counted as slow in WebKit and Firefox. It leaves out the first 1,500 bytes of each answer and asks for 4 KB more, which is 13 to 15 B gzip.",
+			"date": "2026-12-28"
+		},
+		{
+			"surface": "perf-guards",
+			"path": [
+				"loadWeight",
+				"linux-x64",
+				"bench /records",
+				"jsGzipBytes"
+			],
+			"delta": 15,
+			"reason": "The router's link measurement, on every page with the router, counts only how fast bytes arrive and leaves the wait for an answer out, so a busy or distant server no longer keeps a fast link counted as slow in WebKit and Firefox. It leaves out the first 1,500 bytes of each answer and asks for 4 KB more, which is 13 to 15 B gzip.",
+			"date": "2026-12-28"
+		},
+		{
+			"surface": "perf-guards",
+			"path": [
+				"loadWeight",
+				"linux-x64",
+				"bench /settings",
+				"jsGzipBytes"
+			],
+			"delta": 15,
+			"reason": "The router's link measurement, on every page with the router, counts only how fast bytes arrive and leaves the wait for an answer out, so a busy or distant server no longer keeps a fast link counted as slow in WebKit and Firefox. It leaves out the first 1,500 bytes of each answer and asks for 4 KB more, which is 13 to 15 B gzip.",
+			"date": "2026-12-28"
+		},
+		{
+			"surface": "perf-guards",
+			"path": [
+				"loadWeight",
+				"linux-x64",
+				"docs /",
+				"jsGzipBytes"
+			],
+			"delta": 15,
+			"reason": "The router's link measurement, on every page with the router, counts only how fast bytes arrive and leaves the wait for an answer out, so a busy or distant server no longer keeps a fast link counted as slow in WebKit and Firefox. It leaves out the first 1,500 bytes of each answer and asks for 4 KB more, which is 13 to 15 B gzip.",
+			"date": "2026-12-28"
+		},
+		{
+			"surface": "perf-guards",
+			"path": [
+				"loadWeight",
+				"linux-x64",
+				"docs /concepts/state",
+				"jsGzipBytes"
+			],
+			"delta": 15,
+			"reason": "The router's link measurement, on every page with the router, counts only how fast bytes arrive and leaves the wait for an answer out, so a busy or distant server no longer keeps a fast link counted as slow in WebKit and Firefox. It leaves out the first 1,500 bytes of each answer and asks for 4 KB more, which is 13 to 15 B gzip.",
+			"date": "2026-12-28"
+		},
+		{
+			"surface": "perf-guards",
+			"path": [
+				"loadWeight",
+				"linux-x64",
+				"docs /ui/accordion",
+				"jsGzipBytes"
+			],
+			"delta": 15,
+			"reason": "The router's link measurement, on every page with the router, counts only how fast bytes arrive and leaves the wait for an answer out, so a busy or distant server no longer keeps a fast link counted as slow in WebKit and Firefox. It leaves out the first 1,500 bytes of each answer and asks for 4 KB more, which is 13 to 15 B gzip.",
+			"date": "2026-12-28"
+		},
+		{
+			"surface": "perf-guards",
+			"path": [
+				"loadWeight",
+				"linux-x64",
+				"mdx /docs/getting-started",
+				"jsGzipBytes"
+			],
+			"delta": 13,
+			"reason": "The router's link measurement, on every page with the router, counts only how fast bytes arrive and leaves the wait for an answer out, so a busy or distant server no longer keeps a fast link counted as slow in WebKit and Firefox. It leaves out the first 1,500 bytes of each answer and asks for 4 KB more, which is 13 to 15 B gzip.",
+			"date": "2026-12-28"
+		}
+	]
+}

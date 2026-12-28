@@ -2,7 +2,7 @@ import PageMeta from '../../components/page-meta.tsui';
 import Subtitle from '../../components/docs/subtitle.tsui';
 import SiteNavbar from '../../components/docs/navbar/site-navbar.tsui';
 import Sidebar from '../../components/docs/sidebar.tsui';
-import InkCards from '../../components/docs/ink-cards.tsui';
+import Collapsible from '../../components/docs/collapsible.tsui';
 import ResumeAnatomy from '../../components/figures/resuming/resume-anatomy.tsui';
 
 <SiteNavbar />
@@ -12,9 +12,9 @@ import ResumeAnatomy from '../../components/figures/resuming/resume-anatomy.tsui
 
 <PageMeta time="2 min" assumes="state, events" />
 
-<Subtitle text="Markless works the page out ahead of time, so the browser can resume mid-game on your first press instead of running your components again." terms="resume" />
+<Subtitle text="A Markless page can resume: the first press works at once, and nothing that ran before the page was shown runs again." terms="resume" />
 
-```tsrx title="like.tsui"
+```tsui title="like.tsui"
 import { state } from '@markless/core';
 
 export default function Like() @{
@@ -26,49 +26,602 @@ export default function Like() @{
 }
 ```
 
-**`liked`** arrives with the page as data, and **`onClick`** arrives as a name, not as code. The first press loads just that handler and runs it. `Like()` itself never runs again.
+The page arrives with **`liked`** already set to `false`. A press runs the function in `onClick`. `Like()` itself never runs again.
 
-## The page arrives mid-game
+## Opening a page runs none of your code
 
-Play any move, then press **Next move**:
+Many frameworks run a page's code a second time as it opens, to rebuild what is already on screen. A Markless page opens ready, so a press carries on from what is there.
+
+Drag a white piece, and black replies.
 
 <ResumeAnatomy />
 
-- The position was worked out ahead of time, so the next move is the only work.
-- The reply comes from the board as it stands, whatever you played. Nothing is set up again from move one.
-- An illegal move slides back, the way a handler only does what its code says.
+- The position was there before the page was shown. Your move is the only work.
+- Black answers the board as it stands. Nothing is replayed from move one.
 
-## Three ways in
+<Collapsible sprite="bulb" summary="What happens to a press made before the page's code arrives?">
 
-Who hears the first press depends on how the page was made:
+It still counts, in order. In a test, the page's code was held back for two seconds while three buttons were pressed: C, then A, then B. Nothing changed until the code arrived. Then all three presses ran, and the page read `cab`.
 
-<InkCards
-	label="Three ways a page hears its first press"
-	cards={[
-		{ icon: 'brick', name: 'Browser, direct module', line: "The compiled module builds the elements, each element with an event listens for itself, and the first click starts only that click's symbol." },
-		{ icon: 'gear', name: 'Browser, general path', line: 'Markless builds the elements from the compiled output, the container holds one listener per event name, and the first click starts its symbols, the state graph and the full runtime.' },
-		{ icon: 'envelope', name: 'Server-rendered page', line: 'The server builds the elements, the inline resumer listens on the container, and the first click starts the resume module, then only what it needs.' },
-	]}
-/>
+</Collapsible>
 
-## On a server-rendered page
+<Collapsible sprite="bulb" summary="What does the browser download for a page, and when?">
 
-- Each element with a handler carries an `m:on` attribute. A tiny inline script reads it off the pressed element.
-- The press loads the page's *resume module*. If the compiler specialized the page's events and text updates, the full runtime never starts.
-- A press during loading is replayed in order, and a pointer or focus landing on a handler loads its code early.
+Your functions and Markless's own code download quietly while the page loads, and run at the first press. In a small test page with one button, opening it ran 9 KB of the page's own scripts. The first press ran 50 KB.
 
-<Code steps={[{ label: 'Start with `liked` set to `true`.', source: 'state(true)' }, { label: "Change `'Liked'` to `'Liked ♥'` and press the button.", shows: 'Liked ♥' }]}>
-```tsrx title="like.tsui"
+</Collapsible>
+
+## A value picked before the page was shown stays put
+
+Run a random pick again as the page opens, and it can come out different, changing the page in front of the user. Markless never runs it again, so the user keeps the pick they first saw.
+
+Scratch the foil with the coin.
+
+<Code bleed resultSize={40} lines={18} entry="shop.tsui" steps={[{ label: 'Scratch the silver off one box with the coin.', shows: '1 of 9 uncovered' }, { label: 'In shop.tsui, change `printCard(9)` to `printCard(12)`. A new card comes out, with a new time on it.', source: 'printCard(12)' }]}>
+```tsui title="shop.tsui"
 import { state } from '@markless/core';
+import { printCard } from './card.ts';
+import { Counter } from './counter.tsui';
 
-export default function Like() @{
-	let liked = state(false);
+export default function Shop() @{
+	// Printed before the page was shown.
+	const card = state(printCard(9));
 
-	<button onClick={() => (liked = !liked)}>
-		{liked ? 'Liked' : 'Like'}
-	</button>
+	<Counter card={card} />
+}
+```
+```tsui title="counter.tsui"
+import { state } from '@markless/core';
+import type { Card } from './card.ts';
+import {
+	KEY, fresh, note, rub,
+} from './card.ts';
+
+type Props = { card: Card };
+
+const FOIL =
+	'/examples/ink/resuming-foil.svg';
+
+const rows = (card: Card) =>
+	Math.ceil(card.boxes.length / 3);
+
+export function Counter({
+	card,
+}: Props) @{
+	let foil = state(fresh());
+
+	function scratch(event: MouseEvent) {
+		foil = rub(foil, card, event);
+	}
+
+	<section class="scratchie">
+		<b class="title">Lucky 7s</b>
+		<ul class="key">
+			@for (
+				const win of KEY;
+				key win.picture
+			) {
+				<li class={win.picture}>
+					{win.pays}
+				</li>
+			}
+		</ul>
+		<div
+			class="panel"
+			style={`--rows: ${rows(card)}`}
+			onPointerDown={scratch}
+			onPointerMove={scratch}
+			onPointerUp={scratch}
+		>
+			@for (
+				const box of card.boxes;
+				key box.id
+			) {
+				<button
+					class={box.shows}
+					value={String(box.id)}
+					aria-label="Silver foil"
+					data-won={
+						foil.won.includes(box.shows)
+					}
+					onClick={scratch}
+				/>
+			}
+			<svg
+				viewBox={
+					`0 0 216 ${rows(card) * 72}`
+				}
+				aria-hidden="true"
+			>
+				<mask id="scratchie-cuts">
+					<rect
+						width="216"
+						height="360"
+					/>
+					<path
+						class="cuts"
+						d={foil.cuts}
+					/>
+					<path
+						class="bare"
+						d={foil.bare}
+					/>
+				</mask>
+				<image
+					href={FOIL}
+					width="216"
+					height="360"
+					mask="url(#scratchie-cuts)"
+				/>
+			</svg>
+		</div>
+		<small>
+			Printed {card.printed}
+		</small>
+		<i class="coin" />
+		@for (
+			const prize of foil.won;
+			index i;
+			key prize
+		) {
+			<i
+				class={`prize ${prize}`}
+				style={`--i: ${i}`}
+			/>
+		}
+		<p>{note(foil, card)}</p>
+	</section>
+}
+```
+```ts title="card.ts"
+export type Picture =
+	| 'sock' | 'cherry' | 'bell'
+	| 'horseshoe' | 'clover' | 'seven';
+
+export interface Card {
+	boxes: { id: number; shows: Picture }[];
+	printed: string;
+}
+
+export interface Foil {
+	cuts: string;
+	bare: string;
+	gone: number[];
+	shown: number[];
+	won: Picture[];
+}
+
+type Point = { x: number; y: number };
+type Win = { picture: Picture; pays: string };
+
+// Cheapest first: three alike win the prize.
+export const KEY: Win[] = [
+	{ picture: 'sock', pays: 'a sock' },
+	{ picture: 'cherry', pays: '$2' },
+	{ picture: 'bell', pays: '$10' },
+	{ picture: 'horseshoe', pays: '$50' },
+	{ picture: 'clover', pays: '$100' },
+	{ picture: 'seven', pays: '$1,000' },
+];
+
+// Socks are common, sevens are not.
+const POT: Picture[] = [
+	'sock', 'sock', 'sock', 'cherry', 'cherry',
+	'cherry', 'bell', 'bell', 'horseshoe',
+	'horseshoe', 'clover', 'seven',
+];
+
+const pick = () =>
+	POT[Math.floor(Math.random() * POT.length)]
+	?? 'sock';
+
+const clock = () =>
+	new Date().toLocaleString('en-US', {
+		day: 'numeric', month: 'short',
+		hour: '2-digit', minute: '2-digit',
+		second: '2-digit',
+	});
+
+// A picture under every box, and the time.
+export function printCard(count: number): Card {
+	const boxes = Array.from(
+		{ length: count },
+		(_, id) => ({ id, shows: pick() }),
+	);
+	return { boxes, printed: clock() };
+}
+
+export const fresh = (): Foil => ({
+	cuts: '', bare: '', gone: [], shown: [],
+	won: [],
+});
+
+export function note(foil: Foil, card: Card) {
+	const won = KEY.filter(
+		(win) => foil.won.includes(win.picture),
+	).map((win) => win.pays);
+	if (won.length) {
+		return `You won ${won.join(' and ')}!`;
+	}
+	const all = card.boxes.length;
+	const shown = foil.shown.length;
+	if (shown === all) return 'Not a winner';
+	return `${shown} of ${all} uncovered`;
+}
+
+// A box is 72 units; the coin rubs 11 each way.
+const BOX = 72;
+const COIN = 11;
+const corner = (id: number) => ({
+	x: (id % 3) * BOX,
+	y: Math.floor(id / 3) * BOX,
+});
+
+// Point i of the 25 spread over box id.
+function point(id: number, i: number) {
+	const { x, y } = corner(id);
+	return {
+		x: x + 12 + (i % 5) * 12,
+		y: y + 12 + Math.floor(i / 5) * 12,
+	};
+}
+
+// How far p is from the coin's path from a to b.
+function gap(p: Point, a: Point, b: Point) {
+	const [dx, dy] = [b.x - a.x, b.y - a.y];
+	const length = dx * dx + dy * dy || 1;
+	const along =
+		(p.x - a.x) * dx + (p.y - a.y) * dy;
+	const t =
+		Math.min(1, Math.max(0, along / length));
+	const x = a.x + t * dx - p.x;
+	const y = a.y + t * dy - p.y;
+	return Math.hypot(x, y);
+}
+
+// A box shows once 17 of its 25 points are bare.
+// Three alike showing win, each once.
+function judge(
+	foil: Foil,
+	card: Card,
+	cuts: string,
+	gone: number[],
+): Foil {
+	const bare = (id: number) => gone.filter(
+		(key) => Math.floor(key / 25) === id,
+	).length;
+	const shown = card.boxes.filter(
+		(box) => bare(box.id) >= 17,
+	);
+	const wins = KEY.filter((win) => shown.filter(
+		(box) => box.shows === win.picture,
+	).length >= 3).map((win) => win.picture);
+	const won = foil.won.concat(wins.filter(
+		(picture) => !foil.won.includes(picture),
+	));
+	const holes = shown.map(
+		(box) => corner(box.id),
+	);
+	return {
+		cuts,
+		bare: holes
+			.map(({ x, y }) => `M${x} ${y}h72v72h-72z`)
+			.join(''),
+		gone,
+		shown: shown.map((box) => box.id),
+		won,
+	};
+}
+
+// Every point the coin has passed over, by key.
+function scrape(
+	card: Card, gone: number[], a: Point, b: Point,
+) {
+	const bare = [...gone];
+	for (const { id } of card.boxes) {
+		for (let i = 0; i < 25; i++) {
+			const key = id * 25 + i;
+			if (bare.includes(key)) continue;
+			const near = gap(point(id, i), a, b);
+			if (near <= COIN) bare.push(key);
+		}
+	}
+	return bare;
+}
+
+// Enter or Space on a box clears it at once.
+function uncover(
+	foil: Foil, card: Card, event: MouseEvent,
+): Foil {
+	const box = event.currentTarget;
+	const isKey = event.detail === 0;
+	const isBox = box instanceof HTMLButtonElement;
+	if (!isKey || !isBox) return foil;
+	const id = Number(box.value);
+	const gone = foil.gone.filter(
+		(key) => Math.floor(key / 25) !== id,
+	);
+	for (let i = 0; i < 25; i++) {
+		gone.push(id * 25 + i);
+	}
+	return judge(foil, card, foil.cuts, gone);
+}
+
+let last: Point | null = null;
+
+export function rub(
+	foil: Foil, card: Card, event: MouseEvent,
+): Foil {
+	if (event.type === 'click') {
+		return uncover(foil, card, event);
+	}
+	const pad = event.currentTarget;
+	if (!(pad instanceof Element)) return foil;
+	if (event.type === 'pointerdown') last = null;
+	if (!event.buttons) {
+		last = null;
+		return foil;
+	}
+	const box = pad.getBoundingClientRect();
+	const scale = 216 / box.width;
+	const x = (event.clientX - box.left) * scale;
+	const y = (event.clientY - box.top) * scale;
+	const at = {
+		x: Math.round(x),
+		y: Math.round(y),
+	};
+	const from = last ?? at;
+	const dx = at.x - from.x;
+	const dy = at.y - from.y;
+	if (last && Math.hypot(dx, dy) < 3) return foil;
+	last = at;
+	const step = from === at ? 'M' : 'L';
+	const cuts =
+		`${foil.cuts}${step}${at.x} ${at.y}`;
+	const gone = scrape(card, foil.gone, from, at);
+	return judge(foil, card, cuts, gone);
+}
+```
+```css title="style.css"
+/* The counter is 300 units wide and the card
+   260; the card is drawn on ::before. */
+.scratchie {
+	--u: calc(100cqw / 300);
+	container-type: inline-size;
+	position: relative;
+	overflow: hidden;
+	padding: calc(86 * var(--u)) calc(32 * var(--u))
+		calc(10 * var(--u));
+	color: #2d2a24;
+	font-family: 'Shantell Sans', sans-serif;
+	user-select: none;
+	background-image:
+		url(/examples/ink/resuming-counter.svg);
+	background-size: 100% auto;
+}
+
+.scratchie::before {
+	content: '';
+	position: absolute;
+	inset: calc(74 * var(--u)) calc(20 * var(--u))
+		calc(44 * var(--u));
+	border-style: solid;
+	border-image-source:
+		url(/examples/ink/resuming-card.svg);
+	border-image-slice: 24 fill;
+	border-image-width: calc(14 * var(--u));
+}
+
+.scratchie > * {
+	position: relative;
+}
+
+.scratchie .title {
+	display: grid;
+	place-items: center;
+	height: calc(34 * var(--u));
+	background-image:
+		url(/examples/ink/resuming-banner.svg);
+	background-size: 100% 100%;
+	font-size: calc(20 * var(--u));
+	font-weight: 800;
+	letter-spacing: 0.04em;
+}
+
+.scratchie .key {
+	display: grid;
+	grid-template-columns: repeat(3, 1fr);
+	gap: calc(2 * var(--u)) calc(6 * var(--u));
+	margin: calc(6 * var(--u)) 0 0;
+	padding: 0;
+	list-style: none;
+	font-size: max(10px, calc(11 * var(--u)));
+	font-weight: 700;
+}
+
+.scratchie .key li {
+	display: flex;
+	align-items: center;
+	gap: calc(3 * var(--u));
+	white-space: nowrap;
+}
+
+.scratchie .panel button {
+	all: unset;
+	position: relative;
+	cursor: inherit;
+}
+
+/* One sheet of pictures: a column each, and a
+   second, pink row for a winning box. */
+.scratchie .key li::before,
+.scratchie .panel button {
+	background-image:
+		url(/examples/ink/resuming-pictures.svg);
+	background-size: 600% 200%;
+	background-position-x: var(--at);
+}
+
+.scratchie .key li::before {
+	content: '';
+	width: calc(20 * var(--u));
+	aspect-ratio: 1;
+}
+
+.scratchie .sock { --at: 0%; }
+.scratchie .cherry { --at: 20%; }
+.scratchie .bell { --at: 40%; }
+.scratchie .horseshoe { --at: 60%; }
+.scratchie .clover { --at: 80%; }
+.scratchie .seven { --at: 100%; }
+
+.scratchie .panel {
+	display: grid;
+	grid-template-columns: repeat(3, 1fr);
+	width: calc(216 * var(--u));
+	aspect-ratio: 3 / var(--rows);
+	margin: calc(8 * var(--u)) auto 0;
+	touch-action: none;
+	cursor:
+		url(/examples/ink/resuming-cursor.svg) 20 20,
+		grab;
+}
+
+.scratchie .panel [data-won='true'] {
+	background-position-y: 100%;
+}
+
+.scratchie .panel button:focus-visible::after {
+	content: '';
+	position: absolute;
+	inset: calc(4 * var(--u));
+	z-index: 2;
+	outline: 3px solid var(--pink);
+	border-radius: calc(6 * var(--u));
+}
+
+.scratchie svg {
+	position: absolute;
+	inset: 0;
+	z-index: 1;
+	width: 100%;
+	height: 100%;
+	pointer-events: none;
+}
+
+.scratchie mask rect {
+	fill: white;
+}
+
+.scratchie .cuts {
+	fill: none;
+	stroke: black;
+	stroke-width: 22;
+	stroke-linecap: round;
+	stroke-linejoin: round;
+}
+
+.scratchie .bare {
+	fill: black;
+	stroke: black;
+	stroke-width: 6;
+}
+
+.scratchie small {
+	display: block;
+	margin-top: calc(6 * var(--u));
+	font-size: max(9px, calc(10 * var(--u)));
+	text-align: center;
+}
+
+.scratchie .coin {
+	position: absolute;
+	right: calc(8 * var(--u));
+	bottom: calc(30 * var(--u));
+	width: calc(40 * var(--u));
+	aspect-ratio: 1;
+	background-image:
+		url(/examples/ink/resuming-coin.svg);
+	background-size: contain;
+	rotate: -14deg;
+}
+
+.scratchie:has(.panel:hover) .coin {
+	opacity: 0;
+}
+
+/* The prize, pushed down the counter by the
+   shopkeeper's hand on ::after. */
+.scratchie .prize {
+	position: absolute;
+	top: calc(-4 * var(--u));
+	right: calc((16 + var(--i) * 92) * var(--u));
+	width: calc(88 * var(--u));
+	aspect-ratio: 1;
+	background-image:
+		url(/examples/ink/resuming-prizes.svg);
+	background-size: 600% 100%;
+	background-position-x: var(--at);
+}
+
+.scratchie .prize::after {
+	content: '';
+	position: absolute;
+	left: calc(14 * var(--u));
+	bottom: calc(34 * var(--u));
+	width: calc(60 * var(--u));
+	aspect-ratio: 90 / 150;
+	background-image:
+		url(/examples/ink/resuming-hand.svg);
+	background-size: contain;
+	visibility: hidden;
+}
+
+.scratchie p {
+	margin: calc(22 * var(--u)) 0 0;
+	color: var(--ink);
+	font-size: max(13px, calc(16 * var(--u)));
+	font-weight: 700;
+	text-align: center;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+	.scratchie .panel [data-won='true'] {
+		animation: scratchie-bounce 500ms ease-out;
+	}
+
+	.scratchie .prize {
+		animation: scratchie-slide 1400ms ease-out;
+	}
+
+	.scratchie .prize::after {
+		animation: scratchie-hand 1400ms ease-in-out;
+	}
+}
+
+@keyframes scratchie-bounce {
+	40% { scale: 1.12; }
+}
+
+@keyframes scratchie-slide {
+	from { translate: 0 calc(-120 * var(--u)); }
+	45%, to { translate: 0 0; }
+}
+
+@keyframes scratchie-hand {
+	from, 60% {
+		visibility: visible;
+		translate: 0 0;
+	}
+
+	to {
+		visibility: visible;
+		translate: 0 calc(-140 * var(--u));
+	}
 }
 ```
 </Code>
 
-[The state graph](/how-it-works/state-graph) shows how one write finds the spots that read it.
+The pictures under the foil and the time on the card were picked before this page was shown, and they stay as they are while you scratch. The second step makes the playground run the code again, so a new card is printed, with a new time.
+
+Next, [the state graph](/how-it-works/state-graph): how Markless knows, before the page runs, which parts of it show each value.

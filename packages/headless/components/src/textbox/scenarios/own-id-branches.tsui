@@ -1,0 +1,99 @@
+import { state } from '@markless/core';
+import { textbox } from '../../index.ts';
+import { PlainInput } from './own-id-late.tsui';
+
+/** The branch is in here, and the label is where this is used. */
+function Either({ open = true, id }: { open?: boolean; id?: string }) @{
+	const flag = state(open);
+
+	<div>
+		@if (flag) {
+			<textbox.input id={id} />
+		} @else {
+			<textbox.input />
+		}
+	</div>
+}
+
+// The label stands outside the branch, so it is drawn once and has to name the field of every branch.
+export default function OwnIdBranches() @{
+	let flag = state(true);
+	let at = state(0);
+	let which = state('first');
+	const rows = state([{ id: 'branch-row' }]);
+
+	<main>
+		<button type="button" data-testid="flip" onClick={() => { flag = !flag; at = (at + 1) % 3; }}>Flip</button>
+		<button type="button" data-testid="rename" onClick={() => (which = 'second')}>Rename</button>
+		<textbox.root>
+			<textbox.label>Id first</textbox.label>
+			@if (flag) { <textbox.input id="id-first" /> } @else { <textbox.input /> }
+		</textbox.root>
+		<textbox.root>
+			<textbox.label>Id last</textbox.label>
+			@if (flag) { <textbox.input /> } @else { <textbox.input id="id-last" /> }
+		</textbox.root>
+		<textbox.root>
+			<textbox.label>Two ids</textbox.label>
+			@if (flag) { <textbox.input id="one" /> } @else { <textbox.input id="two" /> }
+		</textbox.root>
+		<textbox.root>
+			<textbox.label>Same id</textbox.label>
+			@if (flag) { <textbox.input id="same" /> } @else { <textbox.input id="same" readonly /> }
+		</textbox.root>
+		<textbox.root>
+			<textbox.label>Three</textbox.label>
+			@switch (at) {
+				@case 0: { <textbox.input /> }
+				@case 1: { <textbox.input id="three" /> }
+				@default: { <textbox.input /> }
+			}
+		</textbox.root>
+		<textbox.root>
+			<textbox.label>Other file</textbox.label>
+			@if (flag) { <textbox.input id="other-file" /> } @else { <PlainInput /> }
+		</textbox.root>
+		<textbox.root>
+			<textbox.label>Deeper</textbox.label>
+			@if (flag) { <div>@if (which) { <textbox.input id="deeper" /> }</div> } @else { <p><textbox.input /></p> }
+		</textbox.root>
+		<textbox.root>
+			<textbox.label>Inside</textbox.label>
+			<Either id="inside" />
+		</textbox.root>
+		<textbox.root>
+			<textbox.label>Inside last</textbox.label>
+			<Either open={false} id="inside-last" />
+		</textbox.root>
+		<textbox.root>
+			<textbox.label>State</textbox.label>
+			@if (flag) { <textbox.input id={which} /> } @else { <textbox.input id={which} /> }
+		</textbox.root>
+		<textbox.root>
+			<textbox.label>State shown</textbox.label>
+			@if (flag) { <textbox.input id={`${which}-shown`} /> } @else { <span>Hidden</span> }
+		</textbox.root>
+		<textbox.root>
+			<textbox.label>State inside</textbox.label>
+			<Either id={`${which}-inside`} />
+		</textbox.root>
+		<div>
+			@for (const row of rows; key row.id) {
+				<textbox.root>
+					<textbox.label>Row {row.id}</textbox.label>
+					@if (flag) { <textbox.input id={row.id} /> } @else { <span>Hidden</span> }
+				</textbox.root>
+			}
+		</div>
+		<textbox.root>
+			<textbox.label>Whole</textbox.label>
+			<textbox.input id="whole" />
+			@if (flag) { <textbox.description id="whole-help">Help</textbox.description> } @else { <textbox.description>Other help</textbox.description> }
+		</textbox.root>
+		@if (flag) {
+			<textbox.root><textbox.label>Own widget</textbox.label><textbox.input id="own-widget" /></textbox.root>
+		} @else {
+			<textbox.root><textbox.label>Own widget</textbox.label><textbox.input /></textbox.root>
+		}
+	</main>
+}

@@ -1,7 +1,7 @@
 import { PROTOCOL_VISIBLE_EVENT_NAME } from '../../serializer/src/protocol/event-names.ts';
 import type { DomJournalResult } from '@markless/runtime';
 import type { ProtocolStatePayload } from '@markless/serializer';
-import type { ArmCommitUpdate, ArmRegistrationDeps } from './resume-commit-arm.ts';
+import type { ArmCommitUpdate, ArmRegistrationDeps, ArmRegistrationRecords } from './resume-commit-arm.ts';
 import type {
 	ArmRegisteringRoot,
 	ResumeArmRange,
@@ -51,7 +51,7 @@ export function createResumeRuntime(
 		debugModule: typeof import('./debug-channel.ts') | undefined;
 	const debugRoot =
 		typeof __MARKLESS_DEBUG_ENABLED__ !== 'undefined' && __MARKLESS_DEBUG_ENABLED__
-			? new WeakRef(input.root as unknown as Element)
+			? new WeakRef(input.root)
 			: undefined;
 	const debugReady = debugRoot
 		? import('./debug-channel.ts')
@@ -66,20 +66,32 @@ export function createResumeRuntime(
 	const eventTypes = new Set<string>(),
 		addEventType = eventTypes.add.bind(eventTypes),
 		disposedHosts = new Set<string>();
-	// The startup script stays the only listener, so a type registered after serve is handed to it.
+	// The startup script stays the only one that dispatches, so a type registered after serve is handed to it.
 	Object.defineProperty(eventTypes, 'add', {
-		value: (type: string) => (input.root.__marklessListen?.(type), addEventType(type)),
+		value: (type: string) => {
+			if (listening && !eventTypes.has(type)) listen(type);
+			input.root.__marklessListen?.(type);
+			return addEventType(type);
+		},
 	});
+	let listening = false;
+	// Another listener that dispatches forwards after an await, so the cancel runs from one of the runtime's own.
+	const listen = (type: string) => {
+		const listener = input.root.__marklessDelegatedDispatch ? events!.applySyncPolicy : dispatchCaptured;
+		input.root.addEventListener?.(type, listener, { capture: true });
+		storeContainerSubscription(() => input.root.removeEventListener?.(type, listener, { capture: true }));
+	};
 	const ignoredDisposedEventTargets = new WeakSet<ResumeDomElement>();
+	const hostSubscriptionReleases = new Map<string, Array<() => void>>();
 	const rowComponentHost: import('./fns/row-component-mint.ts').RowComponentMintHost = {
 		runtimeInput: input,
 		armRegistrationDeps,
 		installArmEventType,
 		elementsByHostId,
 		disposed: () => phase === 2,
+		hostSubscriptionReleases,
 	};
-	const hostSubscriptionReleases = new Map<string, Array<() => void>>(),
-		containerSubscriptionReleases: Array<() => void> = [];
+	const containerSubscriptionReleases: Array<() => void> = [];
 	const asyncBoundariesById = prepared.asyncBoundariesById;
 	// Only a page that shows a @try has its code.
 	const shownBoundaryWiring = async () => (asyncBoundariesById.size ? asyncBoundaryWiring?.() : undefined);
@@ -109,9 +121,8 @@ export function createResumeRuntime(
 
 	const storeHostSubscription = (hostNodeId: string, release: () => void) => {
 		if (typeof release !== 'function') return;
-		const releases = hostSubscriptionReleases.get(hostNodeId) ?? [];
-		releases.push(release);
-		hostSubscriptionReleases.set(hostNodeId, releases);
+		hostSubscriptionReleases.set(hostNodeId, [...(hostSubscriptionReleases.get(hostNodeId) ?? []), release]);
+		rowComponentHost.subscribed?.(hostNodeId);
 	};
 	const storeContainerSubscription = (release: () => void) => {
 		if (typeof release !== 'function') return;
@@ -272,7 +283,6 @@ export function createResumeRuntime(
 	async function buildBranchRuntime(): Promise<BranchRuntime> {
 		// Wired once; a retry after a failed startup activation only activates.
 		if (!branchRuntime) {
-			const eventTypesBefore = new Set(eventTypes);
 			if (!behaviorRuntime && branchesHaveArmBehaviors(input.view.branches)) await loadBehaviorRuntime();
 			const { wireBranches } = await import('./resume-branches.ts');
 			const eventWiring = await getEvents();
@@ -301,14 +311,6 @@ export function createResumeRuntime(
 					registerServedArmRecords: registerServedBranchArmRecords,
 				}),
 			);
-			const listener = input.root.__marklessDelegatedDispatch ? eventWiring.applySyncPolicy : dispatchCaptured;
-			for (const eventType of eventTypes) {
-				if (eventTypesBefore.has(eventType)) continue;
-				input.root.addEventListener?.(eventType, listener, { capture: true });
-				storeContainerSubscription(() =>
-					input.root.removeEventListener?.(eventType, listener, { capture: true }),
-				);
-			}
 		}
 		const startupHostIds = await branchRuntime.startupArmBehaviorHostIds;
 		for (const hostNodeId of startupHostIds)
@@ -339,7 +341,7 @@ export function createResumeRuntime(
 		return () => (phase === 2 ? Promise.resolve() : commit(boundary, update));
 	}
 	async function armRegistrationDeps(
-		records: ArmCommitUpdate['armRecords'],
+		records: ArmRegistrationRecords,
 		servedBehaviors?: string[],
 	): Promise<ArmRegistrationDeps> {
 		const eventWiring = await getEvents();
@@ -395,7 +397,8 @@ export function createResumeRuntime(
 				: undefined,
 			asyncBoundaryWiring: () => asyncBoundaryWiring?.(),
 			registerArmBranches: async (boundaryId, records, armLists, armComputed) => {
-				const branches = await loadBranchRuntime();
+				// An @if the wiring's own first flush opens would otherwise wait for that flush.
+				const branches = branchRuntime ?? (await loadBranchRuntime());
 				if (branchesHaveArmBehaviors(records)) await loadBehaviorRuntime();
 				for (const hostNodeId of await branches.registerArmBranches(boundaryId, records as never, armLists, armComputed))
 					await behaviorRuntime?.activateBehaviors(hostNodeId, { flush: false });
@@ -419,8 +422,6 @@ export function createResumeRuntime(
 		eventTypes.add(eventType);
 		// Arm rows paint before they register, so the delegated container listens for them first.
 		if (input.root.__marklessDelegatedDispatch) input.delegatedTriggers?.registerRowEventName(eventType);
-		else if (phase === 1)
-			input.root.addEventListener?.(eventType, dispatchCaptured, { capture: true });
 	}
 	// The branch runtime files and disposes hosts only through this pair.
 	function fileHost(hostNodeId: string, element: ResumeDomElement): void {
@@ -441,7 +442,7 @@ export function createResumeRuntime(
 				if (root && debugModule)
 					debugModule.__marklessDebugInvalidateElement(
 						root,
-						element as unknown as Element,
+						element,
 					);
 			}
 			elementsByHostId.delete(hostNodeId);
@@ -454,8 +455,6 @@ export function createResumeRuntime(
 	function dispose(): void {
 		if (phase === 2) return;
 		phase = 2;
-		for (const eventType of eventTypes)
-			input.root.removeEventListener?.(eventType, dispatchCaptured, { capture: true });
 		behaviorRuntime?.disconnect();
 		for (const hostNodeId of Array.from(elementsByHostId.keys()))
 			disposeHost(hostNodeId, { ignoreFutureEvents: true });
@@ -499,7 +498,6 @@ export function createResumeRuntime(
 		).startResumeRuntime({
 			runtimeInput: input,
 			prepared,
-			eventTypes,
 			getEvents,
 			loadBehaviorRuntime,
 			loadBranchRuntime,
@@ -520,6 +518,10 @@ export function createResumeRuntime(
 			sharedPatchEventType: SHARED_PATCH_EVENT_TYPE,
 			armRegistrationDeps,
 			installArmEventType,
+			listenForEvents: () => {
+				listening = true;
+				eventTypes.forEach(listen);
+			},
 			rowComponentHost,
 		});
 		// Each storage cell's first read commits its saved value; only now is every computed, branch and list subscribed to follow it.
@@ -655,9 +657,9 @@ function connectedElement(
 	return element && containsElement(root, element) ? element : undefined;
 }
 function containsElement(root: ResumeDomElement, target: ResumeDomElement): boolean {
-	if (root === target) return true;
-	if (root.contains) return root.contains(target);
-	for (const child of root.childNodes ?? [])
-		if (child.nodeType === 1 && containsElement(child as ResumeDomElement, target)) return true;
-	return false;
+	return (
+		root === target ||
+		(root.contains?.(target) ??
+			Array.from(root.childNodes ?? []).some((child) => containsElement(child as ResumeDomElement, target)))
+	);
 }

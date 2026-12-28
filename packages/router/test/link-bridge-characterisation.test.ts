@@ -422,11 +422,13 @@ describe('link bridge before the run half loads', () => {
 		expect(b.handed[0]!.controller.signal.aborted).toBe(false);
 	});
 
-	test('a move to the same spot ends the rest, and a touch pointer never rests', () => {
+	test('a move to the same spot keeps the rest unless another link is there now, and a touch pointer never rests', () => {
 		const b = bridge();
 		const link = b.anchor('/about');
 		b.dispatch('pointermove', link, { pointerType: 'mouse', clientX: 1, clientY: 1 });
 		b.dispatch('pointermove', link, { pointerType: 'mouse', clientX: 1, clientY: 1 });
+		expect(b.pending()).toEqual([DWELL_MS]);
+		b.dispatch('pointermove', b.anchor('/other'), { pointerType: 'mouse', clientX: 1, clientY: 1 });
 		expect(b.pending()).toEqual([]);
 		b.dispatch('pointermove', link, { pointerType: 'touch', clientX: 2, clientY: 2 });
 		expect(b.pending()).toEqual([]);

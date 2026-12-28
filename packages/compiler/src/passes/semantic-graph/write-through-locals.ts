@@ -11,6 +11,7 @@ import {
 	splitStaticGraphPath,
 } from '../../artifact-helpers/graph-paths.ts';
 import type { SemanticWriteThrough } from '../../artifacts.ts';
+import { COPYING_METHODS, ELEMENT_CALLBACK_METHODS, ELEMENT_RETURNING_METHODS } from './array-methods.ts';
 import { readRoot, resolvedSymbolAt } from './collect-expressions.ts';
 import type { ModuleBinding as Binding, ModuleSemantics } from './shared-ast.ts';
 import { stateValueShape } from './state-value-shape.ts';
@@ -47,33 +48,6 @@ type EnclosingElement = {
 };
 
 type UntrackedReason = Extract<SemanticWriteThrough, { readonly kind: 'untracked' }>['reason'];
-
-// Array methods that hand each element, by reference, to the callback's first parameter.
-export const ELEMENT_CALLBACK_METHODS = new Set([
-	'every',
-	'filter',
-	'find',
-	'findIndex',
-	'findLast',
-	'findLastIndex',
-	'flatMap',
-	'forEach',
-	'map',
-	'some',
-]);
-// Array methods that return one element of the array, by reference.
-export const ELEMENT_RETURNING_METHODS = new Set(['at', 'find', 'findLast']);
-// Array methods that return a new array holding the same element references.
-export const COPYING_METHODS = new Set([
-	'concat',
-	'filter',
-	'flat',
-	'slice',
-	'toReversed',
-	'toSorted',
-	'toSpliced',
-	'with',
-]);
 
 // Decided by the binding the root resolves to; undefined leaves component-scoped and module names to the name-based rules.
 export function writeThroughLocal(

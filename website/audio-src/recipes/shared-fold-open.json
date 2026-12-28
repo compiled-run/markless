@@ -1,0 +1,42 @@
+{
+	"event": "shared-fold-open",
+	"range": [
+		30,
+		120
+	],
+	"takes": [
+		{
+			"take": "a",
+			"says": "The folding phone lies open flat and its hinge settles: the click of a real phone's hinge reaching open (SpliceSound), short and quieter than the shut",
+			"vary": {
+				"pitch": 0.8,
+				"gain": 1
+			},
+			"layers": [
+				{
+					"files": [
+						"freesound/148900.mp3@1408+110",
+						"freesound/148900.mp3@1408+110",
+						"freesound/148900.mp3@1408+110"
+					],
+					"pitch": -0.5,
+					"filters": [
+						{
+							"type": "highpass",
+							"freq": 150
+						}
+					],
+					"env": {
+						"attack": 1,
+						"decay": 120
+					}
+				}
+			],
+			"bus": {
+				"tail": -58,
+				"fade": 20
+			}
+		}
+	],
+	"loudness": -5
+}

@@ -1,0 +1,19 @@
+{
+	"event": "links-navigate-r6-4-steps",
+	"range": [1000, 1400],
+	"loudness": -10,
+	"takes": [
+		{
+			"take": "a",
+			"says": "The explorer's boots running in sand, looped: a real recording of running in sand (Luisa_Sanchez), 1.3 s crossfaded end to start; plays while his legs move",
+			"vary": { "gain": 0 },
+			"layers": [
+				{
+					"files": ["freesound/816771.mp3@900+1300", "freesound/816771.mp3@2300+1300", "freesound/816771.mp3@3500+1300"],
+					"filters": [{ "type": "highpass", "freq": 100 }]
+				}
+			],
+			"bus": { "tail": -90, "fade": 0, "loop": 60 }
+		}
+	]
+}

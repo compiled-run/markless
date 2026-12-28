@@ -1,0 +1,46 @@
+{
+	"event": "contributing-improve-the-docs-run-land",
+	"range": [
+		200,
+		700
+	],
+	"takes": [
+		{
+			"take": "a",
+			"says": "Feet landing on a gravel roof: the courier back down after a gap",
+			"vary": {
+				"pitch": 0.6,
+				"gain": 1
+			},
+			"layers": [
+				{
+					"files": [
+						"freesound/819656.mp3@240+460",
+						"freesound/819656.mp3@240+460",
+						"freesound/819656.mp3@240+460"
+					],
+					"env": {
+						"points": [
+							[
+								0,
+								1
+							],
+							[
+								340,
+								0.45
+							],
+							[
+								460,
+								0
+							]
+						]
+					}
+				}
+			],
+			"bus": {
+				"tail": -46,
+				"fade": 30
+			}
+		}
+	]
+}

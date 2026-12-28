@@ -1,0 +1,28 @@
+import { state } from '@markless/core';
+import { apply, join, step, type Runner } from './runners.ts';
+
+function Row({ runner, onStep }: { runner: Runner; onStep: () => void }) @{
+	<li><button type="button" data-from-child onClick={onStep}>{runner.at}</button></li>
+}
+
+export default function Page() @{
+	let runners = state<Runner[]>([{ id: 1, at: 0 }]);
+	function tick() { step(runners); }
+	const tickArrow = () => step(runners);
+	function outer() { tick(); }
+	async function late() { await Promise.resolve(); step(runners); }
+	function enter() { join(runners); }
+	function change(list: Runner[]) { step(list); }
+	<main>
+		<button type="button" data-by="the handler itself" onClick={tick}>+</button>
+		<button type="button" data-by="an arrow as the handler" onClick={tickArrow}>+</button>
+		<button type="button" data-by="a call in the handler" onClick={() => tick()}>+</button>
+		<button type="button" data-by="a function calling another" onClick={outer}>+</button>
+		<button type="button" data-by="an async function" onClick={late}>+</button>
+		<button type="button" data-by="a function handed on" onClick={() => apply(runners, change)}>+</button>
+		<button type="button" data-by="a timer in the component" onClick={() => { setTimeout(tick); }}>+</button>
+		<button type="button" data-join onClick={enter}>join</button>
+		<output>{runners[0].at} of {runners.length}</output>
+		<ul>@for (const runner of runners; key runner.id) { <Row runner={runner} onStep={tick} /> }</ul>
+	</main>
+}

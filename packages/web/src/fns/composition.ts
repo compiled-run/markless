@@ -23,14 +23,23 @@ import { protocolStateVersion } from '../../../serializer/src/protocol/constants
 export type ComposeGraphRead = {
 	readonly graphNodeId: string;
 	readonly path: ReadonlyArray<string>;
-	readonly [key: string]: unknown;
 };
 export type ComposeGraphProp = {
 	readonly name: string;
 	readonly kind?: string;
 	readonly graphNodeId?: string;
 	readonly path?: ReadonlyArray<string>;
-	readonly [key: string]: unknown;
+	/** Arrives as its HTML. */
+	readonly projected?: unknown;
+	readonly syncPolicy?: unknown;
+	readonly rowItem?: true;
+	/** The texts of a child's mixed children, each written where the child shows it. */
+	readonly texts?: ReadonlyArray<ComposeGraphText>;
+};
+/** `writer` names the page's own symbol that writes it. */
+export type ComposeGraphText = ComposeGraphRead & {
+	readonly target?: ComposeDomUpdate['target'];
+	readonly writer?: string;
 };
 export type ComposeGraphProps = ReadonlyArray<ComposeGraphProp> | null | undefined;
 export type ComposeDomUpdate = ComposeGraphRead & {
@@ -42,7 +51,9 @@ export type ComposeRowTemplate = MarklessRowTemplate;
 type RowTemplateSlot =
 	| NonNullable<ComposeRowTemplate['textSlots']>[number]
 	| NonNullable<ComposeRowTemplate['attributeSlots']>[number]
+	| NonNullable<ComposeRowTemplate['propSlots']>[number]
 	| NonNullable<ComposeRowTemplate['branchSlots']>[number];
+declare const __MARKLESS_ROW_PROP_VALUES__: boolean;
 export type ComposeKeyedRepeat = {
 	readonly id: string;
 	readonly collectionGraphNodeId?: string;
@@ -51,7 +62,7 @@ export type ComposeKeyedRepeat = {
 	readonly emptyArm?: ComposeEmptyArm;
 	readonly rowElementHandles?: ResumeKeyedRepeatRecord['rowElementHandles'];
 	readonly instancePath?: string;
-	readonly [key: string]: unknown;
+	readonly propRoutes?: ReadonlyArray<ComposePropRoute>;
 };
 type ComposeEmptyArm = NonNullable<ResumeKeyedRepeatRecord['emptyArm']>;
 // `rowTemplate` is present and undefined exactly when the child shipped one that
@@ -67,12 +78,13 @@ export type ComposePropRoute = ComposeGraphRead & { readonly name: string };
 export type ComposeStateNode = {
 	readonly graphNodeId: string;
 	readonly directValue?: unknown;
-	readonly [key: string]: unknown;
 };
 export type ComposeStateComputed = ComposeStateNode & {
 	readonly deriveSymbolId?: string;
 	readonly dependencies?: ReadonlyArray<ComposeGraphRead>;
 	readonly hostScope?: string;
+	readonly async?: boolean;
+	readonly snapshot?: ProtocolStatePayload['computed'][number]['snapshot'];
 };
 // "This shared node follows these prop reads": the child module's own seed, so a
 // write on the composing instance re-runs it.
@@ -89,9 +101,7 @@ export type ComposeSharedDefinition = {
 	readonly returnProperties?: ReadonlyArray<{
 		readonly kind: string;
 		readonly graphNodeId?: string;
-		readonly [key: string]: unknown;
 	}>;
-	readonly [key: string]: unknown;
 };
 export type ComposeStateDraft = {
 	storage?: ProtocolStatePayload['storage'];
@@ -99,7 +109,6 @@ export type ComposeStateDraft = {
 	computed?: ReadonlyArray<ComposeStateComputed>;
 	sharedSeeds?: ReadonlyArray<ComposeSharedSeed>;
 	sharedDefinitions?: ReadonlyArray<ComposeSharedDefinition>;
-	readonly [key: string]: unknown;
 };
 export type ComposeLoadSymbol = (symbolId: string) => ResumeSymbol | Promise<ResumeSymbol>;
 export type ComposeChildOutput = {
@@ -108,7 +117,6 @@ export type ComposeChildOutput = {
 	// `m` remaps the child's own graph output against the parent's prop routes
 	// and qualifies its remaining graph node ids with the instance path.
 	readonly m?: (graphProps: ComposeGraphProps, instancePath?: string) => void;
-	readonly [key: string]: unknown;
 };
 export type ComposeChild = {
 	readonly hostPrefix: string;
@@ -127,7 +135,6 @@ export type ComposeChild = {
 	 * Absent means "roots what it carries", which is every seeded family.
 	 */
 	readonly widgetFallbacks?: ReadonlyArray<string>;
-	readonly [key: string]: unknown;
 };
 
 // One instance path qualifies a composed child's symbol ids AND its graph node
@@ -826,24 +833,25 @@ export function marklessComposedSyncPolicy<T>(
 ): T {
 	if (!policy || typeof policy !== 'object' || !(instancePath || graphProps?.length))
 		return policy;
-	const condition = policy as { readonly type?: string; readonly graphNodeId?: unknown };
-	if (condition.type === 'graph-truthy' && typeof condition.graphNodeId === 'string') {
-		const mapped = marklessCsrRemapChildGraph(
-			{
-				graphNodeId: condition.graphNodeId,
-				path: (condition as { readonly path?: ReadonlyArray<string> }).path ?? [],
-			},
-			graphProps,
-			instancePath,
-		);
-		return mapped
-			? ({ ...condition, graphNodeId: mapped.graphNodeId, path: mapped.path } as T)
-			: policy;
+	const condition = policy as Partial<ComposeGraphRead> & { readonly type?: string };
+	if (condition.type === 'graph-truthy') {
+		const read = { path: [], ...condition } as ComposeGraphRead;
+		const name = marklessCompositionPropName(read.graphNodeId, read.path);
+		// No payload carries a function, and a prop with no live source is read from the child's own stored props.
+		return (
+			graphProps?.some((prop) => prop.name === name && prop.kind === 'callback')
+				? { type: 'constant-truthy', value: !('equals' in condition) }
+				: {
+						...read,
+						graphNodeId: marklessComposedGraphNodeId(read.graphNodeId, instancePath),
+						...marklessCsrRemapChildGraph(read, graphProps, instancePath),
+					}
+		) as T;
 	}
 	if (Array.isArray(policy))
 		return policy.map((item) =>
 			marklessComposedSyncPolicy(item, graphProps, instancePath),
-		) as unknown as T;
+		) as T;
 	return Object.fromEntries(
 		Object.entries(policy as Record<string, unknown>).map(([key, value]) => [
 			key,
@@ -946,7 +954,7 @@ export function marklessCsrRemapChildKeyedRepeat(
 	// The row reader reads a prop under the child's own id, so each routed one names
 	// the parent node it follows; a deeper level's routes follow this level onward.
 	const routes = new Map<string, ComposeGraphRead>();
-	const inner = repeat.propRoutes as ReadonlyArray<ComposePropRoute> | undefined;
+	const inner = repeat.propRoutes;
 	const rowTemplate = composedRowTemplate(
 		repeat.rowTemplate,
 		graphProps,
@@ -984,33 +992,32 @@ function composedRowTemplate(
 ): ComposeRowTemplate | undefined {
 	let dropped: string | null | undefined;
 	const remap = <S extends RowTemplateSlot>(slot: S): S => {
-		// An unpassed or constant prop never moves, so the value the child's own prop cell serves stands.
-		const route = (read: ComposeGraphRead, own: ComposeGraphRead[]) => {
+		// An unpassed or constant prop never moves, so the value the child's own prop cell serves stands; one that holds the row's item follows it there.
+		const route = (read: ComposeGraphRead, stands?: true): ComposeGraphRead | undefined => {
 			const mapped = marklessCsrRemapChildGraph(read, graphProps, instancePath);
-			if (mapped) return [{ graphNodeId: mapped.graphNodeId, path: mapped.path }];
+			if (mapped) return mapped;
 			const name = marklessCompositionPropName(read.graphNodeId, read.path);
 			const prop = graphProps?.find((each) => each.name === name);
-			// The child's own prop cell follows the item of the row it stands in.
-			if (prop?.rowItem) return [{ graphNodeId: marklessComposedGraphNodeId(read.graphNodeId, instancePath), path: read.path }];
-			if (prop?.kind === 'opaque' || prop?.kind === 'projection') dropped = name;
-			return own;
+			if (!prop?.rowItem) {
+				if (prop?.kind === 'opaque' || prop?.kind === 'projection') dropped = name;
+				if (!stands) return;
+			}
+			return { ...read, graphNodeId: marklessComposedGraphNodeId(read.graphNodeId, instancePath) };
 		};
 		if ('source' in slot)
 			return slot.reads
 				? {
 						...slot,
 						reads: slot.reads.flatMap((read) => {
-							const mapped = route(read, []);
+							const mapped = route(read);
 							const name = marklessCompositionPropName(read.graphNodeId, read.path);
-							if (mapped[0] && name != null && !routes?.has(name)) routes?.set(name, mapped[0]);
-							return mapped;
+							if (mapped && name != null && !routes?.has(name)) routes?.set(name, mapped);
+							return mapped ?? [];
 						}),
 					}
 				: slot;
 		if (!('graphNodeId' in slot)) return slot;
-		const [read] = route({ graphNodeId: slot.graphNodeId, path: slot.graphPath }, [
-			{ graphNodeId: marklessComposedGraphNodeId(slot.graphNodeId, instancePath), path: slot.graphPath },
-		]);
+		const read = route({ graphNodeId: slot.graphNodeId, path: slot.graphPath }, true);
 		return { ...slot, graphNodeId: read!.graphNodeId, graphPath: read!.path };
 	};
 	const remapSlots = <T extends Pick<ComposeRowTemplate, 'textSlots' | 'attributeSlots'>>(
@@ -1022,6 +1029,8 @@ function composedRowTemplate(
 	});
 	const composed = {
 		...remapSlots(rowTemplate),
+		...((typeof __MARKLESS_ROW_PROP_VALUES__ === 'undefined' || __MARKLESS_ROW_PROP_VALUES__) &&
+			rowTemplate.propSlots && { propSlots: rowTemplate.propSlots.map(remap) }),
 		...(rowTemplate.branchSlots && {
 			branchSlots: rowTemplate.branchSlots.map((branch) => ({
 				...remap(branch),
@@ -1036,13 +1045,18 @@ function composedRowTemplate(
 	return composed;
 }
 
+// A class or a title that reads the children is no place for their text, and a write with a prefix owns all the text of a <title>.
+function showsChildren(target: ComposeDomUpdate['target']): boolean {
+	return target?.kind === 'text' && !('prefix' in target) && !('trueValue' in target);
+}
+
 export function marklessCsrRemapChildDomUpdate(
 	update: ComposeDomUpdate,
 	graphProps: ComposeGraphProps,
 	hostPrefix = '',
 	instancePath = '',
 	keepsCells = false,
-): ComposeGraphRead | null {
+): ComposeGraphText | ReadonlyArray<ComposeGraphText> | null {
 	const propName = marklessCompositionPropName(update.graphNodeId, update.path);
 	if (propName === null)
 		return instancePath
@@ -1061,12 +1075,10 @@ export function marklessCsrRemapChildDomUpdate(
 	)
 		return { ...update, graphNodeId: marklessComposedGraphNodeId(update.graphNodeId, instancePath) };
 	if (binding === null) {
-		// Text opening or closing mixed children: the child's whole-element `{children}` write keeps to that one text node.
-		const text = graphProps!.find((prop) => prop.name === propName)!.text as ComposeGraphRead | undefined;
-		return text &&
-			JSON.stringify(update.target) === '{"kind":"text"}' &&
-			update.path.length === +(update.graphNodeId === 'prop:props')
-			? text
+		// Where the child shows its children as text, each text of mixed children is written there by the page that has it.
+		const texts = graphProps!.find((prop) => prop.name === propName)!.texts;
+		return texts && update.path.length === +(update.graphNodeId === 'prop:props')
+			? texts.filter((text) => !text.target || showsChildren(update.target))
 			: null;
 	}
 	// The route table lists every prop written at the invocation site, so a name

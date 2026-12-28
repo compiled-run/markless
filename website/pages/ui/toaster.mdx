@@ -17,7 +17,7 @@ The family holds the queue of messages. You write the elements for each message.
 
 <Playground scenario="basic" />
 
-```tsrx
+```tsui
 import { toaster } from '@markless/ui';
 
 export default function Save() @{
@@ -64,7 +64,7 @@ same queue. So a button far from the region can still raise a message.
 
 To raise a message, set the queue to what `toaster.say()` returns:
 
-```tsrx
+```tsui
 toasts.queue = toaster.say(toasts.queue, 'Upload failed', {
 	tone: 'error',
 	description: 'The file was too large.',
@@ -78,7 +78,7 @@ code, write `toasts.queue = toaster.drop(toasts.queue, id)`.
 `toaster.root` renders no messages of its own. Your `@for` decides which ones show. To show at most
 three, put `toaster.shown()` in a `computed()` and loop over that:
 
-```tsrx
+```tsui
 import { computed } from '@markless/core';
 
 const shown = computed(() => toaster.shown(toasts.queue, 3));

@@ -15,7 +15,7 @@ export default function ExplorerAnatomy() @{
 	let busy = state(false);
 	let hover = state('');
 	let run = state('');
-	let said = state('The chat box compiles to three pieces: state:draft, symbol:1 for the text update, and symbol:0 for the input handler.');
+	let said = state('The chat box compiles to three pieces: state:draft keeps the text, symbol:1 updates the paragraph, and symbol:0 runs on input.');
 	let ticket = state(0);
 	const lines = computed(() => source.split('\n'));
 	const shown = computed(() => result.pieces.slice(0, PIECE_SLOTS));
@@ -57,9 +57,9 @@ export default function ExplorerAnatomy() @{
 	const caption = computed(() => {
 		const piece = shown[active];
 		if (piece) return piece.id + ': ' + piece.what + ', from line ' + (piece.line + 1);
-		if (hover.startsWith('l')) return 'line ' + (Number(hover.slice(1)) + 1) + ' became no piece of its own';
-		if (hover === 'edit') return editing ? 'stop editing' : 'edit the source; the browser recompiles it as you type';
-		return editing ? "Try it: change state('Hi') to a plain 'Hi'." : 'Hover a coloured line or a slip, or press Edit.';
+		if (hover.startsWith('l')) return 'Line ' + (Number(hover.slice(1)) + 1) + ' became no piece of its own';
+		if (hover === 'edit') return editing ? 'Stop editing.' : 'Edit the source, and your browser compiles it again as you type.';
+		return editing ? "Try it: change state('Hi') to a plain 'Hi'." : 'Point at a colored line or a slip, or press Edit.';
 	});
 	const recompile = async (next: string) => {
 		source = next;

@@ -2,11 +2,12 @@ import type { RuntimeGraph } from '@markless/runtime';
 import type {
 	ResumeArmRegistration,
 	ResumeDomElement,
+	ResumeDomNode,
 	ResumeKeyedRepeatRecord,
 	ResumeRenderDataThunk,
 	ResumeRowRoot,
 } from '../resume-types.ts';
-import { marklessThen } from '../ssr-data/awaitable.ts';
+import { marklessThen, type Awaitable } from '../ssr-data/awaitable.ts';
 import { armRange, branchValues, flatCount, replaceArm } from './row-branch-mint.ts';
 import { marklessRowSlotReader, type RowSlotReader } from './row-slot-mint.ts';
 import {
@@ -21,11 +22,18 @@ import {
 	rowComments,
 	rowKeyOf,
 	settledSymbol,
+	type MintedRecords,
 	type RowComponentMintApi,
 	type RowComponentMintHost,
 	type RowWithoutArms,
 } from './row-component-mint.ts';
+import { keptRowWrites } from './row-kept-writes.ts';
+import { withoutPlainContent, type SwappedContent } from './row-plain-content.ts';
 
+declare const __MARKLESS_ROW_PROP_VALUES__: boolean;
+const rowProps = typeof __MARKLESS_ROW_PROP_VALUES__ === 'undefined' || __MARKLESS_ROW_PROP_VALUES__;
+
+type Render = Awaited<ReturnType<typeof renderComponentRow>>;
 type Row = ResumeDomElement & { readonly __marklessRowLocals?: () => Record<string, unknown> };
 /** On a row's branch whose arm is drawn by itself when page state or the row's item picks another. */
 export type DrawnRowArms = {
@@ -39,11 +47,11 @@ type Branch = NonNullable<
 >[number] &
 	DrawnRowArms;
 
-const NOTHING = {
+const NOTHING: MintedRecords = {
 	html: '',
 	state: { cells: [], computed: [] },
 	view: { events: [], domUpdates: [], behaviors: [], elementHandles: [], asyncBoundaries: [] },
-} as unknown as ReturnType<typeof armContent>['rendered'];
+};
 
 /** The component-row mint, on a page where a row's own @if can change its arm: that arm alone is drawn, and the rest of the row stays. */
 export function marklessRowArmMint(
@@ -55,13 +63,43 @@ export function marklessRowArmMint(
 	const due = new WeakMap<ResumeRowRoot, Map<Branch, number>>();
 	// A comparison that waits here would miss a second write in the same handler.
 	const readers = new WeakMap<ResumeKeyedRepeatRecord, RowSlotReader>();
-	const withoutArms: RowWithoutArms = (input, from, live) => {
+	// What each kept row still has to swap once its new item lands.
+	const swaps = new WeakMap<ResumeRowRoot, NonNullable<ReturnType<typeof withoutPlainContent>>['swap']>();
+	const withoutArms: RowWithoutArms = (input, from, live, before, after) => {
+		swaps.delete(live);
+		return marklessThen(withoutDrawnArms(input, from, live), (bare) => {
+			const { graph: rowGraph, parent, repeat } = input,
+				swapsContent = repeat.rowComponent?.swapsContent;
+			if (!bare && !swapsContent) return undefined;
+			const [was, now, shown] = bare ?? [before, after, []],
+				writes = keptRowWrites(rowGraph, parent, repeat, was, now, live, shown);
+			// Most changes need no content swapped, so the row is taken apart only when the plain writes do not do.
+			const plain = !writes && swapsContent && withoutPlainContent(parent, repeat, [was, now], live);
+			if (!plain) return [now, writes];
+			assertRowWidgetsResolved(repeat, after.rendered.state, input.enclosing);
+			swaps.set(live, plain.swap);
+			return [plain.renders[1], keptRowWrites(rowGraph, parent, repeat, ...plain.renders, live, [...shown, ...plain.shown])];
+		});
+	};
+	const withoutDrawnArms = (
+		input: Parameters<RowWithoutArms>[0],
+		from: Parameters<RowWithoutArms>[1],
+		live: ResumeRowRoot,
+	): Awaitable<readonly [before: Render, after: Render, shown: ReadonlyArray<ResumeDomNode>] | undefined> => {
 		const { repeat } = input;
 		due.delete(live);
 		if (live.nodeType !== 1 || !repeat.rowTemplate?.branchSlots) return undefined;
 		return marklessThen(readers.get(repeat) ?? marklessRowSlotReader(renderData, repeat, graph!), (read) => {
 			const branches: ReadonlyArray<Branch> = repeat.rowTemplate!.branchSlots!,
-				old = branchValues(repeat, from[0], from[1], graph, read),
+				drawn = rowProps && from[3],
+				// Page state may have moved since, so a test the row was drawn by is asked for its value then.
+				old = branchValues(
+					repeat,
+					from[0],
+					from[1],
+					graph,
+					drawn && read ? (source, ...row) => (drawn.has(source) ? drawn.get(source) : read(source, ...row)) : read,
+				),
 				next = branchValues(repeat, input.item, input.rowIndex, graph, read),
 				moved = branches.filter((branch, at) => branch.drawnArms && old[at]![0] !== next[at]![0]);
 			if (moved.length === 0) return undefined;
@@ -80,7 +118,13 @@ export function marklessRowArmMint(
 				}),
 			};
 			return marklessThen(
-				renderComponentRow({ ...bare, item: from[0], rowIndex: from[1], outer: from[2] }),
+				renderComponentRow({
+					...bare,
+					item: from[0],
+					rowIndex: from[1],
+					outer: from[2],
+					...(rowProps && { propValues: from[3] }),
+				}),
 				(before) =>
 					marklessThen(renderComponentRow(bare), (after) => [
 						before,
@@ -138,23 +182,29 @@ export function marklessRowArmMint(
 		const nodes = content?.nodes ?? [];
 		replaceArm(row, range, nodes);
 		rewire?.();
-		const committed = commitMintedRow(
-			host!,
-			content?.rendered ?? NOTHING,
-			content?.elementsByHostId ?? new Map(),
-			repeat,
-			{
-				branches: content?.branches ?? [],
-				comments: content?.comments ?? [],
-				rowKey: `${String(rowKeyOf(row.__marklessRowLocals?.()[repeat.itemName], repeat))}:${branch.branchId}`,
-				rowSegment: content?.rowSegment ?? '',
-				outgoing: range.childNodes,
-			},
+		return held(
+			nodes,
+			commitMintedRow(
+				host!,
+				content?.rendered ?? NOTHING,
+				content?.elementsByHostId ?? new Map(),
+				repeat,
+				{
+					branches: content?.branches ?? [],
+					comments: content?.comments ?? [],
+					rowKey: `${String(rowKeyOf(row.__marklessRowLocals?.()[repeat.itemName], repeat))}:${branch.branchId}`,
+					rowSegment: content?.rowSegment ?? '',
+					outgoing: range.childNodes,
+				},
+			),
 		);
+	};
+
+	const held = (nodes: ReadonlyArray<ResumeDomNode>, committed: Promise<void>): Promise<void> => {
 		// The arm is clickable before its events are registered; the container's listener waits on this entry.
 		const root = host!.runtimeInput.root,
 			registering = root && (root.__marklessArmRegistering ??= new Set());
-		const held: ResumeArmRegistration = {
+		const entry: ResumeArmRegistration = {
 			settled: committed.then(
 				() => true,
 				() => false,
@@ -162,9 +212,24 @@ export function marklessRowArmMint(
 			holds: (node) =>
 				nodes.some((own) => own === node || (own as ResumeDomElement).contains?.(node as ResumeDomElement)),
 		};
-		registering?.add(held);
-		void held.settled.then(() => registering?.delete(held));
+		registering?.add(entry);
+		void entry.settled.then(() => registering?.delete(entry));
 		return committed;
+	};
+
+	// A row's swapped content is registered in turn, so one that already left never takes the place of a newer one.
+	const registered = new WeakMap<ResumeRowRoot, Promise<void>>();
+	const register = (row: ResumeRowRoot, rowKey: unknown, repeat: ResumeKeyedRepeatRecord) => (content: SwappedContent): void => {
+		const committed = (registered.get(row) ?? Promise.resolve()).then(() =>
+			commitMintedRow(host!, content, content.elementsByHostId, repeat, {
+				branches: content.branches,
+				comments: content.comments,
+				rowKey: `${String(rowKey)}:${content.id}`,
+				rowSegment: content.rowSegment,
+				outgoing: content.outgoing,
+			}),
+		);
+		registered.set(row, held(content.nodes, committed).catch(reportError));
 	};
 
 	const flip = (
@@ -208,10 +273,12 @@ export function marklessRowArmMint(
 	};
 
 	// Page state and an item can move together and leave the same arm picked, which no patch then draws.
-	const rows: RowComponentMintApi['rows'] = (repeat, parent, live, served, registerRow) =>
-		marklessThen(mint.rows(repeat, parent, live, served, registerRow), (commit) => async () => {
+	const rows: RowComponentMintApi['rows'] = (repeat, parent, live, served, registerRow, painted) =>
+		marklessThen(mint.rows(repeat, parent, live, served, registerRow, painted), (commit) => async () => {
 			await commit();
 			for (const [rowKey, row] of live) {
+				swaps.get(row)?.(graph!, register(row, rowKey, repeat));
+				swaps.delete(row);
 				for (const [branch, arm] of due.get(row) ?? [])
 					flip(row as Row, repeat, branch, arm, () => registerRow?.(row, rowKey, true));
 				due.delete(row);

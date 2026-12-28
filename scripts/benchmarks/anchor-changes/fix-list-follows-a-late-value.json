@@ -1,0 +1,38 @@
+{
+	"changes": [
+		{
+			"surface": "perf-guards",
+			"path": [
+				"loadWeight",
+				"linux-x64",
+				"docs /concepts/state",
+				"jsGzipBytes"
+			],
+			"delta": 11,
+			"reason": "a list in an async block shows the value that arrived while its code was loading; this page has async blocks and loads that code",
+			"date": "2026-12-28"
+		},
+		{
+			"surface": "perf-guards",
+			"path": [
+				"loadWeight",
+				"linux-x64",
+				"docs / scroll",
+				"jsGzipBytes"
+			],
+			"delta": 11,
+			"reason": "a list in an async block shows the value that arrived while its code was loading; this page has async blocks and loads that code",
+			"date": "2026-12-28"
+		},
+		{
+			"surface": "perf-guards",
+			"path": [
+				"runtimeModules",
+				"web/resume-async-wiring"
+			],
+			"delta": 99,
+			"reason": "a list in an async block shows the value that arrived while its code was loading, instead of its old rows; only pages with async blocks load this module",
+			"date": "2026-12-28"
+		}
+	]
+}

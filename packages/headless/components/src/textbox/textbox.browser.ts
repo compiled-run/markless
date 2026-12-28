@@ -5,6 +5,9 @@ import Basic from './scenarios/basic.tsui';
 import FieldWithHelpAndError from './scenarios/help-and-error.tsui';
 import InvalidField from './scenarios/invalid.tsui';
 import LockedField from './scenarios/locked.tsui';
+import OwnIds from './scenarios/own-id.tsui';
+import OwnIdBranches from './scenarios/own-id-branches.tsui';
+import OwnIdOpens from './scenarios/own-id-opens.tsui';
 import PartRestrictions from './scenarios/part-restrictions.tsui';
 import PrefilledField from './scenarios/prefilled.tsui';
 import SignupForm from './scenarios/signup-form.tsui';
@@ -494,3 +497,117 @@ test('CSR: blur leaves the typed words in place', async () => {
 	expect(control.value).toBe('ada');
 	expect(el(UsernameRoot).hasAttribute('ui-empty')).toBe(false);
 });
+
+const OWN_IDS = [
+	['Before', 'before'],
+	['After', 'after'],
+	['Around', 'around'],
+	['Wrapped', 'wrapped'],
+	['Inner', 'inner'],
+	['Local', 'local'],
+	['Built', 'built'],
+	['Row row-a', 'row-a'],
+	['Row row-b', 'row-b'],
+] as const;
+
+function labelled(text: string): Element | null {
+	const label = [...document.querySelectorAll('label')].find(
+		(candidate) => candidate.textContent?.trim() === text,
+	);
+	if (!label) throw new Error(`Expected a label with the text ${text}.`);
+	return label.control;
+}
+
+function ownIdProblems(): string[] {
+	const problems = OWN_IDS.flatMap(([text, id]) => {
+		const control = labelled(text);
+		return control?.id === id ? [] : [`${text}: ${control?.id ?? 'names nothing'}`];
+	});
+	for (const [attribute, id, named] of [
+		['aria-describedby', 'before', 'before-error before-help'],
+		['aria-labelledby', 'long', 'long-label'],
+	] as const) {
+		const written = document.getElementById(id)?.getAttribute(attribute);
+		if (written !== named) problems.push(`${attribute} of ${id}: ${written}`);
+	}
+	// An id worked out inside a component is not known where its caller writes the label, so neither has it.
+	for (const text of ['Plain', 'Empty', 'Named']) {
+		const control = labelled(text);
+		if (!control?.id.startsWith('mx-')) problems.push(`${text}: ${control?.id}`);
+	}
+	return [...problems, ...idProblems()];
+}
+
+/** An id on two elements, or one written on another element that is on none. */
+function idProblems(): string[] {
+	const ids = [...document.querySelectorAll('[id]')].map((node) => node.id);
+	const twice = ids.filter((id, at) => ids.indexOf(id) !== at).map((id) => `twice: ${id}`);
+	const named = ['for', 'aria-describedby', 'aria-labelledby'].flatMap((attribute) =>
+		[...document.querySelectorAll(`[${attribute}]`)].flatMap((node) => node.getAttribute(attribute)!.split(' ')),
+	);
+	return [...twice, ...named.filter((id) => !ids.includes(id)).map((id) => `on no element: ${id}`)];
+}
+
+test('CSR: a field drawn later by a file of its own keeps the id it was handed', async () => {
+	await render(OwnIds);
+	await userEvent.click(page.getByTestId('show-field'));
+	await expect.poll(() => document.getElementById('later')).not.toBeNull();
+	expect(labelled('Later')?.id).toBe('later');
+});
+
+for (const mode of MODES) {
+	test(`${mode}: a field drawn first names the help that opens later by its own id`, async () => {
+		if (mode === 'CSR') await render(OwnIdOpens);
+		else await renderSSR(OwnIdOpens);
+		const describes = () =>
+			['opens-help', 'opens-note', 'opens-made'].map((name) => {
+				const field = document.querySelector(`[data-testid=${name}]`)!;
+				const help = document.querySelector(`[data-testid=${name}-text]`);
+				return help && [help.id, field.getAttribute('aria-describedby')?.split(' ').includes(help.id)];
+			});
+		for (let turn = 0; turn < 2; turn++) {
+			document.querySelector<HTMLElement>('[data-testid=open]')!.click();
+			await expect.poll(() => describes().map((seen) => seen?.[1])).toEqual([true, true, true]);
+			expect(describes().slice(0, 2).map((seen) => seen?.[0])).toEqual(['opens-help-text', 'opens-note-text']);
+			document.querySelector<HTMLElement>('[data-testid=open]')!.click();
+			await expect.poll(describes).toEqual([null, null, null]);
+		}
+	});
+
+	test(`${mode}: a part's own id is its id, and what names the part writes it`, async () => {
+		if (mode === 'CSR') await render(OwnIds);
+		else await renderSSR(OwnIds);
+		expect(ownIdProblems()).toEqual([]);
+
+		await userEvent.click(page.getByTestId('show'));
+		await expect.poll(() => document.getElementById('late')).not.toBeNull();
+		expect(labelled('Late')?.id).toBe('late');
+		expect(ownIdProblems()).toEqual([]);
+	});
+}
+
+const BRANCH_FIELDS = ['Id first', 'Id last', 'Two ids', 'Same id', 'Three', 'Other file', 'Deeper', 'Inside', 'Inside last', 'State', 'State inside', 'Whole', 'Own widget'];
+
+for (const mode of MODES) {
+	test(`${mode}: a label outside a branch names the field of every branch, whichever has an id of its own`, async () => {
+		if (mode === 'CSR') await render(OwnIdBranches);
+		else await renderSSR(OwnIdBranches);
+		const lost = () => [...idProblems(), ...BRANCH_FIELDS.filter((name) => !labelled(name))];
+		expect(lost()).toEqual([]);
+		expect(labelled('Same id')?.id).toBe('same');
+		expect(labelled('Whole')?.id).toBe('whole');
+		expect(labelled('Own widget')?.id).toBe('own-widget');
+		// Every other flip hides these two, and their labels then name nothing.
+		const shown = () => ['State shown', 'Row branch-row'].filter((name) => labelled(name));
+		expect(shown()).toHaveLength(2);
+		expect(labelled('Row branch-row')?.id).toBe('branch-row');
+		for (const readonly of [true, false, true, false]) {
+			await userEvent.click(page.getByTestId('flip'));
+			await expect.poll(() => labelled('Same id')?.hasAttribute('readonly')).toBe(readonly);
+			await expect.poll(() => lost().filter((problem) => !readonly || !/^on no element: (branch-row|mx-)/.test(problem))).toEqual([]);
+			await expect.poll(() => shown().length).toBe(readonly ? 0 : 2);
+			expect(labelled('Same id')?.id).toBe('same');
+			await userEvent.click(page.getByTestId('rename'));
+		}
+	});
+}

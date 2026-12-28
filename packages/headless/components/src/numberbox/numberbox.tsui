@@ -30,15 +30,14 @@ import type {
 } from './numberbox-types.ts';
 
 // One computed() cell per derivation, and every one of them re-reads the number
-// out of the four cells rather than out of a neighbour: the copy that carries a
+// out of the cells rather than out of a neighbour: the copy that carries a
 // computed's body does not carry its siblings.
 
 export const numberboxState = shared(
 	() => {
 		const numberbox: NumberboxInstanceState = state({
-			seed: null,
+			number: null,
 			typed: null,
-			held: null,
 			settled: false,
 			min: undefined,
 			max: undefined,
@@ -65,18 +64,14 @@ export const numberboxState = shared(
 		const value = computed(() =>
 			heldNumber(
 				numberbox.typed,
-				numberbox.settled,
-				numberbox.held,
-				numberbox.seed,
+				numberbox.number,
 				numberbox.currency,
 			),
 		);
 		const text = computed(() =>
 			shownText(
 				numberbox.typed,
-				numberbox.settled,
-				numberbox.held,
-				numberbox.seed,
+				numberbox.number,
 				numberbox.step,
 				numberbox.currency,
 			),
@@ -85,9 +80,7 @@ export const numberboxState = shared(
 			announcedText(
 				shownText(
 					numberbox.typed,
-					numberbox.settled,
-					numberbox.held,
-					numberbox.seed,
+					numberbox.number,
 					numberbox.step,
 					numberbox.currency,
 				),
@@ -100,7 +93,7 @@ export const numberboxState = shared(
 		// goes straight at the element instead.
 		const shown = computed(() =>
 			formatNumber(
-				numberbox.settled ? numberbox.held : numberbox.seed,
+				numberbox.number,
 				numberbox.step,
 				numberbox.currency,
 			),
@@ -109,9 +102,7 @@ export const numberboxState = shared(
 			() =>
 				heldNumber(
 					numberbox.typed,
-					numberbox.settled,
-					numberbox.held,
-					numberbox.seed,
+					numberbox.number,
 					numberbox.currency,
 				) === null,
 		);
@@ -135,9 +126,7 @@ export const numberboxState = shared(
 
 			const now = heldNumber(
 				numberbox.typed,
-				numberbox.settled,
-				numberbox.held,
-				numberbox.seed,
+				numberbox.number,
 				numberbox.currency,
 			);
 			return now !== null && now <= low;
@@ -148,9 +137,7 @@ export const numberboxState = shared(
 
 			const now = heldNumber(
 				numberbox.typed,
-				numberbox.settled,
-				numberbox.held,
-				numberbox.seed,
+				numberbox.number,
 				numberbox.currency,
 			);
 			return now !== null && now >= high;
@@ -187,10 +174,10 @@ export const numberboxState = shared(
 
 				const box = from as HTMLInputElement | null;
 
-				const before = numberbox.settled ? numberbox.held : numberbox.seed;
+				const before = numberbox.number;
 				const landed =
 					next === null ? null : clampTo(next, numberbox.min, numberbox.max);
-				numberbox.held = landed;
+				numberbox.number = landed;
 				numberbox.settled = true;
 				numberbox.typed = null;
 				if (box) box.value = formatNumber(landed, numberbox.step, numberbox.currency);
@@ -213,14 +200,12 @@ export const numberboxState = shared(
 				// of the graph anyway.
 				const box = from as HTMLInputElement | null;
 
-				const before = numberbox.settled ? numberbox.held : numberbox.seed;
+				const before = numberbox.number;
 				const landed = committedValue(
 					typedNumber(
 						box?.value,
 						numberbox.typed,
-						numberbox.settled,
-						numberbox.held,
-						numberbox.seed,
+						numberbox.number,
 						numberbox.currency,
 					),
 					numberbox.min,
@@ -228,7 +213,7 @@ export const numberboxState = shared(
 					numberbox.step,
 					numberbox.currency,
 				);
-				numberbox.held = landed;
+				numberbox.number = landed;
 				numberbox.settled = true;
 				numberbox.typed = null;
 				if (box) box.value = formatNumber(landed, numberbox.step, numberbox.currency);
@@ -246,14 +231,13 @@ export const numberboxState = shared(
 				// of the graph anyway.
 				const box = from as HTMLInputElement | null;
 
-				const before = numberbox.settled ? numberbox.held : numberbox.seed;
+				const before = numberbox.number;
 				const landed = steppedValue(
 					liveNumber(
 						box?.value,
 						numberbox.typed,
 						numberbox.settled,
-						numberbox.held,
-						numberbox.seed,
+						numberbox.number,
 						numberbox.currency,
 					),
 					true,
@@ -262,7 +246,7 @@ export const numberboxState = shared(
 					numberbox.max,
 					numberbox.step,
 				);
-				numberbox.held = landed;
+				numberbox.number = landed;
 				numberbox.settled = true;
 				numberbox.typed = null;
 				if (box) box.value = formatNumber(landed, numberbox.step, numberbox.currency);
@@ -280,14 +264,13 @@ export const numberboxState = shared(
 				// of the graph anyway.
 				const box = from as HTMLInputElement | null;
 
-				const before = numberbox.settled ? numberbox.held : numberbox.seed;
+				const before = numberbox.number;
 				const landed = steppedValue(
 					liveNumber(
 						box?.value,
 						numberbox.typed,
 						numberbox.settled,
-						numberbox.held,
-						numberbox.seed,
+						numberbox.number,
 						numberbox.currency,
 					),
 					false,
@@ -296,7 +279,7 @@ export const numberboxState = shared(
 					numberbox.max,
 					numberbox.step,
 				);
-				numberbox.held = landed;
+				numberbox.number = landed;
 				numberbox.settled = true;
 				numberbox.typed = null;
 				if (box) box.value = formatNumber(landed, numberbox.step, numberbox.currency);
@@ -321,9 +304,7 @@ export const numberboxState = shared(
 
 				const showing = shownText(
 					numberbox.typed,
-					numberbox.settled,
-					numberbox.held,
-					numberbox.seed,
+					numberbox.number,
 					numberbox.step,
 					numberbox.currency,
 				);
@@ -381,14 +362,13 @@ export const numberboxState = shared(
 				// appears and the reader cursor stays put.
 				if (mouse) held?.focus();
 
-				const before = numberbox.settled ? numberbox.held : numberbox.seed;
+				const before = numberbox.number;
 				const landed = steppedValue(
 					liveNumber(
 						held?.value,
 						numberbox.typed,
 						numberbox.settled,
-						numberbox.held,
-						numberbox.seed,
+						numberbox.number,
 						numberbox.currency,
 					),
 					up,
@@ -397,7 +377,7 @@ export const numberboxState = shared(
 					numberbox.max,
 					numberbox.step,
 				);
-				numberbox.held = landed;
+				numberbox.number = landed;
 				numberbox.settled = true;
 				numberbox.typed = null;
 				numberbox.spoken = announcedText(
@@ -417,9 +397,7 @@ export const numberboxState = shared(
 
 					const from = heldNumber(
 						numberbox.typed,
-						numberbox.settled,
-						numberbox.held,
-						numberbox.seed,
+						numberbox.number,
 						numberbox.currency,
 					);
 					const next = steppedValue(
@@ -440,7 +418,7 @@ export const numberboxState = shared(
 						return;
 					}
 
-					numberbox.held = next;
+					numberbox.number = next;
 					numberbox.settled = true;
 					numberbox.typed = null;
 					numberbox.onChange?.(next);
@@ -455,7 +433,7 @@ export const numberboxState = shared(
 				numberbox.repeats = 0;
 				numberbox.spoken = announcedText(
 					formatNumber(
-						numberbox.settled ? numberbox.held : numberbox.seed,
+						numberbox.number,
 						numberbox.step,
 						numberbox.currency,
 					),
@@ -483,7 +461,7 @@ export function NumberboxRoot({
 }: NumberboxRootProps) @{
 	const numberbox = numberboxState();
 	numberbox.onChange = onChange;
-	numberbox.seed = value;
+	numberbox.number = value;
 	numberbox.min = min;
 	numberbox.max = max;
 	numberbox.step = step;
@@ -710,9 +688,7 @@ export function NumberboxField({ ...rest }: NumberboxFieldProps) @{
 		canonicalText(
 			heldNumber(
 				numberbox.typed,
-				numberbox.settled,
-				numberbox.held,
-				numberbox.seed,
+				numberbox.number,
 				numberbox.currency,
 			),
 		),

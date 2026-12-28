@@ -1,19 +1,18 @@
-import { spawn } from 'node:child_process';
-import { mkdirSync, renameSync, rmSync } from 'node:fs';
-import { availableParallelism } from 'node:os';
-import { join } from 'node:path';
-import { fileURLToPath } from 'node:url';
+import { runInProcess, type RunEnding } from './run-process.ts';
 
 /** Each run's limits: a call that runs longer or needs more memory is declined. */
 export const SETUP_RUN_LIMITS = { milliseconds: 60_000, megabytes: 4096 } as const;
 
-type Limits = { readonly milliseconds: number; readonly megabytes: number };
+export type SetupRunLimits = { readonly milliseconds: number; readonly megabytes: number };
 
-/** One call a run makes, and the name of the file in the run's folder its result goes to. */
+const SLOW_MS = 3_000;
+
+/** One call a run makes. */
 export type SetupRunCall = {
 	readonly exportName: string;
 	readonly args: readonly unknown[];
-	readonly resultFile: string;
+	/** The call and its file, for what the build prints about it. */
+	readonly label: string;
 	/** The call writes module state, so it runs on a fresh copy of the modules; other calls share one copy. */
 	readonly writesModuleState?: boolean;
 };
@@ -22,30 +21,35 @@ export type SetupRunInput = {
 	readonly file: string;
 	readonly calls: readonly SetupRunCall[];
 	readonly publicDir: string;
+	/** A folder of the build's own, for what a run leaves while it is under way. */
+	readonly workDir: string;
 	readonly seed: number;
 	readonly clockOffsetMs: number;
-	/** The one folder the process may write to: each call's result goes there. */
-	readonly outDir: string;
 	/** Make each call a second time in the same module instance, to catch a result that depends on earlier calls. */
 	readonly repeat?: boolean;
 	/** The file's export that counts the work each call does; a file without one reports no count. */
 	readonly workCount?: string;
 	/** Exports frozen, deeply, before each call: the data modules the calls read, so a call writing one fails. */
 	readonly freeze?: readonly string[];
-	readonly limits?: Limits;
+	readonly limits?: SetupRunLimits;
+	/** Where the build says that a call is slow or was stopped. */
+	readonly tell?: (message: string) => void;
 };
 
 export type SetupFileRead = {
 	readonly path: string;
 	readonly file: string | null;
-	readonly bytes: number;
+	/** The sha256 and the gzipped size of what the call was given; left out when there is no such file. */
+	readonly sha?: string;
+	readonly gzipBytes?: number;
 };
 
 export type SetupRunOutput =
 	| {
 			readonly ok: true;
 			readonly isPromise: boolean;
-			readonly bytes: number;
+			/** The call's value, packed as it would be stored. */
+			readonly result: Uint8Array;
 			readonly sha: string;
 			readonly reads: readonly SetupFileRead[];
 			/** The same call made again in the same module instance, when the run asked for it. */
@@ -55,109 +59,43 @@ export type SetupRunOutput =
 	  }
 	| { readonly ok: false; readonly reason: string; readonly reads: readonly SetupFileRead[] };
 
-// The published package bundles this module into `dist/vite.js` and ships the child beside it.
-const CHILD = fileURLToPath(
-	new URL(
-		import.meta.url.endsWith('.ts') ? './evaluate-child.ts' : './build-time-setup-child.js',
-		import.meta.url,
-	),
-);
-
 /**
- * Runs each call in one child process with no page and no GPU, where fetch answers only with the app's own files.
- * Each call gets a fresh instance of the file's modules. When the process itself fails (a crash, a timeout, running
- * out of memory), each call runs again in a process of its own, so a failing call declines only itself.
+ * Runs each call in one process of its own with no page and no GPU, where fetch answers only with the app's own files.
+ * When the process itself fails (a crash, a timeout, running out of memory, a promise nobody waited for), each call runs
+ * again in a process of its own, so a failing call declines only itself.
  */
 export async function runSetupCalls(input: SetupRunInput): Promise<SetupRunOutput[]> {
 	const limits = input.limits ?? SETUP_RUN_LIMITS;
-	const together = await runInChild(input, limits);
-	if (together) return together;
-	if (input.calls.length === 1) return [stoppedRun(limits)];
-	const alone: SetupRunOutput[] = [];
-	for (const call of input.calls) {
-		const [output] = (await runInChild({ ...input, calls: [call] }, limits)) ?? [stoppedRun(limits)];
-		alone.push(output!);
+	const run = await runInProcess(input, limits, {
+		afterMs: SLOW_MS,
+		tell: (index) =>
+			input.tell?.(
+				`${input.calls[index]!.label} is still running at build time after ${SLOW_MS / 1_000} seconds`,
+			),
+	});
+	if ('outputs' in run) return run.outputs;
+	if (input.calls.length > 1) {
+		const alone: SetupRunOutput[] = [];
+		for (const call of input.calls) alone.push(...(await runSetupCalls({ ...input, calls: [call] })));
+		return alone;
 	}
-	return alone;
+	const reason = endingText(run.ended, limits);
+	if (run.ended.kind !== 'failed')
+		input.tell?.(
+			`stopped ${input.calls[0]!.label} at build time: ${reason}. It runs in the browser instead`,
+		);
+	return [{ ok: false, reason, reads: [] }];
 }
 
-/** One call in a process of its own, its result written to `outFile`. */
-export async function runSetupCall(
-	input: Omit<SetupRunInput, 'calls' | 'outDir'> & {
-		readonly exportName: string;
-		readonly args: readonly unknown[];
-		readonly outFile: string;
-	},
-): Promise<SetupRunOutput> {
-	const outDir = `${input.outFile}.run`;
-	mkdirSync(outDir, { recursive: true });
-	try {
-		const [output] = await runSetupCalls({
-			...input,
-			calls: [{ exportName: input.exportName, args: input.args, resultFile: 'result.bin' }],
-			outDir,
-		});
-		if (output!.ok) renameSync(join(outDir, 'result.bin'), input.outFile);
-		return output!;
-	} finally {
-		rmSync(outDir, { recursive: true, force: true });
-	}
-}
-
-function stoppedRun(limits: Limits): SetupRunOutput {
-	return {
-		ok: false,
-		reason: `the run stopped within ${limits.milliseconds} ms and ${limits.megabytes} MB`,
-		reads: [],
-	};
-}
-
-// At most this many run processes at once in one build, however many modules decide together.
-const RUN_PROCESSES = Math.max(2, Math.min(4, Math.floor(availableParallelism() / 2)));
-let running = 0;
-const waiting: (() => void)[] = [];
-
-async function withRunSlot<T>(run: () => Promise<T>): Promise<T> {
-	if (running >= RUN_PROCESSES) await new Promise<void>((start) => waiting.push(start));
-	running++;
-	try {
-		return await run();
-	} finally {
-		running--;
-		waiting.shift()?.();
-	}
-}
-
-// Null when the process did not finish with a report of every call.
-function runInChild(input: SetupRunInput, limits: Limits): Promise<SetupRunOutput[] | null> {
-	return withRunSlot(() => runChildProcess(input, limits));
-}
-
-async function runChildProcess(input: SetupRunInput, limits: Limits): Promise<SetupRunOutput[] | null> {
-	const child = spawn(
-		process.execPath,
-		[
-			'--no-warnings',
-			// No writes but the results, no child processes, workers or native addons (Node 22.13+; Node 20 spells it --experimental-permission).
-			'--permission',
-			'--allow-fs-read=*',
-			`--allow-fs-write=${input.outDir}`,
-			`--max-old-space-size=${limits.megabytes}`,
-			CHILD,
-			JSON.stringify({ ...input, limits }),
-		],
-		{ stdio: ['ignore', 'pipe', 'pipe'] },
-	);
-	let stdout = '';
-	child.stdout.on('data', (chunk: Buffer) => (stdout += chunk));
-	const timer = setTimeout(() => child.kill('SIGKILL'), limits.milliseconds);
-	const code = await new Promise<number | null>((resolve) => child.on('close', resolve));
-	clearTimeout(timer);
-	if (code !== 0) return null;
-	try {
-		const outputs = JSON.parse(stdout) as SetupRunOutput[];
-		return outputs.length === input.calls.length ? outputs : null;
-	} catch {
-		return null;
+function endingText(ended: RunEnding, limits: SetupRunLimits): string {
+	switch (ended.kind) {
+		case 'time':
+			return `it was still running after ${limits.milliseconds / 1_000} seconds`;
+		case 'waiting':
+			return 'it waits on a promise that nothing settles';
+		case 'memory':
+			return `its process was aborted, as happens when it needs more than ${limits.megabytes} MB of memory`;
+		case 'failed':
+			return ended.text;
 	}
 }

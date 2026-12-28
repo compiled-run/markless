@@ -13,11 +13,15 @@ type ScalarCorePlan = LeanPlan & { readonly eventRecord: EventOnlyResumeRecord }
 import { resumeFullEventOnly, runAsDispatch } from './lean-shared.ts';
 import { marklessRunAtCurrentTarget } from '../event-current-target.ts';
 import { pageNodes } from '../resume-anchor-census.ts';
-import type { ProtocolSyncPolicyCondition } from '../../../serializer/src/protocol.ts';
+import type {
+	ProtocolStatePayload,
+	ProtocolSyncPolicyCondition,
+	ProtocolViewPayload,
+} from '../../../serializer/src/protocol.ts';
 
 export async function resumeScalarCoreEventFromPayloadDocument(
 	input: ResumeEventOnlyFromPayloadDocumentInput,
-): Promise<EventOnlyResumeContainer> {
+): Promise<EventOnlyResumeContainer | undefined> {
 	if (!input.eventRecord || input.root.__asyncResumeRuntimeStarted)
 		return resumeFullEventOnly(input);
 	// The guard above narrows the property, not the input object.
@@ -70,7 +74,7 @@ export async function resumeScalarCoreEventFromPayloadDocument(
 	if (typeof __MARKLESS_DEBUG_ENABLED__ !== 'undefined' && __MARKLESS_DEBUG_ENABLED__)
 		await import('../debug-channel.ts')
 			.then((debug) =>
-				debug.__marklessDebugStartContainer(input.root as unknown as Element, 'ssr-lean'),
+				debug.__marklessDebugStartContainer(input.root, 'ssr-lean'),
 			)
 			.catch(() => {});
 	return {
@@ -94,7 +98,7 @@ export async function resumeScalarCoreEventFromPayloadDocument(
 			if (typeof __MARKLESS_DEBUG_ENABLED__ !== 'undefined' && __MARKLESS_DEBUG_ENABLED__)
 				void import('../debug-channel.ts')
 					.then((debug) =>
-						debug.__marklessDebugDisposeContainer(input.root as unknown as Element),
+						debug.__marklessDebugDisposeContainer(input.root),
 					)
 					.catch(() => {});
 		},
@@ -102,14 +106,8 @@ export async function resumeScalarCoreEventFromPayloadDocument(
 }
 
 export function isScalarCoreLeanResumeShape(input: {
-	readonly state: {
-		readonly cells: ReadonlyArray<unknown>;
-		readonly computed: ReadonlyArray<unknown>;
-	};
-	readonly view: {
-		readonly domUpdates: ReadonlyArray<unknown>;
-		readonly locators: ReadonlyArray<unknown>;
-	};
+	readonly state: Pick<ProtocolStatePayload, 'cells' | 'computed'>;
+	readonly view: Pick<ProtocolViewPayload, 'domUpdates' | 'locators'>;
 	readonly eventRecord?: EventOnlyResumeRecord;
 	readonly runtimeDemandMap?: unknown;
 }): boolean {
@@ -160,12 +158,9 @@ function readScalarCorePlanFromDocument(
 }
 
 function readScalarCorePlan(input: {
-	readonly state: { readonly cells: ReadonlyArray<any>; readonly computed: ReadonlyArray<any> };
-	readonly view: {
-		readonly locators: ReadonlyArray<any>;
-		readonly domUpdates: ReadonlyArray<any>;
-		readonly behaviors?: ReadonlyArray<unknown>;
-	};
+	readonly state: Pick<ProtocolStatePayload, 'cells' | 'computed'>;
+	readonly view: Pick<ProtocolViewPayload, 'locators' | 'domUpdates'> &
+		Partial<Pick<ProtocolViewPayload, 'behaviors'>>;
 	readonly eventRecord?: EventOnlyResumeRecord;
 	readonly plan: LeanActionPlan;
 	readonly graphNodeIds: ReadonlyArray<string>;

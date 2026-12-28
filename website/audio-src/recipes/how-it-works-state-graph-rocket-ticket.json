@@ -1,0 +1,21 @@
+{
+	"event": "how-it-works-state-graph-rocket-ticket",
+	"range": [100, 400],
+	"loudness": -9,
+	"takes": [
+		{
+			"take": "a",
+			"says": "The weighbridge prints a new ticket: a burst of six quick print-head strikes made from one real typewriter key (yottasounds), 24 ms apart, thinned to a small machine's band, about 200 ms",
+			"vary": { "pitch": 0.8, "gain": 1 },
+			"layers": [
+				{ "files": ["freesound/380137.mp3"], "pitch": 7, "filters": [{ "type": "highpass", "freq": 1200 }], "env": { "attack": 1, "hold": 8, "decay": 30 } },
+				{ "files": ["freesound/380137.mp3"], "at": 24, "pitch": 8, "filters": [{ "type": "highpass", "freq": 1200 }], "env": { "attack": 1, "hold": 8, "decay": 30 }, "gain": -2 },
+				{ "files": ["freesound/380137.mp3"], "at": 48, "pitch": 6, "filters": [{ "type": "highpass", "freq": 1200 }], "env": { "attack": 1, "hold": 8, "decay": 30 }, "gain": -1 },
+				{ "files": ["freesound/380137.mp3"], "at": 72, "pitch": 8, "filters": [{ "type": "highpass", "freq": 1200 }], "env": { "attack": 1, "hold": 8, "decay": 30 }, "gain": -3 },
+				{ "files": ["freesound/380137.mp3"], "at": 96, "pitch": 7, "filters": [{ "type": "highpass", "freq": 1200 }], "env": { "attack": 1, "hold": 8, "decay": 30 }, "gain": -2 },
+				{ "files": ["freesound/380137.mp3"], "at": 120, "pitch": 6, "filters": [{ "type": "highpass", "freq": 1200 }], "env": { "attack": 1, "hold": 8, "decay": 40 }, "gain": -4 }
+			],
+			"bus": { "tail": -46, "fade": 15 }
+		}
+	]
+}

@@ -1,0 +1,7 @@
+import Board from './board.tsui';
+
+export default function PlacedBoard() @{
+	<main>
+		<Board />
+	</main>
+}

@@ -1,0 +1,76 @@
+{
+	"changes": [
+		{
+			"surface": "perf-guards",
+			"path": [
+				"loadWeight",
+				"linux-x64",
+				"bench /",
+				"jsGzipBytes"
+			],
+			"delta": 29,
+			"reason": "a row added in the browser draws its inner list of components too, where it stayed empty until that list was written",
+			"date": "2026-12-27"
+		},
+		{
+			"surface": "perf-guards",
+			"path": [
+				"loadWeight",
+				"linux-x64",
+				"bench /records",
+				"jsGzipBytes"
+			],
+			"delta": 29,
+			"reason": "a row added in the browser draws its inner list of components too, where it stayed empty until that list was written",
+			"date": "2026-12-27"
+		},
+		{
+			"surface": "perf-guards",
+			"path": [
+				"loadWeight",
+				"linux-x64",
+				"bench /settings",
+				"jsGzipBytes"
+			],
+			"delta": 29,
+			"reason": "a row added in the browser draws its inner list of components too, where it stayed empty until that list was written",
+			"date": "2026-12-27"
+		},
+		{
+			"surface": "perf-guards",
+			"path": [
+				"loadWeight",
+				"linux-x64",
+				"docs /",
+				"jsGzipBytes"
+			],
+			"delta": 33,
+			"reason": "a row added in the browser draws its inner list of components too, where it stayed empty until that list was written",
+			"date": "2026-12-27"
+		},
+		{
+			"surface": "perf-guards",
+			"path": [
+				"loadWeight",
+				"linux-x64",
+				"docs /concepts/state",
+				"jsGzipBytes"
+			],
+			"delta": 33,
+			"reason": "a row added in the browser draws its inner list of components too, where it stayed empty until that list was written",
+			"date": "2026-12-27"
+		},
+		{
+			"surface": "perf-guards",
+			"path": [
+				"loadWeight",
+				"linux-x64",
+				"docs /ui/accordion",
+				"jsGzipBytes"
+			],
+			"delta": 33,
+			"reason": "a row added in the browser draws its inner list of components too, where it stayed empty until that list was written",
+			"date": "2026-12-27"
+		}
+	]
+}

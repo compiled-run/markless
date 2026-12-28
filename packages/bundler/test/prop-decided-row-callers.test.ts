@@ -229,7 +229,7 @@ test('an expression into an object prop builds whether callers pass it a fixed v
 });
 
 test('an expression the build cannot follow ships while callers pass a fixed value, and fails when one passes state', async () => {
-	const opaque = tag('((label) => label.toUpperCase())(item.label)');
+	const opaque = tag('item.marks[0](item.label)');
 	await expect(
 		buildPage('opaque-fixed', { 'tag.tsui': opaque, 'page.tsui': fixedCaller }),
 	).resolves.toBeUndefined();

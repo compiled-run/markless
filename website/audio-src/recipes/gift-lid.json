@@ -1,0 +1,60 @@
+{
+	"event": "gift-lid",
+	"range": [60, 500],
+	"takes": [
+		{
+			"take": "a",
+			"says": "Lid pulled off: a real cardboard box lid sliding up and coming free with a soft suction pop, about 165 ms, for the lid popping off over 0.5 s",
+			"vary": { "pitch": 0.6, "gain": 1 },
+			"layers": [
+				{
+					"files": ["freesound/135014.mp3@250+175"],
+					"env": { "points": [[0, 0.5], [130, 1], [175, 0]] },
+					"gain": 0
+				}
+			],
+			"bus": { "tail": -46, "fade": 20 }
+		},
+		{
+			"take": "b",
+			"says": "Lid flip pop: one real lid flipping open, a single clean pop, about 85 ms, for the instant the lid leaves the box",
+			"vary": { "pitch": 0.6, "gain": 1 },
+			"layers": [
+				{
+					"files": ["freesound/509505.mp3@317+150"],
+					"env": { "attack": 0.3, "hold": 20, "decay": 160 },
+					"gain": 0
+				}
+			],
+			"bus": { "tail": -46, "fade": 20 }
+		},
+		{
+			"take": "c",
+			"says": "Box lid lifts: three real lift-offs of a light lid, one per variation, papery and small, 70 to 155 ms, for the lid hanging in the air",
+			"vary": { "pitch": 0.5, "gain": 1 },
+			"layers": [
+				{
+					"files": ["freesound/866808.mp3@480+200", "freesound/866808.mp3@1184+150", "freesound/866808.mp3@1577+170"],
+					"filters": [{ "type": "highpass", "freq": 150 }],
+					"env": { "attack": 0.3, "hold": 30, "decay": 160 },
+					"gain": 0
+				}
+			],
+			"bus": { "tail": -46, "fade": 20 }
+		},
+		{
+			"take": "d",
+			"says": "Cardboard flaps: three moments from a real cardboard box being opened, one per variation, a dry papery knock, 90 to 180 ms, for the lid lifting off",
+			"vary": { "pitch": 0.5, "gain": 1 },
+			"layers": [
+				{
+					"files": ["freesound/371348.mp3@1114+200", "freesound/371348.mp3@1542+200", "freesound/371348.mp3@1708+200"],
+					"filters": [{ "type": "highpass", "freq": 150 }],
+					"env": { "attack": 0.3, "hold": 30, "decay": 180 },
+					"gain": 0
+				}
+			],
+			"bus": { "tail": -46, "fade": 20 }
+		}
+	]
+}

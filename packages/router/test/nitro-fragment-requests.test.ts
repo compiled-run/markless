@@ -1,8 +1,4 @@
-import { mkdtemp, rm } from 'node:fs/promises';
-import { tmpdir } from 'node:os';
-import { join } from 'pathe';
-import { pathToFileURL } from 'node:url';
-import { afterEach, expect, test } from 'vitest';
+import { expect, test } from 'vitest';
 import { PAGE_VALUES_HEADER, pageValuesPath } from '@markless/web/fns/page-values-protocol';
 import { fragmentRequestModule } from '../src/vite/nitro-fragment-requests.ts';
 
@@ -10,17 +6,22 @@ type Rules = Record<string, { isr?: unknown; cache?: unknown }>;
 type Event = { url: URL; req: Request & { ip?: string; runtime?: unknown }; res: { headers: Headers } };
 type Hook = (...input: never[]) => void;
 
-const dirs: string[] = [];
-afterEach(() => Promise.all(dirs.splice(0).map((dir) => rm(dir, { recursive: true, force: true }))));
-
 async function setUp(preset?: string, routeRules?: Rules) {
-	const buildDir = await mkdtemp(join(tmpdir(), 'markless-values-requests-'));
-	dirs.push(buildDir);
-	const options = { buildDir, preset, routeRules, plugins: [] as string[] };
-	await fragmentRequestModule().setup({ options });
+	const options = {
+		virtual: {} as Record<string, string>,
+		preset,
+		routeRules,
+		plugins: [] as string[],
+	};
+	fragmentRequestModule().setup({ options });
 	const hooks: Record<string, Hook[]> = {};
-	const plugin = (await import(pathToFileURL(options.plugins[0]!).href)) as { default: (app: object) => void };
-	plugin.default({ hooks: { hook: (name: string, hook: Hook) => (hooks[name] ??= []).push(hook) } });
+	const source = options.virtual[options.plugins[0]!]!;
+	const plugin = (await import(`data:text/javascript,${encodeURIComponent(source)}`)) as {
+		default: (app: object) => void;
+	};
+	plugin.default({
+		hooks: { hook: (name: string, hook: Hook) => (hooks[name] ??= []).push(hook) },
+	});
 	return {
 		options,
 		run: (name: 'request' | 'response', ...input: unknown[]) =>
@@ -29,7 +30,11 @@ async function setUp(preset?: string, routeRules?: Rules) {
 }
 
 const valuesOf = (path: string) => `https://shop.example${pageValuesPath(['computed:rows'], path)}`;
-const eventOf = (req: Request): Event => ({ url: new URL(req.url), req, res: { headers: new Headers() } });
+const eventOf = (req: Request): Event => ({
+	url: new URL(req.url),
+	req,
+	res: { headers: new Headers() },
+});
 
 test('a values request is guarded as its page, and skips the route-rule cache with or without the header', async () => {
 	const { run } = await setUp();
@@ -39,14 +44,18 @@ test('a values request is guarded as its page, and skips the route-rule cache wi
 		expect(event.url.href).toBe('https://shop.example/orders?page=2');
 		expect(event.req.headers.has('range')).toBe(true);
 	}
-	const page = eventOf(new Request('https://shop.example/orders', { headers: { [PAGE_VALUES_HEADER]: '1' } }));
+	const page = eventOf(
+		new Request('https://shop.example/orders', { headers: { [PAGE_VALUES_HEADER]: '1' } }),
+	);
 	run('request', page);
 	expect(page.req.headers.has('range')).toBe(false);
 });
 
 test("a request whose headers cannot be written, as on Cloudflare, is replaced and keeps its platform bindings and the visitor's address", async () => {
 	const { run } = await setUp();
-	const sent = new Request(valuesOf('/orders'), { headers: { [PAGE_VALUES_HEADER]: '1', cookie: 'a=1' } });
+	const sent = new Request(valuesOf('/orders'), {
+		headers: { [PAGE_VALUES_HEADER]: '1', cookie: 'a=1' },
+	});
 	const headers = new Headers(sent.headers);
 	headers.set = () => {
 		throw new TypeError("Can't modify immutable headers.");
@@ -58,14 +67,22 @@ test("a request whose headers cannot be written, as on Cloudflare, is replaced a
 	expect(event.req.url).toBe(sent.url);
 	expect(event.req.runtime).toEqual({ name: 'cloudflare' });
 	expect(event.req.ip).toBe('203.0.113.7');
-	expect([...event.req.headers.keys()].toSorted()).toEqual(['cookie', 'range', PAGE_VALUES_HEADER]);
+	expect([...event.req.headers.keys()].toSorted()).toEqual([
+		'cookie',
+		'range',
+		PAGE_VALUES_HEADER,
+	]);
 });
 
 test('no header of a page lets a cache keep a values answer, while the page keeps its own', async () => {
 	const { run } = await setUp();
 	const answer = () =>
-		new Response('{}', { headers: { 'cache-control': 'public, s-maxage=60', 'cdn-cache-control': 'max-age=60' } });
-	const values = eventOf(new Request(valuesOf('/orders'), { headers: { [PAGE_VALUES_HEADER]: '1' } }));
+		new Response('{}', {
+			headers: { 'cache-control': 'public, s-maxage=60', 'cdn-cache-control': 'max-age=60' },
+		});
+	const values = eventOf(
+		new Request(valuesOf('/orders'), { headers: { [PAGE_VALUES_HEADER]: '1' } }),
+	);
 	run('request', values);
 	const kept = answer();
 	run('response', kept, values);
@@ -80,7 +97,12 @@ test('no header of a page lets a cache keep a values answer, while the page keep
 
 test('on Vercel, values addresses stay out of a cached route that covers them', async () => {
 	const rule = '/_markless/values/**';
-	expect((await setUp('vercel', { '/**': { isr: true } })).options.routeRules).toHaveProperty([rule], { isr: false });
+	expect((await setUp('vercel', { '/**': { isr: true } })).options.routeRules).toHaveProperty(
+		[rule],
+		{ isr: false },
+	);
 	expect((await setUp('vercel', { '/**': {} })).options.routeRules).not.toHaveProperty([rule]);
-	expect((await setUp('node-server', { '/**': { isr: true } })).options.routeRules).not.toHaveProperty([rule]);
+	expect(
+		(await setUp('node-server', { '/**': { isr: true } })).options.routeRules,
+	).not.toHaveProperty([rule]);
 });

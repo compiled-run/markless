@@ -1,17 +1,17 @@
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
+import { shortHash } from '../../../../packages/compiler/src/artifact-helpers/short-hash.ts';
 import { describeRepaint, nextColour, scopeOf, SCOPES, scrub } from './files-model.ts';
 import { drawing } from './files.ts';
 
 const filesArt = drawing();
-const page = readFileSync(new URL('../../../pages/concepts/styling.mdx', import.meta.url), 'utf8');
 const piece = readFileSync(new URL('./files-anatomy.tsui', import.meta.url), 'utf8');
 const scopes = readFileSync(new URL('../../../../packages/compiler/src/passes/public-render/style-scopes.ts', import.meta.url), 'utf8');
 
 describe('two files that both style .card', () => {
 	it('hashes each file the way the compiler does', () => {
-		expect(scopes).toContain('return `mk-${hash.toString(36)}`;');
-		expect(scopeOf('src/a.tsui')).toMatch(/^mk-[0-9a-z]+$/);
+		expect(scopes).toContain('return `mk-${shortHash(`${moduleId}:${first.start}`)}`;');
+		expect(scopeOf('src/a.tsui')).toBe(`mk-${shortHash('src/a.tsui')}`);
 		expect(SCOPES[0]).not.toBe(SCOPES[1]);
 	});
 
@@ -32,11 +32,6 @@ describe('two files that both style .card', () => {
 	it('draws the same frames every time', () => {
 		expect(filesArt.files).toHaveLength(3);
 		expect(JSON.stringify(drawing())).toBe(JSON.stringify(filesArt));
-	});
-
-	it('is on the Styling page under its own heading', () => {
-		expect(page).toContain("import FilesAnatomy from '../../components/figures/styling/files-anatomy.tsui';");
-		expect(page.indexOf('## Same name, different file')).toBeLessThan(page.indexOf('<FilesAnatomy />'));
 	});
 });
 

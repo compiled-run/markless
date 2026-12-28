@@ -1,0 +1,7 @@
+import type { Children } from '@markless/core';
+import { state } from '@markless/core';
+
+export function Card({ children }: { readonly children?: Children }) @{
+	let presses = state(0);
+	<div><i data-card onClick={() => presses++}>{presses}</i>{children}</div>
+}

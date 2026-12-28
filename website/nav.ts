@@ -1,5 +1,6 @@
 import type { LinkProps } from '@markless/core/router';
 import type { Mark } from './components/docs/ink-logos.ts';
+import { UI_WORK_IN_PROGRESS } from './tooling/ui-cover.ts';
 
 /**
  * One page. `icon` and `number` are what the sidebar paints beside the title;
@@ -22,7 +23,7 @@ export type NavEntry = {
 };
 export type NavSection = {
 	readonly title: string;
-	/** The colour of the hand-drawn underline under this section's title. */
+	/** The color of the hand-drawn underline under this section's title. */
 	readonly stroke?: string;
 	readonly entries: readonly NavEntry[];
 };
@@ -110,7 +111,7 @@ export const nav: readonly NavSection[] = [
 				icon: 'list',
 				number: '5',
 				description:
-					'A key answers the question of which row is which. Once a row has one, its state, its DOM and its event wiring move with it through a sort.',
+					'A key says which loop item is which. Once an item has one, whatever the reader did to it stays with it through a sort.',
 			},
 			{
 				title: 'Async',
@@ -126,15 +127,7 @@ export const nav: readonly NavSection[] = [
 				icon: 'brush',
 				number: '7',
 				description:
-					'A style block written inside a component styles that component and nothing else, so two components can both call something .card.',
-			},
-			{
-				title: 'Animation',
-				href: '/concepts/animation',
-				icon: 'motion',
-				number: '8',
-				description:
-					'onBeforeUpdate and onAfterUpdate hand an animation library the element around an update, and onBeforeRemove keeps a leaving row until it has faded.',
+					'A style block written inside a file styles that file\'s elements and nothing else, so two files can both call something .card.',
 			},
 		],
 	},
@@ -143,20 +136,20 @@ export const nav: readonly NavSection[] = [
 		stroke: 'yellow',
 		entries: [
 			{
-				title: 'Components',
-				href: '/build/components',
-				icon: 'brick',
-				number: '1',
-				description:
-					'A component is a function and props are its parameters, callbacks and children included, with the parent value read through live.',
-			},
-			{
 				title: 'Elements',
 				href: '/build/elements',
 				icon: 'crosshair',
+				number: '1',
+				description:
+					'Put an element in a variable with element() and el, then call its own methods from your function.',
+			},
+			{
+				title: 'Components',
+				href: '/build/components',
+				icon: 'brick',
 				number: '2',
 				description:
-					'An element is not state. element() gives you a handle, bound with el, that points at one real element once it is on the page.',
+					'Write a piece of the page once as a function, then use it in as many places as you like.',
 			},
 			{
 				title: 'Storage',
@@ -172,7 +165,7 @@ export const nav: readonly NavSection[] = [
 				icon: 'tag',
 				number: '4',
 				description:
-					'shared() gives a piece of data a name, so a component that wants it calls the name instead of having it threaded down through props.',
+					'When several components need the same state, shared state lets them all use it, with no props in between.',
 			},
 		],
 	},
@@ -197,20 +190,20 @@ export const nav: readonly NavSection[] = [
 					'Link to a route pattern and pass its params, and the build checks both, so a link with a typo stops the build instead of shipping a 404.',
 			},
 			{
-				title: 'Page data',
-				href: '/router/data',
-				icon: 'database',
-				number: '3',
-				description:
-					'There is no loader: a page loads data with an async computed() inside @try, and the slow part arrives later in the same response.',
-			},
-			{
 				title: 'API routes',
 				href: '/router/api-routes',
 				icon: 'braces',
-				number: '4',
+				number: '3',
 				description:
 					'A file in api/ is an endpoint: the address comes from the path, the HTTP method from the file name, and the file default-exports one function.',
+			},
+			{
+				title: 'Middleware',
+				href: '/router/middleware',
+				icon: 'gate',
+				number: '4',
+				description:
+					'A file in middleware/ runs before every page and endpoint: return a Response to answer in its place, or store what it found in http.locals.',
 			},
 			{
 				title: 'Deploying',
@@ -232,7 +225,7 @@ export const nav: readonly NavSection[] = [
 				icon: 'editor',
 				number: '1',
 				description:
-					'An editor extension colours .tsui files; a TypeScript plugin named in tsconfig.json adds Markless suggestions, hints and errors.',
+					'An editor extension colors .tsui files; a TypeScript plugin named in tsconfig.json adds Markless suggestions, hints and errors.',
 			},
 			{
 				title: 'Type checking',
@@ -270,7 +263,7 @@ export const nav: readonly NavSection[] = [
 				icon: 'balance',
 				number: '1',
 				description:
-					'Markless decides how each page works when you compile it, so the browser runs less: the shadcn/ui home page executes 131 kB at load instead of 1,403 kB.',
+					'Markless decides how each page works when you compile it, so the browser runs less: the shadcn/ui home page has run 153 kB when it answers the first click, instead of 1,403 kB.',
 			},
 			{
 				title: 'The big idea',
@@ -278,7 +271,7 @@ export const nav: readonly NavSection[] = [
 				icon: 'bulb',
 				number: '2',
 				description:
-					'One component, written once and worked out at compile time, drawn by a browser, a server and an early native proof.',
+					'The page arrives finished, and your code runs only when someone uses it.',
 			},
 			{
 				title: 'The compiler',
@@ -326,7 +319,7 @@ export const nav: readonly NavSection[] = [
 				icon: 'phone',
 				number: '8',
 				description:
-					'The early iOS and macOS proofs: real native views, no web view, and a plan the compiler does not write yet.',
+					'The same .tsui files as iOS and Android apps: what works today, and what is not ready for your apps yet.',
 			},
 		],
 	},
@@ -377,6 +370,13 @@ export const nav: readonly NavSection[] = [
 				icon: 'pencil',
 				number: '6',
 				description: 'How to fix a page on this site, or add a new one.',
+			},
+			{
+				title: 'History',
+				href: '/contributing/history',
+				icon: 'scroll',
+				number: '7',
+				description: 'The frameworks and people Markless builds on, and the problems it is an attempt at.',
 			},
 		],
 	},
@@ -462,19 +462,19 @@ export function headFor(
 			? errorFor?.(pathname.slice('/errors/'.length))
 			: undefined;
 		if (error)
-			return { title: `${error.code} | ${siteName} docs`, description: error.description };
+			return { title: `${error.code} | ${siteName}`, description: error.description };
 		const app = pathname.startsWith('/start/migrate/')
 			? migratedAppFor?.(pathname.slice('/start/migrate/'.length))
 			: undefined;
 		if (app)
 			return {
-				title: `${app.name}, moved to Markless | ${siteName} docs`,
+				title: `${app.name}, moved to Markless | ${siteName}`,
 				description: `${app.name} was built with ${app.builtWith}. What was checked, the JavaScript before and after, and what is left.`,
 			};
 		return { title: `${siteName} docs`, description: siteDescription };
 	}
 	return {
-		title: `${entry.title} | ${siteName} docs`,
+		title: `${entry.title} | ${siteName}`,
 		description: entry.description ?? siteDescription,
 	};
 }
@@ -515,7 +515,6 @@ export const concepts: Readonly<Record<string, NavEntry>> = {
 	lists: { title: 'lists', href: '/concepts/lists' },
 	state: { title: 'state', href: '/concepts/state' },
 	styling: { title: 'styling', href: '/concepts/styling' },
-	animation: { title: 'animation', href: '/concepts/animation' },
 	components: { title: 'components', href: '/build/components' },
 	elements: { title: 'elements', href: '/build/elements' },
 	storage: { title: 'storage', href: '/build/storage' },
@@ -586,7 +585,7 @@ export const modes: Readonly<Record<ModeKey, Mode>> = {
 	ui: { key: 'ui', title: 'UI', href: '/ui' },
 };
 
-export const uiNav: readonly NavSection[] = [
+const uiPages: readonly NavSection[] = [
 	{
 		title: 'Start here',
 		stroke: 'pink',
@@ -846,6 +845,14 @@ export const uiNav: readonly NavSection[] = [
 		],
 	},
 ];
+
+// While the UI docs are covered, the sidebar lists Overview alone; every /ui address still loads the sign.
+export const uiNav: readonly NavSection[] = UI_WORK_IN_PROGRESS
+	? uiPages.slice(0, 1).map((section) => ({ ...section, entries: section.entries.slice(0, 1) }))
+	: uiPages;
+
+/** Every UI page, listed in the sidebar or not, so each keeps its mark while the section is covered. */
+export const allUiPages: readonly NavEntry[] = uiPages.flatMap((section) => section.entries);
 
 /** The UI section in reading order, which is what its own pager walks. */
 export const flatUiNav: readonly NavEntry[] = uiNav.flatMap((section) => section.entries);

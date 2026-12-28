@@ -1,0 +1,40 @@
+{
+	"changes": [
+		{
+			"surface": "perf-guards",
+			"path": [
+				"loadWeight",
+				"linux-x64",
+				"docs /",
+				"jsGzipBytes"
+			],
+			"delta": 38,
+			"reason": "the code that starts a new list row lets go of what an earlier row under the same key left behind: any list whose rows are components with a value of their own can need it",
+			"date": "2026-12-27"
+		},
+		{
+			"surface": "perf-guards",
+			"path": [
+				"loadWeight",
+				"linux-x64",
+				"docs /concepts/state",
+				"jsGzipBytes"
+			],
+			"delta": 38,
+			"reason": "the code that starts a new list row lets go of what an earlier row under the same key left behind: any list whose rows are components with a value of their own can need it",
+			"date": "2026-12-27"
+		},
+		{
+			"surface": "perf-guards",
+			"path": [
+				"loadWeight",
+				"linux-x64",
+				"docs /ui/accordion",
+				"jsGzipBytes"
+			],
+			"delta": 38,
+			"reason": "the code that starts a new list row lets go of what an earlier row under the same key left behind: any list whose rows are components with a value of their own can need it",
+			"date": "2026-12-27"
+		}
+	]
+}

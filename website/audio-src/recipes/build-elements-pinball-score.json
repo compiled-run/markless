@@ -1,0 +1,34 @@
+{
+	"event": "build-elements-pinball-score",
+	"range": [50, 350],
+	"takes": [
+		{
+			"take": "a",
+			"says": "Score reel and chime: one step of a real 1963 Gottlieb score reel with its chime ringing, for each time the backglass score changes",
+			"vary": { "pitch": 0.3, "gain": 1 },
+			"layers": [
+				{
+					"files": ["freesound/172274.mp3@1148+250", "freesound/172274.mp3@2848+270", "freesound/172274.mp3@4605+270"],
+					"filters": [{ "type": "highpass", "freq": 120 }],
+					"env": { "points": [[0, 1], [150, 0.6], [270, 0]] },
+					"gain": 0
+				}
+			],
+			"bus": { "tail": -46, "fade": 30 }
+		},
+		{
+			"take": "b",
+			"says": "Reel step only: a real 1977 Gottlieb backbox scoring step with no chime, a dry mechanical clack",
+			"vary": { "pitch": 0.3, "gain": 1 },
+			"layers": [
+				{
+					"files": ["freesound/450268.mp3@160+95", "freesound/450268.mp3@302+120", "freesound/450268.mp3@446+110"],
+					"filters": [{ "type": "highpass", "freq": 90 }],
+					"env": { "attack": 0.2, "hold": 20, "decay": 90 },
+					"gain": 0
+				}
+			],
+			"bus": { "tail": -46, "fade": 15 }
+		}
+	]
+}

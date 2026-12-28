@@ -1,0 +1,61 @@
+import { state } from '@markless/core';
+import {
+	ChildFramePanel,
+	ChildPanel,
+	DeepFramePanel,
+	FramePanel,
+	InlinePanel,
+	PatientPanel,
+	RowFramesPanel,
+	SavingPanel,
+} from './panels.tsui';
+
+export default function Page() @{
+	let inline = state(false);
+	let child = state(false);
+	let patient = state(false);
+	let frame = state(false);
+	let childFrame = state(false);
+	let rows = state(false);
+	let deep = state(false);
+	let saving = state(false);
+	let id = state(1);
+	let presses = state(0);
+
+	<main>
+		<button type="button" data-inline onClick={() => (inline = !inline)}>Inline</button>
+		<button type="button" data-child onClick={() => (child = !child)}>Child</button>
+		<button type="button" data-patient onClick={() => (patient = !patient)}>Patient</button>
+		<button type="button" data-frame onClick={() => (frame = !frame)}>Frame</button>
+		<button type="button" data-child-frame onClick={() => (childFrame = !childFrame)}>Child frame</button>
+		<button type="button" data-rows onClick={() => (rows = !rows)}>Rows</button>
+		<button type="button" data-deep onClick={() => (deep = !deep)}>Deep</button>
+		<button type="button" data-saving onClick={() => (saving = !saving)}>Saving</button>
+		<button type="button" data-next onClick={() => id++}>Next</button>
+		<button type="button" data-press onClick={() => presses++}>Pressed {presses}</button>
+		@if (inline) {
+			<InlinePanel id={id} />
+		}
+		@if (child) {
+			<ChildPanel id={id} />
+		}
+		@if (patient) {
+			<PatientPanel id={id} />
+		}
+		@if (frame) {
+			<FramePanel id={id} />
+		}
+		@if (childFrame) {
+			<ChildFramePanel id={id} />
+		}
+		@if (rows) {
+			<RowFramesPanel id={id} />
+		}
+		@if (deep) {
+			<DeepFramePanel id={id} />
+		}
+		@if (saving) {
+			<SavingPanel id={id} />
+		}
+	</main>
+}

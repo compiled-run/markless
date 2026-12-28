@@ -234,9 +234,12 @@ function graphContext(cells: Record<string, unknown>, props: Record<string, unkn
 	};
 }
 
-async function runHandler(source: string, cells: Record<string, unknown>) {
+const notRepeated = { code: 'MARKLESS_BODY_CHANGE_NOT_REPEATED', severity: 'warning' };
+
+async function runHandler(source: string, cells: Record<string, unknown>, warnings: object[] = []) {
 	const result = await compile(source);
-	expect(result.semanticGraph.diagnostics).toEqual([]);
+	expect(result.semanticGraph.diagnostics).toHaveLength(warnings.length);
+	expect(result.semanticGraph.diagnostics).toMatchObject(warnings);
 	expect(result.captureAnalysis.diagnostics).toEqual([]);
 	const handlers = result.symbolModules.modules.filter((module) => module.kind === 'event-handler');
 	const { context, values } = graphContext(cells);
@@ -462,4 +465,62 @@ export function Dial() @{
 			expect(error.message).toContain('"util"');
 		}
 	}
+});
+
+async function saidAfterAPress(body: string, said: string, head = '', warnings: object[] = []) {
+	const { values } = await runHandler(
+		`${preamble}${head}
+export function Tale() @{
+	let said = state('');
+	${body}
+	<button onClick={() => (said = ${said})}>{said}</button>
+}`,
+		{ said: '' },
+		warnings,
+	);
+	return values.get('state:said');
+}
+
+test.each([
+	['calls that fill it', 'const list = []; list.push(3); for (const tale of TALES) list.push(tale.key);', 'list.join()', '3,a,b'],
+	['a value read between two changes', 'const list = []; list.push(3); const early = list.length; list.push(4);', '`${early}/${list.length}`', '1/2'],
+	['a loop that counts in a let', 'const list = []; let at = 0; while (at < 3) { list.push(at); at++; }', 'list.join()', '0,1,2'],
+	['another value of the body', 'const first = TALES[0]; const list = []; if (first.key === "a") list.push(first.title);', 'list.join()', 'Ay'],
+])('a handler sees a body value after %s', async (_what, body, said, expected) => {
+	expect(await saidAfterAPress(body, said)).toBe(expected);
+});
+
+test('a press never repeats a change to a value the body did not make', async () => {
+	const kept: number[] = [];
+	Object.assign(globalThis, { keptByTheTest: kept });
+	const head = 'const make = () => ({ kept: globalThis.keptByTheTest });';
+	const body = 'const box = make(); const list = []; if (TALES.length) { list.push(3); box.kept.push(1); }';
+	await saidAfterAPress(body, 'String(list.length)', head, [notRepeated]);
+	expect(kept).toEqual([]);
+});
+
+test.each([
+	['an awaited value', 'const got = await later(); list.push(got);'],
+	['an awaited value under another name', 'const got = await later(); const next = got + 1; list.push(next);'],
+	['a class instance', 'const counter = new Counter(); list.push(counter.count);'],
+	['an element handle', 'const box = element(); list.push(box);'],
+])('a list the body fills from %s gets a warning and does not stop the build', async (_what, body) => {
+	const result = await compile(`import { element, state } from '@markless/core';
+const later = async () => 3;
+class Counter { count = 1; }
+export async function Tale() @{
+	let open = state(false);
+	let said = state(0);
+	const list = [];
+	${body}
+	<main${body.includes('box') ? ' el={box}' : ''}>
+		<button onClick={() => (said = list.length)}>{said}</button>
+		@if (open) {
+			<b>{list.length}</b>
+		}
+	</main>
+}`);
+	expect(result.semanticGraph.diagnostics).toHaveLength(1);
+	expect(result.semanticGraph.diagnostics).toMatchObject([notRepeated]);
+	expect(result.captureAnalysis.diagnostics).toEqual([]);
 });

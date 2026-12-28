@@ -1,0 +1,30 @@
+import { state } from '@markless/core';
+import { Card } from './card.tsui';
+
+type Person = { readonly id: number; readonly name: string; readonly open: boolean };
+
+function Handed({ people, chosen }: { readonly people: ReadonlyArray<Person>; readonly chosen: number }) @{
+	<ul data-shape="props of a list component">@for (const p of people; key p.id) { <li><Card>@if (chosen === 1) { <em>{p.name}</em> } @else { <b>no</b> }</Card></li> }</ul>
+}
+
+export default function Page() @{
+	let people = state<ReadonlyArray<Person>>([{ id: 1, name: 'Ann', open: false }, { id: 2, name: 'Bo', open: false }]);
+	let chosen = state(0);
+	let said = state('');
+	<main>
+		<button type="button" data-choose onClick={() => { chosen = chosen === 1 ? 2 : 1; }}>choose</button>
+		<button type="button" data-open onClick={() => { people = people.map((p) => ({ ...p, open: !p.open })); }}>open</button>
+		<button type="button" data-add onClick={() => { people = [...people, { id: 3, name: 'Cy', open: true }]; }}>add</button>
+		<button type="button" data-reverse onClick={() => { people = people.toReversed(); }}>reverse</button>
+		<output>{said}</output>
+		<ul data-shape="switch">@for (const p of people; key p.id) { <li><Card>@switch (chosen) { @case 1: { <em>{p.name}</em> } @case 2: { <u>two</u> } @default: { <b>none</b> } }</Card></li> }</ul>
+		<ul data-shape="deeper">@for (const p of people; key p.id) { <li><Card><p>@if (chosen === 1) { <em>{p.name}</em> }</p></Card></li> }</ul>
+		<ul data-shape="two components deep">@for (const p of people; key p.id) { <li><Card><Card>@if (chosen === 1) { <em>{p.name}</em> }</Card></Card></li> }</ul>
+		<ul data-shape="two of them">@for (const p of people; key p.id) { <li><Card>@if (chosen === 1) { <em>{p.name}</em> }@if (p.open) { <u>{chosen}</u> }</Card></li> }</ul>
+		<ul data-shape="two components">@for (const p of people; key p.id) { <li><Card>@if (chosen === 1) { <em>{p.name}</em> }</Card><Card>@if (p.id === chosen) { <u>me</u> }</Card></li> }</ul>
+		<ul data-shape="beside the row's own">@for (const p of people; key p.id) { <li>@if (chosen === 1) { <q>x</q> }<Card>@if (chosen === 1) { <em>{p.name}</em> }</Card></li> }</ul>
+		<ul data-shape="holds a component">@for (const p of people; key p.id) { <li><Card>@if (chosen === 1) { <Card>in</Card> }</Card></li> }</ul>
+		<ul data-shape="beside a button">@for (const p of people; key p.id) { <li><Card><button type="button" data-say onClick={() => { said += p.name; }}>say</button>@if (chosen === 1) { <button type="button" data-say onClick={() => { said += p.name + '!'; }}>{p.name}</button> }</Card></li> }</ul>
+		<Handed people={people} chosen={chosen} />
+	</main>
+}

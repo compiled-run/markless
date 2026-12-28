@@ -1,0 +1,22 @@
+import { state } from '@markless/core';
+
+export default function Page() @{
+	let got = state('');
+	let presses = state(0);
+
+	<main>
+		<button id="other" onClick={() => { presses++; }}>{presses}</button>
+		<div id="hat" draggable="true" style="width: 200px; height: 40px" onDragStart={(event) => event.dataTransfer?.setData('text/plain', 'hat')}>Hat</div>
+		<div
+			id="box"
+			style="width: 300px; height: 100px"
+			onDragOver={(event) => event.preventDefault()}
+			onDrop={(event) => {
+				event.preventDefault();
+				got = event.dataTransfer?.getData('text/plain') || 'nothing';
+			}}
+		>
+			<output>{got}</output>
+		</div>
+	</main>
+}

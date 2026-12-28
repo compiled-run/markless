@@ -32,14 +32,16 @@ import {
 import { repeatRowBindsName } from './collect-repeat.ts';
 import { callsSharedInstanceMethod, resolveSharedInstanceGraphPath } from './collect-shared.ts';
 import { getFrameworkApiForCall } from './imports.ts';
-import { stateClassInstanceAt } from './state-class-instance.ts';
+import { assignedInstanceMethodCall, stateClassInstanceAt } from './state-class-instance.ts';
 import type {
 	FunctionParameterWrites,
+	ModuleFunctionWrites,
 	ParameterWrite,
+	PlainValue,
 	SemanticGraphBinding,
 	SemanticStateWrite,
 } from '../../artifacts.ts';
-import type { DeferredComputedWrite, WalkState } from './types.ts';
+import type { DeferredComputedWrite, ImportedExport, WalkState } from './types.ts';
 import type { ModuleBinding, ModuleSemantics } from './shared-ast.ts';
 import { isComponentFunction, writeThroughLocal } from './write-through-locals.ts';
 import {
@@ -64,8 +66,21 @@ export function collectAssignment(node: AssignmentExpression, state: WalkState):
 		operation: 'assign',
 		assignmentOperator: operator === '=' ? undefined : operator,
 		valueSource: expressionSource(value, state.source),
+		...plainValueOf(value),
 		valueSpan: sourceSpan(value, state.filename),
 	});
+}
+
+function plainValueOf(expression: Node): { readonly plainValue?: PlainValue } {
+	const node = unwrapValueWrappers(expression);
+	if (node.type === 'Identifier') return node.name === 'undefined' ? { plainValue: {} } : {};
+	const negated = node.type === 'UnaryExpression' && node.operator === '-';
+	const literal = negated ? node.argument : node;
+	if (literal.type !== 'Literal' || 'regex' in literal || 'bigint' in literal) return {};
+	const { value } = literal;
+	if (typeof value === 'number')
+		return Number.isFinite(value) ? { plainValue: { value: negated ? -value : value } } : {};
+	return negated ? {} : { plainValue: { value } };
 }
 
 export function collectUpdate(node: UpdateExpression, state: WalkState): void {
@@ -113,10 +128,15 @@ export function collectObjectAssign(node: CallExpression, state: WalkState): voi
 	});
 }
 
-// State a handler hands to a function that may change it in place; an unseen callee changes all of it.
-export function collectPassedStateWrites(node: CallExpression, state: WalkState): void {
-	if (state.currentFunctionSite !== 'handler' || !state.currentComponentName) return;
-	if (state.currentSharedDefinitionId) return;
+// State a handler, or a function of the component, hands to a function that may change it in place; an unseen callee changes all of it.
+export function collectPassedStateWrites(
+	node: CallExpression,
+	state: WalkState,
+	certainty: 'known' | 'assumed' = 'assumed',
+): void {
+	const site = state.currentFunctionSite;
+	if ((site !== 'handler' && site !== 'helper') || !state.currentComponentName) return;
+	if (state.currentSharedDefinitionId || state.currentCreationSite === 'computed') return;
 	const passedArguments = node.arguments.map((argument) => {
 		const value = unwrapPassedValue(argument);
 		if (value.type !== 'Identifier' && value.type !== 'MemberExpression') return null;
@@ -126,7 +146,7 @@ export function collectPassedStateWrites(node: CallExpression, state: WalkState)
 	// Asking for an imported module's facts costs the host a second compile of this module.
 	if (!passedArguments.some(Boolean)) return;
 	const callee = calleeWrites(node, state);
-	if (callee.kind === 'skip') return;
+	if (callee.kind === 'skip' || (site === 'helper' && handsBackSortedCopy(node, state))) return;
 	const callSource = expressionSource(node, state.source);
 	const calleeSource = expressionSource(node.callee, state.source);
 	// A spread before an argument moves it to a parameter position no fact names.
@@ -142,7 +162,10 @@ export function collectPassedStateWrites(node: CallExpression, state: WalkState)
 		const facts = shifted ? null : callee.facts;
 		const known = facts ? argumentWrites(facts, argumentIndex) : WHOLE_VALUE;
 		// Lowering refuses a known write to a value nothing may write, as it refuses the same write in the handler.
-		const writes = passed === 'writable' ? known : known.filter((write) => !write.assumed);
+		const writes =
+			passed === 'writable' && certainty === 'assumed'
+				? known
+				: known.filter((write) => !write.assumed);
 		if (writes.length === 0) return;
 		const source = expressionSource(value, state.source);
 		for (const write of writes)
@@ -159,7 +182,8 @@ export function collectPassedStateWrites(node: CallExpression, state: WalkState)
 					...(write.assumed ? { assumed: true as const } : {}),
 				},
 			});
-		if ((shifted || !callee.quiet) && writes.some((write) => write.assumed))
+		// A function of the component may only ever run while it renders, where the warning would be wrong.
+		if (site === 'handler' && (shifted || !callee.quiet) && writes.some((write) => write.assumed))
 			state.graph.diagnostics.push(
 				callWritesAssumedDiagnostic({
 					call: callSource,
@@ -169,6 +193,27 @@ export function collectPassedStateWrites(node: CallExpression, state: WalkState)
 				}),
 			);
 	});
+}
+
+// `return Array.from(rows).sort(compare)`: the copy is all the call changes, and no name here can reach the items through it.
+function handsBackSortedCopy(node: CallExpression, state: WalkState): boolean {
+	const root = calleeRoot(node.callee);
+	if (!root || node.arguments.length !== 1 || !isFreshValue(node, state)) return false;
+	const semantic = state.semantic();
+	const from = semantic.references.find((reference) => reference.node.start === root.start)?.node;
+	const copying = from && semantic.parentOf(from);
+	const copy = copying && semantic.parentOf(copying);
+	const member = copy?.start === node.start && copy.type === 'CallExpression' && semantic.parentOf(copy);
+	if (!member || member.type !== 'MemberExpression' || member.object !== copy) return false;
+	if (!receiverReturningMethods.has(memberKey(member) ?? '')) return false;
+	const sorting = semantic.parentOf(member);
+	const holder = sorting?.type === 'CallExpression' && semantic.parentOf(sorting);
+	return (
+		!!holder &&
+		(holder.type === 'ReturnStatement' ||
+			holder.type === 'ExpressionStatement' ||
+			holder.type === 'ArrowFunctionExpression')
+	);
 }
 
 // `user!`, `user as User` and `(user)` hand the call the same value.
@@ -223,22 +268,59 @@ function calleeWrites(node: CallExpression, state: WalkState): CalleeWrites {
 		if (callee !== root) return UNSEEN;
 		return { kind: 'call', facts: moduleFunctionWrites(state).ofBinding(binding) };
 	}
-	const exportName =
-		moduleImport.kind === 'namespace'
-			? callee.type === 'MemberExpression' && unwrapValueWrappers(callee.object) === root
-				? memberKey(callee)
-				: null
-			: callee === root
-				? (moduleImport.importedName ?? 'default')
-				: null;
-	if (!exportName) return UNSEEN;
-	const facts = state.importedFunctionWrites[moduleImport.source];
-	if (!facts) {
-		const requests = (state.graph.importedFunctionWriteRequests ??= []);
-		if (!requests.includes(moduleImport.source)) requests.push(moduleImport.source);
-		return UNSEEN_QUIETLY;
+	const imported = importedExport(callee, state);
+	if (!imported || imported.path.length > 0) return UNSEEN;
+	const facts = importedExportFacts(imported, state);
+	if (facts === undefined) return UNSEEN_QUIETLY;
+	return { kind: 'call', facts: facts && 'members' in facts ? null : facts };
+}
+
+/** The export an imported name, or a member read below one, stands for. */
+export function importedExport(node: Node, state: WalkState): ImportedExport | null {
+	const path: string[] = [];
+	let root = node;
+	while (root.type === 'MemberExpression') {
+		const key = memberKey(root);
+		if (key === null) return null;
+		path.unshift(key);
+		root = unwrapValueWrappers(root.object);
 	}
-	return { kind: 'call', facts: Object.hasOwn(facts, exportName) ? facts[exportName]! : null };
+	if (root.type !== 'Identifier') return null;
+	const semantic = state.semantic();
+	const symbolId = resolvedSymbolAt(semantic, root.start);
+	const binding = symbolId === null ? undefined : semantic.bindings[symbolId];
+	if (!binding || bindingOwner(binding) !== 'module') return null;
+	const moduleImport = state.graph.moduleImports.find(
+		(candidate) => candidate.localName === binding.name && candidate.typeOnly !== true,
+	);
+	if (!moduleImport) return null;
+	const name =
+		moduleImport.kind === 'namespace' ? path.shift() : (moduleImport.importedName ?? 'default');
+	return name === undefined
+		? null
+		: { type: 'ImportedExport', source: moduleImport.source, name, path };
+}
+
+/** What the build read of an imported function or class, or of a value that holds one: `null` for any other export, `undefined` until it has been asked. */
+export function importedExportFacts(
+	{ source, name, path }: ImportedExport,
+	state: WalkState,
+): ModuleFunctionWrites[string] | null | undefined {
+	const facts = state.importedFunctionWrites[source];
+	if (facts) return heldFunction(facts, [name, ...path]);
+	const requests = (state.graph.importedFunctionWriteRequests ??= []);
+	if (!requests.includes(source)) requests.push(source);
+	return undefined;
+}
+
+/** The function, class or holder of one that `path` leads to. */
+function heldFunction(
+	facts: ModuleFunctionWrites,
+	[name, ...path]: ReadonlyArray<string>,
+): ModuleFunctionWrites[string] | null {
+	const found = name !== undefined && Object.hasOwn(facts, name) ? facts[name]! : null;
+	if (!found || path.length === 0) return found;
+	return 'members' in found ? heldFunction(found.members, path) : null;
 }
 
 function calleeRoot(callee: Node): Identifier | null {
@@ -270,7 +352,7 @@ function globalCallName(callee: Node): string | null {
 
 const moduleFunctionWritesByState = new WeakMap<WalkState, FunctionWritesAnalysis>();
 
-function moduleFunctionWrites(state: WalkState): FunctionWritesAnalysis {
+export function moduleFunctionWrites(state: WalkState): FunctionWritesAnalysis {
 	let analysis = moduleFunctionWritesByState.get(state);
 	if (!analysis) {
 		analysis = new FunctionWritesAnalysis(state.semantic());
@@ -365,7 +447,10 @@ function refuseStateClassMethodCall(
 	state: WalkState,
 ): boolean {
 	if (callee.computed) return false;
-	const held = stateClassInstanceAt(unwrapChainExpression(callee.object), state);
+	const receiver = unwrapChainExpression(callee.object);
+	const held =
+		stateClassInstanceAt(receiver, state) ??
+		assignedInstanceMethodCall(receiver, memberKey(callee), state);
 	if (!held) return false;
 	let reported = reportedClassMethodCalls.get(state);
 	if (!reported) reportedClassMethodCalls.set(state, (reported = new WeakSet()));
@@ -457,6 +542,7 @@ export function collectWritesIn(node: Node, state: WalkState): void {
 	if (node.type === 'CallExpression') {
 		collectCollectionCall(node, state);
 		collectObjectAssign(node, state);
+		collectPassedStateWrites(node, state, 'known');
 	}
 
 	for (const child of childNodes(node)) collectWritesIn(child, state);

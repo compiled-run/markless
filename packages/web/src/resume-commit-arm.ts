@@ -53,6 +53,8 @@ export type ArmCommitUpdate = {
 	readonly painted?: PaintSnapshot;
 };
 
+/** The records of an arm that decide what its registration loads first. */
+export type ArmRegistrationRecords = Pick<ResumeArmRecordSet, 'events' | 'behaviors' | 'branches'>;
 export type ArmRegistrationDeps = Parameters<typeof createArmCommitter>[0];
 
 type CommitParent = {
@@ -95,7 +97,7 @@ type CapturedFocusScroll = {
 export function createArmCommitter(
 	deps: {
 		readonly root: ResumeDomElement;
-		readonly renderHtml?: (html: string, parent?: ResumeDomNode | null) => ReadonlyArray<ResumeDomNode>;
+		readonly renderHtml?: (html: string, parent?: ParentNode | null) => ReadonlyArray<ResumeDomNode>;
 		readonly elementsByHostId: Map<string, ResumeDomElement>;
 		readonly disposedHosts: Set<string>;
 		readonly disposeHost: (hostNodeId: string, options?: { readonly ignoreFutureEvents?: boolean }) => void;
@@ -151,13 +153,10 @@ export function createArmCommitter(
 			update.nodes ??
 			deps.renderHtml!(
 				update.html!,
-				(boundary.startAnchor as { readonly parentNode?: ResumeDomNode | null }).parentNode,
+				boundary.startAnchor.parentNode,
 			);
-		const outgoing = elementsBetweenAnchors(
-			deps.root,
-			boundary.startAnchor,
-			boundary.endAnchor,
-		);
+		const inRange = () => elementsBetweenAnchors(deps.root, boundary.startAnchor, boundary.endAnchor);
+		const outgoing = inRange();
 		const captured = captureFocusScroll(deps, outgoing);
 		const carryEdits = savedEdits.leaving?.(outgoing);
 		installArmEventTypes(update.armRecords, installEventType);
@@ -165,13 +164,12 @@ export function createArmCommitter(
 			deps.disposeHost(hostNodeId);
 		}
 		replaceAnchorRange(boundary, fresh);
-		carryEdits?.(elementsBetweenAnchors(deps.root, boundary.startAnchor, boundary.endAnchor));
+		carryEdits?.(inRange());
 		spliceDomOrderCensus(deps.root, outgoing, fresh);
 		// Arm content is in the DOM before its records; a press inside this range waits on this entry.
 		const pending = ((deps.root as { __marklessArmRegistering?: Set<ResumeArmRegistration> })
 			.__marklessArmRegistering ??= new Set());
 		const registering = registerArmRecordSet(deps, installEventType, boundary, update, true);
-		const inRange = () => elementsBetweenAnchors(deps.root, boundary.startAnchor, boundary.endAnchor);
 		const entry: ResumeArmRegistration = {
 			// A half-registered arm runs no handler: its hosts take no further events.
 			settled: registering.then(
@@ -302,12 +300,12 @@ function registerArmNow(
 		}
 		if (materialized.branches.length)
 			await deps.registerArmBranches?.(boundary.id, materialized.branches, update.armRecords.keyedRepeats, deferred.computed);
-		if (update.armRecords.asyncBoundaries?.length)
+		if (materialized.asyncBoundaries?.length)
 			await registerNestedAsyncBoundaries(
 				deps,
 				installEventType,
 				update.comments ?? commentsBetween(boundary.startAnchor, boundary.endAnchor),
-				update.armRecords.asyncBoundaries,
+				materialized.asyncBoundaries,
 				deferred.computed,
 				!update.comments,
 			);

@@ -1,0 +1,87 @@
+import { state } from '@markless/core';
+
+function Mark({ name, on }: { name: string; on: boolean }) @{
+	<i class="mark">{name}{on ? '*' : ''}</i>
+}
+
+function Word({ text }: { text: string | number }) @{
+	<b class="word">{text}</b>
+}
+
+function Pick({ onPick }: { onPick: () => void }) @{
+	<button type="button" class="pick" onClick={onPick}>pick</button>
+}
+
+export function Page() @{
+	let rows = state([
+		{ id: 1, name: 'ann' },
+		{ id: 2, name: 'bob' },
+		{ id: 3, name: 'cat' },
+	]);
+	let chosen = state(1);
+	<main>
+		<button type="button" id="next" onClick={() => { chosen = chosen % 3 + 1; }}>next</button>
+		<button type="button" id="rename" onClick={() => { rows[0].name = 'amy'; }}>rename</button>
+		<button type="button" id="add" onClick={() => { rows.push({ id: rows.length + 1, name: 'dan' }); }}>add</button>
+		<ul id="marks">
+			@for (const row of rows; key row.id) {
+				const on = chosen === row.id;
+				<li><Mark name={row.name} on={on} /></li>
+			}
+		</ul>
+		<ul id="words">
+			@for (const row of rows; key row.id) {
+				const loud = row.name.toUpperCase();
+				<li><Word text={loud} /></li>
+			}
+		</ul>
+		<ul id="both">
+			@for (const row of rows; key row.id) {
+				const { name } = row;
+				const on = chosen === row.id;
+				const label = on ? name + '!' : name;
+				<li><Word text={label + chosen} /></li>
+			}
+		</ul>
+		<ul id="same">
+			@for (const row of rows; key row.id) {
+				const current = chosen;
+				<li><Word text={current} /></li>
+			}
+		</ul>
+		<ul id="arms">
+			@for (const row of rows; key row.id) {
+				const on = chosen === row.id;
+				<li>
+					@if (row.name !== 'bob') {
+						const sign = on ? '+' : '-';
+						<Word text={sign} />
+					} @else {
+						<b class="word">none</b>
+					}
+				</li>
+			}
+		</ul>
+		<ul id="filled">
+			@for (const row of rows; key row.id) {
+				const signs: string[] = [];
+				if (chosen === row.id) signs.push('+');
+				if (row.name !== 'bob') signs.push('-');
+				<li><Word text={signs.join('')} /></li>
+			}
+		</ul>
+		<ul id="written">
+			@for (const row of rows; key row.id) {
+				let word = row.name;
+				word = word + '?';
+				<li><Word text={word} /></li>
+			}
+		</ul>
+		<ul id="picks">
+			@for (const row of rows; key row.id) {
+				const pick = () => { chosen = row.id; };
+				<li><Pick onPick={pick} /></li>
+			}
+		</ul>
+	</main>
+}

@@ -4,10 +4,9 @@ import {
 	type LinkedModuleChildResolution,
 	linkedRouteArtifactRegistration,
 	planRenderDataModule,
-	parseJavaScriptModule,
 	renderDataClaimManifest,
 } from '@markless/compiler';
-import { parseSync } from 'rolldown/utils';
+import { parseModule } from '../build/chunk-ast.ts';
 import { invalidateAllGeneratedModules } from '../dev-invalidation.ts';
 import {
 	delegateLoadOptions,
@@ -18,7 +17,7 @@ import {
 	warnDelegateImportFailures,
 } from '../link-driver.ts';
 import { nativePackingEnabled } from '../packing-option.ts';
-import { behaviorsLoader } from '../source-module.ts';
+import { behaviorsLoader, lateCancelInstall } from '../source-module.ts';
 import { isServedRenderDataRequest } from '../served-render-data.ts';
 import { registerRenderDataStyles, registerTransformArtifacts } from '../plugin-state.ts';
 import type { TransformTsrxModuleInput, TransformTsrxModuleResult } from '../types.ts';
@@ -48,6 +47,7 @@ export async function emitClientRouteArtifact(
 	const barrelComponents = await sourceBarrelComponents(request, transformed);
 	const delegates = await materializeDelegateChildren(
 		pluginContext,
+		ctx.sources,
 		source,
 		transformed.artifactChildren,
 		{ ...delegateLoadOptions(ctx, pluginContext), interfaces: barrelComponents.interfaces },
@@ -466,44 +466,29 @@ export function clearModuleSpecifiers(): void {
 export function moduleSpecifiers(code: string): readonly string[] {
 	let specifiers = specifiersByCode.get(code);
 	if (specifiers) return specifiers;
-	specifiers = recordedModuleSpecifiers(code) ?? treeModuleSpecifiers(code);
+	specifiers = readModuleSpecifiers(code);
 	if (specifiersByCode.size >= SPECIFIERS_LIMIT)
 		specifiersByCode.delete(specifiersByCode.keys().next().value!);
 	specifiersByCode.set(code, specifiers);
 	return specifiers;
 }
 
-// The parser's module record lists import and re-export sources without building the data literals' tree.
-function recordedModuleSpecifiers(code: string): string[] | undefined {
-	const { module, errors } = parseSync('module.js', code);
-	if (errors.length) return undefined;
-	const statements: Array<{ readonly start: number; readonly source: string }> = [];
-	for (const statement of module.staticImports)
-		statements.push({ start: statement.start, source: statement.moduleRequest.value });
-	for (const statement of module.staticExports) {
-		if (statement.entries.length === 0) return undefined;
-		const request = statement.entries[0]!.moduleRequest;
-		if (request) statements.push({ start: statement.start, source: request.value });
-	}
-	return statements.sort((a, b) => a.start - b.start).map((statement) => statement.source);
+// The parser lists import and re-export sources without building the data literals' tree.
+function readModuleSpecifiers(code: string): string[] {
+	const { file, errors } = parseModule(code);
+	if (errors[0]) throw new SyntaxError(errors[0].message);
+	const sources = [...file.imports.filter(({ kind }) => kind !== 'dynamic'), ...file.exports]
+		.flatMap(({ node, specifier }) => (specifier === null ? [] : [{ at: node.start, specifier }]))
+		.sort((a, b) => a.at - b.at);
+	return [...new Set(sources.map(({ specifier }) => specifier))];
 }
 
-function treeModuleSpecifiers(code: string): string[] {
-	const program = parseJavaScriptModule(code) as unknown as {
-		body: Array<{ type: string; source?: { value?: unknown } }>;
-	};
-	return program.body.flatMap((statement) =>
-		(statement.type === 'ImportDeclaration' ||
-			statement.type === 'ExportNamedDeclaration' ||
-			statement.type === 'ExportAllDeclaration') &&
-		typeof statement.source?.value === 'string'
-			? [statement.source.value]
-			: [],
-	);
-}
-
-// Empty when the analysis found no attach or onVisible, so an importer that needs neither ships nothing.
+// Empty when the analysis found no attach, no onVisible and no handler that cancels from a block, so an importer that needs none ships nothing.
 function behaviorsLoaderModule(transformed: TransformTsrxModuleResult): string {
-	const { behaviorRecords, behaviorCallbacks } = transformed.moduleGraphInterface;
-	return behaviorsLoader(transformed.manifest.runtimeDemandMap, behaviorRecords, behaviorCallbacks) ?? 'export {};';
+	const { behaviorRecords, behaviorCallbacks, blockCancels } = transformed.moduleGraphInterface;
+	const lines = [
+		behaviorsLoader(transformed.manifest.runtimeDemandMap, behaviorRecords, behaviorCallbacks),
+		lateCancelInstall(blockCancels),
+	].filter((line) => line !== null);
+	return lines.length > 0 ? lines.join('\n') : 'export {};';
 }
