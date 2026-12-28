@@ -665,8 +665,8 @@
 			},
 			{
 				"test": "packages/vitest-browser/test/ssr-module-cache-rerun.test.ts",
-				"peakMb": 1400,
-				"run": "44705540466",
+				"peakMb": 1154,
+				"run": "52390417600",
 				"why": "runs a vitest browser project through execFile, outside the build slot"
 			}
 		]

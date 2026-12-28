@@ -58,6 +58,7 @@ export async function emitPrerenderedPage(input: {
 			resumeModuleUrl: input.resumeModuleUrl,
 			prerenderWakeModuleUrl: input.prerenderWakeModuleUrl,
 			armEmission: emission?.html,
+			armBoundaries: emission?.boundaries,
 		});
 	});
 	const { html } = input;
@@ -145,6 +146,8 @@ export type SettlePlanContext = {
 
 export type ArmFillEmission = {
 	readonly html: string;
+	/** The settled records of the planned boundaries, with rows and without. */
+	readonly boundaries: ProtocolViewPayload['asyncBoundaries'];
 	readonly planBytes: number;
 	readonly templateBytes: number;
 	readonly plan: {
@@ -353,6 +356,11 @@ export function planArmEmission(
 	return {
 		emission: {
 			html: `${templateHtml}${planScript}`,
+			boundaries: [first.one, first.none].flatMap(({ output }) =>
+				(output.view?.asyncBoundaries ?? []).filter(({ id }) =>
+					plans.some((planned) => planned.id === id),
+				),
+			),
 			planBytes: new TextEncoder().encode(planScript).length,
 			templateBytes: new TextEncoder().encode(templateHtml).length,
 			plan,

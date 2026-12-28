@@ -188,6 +188,8 @@ export type RenderToStringOptions = {
 	// Build-computed settled-arm templates plus their fill plan. Inert markup:
 	// it sits after the rendered page so no page element or comment index moves.
 	readonly armEmission?: string;
+	/** The records of the parts `armEmission` fills in: the page listens for their events before it holds them. */
+	readonly armBoundaries?: ProtocolViewPayload['asyncBoundaries'];
 	/** Rendered ahead of time at this path: every spot a saved storage() value shows is filled in before the first frame. */
 	readonly storagePaint?: { readonly page: string };
 	/** The page is swapped into a loaded document: it needs no early event capture, and refers to the scripts that document holds. */
@@ -542,7 +544,10 @@ export async function assemblePrerenderPageParts(
 			: options.modulePreloads;
 	const modulePreloads =
 		optionPreloads ?? (browserTriggers ? artifactModulePreloads(component) : undefined);
-	const eventNames = browserEventNames(view);
+	const listened = options.armBoundaries
+		? { ...view, asyncBoundaries: [...view.asyncBoundaries, ...options.armBoundaries] }
+		: view;
+	const eventNames = browserEventNames(listened);
 	const selfWake = hasUnsettledAsyncBoundaryRunner(view, state);
 	const boot = artifactPrerenderBoot(component);
 	const wakes = artifactInlineResumerSources(component)?.wakes;
@@ -569,7 +574,7 @@ export async function assemblePrerenderPageParts(
 					// body; only the authored fallback appends it separately.
 					!boot,
 					false,
-					deferredTriggerSource(view) +
+					deferredTriggerSource(listened) +
 						createInlineGlobalRelaySource(
 							eventNames,
 							artifactInlineResumerSources(component)?.globalRelay,
@@ -579,7 +584,7 @@ export async function assemblePrerenderPageParts(
 						sharedWakeSource(state) +
 						returnWakeSource(view, resumeModuleUrl, wakes) +
 						createInlineFieldCaptureSource(
-							browserEvents(view),
+							browserEvents(listened),
 							artifactInlineResumerSources(component)?.fieldCapture,
 						),
 					artifactInlineResumerSources(component)?.defer,
