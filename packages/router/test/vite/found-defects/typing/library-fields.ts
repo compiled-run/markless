@@ -30,6 +30,16 @@ const pages: Readonly<Record<string, string>> = {
 }
 `,
 	),
+	'library-field-cleared': page(
+		`<Row field={field} onText={(text) => { ${SET} }} />`,
+		`export function Row({ field, onText }: { field: { id: string; value: string }; onText: (text: string) => void }) @{
+	<div><textbox.root value={field.value} onChange={(text: string) => onText(text)}>${input}</textbox.root>@if (field.value) { <Clear onClear={() => onText('')} /> }</div>
+}
+function Clear({ onClear }: { onClear: () => void }) @{
+	<button type="button" data-clear onClick={() => onClear()}>clear</button>
+}
+`,
+	),
 };
 
 // A key changes the row's item, which the library's root copies into its shared() state: the row must keep the field being typed in.
@@ -68,6 +78,12 @@ export const libraryFields: FoundDefects = {
 					await page.keyboard.press('c');
 					await expect.poll(now).toEqual(['annabellac', 'annabellac|', true]);
 					expect(await page.locator('[data-count]').first().textContent()).toBe('1');
+				}
+				if (name === 'library-field-cleared') {
+					await expect.poll(() => page.locator('[data-clear]').count()).toBe(1);
+					await page.locator('[data-clear]').click();
+					await expect.poll(async () => [await field.inputValue(), await page.locator('output').textContent()]).toEqual(['', '|']);
+					await expect.poll(() => page.locator('[data-clear]').count()).toBe(0);
 				}
 				await page.locator('button').click();
 				await expect.poll(async () => [await field.inputValue(), await page.locator('[data-id=two]').inputValue()]).toEqual(['set', 'set']);
