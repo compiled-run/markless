@@ -8,6 +8,9 @@ import { RUNTIME_FUNCTIONS_PREFIX } from './virtual-ids.ts';
 // Vite's `parent > dependency` include form: an app reaches @markless/web only through @markless/core.
 const NESTED_DEPENDENCY = ' > ';
 
+/** Outside `dist`, a folder Vite's scan leaves out. */
+export const DEV_SCAN_ENTRY = filePathFrom(new URL('../dev-scan.js', import.meta.url).href);
+
 export type DepResolution = Pick<UserConfig, 'root'> & {
 	readonly resolve?: Pick<NonNullable<UserConfig['resolve']>, 'alias' | 'preserveSymlinks'>;
 };

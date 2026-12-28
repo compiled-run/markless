@@ -97,6 +97,7 @@ import { type CallerDecided, createCallerDecided } from '../hooks/caller-decided
 import { mergeChangingProps, mergeRefusals } from '../hooks/caller-relink.ts';
 import { browserNodeGuard } from './browser-node-guard.ts';
 import { callReachResolver } from './call-reach-resolver.ts';
+import { dependencyScan } from './dependency-scan.ts';
 import { serverModuleImports } from '../hooks/server-module-imports.ts';
 import { moduleServerReads } from '../server-read-branches.ts';
 import { lateRuntimeParts } from './late-runtime-parts.ts';
@@ -758,6 +759,7 @@ export function markless(options: MarklessViteOptions = {}): Plugin[] {
 			(error) => hmr.reportError(undefined, error),
 		),
 		callReachResolver(),
+		dependencyScan(basePlugin.api),
 		lateParts.plugin,
 		constantSlicesPlugin(sources),
 		setupAtBuildTime,
