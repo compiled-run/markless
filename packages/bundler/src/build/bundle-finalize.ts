@@ -1,4 +1,4 @@
-// Post-processes the emitted bundle: chunk removal, preload wrapper stripping, symbol tables,
+// Post-processes the emitted bundle: chunk removal, symbol tables,
 // facade cleanup, build metadata.
 import { type MarklessBuildMetadataBundle, createBuildMetadata } from './build-metadata.ts';
 import type { BuildFactAsset } from './build-manifests.ts';
@@ -13,8 +13,7 @@ import { createExecutionSizesAsset } from './execution-sizes.ts';
 import { executionDemandAsset } from './execution-demand.ts';
 import { collectRenderedModules, createByteAttributionAsset } from './byte-attribution.ts';
 import { clearParsedChunkCode } from './chunk-ast.ts';
-import { prefetchChunkDynamicImports, runChunkTask } from './chunk-workers.ts';
-import { unwrapAsyncImportWrappers } from './async-import-wrappers.ts';
+import { prefetchChunkDynamicImports } from './chunk-workers.ts';
 import { collapseInitFacadeImports } from './init-facade-imports.ts';
 import {
 	type AssetFileNames,
@@ -32,10 +31,6 @@ import {
 	preloadDynamicImportDependencies,
 } from './dynamic-import-preloads.ts';
 import { marklessDeferredChunkFileNames } from './route-pack-groups.ts';
-import {
-	type PreloadHelperChunk,
-	stripUnusedVitePreloadHelperFromBundle,
-} from './preload-helper-removal.ts';
 import {
 	compactGeneratedDirectSymbolLoaders,
 	rewriteGeneratedSymbolFacadeImports,
@@ -78,7 +73,6 @@ export type FinalizeBundleOptions = {
 	dev?: boolean;
 	inlineResumerDebug?: boolean;
 	chunkImportMap?: boolean;
-	documentStylesheets?: boolean;
 	routeModules?: (moduleId: string) => boolean;
 };
 
@@ -114,12 +108,9 @@ export async function finalizeBundle(
 		input.emitBuildFact ?? ((asset: BuildFactAsset) => void context.emitFile(asset));
 
 const renderedModules = collectRenderedModules(bundle, input.root);
-if (options.documentStylesheets) await dropStylesheetPreloadDependencies(bundle);
-await stripEmptyPreloadWrappersFromChunks(bundle);
 const removedSymbolFacades = new Set(rewriteGeneratedSymbolFacadeImports(bundle));
 await prefetchDynamicImportParses(bundle);
 for (const fileName of collapseInitFacadeImports(bundle)) removedSymbolFacades.add(fileName);
-await unwrapAsyncImportWrappers(bundle);
 rewriteGeneratedSymbolInitExports(bundle);
 compactGeneratedDirectSymbolLoaders(bundle);
 const manifestBundle = bundleWithoutRemovedChunks(bundle, removedSymbolFacades);
@@ -338,47 +329,6 @@ function bundleWithoutRemovedChunks(
 		next[key] = output;
 	}
 	return next;
-}
-
-async function dropStylesheetPreloadDependencies(bundle: Record<string, unknown>) {
-	const stylesheets = Object.values(bundle).flatMap((output) =>
-		isStylesheetAsset(output) ? [output.fileName] : [],
-	);
-	if (stylesheets.length === 0) return;
-	const chunks = Object.values(bundle).filter(
-		(output): output is { readonly type: 'chunk'; readonly fileName: string; code: string } =>
-			isChunkWithCode(output) && isChunkFile(output),
-	);
-	const dropped = await Promise.all(
-		chunks.map((chunk) =>
-			runChunkTask('stylesheetlessPreloads', chunk.fileName, chunk.code, stylesheets),
-		),
-	);
-	for (const [index, chunk] of chunks.entries()) chunk.code = dropped[index]!;
-}
-
-function isStylesheetAsset(output: unknown): output is { readonly fileName: string } {
-	if (!output || typeof output !== 'object') return false;
-	const asset = output as { readonly type?: unknown; readonly fileName?: unknown };
-	return asset.type === 'asset' && typeof asset.fileName === 'string' && asset.fileName.endsWith('.css');
-}
-
-async function stripEmptyPreloadWrappersFromChunks(bundle: Record<string, unknown>) {
-	const chunks = Object.values(bundle).filter(isChunkWithCode);
-	const stripped = await Promise.all(
-		chunks.map((chunk) => runChunkTask('strippedPreloadHelper', 'chunk.js', chunk.code)),
-	);
-	for (const [index, output] of chunks.entries()) {
-		const nextCode = stripped[index]!;
-		if (nextCode !== output.code) {
-			output.code = nextCode;
-		}
-	}
-	await stripUnusedVitePreloadHelperFromBundle(
-		Object.values(bundle).filter(
-			(output): output is PreloadHelperChunk => isChunkWithCode(output) && isChunkFile(output),
-		),
-	);
 }
 
 function prefetchDynamicImportParses(bundle: Record<string, unknown>): Promise<void> {

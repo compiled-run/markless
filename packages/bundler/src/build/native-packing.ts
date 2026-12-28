@@ -360,9 +360,13 @@ export function nativePackingPlugins(
 					moduleHashes.set(id, typeof code === 'string' ? await codeHash(code) : '');
 				}
 				const stylesheetRoutes = new Map<string, readonly string[]>();
+				const stylesheetsOutsideRoutes: string[] = [];
 				for (const [sheet, ids] of stylesheetModules) {
 					const routes = [...ids].map((id) => moduleRoutes.get(id));
-					if (routes.length === 0 || routes.some((reaching) => reaching === undefined)) continue;
+					if (routes.length === 0 || routes.some((reaching) => reaching === undefined)) {
+						stylesheetsOutsideRoutes.push(sheet);
+						continue;
+					}
 					stylesheetRoutes.set(sheet, [...new Set(routes.flatMap((reaching) => [...reaching!]))]);
 				}
 				const sheetOf = new Map<string, string>();
@@ -403,6 +407,7 @@ export function nativePackingPlugins(
 						chunkOf,
 						moduleHashes,
 						stylesheetRoutes,
+						stylesheetsOutsideRoutes,
 						stylesheetOrder,
 					}),
 				});

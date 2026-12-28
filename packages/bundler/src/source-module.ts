@@ -2379,6 +2379,12 @@ function emitSpecializedScalarDispatcher(
 					'	if (input.root.__asyncResumeRuntimeStarted) return marklessFullResumeHandoff({ ...input, document: input.root });',
 				]
 			: []),
+		// A dev server serves the full runtime as many files, too slow to fetch between `dragover` and `drop`: the pointer's arrival starts it.
+		...(fallback === 'full' && actions.some((action) => action.eventName === 'dragstart')
+			? [
+					'	if (import.meta.env?.DEV && input.event === 0) return marklessFullResumeHandoff({ ...input, document: input.root });',
+				]
+			: []),
 		'	const action = marklessScalarSpecializedAction(input);',
 		'	if (action) {',
 		'		try {',
