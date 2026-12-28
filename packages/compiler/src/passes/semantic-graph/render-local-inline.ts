@@ -30,7 +30,13 @@ import {
 } from '../../artifact-helpers/graph-paths.ts';
 import { collectGraphDependencies } from './collect-async.ts';
 import { isClassInstanceValue } from './collect-state.ts';
-import { collectExpressionReads, readRoot, resolvedSymbolAt } from './collect-expressions.ts';
+import {
+	collectExpressionReads,
+	importedExport,
+	importedExportFacts,
+	readRoot,
+	resolvedSymbolAt,
+} from './collect-expressions.ts';
 import {
 	isCompositeTemplateExpression,
 	memberReadPath,
@@ -45,7 +51,8 @@ import {
 	undeclaredCallDiagnostic,
 	handlerWritesRenderLocalDiagnostic,
 } from './diagnostics.ts';
-import { bodyScripts, bodyScriptSource, type BodyScript } from './body-script.ts';
+import { bodyScriptSource, readBody, type BodyReading, type BodyScript } from './body-script.ts';
+import { bodyChangeNotRepeatedDiagnostic, withValuesBehind } from './unrepeated-change.ts';
 import { mayChangeAgain, rebuiltLocalWrite, type RebuiltLocalWrite } from './rebuilt-local-writes.ts';
 import { findSharedInstance, resolveSharedInstanceGraphPath } from './collect-shared.ts';
 import { repeatItemBindsName } from './collect-repeat.ts';
@@ -297,8 +304,10 @@ function inlineWithin(
 						definitions.push(definition);
 						names.add(name);
 						const next = new Set([...inlining, symbolId]);
+						const filled = scriptValue(symbolId, state, definitions, names, catches, next, options);
+						if (!filled && !local.rewritten) reportChangeNotRepeated(symbolId, state);
 						const inner =
-							scriptValue(symbolId, state, definitions, names, catches, next, options) ??
+							filled ??
 							(local.rewritten
 								? ({ kind: 'render-local', name } as const)
 								: inlineWithin(definition, state, definitions, names, catches, next, options));
@@ -367,7 +376,7 @@ function inlineWithin(
 	return { source: text, marked, freeNames };
 }
 
-const scriptsByBody = new WeakMap<Node, ReadonlyArray<BodyScript>>();
+const bodyReadings = new WeakMap<Node, BodyReading>();
 
 const isStatementBlock = (node: Node) =>
 	node.type === 'JSXCodeBlock' || node.type === 'BlockStatement';
@@ -376,16 +385,20 @@ const isStatementBlock = (node: Node) =>
 const isDrawn = (statement: Node): boolean =>
 	is.JSX(statement.type === 'ExpressionStatement' ? statement.expression : statement);
 
+function bodyReadingOf(binding: ModuleBinding, state: WalkState): BodyReading | undefined {
+	const semantic = state.semantic();
+	const block = [...semantic.ancestors(binding.declarations[0]!)].find(isStatementBlock);
+	if (!block) return undefined;
+	let reading = bodyReadings.get(block);
+	if (!reading)
+		bodyReadings.set(block, (reading = readBody(block.body.filter((node) => !isDrawn(node)), semantic)));
+	return reading;
+}
+
 // The script behind a local of a component, branch or row that changes after it is declared.
 function scriptOf(symbolId: number, state: WalkState): BodyScript | undefined {
-	const semantic = state.semantic();
-	const binding = semantic.bindings[symbolId]!;
-	const declared = binding.declarations[0]!;
-	const block = [...semantic.ancestors(declared)].find(isStatementBlock);
-	if (!block) return undefined;
-	let scripts = scriptsByBody.get(block);
-	if (!scripts) scriptsByBody.set(block, (scripts = bodyScripts(block.body.filter((node) => !isDrawn(node)), semantic)));
-	return scripts.find(({ declares }) => declares.includes(binding));
+	const binding = state.semantic().bindings[symbolId]!;
+	return bodyReadingOf(binding, state)?.scripts.find(({ declares }) => declares.includes(binding));
 }
 
 /** The local's value after the statements that change it; null when it has none, or when they cannot run again here. */
@@ -420,6 +433,78 @@ function scriptValue(
 	const written = (form: 'source' | 'marked') =>
 		`${bodyScriptSource(script, (statement) => inlined.get(statement)![form])}.${name}`;
 	return { source: written('source'), marked: written('marked'), freeNames };
+}
+
+// A value read without the statements that go on to change it shows what its declaration gave.
+function reportChangeNotRepeated(symbolId: number, state: WalkState): void {
+	const semantics = state.semantic();
+	const binding = semantics.bindings[symbolId]!;
+	const change = bodyReadingOf(binding, state)?.changes.get(binding);
+	if (!change || readsGraph(binding.name, state)) return;
+	const declarator = semantics.parentOf(binding.declarations[0]!);
+	const init = declarator?.type === 'VariableDeclarator' ? declarator.init : null;
+	if (change.foreign && init && mayBeImportedState(init, binding.name, state)) return;
+	const own = new Set(change.beside);
+	const diagnostic = bodyChangeNotRepeatedDiagnostic({
+		name: binding.name,
+		init,
+		change,
+		semantics,
+		filename: state.filename,
+		isState: (name) => readsGraph(name, state),
+		isElement: (name) => graphPathOfName(name, state)?.binding.kind === 'element',
+		changesOutside: (reference, ancestors) => {
+			const id = resolvedSymbolAt(semantics, reference.start);
+			const declared = id === null ? undefined : semantics.bindings[id]!.declarations[0];
+			return (
+				declared !== undefined &&
+				![...own].some((statement) => declared.start >= statement.start && declared.end <= statement.end) &&
+				changesOutside(reference, id!, ancestors, state)
+			);
+		},
+	});
+	const { code, message, primarySpan } = diagnostic;
+	const isSame = (other: (typeof state.graph.diagnostics)[number]) =>
+		other.code === code && other.message === message && other.primarySpan?.start === primarySpan?.start;
+	if (!state.graph.diagnostics.some(isSame)) state.graph.diagnostics.push(diagnostic);
+}
+
+// A compile of one file alone cannot tell shared state of another file from a plain value. A build answers for the import and compiles again.
+function mayBeImportedState(value: Node, name: string, state: WalkState): boolean {
+	const semantics = state.semantic();
+	const values = withValuesBehind(value, name, semantics);
+	return semantics.references.some(({ node, binding }) => {
+		if (!binding?.import || !values.some(({ start, end }) => node.start >= start && node.end <= end)) return false;
+		let read: Node = node;
+		for (let above = semantics.parentOf(read); above?.type === 'MemberExpression' && above.object === read; )
+			above = semantics.parentOf((read = above));
+		const imported = importedExport(read, state);
+		return imported !== null && importedExportFacts(imported, state) === undefined;
+	});
+}
+
+/** Reports the body locals the component's elements read that change in a statement the browser cannot run again. */
+export function reportShownChangesNotRepeated(component: Node, state: WalkState): void {
+	const semantics = state.semantic();
+	// The semantic model holds nodes of its own, so a block is known by where it starts.
+	const blocks = new Set<number>();
+	walkNode(component, (node) => {
+		if (node.type === 'JSXCodeBlock' && node.body.some((statement) => !isDrawn(statement) && !statement.type.endsWith('Declaration')))
+			blocks.add(node.start);
+	});
+	if (blocks.size === 0) return;
+	for (const [symbolId, binding] of semantics.bindings.entries()) {
+		const declared = binding.declarations[0];
+		const block = declared && [...semantics.ancestors(declared)].find(isStatementBlock);
+		if (!block || !blocks.has(block.start) || !bodyReadingOf(binding, state)?.changes.has(binding)) continue;
+		const isShown = binding.references.some(({ node }) => {
+			const above = [...semantics.ancestors(node)];
+			return above.slice(0, above.indexOf(block)).some((ancestor) => is.JSX(ancestor));
+		});
+		const script = scriptOf(symbolId, state);
+		if (isShown && (!script || script.declares.some(({ name }) => readsGraph(name, state))))
+			reportChangeNotRepeated(symbolId, state);
+	}
 }
 
 const awaits = (node: Node) =>

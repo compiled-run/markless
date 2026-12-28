@@ -1373,14 +1373,11 @@ function rowBranchSlot(
 			if (armSlot.kind !== 'text' && armSlot.kind !== 'attribute') return null;
 			const value = slotValue(armSlot);
 			if (!value) return null;
-			if (armSlot.kind === 'text')
-				textSlots.push({ path: armSlot.coordinate.path, ...value });
-			else
-				attributeSlots.push({
-					path: armSlot.coordinate.path,
-					name: armSlot.name,
-					...value,
-				});
+			const { path } = armSlot.coordinate,
+				fromEnd = stepsAfterNestedRows(chunk, path, armSlot.kind === 'text'),
+				at = { path, ...(fromEnd?.length ? { fromEnd } : {}) };
+			if (armSlot.kind === 'text') textSlots.push({ ...at, ...value });
+			else attributeSlots.push({ ...at, name: armSlot.name, ...value });
 		}
 		arms.push({
 			html: chunk.statics.join(''),
@@ -2247,9 +2244,27 @@ function boundEventSymbolIds(input: ProtocolViewPayloadInput): ReadonlyMap<strin
 		if (baseSymbolIds.has(row.baseSymbolId))
 			rows.set(row.baseSymbolId, [...(rows.get(row.baseSymbolId) ?? []), row.id]);
 	// A symbol bound once per instance keeps its own id: each instance's composition binds it to that instance's row.
+	// So does one of an exported component, whose other instances are in other files.
+	const elsewhere = exportedEventSymbolIds(input);
 	return new Map(
 		[...rows].flatMap(([baseSymbolId, ids]) =>
-			ids.length === 1 ? [[baseSymbolId, ids[0]!] as const] : [],
+			ids.length === 1 && !elsewhere.has(baseSymbolId) ? [[baseSymbolId, ids[0]!] as const] : [],
+		),
+	);
+}
+
+/** The handlers of components other files can use. */
+function exportedEventSymbolIds(input: ProtocolViewPayloadInput): ReadonlySet<string> {
+	const { components = [], events = [] } = input.semanticGraph ?? {};
+	const exported = new Set(components.flatMap(({ name, exportName }) => (exportName ? [name] : [])));
+	const hosts = new Set(
+		events.flatMap((event) =>
+			event.componentName && exported.has(event.componentName) ? [`${event.hostNodeId}:${event.eventName}`] : [],
+		),
+	);
+	return new Set(
+		input.symbolResolver.symbols.flatMap((symbol) =>
+			symbol.kind === 'event-handler' && hosts.has(`${symbol.hostNodeId}:${symbol.eventName}`) ? [symbol.id] : [],
 		),
 	);
 }
