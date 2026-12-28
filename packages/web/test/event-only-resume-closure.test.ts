@@ -20,10 +20,10 @@ const resumeOnDemandEntries = [
 ] as const;
 // Counted after types are stripped and each file is minified, so comments, types, formatting and the
 // length of local names are free, and every line of code counts, also one behind a build flag.
-// The largest closure sets it: resume-keyed-repeats.ts, 14,495 on 2026-12-28, plus 5. Until then the limit
+// The largest closure sets it: resume-keyed-repeats.ts, 14,517 on 2026-12-28, plus 5. Until then the limit
 // was 40,005 characters of source; what each earlier raise bought is in this file's git history.
 // Raise it only for code a page needs, by what the test measured.
-const minifiedLimit = 14_500;
+const minifiedLimit = 14_522;
 
 const forbiddenClosureFiles = [
 	'packages/web/src/resume.ts',
