@@ -1,8 +1,9 @@
 import { createRuntimeGraph } from '@markless/runtime';
 import { afterEach, expect, test } from 'vitest';
-import { savedEdits } from '../src/control-edit-hold.ts';
+import { marklessNoteControlEdits, savedEdits } from '../src/control-edit-hold.ts';
 import { applyDirectJournalEntries } from '../src/dom-journal-direct.ts';
 import { marklessFieldFollows } from '../src/fns/field-follows.ts';
+import { marklessNumberHeld } from '../src/fns/number-field.ts';
 
 // A handler that writes the state its field shows puts the field right, also when the state stays as it was.
 
@@ -15,7 +16,7 @@ type Context = { readonly graph: { write(write: { graphNodeId: string; value: un
 
 /** A field that shows `state:shown`, and one run of its handler after `text` was typed. */
 function page(start: unknown, field: { value: string; type?: string; validity?: { badInput: boolean } }) {
-	const control = { tagName: 'INPUT', type: 'text', defaultValue: String(start), ...field };
+	const control = { tagName: 'INPUT', type: 'text', defaultValue: String(start), addEventListener() {}, ...field };
 	const graph = createRuntimeGraph({
 		cells: [
 			{ graphNodeId: 'state:shown', value: start },
@@ -101,4 +102,43 @@ test.each([
 	store(handle(event), start);
 	await settled();
 	expect(control.value).toBe(field.value);
+});
+
+// The write of a state that did change, for a field that may show a number.
+test.each([
+	['12.', 12, '12.'],
+	['1.0', 1, '1.0'],
+	['12,5', 12.5, '12,5'],
+	['-', 0, '-'],
+	['1e', 0, '1e'],
+	['100', 10, '10'],
+	['', 0, ''],
+	['', 5, '5'],
+	['abc', 0, '0'],
+])('a field that reads %s and is given %s shows %s while it is typed in, and the state once it is left', async (typed, value, shown) => {
+	const leave: Array<(event: unknown) => void> = [];
+	let left = false;
+	const field = {
+		tagName: 'INPUT',
+		type: 'text',
+		defaultValue: '5',
+		value: typed,
+		matches: () => !left,
+		addEventListener: (_type: string, run: (event: unknown) => void) => void leave.push(run),
+	};
+	const write = (event: object | undefined) => {
+		const release = marklessNoteControlEdits(field, event);
+		if (!marklessNumberHeld(field, value))
+			applyDirectJournalEntries([{ type: 'setProp', locator: 'field', name: 'value', value }], () => field);
+		release();
+	};
+	write({ type: 'input' });
+	expect(String(field.value)).toBe(shown);
+	for (const run of leave) run({ target: field });
+	expect(String(field.value)).toBe(String(value));
+
+	field.value = typed;
+	left = true;
+	write({ type: 'input' });
+	expect(String(field.value)).toBe(String(value));
 });
