@@ -2625,6 +2625,8 @@ export type SemanticMarkupChunk = {
 		readonly tagName: string;
 		/** A person can edit its content: it is written `contentEditable`. */
 		readonly editable?: true;
+		/** Its author gives it a `tabindex`. */
+		readonly focusable?: true;
 		readonly coordinate: { readonly kind: 'child-index'; readonly path: ReadonlyArray<number> };
 		/** Where the element is written; collected only for native builds, which name it in build errors. */
 		readonly sourceSpan?: SourceSpan;
@@ -2686,9 +2688,10 @@ export type SemanticTextRun = {
 	readonly end: { readonly staticIndex: number; readonly offset: number };
 };
 
-/** A child beside a run of text: an element, a component, or anything whose nodes are not one element. */
+/** A child beside a run of text: an element, an @if or @switch, a component, or anything whose nodes are not one element. */
 export type SemanticTextNeighbor =
 	| 'element'
+	| 'branch'
 	| 'other'
 	| { readonly componentEdgeId: string; readonly childTemplateId: string };
 

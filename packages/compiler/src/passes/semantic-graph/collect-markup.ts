@@ -402,9 +402,9 @@ function appendText(builder: ChunkBuilder, path: ReadonlyArray<number>, text: st
 function recordTopLevel(nodes: number, builder: ChunkBuilder, context: CollectionContext): void {
 	if (nodes < 2 || builder.pieces.length !== nodes) return;
 	context.topLevelNodes[builder.id] = builder.pieces.map((piece) =>
-		typeof piece === 'string'
+		piece === 'element'
 			? piece
-			: !('source' in piece)
+			: typeof piece === 'string' || !('source' in piece)
 				? 'other'
 				: piece.value
 					? 'value'
@@ -604,7 +604,7 @@ function emitNode(
 			return id;
 		});
 		addAnchorSlot(builder, { kind: 'branch', branchSiteId, armTemplateIds }, path);
-		builder.pieces.push('other');
+		builder.pieces.push('branch');
 		return 1;
 	}
 
@@ -754,13 +754,13 @@ function emitNode(
 	const hostNodeId = context.hostIds.get(node);
 	if (hostNodeId) {
 		const hostSpan = NATIVE_FACTS && context.nativeFacts ? sourceSpan(node, context.filename) : undefined;
+		const names = attributeNames(getElementAttributes(node)).map((name) => name.toLowerCase());
 		builder.hosts.push({
 			hostNodeId,
 			tagName,
 			coordinate: { kind: 'child-index', path },
-			...(attributeNames(getElementAttributes(node)).some((name) => name.toLowerCase() === 'contenteditable')
-				? { editable: true as const }
-				: {}),
+			...(names.includes('contenteditable') ? { editable: true as const } : {}),
+			...(names.includes('tabindex') ? { focusable: true as const } : {}),
 			...(hostSpan ? { sourceSpan: hostSpan } : {}),
 		});
 	}

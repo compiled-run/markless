@@ -44,10 +44,10 @@ export function pageCommentCensus(
 export const elementsOf = (nodes: readonly ResumeDomNode[]) =>
 	nodes.filter((node): node is ResumeDomElement => node.nodeType === 1);
 
-export function marklessElementAt(from: unknown, address: ReadonlyArray<number>) {
+export function marklessElementAt(from: unknown, address: ReadonlyArray<number>, steps: ResumeDomNode[] = []) {
 	let node = from as ResumeDomNode | undefined;
 	for (const step of address) {
-		const steps: ResumeDomNode[] = [];
+		steps.length = 0;
 		let end: string | undefined;
 		for (const child of Array.from(node?.childNodes ?? [])) {
 			const data = child.nodeType === 8 ? (child as ResumeDomComment).data : undefined;
