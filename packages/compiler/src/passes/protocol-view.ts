@@ -1371,14 +1371,11 @@ function rowBranchSlot(
 			if (armSlot.kind !== 'text' && armSlot.kind !== 'attribute') return null;
 			const value = slotValue(armSlot);
 			if (!value) return null;
-			if (armSlot.kind === 'text')
-				textSlots.push({ path: armSlot.coordinate.path, ...value });
-			else
-				attributeSlots.push({
-					path: armSlot.coordinate.path,
-					name: armSlot.name,
-					...value,
-				});
+			const { path } = armSlot.coordinate,
+				fromEnd = stepsAfterNestedRows(chunk, path, armSlot.kind === 'text'),
+				at = { path, ...(fromEnd?.length ? { fromEnd } : {}) };
+			if (armSlot.kind === 'text') textSlots.push({ ...at, ...value });
+			else attributeSlots.push({ ...at, name: armSlot.name, ...value });
 		}
 		arms.push({
 			html: chunk.statics.join(''),
