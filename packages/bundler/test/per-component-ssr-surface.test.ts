@@ -44,7 +44,7 @@ test('a server module exposes one SSR entry per exported component of its family
 	expect(result.code).toContain('"Content": { renderSsr: marklessRenderSsrContent }');
 	// The root keeps `renderSsr`, so every consumer that renders the module as a
 	// page is untouched.
-	expect(result.code).toContain('return marklessRenderSsr(props, marklessRenderContext);');
+	expect(result.code).toContain('renderSsr: marklessRenderSsr,');
 });
 
 test('a single-component module keeps its root entry alone', async () => {
@@ -54,7 +54,7 @@ test('a single-component module keeps its root entry alone', async () => {
 		environment: 'server',
 	});
 
-	expect(result.code).toContain('return marklessRenderSsr(props, marklessRenderContext);');
+	expect(result.code).toContain('renderSsr: marklessRenderSsr,');
 	expect(result.code).not.toContain('renderSsrComponents');
 });
 

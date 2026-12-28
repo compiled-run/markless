@@ -491,7 +491,7 @@ async function prepareBoundarySettle(
 	const commit = async (
 		update: Omit<ArmCommitUpdate, 'arm' | 'after'>,
 		ownRecords = true,
-	): Promise<RuntimeGraphCommit> => {
+	): Promise<RuntimeGraphCommit | void> => {
 		const rows = update.armRecords.keyedRepeats;
 		// Read before the first await, so a write landing while the arm loads is applied over these rows; the arm's own values are absent or stale until it registers.
 		const collections: PaintSnapshot['collections'] = new Map();
@@ -517,6 +517,8 @@ async function prepareBoundarySettle(
 			arm,
 			...(after && { after: true }),
 		});
+		// Another settle of this block got here first: drawing the arm again would replace content a press is on.
+		if (arm === ASYNC_BOUNDARY_ARM.try && !rerender && !boundary.rerendersOnRefresh && !kept && showsTry(boundary)) return;
 		return landShown(
 			input,
 			boundary,
