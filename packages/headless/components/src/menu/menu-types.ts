@@ -75,8 +75,7 @@ export type MenuContextareaProps = PropsOf<'div'>;
  * inert, and a wheel does not dismiss it.
  *
  * It stays in the page when the menu is closed - `hidden` decides whether it
- * shows, never an arm - because an enlisted element removed from the document
- * leaves the overlay stack's marks behind.
+ * shows, never an arm - because the trigger points at its minted id.
  *
  * It owns the keyboard walk over the items IT holds. A submenu's own items
  * belong to that submenu's `menu.itemcontent`.
