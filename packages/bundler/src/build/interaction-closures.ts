@@ -620,6 +620,8 @@ export function interactionClosuresAsset(input: {
 	readonly moduleHashes?: ReadonlyMap<string, string>;
 	// Per emitted stylesheet whose every style module the planner places: the routes that reach one of them.
 	readonly stylesheetRoutes?: ReadonlyMap<string, readonly string[]>;
+	// The other emitted stylesheets: some style module of theirs is outside every route's closure.
+	readonly stylesheetsOutsideRoutes?: readonly string[];
 	// Per route linking several planned stylesheets: those stylesheets in the order its imports apply them.
 	readonly stylesheetOrder?: ReadonlyMap<string, readonly string[]>;
 }): string {
@@ -729,6 +731,9 @@ export function interactionClosuresAsset(input: {
 							.map(([file, routes]) => [file, [...routes].sort()]),
 					),
 				}
+			: {}),
+		...(input.stylesheetsOutsideRoutes?.length
+			? { stylesheetsOutsideRoutes: [...input.stylesheetsOutsideRoutes].sort() }
 			: {}),
 		...(input.stylesheetOrder?.size
 			? {
