@@ -131,7 +131,7 @@ test('the dev server serves one <html> and an unscoped head', async () => {
 		configFile: false,
 		logLevel: 'silent',
 		plugins: [markless(), router()],
-		server: { port: 0, strictPort: false, ws: false, fs: { strict: false } },
+		server: { port: 0, strictPort: false, ws: false, watch: null, fs: { strict: false } },
 	});
 	try {
 		await dev.listen();
