@@ -29,7 +29,6 @@ import {
 	publishModuleLinkArtifact,
 	resolveImportedModuleInterfaces,
 } from '../link-driver.ts';
-import { bundledFile } from '../bundled-file.ts';
 import { yieldToEventLoop } from '../event-loop.ts';
 import { learnModuleId } from '../module-id.ts';
 import type { ModuleSources } from '../module-sources.ts';
@@ -122,7 +121,7 @@ async function savedText(
 	// Another plugin may have changed the text on its way here; the map keeps it as it was read.
 	const read = pluginContext.getCombinedSourcemap().sourcesContent?.[0] ?? code;
 	if (read === saved) return code;
-	const current = await bundledFile(pathname(id), 'text');
+	const current = await ctx.internalOptions.readSavedText?.(pathname(id));
 	return current === undefined || current === read ? code : current;
 }
 
