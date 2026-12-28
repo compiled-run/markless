@@ -1193,15 +1193,28 @@ export type TextsDiffer = (
 
 const wholeTextsDiffer: TextsDiffer = (sites, written, flipped, writes) => {
 	const [was, text, shown] = sites.map((element) => element && ownText(element, flipped)),
-		[before, after, live] = sites;
+		[before, after] = sites;
 	if (was === text || shown === text || followsText(before, after, written)) return false;
-	if (!sites.every(holdsOnlyText) || shown !== was || written?.size) return true;
-	writes.push(() => ((live!.childNodes![0] as { data?: string }).data = text));
+	const texts = shown === was && !written?.size && textWrites(sites, flipped);
+	if (!texts) return true;
+	writes.push(...texts);
 	return false;
 };
 
-function holdsOnlyText(element: ResumeDomElement | undefined): boolean {
-	return element?.nodeType === 1 && element.childNodes?.length === 1 && element.childNodes[0]!.nodeType === 3;
+// The texts that differ, written where they stand; nothing when the live nodes are not the ones the earlier render drew.
+function textWrites(sites: Parameters<TextsDiffer>[0], flipped: ReadonlySet<ResumeDomNode>): Array<() => void> | undefined {
+	type Node = ResumeDomNode & { data?: string };
+	const [old, next, live] = sites.map((element) => (element?.nodeType === 1 ? Array.from(element.childNodes ?? []) : [])) as [Node[], Node[], Node[]];
+	if (!next.length || old.length !== next.length || live.length !== next.length) return undefined;
+	const writes: Array<() => void> = [];
+	for (const [at, node] of next.entries()) {
+		const shown = live[at]!;
+		if (old[at]!.nodeType !== node.nodeType || shown.nodeType !== node.nodeType) return undefined;
+		if (node.nodeType !== 3 || flipped.has(node) || old[at]!.data === node.data) continue;
+		if (shown.data !== old[at]!.data) return undefined;
+		writes.push(() => (shown.data = node.data));
+	}
+	return writes;
 }
 
 function ownText(element: ResumeDomElement, without: ReadonlySet<ResumeDomNode>): string {

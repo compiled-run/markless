@@ -71,16 +71,17 @@ test('a let over page state the row writes again stops the build', async () => {
 	expect((await compile(page(row))).errors).toEqual(['MARKLESS_COMPONENT_PROP_EXPRESSION_UNSUPPORTED']);
 });
 
-test('children that read page state are named, not the props beside them', async () => {
+test('children that read page state redraw the row beside the props', async () => {
 	const card = '<b class={on ? "on" : "off"}>{children}</b>';
-	const compiled = await compileTsrxModule({
-		filename: 'src/Page.tsui',
-		symbols: [],
-		source: page('<Row on={selectedId === item.id}><i>{selectedId === item.id ? "yes" : "no"}</i></Row>', card).replace('{ on, name }', '{ on, children }'),
+	const row = '<Row on={selectedId === item.id}><i>{picked.length > item.id ? "yes" : "no"}</i></Row>';
+	expect(await compile(page(row, card).replace('{ on, name }', '{ on, children }'))).toEqual({
+		slots: [
+			['selectedId === item.id', ['state:selectedId']],
+			['picked.length > item.id ? "yes" : "no"', ['state:picked']],
+		],
+		demanded: true,
+		errors: [],
 	});
-	const errors = collectTsrxModuleDiagnostics(compiled).filter(({ severity }) => severity === 'error');
-	expect(errors.map(({ code }) => code)).toEqual(['MARKLESS_KEYED_REPEAT_ROW_VALUE_UNPAINTED']);
-	expect(errors[0]!.message).toContain('renders `selectedId === item.id ? "yes" : "no"` among the children it passes to <Row>');
 });
 
 test('two components handed the same value name it once', async () => {

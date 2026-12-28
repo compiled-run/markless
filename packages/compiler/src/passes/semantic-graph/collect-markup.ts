@@ -448,10 +448,20 @@ function emitTextSlot(
 	context: CollectionContext,
 	repeat: { readonly id: string; readonly itemName: string } | null,
 ): number {
-	const residue = expressionResidue(expression, context, repeat, builder.componentName);
+	const direct = expressionResidue(expression, context, repeat, builder.componentName);
 	const raw =
 		getIdentifierName(expression) === PROJECTION_PROP_NAME ||
-		readsOwnChildrenProp(residue, context, builder.componentName);
+		readsOwnChildrenProp(direct, context, builder.componentName);
+	// Text a row hands a component has no element of its own to update, so its row is drawn again by what this source reads.
+	const residue: SemanticMarkupResidue =
+		repeat &&
+		!raw &&
+		direct.kind === 'graph-read' &&
+		builder.kind === 'component-projection' &&
+		path.length === 1 &&
+		!(NATIVE_FACTS && context.nativeFacts)
+			? { kind: 'authored-expression', source: expressionSource(expression, context.source) }
+			: direct;
 	const source =
 		residue.kind === 'authored-expression'
 			? residue.source
