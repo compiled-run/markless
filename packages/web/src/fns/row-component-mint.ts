@@ -700,35 +700,43 @@ export function renderComponentRow(input: ComponentRowInput): Awaitable<Rendered
 		({ renderRepeatRowComponent, rowSegmentOf }) => {
 			// A composed page declares no child's components itself: the owner sits
 			// an import down, under the prefix its symbols must be spelled in.
-			const found: OwningSurfaceReach = marklessOwningSurface(
-				input.surface,
-				rowComponent.componentName,
-				input.repeat.ownerHostNodeId ?? input.repeat.parentHostNodeId,
-			) ?? {
-				surface: input.surface,
-				hostPrefix: '',
-				symbolPrefix: '',
-			};
-			const { ownerPrefix, rowInstancePath } = rowOwnerPaths(
-				found.symbolPrefix,
-				input.repeat,
-				input.enclosing,
-				instanceScopeModule?.marklessRowFreeSymbolId,
-			);
 			const segmentsOf = instanceScopeModule?.marklessInstanceSegments;
+			const placedAt = (path: string | undefined) =>
+				path && segmentsOf && ownerPlacedBy(input.surface, rowComponent.componentName, segmentsOf(path), segmentsOf);
+			// A module placed twice is told apart only by the instance the list itself stands in.
+			const standing = placedAt(input.repeat.instancePath);
+			const found: OwningSurfaceReach = (standing ? reachOf(standing, instanceScopeModule!.marklessRowFreeSymbolId) : undefined) ??
+				marklessOwningSurface(
+					input.surface,
+					rowComponent.componentName,
+					input.repeat.ownerHostNodeId ?? input.repeat.parentHostNodeId,
+				) ?? {
+					surface: input.surface,
+					hostPrefix: '',
+					symbolPrefix: '',
+				};
+			const { ownerPrefix, rowInstancePath } = standing
+				? { ownerPrefix: standing.path, rowInstancePath: '' }
+				: rowOwnerPaths(
+						found.symbolPrefix,
+						input.repeat,
+						input.enclosing,
+						instanceScopeModule?.marklessRowFreeSymbolId,
+					);
 			const owner = {
 				...found,
 				symbolPrefix: ownerPrefix,
 				placed:
-					(segmentsOf &&
-						ownerPlacedBy(input.surface, rowComponent.componentName, segmentsOf(ownerPrefix), segmentsOf)) ??
-					(found.edge && {
-						edge: found.edge,
-						holder: found.edgePrefix ?? '',
-						path: ownerPrefix,
-						holderRoot: found.edgePrefix ?? '',
-						root: found.symbolPrefix,
-					}),
+					standing ||
+					(placedAt(ownerPrefix) ||
+						(found.edge && {
+							edge: found.edge,
+							holder: found.edgePrefix ?? '',
+							path: ownerPrefix,
+							surface: found.surface,
+							holderRoot: found.edgePrefix ?? '',
+							root: found.symbolPrefix,
+						})),
 			};
 			const composerOver = (graphRead: PrerenderRead) =>
 				ownerComposer(owner.placed, ownerPrefix, (path, placed) =>
@@ -785,6 +793,18 @@ export function renderComponentRow(input: ComponentRowInput): Awaitable<Rendered
 			);
 		},
 	);
+}
+
+// Where the module declaring a placed owner is reached, which its bound symbols are spelled from.
+function reachOf(owner: OwnerPlacedBy, rowFree: (path: string, instancePath: string) => string): OwningSurfaceReach {
+	let module: OwnerPlacedBy | undefined = owner;
+	while (module && module.path !== owner.root) module = module.parent;
+	return {
+		surface: owner.surface,
+		hostPrefix: '',
+		symbolPrefix: rowFree(owner.root, owner.root),
+		...(module && { edge: module.edge, edgePrefix: rowFree(module.holderRoot, module.holderRoot) }),
+	};
 }
 
 // The server spells rows under the instance that authored the @for, whatever node the collection reads, so a rebuilt row lands on its served cells.
@@ -1161,7 +1181,7 @@ function liveChildNodes(
 }
 
 // Every element of a parsed row, in document order.
-function rowElements(nodes: ReadonlyArray<ResumeDomNode>): ResumeDomElement[] {
+export function rowElements(nodes: ReadonlyArray<ResumeDomNode>): ResumeDomElement[] {
 	return nodes.flatMap((node) => [
 		...(node.nodeType === 1 ? [node as ResumeDomElement] : []),
 		...rowElements(Array.from(node.childNodes ?? [])),
@@ -1169,7 +1189,7 @@ function rowElements(nodes: ReadonlyArray<ResumeDomNode>): ResumeDomElement[] {
 }
 
 // A nested @for keeps its own rows current, so the row's own render never decides they are stale.
-function nestedRepeatParents(
+export function nestedRepeatParents(
 	elements: ReadonlyArray<ResumeDomNode>,
 	view: ProtocolViewPayload,
 ): ReadonlySet<ResumeDomNode> {

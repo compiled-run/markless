@@ -140,7 +140,7 @@ import {
 } from './types.ts';
 import { collectSemanticMarkup, componentStyleScopeClass } from './collect-markup.ts';
 import { moduleIdOf } from '../../module-id.ts';
-import { inlineNestedTemplateLocals, reportShownChangesNotRepeated } from './render-local-inline.ts';
+import { collectBodyStateChanges, inlineNestedTemplateLocals, reportShownChangesNotRepeated } from './render-local-inline.ts';
 import { readsHidingName } from './row-body-names.ts';
 import { collectComponentsWithoutBlock } from './component-without-block.ts';
 import { collectDirectEvalDiagnostics } from './direct-eval.ts';
@@ -154,6 +154,7 @@ import {
 	collectAsyncInputBesideValueDiagnostics,
 	markBoundFieldWrites,
 	markFieldFollows,
+	markNumberFields,
 	markNotedFieldWrites,
 	markControlWrittenInputs,
 	collectManagedAriaBusyDiagnostics,
@@ -288,6 +289,7 @@ export function buildSemanticGraphSync(input: SemanticGraphInput): SemanticGraph
 		collectDirectSharedReferences(component, state);
 		walk(block, state);
 		reportShownChangesNotRepeated(component, state);
+		collectBodyStateChanges(block, state);
 		bodyStatementReads.push(...collectBodyStatementReads(component, state));
 		graph.diagnostics.push(
 			...collectDirectEvalDiagnostics({
@@ -412,6 +414,7 @@ export function buildSemanticGraphSync(input: SemanticGraphInput): SemanticGraph
 	collectMaybeAbsentElementHandles(graph, elementHandleFacts, childrenAlways);
 	if (state.target === 'web') markNotedFieldWrites(graph, state.hostParents, state.semantic);
 	if (state.target === 'web') markFieldFollows(graph, state.semantic);
+	if (state.target === 'web') markNumberFields(graph, state.semantic);
 	// Needs the chunks, so it runs after them: a repeat inside a child's
 	// `{children}` renders into that child's markup, not the enclosing element of
 	// the tag that projected it.
