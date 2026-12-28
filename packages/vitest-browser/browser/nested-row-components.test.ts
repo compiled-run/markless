@@ -8,6 +8,7 @@ import FlatPage from './nested-row-components/flat.tsui';
 import ImportedPage from './nested-row-components/imported.tsui';
 import InnerListPage from './nested-row-components/inner-list.tsui';
 import LateCardsPage from './nested-row-components/late-cards.tsui';
+import NamedCardsPage from './nested-row-components/named-cards.tsui';
 import CardsPage from './nested-row-components/one-list-of-cards.tsui';
 import OuterReadsPage from './nested-row-components/outer-reads.tsui';
 import RowedChainPage from './nested-row-components/rowed-chain.tsui';
@@ -194,6 +195,15 @@ for (const mode of ['CSR', 'SSR'] as const) {
 		await eachBarOpens(root, ['a1', 'a2', 'aleft', 'aright', 'b1', 'bleft', 'bright']);
 		root.querySelector<HTMLElement>('[data-more]')!.click();
 		await eachBarOpens(root, ['a1', 'a2', 'a3', 'aleft', 'aright', 'b1', 'bleft', 'bright']);
+	});
+
+	test(`${mode}: the rows of a component in a list row show a member the component gave a name of its own`, async () => {
+		const root = await (mode === 'CSR' ? render(NamedCardsPage) : renderSSR(NamedCardsPage)).then(({ container }) => container);
+		await eachBarOpens(root, ['a1!', 'b1!']);
+		root.querySelector<HTMLElement>('[data-more]')!.click();
+		await eachBarOpens(root, ['a1!', 'a2!', 'b1!']);
+		root.querySelector<HTMLElement>('[data-add]')!.click();
+		await eachBarOpens(root, ['a1!', 'a2!', 'b1!', 'c1!']);
 	});
 
 	test(`${mode}: components in the nested rows of a computed list appear with it`, async () => {

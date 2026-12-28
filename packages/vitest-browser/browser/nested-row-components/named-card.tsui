@@ -1,0 +1,17 @@
+interface Props {
+	readonly card: { readonly id: string; readonly bars: readonly string[] };
+	readonly page: { readonly mark: string };
+	readonly open: string;
+	readonly onOpen: (bar: string) => void;
+}
+
+export default function Card({ card, page, open, onOpen }: Props) @{
+	const id = card.id;
+	const mark = page.mark;
+
+	<p>
+		@for (const bar of card.bars; key bar) {
+			<button data-bar={id + bar + mark} aria-pressed={open === id + bar + mark ? 'true' : 'false'} onClick={() => onOpen(card.id + bar + page.mark)}>{bar}</button>
+		}
+	</p>
+}

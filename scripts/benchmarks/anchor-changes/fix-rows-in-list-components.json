@@ -1,0 +1,26 @@
+{
+	"changes": [
+		{
+			"surface": "fixture-runtime",
+			"path": [
+				"modules",
+				"@fixtures/vite-csr",
+				"web/fns/composition"
+			],
+			"delta": 43,
+			"reason": "A list inside a list row's component reads the row's item from the component's own cell, and a prop's route names the prop itself, so a member the component gave a name of its own is no longer looked up twice and shown empty.",
+			"date": "2026-12-28"
+		},
+		{
+			"surface": "fixture-runtime",
+			"path": [
+				"modules",
+				"@fixtures/vite-plus",
+				"web/fns/composition"
+			],
+			"delta": 43,
+			"reason": "A list inside a list row's component reads the row's item from the component's own cell, and a prop's route names the prop itself, so a member the component gave a name of its own is no longer looked up twice and shown empty.",
+			"date": "2026-12-28"
+		}
+	]
+}

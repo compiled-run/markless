@@ -1004,18 +1004,17 @@ function composedRowTemplate(
 			}
 			return { ...read, graphNodeId: marklessComposedGraphNodeId(read.graphNodeId, instancePath) };
 		};
-		if ('source' in slot)
-			return slot.reads
-				? {
-						...slot,
-						reads: slot.reads.flatMap((read) => {
-							const mapped = route(read);
-							const name = marklessCompositionPropName(read.graphNodeId, read.path);
-							if (mapped && name != null && !routes?.has(name)) routes?.set(name, mapped);
-							return mapped ?? [];
-						}),
-					}
-				: slot;
+		if ('source' in slot && slot.reads)
+			return {
+				...slot,
+				reads: slot.reads.flatMap((read) => {
+					const name = marklessCompositionPropName(read.graphNodeId, read.path);
+					// The row's reader adds the member it reads to the prop's own route.
+					const prop = route({ ...read, path: read.path.slice(0, +(read.graphNodeId === 'prop:props')) });
+					if (prop && name != null) routes?.set(name, prop);
+					return route(read) ?? [];
+				}),
+			};
 		if (!('graphNodeId' in slot)) return slot;
 		const read = route({ graphNodeId: slot.graphNodeId, path: slot.graphPath }, true);
 		return { ...slot, graphNodeId: read!.graphNodeId, graphPath: read!.path };
