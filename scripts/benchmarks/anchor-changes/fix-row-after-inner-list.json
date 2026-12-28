@@ -1,0 +1,64 @@
+{
+	"changes": [
+		{
+			"surface": "perf-guards",
+			"path": [
+				"loadWeight",
+				"linux-x64",
+				"docs /",
+				"jsGzipBytes"
+			],
+			"delta": 32,
+			"reason": "A value behind an inner list in a row with an @if is found from its parent's end: the code that patches such rows reads one more field.",
+			"date": "2026-12-27"
+		},
+		{
+			"surface": "perf-guards",
+			"path": [
+				"loadWeight",
+				"linux-x64",
+				"docs /concepts/state",
+				"jsGzipBytes"
+			],
+			"delta": 32,
+			"reason": "A value behind an inner list in a row with an @if is found from its parent's end: the code that patches such rows reads one more field.",
+			"date": "2026-12-27"
+		},
+		{
+			"surface": "perf-guards",
+			"path": [
+				"loadWeight",
+				"linux-x64",
+				"docs /ui/accordion",
+				"jsGzipBytes"
+			],
+			"delta": 32,
+			"reason": "A value behind an inner list in a row with an @if is found from its parent's end: the code that patches such rows reads one more field.",
+			"date": "2026-12-27"
+		},
+		{
+			"surface": "perf-guards",
+			"path": [
+				"loadWeight",
+				"linux-x64",
+				"docs / scroll",
+				"jsGzipBytes"
+			],
+			"delta": 27,
+			"reason": "A value behind an inner list in a row with an @if is found from its parent's end: the code that patches such rows reads one more field.",
+			"date": "2026-12-27"
+		},
+		{
+			"surface": "perf-guards",
+			"path": [
+				"loadWeight",
+				"linux-x64",
+				"docs /concepts/state scroll",
+				"jsGzipBytes"
+			],
+			"delta": 27,
+			"reason": "A value behind an inner list in a row with an @if is found from its parent's end: the code that patches such rows reads one more field.",
+			"date": "2026-12-27"
+		}
+	]
+}
