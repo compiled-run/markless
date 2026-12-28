@@ -34,6 +34,7 @@ export type InternalMarklessRolldownOptions = MarklessRolldownOptions & {
 	/** The target-constant analysis for `@markless/device`; set by the build plugin, left out by the docs pages' compiler. */
 	deviceTargetFacts?: SemanticGraphInput['deviceTargetFacts'];
 	routeModules?: (moduleId: string) => boolean;
+	titledDocumentPages?: (moduleId: string) => boolean;
 	// The optional runtime parts a client build ships when it is told them up front; a first build decides them itself.
 	joinedRepeatKeys?: boolean;
 	nestedRowCollections?: boolean;

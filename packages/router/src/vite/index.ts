@@ -90,7 +90,12 @@ import { parseSource } from './tsrx-ast.ts';
 import { LINK_ATTRIBUTE, PREFETCH_ATTRIBUTE } from '../link-attributes.ts';
 import { NAVIGATION_POLYFILL_MODULE } from '../navigation-polyfill.ts';
 import { listenForLinkIntent } from './link-intent.ts';
-import { documentHandlerError, documentHeadCarriesText, documentNavigationFor } from './document-navigation.ts';
+import {
+	documentHandlerError,
+	documentHasTitle,
+	documentHeadCarriesText,
+	documentNavigationFor,
+} from './document-navigation.ts';
 import {
 	STYLESHEET_KEY_ATTRIBUTE,
 	runFragmentNavigation,
@@ -347,9 +352,18 @@ export function router(options: MarklessRouterOptions = {}): PluginOption[] {
 }
 
 function pageServerOnlyPropsPlugin(): Plugin {
+	let documentFile = '';
+	let titledDocument = false;
+	const readDocument = async () => {
+		titledDocument = documentHasTitle(await textOf(documentFile));
+	};
 	return {
 		name: 'markless-router:page-server-only-props',
+		async watchChange(id) {
+			if (normalize(id) === documentFile) await readDocument();
+		},
 		configResolved(config) {
+			documentFile = `${config.root}/${DOCUMENT_FILE}`;
 			const markless = config.plugins.find(
 				(plugin) =>
 					typeof (plugin as { api?: { declareServerOnlyProps?: unknown } }).api
@@ -366,6 +380,7 @@ function pageServerOnlyPropsPlugin(): Plugin {
 								resolve: (moduleId: string) => typeof PAGE_ADDRESS_PROPS | undefined,
 							): void;
 							declareRouteModules?(isRoute: (moduleId: string) => boolean): void;
+							declareTitledDocumentPages?(isTitled: (moduleId: string) => boolean): void;
 							declareElementOnlyAttributes?(
 								attributes: ReadonlyArray<{
 									readonly name: string;
@@ -387,10 +402,14 @@ function pageServerOnlyPropsPlugin(): Plugin {
 			markless?.api.declareRouteModules?.((moduleId) =>
 				isPageModuleFile(normalizeRouteFileId(moduleId)),
 			);
+			markless?.api.declareTitledDocumentPages?.(
+				(moduleId) => titledDocument && isPageModuleFile(normalizeRouteFileId(moduleId)),
+			);
 			// The anchor transform lowers `prefetch={false}` on a component to this attribute; only an <a> acts on it.
 			markless?.api.declareElementOnlyAttributes?.([
 				{ name: PREFETCH_ATTRIBUTE, tagName: 'a', authored: 'prefetch={false}' },
 			]);
+			return readDocument();
 		},
 	};
 }
