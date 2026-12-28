@@ -1,0 +1,20 @@
+import { Around, AroundNamed, AroundProp, Joined, BoxProp, BoxRest, BoxText, BoxTitle, GroupProp, GroupRest, InBox, InGroup, Plain, TagText } from './later.tsui';
+
+export default function Page() @{
+	<main>
+		<Plain label="Name" title="Hint" />
+		<InBox label="Name" title="Hint" />
+		<BoxText label="Name" title="Hint" />
+		<BoxTitle label="Name" title="Hint" />
+		<BoxProp label="Name" title="Hint" />
+		<BoxRest label="Name" title="Hint" />
+		<InGroup label="Name" title="Hint" />
+		<TagText label="Name" title="Hint" />
+		<GroupProp label="Name" title="Hint" />
+		<GroupRest label="Name" title="Hint" />
+		<section data-testid="around"><Around label="Name" title="Hint" /></section>
+		<section data-testid="around-named"><AroundNamed label="Name" title="Hint" /></section>
+		<section data-testid="around-prop"><AroundProp label="Name" title="Hint" /></section>
+		<Joined label="Name" />
+	</main>
+}

@@ -61,7 +61,7 @@ import {
 } from './row-mint.ts';
 import { forwardedSpreadViewRecords } from './spread-forwarding.ts';
 import { addressedHostNodeIds } from '../artifact-helpers/addressed-hosts.ts';
-import { armEscalationCandidateSiteIds, callerOpenedBranches } from './symbol-modules.ts';
+import { armEscalationCandidateSiteIds, callerOpenedSymbolIds } from './symbol-modules.ts';
 import { rowBoundNames } from './semantic-graph/repeat-item-binding.ts';
 import { handlerCatchBoundaryIds } from './public-render/boundary-runner.ts';
 import { mentionsName } from '../artifact-helpers/names.ts';
@@ -385,13 +385,8 @@ function escalatingBranchIds(input: ProtocolViewPayloadInput): ReadonlySet<strin
 		source: input.source,
 		semanticGraph: input.semanticGraph,
 		symbolResolver: input.symbolResolver,
-		captureAnalysis: input.captureAnalysis ?? {
-			passId: 'capture-analysis',
-			extractedSymbols: [],
-			diagnostics: [],
-		},
 		renderData: input.renderData,
-	} as Parameters<typeof armEscalationCandidateSiteIds>[0]);
+	});
 }
 
 // A render hands each escalating branch the records in its range in list order, so a nested one is listed before the branch holding it.
@@ -431,7 +426,7 @@ function nestedEscalationsFirst<Branch extends { readonly id: string; readonly e
 function supportedBranchRecords(input: ProtocolViewPayloadInput) {
 	const branchIds = supportedBranchIds(input);
 	const escalatingIds = escalatingBranchIds(input);
-	const callerOpened = callerOpenedBranches(input).symbolIds;
+	const callerOpened = callerOpenedSymbolIds(input);
 	const branchSymbols = new Map(
 		input.symbolResolver.symbols.flatMap((symbol) =>
 			symbol.kind === 'branch-update' ? [[symbol.branchSiteId, symbol] as const] : [],
@@ -550,7 +545,7 @@ function treeOwnsComputed(input: ProtocolViewPayloadInput, edge: SemanticCompone
 				candidate.componentName === edge.childComponentName ||
 				(edge.importedName !== undefined && candidate.exportName === edge.importedName),
 		);
-		return !component || !!component.derivedProps?.length || !!moduleInterface?.asyncPlanes;
+		return !component || !!component.derivedProps?.length || !!component.derivedRestWithout || !!moduleInterface?.asyncPlanes;
 	}
 	if (seen.has(edge.childComponentName)) return false;
 	seen.add(edge.childComponentName);
@@ -1376,14 +1371,11 @@ function rowBranchSlot(
 			if (armSlot.kind !== 'text' && armSlot.kind !== 'attribute') return null;
 			const value = slotValue(armSlot);
 			if (!value) return null;
-			if (armSlot.kind === 'text')
-				textSlots.push({ path: armSlot.coordinate.path, ...value });
-			else
-				attributeSlots.push({
-					path: armSlot.coordinate.path,
-					name: armSlot.name,
-					...value,
-				});
+			const { path } = armSlot.coordinate,
+				fromEnd = stepsAfterNestedRows(chunk, path, armSlot.kind === 'text'),
+				at = { path, ...(fromEnd?.length ? { fromEnd } : {}) };
+			if (armSlot.kind === 'text') textSlots.push({ ...at, ...value });
+			else attributeSlots.push({ ...at, name: armSlot.name, ...value });
 		}
 		arms.push({
 			html: chunk.statics.join(''),

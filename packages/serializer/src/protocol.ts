@@ -470,11 +470,16 @@ export type ProtocolEmptyArmSlot = {
 export type ProtocolRowTemplateArm = {
 	readonly html: string;
 	readonly textSlots?: ReadonlyArray<
-		{ readonly path: ReadonlyArray<number> } & ProtocolRowTemplateSlotValue
+		{
+			readonly path: ReadonlyArray<number>;
+			readonly fromEnd?: ReadonlyArray<number>;
+		} & ProtocolRowTemplateSlotValue
 	>;
+	/** `fromEnd` is a row template's: the depths counted from the end because a nested list stands in front. */
 	readonly attributeSlots?: ReadonlyArray<
 		{
 			readonly path: ReadonlyArray<number>;
+			readonly fromEnd?: ReadonlyArray<number>;
 			readonly name: string;
 		} & ProtocolRowTemplateSlotValue
 	>;

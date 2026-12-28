@@ -181,6 +181,11 @@ When a field of the row's item changes under its key, the text and attributes th
 written in place, whether or not the row's component keeps state, so the row's elements stay and
 fields keep typed text (`packages/vitest-browser/browser/row-field-keeps-row`).
 
+A component in the row can copy its props into `shared()` state, as a library's field does. When the
+item changes, that state takes the new values, field by field, and the parts that read it write
+them in place; what the row itself stored there stays
+(`packages/vitest-browser/browser/row-keeps-shared-field`).
+
 The same goes for an arm the row's item picks (`@if (item.open) { ... }`) in a row that
 holds a component: when the item changes under its key, the browser draws the new arm alone,
 so the components beside it keep their state and fields keep typed text

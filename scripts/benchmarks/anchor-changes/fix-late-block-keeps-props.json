@@ -1,0 +1,64 @@
+{
+	"changes": [
+		{
+			"surface": "perf-guards",
+			"path": [
+				"loadWeight",
+				"linux-x64",
+				"docs /",
+				"jsGzipBytes"
+			],
+			"delta": 30,
+			"reason": "A block that opens later on a served page reads its component's props from the page; the code that does it is 30 bytes in the shared runtime file these pages load.",
+			"date": "2026-12-27"
+		},
+		{
+			"surface": "perf-guards",
+			"path": [
+				"loadWeight",
+				"linux-x64",
+				"docs /concepts/state",
+				"jsGzipBytes"
+			],
+			"delta": 30,
+			"reason": "A block that opens later on a served page reads its component's props from the page; the code that does it is 30 bytes in the shared runtime file these pages load.",
+			"date": "2026-12-27"
+		},
+		{
+			"surface": "perf-guards",
+			"path": [
+				"loadWeight",
+				"linux-x64",
+				"docs /ui/accordion",
+				"jsGzipBytes"
+			],
+			"delta": 30,
+			"reason": "A block that opens later on a served page reads its component's props from the page; the code that does it is 30 bytes in the shared runtime file these pages load.",
+			"date": "2026-12-27"
+		},
+		{
+			"surface": "perf-guards",
+			"path": [
+				"loadWeight",
+				"linux-x64",
+				"docs / scroll",
+				"jsGzipBytes"
+			],
+			"delta": 383,
+			"reason": "Scrolling loads the compiler for a live example, and the compiler now works out which props each later block reads; 30 bytes of it are the runtime part.",
+			"date": "2026-12-27"
+		},
+		{
+			"surface": "perf-guards",
+			"path": [
+				"loadWeight",
+				"linux-x64",
+				"docs /concepts/state scroll",
+				"jsGzipBytes"
+			],
+			"delta": 383,
+			"reason": "Scrolling loads the compiler for a live example, and the compiler now works out which props each later block reads; 30 bytes of it are the runtime part.",
+			"date": "2026-12-27"
+		}
+	]
+}

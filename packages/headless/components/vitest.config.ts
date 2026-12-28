@@ -3,6 +3,7 @@ import { testSSR } from '@markless/vitest-browser/ssr-plugin';
 import { playwright } from 'vite-plus/test/browser-playwright';
 import { defineProject } from 'vitest/config';
 import { noErrorOverlay } from '../../../scripts/test-utils/no-error-overlay.ts';
+import { parkPointer } from '../../../scripts/test-utils/park-pointer.ts';
 
 // Browser test project for @markless/ui. Each family's browser suite is
 // colocated in its own src/<family>/ folder beside the component, next to the
@@ -51,6 +52,7 @@ export default defineProject({
 			// Failure screenshots stay out of src/, which ships in the package.
 			screenshotDirectory: 'test/__screenshots__',
 			instances: [{ browser: 'chromium' }],
+			commands: { parkPointer },
 		},
 	},
 });
