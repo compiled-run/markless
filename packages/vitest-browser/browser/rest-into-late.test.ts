@@ -2,6 +2,7 @@ import { afterEach, expect, test } from 'vitest';
 import { cleanup, render, renderSSR } from '../src/index.ts';
 import More from './rest-into-late/more.tsui';
 import Page from './rest-into-late/page.tsui';
+import Rows from './rest-into-late/rows.tsui';
 
 afterEach(cleanup);
 
@@ -26,6 +27,46 @@ for (const mode of ['CSR', 'SSR'])
 			await expect.poll(() => at(part)?.title).toBe('two');
 		});
 	}
+
+const pauses = {
+	'at once': () => undefined,
+	'a moment later': () => Promise.resolve(),
+	'in the next task': () => new Promise((settled) => setTimeout(settled)),
+};
+
+for (const mode of ['CSR', 'SSR'])
+	for (const [when, pause] of Object.entries(pauses))
+		test(`${mode}: a value that changes ${when}, while the parts are still being drawn, arrives in all of them`, async () => {
+			await (mode === 'CSR' ? render(Page) : renderSSR(Page));
+			at('[data-open]').click();
+			await pause();
+			at('[data-retitle]').click();
+			await expect
+				.poll(() => ['[data-at=if]', '[data-at=nested]', '[data-at=row]', named].map((part) => at(part)?.title))
+				.toEqual(['two', 'two', 'two', 'two']);
+		});
+
+for (const mode of ['CSR', 'SSR'])
+	for (const [when, pause] of Object.entries(pauses))
+		test(`${mode}: presses that follow ${when}, while rows with such parts are still being drawn, all arrive`, async () => {
+			await (mode === 'CSR' ? render(Rows) : renderSSR(Rows));
+			const shown = () =>
+				Object.fromEntries(
+					['named', 'rest'].map((list) => [
+						list,
+						[...document.querySelectorAll(`[data-list=${list}] li`)]
+							.map((row) => [...row.querySelectorAll('button')].map((part) => part.title).join(''))
+							.join(' '),
+					]),
+				);
+			for (const press of ['add', 'tag', 'first', 'name', 'add']) {
+				at(`[data-${press}]`).click();
+				await pause();
+			}
+			await expect.poll(shown).toEqual({ named: 'xbc xbc xbc xbc', rest: 'xbc xbc xbc xbc' });
+			at('[data-list=rest] li:first-child button').click();
+			await expect.poll(() => at('output').textContent).toBe('x');
+		});
 
 for (const mode of ['CSR', 'SSR']) {
 	const show = () => (mode === 'CSR' ? render(More) : renderSSR(More));

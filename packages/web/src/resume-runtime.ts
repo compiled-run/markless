@@ -359,12 +359,17 @@ export function createResumeRuntime(
 			[],
 		);
 		if (typeof __MARKLESS_LATE_SPREADS__ === 'undefined' || __MARKLESS_LATE_SPREADS__) {
-			const module = await import('./late-spreads.ts');
-			if (!lateSpreads) {
-				lateSpreads = { ...module, kept: new Map() };
-				module.keepLateSpreads(lateSpreads.kept, input.view.lateSpreads);
+			// Each wait here is time in which a press can change what this content was drawn from, so without such records there is none.
+			const stated = [...sets, input.view].flatMap((set) => set.lateSpreads ?? []);
+			if (stated.length && !lateSpreads) {
+				const module = await import('./late-spreads.ts');
+				if (!lateSpreads) {
+					lateSpreads = { ...module, kept: new Map() };
+					module.keepLateSpreads(lateSpreads.kept, input.view.lateSpreads);
+				}
 			}
-			await eventWiring.prepareSyncPolicy([...sets, input.view].flatMap((set) => set.lateSpreads?.events ?? []), []);
+			const events = stated.flatMap((late) => late.events);
+			if (events.some((event) => event.syncPolicy)) await eventWiring.prepareSyncPolicy(events, []);
 		}
 		const behaviors = sets.some((set) => set.behaviors.length)
 			? await loadBehaviorRuntime()
