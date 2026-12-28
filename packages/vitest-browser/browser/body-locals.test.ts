@@ -3,6 +3,7 @@ import { cleanup, render, renderSSR } from '../src/index.ts';
 import Panel from './body-locals/arms.tsui';
 import People from './body-locals/rows.tsui';
 import FilledBeforeAPress from './body-locals/filled-before-a-press.tsui';
+import FilledInABranch from './body-locals/filled-in-a-branch.tsui';
 import TakenApart from './body-locals/taken-apart.tsui';
 import WorkedOut from './body-locals/worked-out.tsui';
 
@@ -122,4 +123,35 @@ test('CSR: a handler and a branch that appears later see a list the body filled'
 
 test('SSR: a handler and a branch that appears later see a list the body filled', async () => {
 	await filledValuesAfterAPress((await renderSSR(FilledBeforeAPress)).container);
+});
+
+async function valuesFilledInABranchOrRow(root: ParentNode) {
+	const text = (name: string) => root.querySelector(`[data-${name}]`)?.textContent;
+	const rows = () => [...root.querySelectorAll('li')].map((row) => `${row.className}:${row.textContent}`);
+	expect(text('shown')).toBe('5');
+	expect(text('step-text')).toBe('first');
+	expect(rows()).toEqual(['one:1', 'more:2,20']);
+	press(root, 'open');
+	await expect.poll(() => text('shown')).toBe('4,6,8');
+	expect(root.querySelector('[data-shown]')!.getAttribute('title')).toBe('long');
+	press(root, 'read');
+	await expect.poll(() => text('seen')).toBe('4,6,8');
+	press(root, 'add');
+	await expect.poll(rows).toEqual(['one:1', 'more:2,20', 'more:3,30']);
+	root.querySelectorAll('li')[2]!.click();
+	await expect.poll(() => text('seen')).toBe('3+30');
+	press(root, 'step');
+	await expect.poll(() => text('step-text')).toBe('2');
+	press(root, 'step');
+	await expect.poll(() => text('step-text')).toBe('3');
+	press(root, 'open');
+	await expect.poll(() => text('shown')).toBe('5');
+}
+
+test('CSR: a list or let that a branch or row fills shows its final value', async () => {
+	await valuesFilledInABranchOrRow((await render(FilledInABranch)).container);
+});
+
+test('SSR: a list or let that a branch or row fills shows its final value', async () => {
+	await valuesFilledInABranchOrRow((await renderSSR(FilledInABranch)).container);
 });

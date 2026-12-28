@@ -25,6 +25,7 @@ import { collectGraphDependencies } from './collect-async.ts';
 import { graphDestructureDefaultUnsupportedDiagnostic } from './diagnostics.ts';
 import type { SourceSpan } from '../../diagnostics.ts';
 import type { ModuleBinding } from './shared-ast.ts';
+import { declaresHidingName } from './row-body-names.ts';
 import type { WalkState } from './types.ts';
 
 type DeclarationKind = SemanticGraphBinding['declarationKind'];
@@ -245,6 +246,8 @@ function recordAlias(
 	owner?: PropAliasOwner,
 	excludedPaths?: ReadonlyArray<ReadonlyArray<string>>,
 ): void {
+	// An alias holds for the whole component, where this name means something else.
+	if (declaresHidingName(local, state)) return;
 	const span = sourceSpan(local, state.filename);
 	const bindingId = sourceBindingId(span);
 	state.graph.aliases.push({

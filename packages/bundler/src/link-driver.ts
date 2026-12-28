@@ -24,6 +24,7 @@ import {
 	delegateChildRenderPlan,
 	delegateChildRendering,
 	delegateChildResolutionRequests,
+	importSpecifierSpans,
 	linkBarrelComponents,
 	linkClaimManifests,
 	linkDelegateChildren,
@@ -44,9 +45,10 @@ import { withQuery } from 'ufo';
 import type { BuildDelegateLoader, DelegateSpecifierResolve } from './build/delegate-loader.ts';
 import { yieldToEventLoop } from './event-loop.ts';
 import { fileUrlFor } from './file-url.ts';
-import type { BuildHost } from './build-host.ts';
+import { throwMissingImports } from './hooks/missing-imports.ts';
 import type { ModuleMetadataRegistry } from './module-metadata-registry.ts';
 import type { ModuleSources } from './module-sources.ts';
+import type { ListFiles } from './nearest-file.ts';
 import { MARKLESS_VIRTUAL_PREFIX } from './transform.ts';
 import type {
 	MarklessEnvironment,
@@ -200,6 +202,13 @@ export async function resolveImportedModuleInterfaces(
 // called again after every round until it asks for nothing more.
 const BARREL_WALK_ROUNDS = 32;
 
+/** What naming a re-export of a file that is not there asks of the project. */
+type ProjectFiles = {
+	getRoot(): string | undefined;
+	readonly listFiles: ListFiles;
+	readonly isFile: (path: string) => boolean;
+};
+
 export async function linkBarrelComponentInterfaces(
 	context: LinkResolveContext,
 	sources: ModuleSources,
@@ -207,6 +216,7 @@ export async function linkBarrelComponentInterfaces(
 	moduleImports: ReadonlyArray<{ readonly source: string }>,
 	artifacts: ReadonlyMap<string, MarklessModuleLinkArtifact>,
 	compileInput: (filename: string, source: string) => CompileTsrxModuleInput,
+	project: ProjectFiles,
 	resolvedImports: ReadonlyArray<LinkedModuleChildResolution> = [],
 ): Promise<{
 	readonly interfaces: Record<string, ModuleGraphInterfaceArtifact>;
@@ -232,7 +242,7 @@ export async function linkBarrelComponentInterfaces(
 	};
 	const packageBarrels = await packageBarrelSpecifiers(
 		context,
-		sources.host,
+		sources,
 		parent,
 		moduleImports,
 		rebase,
@@ -291,7 +301,23 @@ export async function linkBarrelComponentInterfaces(
 	}
 	// The pass decides; a barrel it could not follow stays fail-closed.
 	const [diagnostic] = artifact.diagnostics;
-	if (diagnostic) throw new Error(diagnostic.message);
+	if (diagnostic) {
+		const barrel = diagnostic.source ?? parent;
+		const source = (await textOf(barrel)) ?? '';
+		const spans = importSpecifierSpans(source, barrel, { usedAsValue: true });
+		await throwMissingImports({
+			filename: barrel,
+			source,
+			root: project.getRoot(),
+			listFiles: project.listFiles,
+			isFile: project.isFile,
+			specifiers: spans.keys(),
+			spans: () => spans,
+			resolve: (specifier) => context.resolve(specifier, barrel, { skipSelf: true }),
+			compiling: parent,
+		});
+		throw new Error(diagnostic.message);
+	}
 	return {
 		interfaces: republishPackageBarrels(artifact.interfaces, packageBarrels),
 		children: artifact.children,
@@ -333,7 +359,7 @@ type PackageBarrel = { readonly specifier: string; readonly id: string };
  */
 async function packageBarrelSpecifiers(
 	context: LinkResolveContext,
-	host: BuildHost,
+	sources: ModuleSources,
 	parent: string,
 	moduleImports: ReadonlyArray<{ readonly source: string }>,
 	rebase: (target: string) => string,
@@ -357,8 +383,8 @@ async function packageBarrelSpecifiers(
 			if (!raw) return null;
 			const id = pathname(String(raw));
 			if (!isAbsolute(id) || !MARKLESS_SOURCE_FILE.test(id)) return null;
-			if (!host.isFile(id)) return null;
-			if (!shipsMarklessSource(host, dirname(id))) return null;
+			if (!(await sources.has(context, id))) return null;
+			if (!(await shipsMarklessSource(context, sources, dirname(id)))) return null;
 			return [source, { specifier: rebase(id), id }] as const;
 		}),
 	);
@@ -367,29 +393,36 @@ async function packageBarrelSpecifiers(
 
 const MARKLESS_SOURCE_FILE = /\.(?:m?ts|tsx|tsui)$/;
 
-const shipsMarklessSourceByHost = new WeakMap<BuildHost, Map<string, boolean>>();
+const shipsMarklessSourceBySources = new WeakMap<ModuleSources, Map<string, Promise<boolean>>>();
 
 // `publishConfig.marklessShipsSource` is the package's own declaration that its
 // tarball is source compiled by the consumer's build.
-function shipsMarklessSource(host: BuildHost, directory: string): boolean {
-	let byDirectory = shipsMarklessSourceByHost.get(host);
-	if (!byDirectory) shipsMarklessSourceByHost.set(host, (byDirectory = new Map()));
-	const cached = byDirectory.get(directory);
-	if (cached !== undefined) return cached;
-	const manifest = host.readText(resolve(directory, 'package.json'));
-	const parent = dirname(directory);
-	let ships = false;
-	if (manifest !== undefined) {
-		try {
-			ships = JSON.parse(manifest)?.publishConfig?.marklessShipsSource === true;
-		} catch {
-			ships = false;
-		}
-	} else if (parent !== directory) {
-		ships = shipsMarklessSource(host, parent);
-	}
-	byDirectory.set(directory, ships);
+function shipsMarklessSource(
+	context: LinkResolveContext,
+	sources: ModuleSources,
+	directory: string,
+): Promise<boolean> {
+	let byDirectory = shipsMarklessSourceBySources.get(sources);
+	if (!byDirectory) shipsMarklessSourceBySources.set(sources, (byDirectory = new Map()));
+	let ships = byDirectory.get(directory);
+	if (!ships) byDirectory.set(directory, (ships = nearestPackageShips(context, sources, directory)));
 	return ships;
+}
+
+async function nearestPackageShips(
+	context: LinkResolveContext,
+	sources: ModuleSources,
+	directory: string,
+): Promise<boolean> {
+	const manifest = await sources.textOf(context, resolve(directory, 'package.json'));
+	const parent = dirname(directory);
+	if (manifest === undefined)
+		return parent !== directory && shipsMarklessSource(context, sources, parent);
+	try {
+		return JSON.parse(manifest)?.publishConfig?.marklessShipsSource === true;
+	} catch {
+		return false;
+	}
 }
 
 // Any other file re-exports nothing, and a binary one has no text.
@@ -702,6 +735,7 @@ export function delegateLoadOptions(
 			readonly delegateModules: DelegateModuleCache;
 			readonly buildDelegateLoader: BuildDelegateLoader;
 		};
+		readonly sources: ModuleSources;
 		readonly internalOptions: {
 			readonly devServer?: { readonly importModule?: DelegateModuleImport };
 		};
@@ -715,7 +749,9 @@ export function delegateLoadOptions(
 		modules: ctx.state.delegateModules,
 		importModule:
 			ctx.internalOptions.devServer?.importModule ??
-			((source: string) => buildDelegateLoader.load(source, resolve, ctx.getRoot?.())),
+			((source: string) => buildDelegateLoader.load(source, resolve, ctx.getRoot?.(), (file) =>
+				ctx.sources.textOf(resolveContext, file),
+			)),
 	};
 }
 
@@ -763,7 +799,7 @@ export function publishModuleLinkArtifact(
 
 export async function materializeDelegateChildren(
 	context: LinkResolveContext,
-	host: BuildHost,
+	sources: ModuleSources,
 	parent: string,
 	candidates: ReadonlyArray<LinkedArtifactChild>,
 	options: {
@@ -787,7 +823,7 @@ export async function materializeDelegateChildren(
 		const candidate = byEdge.get(child.edgeId);
 		const source = child.source;
 		if (!child.loadable || !candidate || source === undefined) continue;
-		if (!isAbsolute(source) || !host.isFile(source)) continue;
+		if (!isAbsolute(source) || !(await sources.has(context, source))) continue;
 		const failed = unloadable.get(source);
 		if (failed) {
 			failed.edgeIds.push(child.edgeId);

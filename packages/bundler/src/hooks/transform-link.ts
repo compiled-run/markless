@@ -120,7 +120,7 @@ async function scopedDelegateMaterializations(
 	const barrelComponents = await sourceBarrelComponents(request, transformed);
 	const delegates = await materializeDelegateChildren(
 		pluginContext,
-		ctx.sources.host,
+		ctx.sources,
 		source,
 		transformed.artifactChildren,
 		{ ...delegateLoadOptions(ctx, pluginContext), interfaces: barrelComponents.interfaces },
@@ -141,6 +141,7 @@ export function sourceBarrelComponents(
 		transformed.moduleImports,
 		request.ctx.state.moduleLinkArtifacts(request.currentEnvironment),
 		interfaceCompileInput(request.ctx),
+		request.ctx,
 	);
 }
 
@@ -174,6 +175,7 @@ export async function linkTransformChildren(
 			moduleImports,
 			moduleLinkArtifacts,
 			interfaceCompileInput(ctx),
+			ctx,
 			resolvedInterfaceImports,
 		);
 	// A walk run before this one skipped `.tsui` imports; only their re-exports are added to it.

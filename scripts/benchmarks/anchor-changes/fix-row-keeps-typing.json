@@ -1,0 +1,64 @@
+{
+	"changes": [
+		{
+			"surface": "perf-guards",
+			"path": [
+				"loadWeight",
+				"linux-x64",
+				"docs /",
+				"jsGzipBytes"
+			],
+			"delta": 72,
+			"reason": "values read below a row's component follow its state, and a row keeps the field typed in while its text or @if changes",
+			"date": "2026-12-27"
+		},
+		{
+			"surface": "perf-guards",
+			"path": [
+				"loadWeight",
+				"linux-x64",
+				"docs /concepts/state",
+				"jsGzipBytes"
+			],
+			"delta": 74,
+			"reason": "values read below a row's component follow its state, and a row keeps the field typed in while its text or @if changes",
+			"date": "2026-12-27"
+		},
+		{
+			"surface": "perf-guards",
+			"path": [
+				"loadWeight",
+				"linux-x64",
+				"docs /ui/accordion",
+				"jsGzipBytes"
+			],
+			"delta": 89,
+			"reason": "values read below a row's component follow its state, and a row keeps the field typed in while its text or @if changes",
+			"date": "2026-12-27"
+		},
+		{
+			"surface": "perf-guards",
+			"path": [
+				"loadWeight",
+				"linux-x64",
+				"docs / scroll",
+				"jsGzipBytes"
+			],
+			"delta": 838,
+			"reason": "values read below a row's component follow its state, and a row keeps the field typed in while its text or @if changes",
+			"date": "2026-12-27"
+		},
+		{
+			"surface": "perf-guards",
+			"path": [
+				"loadWeight",
+				"linux-x64",
+				"docs /concepts/state scroll",
+				"jsGzipBytes"
+			],
+			"delta": 842,
+			"reason": "values read below a row's component follow its state, and a row keeps the field typed in while its text or @if changes",
+			"date": "2026-12-27"
+		}
+	]
+}

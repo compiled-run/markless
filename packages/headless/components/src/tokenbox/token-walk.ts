@@ -1,4 +1,4 @@
-import type { TokenBoxSegment, TokenBoxTrigger } from './tokenbox-types.ts';
+import type { TokenBoxRun, TokenBoxSegment, TokenBoxTrigger } from './tokenbox-types.ts';
 
 /**
  * The tokenbox's value arithmetic, held on its own.
@@ -299,4 +299,12 @@ export function same(
 	right: readonly TokenBoxSegment[],
 ): boolean {
 	return serialize(left) === serialize(right);
+}
+
+/** The runs that render a value. Each `turn` keys them anew, so none reuses an element the browser has edited. */
+export function runsOf(
+	segments: readonly TokenBoxSegment[],
+	turn: number,
+): readonly TokenBoxRun[] {
+	return segments.map((segment, at) => ({ key: `${turn}:${at}`, segment }));
 }

@@ -123,6 +123,7 @@ export function areaOf(code: string, stage: 'compile' | 'build' | 'runtime', gui
 /** Plain titles: a short sentence a reader can scan, leading with what went wrong. */
 export const TITLES: Readonly<Record<string, string>> = {
 	// Codes with a written guide.
+	MARKLESS_MIXED_VERSIONS: 'Markless packages of different versions are installed',
 	MARKLESS_ROW_BEHAVIOR_INPUT_UNSUPPORTED: 'An attach argument reads its row in a way the browser cannot pass',
 	MARKLESS_GLOBAL_EVENT_UNKNOWN: 'onDocument or onWindow names an event that never gets there',
 	MARKLESS_GLOBAL_EVENT_IN_ROW: 'A document or window listener sits inside a list row',
@@ -279,6 +280,7 @@ export const TITLES: Readonly<Record<string, string>> = {
 	MARKLESS_ROW_BEHAVIORS_REBUILD_UNAVAILABLE: 'attach on a list row needs Vite’s app builder',
 	MARKLESS_ROW_SKIP_REBUILD_UNAVAILABLE: 'A list that cannot build new rows needs Vite’s app builder to keep updating',
 	MARKLESS_BLOCK_CANCELS_REBUILD_UNAVAILABLE: 'Cancelling an event inside a block that opens later needs Vite’s app builder',
+	MARKLESS_CLOSED_ROW_LISTS_REBUILD_UNAVAILABLE: 'A new row with a list in a closed @if needs Vite’s app builder to work',
 	MARKLESS_LEAN_PAYLOAD_MISSING: 'The page’s state data is missing',
 	MARKLESS_LINKED_RENDER_DATA_PAYLOAD_ACCESS: 'Linked data read the page’s state scripts',
 	MARKLESS_MDX_RENDER_DATA_CHILD_MISSING: 'An MDX component is missing its data',
