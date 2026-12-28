@@ -1,3 +1,4 @@
+import { existsSync } from 'node:fs';
 import { mkdir, mkdtemp, rm, symlink, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { dirname, join, resolve } from 'pathe';
@@ -12,6 +13,8 @@ import { startFixtureDev } from '../support/fixture-dev.ts';
 
 // A saved value of any size comes back after a reload, and the storage cookies together never grow
 // into request headers a server refuses.
+// CI has no Firefox; it runs where one is installed.
+const BROWSERS = [chromium, ...(existsSync(firefox.executablePath()) ? [firefox] : []), webkit];
 const packagesRoot = resolve(import.meta.dirname, '../../..');
 // The shortest header line a supported host accepts: nginx's and Heroku's 8 KB.
 const HEADER_LINE = 8192;
@@ -133,7 +136,7 @@ for (const mode of ['build', 'dev'] as const)
 			if (root) await rm(root, { recursive: true, force: true });
 		}, 60_000);
 
-		for (const type of [chromium, firefox, webkit])
+		for (const type of BROWSERS)
 			describe(type.name(), () => {
 				let browser: Browser;
 
