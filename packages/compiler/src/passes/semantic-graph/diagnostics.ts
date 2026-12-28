@@ -43,25 +43,57 @@ export function uiImportShapeDiagnostic(input: {
 	});
 }
 
-export function storageKeyStaticDiagnostic(input: {
-	readonly argument: 'key' | 'fallback';
+export type StorageFallbackKind = 'number' | 'boolean' | 'list' | 'object' | 'other';
+
+export function storageFallbackNotTextDiagnostic(input: {
+	readonly name: string;
+	readonly key: string;
+	readonly kind: StorageFallbackKind;
+	/** The starting value written as text. */
+	readonly text: string;
 	readonly call: SourceNode;
 	readonly filename: string;
 }): SemanticGraphDiagnostic {
-	const keyArgument = input.argument === 'key';
+	const { name, key, kind, text } = input;
+	const declared = `let ${name} = storage('${key}', '${text}')`;
+	const found = {
+		number: 'a number',
+		boolean: 'true or false',
+		list: 'a list',
+		object: 'an object',
+		other: 'not text written in the call',
+	}[kind];
+	const suggestion = {
+		number: `Keep the number as text: \`${declared}\`. Read it with \`Number(${name})\`, and save the next one with \`${name} = String(Number(${name}) + 1)\`.`,
+		boolean: `Keep it as text: \`${declared}\`. Read it with \`${name} === 'true'\`, and save the next one with \`${name} = 'true'\` or \`${name} = 'false'\`.`,
+		list: `Keep the list as text: \`${declared}\`. Read it with \`computed(() => JSON.parse(${name}))\`, and save a changed list with \`${name} = JSON.stringify(list)\`.`,
+		object: `Keep the object as text: \`${declared}\`. Read it with \`computed(() => JSON.parse(${name}))\`, and save a changed object with \`${name} = JSON.stringify(object)\`.`,
+		other: "Write the starting value in quotes in the call, for example `storage('theme', 'light')`. Save anything that is not text with `JSON.stringify(value)`, and read it back with `JSON.parse(text)`.",
+	}[kind];
 	return semanticGraphDiagnostic({
 		code: 'MARKLESS_STORAGE_KEY_STATIC',
-		title: keyArgument ? 'Storage key must be static' : 'Storage fallback must be static',
-		message: keyArgument
-			? 'storage(key, fallback) requires an explicit key to be a static string literal; omit it to derive markless:<identifier>.'
-			: 'storage() requires its fallback to be a static string literal.',
-		why: keyArgument
-			? 'The compiler bakes the key into a stable graph identity and storage key at compile time; it cannot be a runtime value.'
-			: 'The compiler must embed the fallback as the initial graph value without executing storage() at runtime.',
+		title: 'storage() keeps text',
+		message: `storage() keeps text, so its starting value must be text in quotes. Here it is ${found}.`,
+		why: 'The browser saves only text, and the build puts the starting value into the page before any code runs.',
 		span: sourceSpan(input.call, input.filename),
-		suggestion: keyArgument
-			? "Pass a string literal, for example `storage('theme', 'light')`, or omit the key: `storage('light')`."
-			: "Use a string literal fallback, for example `storage('light')`.",
+		suggestion,
+		docsUrl: 'https://markless.dev/errors/MARKLESS_STORAGE_KEY_STATIC',
+	});
+}
+
+export function storageKeyDynamicDiagnostic(
+	call: SourceNode,
+	filename: string,
+): SemanticGraphDiagnostic {
+	return semanticGraphDiagnostic({
+		code: 'MARKLESS_STORAGE_KEY_STATIC',
+		title: 'Storage key must be static',
+		message:
+			'storage(key, fallback) requires an explicit key to be a static string literal; omit it to derive markless:<identifier>.',
+		why: 'The compiler bakes the key into a stable graph identity and storage key at compile time; it cannot be a runtime value.',
+		span: sourceSpan(call, filename),
+		suggestion:
+			"Pass a string literal, for example `storage('theme', 'light')`, or omit the key: `storage('light')`.",
 		docsUrl: 'https://markless.dev/errors/MARKLESS_STORAGE_KEY_STATIC',
 	});
 }
