@@ -1,0 +1,32 @@
+import { state } from '@markless/core';
+
+/** A row that opens a surface of its own, and goes away from inside it. */
+function Row({ name, onGone }: { name: string; onGone: () => void }) @{
+	let picking = state(false);
+	let asking = state(false);
+
+	<li data-row={name}>
+		<button type="button" data-pick onClick={() => (picking = true)}>Pick</button>
+		<div overlay data-list hidden={picking !== true} onDismiss={() => (picking = false)}>
+			<button type="button" data-choose onClick={() => { picking = false; onGone(); }}>Done</button>
+		</div>
+		<button type="button" data-ask onClick={() => (asking = true)}>Delete</button>
+		<div overlay data-dialog hidden={asking !== true} onDismiss={() => (asking = false)}>
+			<div role="dialog" aria-modal="true" tabindex={-1}>
+				<button type="button" data-delete onClick={() => onGone()}>Yes</button>
+			</div>
+		</div>
+	</li>
+}
+
+export default function TakenAway() @{
+	let rows = state(['a', 'b', 'c']);
+	let presses = state(0);
+
+	<main>
+		<button type="button" data-behind onClick={() => presses++}>{presses}</button>
+		<ul>
+			@for (const row of rows; key row) { <Row name={row} onGone={() => (rows = rows.filter((other) => other !== row))} /> }
+		</ul>
+	</main>
+}
