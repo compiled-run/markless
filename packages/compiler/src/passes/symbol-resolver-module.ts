@@ -457,6 +457,15 @@ function instanceScopeLines(widgetAware: boolean, rowed: boolean, hostScoped: bo
 			? `scopedRead(${graphNodeId}, readPath, ${registry})`
 			: `scopedRead(${graphNodeId}, readPath)`;
 	const handleScope = `${hostScoped ? ' ?? bound.hostPath' : ''}${placesOwnRowHandles ? ' ?? marklessRowBoundHostScope(bound, context.graph)' : ''}`;
+	const passesScope = placesRowHandles || handleScope !== '';
+	let handleId = 'handleIdOrName';
+	if (widgetAware) {
+		const registry = 'marklessGraphWidgetRegistry(context.graph)';
+		if (!placesRowHandles) handleId = `marklessWidgetHandleId(handleIdOrName, path, ${registry})`;
+		else if (handleScope) handleId = `marklessRowBoundHandleId(handleIdOrName, path, rowedPath, ${registry})`;
+		// A handle that brings its place comes from a callback written elsewhere, and is not this part's to place.
+		else handleId = `ownScope ? handleIdOrName : marklessRowBoundGraphNodeId(handleIdOrName, path, rowedPath, ${registry})`;
+	}
 	return [
 		...(rowed
 			? [
@@ -514,7 +523,7 @@ function instanceScopeLines(widgetAware: boolean, rowed: boolean, hostScoped: bo
 		...(widgetAware || handleScope
 			? [
 					'		...(typeof context.getElementHandle === "function"',
-					`			? { getElementHandle: (handleIdOrName${handleScope && ', ownScope'}) => context.getElementHandle(${widgetAware ? `${placesRowHandles ? `${handleScope ? 'marklessRowBoundHandleId' : 'marklessRowBoundGraphNodeId'}(handleIdOrName, path, rowedPath` : 'marklessWidgetHandleId(handleIdOrName, path'}, marklessGraphWidgetRegistry(context.graph))` : 'handleIdOrName'}${handleScope && `, ownScope${handleScope}`}) }`,
+					`			? { getElementHandle: (handleIdOrName${passesScope ? ', ownScope' : ''}) => context.getElementHandle(${handleId}${passesScope ? `, ownScope${handleScope}` : ''}) }`,
 					'			: {}),',
 				]
 			: []),

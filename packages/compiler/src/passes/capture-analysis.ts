@@ -1677,7 +1677,9 @@ function callbackRouteOf(
 		callbackSymbolId: symbol.id,
 		...(composerPath ? { composerPath } : {}),
 		...(edge.keyedRepeatScopeIds.length > 0 && usesOwnInstance(symbol) ? { writerPieces: edgeIndex } : {}),
-		...(input.inOwnRow && edge.keyedRepeatScopeIds.length === 0 && readsProps(symbol)
+		...(edge.keyedRepeatScopeIds.length === 0 &&
+		readsProps(symbol) &&
+		(input.inOwnRow || symbol.elementHandleReads?.length)
 			? { callerEdges: componentEdgePath.length - edgeIndex }
 			: {}),
 		...callbackRowItems(symbol.source, edge, input),

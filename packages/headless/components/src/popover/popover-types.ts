@@ -25,8 +25,7 @@ export type PopoverTriggerProps = PropsOf<'button'>;
  * stays reachable, keeps its focus, and is never made inert.
  *
  * It stays in the page when the popover is closed - `hidden` decides whether it
- * shows, never an arm - because an elevated element removed from the document
- * while it is showing leaves the overlay stack's marks behind.
+ * shows, never an arm - because the trigger points at its minted id.
  *
  * A consumer's `onDismiss` runs after the family has closed the popover, so a
  * handler can see which way the family went.

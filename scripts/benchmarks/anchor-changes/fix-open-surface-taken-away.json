@@ -1,0 +1,52 @@
+{
+	"changes": [
+		{
+			"surface": "perf-guards",
+			"path": [
+				"loadWeight",
+				"linux-x64",
+				"docs /",
+				"jsGzipBytes"
+			],
+			"delta": 58,
+			"reason": "The code that keeps the page behind an open dialog out of reach now also lets go when the dialog leaves the page while open, for example with its list row. Before, the rest of the page stayed dead until Escape or a press.",
+			"date": "2026-12-28"
+		},
+		{
+			"surface": "perf-guards",
+			"path": [
+				"loadWeight",
+				"linux-x64",
+				"docs /concepts/state",
+				"jsGzipBytes"
+			],
+			"delta": 58,
+			"reason": "The code that keeps the page behind an open dialog out of reach now also lets go when the dialog leaves the page while open, for example with its list row. Before, the rest of the page stayed dead until Escape or a press.",
+			"date": "2026-12-28"
+		},
+		{
+			"surface": "perf-guards",
+			"path": [
+				"loadWeight",
+				"linux-x64",
+				"docs /ui/accordion",
+				"jsGzipBytes"
+			],
+			"delta": 58,
+			"reason": "The code that keeps the page behind an open dialog out of reach now also lets go when the dialog leaves the page while open, for example with its list row. Before, the rest of the page stayed dead until Escape or a press.",
+			"date": "2026-12-28"
+		},
+		{
+			"surface": "perf-guards",
+			"path": [
+				"loadWeight",
+				"linux-x64",
+				"mdx /docs/getting-started",
+				"jsGzipBytes"
+			],
+			"delta": 43,
+			"reason": "The code that keeps the page behind an open dialog out of reach now also lets go when the dialog leaves the page while open, for example with its list row. Before, the rest of the page stayed dead until Escape or a press.",
+			"date": "2026-12-28"
+		}
+	]
+}
