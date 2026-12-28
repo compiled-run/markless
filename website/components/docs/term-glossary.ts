@@ -45,38 +45,6 @@ export interface Picture {
 	readonly poses: readonly Pose[];
 }
 
-/** Words from an example rather than from Markless: a caption and the example's own drawing, and no glossary card. */
-export const PICTURES: Readonly<Record<string, { readonly caption: string; readonly picture: Picture }>> = {
-	plunger: {
-		caption: 'The spring-loaded rod you pull back and let go to shoot the ball.',
-		picture: {
-			src: '/examples/ink/el-table-plunger.svg',
-			width: 6,
-			ratio: 1,
-			room: 7.2,
-			origin: '50% 50%',
-			poses: [
-				{ label: 'resting', rotate: '0rad', translate: '0 -10%' },
-				{ label: 'pulled back', rotate: '0rad', translate: '0 10%' },
-			],
-		},
-	},
-	flipper: {
-		caption: 'One of the two bats at the bottom that swing up to hit the ball.',
-		picture: {
-			src: '/examples/ink/el-table-flipper.svg',
-			width: 5.75,
-			ratio: 226 / 56,
-			room: 5,
-			origin: '12.39% 50%',
-			poses: [
-				{ label: 'down', rotate: '0.49rad', translate: '0 -40%' },
-				{ label: 'up', rotate: '-0.38rad', translate: '0 30%' },
-			],
-		},
-	},
-};
-
 /** Phrases that point at a place one page's sentence names, not a word the site defines: a caption and a sketch, and no glossary card. */
 export const PLACES: Readonly<Record<string, string>> = {
 	'pages folder': 'Where a file sits in this folder is its address.',
@@ -84,7 +52,7 @@ export const PLACES: Readonly<Record<string, string>> = {
 
 export const inGlossary = (word: string): boolean => Object.hasOwn(GLOSSARY, word);
 
-export const captionOf = (word: string): string => (GLOSSARY as Record<string, string>)[word] ?? PICTURES[word]?.caption ?? PLACES[word] ?? '';
+export const captionOf = (word: string): string => (GLOSSARY as Record<string, string>)[word] ?? PLACES[word] ?? '';
 
 /** Term words whose glossary card has another id. */
 const ALIASES: Readonly<Record<string, string>> = { handle: 'element-handle' };

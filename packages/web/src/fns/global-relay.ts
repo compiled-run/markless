@@ -59,7 +59,7 @@ export function relayGlobalEvents(
 			};
 		}
 		const state = stops;
-		const at = (globalThis as unknown as Record<string, EventTarget>)[name.slice(0, name.indexOf('.'))];
+		const at = (globalThis as typeof globalThis & Record<string, EventTarget>)[name.slice(0, name.indexOf('.'))];
 		for (const owner of current.querySelectorAll(selector(name))) {
 			const carrier = new CustomEvent(name, { detail: event });
 			for (const key in event)
@@ -67,7 +67,7 @@ export function relayGlobalEvents(
 			carrier.preventDefault = () => event.preventDefault();
 			carrier.stopPropagation = () => event.stopPropagation();
 			carrier.stopImmediatePropagation = () => event.stopImmediatePropagation();
-			(carrier as unknown as Record<string, () => boolean>)[enter] = () => {
+			(carrier as typeof carrier & Record<string, () => boolean>)[enter] = () => {
 				const immediate = state.i;
 				if (state.s < phase(name) || (immediate && immediate[0] === name && immediate[1] !== owner && !immediate[2]))
 					return false;
@@ -87,7 +87,7 @@ export function relayGlobalEvents(
 		relayed.add(name);
 		const at = name.indexOf('.');
 		const type = name.slice(at + 1);
-		(globalThis as unknown as Record<string, EventTarget>)[name.slice(0, at)]!.addEventListener(
+		(globalThis as typeof globalThis & Record<string, EventTarget>)[name.slice(0, at)]!.addEventListener(
 			type,
 			(event) => relay(name, event),
 			{ passive: passive.includes(type) },

@@ -59,6 +59,14 @@ test.each([
 	expect(await run(unwrapped)).toEqual(await run(entryCode));
 });
 
+test('a wrapper written against its await keeps a space before the import', async () => {
+	const entryCode = `export async function load(){return(await${WRAPPER}).second}`;
+	const unwrapped = unwrapAsyncImportWrappersInCode(entryCode);
+
+	expect(unwrapped).toContain('return(await import("./target.mjs")).m');
+	expect(await run(unwrapped)).toEqual(await run(entryCode));
+});
+
 test('a method call keeps the snapshot object as its receiver', async () => {
 	const entryCode =
 		'export async function load(){let r=(await (async()=>{let{b:e}=await import("./target.mjs");return{self:e}})()).self();return Object.keys(r)}';

@@ -1,25 +1,55 @@
-import { createHash } from 'node:crypto';
-import { existsSync, readFileSync, writeFileSync } from 'node:fs';
-import { join, normalize } from 'node:path';
-import { pathToFileURL } from 'node:url';
+// The process run-process.ts starts: it makes the calls and writes their results.
+import { existsSync, readFileSync, writeFileSync, writeSync } from 'node:fs';
+import { join, normalize } from 'pathe';
 import { serializeGraphValue } from '../../../serializer/src/value/value.ts';
+import { gzipBytes } from '../build/gzip-bytes.ts';
+import { sha256Hex } from '../content-hash.ts';
+import { fileUrlFor } from '../file-url.ts';
+import type { SetupFileRead, SetupRunCall } from './evaluate.ts';
+import {
+	resultFileName,
+	RUN_NOTES_FD,
+	RUN_REPORT_FILE,
+	type RunNote,
+	type RunReport,
+	type RunRequest,
+} from './run-process.ts';
 import { packStoredValue } from './stored-setup-runtime.ts';
-import type { SetupFileRead, SetupRunCall, SetupRunInput, SetupRunOutput } from './evaluate.ts';
 
-const input = JSON.parse(process.argv[2]!) as SetupRunInput;
-let reads: SetupFileRead[] = [];
+type AppRead = { readonly path: string; readonly file: string | null; readonly bytes?: Uint8Array };
+
+const input = JSON.parse(process.argv[2]!) as RunRequest;
+let reads: AppRead[] = [];
+
+const note = (said: RunNote) => writeSync(RUN_NOTES_FD, `${JSON.stringify(said)}\n`);
+
+// A promise that fails with nobody waiting for it arrives here too; which call made it is found by running each alone.
+process.on('uncaughtException', (error: unknown, origin) => {
+	const what = origin === 'unhandledRejection' ? 'a promise it does not wait for failed' : 'it failed after it returned';
+	note({ failed: `${what}: ${String(error).slice(0, 500)}` });
+	process.exit(1);
+});
 
 function serveAppFile(url: string): Response {
 	const path = decodeURIComponent(new URL(url, 'http://build.invalid').pathname);
 	const file = normalize(join(input.publicDir, path));
-	if (!file.startsWith(input.publicDir) || !existsSync(file)) {
-		reads.push({ path, file: null, bytes: 0 });
+	if (!input.publicDir || !file.startsWith(`${input.publicDir}/`) || !existsSync(file)) {
+		reads.push({ path, file: null });
 		return new Response('not an app file', { status: 404 });
 	}
-	const bytes = readFileSync(file);
-	reads.push({ path, file, bytes: bytes.length });
+	const bytes = new Uint8Array(readFileSync(file));
+	reads.push({ path, file, bytes });
 	return new Response(bytes, { status: 200 });
 }
+
+const reported = (made: readonly AppRead[]): Promise<SetupFileRead[]> =>
+	Promise.all(
+		made.map(async ({ path, file, bytes }) =>
+			bytes
+				? { path, file, sha: await sha256Hex(bytes), gzipBytes: await gzipBytes(bytes) }
+				: { path, file },
+		),
+	);
 
 function seededRandom(seed: number) {
 	let state = seed >>> 0;
@@ -67,9 +97,9 @@ function deepFreeze(value: unknown) {
 }
 
 // A call that writes module state gets a fresh instance of the file's modules, so no call sees what another left.
-async function run(call: SetupRunCall, index: number): Promise<SetupRunOutput> {
+async function run(call: SetupRunCall, index: number): Promise<RunReport> {
 	Math.random = seededRandom(input.seed);
-	const url = `${pathToFileURL(input.file).href}?${call.writesModuleState ? `call=${index}` : 'shared'}`;
+	const url = `${fileUrlFor(input.file)}?${call.writesModuleState ? `call=${index}` : 'shared'}`;
 	const module = (await import(url)) as Record<string, unknown>;
 	for (const name of input.freeze ?? []) deepFreeze(module[name]);
 	const counter = input.workCount ? (module[input.workCount] as { units: number }) : null;
@@ -78,23 +108,36 @@ async function run(call: SetupRunCall, index: number): Promise<SetupRunOutput> {
 	const isPromise = returned instanceof Promise;
 	const value = isPromise ? await returned : returned;
 	const work = counter?.units;
-	const verdict = serializeGraphValue(withoutBuffers(value));
-	if (!verdict.ok) return { ok: false, reason: verdict.diagnostics[0]!.message, reads };
-	const bytes = packStoredValue(value);
-	writeFileSync(join(input.outDir, call.resultFile), bytes);
-	const sha = createHash('sha256').update(bytes).digest('hex');
 	const firstReads = [...reads];
-	if (!input.repeat) return { ok: true, isPromise, bytes: bytes.length, sha, reads: firstReads, ...(work === undefined ? {} : { work }) };
+	const verdict = serializeGraphValue(withoutBuffers(value));
+	if (!verdict.ok)
+		return { ok: false, reason: verdict.diagnostics[0]!.message, reads: await reported(firstReads) };
+	const bytes = packStoredValue(value);
+	writeFileSync(join(input.outDir, resultFileName(index)), bytes);
+	const output = {
+		ok: true as const,
+		isPromise,
+		sha: await sha256Hex(bytes),
+		reads: await reported(firstReads),
+		...(work === undefined ? {} : { work }),
+	};
+	if (!input.repeat) return output;
 	const again = await (module[call.exportName] as (...args: unknown[]) => unknown)(...call.args);
-	const repeatSha = createHash('sha256').update(packStoredValue(again)).digest('hex');
-	return { ok: true, isPromise, bytes: bytes.length, sha, reads: firstReads, repeatSha, ...(work === undefined ? {} : { work }) };
+	return { ...output, repeatSha: await sha256Hex(packStoredValue(again)) };
 }
 
 globalThis.fetch = (async (url: string | URL) => serveAppFile(String(url))) as typeof fetch;
 moveClock(input.clockOffsetMs);
-const outputs: SetupRunOutput[] = [];
+const reports: RunReport[] = [];
 for (const [index, call] of input.calls.entries()) {
 	reads = [];
-	outputs.push(await run(call, index).catch((error: unknown) => ({ ok: false, reason: String(error), reads })));
+	note({ starts: index });
+	reports.push(
+		await run(call, index).catch(async (error: unknown) => ({
+			ok: false as const,
+			reason: String(error),
+			reads: await reported(reads),
+		})),
+	);
 }
-process.stdout.write(JSON.stringify(outputs));
+writeFileSync(join(input.outDir, RUN_REPORT_FILE), JSON.stringify(reports));

@@ -52,7 +52,8 @@ test('object spreads, computed keys and array spreads read what their parts read
 	});
 });
 
-test('an object with a method in it is still not a plain read', async () => {
-	const { errors } = await attributeRead("title={hrefFor('/[id]', { id: item.id, name() { return 'x'; } })}");
-	expect(errors).toContain('MARKLESS_TEMPLATE_EXPRESSION_UNSUPPORTED');
+test('an object with a method in it reads what its other parts and the method read', async () => {
+	expect(
+		await attributeRead("title={hrefFor('/[id]', { id: item.id, name() { return 'x' + round; } })}"),
+	).toEqual({ dependencies: ['computed:item id', 'state:round '], errors: [] });
 });

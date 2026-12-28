@@ -1,6 +1,6 @@
 {
 	"name": "@markless/bundler",
-	"version": "0.28.0",
+	"version": "0.30.0",
 	"description": "Markless build plugins for Rolldown and Vite.",
 	"license": "MIT",
 	"repository": {
@@ -56,7 +56,7 @@
 		"@markless/web": "workspace:*",
 		"@markless/yuku": "0.11.0",
 		"pathe": "catalog:",
-		"rolldown": "1.2.14",
+		"rolldown": "1.5.1",
 		"ufo": "catalog:",
 		"yuku-css": "0.2.0"
 	},
@@ -64,7 +64,7 @@
 		"@markless/analyzer": "workspace:*"
 	},
 	"peerDependencies": {
-		"vite": "8.3.4"
+		"vite": "8.4.5"
 	},
 	"peerDependenciesMeta": {
 		"vite": {

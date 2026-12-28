@@ -1,6 +1,7 @@
 import type {
 	FragmentEntryModule,
 	FragmentPreload,
+	FragmentRoute,
 	FragmentFetched,
 	FragmentNavigationConfig,
 	FragmentNavigationState,
@@ -53,11 +54,12 @@ export function startFragmentNavigation(
 	const host = d as Document & {
 		__marklessFragmentTables?: () => void;
 		__marklessFragmentIdle?: Promise<boolean>;
+		__marklessFragmentMeasure?: (after: number) => boolean;
 	};
 	// A later page's bridge adds its table to the one the first page started.
 	if (host.__marklessFragmentTables) return host.__marklessFragmentTables();
 	const read = new WeakSet<Element>();
-	const table: Record<string, readonly FragmentPreload[]> = {};
+	const table: Record<string, FragmentRoute> = {};
 	let unread = true;
 	host.__marklessFragmentTables = () => void (unread = true);
 	const fill = () => {
@@ -72,6 +74,9 @@ export function startFragmentNavigation(
 			];
 			for (const path in destinations)
 				table[path] = destinations[path]!.map((at) => preloads[at]!);
+			if (typeof __MARKLESS_COOKIE_PAGES__ === 'undefined' || __MARKLESS_COOKIE_PAGES__)
+				for (const path of (JSON.parse(script.textContent!) as [unknown, unknown, string[]?])[2] ?? [])
+					table[path] = Object.assign([...table[path]!], { waits: true as const });
 		}
 		return table;
 	};
@@ -105,17 +110,20 @@ export function startFragmentNavigation(
 	).connection;
 	// Set once the page's own downloads are measured; until then the browser's report stands in.
 	let fast: boolean | undefined;
-	// The rate the page's own downloads crossed the link at so far, a lower bound on its speed; 0 before any has.
-	const crossed = () => {
+	// What downloads last showed: true a fast link, false a slow one.
+	let proven: boolean | undefined;
+	// The downloads that ended after `after` in bytes, and the rate they crossed the link at, a lower bound on its speed; 0 before any has.
+	const crossed = (after = 0, files?: boolean, waits?: boolean) => {
 		let bytes = 0;
 		const spans: [number, number][] = [];
 		for (const entry of [
 			...performance.getEntriesByType('navigation'),
 			...performance.getEntriesByType('resource'),
 		] as PerformanceResourceTiming[]) {
-			if (!(entry.transferSize > 0 && entry.responseEnd)) continue;
+			if (!(entry.transferSize > 0 && entry.responseEnd > after)) continue;
+			if (files && !/link|script|css|img/.test(entry.initiatorType)) continue;
 			bytes += entry.transferSize;
-			spans.push([entry.responseStart, entry.responseEnd]);
+			spans.push([waits ? entry.requestStart : entry.responseStart, entry.responseEnd]);
 		}
 		let busy = 0;
 		let reach = 0;
@@ -123,18 +131,26 @@ export function startFragmentNavigation(
 			busy += Math.max(0, to - Math.max(from, reach));
 			reach = Math.max(reach, to);
 		}
-		return { bytes, rate: bytes && (bytes / busy) * 1000 };
+		return [bytes, bytes && (bytes / busy) * 1000] as const;
 	};
-	// Idle downloads need evidence of a fast link.
-	host.__marklessFragmentIdle = landed.then(() => {
+	// Idle downloads need evidence of a fast link. Each later page shown looks again, at what arrived `after` the look before.
+	const measure = (host.__marklessFragmentMeasure = (after) => {
 		const intent = intentOf();
 		if (!intent) return false;
-		const { bytes, rate } = crossed();
-		if (rate >= intent.idleBytesPerSecond) return (fast = true);
-		if (bytes >= intent.idleMeasuredBytes) return (fast = false);
-		// Too few bytes crossed the link to tell round trips from bandwidth: only a browser reporting a fast connection says so.
-		return (fast = connection?.effectiveType === '4g' && connection.saveData !== true);
+		// On a later page only files can prove a link slow: an answer the server still writes, or a stream, takes its own time.
+		const [bytes, rate] = crossed(after, after > 0);
+		if (bytes >= intent.idleMeasuredBytes || (!after && rate >= intent.idleBytesPerSecond))
+			proven = rate >= intent.idleBytesPerSecond;
+		// The few files of a later page can each arrive at once on any link, so their wait counts too.
+		else if (
+			after &&
+			Math.max(crossed(after, true, true)[1], crossed(after, false, true)[1]) >= intent.idleBytesPerSecond
+		)
+			proven = true;
+		// Too few bytes crossed the link to tell round trips from bandwidth: the last proof stands, and without one only a browser reporting a fast connection says so.
+		return (fast = proven ?? (connection?.effectiveType === '4g' && connection.saveData !== true));
 	});
+	host.__marklessFragmentIdle = landed.then(() => measure(0));
 	const scrolled = new Set<Element>();
 	const arriving = new Map<string, Promise<unknown>>();
 	// BRIDGE_PHASE, restated because this body is serialized: bit 1 = a press fetch held, bit 2 = the run half loading.
@@ -202,6 +218,11 @@ export function startFragmentNavigation(
 		const url = followed(anchor);
 		const code = url && routes[url.pathname];
 		if (!code || here(url)) return;
+		if ((typeof __MARKLESS_COOKIE_PAGES__ === 'undefined' || __MARKLESS_COOKIE_PAGES__) && code.waits) {
+			for (const item of [...intent.code, ...code])
+				if (typeof item === 'string' || !('records' in item)) preload(item, clicking);
+			return;
+		}
 		const target = new URL(url.href);
 		target.hash = '';
 		target.pathname = intent.requestPrefix + target.pathname;
@@ -281,17 +302,20 @@ export function startFragmentNavigation(
 	};
 	let rest = 0;
 	let at = '';
+	let over: Element | false | null | undefined;
 	const listen = (event: Event) => {
-		const target = (event.composedPath()[0] ?? event.target) as Element;
 		if (event.type === 'pointermove') {
 			const pointer = event as PointerEvent;
-			w.clearTimeout(rest);
-			if (at === (at = `${pointer.clientX},${pointer.clientY}`)) return;
 			const anchor = phase < RUNNING && pointer.pointerType === 'mouse' && anchorOf(event);
-			const dwell = anchor && intentOf()?.hoverDwellMs;
+			const still = at === (at = `${pointer.clientX},${pointer.clientY}`);
+			// A move that went nowhere ends the rest only when the page put something else under the pointer.
+			if (still && anchor === over) return;
+			w.clearTimeout(rest);
+			over = anchor;
+			const dwell = !still && anchor && intentOf()?.hoverDwellMs;
 			if (dwell) rest = w.setTimeout(() => phase < RUNNING && press(anchor), dwell);
 		} else if (event.type === 'scroll') {
-			if (target !== (d as Node)) scrolled.add(target);
+			if (event.target !== d) scrolled.add(event.target as Element);
 		} else if (event.type === 'popstate') {
 			w.clearTimeout(leaving);
 			const then = steppedOff;
@@ -373,7 +397,7 @@ export function startFragmentNavigation(
 	// The idle tier only fetches destinations the server listed, so a page listing none never schedules it.
 	if (d.querySelector(`script[${tableAttribute}]`)) {
 		// A link that brought the page fast brings this beside the page's last code; on a slower one it waits for all of that.
-		if (crossed().rate >= loadAtBytesPerSecond) loadRun().catch(() => {});
+		if (crossed()[1] >= loadAtBytesPerSecond) loadRun().catch(() => {});
 		void landed.then(() =>
 			w.requestIdleCallback
 				? w.requestIdleCallback(() => wake(), { timeout: 3000 })
@@ -386,6 +410,8 @@ export function startFragmentNavigation(
 declare const __MARKLESS_HEAD_TEXTS__: boolean | undefined;
 // False in the run half of an app no route of which names records.
 declare const __MARKLESS_RECORDS__: boolean | undefined;
+// False in the link script of an app none of whose pages sets a cookie.
+declare const __MARKLESS_COOKIE_PAGES__: boolean | undefined;
 
 /** The name of an inline head script's or style's text. The run half carries its own copy, being served as source. */
 export function headTextName(text: string): string {
@@ -473,6 +499,7 @@ export function runFragmentNavigation(
 	const host = d as Document & {
 		__marklessFragmentNav?: FragmentNavigationState;
 		__marklessFragmentIdle?: Promise<boolean>;
+		__marklessFragmentMeasure?: (after: number) => boolean;
 	};
 	const location = w.location;
 	const connection = (
@@ -927,6 +954,8 @@ export function runFragmentNavigation(
 			const maxAge = Number(/(?:^|,)\s*max-age\s*=\s*"?(\d+)/i.exec(cacheControl)?.[1]);
 			if (/(?:^|,)\s*no-store\b/i.test(cacheControl)) entry.expires = w.performance.now();
 			else if (maxAge > 0) entry.expires = entry.at + maxAge * 1000;
+			if ((typeof __MARKLESS_COOKIE_PAGES__ === 'undefined' || __MARKLESS_COOKIE_PAGES__) && speculative && response.status === 204)
+				declined.add(url.pathname);
 			const type = response.headers.get('content-type') ?? '';
 			if (!response.ok || !type.includes('text/html') || !response.body)
 				throw new Error(`MARKLESS_ROUTER_FRAGMENT_UNAVAILABLE: ${response.status}`);
@@ -1051,10 +1080,17 @@ export function runFragmentNavigation(
 		}
 		return arrived;
 	};
+	// Paths whose page the server would not run ahead of a click: links the table does not list, and every one in development.
+	const declined = new Set<string>();
 	const prefetch = (url: URL, code = true, started?: FragmentEarly, idle = false) => {
 		const key = pageKey(url);
 		// A hover timer can fire after its link's page is already shown.
 		if (!config.prefetch || key === state.shown) return;
+		if (
+			(typeof __MARKLESS_COOKIE_PAGES__ === 'undefined' || __MARKLESS_COOKIE_PAGES__) &&
+			(state.routes[url.pathname]?.waits || declined.has(url.pathname))
+		)
+			return code ? preloadCode(url, false) : undefined;
 		const existing = state.prefetches.get(key);
 		// An idle-fetched page still needs its code on intent, or the swap fetches it a round late.
 		if (existing && fresh(existing, w.performance.now())) {
@@ -1120,6 +1156,8 @@ export function runFragmentNavigation(
 		WATCHING = 3;
 	// spent: wire bytes the page shown has guessed so far, against config.guessBudget.
 	let speculation = { phase: PAUSED, page: 0, spent: 0 };
+	// When the page before this one was measured.
+	let looked = 0;
 	const speculate = (phase: number, page = speculation.page) => {
 		if (page === speculation.page && phase !== PAUSED && phase !== speculation.phase + 1) {
 			illegal(`no speculation move from ${speculation.phase} to ${phase}`);
@@ -1224,6 +1262,8 @@ export function runFragmentNavigation(
 			const arm = () => {
 				if (!current() || speculation.phase !== SHOWN) return;
 				speculate(ARMED);
+				if (looked) fast = host.__marklessFragmentMeasure?.(looked) ?? fast;
+				looked = w.performance.now();
 				// Guessing that this page would do but the visitor's settings or link rule out is marked, once, with why.
 				const would = (viewportLevel ? ['viewport'] : []).concat(idleLevel ? ['idle'] : []);
 				const reason = connection?.saveData

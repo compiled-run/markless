@@ -1,7 +1,8 @@
-import { createHash } from 'node:crypto';
 import type { CallReachResult } from '@markless/compiler';
-import { callReachWithFacts, fileHashOf } from '../hooks/call-reach.ts';
+import { sha256Hex } from '../content-hash.ts';
+import { callReachWithFacts } from '../hooks/call-reach.ts';
 import type { LinkResolveContext } from '../link-driver.ts';
+import type { ModuleSources } from '../module-sources.ts';
 import { TSRX_SOURCE_FILE } from '../virtual-ids.ts';
 import type { SetupCall } from './candidates.ts';
 import { BUILD_CALL_EXPORT } from './local-function.ts';
@@ -25,8 +26,18 @@ export type PlannedCall = {
 	readonly codeKey: string;
 };
 
-export const sha256 = (data: string | Uint8Array) =>
-	createHash('sha256').update(data).digest('hex');
+const hashByText = new WeakMap<Promise<string | undefined>, Promise<string>>();
+
+// Many calls reach the same modules; a module's text is one promise until it changes, so its hash is worked out once.
+function moduleHash(context: object, sources: ModuleSources, module: string): Promise<string> {
+	const text = sources.textOf(context, module);
+	let hash = hashByText.get(text);
+	if (!hash) hashByText.set(text, (hash = text.then((read) => sha256Hex(read ?? ''), unreadable)));
+	return hash;
+}
+
+// A file that is not text, such as an image, fails the run it is part of.
+const unreadable = () => sha256Hex('');
 
 export function setupCallLabel(call: SetupCall, place: string): string {
 	const name = 'local' in call ? call.local.name : call.exportName;
@@ -36,6 +47,7 @@ export function setupCallLabel(call: SetupCall, place: string): string {
 /** The analysis's answer for one call: a plan to run it, or the proven reasons it stays in the browser. */
 export async function planCall(
 	context: LinkResolveContext,
+	sources: ModuleSources,
 	importer: string,
 	call: SetupCall,
 	display: (path: string) => string,
@@ -45,6 +57,7 @@ export async function planCall(
 		return [{ basis: 'proven', text: `${target.unresolved} does not resolve to a module file` }];
 	const { reach, factsOf } = await callReachWithFacts(
 		context,
+		sources,
 		target.entry,
 		target.exportName,
 		target.virtualSources,
@@ -67,14 +80,21 @@ export async function planCall(
 				text: `reaches ${reach.unitsReached} functions in ${reach.modules.length} modules and reads nothing of the page${needs.length ? `; ${needs.join(', ')} left to the runs` : ''}`,
 			},
 		],
-		codeKey: sha256(
+		codeKey: await sha256Hex(
 			JSON.stringify([
 				target.exportName,
 				call.args,
-				reach.modules.map((module) => {
-					const virtual = target.virtualSources.get(module);
-					return [module, virtual === undefined ? fileHashOf(module) : sha256(virtual)];
-				}),
+				await Promise.all(
+					reach.modules.map(async (module) => {
+						const virtual = target.virtualSources.get(module);
+						return [
+							module,
+							await (virtual === undefined
+								? moduleHash(context, sources, module)
+								: sha256Hex(virtual)),
+						];
+					}),
+				),
 			]),
 		),
 	};

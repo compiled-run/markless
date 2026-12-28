@@ -4,6 +4,7 @@ import type {
 	SemanticMarkupChunk,
 	SemanticMarkupSlot,
 } from '../artifacts.ts';
+import { rowsDecidedBy } from '../artifact-helpers/prop-deciders.ts';
 import type { ConstructReachInput } from './construct-reach.ts';
 import { VOID_TAG_NAMES } from './semantic-graph/collect-markup.ts';
 
@@ -77,21 +78,48 @@ function topLevelUnits(chunk: SemanticMarkupChunk): Array<'element' | 'text' | S
 	return units;
 }
 
+/** Whether nothing can change this list or the lists in its rows, so each inner list keeps the place it was drawn at. */
+function fixedRowsHoldLists(
+	graph: Pick<SemanticGraphArtifact, 'keyedRepeats' | 'graphBindings'>,
+	repeat: SemanticGraphArtifact['keyedRepeats'][number],
+	row: Pick<SemanticMarkupChunk, 'slots'> | undefined,
+): boolean {
+	const inner = graph.keyedRepeats.filter((each) => each.enclosingRepeatId === repeat.id);
+	return (
+		inner.length > 0 &&
+		inner.every(
+			(each) =>
+				!each.rowRange &&
+				(each.collectionGraphNodeId ?? each.enclosingItemPath) !== undefined &&
+				rowsDecidedBy(each, graph)?.length === 0,
+		) &&
+		!!row?.slots.every((slot) => ['text', 'attribute', 'repeat'].includes(slot.kind))
+	);
+}
+
 /** Why the browser cannot yet track this repeat's rows between row comments (phrased to follow "this list"), or null when it can. */
 export function rowRangeRefusal(
 	graph: Pick<
 		SemanticGraphArtifact,
-		'keyedRepeats' | 'markup' | 'elementHandleBindings' | 'behaviors' | 'events'
+		| 'keyedRepeats'
+		| 'graphBindings'
+		| 'markup'
+		| 'elementHandleBindings'
+		| 'behaviors'
+		| 'events'
 	>,
 	repeatId: string,
 ): string | null {
 	const repeat = graph.keyedRepeats.find((candidate) => candidate.id === repeatId);
 	if (!repeat) return 'is not one this page tracks';
 	if (repeat.enclosingRepeatId) return 'sits inside the row of another @for';
-	if (graph.keyedRepeats.some((candidate) => candidate.enclosingRepeatId === repeatId))
-		return 'has rows that hold another @for';
 	const chunks = graph.markup.chunks;
 	const row = chunks.find((chunk) => chunk.id === `repeat:${repeatId}:row`);
+	if (
+		graph.keyedRepeats.some((candidate) => candidate.enclosingRepeatId === repeatId) &&
+		!fixedRowsHoldLists(graph, repeat, row)
+	)
+		return 'has rows that hold another @for';
 	if (row?.slots.some((slot) => slot.kind === 'branch'))
 		return 'has rows that hold an @if or @switch';
 	if (

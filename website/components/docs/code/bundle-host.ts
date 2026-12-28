@@ -129,6 +129,15 @@ export function createBlockBuilder(host: SourceHost, buildId: string): BlockBuil
 		state,
 		internalOptions: { rootDir: root, buildId, executionLog: 'never', packing: false },
 		dev: createMarklessDevGraph(),
+		sources: {
+			textOf: (_context, file) => host.read(file),
+			has: async (_context, file) => (await host.read(file)) !== undefined,
+			changed() {},
+			forget() {},
+		},
+		// A block is stored on no disk, so its imports are not checked against one.
+		listFiles: async () => [],
+		isFile: () => false,
 		environment: 'client',
 		linkedChildren: state.importedChildren as MarklessHookContext['linkedChildren'],
 		getEnvironment: () => 'client',

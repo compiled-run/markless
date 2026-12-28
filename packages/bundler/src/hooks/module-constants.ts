@@ -1,6 +1,6 @@
-import { existsSync, readFileSync, statSync } from 'node:fs';
 import { evaluateModuleConstants } from '@markless/compiler';
 import type { LinkResolveContext } from '../link-driver.ts';
+import type { ModuleSources } from '../module-sources.ts';
 import type { TransformTsrxModuleInput } from '../types.ts';
 import { TSRX_SOURCE_FILE, pathname } from '../virtual-ids.ts';
 
@@ -20,13 +20,14 @@ const evaluated = new Map<
  */
 export async function importedModuleConstants(
 	context: LinkResolveContext,
+	sources: ModuleSources,
 	importer: string,
-	sources: Iterable<string>,
+	specifiers: Iterable<string>,
 ): Promise<ModuleConstants> {
 	const constants: Record<string, ModuleConstants[string]> = {};
 	await Promise.all(
-		[...new Set(sources)].map(async (specifier) => {
-			constants[specifier] = await moduleConstantsFor(context, importer, specifier);
+		[...new Set(specifiers)].map(async (specifier) => {
+			constants[specifier] = await moduleConstantsFor(context, sources, importer, specifier);
 		}),
 	);
 	return constants;
@@ -34,6 +35,7 @@ export async function importedModuleConstants(
 
 async function moduleConstantsFor(
 	context: LinkResolveContext,
+	sources: ModuleSources,
 	importer: string,
 	specifier: string,
 ): Promise<ModuleConstants[string]> {
@@ -41,16 +43,10 @@ async function moduleConstantsFor(
 	const id = typeof resolved === 'string' ? resolved : resolved?.id;
 	if (!id) return {};
 	const filename = pathname(String(id));
-	if (
-		TSRX_SOURCE_FILE.test(filename) ||
-		!PLAIN_SCRIPT_FILE.test(filename) ||
-		!existsSync(filename) ||
-		!statSync(filename).isFile()
-	) {
-		return {};
-	}
+	if (TSRX_SOURCE_FILE.test(filename) || !PLAIN_SCRIPT_FILE.test(filename)) return {};
+	const source = await sources.textOf(context, filename);
+	if (source === undefined) return {};
 	context.addWatchFile?.(filename);
-	const source = readFileSync(filename, 'utf8');
 	const cached = evaluated.get(filename);
 	if (cached?.source === source) return cached.constants;
 	const moduleConstants = evaluateModuleConstants({ filename, source });

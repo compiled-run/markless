@@ -1,9 +1,9 @@
 import type { RuntimeGraph } from '@markless/runtime';
 import { asyncPlanes } from '../reconcile-plane-slot.ts';
 import type { ResumeAsyncBoundaryRecord, ResumeRuntimeInput } from '../resume-types.ts';
+import { addSettleHook, type SettleHook } from './settle-hooks.ts';
 
 type DeriveAsyncKeys = NonNullable<typeof asyncPlanes.deriveAsyncKeys>;
-type Chain = NonNullable<typeof asyncPlanes.chain>;
 type Batch = Parameters<DeriveAsyncKeys>;
 
 const batches = new WeakMap<RuntimeGraph, Batch[]>();
@@ -45,10 +45,8 @@ const noteRecords: DeriveAsyncKeys = (...batch) => {
 	return keys!(...batch);
 };
 
-let chain: Chain | undefined;
 const boundariesByInput = new WeakMap<object, ResumeAsyncBoundaryRecord[]>();
-const loadBeforeSettle: Chain = (input, boundary, releases) => {
-	chain?.(input, boundary, releases);
+const loadBeforeSettle: SettleHook = (input, boundary) => {
 	const known = boundariesByInput.get(input);
 	if (known) return void known.push(boundary);
 	const boundaries = [boundary];
@@ -68,8 +66,5 @@ export function installMarklessUnsentReads(): void {
 		keys = asyncPlanes.deriveAsyncKeys;
 		asyncPlanes.deriveAsyncKeys = noteRecords;
 	}
-	if (asyncPlanes.chain !== loadBeforeSettle) {
-		chain = asyncPlanes.chain;
-		asyncPlanes.chain = loadBeforeSettle;
-	}
+	addSettleHook(loadBeforeSettle);
 }

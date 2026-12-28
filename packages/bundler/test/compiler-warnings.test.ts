@@ -1,7 +1,7 @@
 import { mkdir, mkdtemp, realpath, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
-import { afterEach, expect, test } from 'vitest';
+import { afterEach, beforeAll, describe, expect, test } from 'vitest';
 import { createBuilder, createLogger, createServer, type Logger } from 'vite';
 import { markless } from '../src/vite/index.ts';
 import { formatCompilerWarnings } from '../src/compiler-warnings.ts';
@@ -64,24 +64,30 @@ function capturingLogger(): { logger: Logger; warnings: string[] } {
 const keyedByIndex = (warnings: ReadonlyArray<string>) =>
 	warnings.filter((message) => message.includes('MARKLESS_REPEAT_KEY_IS_INDEX'));
 
-test('a production build prints each compiler warning once, at its file and line', async () => {
-	const root = await createFixture();
+describe('a production build', () => {
 	const { logger, warnings } = capturingLogger();
-	const builder = await createBuilder({
-		configFile: false,
-		root,
-		customLogger: logger,
-		plugins: [markless({ executionLog: 'never' })],
-		resolve: { alias: marklessSourceAliases(repoRoot) },
-		build: { write: false },
-	});
-	await builder.buildApp();
 
-	const printed = keyedByIndex(warnings);
-	expect(printed).toHaveLength(1);
-	expect(printed[0]).toContain('MARKLESS_REPEAT_KEY_IS_INDEX src/root.tsui:8:');
-	expect(printed[0]).toContain('key i identifies each row of rows by its position');
-	expect(printed[0]).toContain('https://markless.dev/errors/MARKLESS_REPEAT_KEY_IS_INDEX');
+	// The first build loads the compiler too.
+	beforeAll(async () => {
+		const root = await createFixture();
+		const builder = await createBuilder({
+			configFile: false,
+			root,
+			customLogger: logger,
+			plugins: [markless({ executionLog: 'never' })],
+			resolve: { alias: marklessSourceAliases(repoRoot) },
+			build: { write: false },
+		});
+		await builder.buildApp();
+	}, 60_000);
+
+	test('prints each compiler warning once, at its file and line', () => {
+		const printed = keyedByIndex(warnings);
+		expect(printed).toHaveLength(1);
+		expect(printed[0]).toContain('MARKLESS_REPEAT_KEY_IS_INDEX src/root.tsui:8:');
+		expect(printed[0]).toContain('key i identifies each row of rows by its position');
+		expect(printed[0]).toContain('https://markless.dev/errors/MARKLESS_REPEAT_KEY_IS_INDEX');
+	});
 });
 
 const FIELDS_SOURCE = `import { state } from '@markless/core';
@@ -167,7 +173,7 @@ test('the dev server prints one warning for a kind in a file, with its places', 
 		customLogger: logger,
 		plugins: [markless({ executionLog: 'never' })],
 		resolve: { alias: marklessSourceAliases(repoRoot) },
-		server: { middlewareMode: true, ws: false },
+		server: { middlewareMode: true, ws: false, watch: null },
 	});
 	try {
 		await server.environments.client.transformRequest('/src/fields.tsui');
@@ -180,25 +186,37 @@ test('the dev server prints one warning for a kind in a file, with its places', 
 	expect(printed[0]).toContain('src/fields.tsui:10:3');
 });
 
-test('a build that fails still prints the warnings found before it', async () => {
-	const root = await createFixture();
+describe('a build that fails', () => {
 	const { logger, warnings } = capturingLogger();
-	const stop = {
-		name: 'stop',
-		moduleParsed({ id }: { id: string }) {
-			if (id.endsWith('/src/root.tsui')) throw new Error('stopped on purpose');
-		},
-	};
-	const builder = await createBuilder({
-		configFile: false,
-		root,
-		customLogger: logger,
-		plugins: [markless({ executionLog: 'never' }), stop],
-		resolve: { alias: marklessSourceAliases(repoRoot) },
-		build: { write: false },
+	let failure: unknown;
+
+	// Builds a whole app.
+	beforeAll(async () => {
+		const root = await createFixture();
+		const stop = {
+			name: 'stop',
+			moduleParsed({ id }: { id: string }) {
+				if (id.endsWith('/src/root.tsui')) throw new Error('stopped on purpose');
+			},
+		};
+		const builder = await createBuilder({
+			configFile: false,
+			root,
+			customLogger: logger,
+			plugins: [markless({ executionLog: 'never' }), stop],
+			resolve: { alias: marklessSourceAliases(repoRoot) },
+			build: { write: false },
+		});
+		failure = await builder.buildApp().then(
+			() => undefined,
+			(error: unknown) => error,
+		);
+	}, 60_000);
+
+	test('still prints the warnings found before it', () => {
+		expect(String(failure)).toContain('stopped on purpose');
+		expect(keyedByIndex(warnings)).toHaveLength(1);
 	});
-	await expect(builder.buildApp()).rejects.toThrow('stopped on purpose');
-	expect(keyedByIndex(warnings)).toHaveLength(1);
 });
 
 // A server build that evaluates the app's config again makes a second markless() in the same build.
@@ -234,7 +252,7 @@ test('the dev server prints a warning once across environments, and again after 
 		},
 		plugins: [markless({ executionLog: 'never' })],
 		resolve: { alias: marklessSourceAliases(repoRoot) },
-		server: { middlewareMode: true, ws: false },
+		server: { middlewareMode: true, ws: false, watch: null },
 	});
 	try {
 		for (const environment of [server.environments.client, server.environments.ssr])
@@ -309,7 +327,7 @@ test('a build prints no warning about an @if no caller changes, and the dev serv
 		customLogger: served.logger,
 		plugins: [markless({ executionLog: 'never' })],
 		resolve: { alias: marklessSourceAliases(repoRoot) },
-		server: { middlewareMode: true, ws: false },
+		server: { middlewareMode: true, ws: false, watch: null },
 	});
 	try {
 		await server.environments.client.transformRequest('/src/root.tsui');
@@ -355,7 +373,7 @@ test('a route request prints no warning about a write its unlinked compile could
 		customLogger: logger,
 		plugins: [markless({ executionLog: 'never' })],
 		resolve: { alias: marklessSourceAliases(repoRoot) },
-		server: { middlewareMode: true, ws: false },
+		server: { middlewareMode: true, ws: false, watch: null },
 	});
 	try {
 		await server.environments.client.transformRequest('/src/shelf.tsui?markless-route');
@@ -372,8 +390,8 @@ test('a route request prints no warning about a write its unlinked compile could
 // The router renders a page anew instead of changing its props, so a page reading into them is not stale.
 const PAGE_SOURCE = (name: string) => `export default function ${name}({ params, url }) @{
 	<main>
-		<a href={((id) => '/jobs/' + id + '/edit?')(params.id) + url.searchParams}>Edit</a>
-		<p>{((id) => id.toUpperCase())(params.id)}</p>
+		<a href={params.hrefs[0](params.id) + url.pathname}>Edit</a>
+		<p>{params.names[0](params.id)}</p>
 	</main>
 }
 `;
@@ -401,7 +419,7 @@ test('the dev server prints no stale-read warning for a page reading its own pro
 		customLogger: logger,
 		plugins,
 		resolve: { alias: marklessSourceAliases(repoRoot) },
-		server: { middlewareMode: true, ws: false },
+		server: { middlewareMode: true, ws: false, watch: null },
 	});
 	try {
 		await server.environments.client.transformRequest('/src/pages/job.tsui');
@@ -416,8 +434,8 @@ test('the dev server prints no stale-read warning for a page reading its own pro
 
 const PAGE_CALLING_GLOBALS = (name: string) => `export default function ${name}({ params }) @{
 	<main>
-		<a href={((id) => '/jobs/' + encodeURIComponent(id))(params.id) + '?page=' + (Number(params.page) + 1)}>Next</a>
-		<p>{((id) => String(id).trim())(params.id)}</p>
+		<a href={params.hrefs[0](encodeURIComponent(params.id)) + '?page=' + (Number(params.page) + 1)}>Next</a>
+		<p>{params.names[0](String(params.id).trim())}</p>
 	</main>
 }
 `;
@@ -431,45 +449,52 @@ const routePlugins = () => {
 	return plugins;
 };
 
-test('a page calling a global on its own props gets no stale-read warning from the dev server or a build, and a component still does', async () => {
-	const root = await createFixture();
-	await mkdir(join(root, 'src/pages'), { recursive: true });
-	await writeFile(join(root, 'src/pages/next.tsui'), PAGE_CALLING_GLOBALS('Next'));
-	await writeFile(join(root, 'src/pager.tsui'), PAGE_CALLING_GLOBALS('Pager'));
-
+describe('a page calling a global on its own props', () => {
 	const served = capturingLogger();
-	const server = await createServer({
-		configFile: false,
-		root,
-		customLogger: served.logger,
-		plugins: routePlugins(),
-		resolve: { alias: marklessSourceAliases(repoRoot) },
-		server: { middlewareMode: true, ws: false },
-	});
-	try {
-		await server.environments.client.transformRequest('/src/pages/next.tsui');
-		await server.environments.client.transformRequest('/src/pager.tsui');
-	} finally {
-		await server.close();
-	}
-	expect(staleRead(served.warnings)).toHaveLength(2);
-	expect(staleRead(served.warnings).every((message) => message.includes('src/pager.tsui'))).toBe(true);
-
 	const built = capturingLogger();
-	const builder = await createBuilder({
-		configFile: false,
-		root,
-		customLogger: built.logger,
-		plugins: routePlugins(),
-		resolve: { alias: marklessSourceAliases(repoRoot) },
-		build: {
-			write: false,
-			rolldownOptions: {
-				input: { next: join(root, 'src/pages/next.tsui'), pager: join(root, 'src/pager.tsui') },
+
+	// Starts a dev server, then builds the app.
+	beforeAll(async () => {
+		const root = await createFixture();
+		await mkdir(join(root, 'src/pages'), { recursive: true });
+		await writeFile(join(root, 'src/pages/next.tsui'), PAGE_CALLING_GLOBALS('Next'));
+		await writeFile(join(root, 'src/pager.tsui'), PAGE_CALLING_GLOBALS('Pager'));
+
+		const server = await createServer({
+			configFile: false,
+			root,
+			customLogger: served.logger,
+			plugins: routePlugins(),
+			resolve: { alias: marklessSourceAliases(repoRoot) },
+			server: { middlewareMode: true, ws: false, watch: null },
+		});
+		try {
+			await server.environments.client.transformRequest('/src/pages/next.tsui');
+			await server.environments.client.transformRequest('/src/pager.tsui');
+		} finally {
+			await server.close();
+		}
+
+		const builder = await createBuilder({
+			configFile: false,
+			root,
+			customLogger: built.logger,
+			plugins: routePlugins(),
+			resolve: { alias: marklessSourceAliases(repoRoot) },
+			build: {
+				write: false,
+				rolldownOptions: {
+					input: { next: join(root, 'src/pages/next.tsui'), pager: join(root, 'src/pager.tsui') },
+				},
 			},
-		},
+		});
+		await builder.buildApp();
+	}, 60_000);
+
+	test('gets no stale-read warning from the dev server or a build, and a component still does', () => {
+		expect(staleRead(served.warnings)).toHaveLength(2);
+		expect(staleRead(served.warnings).every((message) => message.includes('src/pager.tsui'))).toBe(true);
+		expect(staleRead(built.warnings)).toHaveLength(2);
+		expect(staleRead(built.warnings).every((message) => message.includes('src/pager.tsui'))).toBe(true);
 	});
-	await builder.buildApp();
-	expect(staleRead(built.warnings)).toHaveLength(2);
-	expect(staleRead(built.warnings).every((message) => message.includes('src/pager.tsui'))).toBe(true);
 });

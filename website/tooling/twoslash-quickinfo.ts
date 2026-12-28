@@ -290,8 +290,9 @@ async function askFence(server: TypeServer, code: string): Promise<readonly Quic
 }
 
 /** TypeScript gives the content mapper 5 s to start, and a server that lost it answers every hover with nothing and no error. */
-async function mapsFences(server: TypeServer): Promise<boolean> {
-	await server.show('export const mapped = 1;\n');
+async function mapsFences(server: TypeServer, shown: string): Promise<boolean> {
+	// Written before the open fence, which may end half way and whose imports stay loaded.
+	await server.show(`export const mapped = 1;\n${shown}`);
 	return (await server.hover({ line: 0, character: 'export const '.length })) !== null;
 }
 
@@ -304,7 +305,7 @@ async function askMapped(service: Shared, code: string): Promise<readonly QuickI
 		const asked = askFence(service.server, code);
 		const recorded = !recorder || (service.inputs ??= new InputReader()).read(shown);
 		const found = await asked;
-		const mapped = found.length > 0 || (await mapsFences(service.server));
+		const mapped = await mapsFences(service.server, shown);
 		if (mapped && recorded) return found;
 		if (!mapped) {
 			service.server.stop();
@@ -355,10 +356,11 @@ export function createQuickInfoService(): QuickInfoService {
 			let answer = cache.get(key);
 			if (!answer) {
 				// A docs snippet that opens a tag without closing it describes a prop, not code to type.
-				answer = hasNoTypes(code)
-					? Promise.resolve([])
-					: service.turn.then(() => askMapped(service, code));
-				service.turn = answer.catch(() => {});
+				if (hasNoTypes(code)) answer = Promise.resolve([]);
+				else {
+					answer = service.turn.then(() => askMapped(service, code));
+					service.turn = answer.catch(() => {});
+				}
 				cache.set(key, answer);
 			}
 			return answer;

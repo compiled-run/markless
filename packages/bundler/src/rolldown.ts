@@ -11,6 +11,8 @@ import {
 	type LinkedModuleChildResolution,
 } from '@markless/compiler';
 import { clearParsedChunkCode } from './build/chunk-ast.ts';
+import { listFiles } from './build/folder-files.ts';
+import { isStoredFile } from './installed-files.ts';
 import { retireCompileWorkers } from './build-workers.ts';
 import { clearModuleSpecifiers } from './hooks/transform-emit.ts';
 import { clearFactoredRenderDataLiterals } from './render-data-literals.ts';
@@ -47,12 +49,14 @@ import type {
 	MarklessHookContext,
 } from './hooks/hook-context.ts';
 import { loadHook, resolveIdHook } from './hooks/resolve-load.ts';
+import { throwMissingImports } from './hooks/missing-imports.ts';
 import { resolvePageScript } from './hooks/script-rendered-exports.ts';
 import { transformHook } from './hooks/transform-hook.ts';
 import { fallbackImportedSource } from './link-driver.ts';
+import { createModuleSources } from './module-sources.ts';
 import { createPluginState } from './plugin-state.ts';
 import { encodedSymbolSource } from './source-module.ts';
-import { moduleIdFor } from './module-id.ts';
+import { learnModuleIds, moduleIdFor } from './module-id.ts';
 import { importedRouteModules } from './composed-route-modules.ts';
 import type {
 	ClientBuildHandoff,
@@ -106,6 +110,7 @@ export function createMarklessRolldownPlugin(input: {
 	const internalOptions = (input.options ?? {}) as InternalMarklessRolldownOptions;
 	// A build compiles for the web: `@markless/device` folds to its constants and its features are absent.
 	internalOptions.deviceTargetFacts ??= DEVICE_TARGET_FACTS;
+	const sources = internalOptions.sources ?? createModuleSources();
 	const state = createPluginState();
 	const { importedChildren, clientSymbolEntrySources } = state;
 	const dev = createMarklessDevGraph();
@@ -175,9 +180,9 @@ export function createMarklessRolldownPlugin(input: {
 		return false;
 	}
 
-	// What the last client build wrote, so a build driven twice can remove what only the first pass wrote.
-	let writtenClientOutput: { readonly dir: string; readonly files: ReadonlyArray<string> } | undefined;
+	let indexHtml: string | undefined;
 	let clientBuildFacts: ReadonlyMap<string, string> = new Map();
+	const handedOnFacts = new Map<string, string>();
 
 	// Some arm of this build that the browser renders, or with `linksNext` will in the next pass, holds a component that seeds a shared() instance.
 	function freshSharedSeeds(linksNext = false) {
@@ -199,6 +204,18 @@ export function createMarklessRolldownPlugin(input: {
 		for (const { source, runtimeDemandMap } of state.moduleMetadata.symbolClaimManifests())
 			if (runtimeDemandMap?.armWidgets?.some((owner) => propFlow.handsFollowedProps(source.split('?')[0]!, owner))) return true;
 		return linksNext && propFlow.changingPropsBranches().some((branch) => branch.rootsWidgets);
+	}
+
+	// Some compiled module of this build has a handler that cancels in an @if, a @try or a row.
+	function blockCancels() {
+		for (const map of runtimeDemandMaps()) if (map?.blockCancels) return true;
+		return false;
+	}
+
+	// Some compiled module of this build draws rows with a component that can start with an @if closed around a list.
+	function closedRowLists() {
+		for (const map of runtimeDemandMaps()) if (map?.closedRowLists) return true;
+		return false;
 	}
 
 	// The props some caller of this build changes that decide an @if only the browser can render, by file.
@@ -253,6 +270,9 @@ export function createMarklessRolldownPlugin(input: {
 	const context: MarklessHookContext = {
 		state,
 		internalOptions,
+		sources,
+		listFiles,
+		isFile: isStoredFile,
 		dev,
 		environment,
 		linkedChildren,
@@ -288,12 +308,16 @@ export function createMarklessRolldownPlugin(input: {
 			freshSharedSeeds,
 			unbuiltRows,
 			armWidgets,
+			blockCancels,
+			closedRowLists,
 			changingProps,
 			unreachableChildren,
 			relinkCallerDecided: (busy: boolean, prepare: () => Promise<string | undefined>) =>
 				relinkCallerDecided(context, busy, prepare),
 			refusedChildReads: (graph: ChildReadGraph) =>
-				refusedChildReads(graph, state.moduleMetadata.propFlow, getRoot()),
+				refusedChildReads(graph, state.moduleMetadata.propFlow, getRoot(), true, (file) =>
+					sources.textOf(graph, file),
+				),
 			styleOrder: (source: string) => state.styleClosures.get(source),
 			recordLiteralComponentInstances: (
 				source: string,
@@ -327,9 +351,13 @@ export function createMarklessRolldownPlugin(input: {
 			declarePackOwnership: (packs: PackOwnership) => {
 				declaredPacks = packs;
 			},
-			writtenClientOutput: () => writtenClientOutput,
-			clientBuildFact: (file: string) => clientBuildFacts.get(file),
+			indexHtml: () => indexHtml,
+			clientBuildFact: (file: string) => clientBuildFacts.get(file) ?? handedOnFacts.get(file),
+			handOnClientBuildFact: (file: string, source: string) => {
+				handedOnFacts.set(file, source);
+			},
 			clientBuildHandoff: () => ({
+				buildFacts: [...factsForLaterEnvironments(clientBuildFacts), ...handedOnFacts],
 				resumeModuleUrls: [...(internalOptions.productionResumeModuleUrls ?? [])],
 				prerenderWakeModuleUrls: [
 					...(internalOptions.productionPrerenderWakeModuleUrls ?? []),
@@ -337,11 +365,13 @@ export function createMarklessRolldownPlugin(input: {
 				settleModuleUrls: [...(internalOptions.productionSettleModuleUrls ?? [])],
 				prerenderWakeCapabilities: [...state.prerenderWakeCapabilities],
 				styleClosures: [...state.styleClosures].map(([source, ids]) => [source, [...ids]]),
-				changingProps: [...(internalOptions.changingProps ?? [])],
-				buildFacts: [...factsForLaterEnvironments(clientBuildFacts)],
+				...(internalOptions.joinedKeysRebuild && { changingProps: [...(internalOptions.changingProps ?? [])] }),
 				printedWarnings: state.compilerWarnings.printed(),
+				...(indexHtml === undefined ? {} : { indexHtml }),
 			}),
 			adoptClientBuildHandoff: (handoff: ClientBuildHandoff) => {
+				clientBuildFacts = new Map(handoff.buildFacts);
+				indexHtml = handoff.indexHtml;
 				const fill = (
 					target: Map<string, string> | undefined,
 					rows: ClientBuildHandoff['resumeModuleUrls'],
@@ -367,9 +397,8 @@ export function createMarklessRolldownPlugin(input: {
 				for (const [source, ids] of handoff.styleClosures)
 					state.styleClosures.set(source, new Set(ids));
 				// The server's records must say which arms the client renders in the browser.
-				if (handoff.changingProps.length)
+				if (handoff.changingProps)
 					internalOptions.changingProps = new Map(handoff.changingProps);
-				clientBuildFacts = new Map(handoff.buildFacts);
 				state.compilerWarnings.adopt(handoff.printedWarnings);
 			},
 		},
@@ -406,27 +435,26 @@ export function createMarklessRolldownPlugin(input: {
 							...defined,
 							experimental: { ...defined.experimental, attachDebugInfo: 'none' },
 						};
+			const withoutChunkFolding: InputOptions = {
+				...withoutRegions,
+				experimental: {
+					...withoutRegions.experimental,
+					chunkOptimization: { mergeCommonChunks: true, avoidRedundantChunkLoads: false },
+				},
+			};
 			if (currentEnvironment !== 'client') {
-				return withoutRegions;
+				// That pass spares a browser a second download. On a server it saves nothing, and it warns that the runtime's
+				// re-exports leave it nothing to fold.
+				return internalOptions.dev === true ? withoutRegions : withoutChunkFolding;
 			}
 
 			return {
-				...withoutRegions,
+				// Packs decide what loads together. The pass gives up with a warning when two of them import each other, and
+				// changes no byte of a packed build otherwise; facade merging stays on.
+				...(packing || declaredPacks ? withoutChunkFolding : withoutRegions),
 				preserveEntrySignatures: packing
 					? 'allow-extension'
 					: (input.preserveEntrySignatures ?? 'allow-extension'),
-				// Leaves off the pass a route build never ran while its page modules awaited; facade merging stays on.
-				...(packing && internalOptions.routeModules
-					? {
-							experimental: {
-								...withoutRegions.experimental,
-								chunkOptimization: {
-									mergeCommonChunks: true,
-									avoidRedundantChunkLoads: false,
-								},
-							},
-						}
-					: {}),
 			};
 		},
 		async buildStart(input) {
@@ -436,12 +464,27 @@ export function createMarklessRolldownPlugin(input: {
 				root = internalOptions.rootDir ?? input.cwd;
 			}
 			state.reset();
+			sources.forget(this);
 			// A dev server starts from no files.
 			state.scripts.entries = Object.values(input.input ?? {});
 			dev.reset();
 			clearParsedChunkCode();
 
 			const currentRoot = getRoot();
+			if (getEnvironment(this) === 'client') {
+				clientBuildFacts = new Map();
+				handedOnFacts.clear();
+				for (const source of clientSymbolEntries(input.input, currentRoot)) {
+					clientSymbolEntrySources.add(source);
+				}
+			}
+			if (currentRoot)
+				await learnModuleIds(
+					currentRoot,
+					async (file) =>
+						(await this.resolve(file, undefined, { skipSelf: true }).catch(() => null))?.id,
+					(file) => sources.textOf(this, file),
+				);
 			const isRoute = internalOptions.routeModules;
 			// Dev and build decide which pages only the router renders from the same importer scan, so both reach one verdict.
 			if (isRoute && currentRoot) {
@@ -461,12 +504,6 @@ export function createMarklessRolldownPlugin(input: {
 				internalOptions.unimportedRouteModule = (moduleId) =>
 					isRoute(moduleId) && !importedIds.has(moduleId);
 			} else internalOptions.unimportedRouteModule = undefined;
-			if (getEnvironment(this) === 'client') {
-				clientBuildFacts = new Map();
-				for (const source of clientSymbolEntries(input.input, currentRoot)) {
-					clientSymbolEntrySources.add(source);
-				}
-			}
 		},
 		async buildEnd(error) {
 			state.compilerWarnings.flush(this);
@@ -476,6 +513,7 @@ export function createMarklessRolldownPlugin(input: {
 			if (internalOptions.dev !== true) {
 				state.linkedTransformCache.clear();
 				internalOptions.callerDecided?.compiles.clear();
+				sources.forget(this);
 				releaseTransformMemos();
 				await retireCompileWorkers();
 			}
@@ -536,8 +574,9 @@ export function createMarklessRolldownPlugin(input: {
 		},
 		async writeBundle(output, bundle) {
 			if (getEnvironment(this) !== 'client') return;
-			if (output.dir) writtenClientOutput = { dir: output.dir, files: Object.keys(bundle) };
 			if (internalOptions.clientBuildRunsAgain?.()) return;
+			const page = bundle['index.html'];
+			indexHtml = page?.type === 'asset' ? String(page.source) : undefined;
 			const complete = bundleWithBuildFacts(bundle, clientBuildFacts);
 			const root = getRoot();
 			const leaks = root
@@ -612,7 +651,19 @@ export {
 	marklessBuildManifestDir,
 	marklessBuildManifestPath,
 	marklessImportMapPath,
+	writeBuildFacts,
 } from './build/build-manifests.ts';
+/** The missing-import check for a plugin that compiles its own kind of page. */
+export const refuseMissingImports = (
+	importer: Omit<Parameters<typeof throwMissingImports>[0], 'listFiles' | 'isFile'>,
+): Promise<void> =>
+	throwMissingImports({
+		...importer,
+		listFiles,
+		isFile: isStoredFile,
+	});
+export { listFiles, readTextFiles, writeFiles } from './build/folder-files.ts';
+export { browserExternalId } from './vite/browser-node-guard.ts';
 export {
 	MARKLESS_CHUNK_SPECIFIER_PREFIX,
 	MARKLESS_IMPORT_MAP_ASSET,

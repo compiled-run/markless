@@ -1102,10 +1102,27 @@ inside one `.tsui` module:
   with `authClient` imported beside the definition works from any page. When
   the calling file binds that name to something else, one module cannot hold
   both, and the compile fails with `MARKLESS_SHARED_METHOD_CROSS_MODULE`; it
-  also fails for a name declared inside the `shared()` callback rather than at
-  module scope, which has no place to be copied from, and for a module-scope
-  value that can change (a `let`, or a `const` holding an object), because a
-  copy in each handler module would give every handler its own.
+  also fails for a module-scope value that can change (a `let`, or a `const`
+  holding an object), because a copy in each handler module would give every
+  handler its own.
+- **A factory is written like any other function.** Its functions and its
+  constant data (written-out values, arrays and objects, and expressions over
+  those and over the file's own constants) travel inside each method or computed
+  that uses them. A local whose copy would be another value (the result of a call,
+  an expression over state, a list or object some code changes) stops the build when
+  a method or computed the page runs uses it. A start value of `state()` inside the
+  factory stops the build for any plain local of it
+  (`packages/compiler/test/shared-factory-local.test.ts`). It may return one of them by name, a function of the
+  file by name, or a local object holding them. A getter, or an expression over
+  state in the returned object, is a computed; an expression over nothing that
+  changes is a constant. These forms have no meaning a page could follow and stop
+  the build: a setter (`MARKLESS_SHARED_SETTER_UNSUPPORTED`), `this` in a method
+  or getter (`MARKLESS_SHARED_THIS_UNSUPPORTED`), a returned import the build knows
+  no function for (`MARKLESS_SHARED_IMPORT_UNKNOWN`), a method called
+  while the component renders (`MARKLESS_SHARED_METHOD_IN_MARKUP`) and a second
+  `return` (`MARKLESS_SHARED_RETURNS_TWICE`). A `shared()` call used in place,
+  without a name of its own, is `MARKLESS_SHARED_CALL_UNBOUND`
+  (`packages/compiler/test/shared-factory-forms.test.ts`).
 - **One handler may call methods of several definitions.** Their bodies share the
   handler's scope, so a name two of them use for their own state, computed or
   handle is respelled in the later one, its callback calls included, and each keeps reading
@@ -1129,7 +1146,7 @@ inside one `.tsui` module:
   another file runs it from a copy of its authored function that brings the
   imports and module-scope declarations of the definition's file it names,
   before the page is shown and in the browser. A name the copy cannot bring,
-  such as a helper declared inside the `shared()` callback, fails the compile
+  such as a component's own local, fails the compile
   with `MARKLESS_SHARED_COMPUTED_CROSS_MODULE`.
 - **A returned `element()` handle is a handle through the instance.** A factory
   may declare `const triggerEl = element()` and return it; `el={s.triggerEl}` on
@@ -1148,9 +1165,10 @@ inside one `.tsui` module:
   the module that declares a definition resolve it, that is the shape of a widget
   family. Left without a scope it is app-scoped, so two of those widgets on one
   page share one graph and move together. The compiler emits the warning
-  `MARKLESS_SHARED_FAMILY_SCOPE_IMPLICIT`, naming the components and both fixes:
-  add `{ scope: 'subtree' }` for a graph per rendered widget, or write
-  `{ scope: 'app' }` to keep the sharing on purpose. It is a warning, not an
+  `MARKLESS_SHARED_FAMILY_SCOPE_IMPLICIT`, naming the components and, in the one
+  suggestion the terminal prints, both fixes and when each is right: write
+  `{ scope: 'app' }` to keep the sharing on purpose, or `{ scope: 'subtree' }`
+  for a graph per rendered widget. It is a warning, not an
   error, so existing app-scoped families keep compiling; either explicit
   spelling silences it.
 - **Subtree scope is per rendered widget.** A `subtree`-scoped definition's graph

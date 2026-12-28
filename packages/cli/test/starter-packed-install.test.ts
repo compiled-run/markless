@@ -1,11 +1,22 @@
 import { spawn } from 'node:child_process';
 import { existsSync } from 'node:fs';
-import { cp, mkdir, mkdtemp, readdir, readFile, realpath, rm, symlink, writeFile } from 'node:fs/promises';
-import { tmpdir } from 'node:os';
+import {
+	cp,
+	mkdir,
+	mkdtemp,
+	readdir,
+	readFile,
+	realpath,
+	rm,
+	symlink,
+	writeFile,
+} from 'node:fs/promises';
+import { availableParallelism, tmpdir } from 'node:os';
 import { delimiter, dirname, join, resolve } from 'pathe';
 import { afterAll, beforeAll, expect, test } from 'vitest';
 import { RELEASED_ELSEWHERE, releasePackages } from '../../../scripts/release/release-packages.mjs';
 import { STARTER_CHOICES, type Starter } from '../src/index.ts';
+import { addHostPages, checkEveryHost } from '../../router/test/support/every-host.ts';
 import { startBuiltServer } from '../../../scripts/test-utils/built-server.ts';
 import { servePackedRegistry, type PackedPackage } from './support/packed-registry.ts';
 import { startWeight } from './support/start-weight.ts';
@@ -25,6 +36,7 @@ const ADD: Record<Manager, string> = { npm: 'install', pnpm: 'add', bun: 'add' }
 let root = '';
 let version = '';
 let registry: Awaited<ReturnType<typeof servePackedRegistry>> | undefined;
+let releaseDay: Awaited<ReturnType<typeof servePackedRegistry>> | undefined;
 
 // A visitor's shell: none of the variables or binaries this test's own package manager and vitest add.
 function visitorEnv(): NodeJS.ProcessEnv {
@@ -115,6 +127,7 @@ beforeAll(async () => {
 	const packed = await pack(destination);
 	version = packed.find((entry) => entry.name === 'create-markless')!.version;
 	registry = await servePackedRegistry(packed);
+	releaseDay = await servePackedRegistry(packed, new Date().toISOString());
 	// npm and bun unpack the CLI into one shared folder, where a case could read a package another is still writing.
 	await Promise.all(
 		(['npm', 'bun'] as const).map((manager) =>
@@ -137,6 +150,7 @@ beforeAll(async () => {
 
 afterAll(async () => {
 	await registry?.close();
+	await releaseDay?.close();
 	if (root) await rm(root, { force: true, recursive: true });
 }, 300_000);
 
@@ -287,6 +301,42 @@ test.skipIf(!enabled).concurrent.each(['npm', 'pnpm', 'bun'] as const)(
 	STEP_TIMEOUT_MS * 3,
 );
 
+test.skipIf(!enabled)(
+	'pnpm: on a release day a new app installs where pnpm refuses young packages, and only because of its settings',
+	async () => {
+		const home = join(root, 'release-day');
+		await mkdir(home, { recursive: true });
+		const options = ['--yes', '--no-install', '--no-git', '--agents', 'none'];
+		await succeed(
+			'create',
+			run('pnpm', ['create', `markless@${version}`, 'app', ...options], home),
+		);
+		const app = join(home, 'app');
+		const settings = await readFile(join(app, 'pnpm-workspace.yaml'), 'utf8');
+		const env = {
+			...visitorEnv(),
+			npm_config_registry: releaseDay!.url,
+			pnpm_config_registry: releaseDay!.url,
+			pnpm_config_cache_dir: join(root, 'pnpm-cache-release-day'),
+			// pnpm refuses only under an age the user set; its default writes the exceptions itself.
+			pnpm_config_minimum_release_age: '1440',
+		};
+		const refused = join(home, 'refused');
+		await cp(app, refused, { recursive: true });
+		await writeFile(
+			join(refused, 'pnpm-workspace.yaml'),
+			settings.slice(0, settings.indexOf('minimumReleaseAgeExclude:')),
+		);
+		const without = await run('pnpm', ['install'], refused, env);
+		expect(without.status, without.output).not.toBe(0);
+		expect(without.output).toContain('ERR_PNPM_NO_MATURE_MATCHING_VERSION');
+
+		await succeed('install', run('pnpm', ['install'], app, env));
+		expect(await readFile(join(app, 'pnpm-workspace.yaml'), 'utf8')).toBe(settings);
+	},
+	STEP_TIMEOUT_MS * 2,
+);
+
 // CI installs nothing during a build, so what Nitro loads on demand has to come with @markless/router.
 test.skipIf(!enabled).concurrent.each(['npm', 'pnpm', 'bun'] as const)(
 	'%s: in CI a new app uses storage and a database, and its Worker imports a node: module Cloudflare lacks',
@@ -359,6 +409,30 @@ test.skipIf(!enabled).concurrent.each(['npm', 'pnpm', 'bun'] as const)(
 	STEP_TIMEOUT_MS * 3,
 );
 
+// What a new app's owner meets on each host: the app builds, starts the way that host starts it, and answers.
+test.skipIf(!enabled)(
+	'a new app builds, starts and answers on every host',
+	async () => {
+		const { app } = await create('npm', 'full-stack', join(root, 'every-host'));
+		await addHostPages(app);
+		// An Azure build stops and asks for this package.
+		await succeed('add @azure/functions', run('npm', ['install', '@azure/functions'], app));
+		const config = await readFile(join(app, 'vite.config.ts'), 'utf8');
+		await writeFile(
+			join(app, 'vite.config.ts'),
+			// Nitro takes today's date, which the installed wrangler refuses until its next release.
+			config.replace(
+				'\tplugins:',
+				"\tnitro: { compatibilityDate: '2026-10-01' },\n\tplugins:",
+			),
+		);
+		const build = (copy: string, env: NodeJS.ProcessEnv) =>
+			run('npm', ['run', 'build'], copy, { ...visitorEnv(), ...env });
+		expect(await checkEveryHost(app, build, availableParallelism() > 8 ? 5 : 3)).toEqual({});
+	},
+	STEP_TIMEOUT_MS * 3,
+);
+
 // Our own size guards build from source files, an app builds from the packed ones. A build step that knows runtime
 // modules by their source path does nothing in an installed app, and only this comparison shows it.
 test.skipIf(!enabled)(
@@ -375,7 +449,10 @@ test.skipIf(!enabled)(
 		// The parser, the linter and their per-platform packages have no source in this repository.
 		const fromNpm = new Set<string>(RELEASED_ELSEWHERE);
 		for (const name of RELEASED_ELSEWHERE) {
-			const manifest = await readFile(join(source, 'node_modules', name, 'package.json'), 'utf8');
+			const manifest = await readFile(
+				join(source, 'node_modules', name, 'package.json'),
+				'utf8',
+			);
 			const { optionalDependencies = {} } = JSON.parse(manifest);
 			for (const platform of Object.keys(optionalDependencies)) fromNpm.add(platform);
 		}

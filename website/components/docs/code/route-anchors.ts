@@ -1,7 +1,7 @@
 // A routed block's links to its own `[param]` pages, checked and lowered against the block's own pages/ files, as an app's build does against the app's.
 import { buildRouteManifestFromFileIds } from '../../../../packages/router/src/route-manifest.ts';
 import { transformAnchorSource, type RoutePatternMap } from '../../../../packages/router/src/vite/anchor-transform.ts';
-import { parseTsrxModule } from '../../../../packages/router/src/vite/tsrx-ast.ts';
+import { parseSource } from '../../../../packages/router/src/vite/tsrx-ast.ts';
 import type { CodeDiagnostic, CodeFile } from './protocol.ts';
 
 const messageOf = (error: unknown) => (error instanceof Error ? error.message : String(error));
@@ -20,9 +20,9 @@ export function lowerRouteAnchors(
 	const problems: CodeDiagnostic[] = [];
 	const lowered = files.map((file) => {
 		if (!file.name.endsWith('.tsui')) return file;
-		let ast: ReturnType<typeof parseTsrxModule>;
+		let ast: ReturnType<typeof parseSource>['program'];
 		try {
-			ast = parseTsrxModule(file.code);
+			ast = parseSource(file.code, file.name).program;
 		} catch {
 			// A file that does not parse is the compiler's to report, with its line.
 			return file;

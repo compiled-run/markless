@@ -170,6 +170,13 @@ export async function buildClientInChildProcess(
 		const exit = await waitForClientBuildProcess(child);
 		if (exit === `exit code ${CLIENT_CONFIG_MISMATCH_EXIT}`)
 			return { differs: JSON.parse(readFileSync(handoffFile, 'utf8')) as string[] };
+		const reason = exit && failureReason(handoffFile);
+		if (reason) {
+			const failure = new Error(`MARKLESS_CLIENT_BUILD_FAILED: the client build failed.\n\n${reason}`);
+			// This process's own stack would stand between the author and the last thing printed, the error itself.
+			failure.stack = failure.message;
+			throw failure;
+		}
 		if (exit)
 			throw new Error(
 				`MARKLESS_CLIENT_BUILD_FAILED: the client build failed in its own process (${exit}); its error is printed above. Set ${SEPARATE_CLIENT_BUILD_ENV}=0 to build every environment in one process.`,
@@ -177,6 +184,45 @@ export async function buildClientInChildProcess(
 		return JSON.parse(readFileSync(handoffFile, 'utf8')) as ClientBuildHandoff;
 	} finally {
 		rmSync(directory, { recursive: true, force: true });
+	}
+}
+
+const SHOWN_FAILURES = 5;
+
+/** What stopped the build, for its last line: each error once, without the stacks printed above it. */
+export function clientBuildFailureReason(error: unknown): string {
+	const { errors } = (error ?? {}) as { errors?: unknown };
+	const reasons = [
+		...new Set((Array.isArray(errors) && errors.length > 0 ? errors : [error]).map(failureText)),
+	];
+	const more = reasons.length - SHOWN_FAILURES;
+	return [
+		...reasons.slice(0, SHOWN_FAILURES),
+		...(more > 0 ? [`${more} more ${more === 1 ? 'error is' : 'errors are'} printed above.`] : []),
+	].join('\n\n');
+}
+
+function failureText(error: unknown): string {
+	const { message, id, loc } = (error ?? {}) as {
+		message?: unknown;
+		id?: unknown;
+		loc?: { line?: unknown; column?: unknown };
+	};
+	const text = typeof message === 'string' && message ? message : String(error);
+	const file = typeof id === 'string' ? id.replace(/[?#].*$/s, '') : '';
+	if (!file || text.includes(file)) return text;
+	const place =
+		typeof loc?.line === 'number' ? `:${loc.line}:${typeof loc.column === 'number' ? loc.column : 0}` : '';
+	return `${file}${place}: ${text}`;
+}
+
+// A child that crashed or was killed left no reason.
+function failureReason(handoffFile: string): string | undefined {
+	try {
+		const handoff: unknown = JSON.parse(readFileSync(handoffFile, 'utf8'));
+		return typeof handoff === 'string' ? handoff : undefined;
+	} catch {
+		return undefined;
 	}
 }
 

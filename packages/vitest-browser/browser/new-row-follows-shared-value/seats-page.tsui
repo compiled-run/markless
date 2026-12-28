@@ -1,0 +1,18 @@
+import { state } from '@markless/core';
+import { Seat } from './seat.tsui';
+
+export default function SeatsPage() @{
+	let isBusy = state(false);
+	let names = state(['one']);
+
+	<main>
+		<button type="button" data-busy onClick={() => (isBusy = !isBusy)}>Busy</button>
+		<button type="button" data-more onClick={() => (names = ['two', 'three'])}>More</button>
+		<button type="button" data-less onClick={() => (names = ['two'])}>Less</button>
+		<div>
+			@for (const name of names; key name) {
+				<Seat name={name} off={isBusy} />
+			}
+		</div>
+	</main>
+}

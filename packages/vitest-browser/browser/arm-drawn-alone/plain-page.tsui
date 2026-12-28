@@ -1,0 +1,35 @@
+import { state } from '@markless/core';
+import { Counter, Frame } from './parts.tsui';
+
+export default function PlainPage() @{
+	let open = state(false);
+	let deep = state(false);
+	const names = state(['one', 'two']);
+
+	<main>
+		<button type="button" data-open onClick={() => (open = !open)}>Open</button>
+		<button type="button" data-deep onClick={() => (deep = !deep)}>Deep</button>
+		<Counter name="above" />
+		<div>
+			@for (const name of names; key name) {
+				<Counter name={name} />
+			}
+		</div>
+		<Frame name="frame">
+			<Counter name="beside" />
+			@if (open) {
+				<div data-arm>
+					<Counter name="inside" />
+					@if (deep) {
+						<Counter name="deep" />
+					} @else {
+						<Counter name="shallow" />
+					}
+				</div>
+			} @else {
+				<Counter name="closed" />
+			}
+		</Frame>
+		<Counter name="below" />
+	</main>
+}

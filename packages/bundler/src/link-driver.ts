@@ -3,9 +3,6 @@
 // delegate's compiled JavaScript, then calls the passes. Nothing here decides
 // what a child is or what it contributes; those verdicts belong to
 // `@markless/compiler`, whose passes have no resolve, no load and no import.
-import { existsSync, readFileSync, statSync } from 'node:fs';
-import { isAbsolute } from 'node:path';
-import { pathToFileURL } from 'node:url';
 import type { ClientGraphGate } from './build/runtime-parts.ts';
 import {
 	type ArtifactChildMaterialization,
@@ -42,11 +39,13 @@ import {
 	uniqueLinkedModuleChildren,
 } from '@markless/compiler';
 import { isMarklessSourceFile } from '@markless/compiler/source-files';
-import { dirname, relative, resolve } from 'pathe';
+import { dirname, isAbsolute, relative, resolve } from 'pathe';
 import { withQuery } from 'ufo';
 import type { BuildDelegateLoader, DelegateSpecifierResolve } from './build/delegate-loader.ts';
 import { yieldToEventLoop } from './event-loop.ts';
+import { fileUrlFor } from './file-url.ts';
 import type { ModuleMetadataRegistry } from './module-metadata-registry.ts';
+import type { ModuleSources } from './module-sources.ts';
 import { MARKLESS_VIRTUAL_PREFIX } from './transform.ts';
 import type {
 	MarklessEnvironment,
@@ -202,6 +201,7 @@ const BARREL_WALK_ROUNDS = 32;
 
 export async function linkBarrelComponentInterfaces(
 	context: LinkResolveContext,
+	sources: ModuleSources,
 	parent: string,
 	moduleImports: ReadonlyArray<{ readonly source: string }>,
 	artifacts: ReadonlyMap<string, MarklessModuleLinkArtifact>,
@@ -229,7 +229,14 @@ export async function linkBarrelComponentInterfaces(
 		const specifier = relative(dirname(parent), target);
 		return specifier.startsWith('.') ? specifier : `./${specifier}`;
 	};
-	const packageBarrels = await packageBarrelSpecifiers(context, parent, moduleImports, rebase);
+	const packageBarrels = await packageBarrelSpecifiers(
+		context,
+		sources,
+		parent,
+		moduleImports,
+		rebase,
+	);
+	const textOf = (filename: string) => sources.textOf(context, filename);
 	const passImports =
 		packageBarrels.size === 0
 			? moduleImports
@@ -275,7 +282,7 @@ export async function linkBarrelComponentInterfaces(
 			artifact.pendingInterfaces.map(async (filename) => {
 				interfacesByFile.set(
 					filename,
-					await barrelModuleInterface(filename, artifacts, compileInput, watchFile),
+					await barrelModuleInterface(filename, textOf, artifacts, compileInput, watchFile),
 				);
 			}),
 		);
@@ -325,6 +332,7 @@ type PackageBarrel = { readonly specifier: string; readonly id: string };
  */
 async function packageBarrelSpecifiers(
 	context: LinkResolveContext,
+	sources: ModuleSources,
 	parent: string,
 	moduleImports: ReadonlyArray<{ readonly source: string }>,
 	rebase: (target: string) => string,
@@ -348,8 +356,8 @@ async function packageBarrelSpecifiers(
 			if (!raw) return null;
 			const id = pathname(String(raw));
 			if (!isAbsolute(id) || !MARKLESS_SOURCE_FILE.test(id)) return null;
-			if (!existsSync(id) || !statSync(id).isFile()) return null;
-			if (!shipsMarklessSource(dirname(id))) return null;
+			if (!(await sources.has(context, id))) return null;
+			if (!(await shipsMarklessSource(context, sources, dirname(id)))) return null;
 			return [source, { specifier: rebase(id), id }] as const;
 		}),
 	);
@@ -358,33 +366,45 @@ async function packageBarrelSpecifiers(
 
 const MARKLESS_SOURCE_FILE = /\.(?:m?ts|tsx|tsui)$/;
 
-const shipsMarklessSourceByDirectory = new Map<string, boolean>();
+const shipsMarklessSourceBySources = new WeakMap<ModuleSources, Map<string, Promise<boolean>>>();
 
 // `publishConfig.marklessShipsSource` is the package's own declaration that its
 // tarball is source compiled by the consumer's build.
-function shipsMarklessSource(directory: string): boolean {
-	const cached = shipsMarklessSourceByDirectory.get(directory);
-	if (cached !== undefined) return cached;
-	const manifest = resolve(directory, 'package.json');
-	const parent = dirname(directory);
-	let ships = false;
-	if (existsSync(manifest)) {
-		try {
-			const parsed = JSON.parse(readFileSync(manifest, 'utf8'));
-			ships = parsed?.publishConfig?.marklessShipsSource === true;
-		} catch {
-			ships = false;
-		}
-	} else if (parent !== directory) {
-		ships = shipsMarklessSource(parent);
-	}
-	shipsMarklessSourceByDirectory.set(directory, ships);
+function shipsMarklessSource(
+	context: LinkResolveContext,
+	sources: ModuleSources,
+	directory: string,
+): Promise<boolean> {
+	let byDirectory = shipsMarklessSourceBySources.get(sources);
+	if (!byDirectory) shipsMarklessSourceBySources.set(sources, (byDirectory = new Map()));
+	let ships = byDirectory.get(directory);
+	if (!ships) byDirectory.set(directory, (ships = nearestPackageShips(context, sources, directory)));
 	return ships;
 }
+
+async function nearestPackageShips(
+	context: LinkResolveContext,
+	sources: ModuleSources,
+	directory: string,
+): Promise<boolean> {
+	const manifest = await sources.textOf(context, resolve(directory, 'package.json'));
+	const parent = dirname(directory);
+	if (manifest === undefined)
+		return parent !== directory && shipsMarklessSource(context, sources, parent);
+	try {
+		return JSON.parse(manifest)?.publishConfig?.marklessShipsSource === true;
+	} catch {
+		return false;
+	}
+}
+
+// Any other file re-exports nothing, and a binary one has no text.
+const RE_EXPORTING_FILE = /\.(?:[cm]?[jt]sx?|mdx?)$/;
 
 // Compiled with the input this module's own transform compiles it with, so the two share one compile.
 async function barrelModuleInterface(
 	filename: string,
+	textOf: (filename: string) => Promise<string | undefined>,
 	artifacts: ReadonlyMap<string, MarklessModuleLinkArtifact>,
 	compileInput: (filename: string, source: string) => CompileTsrxModuleInput,
 	watchFile?: (filename: string) => void,
@@ -394,12 +414,12 @@ async function barrelModuleInterface(
 		watchFile?.(filename);
 		return known;
 	}
-	if (!existsSync(filename) || !statSync(filename).isFile()) return null;
+	if (!isMarklessSourceFile(filename) && !RE_EXPORTING_FILE.test(filename)) return null;
+	const source = await textOf(filename);
+	if (source === undefined) return null;
 	watchFile?.(filename);
 	await yieldToEventLoop();
-	const compiled = await compileTsrxModule(
-		compileInput(filename, readFileSync(filename, 'utf8')),
-	);
+	const compiled = await compileTsrxModule(compileInput(filename, source));
 	return compiled.moduleGraphInterface;
 }
 
@@ -675,7 +695,7 @@ export function createDelegateModuleCache() {
 }
 
 function nodeImport(source: string): Promise<unknown> {
-	return import(pathToFileURL(source).href);
+	return import(fileUrlFor(source));
 }
 
 // The build's own module table and loader, so every delegate edge in a build
@@ -688,6 +708,7 @@ export function delegateLoadOptions(
 			readonly delegateModules: DelegateModuleCache;
 			readonly buildDelegateLoader: BuildDelegateLoader;
 		};
+		readonly sources: ModuleSources;
 		readonly internalOptions: {
 			readonly devServer?: { readonly importModule?: DelegateModuleImport };
 		};
@@ -701,7 +722,9 @@ export function delegateLoadOptions(
 		modules: ctx.state.delegateModules,
 		importModule:
 			ctx.internalOptions.devServer?.importModule ??
-			((source: string) => buildDelegateLoader.load(source, resolve, ctx.getRoot?.())),
+			((source: string) => buildDelegateLoader.load(source, resolve, ctx.getRoot?.(), (file) =>
+				ctx.sources.textOf(resolveContext, file),
+			)),
 	};
 }
 
@@ -749,6 +772,7 @@ export function publishModuleLinkArtifact(
 
 export async function materializeDelegateChildren(
 	context: LinkResolveContext,
+	sources: ModuleSources,
 	parent: string,
 	candidates: ReadonlyArray<LinkedArtifactChild>,
 	options: {
@@ -772,7 +796,7 @@ export async function materializeDelegateChildren(
 		const candidate = byEdge.get(child.edgeId);
 		const source = child.source;
 		if (!child.loadable || !candidate || source === undefined) continue;
-		if (!isAbsolute(source) || !existsSync(source) || !statSync(source).isFile()) continue;
+		if (!isAbsolute(source) || !(await sources.has(context, source))) continue;
 		const failed = unloadable.get(source);
 		if (failed) {
 			failed.edgeIds.push(child.edgeId);

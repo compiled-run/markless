@@ -17,7 +17,7 @@ import {
 	warnDelegateImportFailures,
 } from '../link-driver.ts';
 import { nativePackingEnabled } from '../packing-option.ts';
-import { behaviorsLoader } from '../source-module.ts';
+import { behaviorsLoader, lateCancelInstall } from '../source-module.ts';
 import { isServedRenderDataRequest } from '../served-render-data.ts';
 import { registerRenderDataStyles, registerTransformArtifacts } from '../plugin-state.ts';
 import type { TransformTsrxModuleInput, TransformTsrxModuleResult } from '../types.ts';
@@ -47,6 +47,7 @@ export async function emitClientRouteArtifact(
 	const barrelComponents = await sourceBarrelComponents(request, transformed);
 	const delegates = await materializeDelegateChildren(
 		pluginContext,
+		ctx.sources,
 		source,
 		transformed.artifactChildren,
 		{ ...delegateLoadOptions(ctx, pluginContext), interfaces: barrelComponents.interfaces },
@@ -482,8 +483,12 @@ function readModuleSpecifiers(code: string): string[] {
 	return [...new Set(sources.map(({ specifier }) => specifier))];
 }
 
-// Empty when the analysis found no attach or onVisible, so an importer that needs neither ships nothing.
+// Empty when the analysis found no attach, no onVisible and no handler that cancels from a block, so an importer that needs none ships nothing.
 function behaviorsLoaderModule(transformed: TransformTsrxModuleResult): string {
-	const { behaviorRecords, behaviorCallbacks } = transformed.moduleGraphInterface;
-	return behaviorsLoader(transformed.manifest.runtimeDemandMap, behaviorRecords, behaviorCallbacks) ?? 'export {};';
+	const { behaviorRecords, behaviorCallbacks, blockCancels } = transformed.moduleGraphInterface;
+	const lines = [
+		behaviorsLoader(transformed.manifest.runtimeDemandMap, behaviorRecords, behaviorCallbacks),
+		lateCancelInstall(blockCancels),
+	].filter((line) => line !== null);
+	return lines.length > 0 ? lines.join('\n') : 'export {};';
 }

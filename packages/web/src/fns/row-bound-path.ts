@@ -57,35 +57,35 @@ export function marklessRowBoundPath(
 }
 
 /**
- * The id a bound row's callback prop answers to, in the row the dispatch sits in.
+ * The id a bound row's callback prop answers to, or its value is read from, in the row the dispatch sits in.
  *
- * The callback was written by a component this row's edges pass through, so its
- * row-free path is a prefix of the row's own; the rows above that component's
- * edge are the ones its captures were rendered with.
+ * It belongs to a component this row's edges pass through, so its row-free path
+ * is a prefix of the row's own; the rows above that component's edge are the
+ * ones it was rendered with. A page-wide id stays as it is.
  */
-export function marklessRowBoundCallbackId(
+export function marklessRowBoundId(
 	bound: RowBoundRow,
 	graph:
 		| { readonly marklessRowHostPath?: string; readonly marklessInstancePath?: string }
 		| undefined,
-	callbackSymbolId: string,
+	id: string,
 ): string {
 	const outer = graph?.marklessInstancePath ?? '';
-	const callbackPath = marklessInstancePath(callbackSymbolId);
+	const path = marklessInstancePath(id);
 	// Rows ending the composer's own path are its @for rows, which own no nodes: the row item reaches the callback as a local.
-	if (!callbackPath) return outer.replace(/(r:[^:]*:)+$/, '') + callbackSymbolId;
+	if (!path || marklessPageSpaceId(id)) return outer.replace(/(r:[^:]*:)+$/, '') + id;
 	const rowed = outer.includes('r:') ? '' : marklessRowBoundPath(bound, graph);
-	if (!rowed.includes('r:')) return outer + callbackSymbolId;
+	if (!rowed.includes('r:')) return outer + id;
 	let rowFree = '';
 	let withRows = '';
 	for (const segment of marklessInstanceSegments(rowed)) {
-		if (rowFree === callbackPath) break;
+		if (rowFree === path) break;
 		withRows += segment;
 		if (!segment.startsWith('r:')) rowFree += segment;
 	}
-	return rowFree === callbackPath
-		? outer + withRows + callbackSymbolId.slice(callbackPath.length)
-		: outer + callbackSymbolId;
+	return rowFree === path
+		? outer + withRows + id.slice(path.length)
+		: outer + id;
 }
 
 /**
@@ -112,15 +112,27 @@ export function marklessRowBoundCallbackGraph<T extends { readonly marklessRowHo
 	return { ...graph, marklessRowHostPath: segments.slice(0, at).join('') };
 }
 
-/** The page graph a callback written in a keyed row runs on, still saying which row its writer stands in. */
-export function marklessRowWriterGraph(
-	bound: RowBoundRow,
-	graph: { readonly marklessRowHostPath?: string; readonly marklessPageGraph?: object; readonly marklessWidgetHostGraph?: object },
-	pieces: number,
-): object {
+type WriterGraph = { readonly marklessRowHostPath?: string; readonly marklessPageGraph?: object; readonly marklessWidgetHostGraph?: object };
+
+// The page graph, saying which row a callback's writer stands in.
+function writerGraph(graph: WriterGraph, marklessRowHostPath: string | undefined): object {
 	const page = graph.marklessPageGraph ?? graph;
-	const { marklessRowHostPath } = marklessRowBoundCallbackGraph(bound, graph, pieces);
-	return { ...page, marklessRowHostPath, marklessWidgetHostGraph: graph.marklessWidgetHostGraph ?? page };
+	return marklessRowHostPath
+		? { ...page, marklessRowHostPath, marklessWidgetHostGraph: graph.marklessWidgetHostGraph ?? page }
+		: page;
+}
+
+/** The page graph a callback written in a keyed row runs on, still saying which row its writer stands in. */
+export function marklessRowWriterGraph(bound: RowBoundRow, graph: WriterGraph, pieces: number): object {
+	return writerGraph(graph, marklessRowBoundCallbackGraph(bound, graph, pieces).marklessRowHostPath);
+}
+
+/** The page graph a callback runs on when a component below its writer calls it: the caller's edges leave from the end, each with the rows around it. */
+export function marklessWriterRowGraph(graph: WriterGraph, edges: number): object {
+	return writerGraph(
+		graph,
+		graph.marklessRowHostPath?.replace(RegExp(`((r:[^:]*:)*[cpm]\\d+:){0,${edges}}(r:[^:]*:)*$`), ''),
+	);
 }
 
 type RowLocalRoute = {

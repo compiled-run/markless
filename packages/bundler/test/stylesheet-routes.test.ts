@@ -81,9 +81,9 @@ test('each stylesheet is attributed to the routes that reach one of its style mo
 	expect(routes.has('assets/global.css')).toBe(false);
 });
 
-test('a route that imports another route’s module reaches what that route reaches', () => {
+test('a route that imports another route’s module reaches what that route reaches', async () => {
 	const moduleRoutes = new Map<string, ReadonlySet<string>>();
-	planRoutePackGroups({
+	await planRoutePackGroups({
 		modules: new Map([
 			['home', { dependencies: ['gallery'], source: 'home' }],
 			['gallery', { dependencies: ['frame'], source: 'gallery' }],

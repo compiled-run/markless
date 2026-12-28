@@ -63,6 +63,7 @@ import { planServerModuleReach } from './passes/server-module-reach.ts';
 import { createTriggerGroups } from './passes/trigger-groups.ts';
 import { buildSemanticGraph } from './passes/semantic-graph/index.ts';
 import { branchElseSpellingParseDiagnostic } from './passes/semantic-graph/diagnostics.ts';
+import { unclosedBrace } from './js-ast.ts';
 import { createMutableSemanticGraphArtifact } from './passes/semantic-graph/types.ts';
 import { moduleIdOf } from './module-id.ts';
 import { lowerStateAccess } from './passes/state-lowering.ts';
@@ -653,6 +654,15 @@ function defaultRunnableCompilerPasses(): ReadonlyArray<RunnableCompilerPassDefi
 						loadsValues:
 							(inputs.semanticGraph as SemanticGraphArtifact).moduleGraphInterface
 								.asyncPlanes?.async === true,
+						blockCancels:
+							(inputs.semanticGraph as SemanticGraphArtifact).moduleGraphInterface
+								.blockCancels !== undefined,
+						closedRowLists:
+							(inputs.semanticGraph as SemanticGraphArtifact).moduleGraphInterface
+								.closedRowLists === true,
+						blockingTry:
+							(inputs.semanticGraph as SemanticGraphArtifact).moduleGraphInterface
+								.asyncPlanes?.blocking === true,
 						sendsRequest: requestReach({
 							filename: (inputs.source as CompileTsrxModuleInput).filename,
 							source: (inputs.source as CompileTsrxModuleInput).source,
@@ -766,17 +776,22 @@ function parseErrorDiagnostic(
 			parserMessage: message,
 		});
 	if (message.startsWith('TSUI2011')) return blockSiblingNodesDiagnostic(error, source);
-	const rule = templateRuleBroken(message, error, source);
+	const brace = unclosedBrace(source.source, source.filename);
+	const rule = brace ? unclosedBraceRule(brace) : templateRuleBroken(message, error, source);
 	return {
 		code: 'MARKLESS_PARSE_ERROR',
 		severity: 'error',
 		phase: 'parse',
 		title: rule?.title ?? 'TSUI parser rejected this source',
 		message: rule
-			? `${rule.message} (@markless/yuku reported: ${message})`
+			? brace
+				? rule.message
+				: `${rule.message} (@markless/yuku reported: ${message})`
 			: `@markless/yuku reported: ${message}`,
 		why: 'The source could not enter the Markless compiler because the @markless/yuku parser failed at phase parse. Markless preserves the parser message and adapts its source location into the compiler diagnostic.',
-		primarySpan: parserErrorSpan(error, source),
+		primarySpan: brace
+			? { filename: source.filename, start: brace.offset, end: brace.offset + 1 }
+			: parserErrorSpan(error, source),
 		passId: 'tsrx-semantic-graph',
 		artifactKeys: ['semanticGraph'],
 		suggestions: [
@@ -788,6 +803,13 @@ function parseErrorDiagnostic(
 		],
 		docsUrl: 'https://markless.dev/errors/MARKLESS_PARSE_ERROR',
 	};
+}
+
+function unclosedBraceRule(brace: NonNullable<ReturnType<typeof unclosedBrace>>) {
+	const fix = brace.attribute
+		? 'Add `}` where its value ends.'
+		: `Add \`}\` before \`${brace.closingTag}\`.`;
+	return { title: 'A `{` is never closed', message: `The \`{\` is never closed. ${fix}`, fix };
 }
 
 function parserErrorLine(error: SyntaxError, source: CompileTsrxModuleInput): number | null {
@@ -865,12 +887,17 @@ function parserErrorSpan(
  * still emit, and their tests assert on that emitted source.
  */
 const unserveableDiagnosticCodes: ReadonlySet<string> = new Set([
+	// Its elements would be copied out as they stand, which no JavaScript parser reads.
+	'MARKLESS_COMPONENT_BLOCK_SPELLING',
 	'MARKLESS_PARSE_ERROR',
 	'MARKLESS_SHARED_CALL_UNBOUND',
 	// A plain `else` leaves the alternative as literal text plus a swallowed
 	// body, so emitting would ship the word "else" and the arm's escaped source
 	// to the page — visible garbage rather than a branch.
 	'MARKLESS_BRANCH_ELSE_SPELLING',
+	// Markup left in code is copied into the module as it stands, which no JavaScript parser reads.
+	'MARKLESS_CONTROL_FLOW_SPELLING',
+	'MARKLESS_TEMPLATE_AS_VALUE',
 	// Same shape for an @pending after @catch: the word and the arm's source would ship as text.
 	'MARKLESS_ASYNC_ARM_ORDER',
 	'MARKLESS_ASYNC_CATCH_WITHOUT_TRY',

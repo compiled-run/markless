@@ -21,7 +21,7 @@ import {
 import { readRoot } from './collect-expressions.ts';
 import { readsShadowingRowItem } from './collect-repeat.ts';
 import { elseIfLink, ifChainOf } from './if-chain.ts';
-import { inlineNestedTemplateLocals, nestedLocalTest } from './render-local-inline.ts';
+import { bodyLocalTest, bodyScopedSource, inlineNestedTemplateLocals, nestedLocalTest } from './render-local-inline.ts';
 import { propTestOf, startTestOf } from './prop-test.ts';
 import {
 	stateWriteInTemplateDiagnostic,
@@ -45,6 +45,9 @@ import { NATIVE_FACTS, nativeCollectors } from './native-facts-flag.ts';
  * wake set, so the served payload dropped the branch and the child's arm never
  * re-decided when the parent's cell moved. That holds for a condition reading into
  * an object or array prop (`opened.includes(post.id)`) too.
+ *
+ * So does a member of a value worked out on the spot, as in
+ * `(order?.lines ?? []).length` or `rows.filter((row) => row.on).length`.
  */
 const BRANCH_CONDITION_READ_OPTIONS: CompositeReadOptions = {
 	throughTypeAssertions: true,
@@ -52,6 +55,8 @@ const BRANCH_CONDITION_READ_OPTIONS: CompositeReadOptions = {
 	methodCalls: true,
 	readsIntoProps: true,
 	arrowArguments: true,
+	literalBranches: true,
+	workedOutMembers: true,
 };
 
 /**
@@ -82,6 +87,8 @@ function branchTest(
 		BRANCH_CONDITION_READ_OPTIONS,
 	);
 	if (composite) return { testSource, testComputedGraphNodeId: composite.graphNodeId };
+	const local = bodyLocalTest([test], (sourceOf) => `(${sourceOf(test, state)})`, state);
+	if (local.testComputedGraphNodeId) return { testSource, ...local };
 	refuseUnreadableFunctionCondition([test], state);
 	const testReadPath = memberReadPath(test, BRANCH_CONDITION_READ_OPTIONS);
 	return testReadPath && testReadPath !== testSource ? { testSource, testReadPath } : { testSource };
@@ -186,8 +193,6 @@ type TestSourceReader = (test: Node, state: WalkState) => string | null;
 const nestedLocalSource = (test: Node, state: WalkState) =>
 	inlineNestedTemplateLocals(test, state, state.currentKeyedRepeatScopeIds.length > 0);
 const namesNestedLocal = (test: Node, state: WalkState) => nestedLocalSource(test, state) !== null;
-const evaluatedSource = (test: Node, state: WalkState) =>
-	nestedLocalSource(test, state) ?? expressionSource(test, state.source);
 
 // Records @if/@switch sites as first-class branch records sharing the unified
 // document-order comment-anchor allocator with async boundaries. The
@@ -283,7 +288,7 @@ function collectIfChainSite(node: JSXIfExpression, state: WalkState): void {
 			.map((test, index) => `(${sourceOf(test, state)}) ? ${index} : `)
 			.join('')
 			.concat(String(chain.tests.length));
-	const indexSource = indexOf(evaluatedSource);
+	const indexSource = indexOf(bodyScopedSource);
 	state.graph.branchSites.push({
 		id: `branch-site:${state.nextBranchSiteId++}`,
 		kind: 'if',
@@ -341,7 +346,7 @@ function switchArmIndexTest(
 			.concat(String(fallback));
 	return {
 		testSource: discriminantSource,
-		armIndexSource: indexOf(evaluatedSource),
+		armIndexSource: indexOf(bodyScopedSource),
 		...armIndexTest(
 			[discriminant, ...tests.map(({ test }) => test)],
 			indexOf,
@@ -378,13 +383,15 @@ function armIndexTest(
 	for (const read of reads) {
 		const sources = pureCompositeReadSources(read, state, BRANCH_CONDITION_READ_OPTIONS);
 		if (!sources) {
+			const local = bodyLocalTest(reads, indexOf, state);
+			if (local.testComputedGraphNodeId) return local;
 			refuseUnreadableFunctionCondition(reads, state);
 			return {};
 		}
 		readSources.push(...sources);
 	}
 	const minted = mintTemplateExpressionComputed(
-		indexOf(evaluatedSource),
+		indexOf(bodyScopedSource),
 		readSources,
 		state,
 		undefined,
@@ -396,6 +403,8 @@ function armIndexTest(
 		indexTree,
 	);
 	if (minted) return { testComputedGraphNodeId: minted.graphNodeId };
+	const local = bodyLocalTest(reads, indexOf, state);
+	if (local.testComputedGraphNodeId) return local;
 	refuseUnreadableFunctionCondition(reads, state);
 	return {};
 }

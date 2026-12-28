@@ -33,6 +33,48 @@ export function App() @{
 }
 `;
 
+export const cancelling = `import { state } from '@markless/core';
+
+export function App() @{
+	let open = state(false);
+	<main>
+		<button onClick={() => (open = true)}>open</button>
+		@if (open) { <form action="/seat" onSubmit={(event) => event.preventDefault()}><button>take</button></form> }
+	</main>
+}
+`;
+
+export const closedLists = `import { state } from '@markless/core';
+
+function Note() @{
+	let read = state(false);
+	<button onClick={() => (read = true)}>{read ? 'read' : 'new'}</button>
+}
+
+function Order({ id }: { readonly id: string }) @{
+	let sizes = state<readonly string[]>([]);
+	<section>
+		<button onClick={() => (sizes = ['small'])}>{id}</button>
+		@if (sizes.length > 0) {
+			<div>
+				<Note />
+				<ul>@for (const size of sizes; key size) { <li>{size}</li> }</ul>
+			</div>
+		}
+	</section>
+}
+
+export function App() @{
+	let orders = state(['fig']);
+	<main>
+		@for (const id of orders; key id) {
+			<Order id={id} />
+		}
+		<button onClick={() => (orders = [...orders, 'pear'])}>add</button>
+	</main>
+}
+`;
+
 export const page = (key: string) => `import { state } from '@markless/core';
 
 export function App() @{
@@ -236,7 +278,7 @@ export async function writeApp(...sources: readonly string[]): Promise<string> {
 
 export async function build(
 	source: string | readonly string[],
-	{ root, plugins = [], write = false, oneBuild = false, told }: { readonly root?: string; readonly plugins?: Plugin[]; readonly write?: boolean; readonly oneBuild?: boolean; readonly told?: readonly RuntimePart[] } = {},
+	{ root, plugins = [], after = [], write = false, oneBuild = false, told }: { readonly root?: string; readonly plugins?: Plugin[]; readonly after?: Plugin[]; readonly write?: boolean; readonly oneBuild?: boolean; readonly told?: readonly RuntimePart[] } = {},
 ) {
 	const folder = root ?? (await writeApp(...[source].flat()));
 	let builds = 0;
@@ -255,7 +297,7 @@ export async function build(
 		configFile: false,
 		root: folder,
 		logLevel: 'silent',
-		plugins: [...plugins, markless({ executionLog: 'never', ...Object.fromEntries((told ?? []).map((part) => [part, true])) }), watch],
+		plugins: [...plugins, markless({ executionLog: 'never', ...Object.fromEntries((told ?? []).map((part) => [part, true])) }), ...after, watch],
 		resolve: { alias: marklessSourceAliases(repoRoot) },
 		build: { write },
 	});

@@ -1,0 +1,20 @@
+import { state } from '@markless/core';
+
+const load = () => [1, 2];
+
+export default function QuotedWrites() @{
+	let joined = state('-');
+	let chosen = state('-');
+	let compared = state('-');
+	let escaped = state('-');
+	let plain = state('-');
+	const list = load();
+
+	<main>
+		<button data-joined onClick={() => (joined = '[' + String(list) + ']')}>{joined}</button>
+		<button data-chosen onClick={() => (chosen = 'a' in { a: 1 } ? 'yes' : 'no')}>{chosen}</button>
+		<button data-compared onClick={() => (compared = 'a' + 'b')}>{compared}</button>
+		<button data-escaped onClick={() => (escaped = 'it\'s "here"\\')}>{escaped}</button>
+		<button data-plain onClick={() => (plain = 'done')}>{plain}</button>
+	</main>
+}

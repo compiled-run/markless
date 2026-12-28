@@ -28,7 +28,7 @@ pages/docs.mdx            -> /docs
 pages/blog/[slug].tsui    -> /blog/:slug
 pages/docs/[...slug].mdx  -> /docs/**
 pages/404.tsui or .mdx    -> unmatched page requests, status 404
-pages/500.tsui or .mdx    -> unhandled page rendering errors, status 500
+pages/500.tsui or .mdx    -> unhandled errors in a page or its middleware, status 500
 ```
 
 A page's `params` hold the address decoded, as React Router and TanStack Router
@@ -83,6 +83,24 @@ starts with `MARKLESS_ROUTER_CROSS_SITE_WRITE_REFUSED`. Middleware still runs
 first. The check runs only on the server and adds nothing to the browser.
 There is no option to trust another origin: such a site writes through its own
 server.
+
+A relative address a page gives to `fetch` while it renders on the server, as in
+`computed(async () => (await fetch('/api/todos')).json())`, resolves against the
+page's address, as in the browser. The server answers it from its own routes
+without a network request, also while a page streams, is rendered at build time
+or runs on the dev server. The visitor's `Cookie`, `Authorization` and
+`Accept-Language` headers go along, unless the call sets them itself or asks for
+`credentials: 'omit'`; no other header of the visitor does, and none goes to
+another origin. A `Set-Cookie` in the answer does not reach the visitor. Inside
+an endpoint or middleware, and in an app without Nitro, a relative address is
+refused as Node refuses it.
+
+The build decides this from the analysis. In each of the app's own modules that
+uses the global `fetch`, the page server binds that name to the router's; the
+global itself is not replaced. So `globalThis.fetch('/…')` and a `fetch` inside
+an installed package are refused as before. Only when a page reaches such a
+module do pages render inside the router's `fetch`; an app whose endpoints alone
+fetch, or that never does, gets nothing. The dev server always has it.
 
 ## Page placement
 
@@ -490,13 +508,31 @@ A network is fast when the browser reports no slower link than
 `effectiveType: '4g'` (or reports nothing) and the page's own downloads
 crossed it at Slow 4G speed (250 kB/s) or better; with too few bytes measured
 to tell, only a browser reporting `'4g'` counts as fast.
+It is measured again at the first idle moment of each page shown, from what
+arrived since the last look, with no request of its own. After the landing only
+code, styles and images can show it slow: a streamed page or an app's own
+request takes the server's time too. Under 64 KB, a later page's downloads show
+it fast only when they reach that speed with their wait for the server counted.
+With too few bytes to tell, the last measured answer stands.
 `prefetch: false` (or `'none'`) fetches nothing early.
 
 Never early, whatever the config says: under Save-Data, in a hidden tab, to an
 endpoint path, or to a link marked `prefetch={false}`. A mouse press is the
 click starting, not a guess, so with intent on (any level) it fetches its page
 even under Save-Data or on a slow link; a touch does not, since it may begin a
-scroll. A link marked
+scroll.
+
+A page that sets a cookie or clears the browser's data runs on the click alone;
+before it only its files are fetched. The compiler marks a page that calls
+`http.response.headers.set` or `append` with `set-cookie`, `clear-site-data` or
+a name it cannot read, or that hands `http`, `http.response` or its headers to
+code it does not follow (`watchedCalls`). The build writes the marked pages
+beside each page's links; the server answers an early fetch of one with 204 and
+does not run it, which covers links added later and development. Cookies that
+middleware or `document.tsui` set are not seen: such a link needs
+`prefetch={false}`.
+
+A link marked
 `prefetch="intent"` is left out of the viewport and idle triggers; one marked
 `prefetch="viewport"` is fetched on screen even with the viewport trigger off
 (on fast links then). A click, Back or Forward cancels every early fetch still

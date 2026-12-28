@@ -51,8 +51,9 @@ test('a hole after a component counts back from the end instead', async () => {
 	]);
 });
 
-test('a hole with a render-sized sibling on each side keeps the whole-element write', async () => {
-	expect(await textTargets('<p><Icon />{count}<Icon /></p>')).toEqual([{ kind: 'text' }]);
+test('a hole with a component on each side is found by the comment in front of it', async () => {
+	const [target] = await textTargets('<p><Icon />of {count}<Icon /></p>');
+	expect(target).toEqual({ kind: 'text', prefix: 'of ', mark: expect.stringMatching(/^t:/) });
 });
 
 test('the emitted update names its text node', async () => {
@@ -72,6 +73,31 @@ export default function Page() @{
 	);
 	expect(module?.source).toMatch(/marklessTextNode\(host, 0\)/);
 	expect(module?.source).toContain('@markless/web/fns/text-node');
+});
+
+test('text straight in a part of a @try block is written behind a comment that names it', async () => {
+	const result = await compileTsrxModule({
+		filename: 'src/Page.tsui',
+		source: `import { computed, state } from '@markless/core';
+export default function Page() @{
+	let count = state(0);
+	const name = computed(async () => 'a' + count);
+	<main>
+		<p>@try { <><b>!</b> {name} <i /> n={count}</> } @pending { <><b>!</b><i /><i /> n={count}</> } @catch {}</p>
+		<p>{count}<b>!</b><button onClick={() => count++}>go</button></p>
+	</main>
+}
+`,
+		symbols: [],
+	});
+	const markup = result.semanticGraph.markup.chunks.flatMap((chunk) => chunk.statics).join('');
+	const marks = [...new Set(Array.from(markup.matchAll(/<!--(t:\w+)-->/g), ([, name]) => name))];
+	expect(marks).toHaveLength(2);
+	const written = result.symbolModules.modules
+		.map((module) => module.source.match(/markless(?:Try|)Text(?:Node|)\(host, (.+?)\)/))
+		.flatMap((found) => (found ? [found[0]] : []));
+	for (const mark of marks) expect(written.join()).toContain(`marklessTryText(host, "${mark}")`);
+	expect(written.filter((write) => write === 'marklessTextNode(host, 0)')).toHaveLength(1);
 });
 
 test('several holes sharing one text node beside elements update as one joined text', async () => {

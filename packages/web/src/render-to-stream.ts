@@ -27,6 +27,7 @@ import { IN_PLACE_NAVIGATION } from './inline/in-place-navigation.ts';
 import {
 	artifactInlineResumerSources,
 	armFieldCaptureSource,
+	armDragDataSource,
 	armGlobalRelaySource,
 	artifactResumeModuleUrl,
 	assembleSsrContainer,
@@ -40,6 +41,7 @@ import {
 } from './render-to-string.ts';
 import { __marklessDebugBootstrapSource } from './debug-channel.ts';
 import { RESUME_MODULE_ATTRIBUTE } from './fns/container-region.ts';
+import { reportedRuns, type LoadReports } from './load-reports.ts';
 import { boundariesInside } from './prerender/records.ts';
 
 // D5/D6 out-of-order streaming (T107, owner-ratified three-layer semantics):
@@ -98,7 +100,7 @@ type StreamRenderContext = ReturnType<typeof storageRenderContext> & {
 		readonly prestart?: boolean;
 		// The cell each @catch this render showed writes its error to, by page boundary id.
 		readonly caughtErrors?: Map<string, string>;
-	};
+	} & Partial<LoadReports>;
 };
 
 type PendingArm = {
@@ -120,8 +122,8 @@ export async function renderToStream(
 	component: SsrRenderable,
 	options: RenderToStreamOptions = {},
 ): Promise<MarklessSsrStream> {
-	const runs = new Map<string, StreamRunEntry>();
 	const settleController = new AbortController();
+	const runs = reportedRuns<StreamRunEntry>(options.loadReports, settleController.signal);
 	const deadline = new Promise<void>((resolve) =>
 		setTimeout(resolve, MARKLESS_STREAM_FIRST_FLUSH_DEADLINE_MS),
 	);
@@ -135,11 +137,11 @@ export async function renderToStream(
 	const storage = storageRenderContext(options.cookie);
 	const discoveryOutput = await renderSsrOutput(component, options.props, {
 		...storage,
-		streaming: { runs, signal: settleController.signal, prestart: true },
+		streaming: { runs, signal: settleController.signal, prestart: true, ...options.loadReports },
 	} satisfies StreamRenderContext);
 	const renderContext: StreamRenderContext = {
 		...storage,
-		streaming: { runs, signal: settleController.signal, deadline, caughtErrors: new Map() },
+		streaming: { runs, signal: settleController.signal, deadline, caughtErrors: new Map(), ...options.loadReports },
 	};
 	let output = discoveryOutput;
 	if (runs.size > 0) {
@@ -551,7 +553,7 @@ function renderArmAppend(
 		`<template m:arm="${escapeAttribute(arm.boundaryId)}">${withArmEventHostMarks(armEvents, armHtml)}</template>` +
 		`<script type="${PROTOCOL_STREAMED_ARM_SCRIPT_TYPE}" data-boundary="${escapeAttribute(arm.boundaryId)}"${nonceAttribute}>${escapeScriptJson(JSON.stringify(armPatch))}</script>` +
 		`<script type="${PROTOCOL_STATE_PATCH_SCRIPT_TYPE}" data-graph-node="${escapeAttribute(arm.graphNodeId)}"${nonceAttribute}>${escapeScriptJson(JSON.stringify(patch))}</script>` +
-		`<script${nonceAttribute}>${escapeInlineScript(inPlaceFormChecksSource(servedArmRecords, sources) + armGlobalRelaySource(servedArmRecords, sources) + armFieldCaptureSource(servedArmRecords, sources))}__mArm(${escapeScriptJson(revealArguments)})</script>`
+		`<script${nonceAttribute}>${escapeInlineScript(inPlaceFormChecksSource(servedArmRecords, sources) + armGlobalRelaySource(servedArmRecords, sources) + armDragDataSource(servedArmRecords, sources) + armFieldCaptureSource(servedArmRecords, sources))}__mArm(${escapeScriptJson(revealArguments)})</script>`
 	);
 }
 
@@ -677,7 +679,7 @@ function applyStreamedArmSyncPolicy(
 					: condition.type === 'constant-truthy'
 						? !!condition.value
 						: condition.type === 'event-equals' &&
-							(event as unknown as Record<string, unknown>)[condition.field] ===
+							(event as Event & Record<string, unknown>)[condition.field] ===
 								condition.value;
 	for (const branch of branches) {
 		if (!matches(branch.when)) continue;
@@ -703,7 +705,9 @@ function applyStreamedArmSyncPolicy(
 // buffered-proxy documents keep committing on parse with zero pending
 // flash); after first paint, a train leaves no earlier than
 // paint+MIN_VISIBLE (D8 minimum pending visibility for streamed pending)
-// and no closer than one cadence to the previous train. Within a train,
+// and no closer than one cadence to the previous train. Once both are over it
+// leaves in the next frame: a timer would run after the browser lays out a long
+// page. A background tab draws no frames, so it keeps the timer. Within a train,
 // queued commits reveal in dependency order (the compiler-known read-set
 // edges the server passed to __mArm), never blind arrival order. A commit
 // failure fails loudly in its own task and neither wedges the train nor
@@ -829,8 +833,9 @@ function armExecutorScript(resumeModuleUrl: string | undefined, nonce: string | 
 		if (scheduled || !queue.length) return;
 		scheduled = true;
 		const paint = performance.getEntriesByName('first-contentful-paint')[0];
-		if (!paint) return void requestAnimationFrame(flush);
-		setTimeout(flush, Math.max(paint.startTime + ${String(MARKLESS_PENDING_MIN_VISIBLE_MS)}, last + ${String(MARKLESS_REVEAL_TRAIN_CADENCE_MS)}) - performance.now());
+		const wait = paint && Math.max(paint.startTime + ${String(MARKLESS_PENDING_MIN_VISIBLE_MS)}, last + ${String(MARKLESS_REVEAL_TRAIN_CADENCE_MS)}) - performance.now();
+		if (wait > 0 || (paint && d.hidden)) setTimeout(flush, wait);
+		else requestAnimationFrame(flush);
 	};
 	const arm = (id, deps) => { queue.push([id, deps || []]); schedule(); };
 	arm.idle = (f) => (scheduled ? idle.push(f) : f());

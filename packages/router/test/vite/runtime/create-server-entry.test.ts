@@ -1175,7 +1175,7 @@ describe('server entry rendering', () => {
 
 		expect(response.status).toBe(200);
 		expect(html).toContain(
-			'Page module must export a Markless compiled artifact: pages/index.tsui',
+			'Page module must export a Markless compiled artifact: pages/index.tsui has no component to show. Write one in it: export default function Page() @{ ... }',
 		);
 	});
 });

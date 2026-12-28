@@ -1,0 +1,13 @@
+import { state } from '@markless/core';
+import TwoIfs from './two-ifs.tsui';
+
+export default function TwoIfsRow() @{
+	let tabs = state([] as readonly { readonly id: string }[]);
+
+	<main>
+		<button type="button" onClick={() => (tabs = [{ id: 'one' }])}>Open</button>
+		@for (const tab of tabs; key tab.id) {
+			<section title={tab.id}><TwoIfs /></section>
+		}
+	</main>
+}

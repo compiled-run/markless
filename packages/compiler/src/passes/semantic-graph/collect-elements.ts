@@ -4,12 +4,18 @@ import type {
 	JSXAttributeItem,
 	JSXElement,
 	JSXExpressionContainer,
+	JSXFragment,
 	JSXSpreadAttribute,
 	Node,
 	ObjectExpression,
 } from '@markless/yuku/yuku';
 import { is } from '@markless/yuku/yuku/utils';
-import { PROTOCOL_VISIBLE_EVENT_NAME } from '@markless/serializer';
+import { shortHash } from '../../artifact-helpers/short-hash.ts';
+import {
+	PROTOCOL_PROP_GRAPH_NODE_PREFIX,
+	PROTOCOL_PROPS_GRAPH_NODE_ID,
+	PROTOCOL_VISIBLE_EVENT_NAME,
+} from '@markless/serializer';
 import { PROTOCOL_PASSIVE_GLOBAL_EVENT_TYPES } from '@markless/serializer/protocol-global-events';
 import {
 	globalEventAttribute,
@@ -27,13 +33,18 @@ import {
 	unwrapTypeAssertion,
 	walkNode,
 	type FunctionNode,
+	staticKey,
 } from '../../ast/nodes.ts';
-import { eventFieldReadsField } from './event-field-reads.ts';
+import { eventFieldReadsField, reachedFunctionSpans } from './event-field-reads.ts';
+import { textareaHole } from './collect-markup.ts';
+import { splitStaticGraphPath } from '../../artifact-helpers/graph-paths.ts';
 import { handlerMayReturnPromise } from './handler-returns-promise.ts';
 import { expressionSource, sourceSpan } from '../../ast/source.ts';
 import { NAME } from '../../artifact-helpers/names.ts';
 import {
+	attributeName,
 	getElementAttributes,
+	limitsBeforeValue,
 	getDynamicTagExpression,
 	getElementTagName,
 	isHostTagName,
@@ -139,6 +150,8 @@ import {
 	unboundIdrefElementHandleDiagnostic,
 	cssAnchorAttributeDiagnostic,
 	templateExpressionUnsupportedDiagnostic,
+	textUnplacedDiagnostic,
+	rawTextFixedPartDiagnostic,
 	handlerReadsRenderLocalDiagnostic,
 	stateClassMethodUnboundDiagnostic,
 	rowBehaviorInputUnsupportedDiagnostic,
@@ -156,7 +169,7 @@ import {
 	inlineRenderLocals,
 	liftRenderLocalComposite,
 	liftArmShownValue,
-	callsBodyFunction,
+	namesBodyFunction,
 	holdsMarkupOrWrite,
 	readsGraphRoot,
 	writesOutside,
@@ -199,10 +212,12 @@ const TEMPLATE_READ_OPTIONS: CompositeReadOptions = {
 	methodCalls: true,
 	unaryOperators: true,
 	throughTypeAssertions: true,
+	literalBranches: true,
+	arrowArguments: true,
+	workedOutMembers: true,
 };
 const BEHAVIOR_INPUT_READ_OPTIONS: CompositeReadOptions = {
 	...TEMPLATE_READ_OPTIONS,
-	literalBranches: true,
 	readsIntoProps: true,
 };
 
@@ -258,7 +273,7 @@ export function collectElement(node: JSXElement, state: WalkState, walk: Semanti
 	if (isHostElement && hostNodeId && resetLeavesValue(node, tagName)) state.resetLeavesValueHosts.push(hostNodeId);
 	const componentScopeClass = state.currentStyleScopeClass;
 	if (tagName && !takesStyleScopeClass(tagName)) state.currentStyleScopeClass = null;
-	for (const attribute of getElementAttributes(node)) {
+	for (const attribute of limitsBeforeValue(getElementAttributes(node), attributeName)) {
 		collectAttribute(
 			attribute,
 			state,
@@ -270,6 +285,8 @@ export function collectElement(node: JSXElement, state: WalkState, walk: Semanti
 	}
 	state.currentStyleScopeClass = componentScopeClass;
 
+	if (hostNodeId && tagName?.toLowerCase() === 'textarea' && writesItsText(node, hostNodeId, state))
+		state.valueTextareas.add(node);
 	if (isHostElement) {
 		joinHostText(node, state);
 		if (hostNodeId) collectAttachDefaultStart(node,hostNodeId, state);
@@ -278,23 +295,30 @@ export function collectElement(node: JSXElement, state: WalkState, walk: Semanti
 	const previousProjectionScope = state.currentProjectionScope;
 	if (componentEdgeId) {
 		placeProjectedTextBeside(node, state);
-		state.currentProjectionScope = { componentEdgeId, hostNodeId: previousHost };
+		state.currentProjectionScope = {
+			componentEdgeId,
+			hostNodeId: previousHost,
+			armScope: state.currentArmScope,
+			asyncBoundaryId: state.currentAsyncBoundaryId,
+		};
 	}
 	const firstRead = state.graph.templateReads.length;
 	const detached = isHostElement && tagName ? detachedContentMode(tagName) : null;
-	for (const child of node.children.map(tsrxNode)) {
+	for (const child of node.children.flatMap(withoutFragments)) {
 		if (detached && isDetachedChild(detached, child)) {
 			refuseDynamicDetachedContent(child, tagName!, state);
 			continue;
 		}
 		state.currentTextTarget =
 			isHostElement && isTemplateExpressionChild(child)
-				? textExpressionTarget(node, child)
+				? state.valueTextareas.has(node)
+					? { kind: 'property', name: 'value' }
+					: childrenInRawText(node, child, textExpressionTarget(node, child, state))
 				: null;
-		if (isHostElement && child.type === 'JSXTryExpression') placeAsyncBoundary(node, child);
+		if (isHostElement && child.type === 'JSXTryExpression') placeAsyncBoundary(node, child, state);
 		walk(child, state);
 	}
-	if (componentEdgeId) hostProjectedTextBeside(firstRead, state);
+	if (componentEdgeId || isHostElement) hostTextBesideElement(firstRead, state);
 	state.currentProjectionScope = previousProjectionScope;
 	state.currentTextTarget = previousTextTarget;
 
@@ -324,7 +348,13 @@ function rowScope(state: WalkState): { readonly keyedRepeatId?: string } {
 }
 
 export function collectTemplateExpression(expression: Node | undefined, state: WalkState): void {
-	if (!state.currentHostNodeId || !expression) return;
+	if (!expression) return;
+	// Children of a component that is itself the root have no element around them here; the child brings it.
+	const childrenOfRoot =
+		!!state.currentProjectionScope &&
+		!state.currentProjectionScope.hostNodeId &&
+		!(state.currentArmScope && !state.currentArmScope.hostNodeId);
+	if (!state.currentHostNodeId && !childrenOfRoot) return;
 	if (readsShadowingRowItem(expression, state)) {
 		collectRowLocalReads(expression, state);
 		return;
@@ -335,31 +365,32 @@ export function collectTemplateExpression(expression: Node | undefined, state: W
 
 	if (!composite && refuseUnroutedExpression(expression, 'This text', state)) return;
 	collectRowLocalReads(expression, state);
+	const content = state.currentProjectionScope;
+	const inContent = !!content && content.hostNodeId === state.currentHostNodeId;
 	const armScoped =
-		!!state.currentArmScope && state.currentArmScope.hostNodeId === state.currentHostNodeId;
+		!!state.currentArmScope &&
+		state.currentArmScope.hostNodeId === state.currentHostNodeId &&
+		!(inContent && content.armScope === state.currentArmScope);
 	const armText = asyncArmTextTargets.get(expression);
 	const asyncArmScoped =
 		!armScoped &&
 		!armText &&
 		!!state.currentAsyncBoundaryId &&
 		!!state.currentHostNodeId &&
-		state.currentAsyncArmHostNodeId === state.currentHostNodeId;
-	// An arm re-renders its whole range, child edges included, so the arm wins.
-	const projected =
-		!armScoped &&
-		!asyncArmScoped &&
-		!!state.currentProjectionScope &&
-		state.currentProjectionScope.hostNodeId === state.currentHostNodeId;
+		state.currentAsyncArmHostNodeId === state.currentHostNodeId &&
+		!(inContent && content.asyncBoundaryId === state.currentAsyncBoundaryId);
+	const projected = !armScoped && !asyncArmScoped && inContent;
 
 	const read: SemanticTemplateRead = {
 		...rowScope(state),
-		hostNodeId: state.currentHostNodeId,
+		hostNodeId: state.currentHostNodeId ?? '',
 		...(joined ? { source: joined.source } : templateReadSource(composite, expression, state)),
 		...(NATIVE_FACTS ? expressionField(joined ? undefined : expression, state) : {}),
 		...(joined?.armHoles.length ? { armHoles: joined.armHoles } : {}),
 		sourceSpan: sourceSpan(expression, state.filename),
-		target: armText ?? state.currentTextTarget ?? { kind: 'text' },
+		target: armText?.target ?? state.currentTextTarget ?? { kind: 'text' },
 		asyncBoundaryId: state.currentAsyncBoundaryId ?? undefined,
+		...(armText?.mark ? { asyncArmMark: armText.mark } : {}),
 		...(armScoped ? { armScopeBranchSiteId: state.currentArmScope!.branchSiteId } : {}),
 		...(asyncArmScoped ? { armScopeBoundaryId: state.currentAsyncBoundaryId! } : {}),
 		...(projected
@@ -371,7 +402,7 @@ export function collectTemplateExpression(expression: Node | undefined, state: W
 		componentName: state.currentComponentName ?? undefined,
 	};
 	state.graph.templateReads.push(read);
-	const beside = projected ? projectedTextBeside.get(expression) : undefined;
+	const beside = armScoped || asyncArmScoped ? undefined : textBesideElement.get(expression);
 	if (beside) besideReads.set(read, beside);
 }
 
@@ -436,13 +467,48 @@ const joinedTextExpressions = new WeakMap<
 	} | null
 >();
 
+/**
+ * The text inside a textarea is its first value, and nothing follows it once someone types. A textarea whose own handler
+ * writes the state that text shows is that state's field, so its value follows.
+ */
+function writesItsText(host: JSXElement, hostNodeId: string, state: WalkState): boolean {
+	const hole = NATIVE_FACTS && state.nativeFacts ? null : textareaHole(host);
+	if (!hole) return false;
+	const semantic = state.semantic();
+	const spans = state.graph.events.flatMap((event) =>
+		event.hostNodeId === hostNodeId && event.handlerSpan ? reachedFunctionSpans(semantic, event.handlerSpan) : [],
+	);
+	const within = (at: number, span: { readonly start: number; readonly end: number }) => at >= span.start && at < span.end;
+	const written = state.graph.stateWrites.flatMap(({ target, targetSpan }) => {
+		if (!targetSpan || !spans.some((span) => within(targetSpan.start, span))) return [];
+		const binding = semantic.references.find(({ node }) => node.start === targetSpan.start)?.binding;
+		return binding ? [{ binding, path: splitStaticGraphPath(target).slice(1) }] : [];
+	});
+	return semantic.references.some(({ node, binding }) => {
+		if (!within(node.start, hole)) return false;
+		const path: string[] = [];
+		for (let at: Node | null = node, parent = semantic.parentOf(node); parent?.type === 'MemberExpression' && parent.object === at; parent = semantic.parentOf(at)) {
+			const key = staticKey(parent.property, parent.computed);
+			if (key === null) break;
+			path.push(key);
+			at = parent;
+		}
+		return written.some((write) => write.binding === binding && write.path.every((name, at) => (path[at] ?? name) === name));
+	});
+}
+
 // A text write replaces the host's whole text, so several interpolations update as one joined derive.
 function joinHostText(host: JSXElement, state: WalkState): void {
-	const children = renderedChildren(host);
+	const children = hostChildren(host, state);
 	const shapes = children.map(hostChildShape);
 	if (shapes.some((shape) => shape === 'node' || shape === 'dynamic')) {
 		for (const run of textRuns(shapes))
-			if (run.holes > 1 && runPosition(shapes, run) !== null)
+			if (
+				run.holes > 1 &&
+				(state.currentKeyedRepeatScopeIds.length === 0 ||
+					runPosition(shapes, run) !== null ||
+					elementBeside(children, shapes, run))
+			)
 				joinTextParts(
 					children
 						.slice(run.start, run.end)
@@ -451,43 +517,55 @@ function joinHostText(host: JSXElement, state: WalkState): void {
 				);
 		return;
 	}
-	joinTextParts(children, state);
+	const joined = joinTextParts(children, state);
+	const apart = !joined && isRawTextHost(host) ? fixedBesideChanging(children, state) : null;
+	if (apart) {
+		const props = readsOnlyProps(children, state);
+		state.graph.diagnostics.push({
+			...rawTextFixedPartDiagnostic({
+				tagName: getElementTagName(host)!,
+				fixed: expressionSource(apart.fixed, state.source),
+				changing: expressionSource(apart.changing, state.source),
+				node: apart.changing,
+				filename: state.filename,
+			}),
+			...(props && state.currentComponentName
+				? {
+						severity: 'warning' as const,
+						decidedByProps: { componentName: state.currentComponentName, props },
+					}
+				: {}),
+		});
+	}
 }
 
-// Where a projected text run sits beside an element of the same children: the element and the target beside it.
-const projectedTextBeside = new WeakMap<Node, ProjectedTextBeside>();
+// Where a text run that no child count finds sits beside an element of the same children: the element and the target beside it.
+const textBesideElement = new WeakMap<Node, TextBesideElement>();
 
 // Projected text has no element of its own here, but beside a projected element it is that element's sibling text node.
 function placeProjectedTextBeside(node: JSXElement, state: WalkState): void {
-	if (state.currentArmScope && state.currentArmScope.hostNodeId === state.currentHostNodeId)
-		return;
-	if (state.currentAsyncBoundaryId && state.currentAsyncArmHostNodeId === state.currentHostNodeId)
-		return;
 	if (state.currentKeyedRepeatScopeIds.length > 0) return;
-	const children = renderedChildren(node);
+	const children = node.children.flatMap(withoutFragments);
 	const shapes = children.map(hostChildShape);
 	for (const run of textRuns(shapes)) {
-		const after = shapes[run.end] === 'node' ? children[run.end] : undefined;
-		const before = shapes[run.start - 1] === 'node' ? children[run.start - 1] : undefined;
-		const element = after ?? before;
-		if (!element) continue;
-		const sibling = after ? 'previous' : 'next';
+		const beside = elementBeside(children, shapes, run);
+		if (!beside) continue;
+		const { element, sibling } = beside;
 		const parts = children
 			.slice(run.start, run.end)
 			.filter((_, at) => shapes[run.start + at] !== 'none');
 		const holes = parts.filter(isTemplateExpressionChild);
-		const anchor = element.type === 'ExpressionStatement' ? (element.expression) : element;
 		if (run.holes > 1) {
 			if (!joinTextParts(parts, state)) continue;
-			projectedTextBeside.set(holes[0]!.expression, {
-				element: anchor,
+			textBesideElement.set(holes[0]!.expression, {
+				element,
 				target: { kind: 'text', sibling },
 			});
 			continue;
 		}
 		const hole = holes[0]!;
-		projectedTextBeside.set(hole.expression, {
-			element: anchor,
+		textBesideElement.set(hole.expression, {
+			element,
 			target: { kind: 'text', ...holeAffixes(parts, hole), sibling },
 		});
 	}
@@ -509,15 +587,15 @@ function holeAffixes(
 	return { ...(prefix ? { prefix } : {}), ...(suffix ? { suffix } : {}) };
 }
 
-type ProjectedTextBeside = {
+type TextBesideElement = {
 	readonly element: Node;
 	readonly target: SemanticTemplateBindingTarget;
 };
 
-const besideReads = new WeakMap<SemanticTemplateRead, ProjectedTextBeside>();
+const besideReads = new WeakMap<SemanticTemplateRead, TextBesideElement>();
 
-// The element a projected text sits beside may come after it, so its host is known once the children are walked.
-function hostProjectedTextBeside(firstRead: number, state: WalkState): void {
+// The element a text sits beside may come after it, so its host is known once the children are walked.
+function hostTextBesideElement(firstRead: number, state: WalkState): void {
 	const reads = state.graph.templateReads;
 	for (let at = firstRead; at < reads.length; at++) {
 		const beside = besideReads.get(reads[at]!);
@@ -529,55 +607,51 @@ function hostProjectedTextBeside(firstRead: number, state: WalkState): void {
 
 // Text-only children render as one text node the child writes with its `{children}`
 // update, so the edge hands the child that text's live value.
-function routeProjectedText(node: JSXElement,edgeId: string, state: WalkState): void {
-	// An arm re-renders its whole range, the edge included.
-	if (state.currentArmScope && state.currentArmScope.hostNodeId === state.currentHostNodeId)
-		return;
+function routeProjectedText(node: JSXElement, edgeId: string, state: WalkState): void {
 	if (state.currentKeyedRepeatScopeIds.length > 0) return;
-	const children = renderedChildren(node);
+	const children = node.children.flatMap(withoutFragments);
 	const values = children.filter(isTemplateExpressionChild);
 	if (values.length === 0) return;
 	const expression = values[0]!.expression;
 	const route =
-		children.length === 1 && !isProjectedChildren(expression)
+		children.length === 1
 			? directTextRoute(expression, state)
 			: null;
 	const text = route ?? joinTextParts(children, state, 1);
-	const endText = text ? undefined : projectedEndText(children, state);
-	if (!text && !endText) return;
+	const markedTexts = text ? [] : markProjectedTexts(node, state);
+	if (!text && markedTexts.length === 0) return;
 	const edges = state.graph.componentEdges;
 	const at = edges.findIndex((edge) => edge.id === edgeId);
 	const edge = edges[at];
 	if (edge)
-		edges[at] = { ...edge, children: { ...edge.children, ...(text ? { text } : { endText }) } };
+		edges[at] = { ...edge, children: { ...edge.children, ...(text ? { text } : { markedTexts }) } };
 }
 
-// Text opening or closing mixed children beside a component has no element here to sit beside, so the child's `{children}` hole locates it.
-function projectedEndText(
-	children: ReadonlyArray<Node>,
+// Text with no element of these children beside it is found by the comment in front of it, in whatever element the child puts `{children}`.
+function markProjectedTexts(
+	node: JSXElement,
 	state: WalkState,
-): NonNullable<SemanticComponentEdge['children']['endText']> | undefined {
+): NonNullable<SemanticComponentEdge['children']['markedTexts']> {
+	const children = hostChildren(node, state);
 	const shapes = children.map(hostChildShape);
-	const runs = textRuns(shapes);
-	const opening = runs[0]?.start === 0 ? runs[0] : undefined;
-	const closing = runs.at(-1)?.end === shapes.length ? runs.at(-1) : undefined;
-	for (const [run, end] of [
-		[opening, 'start'],
-		[closing, 'end'],
-	] as const) {
-		const neighbour = run && children[end === 'start' ? run.end : run.start - 1];
-		if (!run || !neighbour || hostChildShape(neighbour) !== 'dynamic') continue;
-		if (isTemplateExpressionChild(neighbour)) continue;
-		const parts = children
-			.slice(run.start, run.end)
-			.filter((_, at) => shapes[run.start + at] !== 'none');
-		const lone = parts.length === 1 && parts[0]!;
+	return children.flatMap((child, at) => {
+		const mark = textMark(child);
+		if (!mark) return [];
+		const hole = children[at + 1]!;
+		if (projectsChildren(hole)) {
+			const read = directTextRoute(hole.expression, state);
+			return read ? [{ ...read, mark }] : [];
+		}
+		const run = textRuns(shapes).find((candidate) => candidate.start === at + 1)!;
+		const parts = children.slice(run.start, run.end).filter((_, part) => shapes[run.start + part] !== 'none');
+		const lone = parts.length === 1 ? parts[0]! : null;
 		const text =
 			(lone && isTemplateExpressionChild(lone) && directTextRoute(lone.expression, state)) ||
 			joinTextParts(parts, state, 1);
-		if (text) return { ...text, at: end };
-	}
-	return undefined;
+		if (text) return [{ ...text, mark }];
+		for (const part of parts) if (isTemplateExpressionChild(part)) refuseUnplacedText(part.expression, state);
+		return [];
+	});
 }
 
 // A lone interpolation naming a graph node is that node, as the same value in an attribute would be.
@@ -607,7 +681,7 @@ function directTextRoute(
 function joinedValue(value: Node,state: WalkState): ReturnType<typeof inlineRenderLocals> | null {
 	const opaque = !pureCompositeReadSources(value, state, TEMPLATE_READ_OPTIONS);
 	if (opaque && holdsMarkupOrWrite(value)) return null;
-	const inlineFunctions = opaque && callsBodyFunction(value, state);
+	const inlineFunctions = namesBodyFunction(value, state);
 	const inlined = inlineRenderLocals(value, state, { catchErrors: true, inlineFunctions });
 	return inlineFunctions &&
 		inlined.kind === 'inlined' &&
@@ -811,18 +885,30 @@ function textPartValue(node: Node): string {
 	return literalContainerText(node) ?? staticTextValue(node);
 }
 
+// A prefix, even an empty one, says that the write owns all the text there.
+function childrenInRawText(
+	host: JSXElement,
+	child: Node,
+	target: SemanticTemplateBindingTarget,
+): SemanticTemplateBindingTarget {
+	return target.kind === 'text' && isRawTextHost(host) && projectsChildren(child)
+		? { ...target, prefix: target.prefix ?? '' }
+		: target;
+}
+
 function textExpressionTarget(
 	host: JSXElement,
 	expressionChild: Node,
+	state: WalkState,
 ): SemanticTemplateBindingTarget {
-	const children = renderedChildren(host);
+	const children = hostChildren(host, state);
 	// Projected children update only when an edge routes them as text, so their own hole is text.
 	const shapes = children.map((child) => {
 		const shape = hostChildShape(child);
 		return child === expressionChild && shape === 'dynamic' ? 'hole' : shape;
 	});
 	if (shapes.some((shape) => shape === 'node' || shape === 'dynamic'))
-		return textNodeTarget(children, shapes, children.indexOf(expressionChild));
+		return textNodeTarget(children, shapes, children.indexOf(expressionChild), state);
 	const expressionChildren = children.filter(isTemplateExpressionChild);
 	if (expressionChildren.length !== 1 || expressionChildren[0] !== expressionChild) {
 		return { kind: 'text' };
@@ -851,6 +937,7 @@ function textExpressionTarget(
 type HostChildShape = 'text' | 'hole' | 'none' | 'node' | 'dynamic';
 
 function hostChildShape(child: Node): HostChildShape {
+	if (isTextSeparator(child)) return 'node';
 	if (isStaticTextPart(child)) return textPartValue(child) ? 'text' : 'none';
 	if (isTemplateExpressionChild(child)) {
 		if (child.expression.type === 'JSXEmptyExpression') return 'none';
@@ -883,10 +970,10 @@ const asyncBoundaryPlacements = new WeakMap<
 	{ readonly before: number | null; readonly after: number | null }
 >();
 
-const asyncArmTextTargets = new WeakMap<Node, SemanticTemplateBindingTarget>();
+const asyncArmTextTargets = new WeakMap<Node, { readonly target: SemanticTemplateBindingTarget; readonly mark?: string }>();
 
-function placeAsyncBoundary(host: JSXElement, boundary: Node): void {
-	const children = renderedChildren(host);
+function placeAsyncBoundary(host: JSXElement, boundary: Node, state: WalkState): void {
+	const children = hostChildren(host, state);
 	const at = children.indexOf(boundary);
 	if (at < 0) return;
 	const shapes = children.map(hostChildShape);
@@ -904,8 +991,22 @@ export function placeAsyncArmText(boundary: Node, arm: Node, state: WalkState): 
 	const fragment = body.length === 1 ? body[0] : undefined;
 	if (fragment?.type !== 'JSXFragment') return;
 	const children = renderedChildren(fragment);
+	// A row writes its own runs of text.
+	if (state.currentKeyedRepeatScopeIds.length === 0) {
+		for (const run of textRuns(children.map(hostChildShape)).reverse()) {
+			const parts = children.slice(run.start, run.end);
+			// The same text in two parts of a block shares one write, so it shares one name.
+			const text = parts.map((part) =>
+				isTemplateExpressionChild(part) ? `{${expressionSource(part.expression, state.source)}}` : textPartValue(part),
+			);
+			const mark = `t:${shortHash(`${state.graph.moduleId}:${boundary.start}:${text.join('')}`)}`;
+			children.splice(run.start, 0, textSeparator(parts[0]!, mark));
+		}
+		placedChildren.set(fragment, children);
+	}
 	const shapes = children.map(hostChildShape);
 	for (const run of textRuns(shapes)) {
+		const mark = run.start > 0 ? textMark(children[run.start - 1]!) : undefined;
 		const armBefore = staticNodeCount(shapes.slice(0, run.start));
 		const armAfter = staticNodeCount(shapes.slice(run.end));
 		const textNode =
@@ -921,15 +1022,11 @@ export function placeAsyncArmText(boundary: Node, arm: Node, state: WalkState): 
 		const holes = parts.filter(isTemplateExpressionChild);
 		if (run.holes > 1) {
 			if (!joinTextParts(parts, state)) continue;
-			asyncArmTextTargets.set(holes[0]!.expression, { kind: 'text', textNode });
+			asyncArmTextTargets.set(holes[0]!.expression, { target: { kind: 'text', textNode }, mark });
 			continue;
 		}
 		const hole = holes[0]!;
-		asyncArmTextTargets.set(hole.expression, {
-			kind: 'text',
-			...holeAffixes(parts, hole),
-			textNode,
-		});
+		asyncArmTextTargets.set(hole.expression, { target: { kind: 'text', ...holeAffixes(parts, hole), textNode }, mark });
 	}
 }
 
@@ -938,32 +1035,219 @@ function textNodeTarget(
 	children: ReadonlyArray<Node>,
 	shapes: ReadonlyArray<HostChildShape>,
 	index: number,
+	state: WalkState,
 ): SemanticTemplateBindingTarget {
 	const run = textRuns(shapes).find(
 		(candidate) => candidate.start <= index && index < candidate.end,
 	);
-	const textNode = run ? runPosition(shapes, run) : null;
-	if (!run || textNode === null) return { kind: 'text' };
-	const hole = children[index]!;
+	const hole = run && children[index]!;
+	if (!hole || !isTemplateExpressionChild(hole)) return { kind: 'text' };
+	const { expression } = hole;
 	// The joined derive already spells the run's static text.
-	if (run.holes > 1)
-		return isTemplateExpressionChild(hole) && joinedTextExpressions.has(hole.expression)
-			? { kind: 'text', textNode }
-			: { kind: 'text' };
-	const { start, end } = run;
-	let prefix = '';
-	let suffix = '';
-	for (let at = start; at < end; at++) {
-		if (shapes[at] !== 'text') continue;
-		if (at < index) prefix += textPartValue(children[at]!);
-		else suffix += textPartValue(children[at]!);
-	}
-	return {
-		kind: 'text',
-		...(prefix ? { prefix } : {}),
-		...(suffix ? { suffix } : {}),
-		textNode,
+	if (run.holes > 1 && !joinedTextExpressions.has(expression)) return { kind: 'text' };
+	const target = {
+		kind: 'text' as const,
+		...(run.holes > 1
+			? {}
+			: holeAffixes(
+					children.slice(run.start, run.end).filter((_, at) => shapes[run.start + at] !== 'none'),
+					hole,
+				)),
 	};
+	const textNode = runPosition(shapes, run);
+	if (textNode !== null) return { ...target, textNode };
+	// A row writes its own runs of text.
+	if (state.currentKeyedRepeatScopeIds.length > 0) return { kind: 'text' };
+	const beside = elementBeside(children, shapes, run);
+	if (!beside) {
+		const mark = run.start > 0 ? textMark(children[run.start - 1]!) : undefined;
+		return mark ? { ...target, mark } : { kind: 'text' };
+	}
+	textBesideElement.set(expression, {
+		element: beside.element,
+		target: { ...target, sibling: beside.sibling },
+	});
+	return { kind: 'text' };
+}
+
+// The page would have to guess which of the element's texts to write.
+function refuseUnplacedText(expression: Node, state: WalkState): void {
+	const scope = {
+		bindings: graphBindingMap(state.graph, state.currentSharedDefinitionId, state.currentComponentName ?? undefined),
+		aliases: semanticAliasMap(state.graph, state.currentSharedDefinitionId, state.currentComponentName ?? undefined),
+	};
+	if (!readsUnroutedGraphCell(expression, state, scope, TEMPLATE_READ_OPTIONS, true)) return;
+	state.graph.diagnostics.push(
+		textUnplacedDiagnostic({
+			source: expressionSource(expression, state.source),
+			node: expression,
+			filename: state.filename,
+		}),
+	);
+}
+
+// The element right beside a run of text, which finds the text whatever else its parent holds.
+function elementBeside(
+	children: ReadonlyArray<Node>,
+	shapes: ReadonlyArray<HostChildShape>,
+	run: TextRun,
+): { readonly element: Node; readonly sibling: 'previous' | 'next' } | null {
+	for (const [at, sibling] of [
+		[run.end, 'previous'],
+		[run.start - 1, 'next'],
+	] as const) {
+		const child = shapes[at] === 'node' ? children[at]! : null;
+		if (!child || isTextSeparator(child)) continue;
+		return {
+			element: child.type === 'ExpressionStatement' ? child.expression : child,
+			sibling,
+		};
+	}
+	return null;
+}
+
+// A comment put between two children stands in the list as an empty expression of its own.
+const textSeparators = new WeakMap<Node, { readonly mark?: string }>();
+
+function textSeparator({ start, end }: Node, mark?: string): Node {
+	const separator: Node = { type: 'JSXEmptyExpression', start, end };
+	textSeparators.set(separator, { mark });
+	return separator;
+}
+
+const placedChildren = new WeakMap<Node, Node[]>();
+
+/** What a fragment renders: its children, with the comments that name the texts of a @try part. The parsed tree is shared, so they never go into it. */
+export const fragmentChildren = (fragment: JSXFragment): ReadonlyArray<Node> => placedChildren.get(fragment) ?? fragment.children;
+
+/** An element's or component's children, with a comment wherever text would run into `{children}` or could not be found again. */
+export function hostChildren(host: JSXElement, state?: WalkState): Node[] {
+	const placed = placedChildren.get(host);
+	if (placed) return placed;
+	const children = host.children.flatMap(withoutFragments);
+	// The parser reads a comment in a <title> as text, and all its text is one node.
+	if (!state || isRawTextHost(host)) return children;
+	const separated = separateFixedText(separateProjectedText(children), state);
+	// A row writes its own runs of text, and an arm draws its whole range again.
+	const marked =
+		state.currentKeyedRepeatScopeIds.length > 0 ||
+		(state.currentArmScope &&
+			state.currentArmScope.hostNodeId === state.currentHostNodeId &&
+			!isComponentNode(host))
+			? separated
+			: markUnplacedText(separated, isHostNode(host), state.graph.moduleId);
+	placedChildren.set(host, marked);
+	return marked;
+}
+
+// A fragment adds no node of its own, so what it holds stands straight in the element around it.
+function withoutFragments(child: Node): Node[] {
+	if (child.type === 'JSXFragment') return child.children.flatMap(withoutFragments);
+	return isIgnorableJsxTextNode(child) ? [] : [child];
+}
+
+function isRawTextHost(node: JSXElement): boolean {
+	const tagName = getElementTagName(node);
+	return !!tagName && isHostTagName(tagName) && detachedContentMode(tagName) === 'elements';
+}
+
+function isComponentNode(node: JSXElement): boolean {
+	const tagName = getElementTagName(node);
+	return !!tagName && !isHostTagName(tagName);
+}
+
+function isHostNode(node: JSXElement): boolean {
+	const tagName = getElementTagName(node);
+	return tagName ? isHostTagName(tagName) : !!getDynamicTagExpression(node);
+}
+
+function separateProjectedText(children: Node[]): Node[] {
+	if (!children.some(projectsChildren)) return children;
+	const crowded = textRuns(children.map(runShape)).filter(
+		(run) => run.holes > 1 || children.slice(run.start, run.end).some(isStaticTextPart),
+	);
+	return children.flatMap((child, at) => {
+		const apart = projectsChildren(child) || projectsChildren(children[at - 1]);
+		return apart && crowded.some((run) => at > run.start && at < run.end)
+			? [textSeparator(child), child]
+			: [child];
+	});
+}
+
+function fixedBesideChanging(
+	children: ReadonlyArray<Node>,
+	state: WalkState,
+): { readonly fixed: Node; readonly changing: Node } | null {
+	const values = children
+		.filter(isTemplateExpressionChild)
+		.map((child) => child.expression)
+		.filter((value) => !isProjectedChildren(value));
+	const fixed = values.find(
+		(value) => (joinedValue(value, state) ?? inlineRenderLocals(value, state, { catchErrors: true })).kind === 'render-local',
+	);
+	const changing = fixed && values.find((value) => collectGraphDependencies(value, state).length > 0);
+	return changing ? { fixed, changing } : null;
+}
+
+// The props these texts read, when nothing else in them can change.
+function readsOnlyProps(children: ReadonlyArray<Node>, state: WalkState): string[] | null {
+	const names = children.flatMap((child) =>
+		collectGraphDependencies(child, state).map(({ graphNodeId, path }) =>
+			graphNodeId === PROTOCOL_PROPS_GRAPH_NODE_ID
+				? path[0]
+				: graphNodeId.startsWith(PROTOCOL_PROP_GRAPH_NODE_PREFIX)
+					? graphNodeId.slice(PROTOCOL_PROP_GRAPH_NODE_PREFIX.length)
+					: undefined,
+		),
+	);
+	return names.every((name) => name !== undefined) ? [...new Set(names)] : null;
+}
+
+// What the body worked out once cannot be spelled again in the browser, so text that changes beside it gets a node of its own.
+function separateFixedText(children: Node[], state: WalkState): Node[] {
+	if (state.currentSharedDefinitionId || state.currentKeyedRepeatScopeIds.length > 0) return children;
+	const mixed = textRuns(children.map(runShape)).filter((run) => {
+		if (run.holes < 2) return false;
+		return !!fixedBesideChanging(children.slice(run.start, run.end), state);
+	});
+	return children.flatMap((child, at) => {
+		const between = mixed.some((run) => at > run.start && at < run.end);
+		const holds = (node: Node | undefined) => !!node && isTemplateExpressionChild(node);
+		return between && (holds(child) || holds(children[at - 1])) ? [textSeparator(child), child] : [child];
+	});
+}
+
+// Texts of several files can stand in one element, so a mark is named by its file too.
+function markUnplacedText(children: Node[], isHost: boolean, moduleId: string): Node[] {
+	const shapes = children.map(hostChildShape);
+	if (!shapes.includes('dynamic')) return children;
+	const marks = new Map<Node, string>();
+	for (const run of textRuns(children.map(runShape))) {
+		const own = shapes.map((shape, at) => (at >= run.start && at < run.end ? runShape(children[at]!) : shape));
+		if ((isHost && runPosition(own, run) !== null) || elementBeside(children, own, run)) continue;
+		if (children.length === run.end - run.start) continue;
+		marks.set(children[run.start]!, `t:${shortHash(`${moduleId}:${children[run.start]!.start}`)}`);
+	}
+	return children.flatMap((child) =>
+		marks.has(child) ? [textSeparator(child, marks.get(child)), child] : [child],
+	);
+}
+
+function projectsChildren(node: Node | undefined): node is JSXExpressionContainer {
+	return node?.type === 'JSXExpressionContainer' && isProjectedChildren(node.expression);
+}
+
+function runShape(node: Node): HostChildShape {
+	return projectsChildren(node) ? 'hole' : hostChildShape(node);
+}
+
+export function isTextSeparator(node: Node): boolean {
+	return textSeparators.has(node);
+}
+
+/** The comment text that finds the text behind it. */
+export function textMark(node: Node): string | undefined {
+	return textSeparators.get(node)?.mark;
 }
 
 type TextRun = { readonly start: number; readonly end: number; readonly holes: number };
@@ -1669,7 +1953,7 @@ function collectAttribute(
 						span: handler?.span,
 					}),
 				);
-			const strayCancel = syncPolicy ? uncoveredSyncPolicyCall(handler?.node, state) : null;
+			const strayCancel = syncPolicy ? uncoveredSyncPolicyCall(attributeName, handler?.node, state) : null;
 			if (strayCancel) {
 				state.graph.diagnostics.push(
 					secondSyncPolicyCancelDiagnostic(attributeName, strayCancel, state),
@@ -1876,16 +2160,12 @@ function collectAttribute(
 	if (conditionalClass) {
 		// A test that is not a plain graph read resolves to no graph node later, so
 		// without this computed the whole record is dropped and the class never moves.
-		const composite = collectCompositeTemplateExpression(
-			conditionalClass.test,
-			state,
-			TEMPLATE_READ_OPTIONS,
-		);
+		const composite = attributeComposite(conditionalClass.test, state);
 		if (expressionValue) collectRowLocalReads(expressionValue, state);
 		state.graph.templateReads.push({
 			...rowScope(state),
 			hostNodeId,
-			source: expressionSource(conditionalClass.test, state.source),
+			...templateReadSource(composite, conditionalClass.test, state),
 			...(NATIVE_FACTS ? expressionField(conditionalClass.test, state) : {}),
 			sourceSpan: sourceSpan(conditionalClass.test, state.filename),
 			target: conditionalClass.target,
@@ -1947,11 +2227,7 @@ function collectAttribute(
 			return;
 		}
 		// A recombined value resolves to no graph node, so without this nothing subscribes it.
-		const composite =
-			collectCompositeTemplateExpression(expressionValue, state, TEMPLATE_READ_OPTIONS) ??
-			liftArmModuleValue(expressionValue, state) ??
-			liftArmShownValue(expressionValue, state) ??
-			liftRenderLocalComposite(expressionValue, state, TEMPLATE_READ_OPTIONS);
+		const composite = attributeComposite(expressionValue, state);
 		if (
 			!composite &&
 			refuseUnroutedExpression(expressionValue, `Attribute \`${attributeName}\``, state)
@@ -1974,6 +2250,15 @@ function collectAttribute(
 		});
 		walk(expressionValue, state);
 	}
+}
+
+function attributeComposite(value: Node, state: WalkState) {
+	return (
+		collectCompositeTemplateExpression(value, state, TEMPLATE_READ_OPTIONS) ??
+		liftArmModuleValue(value, state) ??
+		liftArmShownValue(value, state) ??
+		liftRenderLocalComposite(value, state, TEMPLATE_READ_OPTIONS)
+	);
 }
 
 /**
@@ -2729,7 +3014,8 @@ function bindingTargetForAttribute(
 	};
 }
 
-function isDomPropertyBindingName(attributeName: string): boolean {
+/** A name whose attribute only sets where a control starts: what it shows later is its property. */
+export function isDomPropertyBindingName(attributeName: string): boolean {
 	return attributeName === 'value' || attributeName === 'checked' || attributeName === 'selected';
 }
 
@@ -2935,6 +3221,7 @@ function carriedBehaviorFunction(
 		leaveCaptureOwned: true,
 		leaveRowItems: true,
 		inlineFunctions: true,
+		refuseLets: true,
 	});
 	if (inlined.kind !== 'inlined') {
 		if (ownReadsLower) refuseBehaviorRenderLocal(fn, inlined.name, state);

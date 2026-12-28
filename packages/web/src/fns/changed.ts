@@ -1,4 +1,4 @@
-/** A call that changed state in place: once it returns, each path it wrote is marked changed. */
+/** A call that changed state in place: each path it wrote is marked changed once it returns, and the whole state once a promise it returned settles. */
 export function marklessChanged<T>(
 	graph: {
 		read(graphNodeId: string, path?: ReadonlyArray<string>): unknown;
@@ -13,5 +13,8 @@ export function marklessChanged<T>(
 		const array = path.at(-1) === 'length' && Array.isArray(graph.read(graphNodeId, parent));
 		graph.changed({ graphNodeId, path: array ? parent : path });
 	}
-	return result;
+	if (!(result instanceof Promise)) return result;
+	// By then a path can name another row, so all of the state counts as changed.
+	const settled = () => changes.forEach(([graphNodeId]) => graph.changed({ graphNodeId, path: [] }));
+	return result.finally(settled) as T;
 }

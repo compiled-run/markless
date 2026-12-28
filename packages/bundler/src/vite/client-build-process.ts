@@ -1,8 +1,10 @@
 // Child process entry: builds one app's client environment, then writes what the later environments read.
 import { readFileSync, writeFileSync } from 'node:fs';
 import type { Plugin, ViteBuilder } from 'vite';
+import type { ClientBuildHandoff } from '../types.ts';
 import {
 	CLIENT_CONFIG_MISMATCH_EXIT,
+	clientBuildFailureReason,
 	configDifferences,
 	configFingerprint,
 	MARKLESS_VITE_PLUGIN_NAME,
@@ -12,7 +14,7 @@ import {
 } from './separate-client-build.ts';
 
 type ClientBuildPlugin = Plugin & {
-	api: { buildClientOnly(builder: ViteBuilder, handoffFile: string): Promise<void> };
+	api: { buildClientOnly(builder: ViteBuilder): Promise<ClientBuildHandoff> };
 };
 
 reportClientBuildProgress();
@@ -31,9 +33,10 @@ try {
 	) as ClientBuildPlugin | undefined;
 	if (!plugin)
 		throw new Error(`${MARKLESS_VITE_PLUGIN_NAME} is missing from the reloaded config.`);
-	await plugin.api.buildClientOnly(builder, request.handoffFile);
+	writeFileSync(request.handoffFile, JSON.stringify(await plugin.api.buildClientOnly(builder)));
 	process.exit(0);
 } catch (error) {
 	console.error(error);
+	writeFileSync(request.handoffFile, JSON.stringify(clientBuildFailureReason(error)));
 	process.exit(1);
 }

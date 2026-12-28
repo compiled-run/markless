@@ -116,6 +116,8 @@ export const REFRESH_MARKS: ReadonlyArray<string> = ['web/fns/busy-elements', 'w
 const HELD_INPUTS = ['web/fns/held-inputs-plane'];
 // A chain one block shows, kept matched after a failed link.
 const SHOWN_CHAIN = ['web/fns/chain-shown'];
+// Keeps a @try waiting while one inside it that has no @pending does.
+const BLOCKING_TRY = ['web/fns/blocking-try'];
 const BEHAVIOR = ['web/resume-behaviors'];
 // A shared() instance that outlives the page: its binding at wake.
 const SHARED_INSTANCES = ['web/fns/shared-instances'];
@@ -133,6 +135,7 @@ export const RUNTIME_CAPABILITY_MODULE_IDS: ReadonlyArray<string> = [
 	...ASYNC_BOUNDARY,
 	...HELD_INPUTS,
 	...SHOWN_CHAIN,
+	...BLOCKING_TRY,
 	...SHARED_INSTANCES,
 	...ARM_GATE,
 	...OWNER_PLACEMENT,
@@ -274,6 +277,12 @@ type RuntimeDemandInput = {
 	readonly asyncArmsSeedShared?: boolean;
 	/** This module or one it imports has async values (the analyzer's `asyncPlanes`), which a save asks again. */
 	readonly loadsValues?: boolean;
+	/** An `@if`, a `@try` or a row of this module or one it renders holds a handler that cancels (the analyzer's `blockCancels`). */
+	readonly blockCancels?: boolean;
+	/** A list draws for its rows a component with a `@for` inside an `@if` (the analyzer's `closedRowLists`). */
+	readonly closedRowLists?: boolean;
+	/** A @try of this module or one it imports holds a @try without a `@pending`. */
+	readonly blockingTry?: boolean;
 	/** Whether the handler that starts at this source offset can send a request. */
 	readonly sendsRequest?: (handlerStart: number | undefined) => boolean;
 	/** The page follows a query-only navigation in place, which changes its own props (the analyzer's `pageQueryInPlace`). */
@@ -284,7 +293,11 @@ export function createRuntimeDemandMap(
 	input: RuntimeDemandInput,
 	demandClass: RuntimeDemandClass,
 ): RuntimeDemandMapArtifact {
-	const map = demandMapOf(input, demandClass);
+	// The start code installs one row loader for the page, so every list there that builds rows loads this one.
+	const rowStandIns = (input.protocolView.keyedRepeats ?? []).some(drawsRowArms)
+		? { rowStandIns: [{ replaces: ROW_COMPONENT_MINT[0]!, loads: ROW_ARM_MINT[0]! }] }
+		: {};
+	const map = { ...demandMapOf(input, demandClass), ...rowStandIns };
 	const { owners, view } = propDecidedRows(input);
 	if (owners.length === 0) return map;
 	const served = demandMapOf({ ...input, protocolView: view }, demandClass);
@@ -295,7 +308,11 @@ export function createRuntimeDemandMap(
 		...map,
 		propDecidedRows: {
 			owners,
-			map: { ...served, unknownRecordModuleIds: unique([...served.unknownRecordModuleIds, ...unasked]) },
+			map: {
+				...served,
+				unknownRecordModuleIds: unique([...served.unknownRecordModuleIds, ...unasked]),
+				...rowStandIns,
+			},
 		},
 	};
 }
@@ -472,6 +489,8 @@ function demandMapOf(
 			? { freshSharedSeeds: true as const }
 			: {}),
 		...(armWidgets.length > 0 ? { armWidgets } : {}),
+		...(input.blockCancels ? { blockCancels: true as const } : {}),
+		...(input.closedRowLists ? { closedRowLists: true as const } : {}),
 		recordKinds: recordKindPhases({ scalarEvents, scalarRows }),
 		symbols,
 		payloadRecords,
@@ -479,6 +498,7 @@ function demandMapOf(
 		armActions,
 		capabilityModuleIds: [
 			...capabilityModuleIds(input.symbolResolver, input.protocolView, input.protocolState),
+			...(input.blockingTry ? BLOCKING_TRY : []),
 			// A cancel passed as a prop lands on a child's record only when the page composes it.
 			...((Array.isArray(input.componentEdges)
 				? (input.componentEdges as ReadonlyArray<SemanticComponentEdge>)
@@ -933,7 +953,7 @@ function isScalarWriteOnlyEventSymbol(
 		return !!write.updateOperator && eventHandlerBodyAllowsScalarLeaf(symbol, write);
 	if (write.operation !== 'assign' || write.assignmentOperator) return false;
 	if (
-		literalValueSource(write.valueSource) === null &&
+		!write.plainValue &&
 		!localPathValueSource(write.valueSource, localNames)
 	) {
 		return false;
@@ -950,7 +970,8 @@ function isScalarTextUpdateSymbol(
 		target.trueValue === undefined &&
 		target.falseValue === undefined &&
 		target.textNode === undefined &&
-		target.sibling === undefined
+		target.sibling === undefined &&
+		target.mark === undefined
 	);
 }
 
@@ -1058,27 +1079,6 @@ function isAuthoredWrite(
 const isIdentifierNamed = (node: Node, name: string): boolean =>
 	node.type === 'Identifier' && node.name === name;
 
-function literalValueSource(source: string | undefined): string | null {
-	if (!source) return null;
-	const trimmed = source.trim();
-	if (/^-?\d+(?:\.\d+)?$/.test(trimmed)) return trimmed;
-	if (
-		trimmed === 'true' ||
-		trimmed === 'false' ||
-		trimmed === 'null' ||
-		trimmed === 'undefined'
-	) {
-		return trimmed;
-	}
-	if (
-		(trimmed.startsWith("'") && trimmed.endsWith("'")) ||
-		(trimmed.startsWith('"') && trimmed.endsWith('"'))
-	) {
-		return JSON.stringify(trimmed.slice(1, -1));
-	}
-	return null;
-}
-
 function localPathValueSource(
 	source: string | undefined,
 	localNames: ReadonlySet<string>,
@@ -1095,12 +1095,6 @@ function localValuePath(
 	return parts.length >= 2 && parts.every(isIdentifierName) && localNames.has(parts[0] ?? '')
 		? parts
 		: null;
-}
-
-function literalPlanValue(source: string | undefined): unknown {
-	const literal = literalValueSource(source);
-	if (literal === null) return undefined;
-	return JSON.parse(literal);
 }
 
 function writesDemandNonTextRuntime(
@@ -1649,12 +1643,12 @@ function planWriteShape(
 		};
 	}
 	const localPath = localValuePath(write.valueSource, localNames);
-	if (literalValueSource(write.valueSource) === 'undefined') {
+	if (write.plainValue && write.plainValue.value === undefined) {
 		return { kind: 'assign', valueKind: 'undefined' };
 	}
 	return {
 		kind: 'assign',
-		...(localPath ? { localPath } : { value: literalPlanValue(write.valueSource) }),
+		...(localPath ? { localPath } : { value: write.plainValue?.value }),
 	};
 }
 

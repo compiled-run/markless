@@ -215,6 +215,7 @@ export function materializeArmRecords(input: ArmMaterializeInput) {
 			byHostId.has(repeat.parentHostNodeId),
 		),
 		branches: materializeArmBranchRecords(input),
+		asyncBoundaries: input.armRecords.asyncBoundaries,
 	};
 }
 

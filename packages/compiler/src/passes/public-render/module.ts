@@ -16,7 +16,9 @@ import { collectSeedChildrenDiagnostics } from './seed-children-diagnostics.ts';
 import { collectPlainExports } from './plain-exports.ts';
 import { hasExecutableBodyStatements, sharedInstanceLocalNames } from './render-body.ts';
 import { sameModuleSsrComponentNames, ssrComponentFunctionName } from './same-module.ts';
-import { componentPropNames } from './shared.ts';
+import { componentPropNames, moduleScopeDeclarations } from './shared.ts';
+import { componentValueReads, moduleComponentNames } from '../semantic-graph/component-values.ts';
+import { moduleSemantics } from '../semantic-graph/shared-ast.ts';
 import { TYPE_STRIP_PARAMETER_PROPERTY_CODE } from '../semantic-graph/parameter-properties.ts';
 
 export { firstComponentRoot, planPublicRender, selectPublicRenderRoot } from './plan.ts';
@@ -95,23 +97,7 @@ export function emitPublicRenderModule(input: PublicRenderModuleInput): PublicRe
 		root && ssrModuleSource ? sameModuleSsrComponentNames(input, ast, root.componentName) : [];
 	const ssrComponentExports =
 		root && ssrModuleSource
-			? input.semanticGraph.components.flatMap((component) =>
-					component.name === root.componentName || sameModuleSsrComponents.includes(component.name)
-						? [component.exportName, ...(component.otherExportNames ?? [])].flatMap((exportName) =>
-								exportName && exportName !== 'default'
-									? [
-											{
-												exportName,
-												ssrFunctionName:
-													component.name === root.componentName
-														? 'marklessRenderSsr'
-														: ssrComponentFunctionName(component.name),
-											},
-										]
-									: [],
-							)
-						: [],
-				)
+			? ssrComponentEntries(input, new Set([root.componentName, ...sameModuleSsrComponents]), root.componentName)
 			: [];
 	const plainExports = collectPlainExports(input);
 	return {
@@ -144,4 +130,42 @@ function renderDataSource(
 ): string {
 	const renderData = { ...input.renderData, chunks: input.renderData.chunks.map(chunk) };
 	return `export const marklessRenderData = ${jsonSourceWithNonFiniteNumbers(withInertHostsFolded(renderData, renderAddressedHostNodeIds(input))) ?? 'undefined'};`;
+}
+
+function ssrComponentEntries(
+	input: PublicRenderModuleInput,
+	served: ReadonlySet<string>,
+	rootName: string,
+): NonNullable<PublicRenderModuleArtifact['ssrComponentExports']> {
+	const { source, filename } = input.source;
+	const module = moduleSemantics(source, filename);
+	const names = moduleComponentNames(module);
+	const reads = componentValueReads(
+		module,
+		names,
+		new Set(moduleScopeDeclarations(source, filename).flatMap((declaration) => declaration.names)),
+	);
+	return input.semanticGraph.components.flatMap((component) => {
+		if (!served.has(component.name)) return [];
+		const ssrFunctionName =
+			component.name === rootName ? 'marklessRenderSsr' : ssrComponentFunctionName(component.name);
+		const exported = [component.exportName, ...(component.otherExportNames ?? [])].filter(
+			(name): name is string => !!name && name !== 'default',
+		);
+		const kept = [...names].flatMap(([name, target]) =>
+			target === component.name &&
+			!exported.includes(name) &&
+			(reads.inModuleCode.has(name) || reads.inComponents.has(name))
+				? [name]
+				: [],
+		);
+		return [
+			...exported.map((exportName) => ({
+				exportName,
+				ssrFunctionName,
+				...(reads.inModuleCode.has(exportName) ? { asValue: 'exported' as const } : {}),
+			})),
+			...kept.map((exportName) => ({ exportName, ssrFunctionName, asValue: 'private' as const })),
+		];
+	});
 }
