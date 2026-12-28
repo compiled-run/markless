@@ -2658,9 +2658,14 @@ export type SemanticMarkupArtifact = {
 	readonly loneTextPaths?: Readonly<Record<string, ReadonlyArray<ReadonlyArray<number>>>>;
 	/** Each run of text with a value in it in a row's elements, by row chunk; absent when none. */
 	readonly rowTextRuns?: Readonly<Record<string, ReadonlyArray<SemanticTextRun>>>;
+	/** What stands at each child index of a row's or an arm's top level, by chunk; absent when it is one node. */
+	readonly topLevelNodes?: Readonly<Record<string, ReadonlyArray<SemanticTopLevelNode>>>;
 	/** The lists whose element holds more than the list: an element, text or another list; absent when none. */
 	readonly listsBesideNodes?: ReadonlyArray<string>;
 };
+
+/** Fixed text, text showing a value, an element, or anything else. */
+export type SemanticTopLevelNode = { readonly text: string } | 'value' | 'element' | 'other';
 
 /** Text a row element holds between its other children, with at least one value in it. */
 export type SemanticTextRun = {
@@ -3793,6 +3798,7 @@ export type SymbolModulesDiagnostic = CompilerDiagnostic & {
 	readonly code:
 		| 'MARKLESS_BRANCH_ARM_RENDERS_IN_BROWSER'
 		| 'MARKLESS_BRANCH_ARM_UPDATE_UNSUPPORTED'
+		| 'MARKLESS_BODY_VALUE_WRITES_STATE'
 		| 'MARKLESS_ELEMENT_UNADDRESSABLE'
 		| 'MARKLESS_MODULE_INSTANCE_DIVERGENT_HANDLERS'
 		| 'MARKLESS_SHARED_METHOD_CROSS_MODULE'

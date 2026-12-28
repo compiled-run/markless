@@ -6,8 +6,8 @@ import { promisify, stripVTControlCharacters } from 'node:util';
 import { afterAll, expect, test } from 'vitest';
 
 const run = promisify(execFile);
-const packageDir = resolve(import.meta.dirname, '..');
-const repoRoot = resolve(packageDir, '../..');
+const project = resolve(import.meta.dirname, '../browser/module-cache-rerun');
+const repoRoot = resolve(import.meta.dirname, '../../..');
 let cacheDir: string | undefined;
 
 afterAll(async () => {
@@ -27,15 +27,13 @@ test('a renderSSR browser test passes again on a warm Vitest module cache', asyn
 			[
 				join(repoRoot, 'node_modules/vitest/vitest.mjs'),
 				'run',
-				'--config',
-				join(packageDir, 'vitest.config.ts'),
 				'--fsModuleCachePath',
 				cacheDir!,
 				'--testTimeout',
 				'20000',
-				'browser/module-cache-rerun/served-counter.test.ts',
+				'served-counter.test.ts',
 			],
-			{ cwd: packageDir, env, timeout: 120_000 },
+			{ cwd: project, env, timeout: 120_000 },
 		);
 
 	await once();
