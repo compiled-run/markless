@@ -182,10 +182,11 @@ export function staticRowProps(
 	return props;
 }
 
-function childStaticRowProps(
+/** The props a placed child's static-row lists walk. */
+export function childStaticRowProps(
 	input: PublicRenderModuleInput,
 	edge: SemanticComponentEdge,
-	seen: Set<string>,
+	seen: Set<string> = new Set(),
 ): ReadonlySet<string> {
 	if (edge.importSource === undefined)
 		return staticRowProps(input, edge.childComponentName, seen);
@@ -215,7 +216,7 @@ function childInterface(input: PublicRenderModuleInput, edge: SemanticComponentE
 export function edgeStaticProps(
 	input: PublicRenderModuleInput,
 	edge: SemanticComponentEdge,
-	wanted: ReadonlySet<string> = childStaticRowProps(input, edge, new Set()),
+	wanted: ReadonlySet<string> = childStaticRowProps(input, edge),
 ): EdgeStaticProps | undefined {
 	if (
 		wanted.size === 0 ||
