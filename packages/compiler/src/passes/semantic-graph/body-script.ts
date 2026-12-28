@@ -58,16 +58,18 @@ type StateChanges = {
 	/** The statements behind each state the body itself changes, with the states as plain locals. */
 	readonly scripts: ReadonlyArray<BodyScript>;
 	readonly changes: ReadonlyArray<{ readonly statement: Node; readonly states: ReadonlyArray<ModuleBinding> }>;
+	readonly firstChanges: BodyReading['changes'];
 };
 
 export function readStateChanges(body: ReadonlyArray<Node>, semantics: ModuleSemantics): StateChanges {
 	const isState = (binding: ModuleBinding) => isStateBinding(binding, semantics);
-	const { scripts, statements } = readBody(
+	const { scripts, statements, changes } = readBody(
 		body.filter((node) => !callsFramework(node, semantics)),
 		semantics,
 		true,
 	);
 	return {
+		firstChanges: changes,
 		scripts: scripts.filter(({ declares }) => declares.some(isState)),
 		changes: statements.flatMap(({ node, running, foreign }) => {
 			const states = [...new Set([...running.changes, ...foreign])].filter(isState);
@@ -83,10 +85,16 @@ export function readBody(
 ): BodyReading & { readonly statements: ReadonlyArray<Statement> } {
 	const statements = readStatements(body, semantics, localsOf(body, semantics), statesAreLocals);
 	const scripts: Set<Statement>[] = [];
+	// Two states run in one script when one is worked out from the other, so each sees the value of its own moment.
+	const changedStates = new Set(
+		statesAreLocals
+			? statements.flatMap(({ running, foreign }) => [...running.changes, ...foreign]).filter((name) => isStateBinding(name, semantics))
+			: [],
+	);
 	for (const changing of statements) {
 		if (changing.running.changes.size === 0) continue;
 		const script = new Set([changing]);
-		grow(script, statements);
+		grow(script, statements, changedStates);
 		const joined = scripts.filter((other) =>
 			[...other].some((statement) => script.has(statement)),
 		);
@@ -94,7 +102,7 @@ export function readBody(
 			for (const statement of other) script.add(statement);
 			scripts.splice(scripts.indexOf(other), 1);
 		}
-		grow(script, statements);
+		grow(script, statements, changedStates);
 		scripts.push(script);
 	}
 	const changes = new Map<ModuleBinding, BodyChange>();
@@ -155,7 +163,11 @@ function readStatements(
 }
 
 /** Adds what the script needs in its own order: declarations, other changes, and readers that run in between. */
-function grow(script: Set<Statement>, statements: ReadonlyArray<Statement>): void {
+function grow(
+	script: Set<Statement>,
+	statements: ReadonlyArray<Statement>,
+	changedStates: ReadonlySet<ModuleBinding>,
+): void {
 	for (let size = -1; size !== script.size;) {
 		size = script.size;
 		const held = new Set(
@@ -175,6 +187,7 @@ function grow(script: Set<Statement>, statements: ReadonlyArray<Statement>): voi
 			if (
 				touches(statement.declares) ||
 				touches(statement.running.changes) ||
+				[...statement.declares].some((name) => read.has(name) && changedStates.has(name)) ||
 				(statement.declares.size > 0 &&
 					(touches(statement.running.reads) || touches(statement.called.reads)) &&
 					(index < last || (isRead && statement.node.type === 'FunctionDeclaration')))
@@ -299,7 +312,7 @@ const WALKS_LIST: ReadonlySet<string> = new Set([
 ]);
 
 /** What a local starts from; a state starts from what `state()` is given. */
-function startOf(binding: ModuleBinding, semantics: ModuleSemantics): Node | null {
+export function startOf(binding: ModuleBinding, semantics: ModuleSemantics): Node | null {
 	const declarator = binding.declarations[0] && semantics.parentOf(binding.declarations[0]);
 	const init = declarator?.type === 'VariableDeclarator' ? declarator.init : null;
 	return init?.type === 'CallExpression' && isStateBinding(binding, semantics)

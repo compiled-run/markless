@@ -406,7 +406,11 @@ export function renderSettledArm(input: SettleKernelInput): SettleKernelOutput {
 					? [...(collection as Iterable<unknown>)]
 					: [];
 			if (items.length === 0)
-				return slot.emptyTemplateId ? renderChunk(slot.emptyTemplateId, undefined) : '';
+				return slot.emptyTemplateId
+					? renderChunk(slot.emptyTemplateId, undefined)
+					: slot.textBeside === 'around'
+						? '<!---->'
+						: '';
 			return items.map((value) => renderChunk(slot.rowTemplateId, { value })).join('');
 		}
 		// child-component: SUPPORTED_SLOT_KINDS already rejected every other kind

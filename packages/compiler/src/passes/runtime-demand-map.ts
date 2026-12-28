@@ -174,6 +174,8 @@ export const rowsWriteTextRuns = (record: {
 }): boolean => !!record.rowTemplate?.textSlots?.some(isTextBesideNodes);
 // An @empty arm's live values, folded only into a repeat whose arm shows any.
 const EMPTY_ARM_SLOTS = ['web/fns/empty-arm-slots'];
+// Where the first row goes ahead of the text after a list, folded only into a repeat that text follows.
+const TEXT_BESIDE_ROWS = ['web/fns/text-beside-rows'];
 // Rows that are comment ranges, and rows an @if arm renders, each wired only for a repeat that has them.
 const ROW_RANGES = ['web/fns/served-row-ranges'];
 const ARM_ROWS = ['web/resume-repeat-branch-arm'];
@@ -1271,6 +1273,7 @@ function payloadDemandRecords(
 				...(record.rowTemplate?.branchSlots ? ROW_BRANCH_MINT : []),
 				...(rowsWriteTextRuns(record) ? ROW_TEXT_RUNS : []),
 				...(emptyArmShowsValues(record) ? EMPTY_ARM_SLOTS : []),
+				...(record.textBeside ? TEXT_BESIDE_ROWS : []),
 				...(record.enclosingRow ? NESTED_REPEATS : []),
 				...(nestsPartRows(record, view.keyedRepeats ?? []) ? NESTED_PART_ROWS : []),
 				...(drawsRowArms(record) ? ROW_ARM_MINT : []),

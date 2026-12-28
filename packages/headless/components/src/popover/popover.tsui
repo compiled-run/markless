@@ -96,7 +96,7 @@ export function PopoverTrigger({ children, onClick, ...rest }: PopoverTriggerPro
 	</button>
 }
 
-// Closed hides the surface, never detaches it: the trigger points at this element's minted id, and an enlisted element removed from the document leaves the overlay stack's marks behind.
+// Closed hides the surface, never detaches it: the trigger points at this element's minted id.
 // `overlay` is a bare attribute the primitive reads; while enlisted it reports Escape and outside presses as `dismiss`, closing nothing and moving no focus itself.
 export function PopoverContent({ children, onDismiss, ...rest }: PopoverContentProps) @{
 	const popover = popoverState();

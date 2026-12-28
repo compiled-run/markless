@@ -1,0 +1,20 @@
+import { state } from '@markless/core';
+
+export default function Page() @{
+	let styled = state('');
+	let bare = state('');
+	let both = state('');
+	<main>
+		<h1>Page</h1>
+		<button onClick={async () => { styled = (await import('./styled.ts')).text; }}>styled</button>
+		<button onClick={async () => { await import('./bare.css'); bare = 'bare'; }}>bare</button>
+		<button onClick={async () => {
+			const [left, right] = await Promise.all([import('./left.ts'), import('./right.ts')]);
+			const texts = await Promise.allSettled([left.open(), right.open()]);
+			both = texts.map((text) => text.status).join(' ');
+		}}>both</button>
+		<p id="styled" class="styled">{styled}</p>
+		<p id="bare" class="bare">{bare}</p>
+		<p id="both">{both}</p>
+	</main>
+}

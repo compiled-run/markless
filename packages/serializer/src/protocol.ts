@@ -706,6 +706,11 @@ export type ProtocolViewPayload = {
 		 */
 		readonly rowEndOffset?: number;
 		/**
+		 * Text follows the rows, alone (`after`) or with text in front of them too (`around`). An empty
+		 * list between two texts holds a text mark in its place.
+		 */
+		readonly textBeside?: 'after' | 'around';
+		/**
 		 * Each row renders between a pair of row comments because its top level is not one element;
 		 * offsets count only elements outside rows, and `hostPath`s start inside the comments.
 		 */

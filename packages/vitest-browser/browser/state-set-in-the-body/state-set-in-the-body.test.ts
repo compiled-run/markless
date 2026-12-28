@@ -23,10 +23,10 @@ describe.each([
 ])('state the component body sets, on a page %s', (_, page) => {
 	test('a new value shows in text, in an attribute and in a child, and a press counts on from it', async () => {
 		const { container } = await page.plain();
-		expect(shown(container)).toEqual({ 'data-text': '5', 'data-prop': '5' });
+		expect(shown(container)).toEqual({ 'data-text': '5', 'data-prop': '5', 'data-before': '0', 'data-after': '5' });
 		expect(container.querySelector('button')!.title).toBe('n5');
 		press(container, 'add');
-		await expect.poll(() => shown(container)).toEqual({ 'data-text': '6', 'data-prop': '6' });
+		await expect.poll(() => shown(container)).toEqual({ 'data-text': '6', 'data-prop': '6', 'data-before': '0', 'data-after': '5' });
 	});
 
 	test('a loop, a changed field, a filled list and a new list all show', async () => {
