@@ -47,7 +47,8 @@ import {
 import { bodyScripts, bodyScriptSource, type BodyScript } from './body-script.ts';
 import { mayChangeAgain, rebuiltLocalWrite, type RebuiltLocalWrite } from './rebuilt-local-writes.ts';
 import { findSharedInstance, resolveSharedInstanceGraphPath } from './collect-shared.ts';
-import { repeatRowBindsName } from './collect-repeat.ts';
+import { repeatItemBindsName } from './collect-repeat.ts';
+import { readsHidingName } from './row-body-names.ts';
 import { patternPaths } from './repeat-item-binding.ts';
 import { readsRowItem } from './row-item-read.ts';
 import { getCallName, getFrameworkApiForCall, isFrameworkApiName } from './imports.ts';
@@ -204,7 +205,8 @@ function inlineWithin(
 			if (symbolId !== null) {
 				const { scope, declarations } = semantic.bindings[symbolId]!;
 				const declaredAt = declarations[0]?.start ?? -1;
-				const renamesRead = scope.kind !== 'module' && readsGraph(name, state);
+				const hides = readsHidingName(candidate, state);
+				const renamesRead = scope.kind !== 'module' && !hides && readsGraph(name, state);
 				if (
 					script.has(symbolId) ||
 					(scope.node.start >= region.start && scope.node.end <= region.end)
@@ -234,7 +236,7 @@ function inlineWithin(
 						if (parent?.type === 'BinaryExpression' && parent.operator === 'instanceof' && parent.left === candidate)
 							catches.catchErrorInstanceofs.push(parent);
 					}
-				} else if (repeatRowBindsName(name, state)) {
+				} else if (!hides && repeatItemBindsName(name, state)) {
 					if (options.leaveRowItems) freeNames.add(name);
 					else refusal = { kind: 'row-item', name };
 				} else if (
@@ -559,6 +561,29 @@ export function splicedNestedValue(
 	};
 }
 
+/** `item.tags` for a row's `const tags = item.tags`; null when a step is more than a plain member read. */
+export function nestedLocalPath(expression: Node, state: WalkState): string | null {
+	const value = unwrapTypeAssertion(expression);
+	if (is.StaticMemberExpression(value)) {
+		const base = nestedLocalPath(value.object, state);
+		return base && graphMemberSource(base, value.property.name);
+	}
+	if (value.type !== 'Identifier') return null;
+	const { name } = value;
+	const symbolId = resolvedSymbolAt(state.semantic(), value.start);
+	if (symbolId === null) return name;
+	const declared = state.semantic().bindings[symbolId]!.declarations[0];
+	if (!declared || !inNestedTemplate(declared.start, state)) return name;
+	const local = classifyLocal(symbolId, name, state);
+	if (local.kind === 'row-binding') return name;
+	if (local.kind !== 'definition' || scriptOf(symbolId, state)) return null;
+	const path = local.pattern
+		? patternPaths(local.pattern)?.find((alias) => alias.name === name)?.path
+		: [];
+	const base = path && nestedLocalPath(local.init, state);
+	return base ? path.reduce(graphMemberSource, base) : null;
+}
+
 /** An expression as the component's own body can evaluate it. */
 export const bodyScopedSource = (node: Node, state: WalkState): string =>
 	inlineNestedTemplateLocals(node, state, true) ?? expressionSource(node, state.source);
@@ -653,7 +678,7 @@ type Span = { readonly start: number; readonly end: number };
 const nestedTemplateScopeCache = new WeakMap<WalkState, ReadonlyArray<Span>>();
 
 // Every control-flow body, and every `@{ ... }` written among template children rather than as a function body.
-function nestedTemplateScopes(state: WalkState): ReadonlyArray<Span> {
+export function nestedTemplateScopes(state: WalkState): ReadonlyArray<Span> {
 	const cached = nestedTemplateScopeCache.get(state);
 	if (cached) return cached;
 	const spans: Span[] = [];
@@ -893,7 +918,7 @@ export function liftArmRenderLocalValue(
 	)
 		return null;
 	const read = memberReadPath(expression);
-	if (read && readsGraphRoot(read, state)) return null;
+	if (read && !readsHidingName(expression, state) && readsGraphRoot(read, state)) return null;
 	const inlined = inlineRenderLocals(expression, state);
 	if (inlined.kind !== 'inlined') return null;
 	// A plain read already resolves to its graph node; a props-only composite has no other route a flip can rebuild from.

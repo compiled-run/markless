@@ -89,7 +89,12 @@ import { propsRestSignature } from './spread-event-guard.ts';
 import type { MutableSemanticGraphArtifact } from './types.ts';
 import { rawElementText } from '../../ast/raw-text.ts';
 import { detachedContentMode } from './detached-content.ts';
-import { aliasedItemPath, repeatItemBinding, type RepeatItemAlias } from './repeat-item-binding.ts';
+import {
+	aliasedItemPath,
+	repeatItemBinding,
+	type RepeatItemAlias,
+	writtenCollection,
+} from './repeat-item-binding.ts';
 import { memberReadPath } from './composite-reads.ts';
 import { NATIVE_FACTS, nativeCollectors, type NativeFactsHandle } from './native-facts-flag.ts';
 
@@ -140,6 +145,7 @@ type CollectionContext = {
 	// The value of the `<select>` being emitted, which its options are matched against.
 	selectValue: MarkupValue | null;
 	readonly nestedLocalSource: ((expression: Node, inRow: boolean) => string | null) | null;
+	readonly readsHidingName: ((expression: Node) => boolean) | null;
 	readonly nativeFacts: NativeFactsHandle | null;
 	/** `@if` chains the build's target constants decide: the kept arm is emitted in place, the others not at all. */
 	readonly foldedIfs: ReadonlyMap<Node, number | null>;
@@ -191,6 +197,7 @@ export function collectSemanticMarkup(input: {
 	readonly graph: MutableSemanticGraphArtifact;
 	readonly hostIds: WeakMap<object, string>;
 	readonly nestedLocalSource?: (expression: Node, inRow: boolean) => string | null;
+	readonly readsHidingName?: (expression: Node) => boolean;
 	readonly nativeFacts?: NativeFactsHandle | null;
 	readonly foldedIfs?: ReadonlyMap<Node, number | null>;
 	readonly foldedTexts?: ReadonlyMap<Node, string>;
@@ -218,6 +225,7 @@ export function collectSemanticMarkup(input: {
 		restName: null,
 		selectValue: null,
 		nestedLocalSource: input.nestedLocalSource ?? null,
+		readsHidingName: input.readsHidingName ?? null,
 		nativeFacts: NATIVE_FACTS ? (input.nativeFacts ?? null) : null,
 		foldedIfs: input.foldedIfs ?? new Map(),
 		foldedTexts: input.foldedTexts ?? new Map(),
@@ -569,7 +577,7 @@ function emitNode(
 			(candidate) =>
 				!context.usedRepeatIds.has(candidate.id) &&
 				candidate.itemName === itemName &&
-				candidate.collectionSource === collectionSource &&
+				writtenCollection(candidate) === collectionSource &&
 				candidate.keySource === keySource,
 		);
 		if (semanticRepeat) context.usedRepeatIds.add(semanticRepeat.id);
@@ -1675,7 +1683,7 @@ function expressionResidue(
 		componentName,
 		attributeName === 'style' &&
 			(expression.type === 'ObjectExpression' || expression.type === 'Identifier'),
-		memberReadPath(expression) ?? source,
+		context.readsHidingName?.(expression) ? null : (memberReadPath(expression) ?? source),
 	);
 	if (residue.kind !== 'authored-expression' || residue.source !== source) return residue;
 	// No computed stands behind it, so the render writes the object's CSS text itself.
@@ -1693,7 +1701,8 @@ function sourceResidue(
 	repeat: RowNames | { readonly id: string; readonly itemName: string } | null,
 	componentName: string,
 	loweredStyle = false,
-	memberPath = source,
+	/** Null when a const of the row or arm has the name: no graph value answers for it. */
+	memberPath: string | null = source,
 ): SemanticMarkupResidue {
 	if (repeat && (source === repeat.itemName || source.startsWith(`${repeat.itemName}.`))) {
 		const path =
@@ -1705,7 +1714,7 @@ function sourceResidue(
 	const aliased = repeat && 'aliases' in repeat ? aliasedItemPath(repeat.aliases, source) : null;
 	if (repeat && aliased && aliased.every((part) => /^\d+$/.test(part) || isIdentifierName(part)))
 		return { kind: 'repeat-item', repeatId: repeat.id, path: aliased };
-	const resolved = memberPath.split('.').every(isIdentifierName)
+	const resolved = memberPath?.split('.').every(isIdentifierName)
 		? // Component scope only: a factory local and a component's shared-instance
 			// local routinely share a name, and the instance is what markup names.
 			// The declaring component narrows it further: two sibling parts may each
