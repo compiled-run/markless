@@ -236,8 +236,8 @@ async function openAfterDeploy(browser: Browser, redeploy: boolean) {
 	return { page, documents };
 }
 
-/** Registers the fragment navigation suite against one engine; each engine has its own test file so the two run in parallel. */
-export function fragmentNavigationSuite(name: string, browserType: BrowserType): void {
+/** Registers the fragment navigation suite against each engine, over one build of its apps. */
+export function fragmentNavigationSuite(engines: Readonly<Record<string, BrowserType>>): void {
 	beforeAll(async () => {
 		const app = await serveFixture('fragment-app');
 		served.push(app);
@@ -257,6 +257,10 @@ export function fragmentNavigationSuite(name: string, browserType: BrowserType):
 		for (const app of served.splice(0)) await app.close();
 	});
 
+	for (const [name, browserType] of Object.entries(engines)) engineSuite(name, browserType);
+}
+
+function engineSuite(name: string, browserType: BrowserType): void {
 	describe(`fragment navigation (${name})`, () => {
 		let browser: Browser;
 		beforeAll(async () => {
@@ -604,6 +608,22 @@ export function fragmentNavigationSuite(name: string, browserType: BrowserType):
 			expect(
 				await stylesheetsBeforePage(browser, docOrigin, '/', '[data-pager-next]', '/alpha'),
 			).toEqual([true]);
+		});
+
+		test('a stylesheet the document adds for a page fetched before any press is prefetched, never preloaded', async () => {
+			const { page, errors } = await open(browser, '/', docOrigin);
+			const hints = () =>
+				page.evaluate(() => [
+					...new Set(
+						[...document.querySelectorAll<HTMLLinkElement>('link[as="style"]')].map(
+							(link) => `${link.rel} ${new URL(link.href).pathname}`,
+						),
+					),
+				]);
+			await page.locator('[data-pager-next]').hover();
+			await expect.poll(hints).toEqual(['prefetch /guide.css']);
+			expect(errors).toEqual([]);
+			await page.close();
 		});
 
 		test('route stylesheets and the title follow the destination', async () => {

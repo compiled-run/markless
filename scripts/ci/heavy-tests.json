@@ -197,7 +197,6 @@
 		"packages/router/test/vite/fragment-head-merge.test.ts",
 		"packages/router/test/vite/fragment-media.test.ts",
 		"packages/router/test/vite/fragment-navigation-edges.test.ts",
-		"packages/router/test/vite/fragment-navigation-webkit.test.ts",
 		"packages/router/test/vite/fragment-navigation.test.ts",
 		"packages/router/test/vite/fragment-redirect.test.ts",
 		"packages/router/test/vite/fragment-scripts.test.ts",
