@@ -11,6 +11,8 @@ import {
 	type LinkedModuleChildResolution,
 } from '@markless/compiler';
 import { clearParsedChunkCode } from './build/chunk-ast.ts';
+import { listFiles } from './build/folder-files.ts';
+import { isStoredFile } from './installed-files.ts';
 import { retireCompileWorkers } from './build-workers.ts';
 import { clearModuleSpecifiers } from './hooks/transform-emit.ts';
 import { clearFactoredRenderDataLiterals } from './render-data-literals.ts';
@@ -46,14 +48,15 @@ import type {
 	InternalMarklessRolldownOptions,
 	MarklessHookContext,
 } from './hooks/hook-context.ts';
+import type { LinkResolveContext } from './link-driver.ts';
+import { browserImportsOf, importsNotToBundle } from './hooks/browser-imports.ts';
 import { loadHook, resolveIdHook } from './hooks/resolve-load.ts';
-import { throwMissingImports } from './hooks/missing-imports.ts';
+import { refuseMissingLoad, throwMissingImports } from './hooks/missing-imports.ts';
 import { resolvePageScript } from './hooks/script-rendered-exports.ts';
 import { transformHook } from './hooks/transform-hook.ts';
 import { fallbackImportedSource } from './link-driver.ts';
 import { createModuleSources } from './module-sources.ts';
 import { createPluginState } from './plugin-state.ts';
-import { runtimeHost } from './runtime-host.ts';
 import { encodedSymbolSource } from './source-module.ts';
 import { learnModuleIds, moduleIdFor } from './module-id.ts';
 import { importedRouteModules } from './composed-route-modules.ts';
@@ -109,7 +112,7 @@ export function createMarklessRolldownPlugin(input: {
 	const internalOptions = (input.options ?? {}) as InternalMarklessRolldownOptions;
 	// A build compiles for the web: `@markless/device` folds to its constants and its features are absent.
 	internalOptions.deviceTargetFacts ??= DEVICE_TARGET_FACTS;
-	const sources = internalOptions.sources ?? createModuleSources(internalOptions.host ?? runtimeHost);
+	const sources = internalOptions.sources ?? createModuleSources();
 	const state = createPluginState();
 	const { importedChildren, clientSymbolEntrySources } = state;
 	const dev = createMarklessDevGraph();
@@ -172,6 +175,12 @@ export function createMarklessRolldownPlugin(input: {
 		return false;
 	}
 
+	// Some compiled module of this build hands a component in a @for row a value that also reads page state.
+	function rowPropValues() {
+		for (const map of runtimeDemandMaps()) if (map?.rowPropValues) return true;
+		return false;
+	}
+
 	// Some compiled module of this build has attach on an element in a @for row.
 	function rowBehaviors() {
 		for (const manifest of state.moduleMetadata.symbolClaimManifests())
@@ -179,8 +188,7 @@ export function createMarklessRolldownPlugin(input: {
 		return false;
 	}
 
-	// What the last client build wrote, so a build driven twice can remove what only the first pass wrote.
-	let writtenClientOutput: { readonly dir: string; readonly files: ReadonlyArray<string> } | undefined;
+	let indexHtml: string | undefined;
 	let clientBuildFacts: ReadonlyMap<string, string> = new Map();
 	const handedOnFacts = new Map<string, string>();
 
@@ -271,6 +279,8 @@ export function createMarklessRolldownPlugin(input: {
 		state,
 		internalOptions,
 		sources,
+		listFiles,
+		isFile: isStoredFile,
 		dev,
 		environment,
 		linkedChildren,
@@ -302,6 +312,7 @@ export function createMarklessRolldownPlugin(input: {
 			directCsrOnly,
 			joinedRepeatKeys,
 			nestedRowCollections,
+			rowPropValues,
 			rowBehaviors,
 			freshSharedSeeds,
 			unbuiltRows,
@@ -312,8 +323,22 @@ export function createMarklessRolldownPlugin(input: {
 			unreachableChildren,
 			relinkCallerDecided: (busy: boolean, prepare: () => Promise<string | undefined>) =>
 				relinkCallerDecided(context, busy, prepare),
+			browserImportsOf: (
+				resolveContext: LinkResolveContext,
+				file: string,
+				source: string,
+				envDir: string | undefined,
+			) => browserImportsOf(context, resolveContext, file, source, envDir),
+			importsNotToBundle: (
+				resolveContext: LinkResolveContext,
+				file: string,
+				specifiers: readonly string[],
+				envDir: string | undefined,
+			) => importsNotToBundle(context, resolveContext, file, specifiers, envDir),
 			refusedChildReads: (graph: ChildReadGraph) =>
-				refusedChildReads(graph, state.moduleMetadata.propFlow, getRoot()),
+				refusedChildReads(graph, state.moduleMetadata.propFlow, getRoot(), true, (file) =>
+					sources.textOf(graph, file),
+				),
 			styleOrder: (source: string) => state.styleClosures.get(source),
 			recordLiteralComponentInstances: (
 				source: string,
@@ -347,7 +372,7 @@ export function createMarklessRolldownPlugin(input: {
 			declarePackOwnership: (packs: PackOwnership) => {
 				declaredPacks = packs;
 			},
-			writtenClientOutput: () => writtenClientOutput,
+			indexHtml: () => indexHtml,
 			clientBuildFact: (file: string) => clientBuildFacts.get(file) ?? handedOnFacts.get(file),
 			handOnClientBuildFact: (file: string, source: string) => {
 				handedOnFacts.set(file, source);
@@ -363,9 +388,11 @@ export function createMarklessRolldownPlugin(input: {
 				styleClosures: [...state.styleClosures].map(([source, ids]) => [source, [...ids]]),
 				...(internalOptions.joinedKeysRebuild && { changingProps: [...(internalOptions.changingProps ?? [])] }),
 				printedWarnings: state.compilerWarnings.printed(),
+				...(indexHtml === undefined ? {} : { indexHtml }),
 			}),
 			adoptClientBuildHandoff: (handoff: ClientBuildHandoff) => {
 				clientBuildFacts = new Map(handoff.buildFacts);
+				indexHtml = handoff.indexHtml;
 				const fill = (
 					target: Map<string, string> | undefined,
 					rows: ClientBuildHandoff['resumeModuleUrls'],
@@ -465,6 +492,13 @@ export function createMarklessRolldownPlugin(input: {
 			clearParsedChunkCode();
 
 			const currentRoot = getRoot();
+			if (getEnvironment(this) === 'client') {
+				clientBuildFacts = new Map();
+				handedOnFacts.clear();
+				for (const source of clientSymbolEntries(input.input, currentRoot)) {
+					clientSymbolEntrySources.add(source);
+				}
+			}
 			if (currentRoot)
 				await learnModuleIds(
 					currentRoot,
@@ -491,13 +525,6 @@ export function createMarklessRolldownPlugin(input: {
 				internalOptions.unimportedRouteModule = (moduleId) =>
 					isRoute(moduleId) && !importedIds.has(moduleId);
 			} else internalOptions.unimportedRouteModule = undefined;
-			if (getEnvironment(this) === 'client') {
-				clientBuildFacts = new Map();
-				handedOnFacts.clear();
-				for (const source of clientSymbolEntries(input.input, currentRoot)) {
-					clientSymbolEntrySources.add(source);
-				}
-			}
 		},
 		async buildEnd(error) {
 			state.compilerWarnings.flush(this);
@@ -528,7 +555,7 @@ export function createMarklessRolldownPlugin(input: {
 			);
 		},
 		async load(id) {
-			return await loadHook(context, this, id);
+			return (await loadHook(context, this, id)) ?? refuseMissingLoad(id, isStoredFile);
 		},
 		async transform(code, id) {
 			return await transformHook(context, this, code, id);
@@ -568,8 +595,9 @@ export function createMarklessRolldownPlugin(input: {
 		},
 		async writeBundle(output, bundle) {
 			if (getEnvironment(this) !== 'client') return;
-			if (output.dir) writtenClientOutput = { dir: output.dir, files: Object.keys(bundle) };
 			if (internalOptions.clientBuildRunsAgain?.()) return;
+			const page = bundle['index.html'];
+			indexHtml = page?.type === 'asset' ? String(page.source) : undefined;
 			const complete = bundleWithBuildFacts(bundle, clientBuildFacts);
 			const root = getRoot();
 			const leaks = root
@@ -646,10 +674,15 @@ export {
 	marklessImportMapPath,
 	writeBuildFacts,
 } from './build/build-manifests.ts';
-/** The missing-import check over the real disk, for a plugin that compiles its own kind of page. */
+/** The missing-import check for a plugin that compiles its own kind of page. */
 export const refuseMissingImports = (
-	importer: Omit<Parameters<typeof throwMissingImports>[0], 'host'>,
-): Promise<void> => throwMissingImports({ ...importer, host: runtimeHost });
+	importer: Omit<Parameters<typeof throwMissingImports>[0], 'listFiles' | 'isFile'>,
+): Promise<void> =>
+	throwMissingImports({
+		...importer,
+		listFiles,
+		isFile: isStoredFile,
+	});
 export { listFiles, readTextFiles, writeFiles } from './build/folder-files.ts';
 export { browserExternalId } from './vite/browser-node-guard.ts';
 export {

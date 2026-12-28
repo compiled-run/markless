@@ -21,9 +21,9 @@ export default function Shelf() @{
 }
 `;
 
-async function warningsOf(code: string) {
+async function warningsOf(code: string, ...beside: CodeFile[]) {
 	const compiler = createBlockCompiler(nodeSourceHost(), 'warnings-test');
-	const files: CodeFile[] = [{ name: 'shelf.tsui', code }];
+	const files: CodeFile[] = [{ name: 'shelf.tsui', code }, ...beside];
 	const outcome = await compiler.compile(files);
 	const before = compileRuns();
 	const warnings = outcome.ok ? compiler.warnings(files) : [];
@@ -64,6 +64,36 @@ describe('the warnings a block build raises', () => {
 		const [warning] = warnings;
 		expect(warning).toMatchObject({ file: 'shelf.tsui', line: 7, severity: 'warning' });
 		expect(shelf.slice(warning!.start, warning!.end)).toContain('@for');
+	});
+
+	it('tells shared state of another file from a plain value that a component changes', async () => {
+		const page = (file: string) => `import { state } from '@markless/core';
+import { viewer } from './${file}';
+
+export default function Page() @{
+	let open = state(false);
+	const v = viewer();
+	v.name = 'Ann';
+	<main>
+		<button onClick={() => { open = true; }}>Open</button>
+		@if (open) { <b>{v.name}</b> }
+	</main>
+}
+`;
+		const shared = `import { shared, state } from '@markless/core';
+
+export const viewer = shared(() => {
+	let name = state('Bo');
+	return { name };
+});
+`;
+		const raised = async (name: string, code: string) => {
+			const { outcome, warnings } = await warningsOf(page(name), { name, code });
+			expect(outcome.ok, JSON.stringify(outcome)).toBe(true);
+			return codes(warnings);
+		};
+		expect(await raised('viewer.tsui', shared)).toEqual([]);
+		expect(await raised('viewer.ts', "export const viewer = () => ({ name: 'Bo' });\n")).toEqual(['MARKLESS_BODY_CHANGE_NOT_REPEATED']);
 	});
 
 	it('drops the warning for a markless-allow comment with a reason', async () => {

@@ -1,4 +1,5 @@
 // G18: the JavaScript pages load when they pass a component only literal props that rule out the arm rendering its child, with that child short and long.
+// G2: the JavaScript the first press of a button inside an @if on a prop fetches.
 import { execFile } from 'node:child_process';
 import { copyFile, cp, mkdir, mkdtemp, readFile, rm, symlink, writeFile } from 'node:fs/promises';
 import { createRequire } from 'node:module';
@@ -12,6 +13,7 @@ import {
 	executedMask,
 	startCoverage,
 } from '../../../demos/interaction-benchmark/runner/lib/coverage.mjs';
+import { openPage } from '../../../demos/interaction-benchmark/runner/lib/controls.mjs';
 import { startTarget } from '../../../demos/interaction-benchmark/runner/lib/serve.mjs';
 import { ROOT_DIR } from './config.mjs';
 
@@ -124,6 +126,22 @@ async function glossAnswers(browser, origin) {
 	}
 }
 
+// A page whose button is inside an @if on a prop: what its first press fetches once the page went idle.
+async function propArmPress(browser, origin) {
+	const visit = await openPage(browser);
+	try {
+		await visit.goto(new URL('/badge', origin).href);
+		await visit.idle();
+		visit.state.phase = 'input';
+		await visit.page.locator('[data-rename]').click();
+		await visit.page.locator('[data-rename][data-name="other"]').waitFor({ timeout: 10_000 });
+		await visit.settle();
+		return visit.state.fetched.input.map((url) => new URL(url).pathname);
+	} finally {
+		await visit.close();
+	}
+}
+
 async function measureVariant(browser, gloss, log) {
 	const root = await buildVariant(gloss, log);
 	const port = await freePort();
@@ -140,7 +158,7 @@ async function measureVariant(browser, gloss, log) {
 		const routes = {};
 		for (const [name, route] of Object.entries(STATIC_PROP_ARM_ROUTES))
 			routes[name] = await loadCost(browser, origin, route, join(root, '.output/public'));
-		return { routes, answered: await glossAnswers(browser, origin) };
+		return { routes, answered: await glossAnswers(browser, origin), pressJs: await propArmPress(browser, origin) };
 	} finally {
 		await stop();
 		await rm(root, { recursive: true, force: true });

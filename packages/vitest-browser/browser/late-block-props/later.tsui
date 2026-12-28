@@ -1,0 +1,60 @@
+import { state } from '@markless/core';
+import Box, { Group, Tag } from './box.tsui';
+
+type Props = { label: string; title?: string };
+
+export function Plain({ label }: Props) @{
+	let shown = state(false);
+	<div><button type="button" onClick={() => (shown = true)}>Show</button>@if (shown) { <p data-testid="plain">{label}</p> }</div>
+}
+export function InBox({ label }: Props) @{
+	let shown = state(false);
+	<div><button type="button" onClick={() => (shown = true)}>Show</button>@if (shown) { <Box><i data-testid="in-box">{label}</i></Box> }</div>
+}
+export function BoxText({ label }: Props) @{
+	let shown = state(false);
+	<div><button type="button" onClick={() => (shown = true)}>Show</button>@if (shown) { <Box data-testid="box-text">{label}</Box> }</div>
+}
+export function BoxTitle({ label }: Props) @{
+	let shown = state(false);
+	<div><button type="button" onClick={() => (shown = true)}>Show</button>@if (shown) { <Box><i data-testid="box-title" title={label}>x</i></Box> }</div>
+}
+export function BoxProp({ label }: Props) @{
+	let shown = state(false);
+	<div><button type="button" onClick={() => (shown = true)}>Show</button>@if (shown) { <Box data-testid="box-prop" title={label}>x</Box> }</div>
+}
+export function BoxRest({ label, ...rest }: Props) @{
+	let shown = state(false);
+	<div><button type="button" onClick={() => (shown = true)}>Show</button>@if (shown) { <Box data-testid="box-rest" {...rest}>{label}</Box> }</div>
+}
+export function InGroup({ label }: Props) @{
+	let shown = state(false);
+	<div><button type="button" onClick={() => (shown = true)}>Show</button>@if (shown) { <Group><Tag><i data-testid="in-group">{label}</i></Tag></Group> }</div>
+}
+export function TagText({ label }: Props) @{
+	let shown = state(false);
+	<div><button type="button" onClick={() => (shown = true)}>Show</button>@if (shown) { <Group><Tag data-testid="tag-text">{label}</Tag></Group> }</div>
+}
+export function GroupProp({ label }: Props) @{
+	let shown = state(false);
+	<div><button type="button" onClick={() => (shown = true)}>Show</button>@if (shown) { <Group name={label}><Tag data-testid="group-prop">x</Tag></Group> }</div>
+}
+export function GroupRest({ label, ...rest }: Props) @{
+	let shown = state(false);
+	<div><button type="button" onClick={() => (shown = true)}>Show</button>@if (shown) { <Group><Tag data-testid="group-rest">{label}</Tag><Box data-testid="group-box" {...rest}>x</Box></Group> }</div>
+}
+/** Hands on what it was handed. */
+export function Around({ ...rest }: Props) @{
+	<BoxRest {...rest} />
+}
+export function AroundNamed({ label, title }: Props) @{
+	<BoxRest label={label} title={title} />
+}
+export function AroundProp({ ...rest }: Props) @{
+	<BoxProp {...rest} />
+}
+export function Joined({ label, ...rest }: Props) @{
+	let shown = state(false);
+	const loud = label.toUpperCase();
+	<div><button type="button" onClick={() => (shown = true)}>Show</button>@if (shown && label) { <Box data-testid="joined" title={`${label}!`} {...rest}>{loud}</Box> }</div>
+}

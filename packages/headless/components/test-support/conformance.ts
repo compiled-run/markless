@@ -1,7 +1,6 @@
 import axe from 'axe-core';
 import { userEvent } from 'vite-plus/test/browser';
 import { describe, expect, test } from 'vitest';
-import { parkPointerClearOfMount } from './pointer-parking.ts';
 
 // One suite held against every @markless/ui family. A family joins by declaring a
 // FamilyDescriptor and calling runConformance; the checks below are the same code
@@ -276,7 +275,6 @@ type Scope = {
 };
 
 async function mountScope(mount: Mount): Promise<Scope> {
-	await parkPointerClearOfMount();
 	const result = await mount();
 	const container = result.container;
 	if (!(container instanceof Element)) {

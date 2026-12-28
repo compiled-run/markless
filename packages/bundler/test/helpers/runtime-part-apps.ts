@@ -110,6 +110,26 @@ export function App() @{
 }
 `;
 
+export const pickedRow = `import { state } from '@markless/core';
+
+function Seat({ on }: { on: boolean }) @{
+	<li>{on ? 'taken' : 'free'}</li>
+}
+
+export function App() @{
+	let seats = state([{ id: 1 }, { id: 2 }]);
+	let picked = state(1);
+	<main>
+		<button onClick={() => (picked = 2)}>pick</button>
+		<ol>
+			@for (const seat of seats; key seat.id) {
+				<Seat on={picked === seat.id} />
+			}
+		</ol>
+	</main>
+}
+`;
+
 const picksFamily = `import { shared, state } from '@markless/core';
 
 export const picksState = shared(
