@@ -1,5 +1,6 @@
 import { markUnshownBrowserWrites } from './browser-object-writes.ts';
 import { collectStorageLookups } from './storage-lookup.ts';
+import { collectServedValueReads, componentPropReadsOf, propReadsField } from './served-value-reads.ts';
 import { parseModule } from '../../js-ast.ts';
 import type { FunctionDeclaration, Node, Program, ProgramStatement } from '@markless/yuku/yuku';
 import type { JSXCodeBlock } from '@markless/yuku';
@@ -320,6 +321,12 @@ export function buildSemanticGraphSync(input: SemanticGraphInput): SemanticGraph
 	collectComputedWriteDiagnostics(state);
 	markUnshownBrowserWrites(state);
 	finalizeComputedDependencies(state);
+	const servedReadContext = {
+		semantic: state.semantic(),
+		componentEdges: graph.componentEdges,
+		importedModuleInterfaces: state.importedModuleInterfaces,
+	};
+	collectServedValueReads(graph, servedReadContext);
 	pairRowCollectionsWithRowValues(graph);
 	collectStorageLookups(state);
 	propagateAsyncComputedCapability(graph);
@@ -568,6 +575,7 @@ export function buildSemanticGraphSync(input: SemanticGraphInput): SemanticGraph
 							rootChunkId: root.id,
 						}),
 						...armMaterialField(graph, component.name, chunks),
+						...propReadsField(componentPropReadsOf(servedReadContext, component.name)),
 						...(rejectingHandlers.has(component.name) ? { rejectingHandlers: true as const } : {}),
 						...(idleComponents.has(component.name) ? { idleRecords: true as const } : {}),
 						...(editComponents.has(component.name) ? { editRecords: true as const } : {}),
