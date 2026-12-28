@@ -712,3 +712,47 @@ test('a form whose choices repeat over a list, inside a nested @try, shows a ref
 	expect(errors).toEqual([]);
 	await close();
 });
+
+describe('a refused form whose @try loads nothing', () => {
+	const refuse = async (page: Page, pick: string) => {
+		await page.click(`[data-page="pick"] button[value="${pick}"]`);
+		await page.getByText(`Pick ${pick} is taken.`).first().waitFor({ timeout: 10_000 });
+		await page.waitForFunction(() => !document.querySelector('form')?.hasAttribute('aria-busy'));
+		return page.locator('[data-refused] b').allTextContents();
+	};
+	const pressed = (page: Page) => page.evaluateHandle(() => document.querySelector('form'));
+	const stays = (page: Page, form: Awaited<ReturnType<typeof pressed>>) =>
+		page.evaluate((form) => document.querySelector('form') === form, form);
+
+	test('shows its message once on a page just opened', async () => {
+		const { page, errors, close } = await open(true, '/pick');
+		const form = await pressed(page);
+		expect(await refuse(page, '2')).toEqual(['Pick 2 is taken.']);
+		expect(await stays(page, form)).toBe(true);
+		expect(errors).toEqual([]);
+		await close();
+	});
+
+	test('shows its message after a saved send and the link back', async () => {
+		const { page, errors, documents, close } = await open(true, '/pick');
+		await page.click('button[value="1"]');
+		await page.click('[data-page="picked"] a');
+		await page.waitForSelector('[data-page="pick"]');
+		const form = await pressed(page);
+		expect(await refuse(page, '2')).toEqual(['Pick 2 is taken.']);
+		expect(await stays(page, form)).toBe(true);
+		expect(errors).toEqual([]);
+		expect(documents).toEqual(['GET /pick']);
+		await close();
+	});
+
+	test('sent again while its message shows, a second refusal replaces the message', async () => {
+		const { page, errors, close } = await open(true, '/pick');
+		expect(await refuse(page, '2')).toEqual(['Pick 2 is taken.']);
+		expect(await refuse(page, '3')).toEqual(['Pick 3 is taken.']);
+		expect(errors).toEqual([]);
+		await page.click('button[value="1"]');
+		await page.waitForSelector('[data-page="picked"]');
+		await close();
+	});
+});

@@ -48,16 +48,23 @@ export function componentsWithRows(
 	);
 }
 
-/** Components that render an `onIdle` record themselves, or render a component that does. */
+/** Components that render an `onIdle` record themselves, pass an `onIdle` on to another, or render a component that does. */
 export function componentsWithIdleRecords(
 	graph: Pick<SemanticGraphArtifact, 'events' | 'componentEdges'>,
 	importedModuleInterfaces: ImportedInterfaces,
 ): ReadonlySet<string> {
 	return componentsRenderingAny(
 		graph,
-		graph.events.flatMap((event) =>
-			event.componentName && event.eventName === PROTOCOL_IDLE_EVENT_NAME ? [event.componentName] : [],
-		),
+		[
+			...graph.events.flatMap((event) =>
+				event.componentName && event.eventName === PROTOCOL_IDLE_EVENT_NAME ? [event.componentName] : [],
+			),
+			...graph.componentEdges.flatMap((edge) =>
+				edge.props.some((prop) => prop.kind === 'callback' && normalizeEventName(prop.name) === PROTOCOL_IDLE_EVENT_NAME)
+					? [edge.parentComponentName]
+					: [],
+			),
+		],
 		importedModuleInterfaces,
 		(component) => component.idleRecords === true,
 	);

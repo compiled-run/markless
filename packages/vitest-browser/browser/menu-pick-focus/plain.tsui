@@ -1,0 +1,12 @@
+import { state } from '@markless/core';
+import Picker from './picker.tsui';
+
+export default function Page() @{
+	let tides = state<readonly string[]>([]);
+	let docks = state(['north', 'south']);
+
+	<main>
+		<button data-fill onClick={() => (tides = ['low', 'high'])}>fill</button>
+		<Picker tides={tides} />
+	</main>
+}
