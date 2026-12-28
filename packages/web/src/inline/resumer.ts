@@ -700,7 +700,7 @@ function runPrerenderSettleBoot(
 					comments[`/markless:async:${boundary.id}`]!,
 				] as const;
 				const read = (node: string, path: ReadonlyArray<string>) => {
-					let current: unknown = node === boundary.node ? value : plan.initial![node];
+					let current: unknown = node === boundary.node ? value : plan.initial?.[node];
 					for (const key of path)
 						current =
 							current == null ? undefined : (current as Record<string, unknown>)[key];
