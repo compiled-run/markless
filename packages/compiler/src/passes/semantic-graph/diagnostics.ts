@@ -683,10 +683,11 @@ function semanticGraphDiagnostic(input: {
 	readonly span?: SourceSpan;
 	readonly suggestion: string;
 	readonly docsUrl: string;
+	readonly severity?: 'error' | 'warning';
 }): SemanticGraphDiagnostic {
 	return {
 		code: input.code,
-		severity: 'error',
+		severity: input.severity ?? 'error',
 		phase: 'semantic-graph',
 		title: input.title,
 		message: input.message,
@@ -2142,9 +2143,9 @@ export function widgetRootIdrefElementHandleDiagnostic(
 }
 
 /**
- * The element an IDREF names receives a minted id, so an authored id on the
- * same element would produce two id attributes and the relationship would
- * silently follow whichever one the parser kept.
+ * An authored id on an element an IDREF names is written on both sides, so it
+ * has to be one both can read: written out, or a prop. Any other would leave
+ * the reference naming nothing.
  */
 export function idrefElementHandleIdConflictDiagnostic(input: {
 	readonly handleName: string;
@@ -2152,13 +2153,89 @@ export function idrefElementHandleIdConflictDiagnostic(input: {
 }): SemanticGraphDiagnostic {
 	return semanticGraphDiagnostic({
 		code: 'MARKLESS_ELEMENT_HANDLE_IDREF_ID_CONFLICT',
-		title: 'An element named by an IDREF cannot also declare an id',
-		message: `Cannot mint the id for el={${input.handleName}} because this element already declares an id attribute.`,
-		why: 'An IDREF position is written from the id the compiler mints for the bound element. A second, authored id on the same element would emit two id attributes and leave the relationship pointing at whichever one the HTML parser kept.',
+		title: 'The id of an element that another one names is worked out in place',
+		message: `Cannot read the id of el={${input.handleName}} where another element names it: it is neither a fixed text nor a prop.`,
+		why: 'What names the element writes the same id, and may be drawn first. A fixed text or a prop is known by then; a value worked out on the element is not.',
 		span: input.span,
 		suggestion:
-			'Remove the authored id from this element, or drop the element() handle and write the IDREF attribute with your own id string.',
+			'Write the id as a fixed text or pass it in as a prop, or leave it out: Markless then gives the element one.',
 		docsUrl: 'https://markless.dev/errors/MARKLESS_ELEMENT_HANDLE_IDREF_ID_CONFLICT',
+	});
+}
+
+/** A build shows this only for a caller that hands the element an id that can change. */
+export function elementOwnIdChangesDiagnostic(input: {
+	readonly handleName: string;
+	readonly componentName: string;
+	readonly prop: string;
+	readonly span?: SourceSpan;
+}): SemanticGraphDiagnostic {
+	return {
+		...semanticGraphDiagnostic({
+			code: 'MARKLESS_ELEMENT_OWN_ID_CHANGES',
+			severity: 'warning',
+			title: 'This id is read once, but it can change',
+			message: `The id of el={${input.handleName}} is read once, when the page is drawn: other elements name it.`,
+			why: 'A label, a description or a button that names the element writes the same id. Following a later change on the element alone would leave them naming nothing, so none of them follows it.',
+			span: input.span,
+			suggestion: `Pass \`${input.prop}\` an id that stays the same.`,
+			docsUrl: 'https://markless.dev/errors/MARKLESS_ELEMENT_OWN_ID_CHANGES',
+		}),
+		decidedByProps: { componentName: input.componentName, props: [input.prop], warns: true, atCallers: true },
+	};
+}
+
+/** An id read from state on a part that a branch draws again, while what names the part stands outside it. */
+export function elementOwnIdRedrawnDiagnostic(input: {
+	readonly part: string;
+	readonly source: string;
+	readonly span?: SourceSpan;
+}): SemanticGraphDiagnostic {
+	return semanticGraphDiagnostic({
+		code: 'MARKLESS_ELEMENT_OWN_ID_CHANGES',
+		severity: 'warning',
+		title: 'This id is not used, because it can change',
+		message: `${input.part} gets its id from ${input.source}, which can change or is only known once the part is drawn, so Markless gives it one of its own.`,
+		why: 'What names the part, such as its label, writes its id once, when the page is drawn. The branch the part stands in can be drawn again after the change, and the label would then name nothing.',
+		span: input.span,
+		suggestion: `Pass \`id\` an id that stays the same.`,
+		docsUrl: 'https://markless.dev/errors/MARKLESS_ELEMENT_OWN_ID_CHANGES',
+	});
+}
+
+/** A part's id that is worked out in a component whose caller may write the part's label. */
+export function elementOwnIdHiddenDiagnostic(input: {
+	readonly part: string;
+	readonly componentName: string;
+	readonly span?: SourceSpan;
+}): SemanticGraphDiagnostic {
+	return semanticGraphDiagnostic({
+		code: 'MARKLESS_ELEMENT_OWN_ID_HIDDEN',
+		severity: 'warning',
+		title: 'This id is not used, because its caller cannot read it',
+		message: `${input.part} gets an id that <${input.componentName}> works out itself, so Markless gives it one of its own.`,
+		why: `What names the part, such as its label, can be written where <${input.componentName}> is used. It is drawn from what is known there, so it could not write an id worked out inside.`,
+		span: input.span,
+		suggestion: `Write the id as a fixed text, or pass the whole id to <${input.componentName}> as a prop.`,
+		docsUrl: 'https://markless.dev/errors/MARKLESS_ELEMENT_OWN_ID_HIDDEN',
+	});
+}
+
+/** One part, drawn in two arms that do not give it the same id. */
+export function elementOwnIdPerArmDiagnostic(input: {
+	readonly part: string;
+	readonly ids: ReadonlyArray<string>;
+	readonly span?: SourceSpan;
+}): SemanticGraphDiagnostic {
+	return semanticGraphDiagnostic({
+			code: 'MARKLESS_ELEMENT_OWN_ID_PER_ARM',
+			severity: 'warning',
+			title: 'This id is not used, because another branch does not give it',
+			message: `${input.part} has the id ${input.ids[0]} in one branch and ${input.ids[1] ?? 'none'} in another, so Markless gives it one of its own in both.`,
+			why: 'What names the part, such as its label, writes its id once, when the page is drawn. After the branch changes it would still write the first one, and name nothing.',
+			span: input.span,
+			suggestion: 'Give the part the same id in every branch.',
+			docsUrl: 'https://markless.dev/errors/MARKLESS_ELEMENT_OWN_ID_PER_ARM',
 	});
 }
 
@@ -2386,13 +2463,16 @@ export function repeatFrozenRowsDiagnostic(input: {
 	readonly rootName: string;
 	readonly readSource: string;
 	readonly readKind: keyof typeof REACTIVE_READ_NOUN;
+	readonly readBy: 'row' | 'list';
 	readonly nested: boolean;
 	readonly filename: string;
 }): SemanticGraphDiagnostic {
+	const byRow = input.readBy === 'row';
 	return semanticGraphDiagnostic({
 		code: 'MARKLESS_REPEAT_ROWS_FROZEN',
+		severity: byRow ? 'error' : 'warning',
 		title: 'This @for renders its rows once and never updates them',
-		message: `@for (const ${input.itemName} of ${input.collectionSource}) takes its rows from \`${input.rootName}\`, which is neither a state cell nor a computed, and the compiler cannot recompute it in the browser${input.nested ? ' from inside the row of the enclosing @for' : ' (it is built from a component-body value that only exists during the first render)'}. The row body reads \`${input.readSource}\`, a ${REACTIVE_READ_NOUN[input.readKind]} that can change after that render, and those rows would silently keep their first-render values.`,
+		message: `@for (const ${input.itemName} of ${input.collectionSource}) takes its rows from \`${input.rootName}\`, which is neither a state cell nor a computed, and the compiler cannot recompute it in the browser${input.nested ? ' from inside the row of the enclosing @for' : ' (it is built from a component-body value that only exists during the first render)'}. The ${byRow ? 'row body' : 'list'} reads \`${input.readSource}\`, a ${REACTIVE_READ_NOUN[input.readKind]} that can change after that render, and those rows would silently keep their first-render values.`,
 		why: 'A keyed repeat updates its rows through the graph node its collection resolves to. A module constant or a `const` built from props, state and module values is turned into one automatically; a collection the browser cannot rebuild renders its rows once, so any reactive read inside a row would freeze at its first-render value.',
 		span: sourceSpan(input.node, input.filename),
 		suggestion: `Build the rows from values the browser can recompute: a module-level \`const ${input.rootName} = [...]\`, \`const ${input.rootName} = state([...])\`, or \`const ${input.rootName} = computed(() => ...)\` inside the component${input.nested ? ', declared outside the enclosing @for' : ''}; or keep the rows static by reading only \`${input.itemName}\` inside them.`,

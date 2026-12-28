@@ -512,7 +512,9 @@ It is measured again at the first idle moment of each page shown, from what
 arrived since the last look, with no request of its own. After the landing only
 code, styles and images can show it slow: a streamed page or an app's own
 request takes the server's time too. Under 64 KB, a later page's downloads show
-it fast only when they reach that speed with their wait for the server counted.
+it fast only when at least 4 KB came after each answer's first 1,500 bytes, and
+came at that speed: a first packet arrives at once on any link. The wait for an
+answer never counts, since a busy server or a long way there takes it too.
 With too few bytes to tell, the last measured answer stands.
 `prefetch: false` (or `'none'`) fetches nothing early.
 

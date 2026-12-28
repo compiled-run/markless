@@ -63,7 +63,7 @@ export function callbackSymbolIds(input: PublicRenderModuleInput): ReadonlyMap<s
 					? [[`${symbol.contentOfEdgeId}:text:${symbol.target.mark}`, symbol.id] as const]
 					: [],
 		),
-		...componentEdgeBoundSymbolEntries(input.captureAnalysis).map(
+		...componentEdgeBoundSymbolEntries(input.captureAnalysis, input.semanticGraph.componentEdges).map(
 			(entry) => [`bound:${entry.edgeId}:${entry.key}`, entry.rowId] as const,
 		),
 	]);

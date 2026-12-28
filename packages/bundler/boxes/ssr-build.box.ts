@@ -27,7 +27,7 @@ export default box(
 		await expect.artifact.text(build, SERVER_ARTIFACT, {
 			contains: [
 				'data-counter',
-				'renderSsr(props, marklessRenderContext)',
+				'renderSsr: marklessRenderSsr',
 				'payloadView: view',
 			],
 		});

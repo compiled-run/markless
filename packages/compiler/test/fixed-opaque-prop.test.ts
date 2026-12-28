@@ -59,13 +59,13 @@ test('a page passing a value worked out from its own url is fixed: the child rea
 	expect(runner?.captureSlots).toEqual([]);
 });
 
-test('the same component not rendered as a page keeps the refusal, since a caller could pass a changing url', async () => {
+test('the same component not rendered as a page follows its url, since a caller could pass a changing one', async () => {
 	const result = await compilePage(page, false);
+	const [q] = result.semanticGraph.componentEdges[0]!.props;
 
-	expect(result.semanticGraph.componentEdges[0]!.props[0]).not.toHaveProperty('fixedValue');
-	expect(opaque(result).map((diagnostic) => diagnostic.message)).toContain(
-		'"Child" reads its prop "q" as `q` in an async computed, which runs in the browser, but this <Child> passes `new URLSearchParams(url.search).get(\'q\') ?? \'\'`: code that runs only while the page renders, with no way for the browser to get its value.',
-	);
+	expect(q).toMatchObject({ kind: 'graph-reference', graphBindingKind: 'computed' });
+	expect(q).not.toHaveProperty('fixedValue');
+	expect(opaque(result)).toEqual([]);
 });
 
 test('a body const over state is not fixed, even on a page', async () => {

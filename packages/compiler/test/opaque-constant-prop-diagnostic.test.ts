@@ -156,11 +156,11 @@ import { state } from '@markless/core';
 import { Group } from './Group.tsui';
 
 function Panel({ groups }) @{
-	<Group group={groups.find((group) => group.title !== '')} />
+	<Group group={groups[0].makers[0]('Docs')} />
 }
 
 export function Sidebar() @{
-	let groups = state([{ title: 'Docs' }]);
+	let groups = state([{ makers: [(title) => ({ title })] }]);
 	<Panel groups={groups} />
 }
 `);
@@ -172,7 +172,7 @@ export function Sidebar() @{
 			?.props[0],
 	).not.toHaveProperty('fixedValue');
 	expect(opaque?.message).toBe(
-		'"Group" reads its prop "group" as `group.title` in a DOM update, which runs in the browser, but this <Group> passes `groups.find((group) => group.title !== \'\')`: code that runs only while the page renders, with no way for the browser to get its value.',
+		'"Group" reads its prop "group" as `group.title` in a DOM update, which runs in the browser, but this <Group> passes `groups[0].makers[0](\'Docs\')`: code that runs only while the page renders, with no way for the browser to get its value.',
 	);
 	expect(opaque?.suggestions?.[0]?.message).toContain('hold the value in state()');
 });

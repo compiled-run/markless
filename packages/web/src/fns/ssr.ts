@@ -999,16 +999,18 @@ export function marklessSsrSeedPropCells(
 		readonly deriveKeys?: ReadonlyArray<string>;
 		readonly derivePaths?: Readonly<Record<string, ReadonlyArray<ReadonlyArray<string>>>>;
 		readonly rowKeys?: ReadonlyArray<string>;
+		readonly restWithout?: ReadonlyArray<string>;
 	}>,
 	renderContext?: Pick<SsrRenderContext, 'prerenderSettle'>,
 ) {
 	const seeded = cells.flatMap((cell) => {
 		const name = cell.graphNodeId.slice('prop:'.length);
 		const derived = new Map<string, unknown>();
-		for (const key of cell.deriveKeys ?? []) {
+		const spread = cell.restWithout ? Object.keys(marklessSsrSpreadProps(props, cell.restWithout)) : [];
+		for (const key of new Set([...(cell.deriveKeys ?? []), ...spread])) {
 			const raw = props?.[key];
 			const paths =
-				cell.derivePaths && Object.hasOwn(cell.derivePaths, key)
+				!spread.includes(key) && cell.derivePaths && Object.hasOwn(cell.derivePaths, key)
 					? cell.derivePaths[key]
 					: undefined;
 			const value = paths ? valueAlongPaths(raw, paths) : raw;

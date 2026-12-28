@@ -44,6 +44,19 @@ const files: Record<string, string> = {
 	'pages/parts.tsui': page("import { Card } from '../components/Parts.tsui';", '<Card />'),
 	'pages/typed.tsui': page("import { kept } from '../lib/typed.ts';", '{kept}'),
 	'pages/made.tsui': page("import { Card } from '../components/Later.ts';", '<Card />'),
+	'tsconfig.json': '{ "include": ["**/*.tsui"], "compilerOptions": { "paths": { "#lib/*": ["./lib/*"] } } }',
+	'lib/aliased.ts': "export { shout } from '@/lib/shuot.ts';\n",
+	'pages/aliased.tsui': page("import { shout } from '../lib/aliased.ts';", "{shout('a')}"),
+	'pages/alias.tsui': page("import Card from '@/components/Crad.tsui';", '<Card />'),
+	'pages/aliasending.tsui': page("import Card from '@/components/Card';", '<Card />'),
+	'pages/aliashelper.tsui': page("import { shout } from '@/lib/shuot.ts';", "{shout('a')}"),
+	'pages/aliaswords.mdx': "# Hi\n\nimport Card from '@/components/Crad.tsui';\n\n<Card />\n",
+	'pages/aliasfound.tsui': page("import Card from '@/components/Card.tsui';", '<Card />'),
+	'pages/path.tsui': page("import { shout } from '#lib/shuot.ts';", "{shout('a')}"),
+	'pages/pathfound.tsui': page("import { shout } from '#lib/shout';", "{shout('a')}"),
+	'pages/pathlater.tsui': page("import { later } from '#lib/later';", '{later}'),
+	'pages/package.tsui': page("import { shout } from 'left-padd';", "{shout('a')}"),
+	'pages/packagetypes.tsui': page("import type { Gone } from 'left-padd';", 'a'),
 	'pages/later.tsui': page("import Later from '../components/Later.tsui';", '<Later />'),
 };
 
@@ -61,7 +74,7 @@ beforeAll(async () => {
 		await mkdir(dirname(join(root, file)), { recursive: true });
 		await writeFile(join(root, file), text);
 	}
-	server = await startFixtureDev(root);
+	server = await startFixtureDev(root, { tsconfigPaths: true });
 });
 
 afterAll(async () => {
@@ -96,6 +109,17 @@ test.each([
 	['named', 'lib/named.ts:2:23', 'Did you mean "./shout.ts"?'],
 	['all', 'lib/all.ts:2:15', 'Did you mean "./shout.ts"?'],
 	['parts', 'components/Parts.tsui:1:33', 'Did you mean "./Card.tsui"?'],
+	['aliased', 'lib/aliased.ts:1:23', 'Did you mean "./shout.ts"?'],
+	['alias', 'pages/alias.tsui:1:18', 'Did you mean "../components/Card.tsui"?'],
+	[
+		'aliasending',
+		'pages/aliasending.tsui:1:18',
+		'Write "@/components/Card.tsui": an import of a .tsui file needs the ending.',
+	],
+	['aliashelper', 'pages/aliashelper.tsui:1:23', 'Did you mean "../lib/shout.ts"?'],
+	['aliaswords', 'pages/aliaswords.mdx:3:18', 'Did you mean "../components/Card.tsui"?'],
+	['path', 'pages/path.tsui:1:23', 'Correct the import, or install the package it names.'],
+	['package', 'pages/package.tsui:1:23', 'Correct the import, or install the package it names.'],
 ])('the page and the terminal say where %s imports a missing file, and what is near', async (path, place, advice) => {
 	const { status, text } = await open(path);
 	expect(status).toBe(500);
@@ -105,7 +129,7 @@ test.each([
 	}
 });
 
-test.each(['found', 'types', 'shapes', 'typed'])('the page %s, with an import that is fine, is served', async (path) => {
+test.each(['found', 'types', 'shapes', 'typed', 'aliasfound', 'pathfound', 'packagetypes'])('the page %s, with an import that is fine, is served', async (path) => {
 	expect((await open(path)).status, server.output()).toBe(200);
 });
 
@@ -123,4 +147,12 @@ test('the page works once the missing file of a re-export is there', async () =>
 	await copyFile(join(root, 'components/Card.tsui'), file);
 	server.added(file);
 	await expect.poll(async () => (await open('made')).text).toContain('<p>card</p>');
+});
+
+test('the page works once the file its tsconfig path leads to is there', async () => {
+	expect((await open('pathlater')).status).toBe(500);
+	const file = join(root, 'lib/later.ts');
+	await writeFile(file, "export const later = 'made later';\n");
+	server.added(file);
+	await expect.poll(async () => (await open('pathlater')).text).toContain('made later');
 });

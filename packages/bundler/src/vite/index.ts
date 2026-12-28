@@ -152,6 +152,7 @@ type InternalMarklessRolldownOptions = MarklessRolldownOptions & {
 	updateDevPrerenderHashes?: (hashes: ReadonlyMap<string, string>) => void;
 	joinedRepeatKeys?: boolean;
 	nestedRowCollections?: boolean;
+	rowPropValues?: boolean;
 	rowBehaviors?: boolean;
 	freshSharedSeeds?: boolean;
 	unbuiltRows?: boolean;
@@ -319,6 +320,7 @@ export function markless(options: MarklessViteOptions = {}): Plugin[] {
 	const neededRuntimeParts = (): RuntimeParts => ({
 		joinedRepeatKeys: basePlugin.api.joinedRepeatKeys(),
 		nestedRowCollections: basePlugin.api.nestedRowCollections(),
+		rowPropValues: basePlugin.api.rowPropValues(),
 		rowBehaviors: basePlugin.api.rowBehaviors(),
 		freshSharedSeeds: basePlugin.api.freshSharedSeeds(true),
 		unbuiltRows: basePlugin.api.unbuiltRows(),
@@ -412,6 +414,7 @@ export function markless(options: MarklessViteOptions = {}): Plugin[] {
 			) => {
 				hmrOptions.pageForUrl = pageForUrl;
 			},
+			devFileAdded: hmr.fileAdded,
 			registerBundleGraphAdder: (adder: BundleGraphAdder) => bundleGraphAdders.add(adder),
 			registerDevInjection: (injection: GlobalInjections) => devTags.register(injection),
 			registerPreloadGraphEntries: (adder: PreloadGraphEntriesAdder) =>
@@ -502,6 +505,10 @@ export function markless(options: MarklessViteOptions = {}): Plugin[] {
 			)
 				this.error(
 					'MARKLESS_ROW_COLLECTIONS_REBUILD_UNAVAILABLE: a @for here sits in another @for\'s rows and reads its list from an expression over them, which needs a second client build with the runtime that works such lists out, and this build ran without the builder that runs it. Build with `vite build` (or createBuilder().buildApp()).',
+				);
+			if (rebuildMissing && !rolldownOptions.rowPropValues && basePlugin.api.rowPropValues())
+				this.error(
+					'MARKLESS_ROW_PROP_VALUES_REBUILD_UNAVAILABLE: a component in a @for row here is handed a value that reads the row and page state together, which needs a second client build with the runtime that keeps such values current, and this build ran without the builder that runs it. Build with `vite build` (or createBuilder().buildApp()).',
 				);
 			if (rebuildMissing && !rolldownOptions.armWidgets && basePlugin.api.armWidgets())
 				this.error(
@@ -1127,6 +1134,8 @@ type MarklessVitePluginApi = {
 	declarePageForUrl: (
 		pageForUrl: (url: string) => string | undefined | Promise<string | undefined>,
 	) => void;
+	/** Handles a file the watcher has not reported, or not yet, as added; done once the next request sees it. */
+	devFileAdded: (file: string) => Promise<void>;
 	registerBundleGraphAdder?: (adder: BundleGraphAdder) => void;
 	registerDevInjection?: (injection: GlobalInjections) => void;
 	registerPreloadGraphEntries?: (adder: PreloadGraphEntriesAdder) => void;

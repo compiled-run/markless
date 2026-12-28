@@ -1,0 +1,50 @@
+import { computed, state } from '@markless/core';
+
+type Line = { readonly id: number; name: string; price: number; done: boolean };
+type Order = { lines: Line[] } | null;
+
+export default function Page() @{
+	let order = state<Order>(null);
+	let limit = state(5);
+	const isDone = (line: Line) => line.done;
+	function cheap() {
+		return (order?.lines ?? []).filter((line) => line.price < limit);
+	}
+	const shelf = computed(async () => [{ id: 1, name: `under ${limit}` }]);
+	const shelved = () => shelf;
+	<main>
+		<button type="button" data-order onClick={() => (order = { lines: [{ id: 1, name: 'tea', price: 3, done: false }, { id: 2, name: 'jam', price: 7, done: false }] })}>order</button>
+		<button type="button" data-done onClick={() => { if (order) order.lines[0].done = true; }}>done</button>
+		<button type="button" data-limit onClick={() => (limit = 9)}>limit</button>
+		<button type="button" data-cancel onClick={() => (order = null)}>cancel</button>
+		<ul data-at="sorted">
+			@for (const line of [...(order?.lines ?? [])].sort((a, b) => b.price - a.price); key line.id) {
+				<li>{line.name}</li>
+			}
+		</ul>
+		<ul data-at="open">
+			@for (const line of (order?.lines ?? []).filter((line) => !line.done); key line.id) {
+				<li>{line.name}</li>
+			}
+		</ul>
+		<ul data-at="named">
+			@for (const line of (order?.lines ?? []).filter(isDone); key line.id) {
+				<li>{line.name}</li>
+			}
+		</ul>
+		<ul data-at="helper">
+			@for (const line of cheap(); key line.id) {
+				<li>{line.name}</li>
+			}
+		</ul>
+		@try {
+			<ul data-at="async">
+				@for (const line of shelved(); key line.id) {
+					<li>{line.name}</li>
+				}
+			</ul>
+		} @pending {
+			<p>loading</p>
+		}
+	</main>
+}

@@ -50,6 +50,7 @@ export const numberboxState = shared(
 			required: false,
 			invalidProp: false,
 			errored: false,
+			errors: 0,
 			name: '',
 			spoken: '',
 			repeater: 0,
@@ -671,13 +672,25 @@ export function NumberboxDescription({ children, ...rest }: NumberboxDescription
 	<div {...rest} el={numberbox.descriptionEl}>{children}</div>
 }
 
-export function NumberboxError({ children, ...rest }: NumberboxErrorProps) @{
+export function NumberboxError({ children, onIdle, ...rest }: NumberboxErrorProps) @{
 	const numberbox = numberboxState();
-	// Mounting the error part is what marks the field invalid: two cells rather than
-	// one, so a re-render of the root cannot take back what this part set.
+	// Marks the first paint; from then on `attach` counts the errors in the page.
 	numberbox.errored = true;
 
-	<div {...rest} el={numberbox.errorEl}>{children}</div>
+	<div
+		{...rest}
+		el={numberbox.errorEl}
+		// Written out, because beside a spread `attach` waits until the element is on screen.
+		onIdle={(event) => onIdle?.(event)}
+		attach={() => {
+			numberbox.errors += 1;
+			numberbox.errored = true;
+			return () => {
+				numberbox.errors -= 1;
+				numberbox.errored = numberbox.errors > 0;
+			};
+		}}
+	>{children}</div>
 }
 
 // No handler of its own: the input is clipped, aria-hidden and out of the tab
