@@ -1,15 +1,8 @@
 import { marklessControlWriteHeld } from '../control-edit-hold.ts';
 import type { FieldEvent } from './field-capture.ts';
+import { marklessReadsAs, marklessSettleOnLeave, marklessWatchedGraph, type WritingGraph } from './number-field.ts';
 
-type WritingGraph = Partial<
-	Record<(typeof WRITES)[number], (operation: { readonly graphNodeId: string; readonly value?: unknown }) => unknown>
-> & {
-	readonly pendingFlush?: () => Promise<void> | undefined;
-	readonly marklessPageGraph?: object;
-};
 type FollowingContext = { readonly event?: unknown; readonly element?: unknown; readonly graph?: object };
-
-const WRITES = ['write', 'update', 'call', 'delete', 'changed'] as const;
 
 /**
  * A handler's context that puts its field right after it writes a state the field shows: a write that leaves
@@ -33,24 +26,25 @@ export function marklessFieldFollows<Context extends FollowingContext>(
 		await undefined;
 		for (let flush; (flush = graph.pendingFlush?.()); ) await flush;
 		waiting = false;
-		// Edited or painted since, or half of a number or a date, which reads as no value yet.
-		if (field[property] !== typed || later() || field.validity?.badInput) return;
+		// Edited or painted since, or half of a date, which reads as no value yet.
+		if (field[property] !== typed || later() || (field.type !== 'number' && field.validity?.badInput)) return;
 		const shown = shownIn(field, property) ?? '';
-		if (reads(property, typed, shown, number)) return;
+		if (typed === (property === 'checked' ? !!shown : shown)) return;
+		// Another way to write the number stays while the visitor types.
+		const same = property === 'value' && marklessReadsAs(field, typed as string, number && shown !== '' ? Number(shown) : shown);
+		if (same && !(event?.isTrusted && !field.matches(':focus'))) return void marklessSettleOnLeave(field);
 		if (!marklessControlWriteHeld(field, { name: property, value: shown }))
 			(field as { [name in 'value' | 'checked']: unknown })[property] = shown;
 	};
-	const following = { ...graph, marklessPageGraph: graph.marklessPageGraph ?? graph } as WritingGraph;
-	for (const method of WRITES)
-		following[method] = (operation) => {
-			const result = graph[method]!(operation);
-			if (graphNodeIds.includes(operation.graphNodeId)) {
-				number ||= typeof operation.value === 'number';
-				if (!waiting) void follow();
-				waiting = true;
-			}
-			return result;
-		};
+	const following = marklessWatchedGraph(graph, (write, { graphNodeId, value }) => {
+		const result = write();
+		if (graphNodeIds.includes(graphNodeId)) {
+			number ||= typeof value === 'number';
+			if (!waiting) void follow();
+			waiting = true;
+		}
+		return result;
+	});
 	return { ...context, graph: following };
 }
 
@@ -58,15 +52,4 @@ export function marklessFieldFollows<Context extends FollowingContext>(
 function shownIn(field: HTMLInputElement & { __mW?: Map<string, unknown> }, property: 'value' | 'checked'): unknown {
 	const last = field.__mW;
 	return last?.has(property) ? last.get(property) : field[property === 'value' ? 'defaultValue' : 'defaultChecked'];
-}
-
-// `1.` and `1.0` are ways to type the number 1, so they stay.
-function reads(property: string, typed: unknown, shown: unknown, number: boolean): boolean {
-	if (property === 'checked') return typed === !!shown;
-	const text = String(shown);
-	return (
-		typed === text ||
-		(number &&
-			Object.is(typed === '' ? NaN : Number(typed), Number(text)))
-	);
 }

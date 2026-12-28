@@ -7,6 +7,7 @@ import { launchBrowser } from '../../../../scripts/test-utils/browser.ts';
 import { startBuiltServer, type BuiltServer } from '../../../../scripts/test-utils/built-server.ts';
 import { dialogFocus } from './found-defects/dialog-focus.ts';
 import { libraryFields } from './found-defects/typing/library-fields.ts';
+import { numberFields } from './found-defects/typing/number-fields.ts';
 import { buildProduction, visitPage, writeSharedApp } from './found-defects/write-shared-app.ts';
 
 // Real keys and presses in a production build, in each browser engine: they differ in what a field's `value` says, where a write leaves the caret and what a press focuses.
@@ -17,7 +18,7 @@ let root: string;
 let app: BuiltServer;
 
 beforeAll(async () => {
-	root = await writeSharedApp('markless-typing-into-fields-', [libraryFields, dialogFocus]);
+	root = await writeSharedApp('markless-typing-into-fields-', [libraryFields, numberFields, dialogFocus]);
 	await buildProduction(root);
 	app = await startBuiltServer(join(root, '.output/server/index.mjs'), {
 		env: { PATH: process.env.PATH, HOST: '127.0.0.1' },
@@ -41,10 +42,12 @@ describe.each([
 	afterAll(async () => {
 		await browser?.close();
 	});
-	for (const { tests } of [libraryFields, dialogFocus])
-		tests({
-			origin: () => app.origin,
-			browser: () => browser,
-			visit: (path: string, run: (page: Page) => Promise<void>) => visitPage(browser, app.origin, path, run),
-		});
+	const served = {
+		origin: () => app.origin,
+		browser: () => browser,
+		visit: (path: string, run: (page: Page) => Promise<void>) => visitPage(browser, app.origin, path, run),
+	};
+	libraryFields.tests(served);
+	numberFields.tests(served);
+	dialogFocus.tests(served);
 });

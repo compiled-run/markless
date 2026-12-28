@@ -38,6 +38,7 @@ import {
 	PROTOCOL_VISIBLE_EVENT_NAME,
 	constantSyncPolicyCode,
 	formatEventHostEntries,
+	isInPlaceSubmitPolicy,
 	syncPolicyNeverActs,
 	type ProtocolEventHostEntry,
 } from '@markless/serializer/protocol';
@@ -83,7 +84,11 @@ import { marklessRosterPositions } from './prerender/shared-seed-slot.ts';
 import { derivePrerenderResumeRecords } from './prerender/evaluator.ts';
 import type { FieldReads } from './fns/field-properties.ts';
 import { createInlineFieldCaptureSource } from './inline/field-capture.ts';
-import { createEarlyEventCaptureSource } from './inline/early-events.ts';
+import {
+	authoredEarlyPolicySource,
+	createEarlyEventCaptureSource,
+	EARLY_CAPTURE_PROPERTY,
+} from './inline/early-events.ts';
 import {
 	escapeInlineScript,
 	heldScriptTexts,
@@ -463,7 +468,13 @@ export async function assembleSsrContainer(
 		? ''
 		: options.arrives
 			? fieldCapture
-			: createEarlyEventCaptureSource(elementEventNames(view)) +
+			: createEarlyEventCaptureSource(
+					elementEventNames(view),
+					artifactSources?.earlyCapture,
+					cancelsAtPress(view)
+						? (artifactSources?.earlyPolicy ?? authoredEarlyPolicySource())
+						: undefined,
+				) +
 				createEarlyGlobalEventCaptureSource(browserEventNames(view)) +
 				fieldCapture;
 	const capture = inlineScript(captureSource);
@@ -1529,11 +1540,9 @@ export function splitEarlyEventCapture(head: string): {
 	readonly capture: string;
 	readonly rest: string;
 } {
-	// Built here, not at module scope, so a bundle that never splits drops this function whole.
-	const captureStart = `>${escapeInlineScript(createEarlyEventCaptureSource([]).slice(0, -'[]);'.length))}`;
-	const start = head.startsWith('<script') ? head.indexOf(captureStart) : -1;
-	if (start === -1 || head.lastIndexOf('<', start) !== 0) return { capture: '', rest: head };
-	const end = head.indexOf('</script>', start) + '</script>'.length;
+	const end = head.indexOf('</script>') + '</script>'.length;
+	if (!head.startsWith('<script') || !head.slice(0, end).includes(EARLY_CAPTURE_PROPERTY))
+		return { capture: '', rest: head };
 	return { capture: head.slice(0, end), rest: head.slice(end) };
 }
 
@@ -1647,6 +1656,11 @@ function viewSyncPolicies(view: ProtocolViewPayload): ReadonlyArray<ProtocolSync
 
 function hasSyncPolicies(view: ProtocolViewPayload): boolean {
 	return viewSyncPolicies(view).length > 0;
+}
+
+// An in-place form's submit stays the browser's until the boot is there to send it.
+function cancelsAtPress(view: ProtocolViewPayload): boolean {
+	return viewSyncPolicies(view).some((policy) => !isInPlaceSubmitPolicy(policy));
 }
 
 function hasGraphSyncPolicies(view: ProtocolViewPayload): boolean {
