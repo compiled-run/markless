@@ -1,4 +1,4 @@
-/** The two focus moves the overlay behaviour deliberately leaves to the family. */
+/** The focus moves of the family's own controls; the overlay behaviour covers a dialog opened or closed any other way. */
 
 /**
  * Land focus in the dialog, on an element inside it (APG dialog pattern).
