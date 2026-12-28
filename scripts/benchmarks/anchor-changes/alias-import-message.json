@@ -1,0 +1,64 @@
+{
+	"changes": [
+		{
+			"surface": "perf-guards",
+			"path": [
+				"loadWeight",
+				"linux-x64",
+				"docs /",
+				"jsGzipBytes"
+			],
+			"delta": -1,
+			"reason": "The playground on a docs page compiles in the browser, so scrolling to it loads the code that names the file and line of an import by an alias, a tsconfig path or a package name that leads nowhere.",
+			"date": "2026-12-28"
+		},
+		{
+			"surface": "perf-guards",
+			"path": [
+				"loadWeight",
+				"linux-x64",
+				"docs /concepts/state",
+				"jsGzipBytes"
+			],
+			"delta": -1,
+			"reason": "The playground on a docs page compiles in the browser, so scrolling to it loads the code that names the file and line of an import by an alias, a tsconfig path or a package name that leads nowhere.",
+			"date": "2026-12-28"
+		},
+		{
+			"surface": "perf-guards",
+			"path": [
+				"loadWeight",
+				"linux-x64",
+				"docs /ui/accordion",
+				"jsGzipBytes"
+			],
+			"delta": -1,
+			"reason": "The playground on a docs page compiles in the browser, so scrolling to it loads the code that names the file and line of an import by an alias, a tsconfig path or a package name that leads nowhere.",
+			"date": "2026-12-28"
+		},
+		{
+			"surface": "perf-guards",
+			"path": [
+				"loadWeight",
+				"linux-x64",
+				"docs / scroll",
+				"jsGzipBytes"
+			],
+			"delta": 353,
+			"reason": "The playground on a docs page compiles in the browser, so scrolling to it loads the code that names the file and line of an import by an alias, a tsconfig path or a package name that leads nowhere.",
+			"date": "2026-12-28"
+		},
+		{
+			"surface": "perf-guards",
+			"path": [
+				"loadWeight",
+				"linux-x64",
+				"docs /concepts/state scroll",
+				"jsGzipBytes"
+			],
+			"delta": 353,
+			"reason": "The playground on a docs page compiles in the browser, so scrolling to it loads the code that names the file and line of an import by an alias, a tsconfig path or a package name that leads nowhere.",
+			"date": "2026-12-28"
+		}
+	]
+}

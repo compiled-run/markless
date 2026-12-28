@@ -5,6 +5,7 @@ declare module 'vitest/browser' {
 	export interface BrowserCommands {
 		parkPointer(): Promise<void>;
 		serveLate(part: string, ms: number): Promise<void>;
+		askedForLate(part: string): Promise<void>;
 		throttleCpu(rate: number): Promise<void>;
 	}
 }
