@@ -67,6 +67,16 @@ const dragCamper = async (page: Page, by: { readonly x: number; readonly y: numb
 	});
 	const camper = scene.locator('.islander[data-mode="rest"] .body[aria-label="Pip"]');
 	await camper.waitFor({ timeout: 10_000 });
+	// In a result frame the scene puts everyone back in place some time after it is on screen, and a throw it interrupts is lost. A hop that has come and gone means that is over.
+	if (await scene.evaluate((element) => element.ownerDocument.defaultView?.frameElement != null)) {
+		const hopping = scene.locator('.islander[data-mode="hop"] .body[aria-label="Pip"]');
+		// He may be put back before the hop is ever drawn; then he is asked again.
+		await expect(async () => {
+			await scene.locator('.body[aria-label="Pip"]').press('Enter');
+			await hopping.waitFor({ timeout: 1000 });
+		}).toPass({ timeout: 10_000 });
+		await camper.waitFor({ timeout: 10_000 });
+	}
 	const width = (await scene.boundingBox())!.width;
 	const at = (await camper.boundingBox())!;
 	const from = { x: at.x + at.width / 2, y: at.y + at.height / 2 };
