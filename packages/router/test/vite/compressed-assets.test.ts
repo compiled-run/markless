@@ -19,6 +19,7 @@ import {
 } from '../../src/vite/nitro-compressed-assets.ts';
 import { startBuiltServer } from '../../../../scripts/test-utils/built-server.ts';
 import { buildFixture } from '../support/fixture-build.ts';
+import { filesImportingZlib } from '../support/zlib-imports.ts';
 
 vi.setConfig({ testTimeout: 30_000 });
 
@@ -138,28 +139,14 @@ async function largestScript(): Promise<string> {
 	return `/${MARKLESS_BUILD_PREFIX}${sized.sort((a, b) => b.size - a.size)[0]!.file}`;
 }
 
-async function filesImportingZlib(serverDir: string): Promise<string[]> {
-	const files = (await readdir(serverDir, { recursive: true })).filter((file) =>
-		/\.m?js$/.test(file),
-	);
-	expect(files.length).toBeGreaterThan(0);
-	const importing: string[] = [];
-	for (const file of files)
-		if (/['"](?:node:)?zlib['"]/.test(await readFile(join(serverDir, file), 'utf8')))
-			importing.push(file);
-	return importing;
-}
-
 test('the node server compresses its pages with node:zlib', async () => {
 	expect(await filesImportingZlib(join(root, '.output/server'))).not.toEqual([]);
 });
 
+// build-file-cache.test.ts checks the other hosts on the apps it builds for them.
 test.each([
 	['bun', '.output/server'],
 	['deno-server', '.output/server'],
-	['cloudflare-module', '.output/server'],
-	['vercel', '.vercel/output/functions'],
-	['netlify', '.netlify/v1/functions'],
 ])(
 	'a server built for %s never imports node:zlib',
 	async (preset, serverDir) => {
