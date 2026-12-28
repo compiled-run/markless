@@ -41,6 +41,8 @@ export type OwnIdFacts = {
 	readonly hidesOwnId: (edge: SemanticComponentEdge) => boolean;
 	/** The widget families every rendered instance of the component starts. */
 	readonly startedBy: (componentName: string) => ReadonlyArray<string>;
+	/** The widget families one placement starts, for what is written into it. */
+	readonly startedByEdge: (edge: SemanticComponentEdge) => ReadonlyArray<string>;
 };
 
 export type OwnIdDisagreement = {
@@ -198,6 +200,7 @@ export function collectOwnIds(graph: Graph, importedModuleInterfaces: ImportedIn
 	return {
 		ofComponent,
 		startedBy,
+		startedByEdge,
 		withoutOwnId,
 		changingId: (edge) =>
 			givenIds(edge)

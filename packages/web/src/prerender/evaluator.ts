@@ -59,6 +59,7 @@ import { branchArmIdrefResolution } from '../ssr-data/branch-arm-idrefs.ts';
 import { asyncPlanes } from '../reconcile-plane-slot.ts';
 
 declare const __MARKLESS_FRESH_SHARED_SEEDS__: boolean;
+declare const __MARKLESS_WIDGETS__: boolean;
 
 // This evaluator is the seam where a SERIALIZED protocol payload meets the
 // mutable draft the SSR composer works on. They describe the same records; the
@@ -143,6 +144,8 @@ export type PrerenderDataDefinition = {
 	// The same-module edge chains that place this component, from a component nothing in the module places.
 	readonly placements?: ReadonlyArray<ReadonlyArray<OwnerPlacementStep>>;
 	readonly propCellId?: string | null;
+	// Where each chunk a row draws by itself stands; only where a widget or an author's id is around one.
+	readonly rowSurroundings?: Readonly<Record<string, readonly [writtenInto: string, ...edgeIds: string[]]>>;
 	// Files the ids its `edges` give, ahead of the roster; only where one of them gives any.
 	readonly fileOwnIds?: (
 		context: Pick<Parameters<SharedSeedPass>[0], 'surface' | 'readEdgeProp'>,
@@ -772,15 +775,17 @@ async function evaluatePrerenderDataSurface(
 ): Promise<SsrRenderOutput & { readonly structure?: SsrDataStructure }> {
 	const rootName = arm?.rootName ?? surface.rootComponentName;
 	if (!rootName) throw new Error('MARKLESS_PRERENDER_DATA_ROOT_MISSING');
-	const rosterSeeds = marklessRosterPositionSeeds();
-	const path = arm && (graph as MarklessScopedGraph | undefined)?.marklessInstancePath;
-	const sharedSeeds =
-		(path &&
-			sharedSeedPass()?.standsIn?.(
-				{ surface, componentName: rootName, path, hostPath: arm.drawnAt, roots: graph!, read: (id, at) => graph!.read(id, at) },
-				rosterSeeds,
-			)) ||
-		rosterSeeds;
+	let sharedSeeds = marklessRosterPositionSeeds();
+	if (typeof __MARKLESS_WIDGETS__ === 'undefined' || __MARKLESS_WIDGETS__) {
+		const path = arm && (graph as MarklessScopedGraph | undefined)?.marklessInstancePath;
+		sharedSeeds =
+			(path &&
+				sharedSeedPass()?.standsIn?.(
+					{ surface, componentName: rootName, path, hostPath: arm.drawnAt, roots: graph!, read: (id, at) => graph!.read(id, at) },
+					sharedSeeds,
+				)) ||
+			sharedSeeds;
+	}
 	const rendered = await evaluatePrerenderDataComponent({
 		surface,
 		componentName: rootName,
@@ -1271,7 +1276,10 @@ export function evaluatePrerenderDataComponent(input: {
 		const graph = input.graph;
 		if (graph) {
 			// A widget part's shared() reads name the instance its enclosing root holds on the page.
-			const placed = input.symbolPrefix !== '' && graphNodeId.startsWith('shared:');
+			const placed =
+				(typeof __MARKLESS_WIDGETS__ === 'undefined' || __MARKLESS_WIDGETS__) &&
+				input.symbolPrefix !== '' &&
+				graphNodeId.startsWith('shared:');
 			const id = placed
 				? marklessComposedGraphNodeId(graphNodeId, onPage(graph, input.symbolPrefix), marklessGraphWidgetRegistry(graph))
 				: instanceCellIds?.has(graphNodeId)

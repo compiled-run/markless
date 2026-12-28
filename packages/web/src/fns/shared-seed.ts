@@ -32,7 +32,6 @@ import {
 	marklessElementBoundKey,
 	namedElementHandlesOf,
 } from './element-handle-roster.ts';
-import { projectionsAround } from '../prerender/projections-around.ts';
 import { marklessThen, marklessWalk, type Awaitable } from '../ssr-data/awaitable.ts';
 
 type SeedEdge = NonNullable<PrerenderDataDefinition['edges']>[number];
@@ -275,6 +274,19 @@ function composedScopeRead(
 	);
 }
 
+/** The markup a component writes into one of its placements. */
+function projectionChunkOf(
+	{ renderData }: PrerenderDataSurface,
+	{ name }: PrerenderDataDefinition,
+	componentEdgeId: string,
+): string | undefined {
+	for (const chunk of renderData.chunks)
+		for (const slot of chunk.componentName === name ? chunk.slots : [])
+			if (slot.kind === 'child-component' && slot.componentEdgeId === componentEdgeId && slot.projectionChunkId)
+				return slot.projectionChunkId;
+	return undefined;
+}
+
 // The component edges placed inside the projecting child, outermost first: its
 // projection chunk's own child components, then the ones projected into those.
 // A branch arm IS walked, but only into the arm this render takes - the arm
@@ -289,19 +301,8 @@ function projectedEdges(
 	read: PrerenderReadSeed,
 	everyArm = false,
 ): SeedEdge[] {
-	const chunks = surface.renderData.chunks.filter(
-		(chunk) => chunk.componentName === definition.name,
-	);
 	const rootEdge = (definition.edges ?? []).find((candidate) => candidate.id === componentEdgeId);
-	const rootProjectionChunkId = chunks.flatMap((chunk) =>
-		chunk.slots.flatMap((slot) =>
-			slot.kind === 'child-component' &&
-			slot.componentEdgeId === componentEdgeId &&
-			slot.projectionChunkId
-				? [slot.projectionChunkId]
-				: [],
-		),
-	)[0];
+	const rootProjectionChunkId = projectionChunkOf(surface, definition, componentEdgeId);
 	if (rootProjectionChunkId === undefined || !rootEdge) return [];
 	// The boundary asks the same composition-aware question the token gate asks, so
 	// a row that COMPOSES a root of this root's family ends the walk exactly as one
@@ -391,15 +392,7 @@ function projectedChildren(
 	);
 	const byId = new Map(chunks.map((chunk) => [chunk.id, chunk]));
 	const edges = definition.edges ?? [];
-	const rootProjectionChunkId = chunks.flatMap((chunk) =>
-		chunk.slots.flatMap((slot) =>
-			slot.kind === 'child-component' &&
-			slot.componentEdgeId === componentEdgeId &&
-			slot.projectionChunkId
-				? [slot.projectionChunkId]
-				: [],
-		),
-	)[0];
+	const rootProjectionChunkId = projectionChunkOf(surface, definition, componentEdgeId);
 	if (rootProjectionChunkId === undefined) return [];
 	const placed: PlacedChild[] = [];
 	const walked = new Set<string>();
@@ -700,7 +693,7 @@ function filedInstanceToken(rootPath: string, { path, hostPath }: DrawnAlone): s
 function fileOwnIdsAround(
 	{ surface, chunkId, read, readEdgeProp }: DrawnAlone,
 	definition: PrerenderDataDefinition,
-	around: ReturnType<typeof projectionsAround>,
+	around: ReadonlyArray<string>,
 	seeds: Map<string, unknown>,
 ): void {
 	if (!definition.fileOwnIds) return;
@@ -712,7 +705,7 @@ function fileOwnIdsAround(
 	definition.fileOwnIds(context, edgesIn(surface, definition, drawn, read, families, true), read, seeds);
 	// Past the root of a family, a part belongs to another widget of it.
 	const passed = new Set<string>();
-	for (const { componentEdgeId } of around) {
+	for (const componentEdgeId of around) {
 		const edge = definition.edges!.find((candidate) => candidate.id === componentEdgeId)!;
 		const standing = [edge, ...projectedEdges(surface, definition, componentEdgeId, read, true)].map((part) => ({
 			...part,
@@ -742,10 +735,14 @@ const standsIn: NonNullable<SharedSeedPass['standsIn']> = (place, seeds) => {
 	}
 	if (!deepest) return seeds;
 	const definition = surface.components[componentName]!;
-	const around = chunkId ? projectionsAround(surface, definition, chunkId) : [];
+	const around = (chunkId && definition.rowSurroundings?.[chunkId]?.slice(1)) || [];
 	fileOwnIdsAround(place, definition, around, filed);
 	let rostered: ReadonlyMap<string, unknown> = filed;
-	for (const slot of around) rostered = fileBoundElementHandles(rostered, undefined, surface, definition, slot)!;
+	for (const componentEdgeId of around)
+		rostered = fileBoundElementHandles(rostered, undefined, surface, definition, {
+			componentEdgeId,
+			projectionChunkId: projectionChunkOf(surface, definition, componentEdgeId),
+		})!;
 	// A root another file placed does not say here what it binds, so a part keeps the relation it names.
 	const named = new Map(rostered);
 	for (const handle of namedElementHandlesOf(surface, componentName)) {

@@ -3985,6 +3985,8 @@ export type RuntimeDemandMapArtifact = {
 	readonly blockCancels?: true;
 	/** A list of this module draws for its rows a component with a `@for` inside an `@if`, or that renders one with it, so a new row must leave such a list to its `@if`; absent otherwise. */
 	readonly closedRowLists?: true;
+	/** A component of this module starts a widget, so what the app's browser runtime draws by itself must ask which one it stands in; absent otherwise. */
+	readonly widgets?: true;
 	/** Component rows whose list only props decide: `map` holds in place of this one while no caller changes the props `owners` name, which the build checks across every caller. Only the build-time pack planner reads it; absent otherwise. */
 	readonly propDecidedRows?: {
 		readonly owners: ReadonlyArray<{ readonly componentName: string; readonly props: ReadonlyArray<string> }>;

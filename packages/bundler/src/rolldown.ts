@@ -220,6 +220,12 @@ export function createMarklessRolldownPlugin(input: {
 		return false;
 	}
 
+	// Some compiled module of this build has a component that starts a widget.
+	function widgets() {
+		for (const map of runtimeDemandMaps()) if (map?.widgets) return true;
+		return false;
+	}
+
 	// The props some caller of this build changes that decide an @if only the browser can render, by file.
 	function changingProps() {
 		return state.moduleMetadata.propFlow.changingProps();
@@ -312,6 +318,7 @@ export function createMarklessRolldownPlugin(input: {
 			armWidgets,
 			blockCancels,
 			closedRowLists,
+			widgets,
 			changingProps,
 			unreachableChildren,
 			relinkCallerDecided: (busy: boolean, prepare: () => Promise<string | undefined>) =>

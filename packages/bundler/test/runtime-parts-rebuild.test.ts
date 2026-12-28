@@ -127,12 +127,13 @@ const otherPanelsInOneBuild = builtOnce(() => build([notedPanel('Plain', 'open')
 const changedPropApp = builtOnce(() => build(passedPanel('open')));
 const changedPropInOneBuild = builtOnce(() => build(passedPanel('open'), { oneBuild: true }));
 
-test('an app that needs no runtime part builds once and ships none', async () => {
-	for (const app of [plainApp, onceApps]) {
-		const { root, shipped, builds } = await app();
-		expect(builds).toBe(1);
-		expect(shipped).toEqual((await build([], { root, told: [] })).shipped);
-	}
+test.each([
+	['needs no runtime part', 'none', plainApp, []],
+	['only has components that share state with what is written into them', 'the part for those alone', onceApps, ['widgets']],
+] as const)('an app that %s builds once and ships %s', async (_needs, _ships, app, told) => {
+	const { root, shipped, builds } = await app();
+	expect(builds).toBe(1);
+	expect(shipped).toEqual((await build([], { root, told })).shipped);
 }, 60_000);
 
 test('a chunk a plugin adds after the parts are decided builds the client again, with the part it needs', async () => {
@@ -189,6 +190,11 @@ test('a single client build refuses an @if holding a component with shared() sta
 test('a build that cannot run its client again warns about a list row whose component holds a list in an @if, and about no other app', async () => {
 	expect(await warningsOfOneBuild(closedLists)).toContain('MARKLESS_CLOSED_ROW_LISTS_REBUILD_UNAVAILABLE');
 	expect(await unbuildableWarnings()).not.toContain('MARKLESS_CLOSED_ROW_LISTS_REBUILD_UNAVAILABLE');
+});
+
+test('a build that cannot run its client again warns about a component that shares state with what is written into it, and about no other app', async () => {
+	expect(await warningsOfOneBuild(picks('<p>shown</p>'))).toContain('MARKLESS_WIDGETS_REBUILD_UNAVAILABLE');
+	expect(await unbuildableWarnings()).not.toContain('MARKLESS_WIDGETS_REBUILD_UNAVAILABLE');
 });
 
 test('an @if a prop decides builds the client once although a caller changes the prop, and a build without the builder refuses it', async () => {
