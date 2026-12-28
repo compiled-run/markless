@@ -32,9 +32,9 @@ export default ${body.includes('await') ? 'async ' : ''}function Page() @{
 
 test.each([
 	[
-		'a loop that also writes state',
-		'const list: number[] = []; for (const x of [1, 2]) { list.push(x); n = 5; }',
-		'Write `n = 5` in a statement of its own.',
+		'a loop that also reads and writes state',
+		'const list: number[] = []; for (const x of [1, 2]) { list.push(x); n += x; }',
+		'Write `n += x` in a statement of its own.',
 	],
 	[
 		'a loop that also changes a value from elsewhere',
@@ -82,6 +82,7 @@ test('an object from a function is reported with a copy of it', async () => {
 test.each([
 	['a list filled in statements of their own', 'const list: number[] = []; for (const x of [1, 2]) list.push(x); n = 5;'],
 	['a list filled in an @if-like statement', 'const list: number[] = []; if (n === 0) { list.push(2); }'],
+	['a loop that also sets state', 'const list: number[] = []; for (const x of [1, 2]) { list.push(x); n = 5; }'],
 	['a copy of a value from a function', 'const list = [...load()]; list.push(3);'],
 	['a list from a function that is only read', 'const list = load(); const size = list.map((x) => x).length;'],
 	['a change inside a function the body does not call', 'const list: number[] = []; const add = () => { list.push(1); n = 5; };'],
@@ -92,7 +93,7 @@ test.each([
 test('a list the page shows only once is not reported', async () => {
 	const once = "<main><p>READ</p></main>";
 	expect(
-		await warnings('const list: number[] = []; for (const x of [1, 2]) { list.push(x); n = 5; }', 'text', once),
+		await warnings('const list: number[] = []; for (const x of [1, 2]) { list.push(x); n += x; }', 'text', once),
 	).toEqual([]);
 });
 
@@ -115,7 +116,7 @@ export default function Page() @{
 }
 `).map(({ code }) => code);
 	expect(inEditor("const list = viewer(); list.name = 'Ann';", 'list.name')).toEqual([]);
-	expect(inEditor('const list: number[] = []; for (const x of [1]) { list.push(x); n = 5; }', 'list.length')).toEqual([
+	expect(inEditor('const list: number[] = []; for (const x of [1]) { list.push(x); n += x; }', 'list.length')).toEqual([
 		'MARKLESS_BODY_CHANGE_NOT_REPEATED',
 	]);
 });

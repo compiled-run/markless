@@ -24,6 +24,7 @@ import {
 	graphBindingMap,
 	resolveGraphPath,
 	semanticAliasMap,
+	valueAtPath,
 } from '../artifact-helpers/graph-paths.ts';
 import {
 	PROTOCOL_PROPS_GRAPH_NODE_ID,
@@ -1876,15 +1877,6 @@ function memberPathAbove(identifier: Node, semantic: AnalyzedModule): string[] {
 		current = parent;
 	}
 	return path;
-}
-
-function valueAtPath(value: unknown, path: ReadonlyArray<string>): unknown {
-	return path.reduce<unknown>((current, key) => {
-		if ((typeof current !== 'object' && typeof current !== 'function') || current === null) {
-			return undefined;
-		}
-		return (current as Record<string, unknown>)[key];
-	}, value);
 }
 
 // What would throw in `source` if the prop that `read` reads were missing, matched on the prop's own root binding.
