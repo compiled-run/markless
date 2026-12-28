@@ -2233,12 +2233,14 @@ function mergeForwardedEvents<
 		readonly eventName: string;
 		readonly symbolIds: ReadonlyArray<string>;
 		readonly fieldReads?: FieldReads['fieldReads'];
+		readonly refill?: boolean;
 	},
 	F extends {
 		readonly hostNodeId: string;
 		readonly eventName: string;
 		readonly symbolIds: ReadonlyArray<string>;
 		readonly fieldReads?: FieldReads['fieldReads'];
+		readonly refill?: boolean;
 	},
 >(own: ReadonlyArray<T>, forwarded: ReadonlyArray<F>): ReadonlyArray<T | F> {
 	if (forwarded.length === 0) return own;
@@ -2254,10 +2256,13 @@ function mergeForwardedEvents<
 			appended.push(event);
 			continue;
 		}
+		const own = merged[at]!;
 		merged[at] = {
-			...merged[at]!,
-			symbolIds: [...merged[at]!.symbolIds, ...event.symbolIds],
-			...protocolFieldReads([merged[at]!.fieldReads, event.fieldReads]),
+			...own,
+			refill: undefined,
+			symbolIds: [...own.symbolIds, ...event.symbolIds],
+			...protocolFieldReads([own.fieldReads, event.fieldReads]),
+			...protocolRefill([own, event]),
 		};
 	}
 	return [...merged, ...appended];
@@ -2357,6 +2362,12 @@ function withBehaviorSymbols<Behavior extends { readonly hostNodeId: string }>(
 	});
 }
 
+// Every handler of the record has to allow it.
+function protocolRefill(events: ReadonlyArray<{ readonly refill?: boolean }> = []): { readonly refill?: boolean } {
+	if (events.some(({ refill }) => refill === false)) return { refill: false };
+	return events.length && events.every(({ refill }) => refill) ? { refill: true } : {};
+}
+
 function protocolFieldReads(
 	lists: ReadonlyArray<FieldReads['fieldReads']> = [],
 ): FieldReads {
@@ -2369,7 +2380,7 @@ function protocolFieldReads(
 function submitEventFacts(
 	input: Pick<ProtocolViewPayloadInput, 'semanticGraph'>,
 	event: { readonly hostNodeId: string; readonly eventName: string },
-): ProtocolSubmitEventFacts & FieldReads & { readonly relayedProp?: string } {
+): ProtocolSubmitEventFacts & FieldReads & { readonly refill?: boolean; readonly relayedProp?: string } {
 	const same = input.semanticGraph?.events.filter(
 		(candidate) =>
 			candidate.hostNodeId === event.hostNodeId && candidate.eventName === event.eventName,
@@ -2383,5 +2394,6 @@ function submitEventFacts(
 		}),
 		...(inPlace && { inPlaceSubmit: inPlace }),
 		...protocolFieldReads(same?.map((candidate) => candidate.fieldReads)),
+		...protocolRefill(same),
 	};
 }

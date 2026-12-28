@@ -88,6 +88,8 @@ const RUNTIME_MOUNT_SCAN_ALLOWLIST: Readonly<Record<string, string>> = {
 		'The deferred-trigger helper finds the hosts of its lane by the m:on event host attribute the server wrote, one native attribute query in place of a census walk.',
 	'packages/web/src/fns/global-relay.ts :: for (const owner of current.querySelectorAll(selector(name))) {':
 		'The document and window relay finds the owners of its record name by the owner attribute the compiler wrote on them, the same native attribute query the deferred-trigger helper makes.',
+	"packages/web/src/inline/refilled-fields.ts :: for (const field of root.querySelectorAll<Field>('input,textarea,select')) {":
+		'A page loaded again reads which form fields the browser filled in, which only the live fields say; it looks for no component.',
 	'packages/web/src/inline/resumer.ts :: for (const element of input.root.querySelectorAll(':
 		'Debug builds only: the inline debug registration finds event hosts by their m:on attribute to record them for explainInteraction.',
 	'packages/web/src/inline/resumer.ts :: const walker = document.createTreeWalker(root, 129);':

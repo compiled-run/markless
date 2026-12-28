@@ -781,6 +781,35 @@ the field as it stands. Validated by `packages/compiler/test/event-field-reads.t
 `packages/web/test/field-writes.test.ts` and
 `packages/router/test/vite/palette-port.test.ts`.
 
+### A form the browser fills in again
+
+After a reload or a step back to a page that loads again, a browser puts back
+what the visitor had typed and chosen, and raises no event for it. The server
+knows nothing of those edits, so the fields and the state would disagree.
+
+Once the page is shown, each field that differs from what was served is handled
+by what it is:
+
+- Typed text stays, and the field's `input` and `change` handlers run once for
+  it, as for text just typed. What they write wins, so a limit still limits.
+- A menu, tick box or radio button stays, and its handlers run once, only when
+  each handler that hears it does nothing but change values of the page.
+- Any other menu, tick box or radio button goes back to what was served. Loading
+  a page never opens another page or saves something because of a choice.
+
+The compiler decides which handlers only change the page. Such a handler is not
+`async`, writes only state that `storage()` does not save and its own locals,
+and calls only the event's own methods, functions of its file that hold to the
+same, and the methods of plain data. A call to a prop, an import or a browser
+global makes it one that does more, and so does anything the build cannot
+follow. A tick box that listens to `click` goes back too: running that handler
+again would not be a press.
+
+A field the visitor edits before the page is shown is left alone. A field no
+handler hears stays as the browser left it. The server marks the elements whose
+handlers do more with `m:back`, and a page whose handlers hear no edit carries
+neither the mark nor the script.
+
 ### A received callback as the handler
 
 A component may hand a callback prop it received straight to an event prop, on

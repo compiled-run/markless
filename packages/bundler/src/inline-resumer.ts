@@ -19,6 +19,7 @@ import { createMarklessDefer } from '../../web/src/inline/defer.ts';
 import { authoredDragDataSource } from '../../web/src/inline/drag-data.ts';
 import { authoredEarlyCaptureSource, authoredEarlyPolicySource } from '../../web/src/inline/early-events.ts';
 import { authoredFieldCaptureSource } from '../../web/src/inline/field-capture.ts';
+import { authoredRefilledFieldsSource } from '../../web/src/inline/refilled-fields.ts';
 import { authoredGlobalRelaySource } from '../../web/src/inline/global-relay.ts';
 import { inPlaceNavigation } from '../../web/src/inline/in-place-navigation.ts';
 import { marklessStoragePaint } from '../../web/src/inline/storage-paint.ts';
@@ -76,6 +77,7 @@ async function compileInlineResumerSourceVariants(options: {
 		earlyCapture: compileExpressionSource('markless-early-capture.js', authoredEarlyCaptureSource()),
 		earlyPolicy: compileExpressionSource('markless-early-policy.js', authoredEarlyPolicySource()),
 		fieldCapture: compileExpressionSource('markless-field-capture.js', authoredFieldCaptureSource()),
+		refilledFields: compileExpressionSource('markless-refilled-fields.js', authoredRefilledFieldsSource()),
 		inPlaceCheck: compileExpressionSource('markless-in-place-check.js', inPlaceSubmission.toString()),
 		inPlaceNavigation: compileExpressionSource(
 			'markless-in-place-navigation.js',

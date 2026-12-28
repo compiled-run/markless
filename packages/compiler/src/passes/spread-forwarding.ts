@@ -94,6 +94,7 @@ export function forwardedSpreadViewRecords(input: ProtocolViewPayloadInput): {
 					// a forwarded onSubmit navigates the page.
 					...(prop.syncPolicy ? { syncPolicy: prop.syncPolicy } : {}),
 					...(prop.fieldReads ? { fieldReads: prop.fieldReads } : {}),
+					...(prop.refill === undefined ? {} : { refill: prop.refill }),
 				});
 				continue;
 			}

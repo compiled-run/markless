@@ -7,6 +7,7 @@ import { launchBrowser } from '../../../../scripts/test-utils/browser.ts';
 import { startBuiltServer, type BuiltServer } from '../../../../scripts/test-utils/built-server.ts';
 import { libraryFields } from './found-defects/typing/library-fields.ts';
 import { numberFields } from './found-defects/typing/number-fields.ts';
+import { refilledFields } from './found-defects/typing/refilled-fields.ts';
 import { buildProduction, visitPage, writeSharedApp } from './found-defects/write-shared-app.ts';
 
 // Real keys in form fields of a production build, in each browser engine: they differ in what a field's `value` says and where a write leaves the caret.
@@ -17,7 +18,7 @@ let root: string;
 let app: BuiltServer;
 
 beforeAll(async () => {
-	root = await writeSharedApp('markless-typing-into-fields-', [libraryFields, numberFields]);
+	root = await writeSharedApp('markless-typing-into-fields-', [libraryFields, numberFields, refilledFields]);
 	await buildProduction(root);
 	app = await startBuiltServer(join(root, '.output/server/index.mjs'), {
 		env: { PATH: process.env.PATH, HOST: '127.0.0.1' },
@@ -48,4 +49,5 @@ describe.each([
 	};
 	libraryFields.tests(served);
 	numberFields.tests(served);
+	refilledFields.tests(served);
 });

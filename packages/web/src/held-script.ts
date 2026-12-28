@@ -70,6 +70,7 @@ function eachSource(
 		earlyCapture: sources.earlyCapture,
 		earlyPolicy: sources.earlyPolicy,
 		fieldCapture: optional(sources.fieldCapture),
+		refilledFields: optional(sources.refilledFields),
 		inPlaceCheck: optional(sources.inPlaceCheck),
 		inPlaceNavigation: optional(sources.inPlaceNavigation),
 	};

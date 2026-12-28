@@ -1,0 +1,67 @@
+import { expect, test } from 'vitest';
+import { createInlineRefilledFieldsSource } from '../src/inline/refilled-fields.ts';
+import { createSyncPolicyTable, renderToString, withEventHostMarks } from '../src/render-to-string.ts';
+
+const event = (hostNodeId: string, eventName: string, refill?: boolean) => ({
+	hostNodeId,
+	eventName,
+	symbolId: 'symbol:0',
+	captures: [],
+	...(refill === undefined ? {} : { refill }),
+});
+const locators = [
+	{ hostNodeId: 'form', index: 1 },
+	{ hostNodeId: 'pick', index: 2 },
+	{ hostNodeId: 'list', index: 3 },
+];
+const html = '<form><select></select><ul><li><input></li><li><input></li></ul></form>';
+const marked = (view: object, refills?: boolean) =>
+	withEventHostMarks({ locators, events: [], asyncBoundaries: [], ...view } as never, html, createSyncPolicyTable(), [], refills);
+
+test('only an element whose handler may do more than change the page is marked', () => {
+	expect(marked({ events: [event('pick', 'change', true)] })).toBe(html.replace('<select', '<select m:on="change:0"'));
+	expect(marked({ events: [event('pick', 'change')] })).toBe(html.replace('<select', '<select m:back m:on="change:0"'));
+	expect(marked({ events: [event('pick', 'click', false)] })).toBe(html.replace('<select', '<select m:back m:on="click:0"'));
+	expect(marked({ events: [event('form', 'change'), event('pick', 'change', true)] })).toBe(
+		html.replace('<form', '<form m:back m:on="change:0"').replace('<select', '<select m:on="change:1"'),
+	);
+	expect(marked({ events: [event('pick', 'click'), event('form', 'submit')] })).not.toContain('m:back');
+	expect(marked({ events: [event('pick', 'change')] }, false)).toBe(html.replace('<select', '<select m:on="change:0"'));
+});
+
+test('each served row whose handler may do more is marked', () => {
+	const rows = (refill?: boolean) =>
+		marked({
+			keyedRepeats: [
+				{ id: 'repeat:0', parentHostNodeId: 'list', rowStartOffset: 0, rowEndOffset: 0, rowEvents: [{ ...event('box', 'change', refill), hostPath: [0] }] },
+			],
+		});
+	expect(rows(true)).not.toContain('m:back');
+	expect(rows()).toBe(html.replace('<ul', '<ul m:on="change"').replaceAll('<input', '<input m:back=""'));
+});
+
+test('a page with no handler for an edit has no script for it', async () => {
+	expect(createInlineRefilledFieldsSource([event('a', 'click'), event('a', 'submit')])).toBe('');
+	expect(createInlineRefilledFieldsSource([event('a', 'input', true)])).toMatch(/\)\("m\\\\:back"\);$/);
+	expect(createInlineRefilledFieldsSource([event('a', 'document.change')])).toMatch(/,1\);$/);
+	const page = (name: string) => ({
+		resumeModuleUrl: '/resume.js',
+		renderSsr: () => ({
+			html: '<input>',
+			state: { version: 1, cells: [], computed: [] },
+			view: {
+				version: 1,
+				locators: [{ hostNodeId: 'a', strategy: 'dom-order', index: 0, tagName: 'input' }],
+				events: [event('a', name, true)],
+				domUpdates: [],
+				behaviors: [],
+				elementHandles: [],
+				asyncBoundaries: [],
+			},
+		}),
+	});
+	const served = (name: string, arrives?: true) => renderToString(page(name) as never, { arrives });
+	expect(await served('keydown')).not.toContain('back_forward');
+	expect(await served('input')).toContain('back_forward');
+	expect(await served('input', true)).not.toContain('back_forward');
+});

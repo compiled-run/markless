@@ -246,7 +246,7 @@ export function writesFieldAsTyped(semantic: ModuleSemantics, target: number): b
 }
 
 // The function a name stands for: declared once in this file and never given another value.
-function functionNamed(semantic: ModuleSemantics, name: Node): FunctionNode | null {
+export function functionNamed(semantic: ModuleSemantics, name: Node): FunctionNode | null {
 	if (name.type !== 'Identifier') return null;
 	const binding = semantic.referenceOf(name)?.binding;
 	const [declared, ...others] = binding?.declarations ?? [];

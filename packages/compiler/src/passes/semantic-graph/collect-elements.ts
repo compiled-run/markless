@@ -36,6 +36,7 @@ import {
 	staticKey,
 } from '../../ast/nodes.ts';
 import { eventFieldReadsField, reachedFunctionSpans } from './event-field-reads.ts';
+import { refillField } from './page-only-handlers.ts';
 import { textareaHole } from './collect-markup.ts';
 import { splitStaticGraphPath } from '../../artifact-helpers/graph-paths.ts';
 import { handlerMayReturnPromise } from './handler-returns-promise.ts';
@@ -2038,6 +2039,7 @@ function collectAttribute(
 				hasSyncPolicyCandidate,
 				syncPolicy,
 				...eventFieldReadsField(handler?.node,normalizeEventName(attributeName), ownerTagName ?? undefined, state),
+				...refillField(relayed || factoryCall ? undefined : handler?.node, normalizeEventName(attributeName), hostNodeId, state),
 				...(NATIVE_FACTS
 					? handlerStatementsField(handler && !factoryCall ? handler.node : undefined, state)
 					: {}),
