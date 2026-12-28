@@ -495,13 +495,16 @@ export function marklessRowComponentMint(
 						else list.rows.delete(rowKey);
 					}
 					// No later pass corrects a row whose item was written while it was drawn.
-					if (
-						tries < 3 &&
-						marklessIsThenable(building) &&
-						prepared.get(listOf(repeat)) === preparedRows &&
-						!readKeyedRepeatCollection(rowGraph!, repeat).every(current)
-					)
-						return mint.rows(repeat, parent, live, servedItems, registerRow, painted, tries + 1);
+					if (tries < 3 && marklessIsThenable(building) && prepared.get(listOf(repeat)) === preparedRows) {
+						const again = () =>
+							readKeyedRepeatCollection(rowGraph!, repeat).every(current)
+								? undefined
+								: mint.rows(repeat, parent, live, servedItems, registerRow, painted, tries + 1);
+						// The pass's view of a value a save holds back ended with its first wait.
+						const shown = rowGraph!.paintHold?.();
+						const redrawn = shown ? shown.asShown(again) : again();
+						if (redrawn) return redrawn;
+					}
 					if (preparedRows.size > 0) holdRegistering(list, preparedRows.values());
 					return async () => {
 						prepared.delete(listOf(repeat));
