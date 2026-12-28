@@ -1,0 +1,46 @@
+import { state } from '@markless/core';
+import { numberbox } from '../../index.ts';
+
+// The page holds the number: every change comes back through `value`, and the two
+// buttons set it from outside the field.
+export default function PageValue() @{
+	let amount = state<number | null>(12);
+
+	<section>
+		<numberbox.root
+			value={amount}
+			data-testid="root"
+			onChange={(next: number | null) => {
+				amount = next;
+			}}
+		>
+			<numberbox.label data-testid="label">Quantity</numberbox.label>
+			<numberbox.input data-testid="input" />
+			<numberbox.forwardtrigger data-testid="forwardtrigger">+</numberbox.forwardtrigger>
+			<numberbox.valuelabel data-testid="valuelabel" />
+			<numberbox.field name="amount" data-testid="field" />
+		</numberbox.root>
+		<button
+			type="button"
+			data-testid="set-40"
+			onClick={() => {
+				amount = 40;
+			}}
+		>40</button>
+		<button
+			type="button"
+			data-testid="set-12"
+			onClick={() => {
+				amount = 12;
+			}}
+		>12</button>
+		<button
+			type="button"
+			data-testid="clear"
+			onClick={() => {
+				amount = null;
+			}}
+		>Clear</button>
+		<output data-testid="amount">{amount === null ? 'none' : String(amount)}</output>
+	</section>
+}

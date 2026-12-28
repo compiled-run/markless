@@ -945,6 +945,25 @@ policy and run it before the event returns. The policy is never found by the
 element's position, so a script that changed the page before Markless woke
 cannot make a form submit natively.
 
+#### Data a browser takes only during the event
+
+A drag's data can be written only while the browser is sending `dragstart`, and
+what was dropped can be read only while it is sending `drop`. A handler that is
+already loaded runs in time: the promises between the listener and the handler
+settle before the browser moves on, but one `import()` does not. So on a served
+page a pointer over an element with `onDragStart`, or over a list whose rows have
+it, wakes the page the way a pointer over a button does. A drop target answers
+`dragover` first, and that event wakes the page before the drop. A listener also
+reads `event.dataTransfer` once while the event is being sent, since Firefox
+answers `null` to a handler that is the first to read it later. Both live in
+`inline/drag-data.ts`, which only a page whose records name `dragstart` or `drop`
+serves, a streamed arm's records included.
+
+On a slow connection a drag can still start before its handler has arrived; that
+drag carries no data, and the next one does. The handler must use the data before
+its first `await`. Validated in three browsers by
+`packages/router/test/vite/drag-data.test.ts`.
+
 For `attach`, behavior entries install in authored order and clean up in reverse
 order. Each behavior has its own serialized input and code reference, so one
 behavior can be lazy-loaded or diagnosed independently from the others.

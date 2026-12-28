@@ -61,7 +61,8 @@ export default box(
 					requestAnimationFrame(sample);
 				});
 				await figure.locator('button', { hasText: button }).click();
-				await expect(figure.locator('.name-row .now')).toHaveText(after.name);
+				// The dev server compiles the page's browser code on the first press.
+				await expect(figure.locator('.name-row .now')).toHaveText(after.name, { timeout: 15_000 });
 				await expect(figure.locator('.age-row .now')).toHaveText(after.age);
 				// The card takes no second press until the first one's drawing has finished.
 				await page.waitForTimeout(1_100);

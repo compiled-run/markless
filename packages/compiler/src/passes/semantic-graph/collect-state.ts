@@ -102,6 +102,20 @@ import {
 import { NATIVE_FACTS, nativeCollectors } from './native-facts-flag.ts';
 
 export function collectVariableDeclaration(node: VariableDeclaration, state: WalkState): void {
+	const { graphBindings, sharedInstances, aliases } = state.graph;
+	const from = [graphBindings.length, sharedInstances.length, aliases.length] as const;
+	collectDeclarators(node, state);
+	const made = new Set([
+		...graphBindings.slice(from[0]).map(({ name }) => name),
+		...sharedInstances.slice(from[1]).map(({ localName }) => localName),
+		...aliases.slice(from[2]).map(({ name }) => name),
+	]);
+	if (made.size === 0) return;
+	for (const { id } of node.declarations)
+		for (const { name, start } of patternIdentifiers(id)) if (made.has(name)) state.graphDeclarations.add(start);
+}
+
+function collectDeclarators(node: VariableDeclaration, state: WalkState): void {
 	const declarationKind = variableDeclarationKind(node);
 
 	for (const { id, init } of node.declarations) {
