@@ -6582,6 +6582,15 @@ export function buildEventHandlerEmission(
 						}),
 					]
 				: []),
+			...(symbol.kind === 'callback-prop' && symbol.handsBack
+				? [
+						moduleImportNode({
+							kind: 'named' as const,
+							localName: HANDS_BACK_FN,
+							source: '@markless/web/fns/hands-back',
+						}),
+					]
+				: []),
 			...(symbol.kind === 'event-handler' && symbol.fieldFollows
 				? [
 						moduleImportNode({
@@ -6834,7 +6843,8 @@ function wrappedHandlerFunctionNode(
 ): FunctionDeclaration {
 	const submitsOnce = symbol.kind === 'event-handler' && symbol.submitsOnce;
 	const follows = symbol.kind === 'event-handler' ? symbol.fieldFollows : undefined;
-	if (!symbol.seesFieldAtEvent && !submitsOnce && !follows)
+	const handsBack = symbol.kind === 'callback-prop' ? symbol.handsBack : undefined;
+	if (!symbol.seesFieldAtEvent && !submitsOnce && !follows && !handsBack)
 		return eventHandlerFunctionNode(name, isAsync, statements, symbol);
 	const context = identifierNode('context');
 	const followed = follows
@@ -6843,7 +6853,9 @@ function wrappedHandlerFunctionNode(
 				literalNode(follows.property),
 				jsonValueNode(follows.graphNodeIds),
 			])
-		: context;
+		: handsBack
+			? callNode(identifierNode(HANDS_BACK_FN), [context, jsonValueNode(handsBack.states), ...(handsBack.computeds.length ? [jsonValueNode(handsBack.computeds)] : [])])
+			: context;
 	const typed =
 		symbol.kind === 'event-handler' && symbol.rowNumberField
 			? callNode(identifierNode(ROW_NUMBER_FIELD_FN), [followed])
@@ -8190,6 +8202,7 @@ const ROW_ITEM_PATH_FN = 'marklessRowItemPath';
 const WRITE_THROUGH_FN = 'marklessWriteThrough';
 const OBJECT_ASSIGN_FN = 'marklessObjectAssign';
 const ELEMENT_PATH_FN = 'marklessElementPath';
+const HANDS_BACK_FN = 'marklessHandsBack';
 const CHANGED_FN = 'marklessChanged';
 const AFTER_NAVIGATE_FN = 'marklessAfterNavigate';
 const ROUTER_NAVIGATE_FN = 'marklessRouterNavigate';

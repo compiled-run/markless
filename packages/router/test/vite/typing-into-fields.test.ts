@@ -6,6 +6,7 @@ import { afterAll, beforeAll, describe, vi } from 'vitest';
 import { launchBrowser } from '../../../../scripts/test-utils/browser.ts';
 import { startBuiltServer, type BuiltServer } from '../../../../scripts/test-utils/built-server.ts';
 import { numberFields } from './found-defects/typing/number-fields.ts';
+import { refusedCallbacks } from './found-defects/typing/refused-callbacks.ts';
 import { refusedChoices } from './found-defects/typing/refused-choices.ts';
 import { buildProduction, visitPage, writeSharedApp } from './found-defects/write-shared-app.ts';
 
@@ -17,7 +18,7 @@ let root: string;
 let app: BuiltServer;
 
 beforeAll(async () => {
-	root = await writeSharedApp('markless-typing-into-fields-', [numberFields, refusedChoices]);
+	root = await writeSharedApp('markless-typing-into-fields-', [numberFields, refusedChoices, refusedCallbacks]);
 	await buildProduction(root);
 	app = await startBuiltServer(join(root, '.output/server/index.mjs'), {
 		env: { PATH: process.env.PATH, HOST: '127.0.0.1' },
@@ -48,4 +49,5 @@ describe.each([
 	};
 	numberFields.tests(served);
 	refusedChoices.tests(served);
+	refusedCallbacks.tests(served);
 });

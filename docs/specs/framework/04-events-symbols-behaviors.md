@@ -762,6 +762,16 @@ marks such handlers (`fieldFollows`), and only they load
 button's own value, cannot refuse and is not marked. Validated by
 `packages/vitest-browser/browser/field-follows`.
 
+A component may keep a copy of a value it is handed and change that copy before it
+calls back, as the field and box parts of `@markless/ui` do. When the callback
+writes the state its component is handed and leaves it as it was, the write still
+counts as a change to that state, so the component takes the page's value again.
+The build marks such callbacks (`handsBack`), and only they load
+`@markless/web/fns/hands-back`; one that stores its argument as it is cannot
+refuse and is not marked, and neither is an async one, whose answer may be to older
+text. A callback that writes nothing leaves the component's copy. Validated by `packages/web/test/hands-back.test.ts` and
+`packages/router/test/vite/typing-into-fields.test.ts`.
+
 Choosing a radio button unchecks the one before it without an event, and that
 one's handler still finds it checked.
 

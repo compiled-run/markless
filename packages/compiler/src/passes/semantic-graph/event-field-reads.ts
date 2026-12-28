@@ -245,6 +245,21 @@ export function writesFieldAsTyped(semantic: ModuleSemantics, target: number): b
 	return asTyped(parent.right);
 }
 
+/** Whether the assignment whose target starts at `target` stores a function's first argument just as it is. */
+export function writesArgument(semantic: ModuleSemantics, target: number): boolean {
+	let node: Node | undefined = semantic.references.find((reference) => reference.node.start === target)?.node;
+	let parent = node && semantic.parentOf(node);
+	while (parent?.type === 'MemberExpression' && parent.object === node) {
+		node = parent;
+		parent = semantic.parentOf(node);
+	}
+	if (parent?.type !== 'AssignmentExpression' || parent.left !== node || parent.operator !== '=') return false;
+	const stored = unwrapTypeAssertion(parent.right);
+	const [declared, ...others] = (stored?.type === 'Identifier' && semantic.referenceOf(stored)?.binding?.declarations) || [];
+	const owner = declared && others.length === 0 ? semantic.parentOf(declared) : undefined;
+	return isFunctionNode(owner) && owner.params[0] === declared;
+}
+
 /** Whether the assignment whose target starts at `target` stores the value `shown` compares that state with, as a radio button's does. */
 export function writesWhatIsCompared(semantic: ModuleSemantics, target: number, shown: Span): boolean {
 	const assignmentTo = (node: Node | undefined): Node | undefined => {
