@@ -100,10 +100,11 @@ export async function readableTextFiles(
 	try {
 		return await readTextFiles(files);
 	} catch {
-		const alone = await Promise.all(
-			files.map((file) => readTextFiles([file]).catch(() => new Map<string, string>())),
-		);
-		return new Map(alone.flatMap((texts) => [...texts]));
+		if (files.length < 2) return new Map();
+		const middle = files.length >> 1;
+		const halves = [files.slice(0, middle), files.slice(middle)];
+		const texts = await Promise.all(halves.map(readableTextFiles));
+		return new Map(texts.flatMap((half) => [...half]));
 	}
 }
 
