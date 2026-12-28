@@ -8,7 +8,7 @@ export const FIELD_SPECIFIERS: ReadonlyArray<string> = [
 ];
 
 const PAGE_OWN_MODULE_IDS: ReadonlySet<string> = new Set(
-	[...FIELD_SPECIFIERS, '@markless/web/fns/field-capture', '@markless/web/fns/queued-edits'].map(
+	[...FIELD_SPECIFIERS, '@markless/web/fns/field-capture', '@markless/web/fns/queued-edits', '@markless/web/fns/number-field'].map(
 		(specifier) => specifier.slice('@markless/'.length),
 	),
 );
