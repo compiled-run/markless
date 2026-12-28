@@ -1,0 +1,26 @@
+{
+	"changes": [
+		{
+			"surface": "fixture-runtime",
+			"path": [
+				"modules",
+				"@fixtures/vite-csr",
+				"web/resume-keyed-repeats"
+			],
+			"delta": 53,
+			"reason": "A row of several parts with something to keep is updated in place instead of built again",
+			"date": "2026-12-28"
+		},
+		{
+			"surface": "fixture-runtime",
+			"path": [
+				"modules",
+				"@fixtures/vite-plus",
+				"web/resume-keyed-repeats"
+			],
+			"delta": 53,
+			"reason": "A row of several parts with something to keep is updated in place instead of built again",
+			"date": "2026-12-28"
+		}
+	]
+}

@@ -30,7 +30,9 @@ export type OverlayHiddenBoundRoot = {
 /**
  * Where an enlisted element carries the focus the page had when it enlisted.
  *
- * The behaviour captures and never moves: this is the reading, not a decision.
+ * The control the person pressed stands in when a modal opens with nothing
+ * focused, because Safari focuses no button that is pressed.
+ *
  * A family restoring focus when its surface closes reads it off the element it
  * marked, because the close paths that need it are not all dismissals - a close
  * button and a completed backdrop press are the family's own handlers, and a
