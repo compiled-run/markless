@@ -185,3 +185,78 @@ test('a source that outruns its sibling by two switches keeps only the answer th
 	}
 	expect(costsNode().priorAnswers?.map((answer) => answer.value)).toEqual([{ total: 5000 }]);
 });
+
+test('a reader first read between two landings runs again when the last answer equals the one before it', async () => {
+	const power = scripted();
+	const water = scripted();
+	const asyncValue = (graphNodeId: string, run: typeof power.run) => ({
+		graphNodeId,
+		dependencies: [{ graphNodeId: 'state:round', path: [] }],
+		// As served: settled before the page was read, with no reader seen yet.
+		initialSnapshot: { status: 'fulfilled', version: 1, key: 0, value: { total: 0 } },
+		key: (read: (id: string) => unknown) => read('state:round'),
+		run,
+	});
+	const graph = createRuntimeGraph({
+		async: createAsyncComputedPlane,
+		cells: [{ graphNodeId: 'state:round', value: 0 }],
+		asyncComputed: [asyncValue('computed:power', power.run), asyncValue('computed:water', water.run)],
+	} as never);
+	const reads = [
+		{ graphNodeId: 'computed:power', path: ['total'] },
+		{ graphNodeId: 'computed:water', path: ['total'] },
+	];
+	const heard: string[] = [];
+	for (const { graphNodeId, path } of reads)
+		graph.subscribe({ id: `text:${graphNodeId}`, graphNodeId, path, run: () => void heard.push(graphNodeId) } as never);
+
+	graph.write({ graphNodeId: 'state:round', value: 1 });
+	await graph.flush();
+	power.runs[0]!.resolve({ total: 7 });
+	await tick();
+	expect(graph.asyncPlane!()!.shownRead(reads)).toBe(false);
+	heard.length = 0;
+
+	water.runs[0]!.resolve({ total: 0 });
+	await tick();
+	expect(heard).toContain('computed:power');
+	expect(graph.asyncPlane!()!.shownRead(reads)).toBeUndefined();
+});
+
+test('a reader pinned at the old answers runs again whichever of its two values answers first', async () => {
+	for (const [first, last] of [[0, 1], [1, 0]] as const) {
+		const values = [scripted(), scripted()];
+		const ids = ['computed:power', 'computed:water'];
+		const graph = createRuntimeGraph({
+			async: createAsyncComputedPlane,
+			cells: [{ graphNodeId: 'state:round', value: 0 }],
+			asyncComputed: ids.map((graphNodeId, at) => ({
+				graphNodeId,
+				dependencies: [{ graphNodeId: 'state:round', path: [] }],
+				key: (read: (id: string) => unknown) => read('state:round'),
+				run: values[at]!.run,
+			})),
+		} as never);
+		const reads = ids.map((graphNodeId) => ({ graphNodeId, path: ['total'] }));
+		for (const [at, id] of ids.entries()) {
+			graph.read(id, ['status']);
+			values[at]!.runs[0]!.resolve({ total: 0 });
+		}
+		await tick();
+		// Read once with both settled, as a page the browser drew has.
+		expect(graph.asyncPlane!()!.shownRead(reads)).toBeUndefined();
+		const heard = new Set<string>();
+		for (const { graphNodeId, path } of reads)
+			graph.subscribe({ id: `text:${graphNodeId}`, graphNodeId, path, run: () => void heard.add(graphNodeId) } as never);
+
+		graph.write({ graphNodeId: 'state:round', value: 1 });
+		await graph.flush();
+		values[first]!.runs[1]!.resolve({ total: 7 });
+		await tick();
+		expect(graph.asyncPlane!()!.shownRead(reads)!(ids[first]!, ['total'])).toBe(0);
+		heard.clear();
+		values[last]!.runs[1]!.resolve({ total: 0 });
+		await tick();
+		expect(heard, `${ids[first]} answers first`).toContain(ids[first]);
+	}
+});

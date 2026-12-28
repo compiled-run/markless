@@ -3,6 +3,7 @@ import { existsSync, readFileSync, statSync } from 'node:fs';
 import http from 'node:http';
 import Module from 'node:module';
 import { join, resolve } from 'node:path';
+import { Readable } from 'node:stream';
 import { pathToFileURL } from 'node:url';
 
 const [by, files, entry] = process.argv.slice(2);
@@ -96,9 +97,13 @@ const server = http.createServer(async (incoming, outgoing) => {
 	}
 	if (handler.listener) return handler.listener(incoming, outgoing);
 	try {
-		const answer = await handler(new Request(url, { method: incoming.method, headers: { host: url.host } }), url);
+		const body = ['GET', 'HEAD'].includes(incoming.method) ? undefined : Readable.toWeb(incoming);
+		const request = new Request(url, { method: incoming.method, headers: incoming.headers, body, duplex: 'half' });
+		const answer = await handler(request, url);
 		outgoing.writeHead(answer.status, Object.fromEntries(answer.headers));
-		outgoing.end(Buffer.from(await answer.arrayBuffer()));
+		// Sent on as it comes, so a page that streams from the function streams to the visitor.
+		for await (const chunk of answer.body ?? []) outgoing.write(chunk);
+		outgoing.end();
 	} catch (error) {
 		console.error(error);
 		outgoing.writeHead(500).end(String(error));
