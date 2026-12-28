@@ -1,0 +1,34 @@
+import { state } from '@markless/core';
+import { Input, Root } from './field.tsui';
+
+type FieldProps = { id: string; value: string; on: boolean; onText: (text: string) => void };
+
+function Toggle() @{
+	let open = state(false);
+	<button type="button" data-toggle onClick={() => { open = !open; }}>{open ? 'open' : 'shut'}</button>
+}
+function Clear({ onClear }: { onClear: () => void }) @{
+	<button type="button" onClick={() => onClear()}>x</button>
+}
+function Texts({ id, value, on, onText }: FieldProps) @{
+	<div><Root value={value} hint="" onText={(text) => onText(text)}><Input id={id} /></Root>{value ? '' : '*'}<Toggle /></div>
+}
+function Around({ id, value, on, onText }: FieldProps) @{
+	<div>@if (on) { <b>here</b> }<Root value={value} hint="" onText={(text) => onText(text)}><Input id={id} /></Root>{on ? '*' : ''}@if (!value) { <em>required</em> }</div>
+}
+function Free({ id, value, on, onText }: FieldProps) @{
+	<div><Root value="" hint="" onText={(text) => onText(text)}><Input id={id} /></Root>{on ? '*' : ''}<Toggle /></div>
+}
+
+export function Neighbours() @{
+	let rows = state([{ id: 'one', value: '', on: false }, { id: 'two', value: '', on: false }]);
+	<main>
+		<section data-at="texts">@for (const row of rows; key row.id) { <Texts id={'texts-' + row.id} value={row.value} on={row.on} onText={(text) => { rows = rows.map((one) => (one.id === row.id ? { ...one, value: text, on: true } : one)); }} /> }</section>
+		<section data-at="clearable">@for (const row of rows; key row.id) { <Clearable id={'clearable-' + row.id} value={row.value} on={row.on} onText={(text) => { rows = rows.map((one) => (one.id === row.id ? { ...one, value: text, on: true } : one)); }} /> }</section>
+		<section data-at="around">@for (const row of rows; key row.id) { <Around id={'around-' + row.id} value={row.value} on={row.on} onText={(text) => { rows = rows.map((one) => (one.id === row.id ? { ...one, value: text, on: true } : one)); }} /> }</section>
+		<section data-at="free">@for (const row of rows; key row.id) { <Free id={'free-' + row.id} value={row.value} on={row.on} onText={(text) => { rows = rows.map((one) => (one.id === row.id ? { ...one, value: text, on: true } : one)); }} /> }</section>
+	</main>
+}
+export function Clearable({ id, value, on, onText }: FieldProps) @{
+	<div><Root value={value} hint="" onText={(text) => onText(text)}><Input id={id} /></Root>@if (value) { <Clear onClear={() => onText('')} /> }</div>
+}

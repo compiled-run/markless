@@ -130,6 +130,7 @@ type CollectionContext = {
 	readonly usedRepeatIds: Set<string>;
 	readonly loneTextPaths: Record<string, ReadonlyArray<number>[]>;
 	readonly rowTextRuns: Record<string, SemanticTextRun[]>;
+	readonly listsBesideNodes: string[];
 	branchIndex: number;
 	boundaryIndex: number;
 	styleScopeClass: string | null;
@@ -216,6 +217,7 @@ export function collectSemanticMarkup(input: {
 		usedRepeatIds: new Set(),
 		loneTextPaths: {},
 		rowTextRuns: {},
+		listsBesideNodes: [],
 		branchIndex: 0,
 		boundaryIndex: 0,
 		styleScopeClass: null,
@@ -289,6 +291,9 @@ export function collectSemanticMarkup(input: {
 			: {}),
 		...(Object.keys(context.rowTextRuns).length > 0
 			? { rowTextRuns: context.rowTextRuns }
+			: {}),
+		...(context.listsBesideNodes.length > 0
+			? { listsBesideNodes: context.listsBesideNodes }
 			: {}),
 	};
 }
@@ -955,6 +960,10 @@ function emitNode(
 				? textRunsOf(builder.pieces, path)
 				: [];
 		if (runs.length > 0) (context.rowTextRuns[builder.id] ??= []).push(...runs);
+		if (nodes > 1)
+			for (const slot of builder.slots.slice(slotCount))
+				if (slot.kind === 'repeat' && slot.coordinate.path.length === path.length + 1)
+					context.listsBesideNodes.push(slot.repeatId);
 		builder.pieces = siblings;
 		builder.inStyle = false;
 		if (repeat && nodes === 1 && builder.slots[slotCount]?.kind === 'text')

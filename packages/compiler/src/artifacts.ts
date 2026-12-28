@@ -988,6 +988,8 @@ export type ModuleGraphInterfaceArtifact = {
 			readonly derivedPropPaths?: Readonly<
 				Record<string, ReadonlyArray<ReadonlyArray<string>>>
 			>;
+			/** A spread hands on every prop but these where the browser draws it, so a module forwarding one serves it too. */
+			readonly derivedRestWithout?: ReadonlyArray<string>;
 			/**
 			 * Props a keyed repeat in this component's tree iterates and never reads
 			 * back: a caller passing one a value that never changes says so, and the
@@ -2622,6 +2624,8 @@ export type SemanticMarkupArtifact = {
 	readonly loneTextPaths?: Readonly<Record<string, ReadonlyArray<ReadonlyArray<number>>>>;
 	/** Each run of text with a value in it in a row's elements, by row chunk; absent when none. */
 	readonly rowTextRuns?: Readonly<Record<string, ReadonlyArray<SemanticTextRun>>>;
+	/** The lists whose element holds more than the list: an element, text or another list; absent when none. */
+	readonly listsBesideNodes?: ReadonlyArray<string>;
 };
 
 /** Text a row element holds between its other children, with at least one value in it. */

@@ -867,7 +867,7 @@ function replaceRow(
 	if (path && path.length && row.rowRoot.nodeType === 1) refocus(parent, [[row.rowRoot, path]]);
 }
 
-function sameItem(left: unknown, right: unknown, depth: number): boolean {
+export function sameItem(left: unknown, right: unknown, depth: number): boolean {
 	if (Object.is(left, right)) return true;
 	if (!left || !right || typeof left !== 'object' || typeof right !== 'object' || depth > 32)
 		return false;
@@ -918,14 +918,13 @@ export type ParsedRow = ReturnType<typeof parsedRow>;
 
 export function parsedRow(parent: ResumeDomElement, repeat: ResumeKeyedRepeatRecord, render: RenderedComponentRow) {
 	const nodes = render.nodes ?? parseRowNodes(parent, repeat, render.rendered.html),
-		elements = rowElements(nodes),
-		branches = resolveRowBranches(repeat, rowComments(nodes), render.rendered.view);
+		elements = rowElements(nodes);
 	return {
 		render,
 		nodes,
 		elements,
-		repeatParents: new Set([...nestedRepeatParents(elements, render.rendered.view), ...branches.flatMap(armListParents)]),
-		branches,
+		repeatParents: nestedRepeatParents(elements, render.rendered.view),
+		branches: resolveRowBranches(repeat, rowComments(nodes), render.rendered.view),
 	};
 }
 
@@ -988,16 +987,6 @@ function sameRecords(before: RenderedComponentRow, after: RenderedComponentRow):
 export function armNodes({ startAnchor, endAnchor }: ResumeArmBranchRecord): ResumeDomNode[] {
 	const siblings = Array.from((startAnchor as ResumeDomComment).parentNode?.childNodes ?? []);
 	return siblings.slice(siblings.indexOf(startAnchor as ResumeDomNode) + 1, siblings.indexOf(endAnchor as ResumeDomNode));
-}
-
-// The elements whose lists a shown @if arm draws, which those lists update themselves.
-function armListParents(branch: ResumeArmBranchRecord): ResumeDomNode[] {
-	const shown = armNodes(branch);
-	const served = branch.servedArmRecords as ProtocolViewPayload | undefined;
-	return [
-		...(branch.armRecords?.[branch.takenArm!]?.repeatParents ?? []).flatMap(({ parentHostPath }) => marklessElementAt({ childNodes: shown }, parentHostPath) ?? []),
-		...(served ? nestedRepeatParents(rowElements(shown), served) : []),
-	];
 }
 
 export type FollowedSites = ReadonlyMap<ResumeDomNode, ReadonlySet<string | number>>;
@@ -1115,7 +1104,7 @@ function liveChildNodes(
 }
 
 // Every element of a parsed row, in document order.
-function rowElements(nodes: ReadonlyArray<ResumeDomNode>): ResumeDomElement[] {
+export function rowElements(nodes: ReadonlyArray<ResumeDomNode>): ResumeDomElement[] {
 	return nodes.flatMap((node) => [
 		...(node.nodeType === 1 ? [node as ResumeDomElement] : []),
 		...rowElements(Array.from(node.childNodes ?? [])),
@@ -1123,7 +1112,7 @@ function rowElements(nodes: ReadonlyArray<ResumeDomNode>): ResumeDomElement[] {
 }
 
 // A nested @for keeps its own rows current, so the row's own render never decides they are stale.
-function nestedRepeatParents(
+export function nestedRepeatParents(
 	elements: ReadonlyArray<ResumeDomNode>,
 	view: ProtocolViewPayload,
 ): ReadonlySet<ResumeDomNode> {
