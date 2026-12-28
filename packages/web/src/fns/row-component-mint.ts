@@ -657,7 +657,7 @@ export function renderComponentRow(input: ComponentRowInput): Awaitable<Rendered
 			};
 			const composerOver = (graphRead: PrerenderRead) =>
 				ownerComposer(owner.placed, ownerPrefix, (path, placed) =>
-					ownerSpaceRead(input.graph, graphRead, { symbolPrefix: path, placed }, instanceScopeModule),
+					ownerSpaceRead(input.graph, graphRead, { symbolPrefix: path, placed }, instanceScopeModule, path === ownerPrefix ? input.repeat.propRoutes : undefined),
 				);
 			const rowSegment = rowSegmentOf({
 					rowKey: input.rowKey,
@@ -1345,6 +1345,8 @@ function ownerSpaceRead(
 	graphRead: PrerenderRead,
 	owner: Pick<RowOwner, 'symbolPrefix' | 'placed'>,
 	instanceScope: InstanceScopeModule | undefined,
+	/** Where the list's own record says its props are: a list the browser drew has no edge that says it. */
+	routes?: ResumeKeyedRepeatRecord['propRoutes'],
 ): PrerenderRead {
 	if (!owner.symbolPrefix || !instanceScope) return graphRead;
 	const registry = instanceScope.marklessGraphWidgetRegistry(graph);
@@ -1355,6 +1357,8 @@ function ownerSpaceRead(
 	return (graphNodeId, path = []) => {
 		if (!graphNodeId.startsWith('prop:')) return graphRead(pageNode(graphNodeId, owner.symbolPrefix), path);
 		const [name, ...rest] = graphNodeId === 'prop:props' ? path : [graphNodeId.slice(5), ...path];
+		const route = routes?.find((entry) => entry.name === name);
+		if (route) return graphRead(route.graphNodeId, [...route.path, ...rest]);
 		const from = ownerProp(owner.placed, owner.symbolPrefix, name, rest, pageNode);
 		return 'graphNodeId' in from ? graphRead(from.graphNodeId, from.path) : from.value;
 	};
