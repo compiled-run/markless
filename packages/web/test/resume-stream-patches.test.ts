@@ -249,3 +249,35 @@ test('adoptStreamedArmPatches ignores patches for other containers payloads', ()
 		elementHandles: [],
 	});
 });
+
+test('a value the page and a component in it both list keeps what was served for it', () => {
+	const lines = { graphNodeId: 'shared:cart/computed:lines', name: 'lines', async: false };
+	const served = { ...lines, deriveSymbolId: 'symbol:1', value: { root: 'three', records: [] } };
+	const inComponent = { ...lines, deriveSymbolId: 'c0:symbol:1' };
+	const report = decoded.state.computed[0];
+	const settled = { status: 'fulfilled', version: 1, key: null, value: { root: 7, records: [] } };
+	const root = fakeRoot({
+		'script[type="markless/arm"]': [
+			fakeScript(
+				{ 'data-boundary': 'boundary:0' },
+				JSON.stringify([ASYNC_BOUNDARY_ARM.try, { locators: [] }]),
+			),
+		],
+		'script[type="markless/state-patch"]': [
+			fakeScript(
+				{ 'data-graph-node': 'computed:report' },
+				JSON.stringify({ cells: [], computed: [{ ...report, snapshot: settled }] }),
+			),
+		],
+	});
+
+	const adopted = adoptStreamedArmPatches(
+		{
+			...decoded,
+			state: { ...decoded.state, computed: [served, report, inComponent] },
+		} as never,
+		root as never,
+	);
+
+	expect(adopted.state.computed).toEqual([served, { ...report, snapshot: settled }, inComponent]);
+});
