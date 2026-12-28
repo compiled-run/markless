@@ -1,6 +1,6 @@
 import type { Node } from '@markless/yuku/yuku';
 import { rowDrawnBranchIds } from '../row-chunk-plan.ts';
-import { bodyScripts } from './body-script.ts';
+import { bodyScripts, bodyScriptSource } from '../semantic-graph/body-script.ts';
 import { componentCatchErrorNames } from './boundary-runner.ts';
 import { parseModule } from '../../js-ast.ts';
 import { createResidueDependencyReader, residueReferences } from './residue-dependencies.ts';
@@ -17,6 +17,7 @@ import {
 	sharedInstanceVisibleFrom,
 } from '../semantic-graph/collect-shared.ts';
 import { moduleSemantics } from '../semantic-graph/shared-ast.ts';
+import { propsRestSignature } from '../semantic-graph/spread-event-guard.ts';
 import {
 	componentEdgesFor,
 	componentPropNames,
@@ -761,9 +762,11 @@ export function componentInitializerResidues(
 	return residues;
 }
 
+type ResidueScript = { readonly names: ReadonlyArray<string>; readonly source: string };
+
 const bodyScriptCache = new WeakMap<
 	PublicRenderModuleInput,
-	Map<string, ReturnType<typeof bodyScripts>>
+	Map<string, ReadonlyArray<ResidueScript>>
 >();
 
 function componentBodyScripts(
@@ -771,7 +774,7 @@ function componentBodyScripts(
 	componentName: string,
 	body: ReadonlyArray<Node>,
 	isPlain: (name: string) => boolean,
-): ReturnType<typeof bodyScripts> {
+): ReadonlyArray<ResidueScript> {
 	let cache = bodyScriptCache.get(input);
 	if (!cache) bodyScriptCache.set(input, (cache = new Map()));
 	let scripts = cache.get(componentName);
@@ -781,17 +784,19 @@ function componentBodyScripts(
 			alias.componentName === componentName ? [alias.name] : [],
 		),
 	);
-	scripts = bodyScripts(
-		body,
-		moduleSemantics(input.source.source, input.source.filename),
-		(name) => isPlain(name) && !linked.has(name),
-		(statement) =>
+	const semantics = moduleSemantics(input.source.source, input.source.filename);
+	scripts = bodyScripts(body, semantics).flatMap((script) => {
+		const names = script.declares.map(({ name }) => name);
+		if (!names.every((name) => isPlain(name) && !linked.has(name))) return [];
+		const source = bodyScriptSource(script, (statement) =>
 			nodeSourceWithBuildResults(
 				statement,
 				input.source.source,
 				input.semanticGraph.buildResultCalls,
 			),
-	);
+		);
+		return [{ names, source }];
+	});
 	cache.set(componentName, scripts);
 	return scripts;
 }
@@ -1064,9 +1069,15 @@ export function emitClientResidueReader(
 		bound.add(binding.name);
 		lines.push(`const ${binding.name}=${CONTEXT}.read(${JSON.stringify(binding.id)});`);
 	}
+	const rest = componentAst?.params[0]?.type === 'ObjectPattern' ? propsRestSignature(componentAst) : undefined;
 	for (const propName of componentPropNames(componentAst)) {
 		if (bound.has(propName) || !reads(propName)) continue;
 		bound.add(propName);
+		if (propName === rest?.restName) {
+			const taken = [...rest.destructuredNames].map((name, at) => `${JSON.stringify(name)}:_${String(at)},`);
+			lines.push(`const ${propName}=(({${taken.join('')}...rest})=>rest)(${CONTEXT}.read("prop:props")??{});`);
+			continue;
+		}
 		lines.push(`const ${propName}=${CONTEXT}.read(${JSON.stringify(`prop:${propName}`)});`);
 	}
 	lines.push(

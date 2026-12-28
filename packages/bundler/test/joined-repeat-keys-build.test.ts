@@ -6,6 +6,7 @@ import {
 	build,
 	builtOnce,
 	cancelling,
+	closedLists,
 	notedPanel,
 	page,
 	picks,
@@ -30,6 +31,7 @@ const attachedApp = decidedAndTold(attached, ['rowBehaviors']);
 const unbuildableApp = decidedAndTold(unbuildable, ['unbuiltRows']);
 const followedPanelApp = decidedAndTold(notedPanel('Tally', 'open'), ['armWidgets']);
 const cancellingApp = decidedAndTold(cancelling, ['blockCancels']);
+const closedListsApp = decidedAndTold(closedLists, ['closedRowLists']);
 const unbuildableUntold = builtOnce(async () => build(unbuildable, { root: (await unbuildableApp()).decided.root, told: [] }));
 
 test.each([
@@ -39,6 +41,7 @@ test.each([
 	['attach on an element in a @for row', attachedApp],
 	['a list that cannot build a new row', unbuildableApp],
 	['a handler that cancels in an @if', cancellingApp],
+	['a list row whose component holds a list in an @if', closedListsApp],
 	['an @if holding a component with shared() state, whose owner is handed a value it follows', followedPanelApp],
 ])('an app with %s builds its client once, with the runtime part for it and no other', async (_shape, app) => {
 	const pair = await app();

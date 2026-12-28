@@ -8,7 +8,6 @@ import {
 } from '../src/hooks/function-writes.ts';
 import type { LinkResolveContext } from '../src/link-driver.ts';
 import { createModuleSources } from '../src/module-sources.ts';
-import { runtimeHost } from '../src/runtime-host.ts';
 
 const dir = mkdtempSync(join(tmpdir(), 'markless-function-writes-'));
 const helperFile = join(dir, 'shelf.ts');
@@ -34,7 +33,7 @@ const context = {
 test('a project module is read for what each export writes, and a package or unresolved import is not', async () => {
 	const writes = await importedFunctionWrites(
 		context,
-		createModuleSources(runtimeHost),
+		createModuleSources(),
 		join(dir, 'Page.tsui'),
 		['./shelf.ts', 'pkg', './missing.ts'],
 		['./shelf.ts', 'pkg', './missing.ts'].map((source) => ({ source, localName: 'shelve', kind: 'named', importedName: 'shelve' }) as const),
@@ -113,7 +112,7 @@ test.each([
 ])('a function or class is found through %s', async (_, source, names, found) => {
 	const writes = await importedFunctionWrites(
 		siblings,
-		createModuleSources(runtimeHost),
+		createModuleSources(),
 		join(dir, 'Page.tsui'),
 		[source],
 		names.map((importedName) => ({ source, localName: importedName, kind: 'named', importedName })),
@@ -124,7 +123,7 @@ test.each([
 test('a namespace import is told of every function and class, also those passed on', async () => {
 	const writes = await importedFunctionWrites(
 		siblings,
-		createModuleSources(runtimeHost),
+		createModuleSources(),
 		join(dir, 'Page.tsui'),
 		['./star.ts', './here.ts'],
 		['./star.ts', './here.ts'].map((source) => ({ source, localName: 'all', kind: 'namespace' })),
@@ -139,7 +138,7 @@ test('only the files a used name leads through are read', async () => {
 	const read: string[] = [];
 	await importedFunctionWrites(
 		{ ...siblings, addWatchFile: (file: string) => read.push(file) } as LinkResolveContext,
-		createModuleSources(runtimeHost),
+		createModuleSources(),
 		join(dir, 'Page.tsui'),
 		['./hides.ts'],
 		[{ source: './hides.ts', localName: 'gone', kind: 'named', importedName: 'gone', typeOnly: true }],

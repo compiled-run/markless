@@ -1,7 +1,7 @@
 import { walk, type Identifier, type Node, type ObjectExpression } from '@markless/yuku/yuku';
 import { is } from '@markless/yuku/yuku/utils';
 import { getIdentifierName, staticKey } from '../../ast/nodes.ts';
-import { COPYING_METHODS } from './write-through-locals.ts';
+import { COPYING_METHODS } from './array-methods.ts';
 
 // A body const a handler reads is rebuilt from its definition for every run, so any change made to it is lost.
 // Fail closed: a method is a read only when the receiver's kind is known and the method is on that kind's read list.
@@ -160,6 +160,19 @@ export function rebuiltLocalWrite(
 		return null;
 	}
 	return isChangedByStatic(node, parent, source) ? written() : null;
+}
+
+/** Whether running a statement again could change, through `reference`, a value the statement did not make. */
+export function mayChangeAgain(
+	reference: Identifier,
+	ancestors: ReadonlyArray<Node>,
+	init: Node,
+	source: string,
+): boolean {
+	const write = rebuiltLocalWrite(reference, ancestors, init, source);
+	if (!write?.call) return write !== null;
+	const method = memberUse(reference, ancestors).path.at(-1);
+	return !method || !Object.values(READS).some((reads) => reads.has(method));
 }
 
 /** The outermost member chain over `reference`, the names it goes through, and what holds it. */

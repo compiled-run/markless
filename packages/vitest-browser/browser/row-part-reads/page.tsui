@@ -1,0 +1,22 @@
+import { state } from '@markless/core';
+
+function Text({ value, pairs }) @{ <em>{Object.values(pairs).join()}@if (value === null) { <b>none of {Object.keys(pairs).length}</b> } @else { <b>{value}</b> }</em> }
+function List({ pairs }) @{ <ul>@for (const [name, entry] of Object.entries(pairs); key name) { <li title={entry}>{name}{entry}</li> }</ul> }
+function Arms({ value, pairs }) @{
+	<em>@if (value === null) { <ul>@for (const [name, entry] of Object.entries(pairs); key name) { <li title={entry}>{name}{entry}</li> }</ul> } @else { <ol>@for (const [name, entry] of Object.entries(pairs); key name) { <li title={entry}>{entry}{name}</li> }</ol> }</em>
+}
+
+function TextRow({ item }) @{ <div><input /><Text value={item.value} pairs={item.pairs} /></div> }
+function ListRow({ item }) @{ <div><input /><List value={item.value} pairs={item.pairs} /></div> }
+function ArmsRow({ item }) @{ <div><input /><Arms value={item.value} pairs={item.pairs} /></div> }
+
+export function Page() @{
+	let rows = state([{ id: 1, value: null, pairs: { a: '0' } }, { id: 2, value: 'x', pairs: { a: '0' } }]);
+	<main>
+		<button data-next onClick={() => { rows = rows.map((row) => ({ ...row, pairs: { a: row.pairs.a + '1', b: 'n' } })); }}>next</button>
+		<button data-flip onClick={() => { rows = rows.map((row) => ({ ...row, value: row.value === null ? 'x' : null })); }}>flip</button>
+		<section data-at="text">@for (const row of rows; key row.id) { <TextRow item={row} /> }</section>
+		<section data-at="list">@for (const row of rows; key row.id) { <ListRow item={row} /> }</section>
+		<section data-at="arms">@for (const row of rows; key row.id) { <ArmsRow item={row} /> }</section>
+	</main>
+}

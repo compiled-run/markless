@@ -1536,6 +1536,8 @@ export function key(
 
 `@catch` also shows when your own `async` function throws an error, not only when a request fails.
 
+When a value fails while the server draws the page, the error is also written to the server's log, with the page's address. In development, a `@try` without `@catch` shows you the error itself.
+
 <Collapsible sprite="bulb" summary="Do two slow values wait for each other?">
 
 No. Say the weather loads in one second and the news in three. Give each its own `@try`:

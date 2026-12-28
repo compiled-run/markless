@@ -1826,6 +1826,8 @@ jobs:
 
             - uses: oven-sh/setup-bun@v2
 
+            - uses: denoland/setup-deno@v2
+
             - name: Enable corepack for the yarn lanes
               run: corepack enable
 

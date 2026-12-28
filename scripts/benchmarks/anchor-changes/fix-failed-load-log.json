@@ -1,0 +1,64 @@
+{
+	"changes": [
+		{
+			"surface": "perf-guards",
+			"path": [
+				"loadWeight",
+				"linux-x64",
+				"docs /",
+				"jsGzipBytes"
+			],
+			"delta": 5,
+			"reason": "The report of failed loads is two new server files in packages/web/src; the docs playground lists every file there by name, about 52 B a row. An app loads neither.",
+			"date": "2026-12-27"
+		},
+		{
+			"surface": "perf-guards",
+			"path": [
+				"loadWeight",
+				"linux-x64",
+				"docs /concepts/state",
+				"jsGzipBytes"
+			],
+			"delta": 109,
+			"reason": "The report of failed loads is two new server files in packages/web/src; the docs playground lists every file there by name, about 52 B a row. An app loads neither.",
+			"date": "2026-12-27"
+		},
+		{
+			"surface": "perf-guards",
+			"path": [
+				"loadWeight",
+				"linux-x64",
+				"docs /ui/accordion",
+				"jsGzipBytes"
+			],
+			"delta": 5,
+			"reason": "The report of failed loads is two new server files in packages/web/src; the docs playground lists every file there by name, about 52 B a row. An app loads neither.",
+			"date": "2026-12-27"
+		},
+		{
+			"surface": "perf-guards",
+			"path": [
+				"loadWeight",
+				"linux-x64",
+				"docs / scroll",
+				"jsGzipBytes"
+			],
+			"delta": 895,
+			"reason": "The docs playground loads the framework's own files when it comes on screen; with the two new server files that report failed loads it fetches 62 files where it fetched 61.",
+			"date": "2026-12-27"
+		},
+		{
+			"surface": "perf-guards",
+			"path": [
+				"loadWeight",
+				"linux-x64",
+				"docs /concepts/state scroll",
+				"jsGzipBytes"
+			],
+			"delta": 895,
+			"reason": "The docs playground loads the framework's own files when it comes on screen; with the two new server files that report failed loads it fetches 62 files where it fetched 61.",
+			"date": "2026-12-27"
+		}
+	]
+}

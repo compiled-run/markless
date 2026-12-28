@@ -11,11 +11,12 @@ import {
 	symlink,
 	writeFile,
 } from 'node:fs/promises';
-import { tmpdir } from 'node:os';
+import { availableParallelism, tmpdir } from 'node:os';
 import { delimiter, dirname, join, resolve } from 'pathe';
 import { afterAll, beforeAll, expect, test } from 'vitest';
 import { RELEASED_ELSEWHERE, releasePackages } from '../../../scripts/release/release-packages.mjs';
 import { STARTER_CHOICES, type Starter } from '../src/index.ts';
+import { addHostPages, checkEveryHost } from '../../router/test/support/every-host.ts';
 import { startBuiltServer } from '../../../scripts/test-utils/built-server.ts';
 import { servePackedRegistry, type PackedPackage } from './support/packed-registry.ts';
 import { startWeight } from './support/start-weight.ts';
@@ -404,6 +405,30 @@ test.skipIf(!enabled).concurrent.each(['npm', 'pnpm', 'bun'] as const)(
 		await succeed('database build', build());
 		expect(await answer('/api/rows')).toEqual([{ text: 'kept' }]);
 		expect(await readFile(join(app, 'package.json'), 'utf8')).toBe(manifest);
+	},
+	STEP_TIMEOUT_MS * 3,
+);
+
+// What a new app's owner meets on each host: the app builds, starts the way that host starts it, and answers.
+test.skipIf(!enabled)(
+	'a new app builds, starts and answers on every host',
+	async () => {
+		const { app } = await create('npm', 'full-stack', join(root, 'every-host'));
+		await addHostPages(app);
+		// An Azure build stops and asks for this package.
+		await succeed('add @azure/functions', run('npm', ['install', '@azure/functions'], app));
+		const config = await readFile(join(app, 'vite.config.ts'), 'utf8');
+		await writeFile(
+			join(app, 'vite.config.ts'),
+			// Nitro takes today's date, which the installed wrangler refuses until its next release.
+			config.replace(
+				'\tplugins:',
+				"\tnitro: { compatibilityDate: '2026-10-01' },\n\tplugins:",
+			),
+		);
+		const build = (copy: string, env: NodeJS.ProcessEnv) =>
+			run('npm', ['run', 'build'], copy, { ...visitorEnv(), ...env });
+		expect(await checkEveryHost(app, build, availableParallelism() > 8 ? 5 : 3)).toEqual({});
 	},
 	STEP_TIMEOUT_MS * 3,
 );

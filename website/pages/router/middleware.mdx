@@ -778,6 +778,20 @@ A sign-in page works like the gate.
 
 Yes. It runs for a [link in your app](/router/links) and before an [API route](/router/api-routes) answers.
 
+Markless loads a page before the click, so middleware can run before the click too. A page that sets a cookie itself waits for the click on its own. When middleware changes something, like signing the visitor out, give the link **`prefetch={false}`**:
+
+```tsui
+<Link href="/logout" prefetch={false}>Log out</Link>
+```
+
+</Collapsible>
+
+<Collapsible sprite="bulb" summary="What if I have several middleware files?">
+
+They run one after another, in the order of their file names: `dojo.ts` runs before `lunch.ts`. When one returns a `Response`, the rest do not run.
+
+If one file needs what another put in `http.locals`, start the names with a number, like `1-session.ts` and `2-membership.ts`.
+
 </Collapsible>
 
 ## Pass data to a page
@@ -811,17 +825,24 @@ export default async function check(http: MiddlewareHttpContext) {
 
 Everyone sees the first two panels. The page includes the last one only when `http.locals.member` is `true`.
 
+`http` exists only on the server. The page copies the one value it needs into [`state`](/concepts/state), and only that value goes to the browser.
+
 ```tsui title="pages/comic.tsui"
+import { state } from '@markless/core';
 import type { PageProps } from '@markless/router';
 import { Preview, Ending } from '../panels.tsui';
 
 export default function Comic({ http }: PageProps) @{
-	<Preview />
-	@if (http.locals.member) {
-		<Ending />
-	} @else {
-		<p>Members only</p>
-	}
+	let member = state(http.locals.member);
+
+	<main>
+		<Preview />
+		@if (member) {
+			<Ending />
+		} @else {
+			<p>Members only</p>
+		}
+	</main>
 }
 ```
 

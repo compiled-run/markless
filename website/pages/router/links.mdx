@@ -512,7 +512,7 @@ Each club is a link. Point at one and watch the caddie, then click it.
 
 He had the club in his hand before you clicked.
 
-Some links should wait for the click, like one that signs you out. Add **`prefetch={false}`** to those:
+Some links should wait for the click, like one that signs you out. When the page it leads to sets a cookie, Markless waits by itself. When middleware sets the cookie, add **`prefetch={false}`** to the link:
 
 <LinksPrefetchOff />
 

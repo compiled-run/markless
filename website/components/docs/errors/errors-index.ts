@@ -2,8 +2,8 @@
 import type { ErrorIndex } from './types.ts';
 
 export const errorIndex: ErrorIndex = {
-	total: 380,
-	guided: 71,
+	total: 382,
+	guided: 72,
 	groups: [
 		{
 			area: 'state',
@@ -1596,6 +1596,14 @@ export const errorIndex: ErrorIndex = {
 					words: 'a server env value reaches the browser markless_server_in_browser code the browser loads reads a server env value or imports an env file.',
 				},
 				{
+					code: 'MARKLESS_CONTROL_FLOW_SPELLING',
+					title: 'An element stands in braces or under a plain if',
+					chip: 'error',
+					kind: 'compile error',
+					guided: true,
+					words: 'an element stands in braces or under a plain if markless_control_flow_spelling an element is shown or repeated with javascript instead of @if or @for.',
+				},
+				{
 					code: 'MARKLESS_IMPORT_NOT_FOUND',
 					title: 'An import leads to no file',
 					chip: 'error',
@@ -2138,6 +2146,14 @@ export const errorIndex: ErrorIndex = {
 					kind: 'runtime error',
 					guided: false,
 					words: 'a new list row is empty markless_repeat_row_mint_empty a markless runtime error from @markless/web.',
+				},
+				{
+					code: 'MARKLESS_CLOSED_ROW_LISTS_REBUILD_UNAVAILABLE',
+					title: 'A new row with a list in a closed @if needs Vite’s app builder to work',
+					chip: 'warning',
+					kind: 'build warning',
+					guided: false,
+					words: 'a new row with a list in a closed @if needs vite’s app builder to work markless_closed_row_lists_rebuild_unavailable a markless build tooling warning from @markless/bundler.',
 				},
 				{
 					code: 'MARKLESS_COMPILED_RECORDS_MISSING',
