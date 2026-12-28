@@ -49,7 +49,6 @@ import {
 } from '@markless/compiler';
 import {
 	PROTOCOL_EVENT_ACTION_KIND,
-	PROTOCOL_IDLE_EVENT_NAME,
 	createStorageSeedMetadataFromGraphNodeId,
 	jsonSourceWithNonFiniteNumbers,
 	type ProtocolStatePayload,
@@ -471,7 +470,14 @@ export async function transformTsrxModuleWithPrerenderWakeClosure(
 			`symbol:${module.symbolId}`,
 			executionLogModuleHookMode,
 		);
-		const source = above + (await stripEmittedTypes(renamed, moduleId));
+		const planned = compiled.symbolResolver.symbols.find(({ id }) => id === module.symbolId);
+		const source =
+			above +
+			(await orAwaitedError(input, stripEmittedTypes(renamed, moduleId), () =>
+				(compiled.semanticGraph.awaitedInBody ?? []).filter(
+					({ stateName }) => planned?.kind === 'state-initializer' && stateName === planned.name,
+				),
+			));
 		const { written } = module;
 		if (!written) return { source };
 		const map = () => {
@@ -861,6 +867,7 @@ export async function transformTsrxModuleWithPrerenderWakeClosure(
 									input.artifactChildMaterializations,
 									input.filename,
 									input.moduleId ?? input.filename,
+									input,
 									undefined,
 									sharedRecords,
 								)
@@ -892,6 +899,7 @@ export async function transformTsrxModuleWithPrerenderWakeClosure(
 							input.artifactChildMaterializations,
 							input.filename,
 							input.moduleId ?? input.filename,
+							input,
 							servedRenderData,
 							sharedRecords,
 						),
@@ -1201,7 +1209,9 @@ export async function transformTsrxModuleWithPrerenderWakeClosure(
 		),
 		hasLiveSharedState,
 		storageCells,
-		hasIdleEvents: moduleHasIdleEvents(compiled.semanticGraph),
+		rootWakesAtIdle: compiled.moduleGraphInterface.render.components.some(
+			(component) => component.componentName === compiled.renderData.root?.componentName && component.idleRecords === true,
+		),
 		globalEventNames: moduleGlobalEventNames(compiled.semanticGraph),
 		fieldReads: moduleFieldReads(compiled.semanticGraph),
 		runtimeDemandMap: compiled.runtimeDemandMap,
@@ -1545,6 +1555,7 @@ async function prerenderDataModuleSource(
 	artifactChildMaterializations: TransformTsrxModuleInput['artifactChildMaterializations'],
 	sourceFilename: string,
 	moduleId: string,
+	authored: BlockedInput,
 	served?: ServedRenderDataArtifact,
 	shared?: SharedRecordsModule,
 ): Promise<string> {
@@ -1659,9 +1670,16 @@ async function prerenderDataModuleSource(
 		const { state: _state, view: _view, ...own } = shipped;
 		const data = jsonSourceWithNonFiniteNumbers(place === undefined ? shipped : own) ?? 'undefined';
 		const reader = readerSource
-			? await stripEmittedTypesFromExpression(
-					readerSource,
-					`${renderDataId}:reader:${String(definition.name)}`,
+			? await orAwaitedError(
+					authored,
+					stripEmittedTypesFromExpression(
+						readerSource,
+						`${renderDataId}:reader:${String(definition.name)}`,
+					),
+					() =>
+						(compiled.semanticGraph.awaitedInBody ?? []).filter(
+							({ componentName }) => componentName === definition.name,
+						),
 				)
 			: undefined;
 		const rowHosts = passesRowValues
@@ -2081,6 +2099,20 @@ function moduleDiagnostics(compiled: Parameters<typeof collectTsrxModuleDiagnost
 
 type BlockedInput = Pick<TransformTsrxModuleInput, 'filename' | 'source' | 'textOf'>;
 
+// Emitted code that waits outside an async function does not parse; the author gets the value it waits for, not the emitted text.
+async function orAwaitedError(
+	input: BlockedInput,
+	stripped: Promise<string>,
+	awaited: () => NonNullable<SemanticGraphArtifact['awaitedInBody']>,
+): Promise<string> {
+	try {
+		return await stripped;
+	} catch (error) {
+		await throwIfBlocked(input, awaited().map(({ diagnostic }) => diagnostic));
+		throw error;
+	}
+}
+
 export async function throwIfBlocked(
 	input: BlockedInput,
 	blockingDiagnostics: readonly CompilerDiagnostic[],
@@ -2434,12 +2466,6 @@ function moduleGlobalEventNames(graph: {
 			graph.events.flatMap((event) => (protocolGlobalEvent(event.eventName) ? [event.eventName] : [])),
 		),
 	];
-}
-
-function moduleHasIdleEvents(graph: {
-	readonly events: ReadonlyArray<{ readonly eventName: string }>;
-}): boolean {
-	return graph.events.some((event) => event.eventName === PROTOCOL_IDLE_EVENT_NAME);
 }
 
 async function resolvedStylesheetImports(

@@ -1,10 +1,13 @@
 import type { CallExpression, Node } from '@markless/yuku/yuku';
-import { sourceSpan } from '../../ast/source.ts';
+import { unwrap } from '@markless/yuku/yuku/utils';
+import { expressionSource, sourceSpan } from '../../ast/source.ts';
 import type { SemanticGraphBinding } from '../../artifacts.ts';
 import {
 	sharedStorageScopeDiagnostic,
 	storageExtraArgumentDiagnostic,
-	storageKeyStaticDiagnostic,
+	storageFallbackNotTextDiagnostic,
+	storageKeyDynamicDiagnostic,
+	type StorageFallbackKind,
 } from './diagnostics.ts';
 import type { WalkState } from './types.ts';
 
@@ -28,37 +31,30 @@ export function collectStorageBinding(input: {
 	};
 }): void {
 	const args = input.init.arguments;
-	if (args.length > 2) {
-		input.state.graph.diagnostics.push(
-			storageExtraArgumentDiagnostic({ argument: args[2]!, filename: input.state.filename }),
-		);
-		return;
-	}
+	const { diagnostics } = input.state.graph;
+	const { filename } = input.state;
 	const explicit = args.length >= 2;
-	// Derived keys are never null; an explicit non-literal key falls through to
-	// the static-key diagnostic below.
-	const key = explicit ? stringLiteral(args[0]) : derivedStorageKey(input.name);
-	const fallback = explicit ? stringLiteral(args[1]) : stringLiteral(args[0]);
-	if (key === null) {
-		input.state.graph.diagnostics.push(
-			storageKeyStaticDiagnostic({
-				argument: 'key',
+	const writtenKey = explicit ? stringLiteral(args[0]) : null;
+	const written = explicit ? args[1] : args[0];
+	const writtenFallback = stringLiteral(written);
+	if (args.length > 2)
+		diagnostics.push(storageExtraArgumentDiagnostic({ argument: args[2]!, filename }));
+	else if (explicit && writtenKey === null)
+		diagnostics.push(storageKeyDynamicDiagnostic(input.init, filename));
+	else if (writtenFallback === null)
+		diagnostics.push(
+			storageFallbackNotTextDiagnostic({
+				name: input.name,
+				key: writtenKey ?? input.name,
+				...writtenValue(written, input.state.source),
 				call: input.init,
-				filename: input.state.filename,
+				filename,
 			}),
 		);
-		return;
-	}
-	if (fallback === null) {
-		input.state.graph.diagnostics.push(
-			storageKeyStaticDiagnostic({
-				argument: 'fallback',
-				call: input.init,
-				filename: input.state.filename,
-			}),
-		);
-		return;
-	}
+
+	// A refused call still declares a saved value, or code that uses the name would be told to make it state().
+	const key = writtenKey ?? derivedStorageKey(input.name);
+	const fallback = writtenFallback ?? '';
 
 	const sharedDefinition = input.scope?.sharedDefinitionId
 		? input.state.graph.sharedDefinitions.find(
@@ -95,6 +91,22 @@ export function collectStorageBinding(input: {
 
 export function storageGraphId(key: string): string {
 	return `storage:${key}`;
+}
+
+/** What a starting value that is not text is, and how to write it as text. */
+function writtenValue(
+	node: Node | undefined,
+	source: string,
+): { readonly kind: StorageFallbackKind; readonly text: string } {
+	const value = node && unwrap(node);
+	const digits = value?.type === 'UnaryExpression' && value.operator === '-' ? value.argument : value;
+	if (digits?.type === 'Literal' && typeof digits.value === 'number')
+		return { kind: 'number', text: expressionSource(value!, source) };
+	if (value?.type === 'Literal' && typeof value.value === 'boolean')
+		return { kind: 'boolean', text: String(value.value) };
+	if (value?.type === 'ArrayExpression') return { kind: 'list', text: '[]' };
+	if (value?.type === 'ObjectExpression') return { kind: 'object', text: '{}' };
+	return { kind: 'other', text: '' };
 }
 
 function stringLiteral(node: Node | undefined): string | null {

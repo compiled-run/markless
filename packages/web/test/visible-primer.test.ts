@@ -188,7 +188,8 @@ test('only a page with a visible event ships the helper and its lane', async () 
 	const clickOnly = await page('click');
 	const resumer = (html: string) =>
 		/<script data-async-resumer[^>]*>[\s\S]*?<\/script>/.exec(html)?.[0];
-	const listened = (eventNames: string[]) => JSON.stringify([eventNames, [], 0]);
+	// A click page wakes on focus and hover too: 4 and 8.
+	const listened = (eventNames: string[], wakes: number) => JSON.stringify([eventNames, [], wakes]);
 	expect(withVisible).toContain(
 		`<p ${PROTOCOL_EVENT_HOST_ATTRIBUTE}="${PROTOCOL_VISIBLE_EVENT_NAME}:0">`,
 	);
@@ -196,7 +197,7 @@ test('only a page with a visible event ships the helper and its lane', async () 
 	expect(resumer(withVisible)).toContain(lane);
 	// The visible record is the lane's alone: the boot listens for no event on its behalf.
 	expect(resumer(withVisible)?.replace(lane, '')).toBe(
-		resumer(clickOnly)?.replace(listened(['click']), listened([])),
+		resumer(clickOnly)?.replace(listened(['click'], 12), listened([], 0)),
 	);
 	expect(clickOnly).not.toContain('IntersectionObserver');
 	expect(clickOnly).not.toContain('__mDefer');

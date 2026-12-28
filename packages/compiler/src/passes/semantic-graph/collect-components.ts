@@ -93,7 +93,9 @@ import {
 	resetRelay,
 	rowConstsWritten,
 	rowConstValue,
+	rowHandlerValue,
 } from './render-local-inline.ts';
+import { childHandlerProps, EVERY_PROP } from './handler-props.ts';
 import {
 	extractSyncPolicy,
 	firstDetachedSyncPolicyReference,
@@ -709,6 +711,9 @@ function componentPropBindings(
 			expression && opaqueSource === source ? rowItemRead(expression as Node, state) : null;
 		const fixedValue =
 			!rowRead && !rowFollows && !constant?.value.ok && expression ? fixedPropValue(expression, state) : null;
+		const handled = rowFollows && childHandlerProps(state, childComponentName, link?.importSource);
+		const handlerValue =
+			expression && (handled?.has(name) || handled?.has(EVERY_PROP)) ? rowHandlerValue(expression, state) : null;
 		props.push({
 			name,
 			source: opaqueSource,
@@ -722,6 +727,7 @@ function componentPropBindings(
 			...(expression && opaqueSource === source && readsRowKeyOnly(expression as Node, state)
 				? { rowKeyText: true as const }
 				: {}),
+			...(handlerValue ? { handlerValue } : {}),
 			...(fixedValue ? { fixedValue: true as const, ...fixedValue } : {}),
 			...(NATIVE_FACTS ? nativeExpressionOf(expression, state) : {}),
 			...(constant?.value.ok ? { buildTimeValue: { value: constant.value.value } } : {}),

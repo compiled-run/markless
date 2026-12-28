@@ -1,9 +1,10 @@
+import { existsSync } from 'node:fs';
 import { mkdir, mkdtemp, rm, symlink, writeFile } from 'node:fs/promises';
 import { createServer } from 'node:http';
 import type { AddressInfo } from 'node:net';
 import { tmpdir } from 'node:os';
 import { dirname, join, resolve } from 'pathe';
-import { chromium, webkit, type Browser, type Page } from '@playwright/test';
+import { chromium, firefox, webkit, type Browser, type Page } from '@playwright/test';
 import { afterAll, beforeAll, describe, expect, test } from 'vitest';
 import { startBuiltServer, type BuiltServer } from '../../../../scripts/test-utils/built-server.ts';
 import { launchBrowser } from '../../../../scripts/test-utils/browser.ts';
@@ -68,6 +69,50 @@ export default function Guarded() @{
 		<output data-shown>{runs}</output>
 		${TEXT}
 		${REST}
+	</main>
+}`,
+	'icon.tsui': `export function Icon({ onPress }: { readonly onPress: () => void }) @{
+	<i data-icon onClick={onPress}>Icon</i>
+}`,
+	'pages/nested.tsui': `import { state } from '@markless/core';
+import { Icon } from '../icon.tsui';
+export default function Nested() @{
+	let runs = state('');
+	let yes = state(true);
+	let no = state(false);
+	let rows = state([{ id: 'x' }]);
+	<main>
+		<a href="/plain" onClick={(event) => { event.preventDefault(); runs += 'outer '; }}><b data-link onClick={() => { runs += 'inner '; }}>In a link</b></a>
+		<form action="/plain" onClick={(event) => { event.preventDefault(); runs += 'outer '; }}><button data-form onClick={() => { runs += 'inner '; }}>In a form</button></form>
+		<section onSubmit={(event) => { event.preventDefault(); runs += 'outer '; }}><form action="/plain" onSubmit={() => { runs += 'inner '; }}><button data-submit>Around a form</button></form></section>
+		<a href="/plain" onClick={(event) => { event.preventDefault(); runs += 'outer '; }}><Icon onPress={() => { runs += 'inner '; }} /></a>
+		<a href="/plain" onClick={(event) => { event.preventDefault(); runs += 'outer '; }}>@if (yes) { <b data-branch onClick={() => { runs += 'inner '; }}>In an if</b> }</a>
+		<a href="/plain" onClick={(event) => { event.preventDefault(); runs += 'outer '; }}>@for (const row of rows; key row.id) { <b data-row onClick={() => { runs += 'inner '; }}>In a list</b> }</a>
+		@for (const row of rows; key row.id) { <a href="/plain" onClick={(event) => { event.preventDefault(); runs += 'outer '; }}><b data-row-link onClick={() => { runs += 'inner '; }}>In a row's link</b></a> }
+		<a href="/plain" onClick={(event) => { if (yes) event.preventDefault(); runs += 'outer '; }}><b data-guard onClick={() => { runs += 'inner '; }}>In a guarded link</b></a>
+		<a href="/plain" onClick={(event) => { event.preventDefault(); runs += 'outer '; }}><b data-inner-guard onClick={(event) => { if (no) event.preventDefault(); runs += 'inner '; }}>A guard in a link</b></a>
+		<a href="/plain" onClick={(event) => { event.preventDefault(); runs += 'outer '; }}><b data-passes onClick={(event) => { if (no) event.stopPropagation(); runs += 'inner '; }}>Might stop</b></a>
+		<a href="/plain?free" onClick={(event) => { if (no) event.preventDefault(); }}><b data-free onClick={() => { runs += 'inner '; }}>In a free link</b></a>
+		<a href="/plain?stopped" onClick={(event) => { event.preventDefault(); }}><b data-stopped onClick={(event) => { event.stopPropagation(); }}>Stops</b></a>
+		<a href="/plain?guarded" onClick={(event) => { event.preventDefault(); }}><b data-guard-stops onClick={(event) => { if (yes) event.stopPropagation(); }}>Stops by guard</b></a>
+		<button type="button" onClick={() => { rows.push({ id: 'y' }); yes = true; no = false; }}>Write each</button>
+		<output data-shown>{runs}</output>
+		${TEXT}
+		${REST}
+	</main>
+}`,
+	'pages/streamed.tsui': `import { computed, state } from '@markless/core';
+export default function Streamed() @{
+	let runs = state('');
+	let yes = state(true);
+	const late = computed(async () => { await new Promise((done) => setTimeout(done, 200)); return { text: 'late' }; });
+	<main>
+		<a href="/plain" onClick={(event) => { event.preventDefault(); runs += 'outer '; }}>@try { <b data-shell onClick={() => { runs += 'inner '; }}>{late.text}</b> } @pending { <i>wait</i> }</a>
+		<a href="/plain" onClick={(event) => { if (yes) event.preventDefault(); runs += 'outer '; }}>@try { <b data-shell-guard onClick={() => { runs += 'inner '; }}>{late.text}</b> } @pending { <i>wait</i> }</a>
+		@try { <section><a href="/plain" onClick={(event) => { event.preventDefault(); runs += 'outer '; }}><b data-part onClick={() => { runs += 'inner '; }}>{late.text}</b></a></section> } @pending { <i>wait</i> }
+		<button type="button" onClick={() => { yes = !yes; }}>Write it</button>
+		<output data-shown>{runs}</output>
+		${TEXT}
 	</main>
 }`,
 	'pages/plain.tsui': `export default function Plain() @{
@@ -153,6 +198,7 @@ test('a page without handlers carries no capture', async () => {
 
 describe.each([
 	['chromium', chromium],
+	...(existsSync(firefox.executablePath()) ? [['firefox', firefox] as const] : []),
 	['webkit', webkit],
 ] as const)('%s', (_name, type) => {
 	let browser: Browser | undefined;
@@ -166,11 +212,16 @@ describe.each([
 	async function open(
 		path: string,
 		run: (page: Page, server: Awaited<ReturnType<typeof holdingServer>>) => Promise<void>,
+		leaves = false,
 	) {
 		const server = await holdingServer();
 		const page = await browser!.newPage();
 		const errors: string[] = [];
-		page.on('pageerror', (error) => errors.push(error.message));
+		// Firefox and WebKit fail the files still loading when the visitor leaves the page.
+		page.on('pageerror', (error) => {
+			if (!leaves || !/error loading dynamically|Importing a module script failed/.test(error.message))
+				errors.push(error.message);
+		});
 		try {
 			await page.goto(server.origin + path, { waitUntil: 'commit' });
 			await page.locator('[data-shown]').waitFor({ state: 'attached' });
@@ -267,6 +318,71 @@ describe.each([
 			expect(server.asked.filter((url) => url.startsWith('/plain'))).toEqual([
 				'/plain?word=hat&by=go',
 			]);
+		}, true);
+	});
+
+	const ends = [
+		['while the document still loads', false],
+		['after the document, before any script', true],
+	] as const;
+	const nested = [
+		'link',
+		'form',
+		'submit',
+		'icon',
+		'branch',
+		'row',
+		'row-link',
+		'guard',
+		'inner-guard',
+		'passes',
+	];
+	describe.each(ends)('a press inside an element that handles it too, %s', (_when, whole) => {
+		test.each(nested)('%s: the outer handler keeps it from the browser', async (name) => {
+			await open('/nested', async (page, server) => {
+				if (whole) {
+					server.sendDocument();
+					await page.waitForLoadState('domcontentloaded');
+				}
+				await press(page, `[data-${name}]`);
+				server.sendDocument();
+				server.sendScripts();
+				await shown(page).toBe('inner outer ');
+				expect(server.asked.filter((url) => url.startsWith('/plain'))).toEqual([]);
+			});
+		});
+
+		test.each([
+			['free', 'an outer guard that does not cancel'],
+			['stopped', 'an inner handler that stops the event'],
+			['guard-stops', 'an inner guard that stops the event'],
+		])('%s: %s leaves it to the browser', async (name) => {
+			await open('/nested', async (page, server) => {
+				if (whole) {
+					server.sendDocument();
+					await page.waitForLoadState('domcontentloaded');
+				}
+				await press(page, `[data-${name}]`);
+				server.sendDocument();
+				server.sendScripts();
+				await page.waitForURL('**/plain?*', { waitUntil: 'commit' });
+				await page.getByRole('heading', { name: 'Plain' }).waitFor();
+				expect(server.asked.filter((url) => url.startsWith('/plain'))).toHaveLength(1);
+			}, true);
 		});
 	});
+
+	test.each(['shell', 'shell-guard', 'part'])(
+		'a press in a streamed part, before any script (%s): the outer handler keeps it from the browser',
+		async (name) => {
+			await open('/streamed', async (page, server) => {
+				await page.locator(`[data-${name}]`).waitFor();
+				await page.waitForLoadState('domcontentloaded');
+				await press(page, `[data-${name}]`);
+				server.sendScripts();
+				await shown(page).toBe('inner outer ');
+				expect(server.asked.filter((url) => url.startsWith('/plain'))).toEqual([]);
+			});
+		},
+	);
 });

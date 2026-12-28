@@ -393,7 +393,11 @@ export type ProtocolArmBranchRecord = {
 	readonly composedGraphProps?: ReadonlyArray<ProtocolComposedGraphProp>;
 };
 
+/** Records a caller states for an element that a component it placed draws only later, in a block or a list row. */
+export type ProtocolLateSpreads = Pick<ProtocolViewPayload, 'events' | 'domUpdates' | 'elementHandles'>;
+
 export type ProtocolArmRecordSet = {
+	readonly lateSpreads?: ProtocolLateSpreads;
 	readonly locators: ReadonlyArray<{
 		readonly hostNodeId: string;
 		readonly index: number;
@@ -494,6 +498,7 @@ export type ProtocolRowTemplateBranchSlot = {
 } & ProtocolRowTemplateSlotValue;
 
 export type ProtocolViewPayload = {
+	readonly lateSpreads?: ProtocolLateSpreads;
 	readonly version: typeof ASYNC_PROTOCOL_VERSION;
 	// Async runner transport is independent from authored boundary reads. The
 	// compiler emits the dependency closure needed to reconstruct the client
@@ -669,9 +674,10 @@ export type ProtocolViewPayload = {
 		 * that range's anchors, and only while `arm` is the one shown. `branchId` is
 		 * the branch site or async boundary id as the authoring module spells it.
 		 * Composition does not prefix it: the runtime finds the branch under the
-		 * prefix this record's `id` carries.
+		 * prefix this record's `id` carries. `beside` says the arm holds more than
+		 * the rows. Pay-per-use: an arm of only the rows omits it.
 		 */
-		readonly branchArm?: { readonly branchId: string; readonly arm: number };
+		readonly branchArm?: { readonly branchId: string; readonly arm: number; readonly beside?: true };
 		readonly itemName: string;
 		/**
 		 * The `index` name of the `@for`. A row handler reading it is handed it

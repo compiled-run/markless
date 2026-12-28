@@ -1,6 +1,10 @@
 import { STORAGE_RENDER_CONTEXT_READER } from '@markless/serializer';
 import { expect, test } from 'vitest';
-import { buildSemanticGraph, compileTsrxModule } from '../src/index.ts';
+import {
+	buildSemanticGraph,
+	collectTsrxModuleDiagnostics,
+	compileTsrxModule,
+} from '../src/index.ts';
 import { renderBodyLines } from '../src/passes/public-render/render-body.ts';
 import { lowerStateAccess } from '../src/passes/state-lowering.ts';
 
@@ -225,13 +229,15 @@ test.each([
 		name: 'dynamic fallback',
 		declaration: "const theme = storage('theme-mode', fallback);",
 	},
-])('storage rejects $name without recording a binding', async ({ declaration }) => {
+])('storage rejects $name and still counts the name as saved', async ({ declaration }) => {
 	const graph = await buildSemanticGraph({
 		filename: 'src/settings.tsui',
 		source: `import { storage } from '@markless/core';\n${declaration}`,
 	});
 
-	expect(graph.graphBindings).toEqual([]);
+	expect(graph.graphBindings).toEqual([
+		expect.objectContaining({ name: 'theme', storage: expect.anything() }),
+	]);
 	expect(graph.diagnostics).toEqual([
 		expect.objectContaining({
 			code: 'MARKLESS_STORAGE_KEY_STATIC',
@@ -239,6 +245,73 @@ test.each([
 			passId: 'tsrx-semantic-graph',
 		}),
 	]);
+});
+
+test.each([
+	[
+		'a number',
+		"let n = storage('n', 0);",
+		'<button onClick={() => n++}>{n}</button>',
+		"Keep the number as text: `let n = storage('n', '0')`. Read it with `Number(n)`, and save the next one with `n = String(Number(n) + 1)`.",
+	],
+	[
+		'a number below zero without a key',
+		'let level = storage(-1);',
+		'<button onClick={() => { level = 2; }}>go</button>',
+		"Keep the number as text: `let level = storage('level', '-1')`. Read it with `Number(level)`, and save the next one with `level = String(Number(level) + 1)`.",
+	],
+	[
+		'true or false',
+		"let open = storage('open', false);",
+		'<button onClick={() => { open = !open; }}>{open}</button>',
+		"Keep it as text: `let open = storage('open', 'false')`. Read it with `open === 'true'`, and save the next one with `open = 'true'` or `open = 'false'`.",
+	],
+	[
+		'a list',
+		"let stars = storage('starred', [] as string[]);\n\tconst total = computed(() => stars.length);",
+		"<button onClick={() => { stars = [...stars, 'a']; }}>{total}</button>",
+		"Keep the list as text: `let stars = storage('starred', '[]')`. Read it with `computed(() => JSON.parse(stars))`, and save a changed list with `stars = JSON.stringify(list)`.",
+	],
+	[
+		'an object',
+		"let choice = storage('choice', { size: 1 });",
+		'<button onClick={() => { choice = { size: 2 }; }}>go</button>',
+		"Keep the object as text: `let choice = storage('choice', '{}')`. Read it with `computed(() => JSON.parse(choice))`, and save a changed object with `choice = JSON.stringify(object)`.",
+	],
+])(
+	'storage with %s says how to keep it as text, and nothing else is reported',
+	async (found, declaration, element, suggestion) => {
+		const result = await compileTsrxModule({
+			filename: 'src/Page.tsui',
+			source: `import { computed, storage } from '@markless/core';\nexport default function Page() @{\n\t${declaration}\n\t<main>${element}</main>\n}\n`,
+			symbols: [],
+		});
+		const refused = collectTsrxModuleDiagnostics(result).filter(
+			({ severity }) => severity === 'error',
+		);
+		expect(refused.map(({ code }) => code)).toEqual(['MARKLESS_STORAGE_KEY_STATIC']);
+		expect(refused[0]!.message).toContain(found.split(' ', 2).join(' '));
+		expect(refused[0]!.suggestions).toEqual([{ message: suggestion }]);
+	},
+);
+
+test('the advice for storage with a number and a list compiles', async () => {
+	const result = await compileTsrxModule({
+		filename: 'src/Page.tsui',
+		source: `import { computed, storage } from '@markless/core';
+export default function Page() @{
+	let n = storage('n', '0');
+	let stars = storage('starred', '[]');
+	const list = computed(() => JSON.parse(stars) as string[]);
+	<main>
+		<button onClick={() => { n = String(Number(n) + 1); }}>{Number(n)}</button>
+		<button onClick={() => { stars = JSON.stringify([...list, 'a']); }}>{list.length}</button>
+	</main>
+}
+`,
+		symbols: [],
+	});
+	expect(collectTsrxModuleDiagnostics(result)).toEqual([]);
 });
 
 test('public render lowering removes executable storage calls', async () => {
@@ -481,7 +554,9 @@ test('storage refuses a third argument instead of ignoring it', async () => {
 		source: "import { storage } from '@markless/core';\nconst theme = storage('theme-mode', 'light', { tabs: 'own' });",
 	});
 
-	expect(graph.graphBindings).toEqual([]);
+	expect(graph.graphBindings).toEqual([
+		expect.objectContaining({ name: 'theme', storage: { key: 'theme-mode' } }),
+	]);
 	expect(graph.diagnostics).toEqual([
 		expect.objectContaining({ code: 'MARKLESS_STORAGE_EXTRA_ARGUMENT', severity: 'error' }),
 	]);

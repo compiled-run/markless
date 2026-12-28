@@ -1,0 +1,43 @@
+import type { PropsOf } from '@markless/core';
+import { computed, element, state } from '@markless/core';
+import { Fold, FoldedForm, Panel } from './fold.tsui';
+import { Press } from './part.tsui';
+
+const later = (word: string) => new Promise<string>((resolve) => setTimeout(() => resolve(word), 20));
+
+function Through({ open, ...rest }: PropsOf<'button'> & { open: boolean }) @{
+	<div>@if (open) { <section><Fold {...rest} /></section> }</div>
+}
+
+function Waited({ word, ...rest }: PropsOf<'button'> & { word: string }) @{
+	const loaded = computed(async () => later(word));
+	<div>@try { <Press {...rest}>{loaded}</Press> } @pending { <i>wait</i> } @catch { <i>failed</i> }</div>
+}
+
+export default function More() @{
+	let open = state(false);
+	let title = state('one');
+	let rows = state<string[]>([]);
+	let log = state<string[]>([]);
+
+	const target = element<HTMLButtonElement | undefined>();
+
+	<main>
+		<button type="button" data-open onClick={() => { open = !open; }}>Open</button>
+		<button type="button" data-row onClick={() => (rows = [...rows, 'r' + rows.length])}>Row</button>
+		<button type="button" data-retitle onClick={() => (title = 'two')}>Retitle</button>
+		<output>{log.join(' ')}</output>
+		<Through open={open} title={title} data-at="deep" onClick={() => (log = [...log, 'deep'])} />
+		<Fold start={true} title={title} data-at="shown" onClick={() => (log = [...log, 'shown'])} />
+		<button type="button" data-reach onClick={() => target?.focus()}>Reach</button>
+		<aside><Fold el={target} data-at="handle" title="handle" /></aside>
+		<FoldedForm action="/elsewhere" onSubmit={(event) => { event.preventDefault(); log = [...log, 'sent']; }} />
+		@if (open) { <Panel onDone={() => (log = [...log, 'done'])} /> }
+		<Waited word="try" title={title} data-at="try" onClick={() => (log = [...log, 'try'])} />
+		<ul>
+			@for (const row of rows; key row) {
+				<li><Fold title={title} data-at={row} onClick={() => (log = [...log, row])} /></li>
+			}
+		</ul>
+	</main>
+}

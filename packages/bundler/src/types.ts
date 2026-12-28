@@ -374,6 +374,7 @@ export type MarklessRolldownPluginApi = {
 	armWidgets: (linksNext?: boolean) => boolean;
 	blockCancels: () => boolean;
 	closedRowLists: () => boolean;
+	lateSpreads: () => boolean;
 	changingProps: () => ReadonlyMap<string, ChangingProps>;
 	runtimeDemandSources: () => Iterable<{
 		readonly source: string;

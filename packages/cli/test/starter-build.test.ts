@@ -222,7 +222,7 @@ test("a freshly scaffolded full-stack starter's test script calls its api handle
 	expect(existsSync(join(appRoot, 'node_modules/.nitro'))).toBe(false);
 }, 60_000);
 
-test('a type error in a .tsui fails the scaffold check at its file, line and column, and passes once fixed', async () => {
+test('a type error in a .tsui, or in a .ts nothing imports, fails the scaffold check at its file, line and column, and passes once fixed', async () => {
 	const appRoot = await scaffold('minimal');
 	await mkdir(join(appRoot, 'components'));
 	await writeFile(
@@ -246,6 +246,10 @@ export default function Home() @{
 	</main>
 }
 `;
+	const endpoint = (total: string) =>
+		`const total: number = ${total};\n\nexport default () => Response.json({ total });\n`;
+	await mkdir(join(appRoot, 'api'));
+	await writeFile(join(appRoot, 'api/total.get.ts'), endpoint("'many'"));
 	await writeFile(join(appRoot, 'pages/index.tsui'), page('"many"', 'visit'));
 
 	const failure = await check(appRoot).then(
@@ -256,7 +260,11 @@ export default function Home() @{
 		"pages/index.tsui(8,25): error TS2322: Type 'string' is not assignable to type 'number'.",
 	);
 	expect(failure).toContain("pages/index.tsui(9,43): error TS2552: Cannot find name 'visit'.");
+	expect(failure).toContain(
+		"api/total.get.ts(1,7): error TS2322: Type 'string' is not assignable to type 'number'.",
+	);
 
+	await writeFile(join(appRoot, 'api/total.get.ts'), endpoint('3'));
 	await writeFile(join(appRoot, 'pages/index.tsui'), page('{3}', 'visits'));
 	await check(appRoot);
 }, 60_000);

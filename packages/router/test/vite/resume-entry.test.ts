@@ -146,6 +146,24 @@ test('a click whose route chunk a deploy removed loads the page again once per f
 	expect(reload).toHaveBeenCalledTimes(2);
 });
 
+// Firefox words it so, for a file a deploy removed and for one it dropped because the visitor is leaving.
+test.each([
+	['is gone', () => Promise.resolve({ ok: false }), 1],
+	['is still served', () => Promise.resolve({ ok: true }), 0],
+	['cannot be asked for', () => Promise.reject(new Error('offline')), 0],
+])('in Firefox a click whose chunk %s reloads only when the server no longer has it', async (_, answer, reloads) => {
+	const reload = stubPage();
+	const ask = vi.fn(answer);
+	vi.stubGlobal('fetch', ask);
+	const failed = new TypeError('error loading dynamically imported module: https://app.example/build/chunk-a.js');
+	const resume = entry({ '/pages/left.mdx': vi.fn<Loader>().mockRejectedValue(failed) });
+	const pressed = resume({ root: root('pages/left.mdx').element, event: { type: 'click' } });
+	if (reloads) await pressed;
+	else await expect(pressed).rejects.toBe(failed);
+	expect(ask).toHaveBeenCalledWith('https://app.example/build/chunk-a.js', { method: 'HEAD', cache: 'no-store' });
+	expect(reload).toHaveBeenCalledTimes(reloads);
+});
+
 test('a handler error or a handler chunk failure is judged the same way as the route chunk', async () => {
 	const reload = stubPage();
 	const handlerError = new Error('handler failed');

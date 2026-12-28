@@ -74,7 +74,6 @@ export function renderEmptyArm(
 export function servedEmptyArm(
 	parent: ResumeDomElement,
 	repeat: ResumeKeyedRepeatRecord,
-	rangeEnd?: ResumeDomNode,
 ): ReadonlyArray<ResumeDomNode> {
 	const shape = renderEmptyArm(parent, repeat),
 		children = pageNodes(parent),
@@ -92,7 +91,6 @@ export function servedEmptyArm(
 		served.length === shape.length &&
 		served.every(
 			(node, at) =>
-				node !== rangeEnd &&
 				node.nodeType === shape[at]!.nodeType &&
 				(node as { tagName?: string; data?: string }).tagName ===
 					(shape[at] as { tagName?: string }).tagName &&

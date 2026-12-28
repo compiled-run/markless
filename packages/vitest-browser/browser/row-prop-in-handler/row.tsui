@@ -1,0 +1,10 @@
+function Inner({ on, onPress }: { on: unknown; onPress: (on: unknown) => void }) @{
+	<button type="button" data-inner onClick={() => onPress(on)}>{String(on)}</button>
+}
+
+export default function Row({ on, onPick }: { on: unknown; onPick: (on: unknown) => void }) @{
+	<span>
+		<button type="button" data-own onClick={() => onPick(on)}>{String(on)}</button>
+		<Inner on={on} onPress={(value) => onPick(value)} />
+	</span>
+}

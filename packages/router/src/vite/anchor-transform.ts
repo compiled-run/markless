@@ -1,4 +1,4 @@
-import { ELEMENT_ONLY_ATTRIBUTE_MISPLACED_CODE } from '@markless/compiler';
+import { ELEMENT_ONLY_ATTRIBUTE_MISPLACED_CODE, type CompilerDiagnostic } from '@markless/compiler';
 import {
 	MARKLESS_SOURCE_ENDING_PATTERN,
 	MARKLESS_SOURCE_ENDINGS,
@@ -46,9 +46,29 @@ type Edit = {
 	readonly text: string;
 };
 
-/** Takes the page files' lister, since the docs' in-browser compiler shares this file and has no folders to list. */
+export const LINK_ROUTE_MISMATCH_CODE = 'MARKLESS_LINK_ROUTE_MISMATCH';
+
+/** A link that matches no page, before the file it stands in is known. */
+class LinkRefusal extends Error {
+	readonly at: Span;
+	readonly suggestion: string;
+
+	constructor(message: string, at: Span, suggestion: string) {
+		super(message);
+		this.at = at;
+		this.suggestion = suggestion;
+	}
+}
+
+type ReportRefusal = (
+	file: { readonly filename: string; readonly source: string },
+	diagnostics: readonly CompilerDiagnostic[],
+) => Promise<void>;
+
+/** Takes the page files' lister and the build's report of a refusal, since the docs' in-browser compiler shares this file and has neither. */
 export function anchorTransformPlugin(
 	discoverPageFiles: (root: string) => Promise<string[]>,
+	reportRefusal: ReportRefusal,
 ): Plugin {
 	let root = '';
 	let routePatterns: RoutePatternMap = new Map();
@@ -65,6 +85,23 @@ export function anchorTransformPlugin(
 		const fingerprint = JSON.stringify([...routePatterns]);
 		if (fingerprint !== routeFingerprint) rewrites.clear();
 		routeFingerprint = fingerprint;
+	};
+
+	const reportLink = ({ message, at, suggestion }: LinkRefusal, source: string, id: string) => {
+		const filename = id.replace(/[?#].*$/s, '');
+		return reportRefusal({ filename, source }, [
+			{
+				code: LINK_ROUTE_MISMATCH_CODE,
+				severity: 'error',
+				phase: 'semantic-graph',
+				title: 'A link matches no page',
+				message,
+				why: 'An address with a [name] in it names a page file in pages/, and params gives each name its value.',
+				primarySpan: { filename, start: at.start, end: at.end },
+				suggestions: [{ message: suggestion }],
+				docsUrl: 'https://markless.dev/errors/MARKLESS_LINK_ROUTE_MISMATCH',
+			},
+		]);
 	};
 
 	return {
@@ -88,7 +125,12 @@ export function anchorTransformPlugin(
 					const program = parseModule(code, id);
 					// The compiler reads the file next and reports the mistake with its code, line and fix.
 					if (!program) return;
-					transformed = transformAnchorSource(code, program, routePatterns, id);
+					try {
+						transformed = transformAnchorSource(code, program, routePatterns);
+					} catch (error) {
+						if (error instanceof LinkRefusal) await reportLink(error, code, id);
+						throw error;
+					}
 					if (isMarklessModule(id)) {
 						const linked =
 							transformed === code ? program : parseModule(transformed, id);
@@ -217,12 +259,11 @@ function isTransformCandidateCode(code: string) {
 	);
 }
 
-/** Lowers route-pattern links to addresses; `file` puts the link's place on an error. */
+/** Lowers route-pattern links to addresses. */
 export function transformAnchorSource(
 	code: string,
 	program: Program,
 	routePatterns: RoutePatternMap,
-	file?: string,
 ) {
 	const edits: Edit[] = [];
 	let needsHrefHelper = false;
@@ -241,28 +282,33 @@ export function transformAnchorSource(
 			const query = queryAt === -1 ? '' : written!.slice(queryAt);
 			if (!href || !hrefValue || !isRoutePatternHref(hrefValue)) return;
 
-			const refuse = (message: string, at: Span): never =>
-				fail(file ? `${message}\nat ${placeOf(code, at, file)}` : message);
 			const routeParams = routePatterns.get(hrefValue);
 			if (!routeParams) {
 				const nearest = nearestRoute(hrefValue, routePatterns.keys());
-				return refuse(
+				throw new LinkRefusal(
 					`Typed route error: ${hrefValue} does not match any route in pages/.${nearest ? ` Did you mean ${nearest}?` : ''}`,
 					href,
+					nearest
+						? `Write \`href="${nearest}${query}"\`, or add a page for ${hrefValue} to pages/.`
+						: `Add a page for ${hrefValue} to pages/, or link to a page that is there.`,
 				);
 			}
 
+			const refuseParams = (message: string, at: Span): never => {
+				const values = routeParams.map(({ name }) => `${keySource(name)}: ...`).join(', ');
+				throw new LinkRefusal(message, at, `Write \`params={{ ${values} }}\`.`);
+			};
 			const params = findJsxAttribute(opening, 'params');
-			if (!params) return refuse(missingParamsMessage(hrefValue, routeParams), href);
+			if (!params) return refuseParams(missingParamsMessage(hrefValue, routeParams), href);
 			const paramsExpression = params.value && jsxExpression(params.value);
 			if (!paramsExpression)
-				return refuse(missingParamsMessage(hrefValue, routeParams), params);
+				return refuseParams(missingParamsMessage(hrefValue, routeParams), params);
 
 			const literal = unwrap(paramsExpression);
 			const problem =
 				literal.type === 'ObjectExpression' &&
 				objectLiteralParamsProblem(hrefValue, routeParams, literal);
-			if (problem) return refuse(problem, params);
+			if (problem) return refuseParams(problem, params);
 
 			const staticParams = staticObjectValue(literal);
 			if (staticParams) {
@@ -344,10 +390,9 @@ function routePatternMap(manifest: { routes: readonly RouteManifestRoute[] }) {
 	);
 }
 
-/** `file:line:column` of a node in the module `id`. */
-function placeOf(code: string, at: Span, id: string) {
-	const lines = code.slice(0, rangeOf(at).start).split('\n');
-	return `${id.replace(/[?#].*$/s, '')}:${lines.length}:${lines.at(-1)!.length + 1}`;
+/** A param's name as an object key; a page file may name one `post-id`. */
+function keySource(name: string) {
+	return /^[\p{ID_Start}$_][\p{ID_Continue}$]*$/u.test(name) ? name : `'${name}'`;
 }
 
 /** The route a mistyped pattern most likely meant; a parameter's own name does not count against it. */

@@ -132,6 +132,44 @@ export function normalizeMarklessDevError(
 	};
 }
 
+export type DevErrorPlace = {
+	readonly filename: string;
+	readonly line: number;
+	readonly column: number;
+};
+
+export const BROWSER_GLOBAL_CODE = 'MARKLESS_BROWSER_GLOBAL_BEFORE_BROWSER';
+
+/** As `normalizeMarklessDevError`; an error from reading a browser global while the page is drawn says so. */
+export async function explainMarklessDevError(
+	error: unknown,
+	options: NonNullable<Parameters<typeof normalizeMarklessDevError>[1]> & {
+		/** The browser's own global that the app's code reads at a place. */
+		readonly browserGlobalAt?: (place: DevErrorPlace) => Promise<string | undefined>;
+	},
+): Promise<MarklessDevErrorPayload> {
+	const payload = normalizeMarklessDevError(error, options);
+	if (!(error instanceof Error) || error.name !== 'ReferenceError') return payload;
+	const { filename, line, column } = payload.diagnostics[0] ?? {};
+	if (filename === undefined || line === undefined || column === undefined) return payload;
+	const place = { filename, line, column };
+	const name = await options.browserGlobalAt?.(place).catch(() => undefined);
+	return name ? { ...payload, diagnostics: [{ ...place, ...browserGlobalAdvice(name) }] } : payload;
+}
+
+function browserGlobalAdvice(name: string) {
+	const keeps = name === 'localStorage' || name === 'sessionStorage';
+	return {
+		code: BROWSER_GLOBAL_CODE,
+		message: `The page is first drawn before the browser has it, so \`${name}\` does not exist here.`,
+		why: 'The body of a component, and the files it imports, run while the page is drawn on the server or in the build. In the browser only event handlers, `attach` and updates run.',
+		suggestion: keeps
+			? `For a value that stays after a reload, write \`let theme = storage('theme', 'light')\`, with \`storage\` from \`@markless/core\`. To use \`${name}\` yourself, do it in an event handler or in \`attach\`.`
+			: `Read \`${name}\` in an event handler, or in \`attach\` on an element: \`<main attach={() => { ... }}>\`. For a value that stays after a reload, use \`storage()\`.`,
+		docsUrl: 'https://markless.dev/errors/MARKLESS_BROWSER_GLOBAL_BEFORE_BROWSER',
+	};
+}
+
 /** The first place on a stack that is in the app itself, not in a package it installed. */
 function appFrame(
 	stack: string | undefined,
