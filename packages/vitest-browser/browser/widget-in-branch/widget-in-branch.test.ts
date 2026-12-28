@@ -1,5 +1,6 @@
 import { cleanup, render, renderSSR } from '../../src/index.ts';
 import { afterEach, expect, test } from 'vitest';
+import Insets from './insets.tsui';
 import Near from './near.tsui';
 import OwnIds from './own-ids.tsui';
 import Page from './page.tsui';
@@ -68,5 +69,18 @@ for (const mode of ['CSR', 'SSR']) {
 			'help-b',
 			'plain-help',
 		]);
+	});
+
+	test(`${mode}: a component that starts a widget finds its own and the one around it`, async () => {
+		await (mode === 'CSR' ? render(Insets) : renderSSR(Insets));
+		const want = (open: boolean) => ['around', 'inset', 'second', 'second-inset'].map((name) => [name, true, open || null]);
+		const labels = () =>
+			[...document.querySelectorAll<HTMLLabelElement>('[data-row] label')].map((label) => label.control?.getAttribute('data-of') ?? null);
+		expect(seen()).toEqual(want(false));
+		for (const open of [true, false, true]) {
+			press('[data-turn]');
+			await expect.poll(seen).toEqual(want(open));
+			await expect.poll(labels).toEqual(open ? ['around', 'second'] : []);
+		}
 	});
 }

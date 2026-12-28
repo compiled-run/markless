@@ -777,11 +777,11 @@ async function evaluatePrerenderDataSurface(
 	if (!rootName) throw new Error('MARKLESS_PRERENDER_DATA_ROOT_MISSING');
 	let sharedSeeds = marklessRosterPositionSeeds();
 	if (typeof __MARKLESS_WIDGETS__ === 'undefined' || __MARKLESS_WIDGETS__) {
-		const path = arm && (graph as MarklessScopedGraph | undefined)?.marklessInstancePath;
+		const path = arm && graph && onPage(graph, '');
 		sharedSeeds =
 			(path &&
 				sharedSeedPass()?.standsIn?.(
-					{ surface, componentName: rootName, path, hostPath: arm.drawnAt, roots: graph!, read: (id, at) => graph!.read(id, at) },
+					{ surface, componentName: rootName, path, hostPath: arm.drawnAt, roots: pageGraphOf(graph!), read: (id, at) => graph!.read(id, at) },
 					sharedSeeds,
 				)) ||
 			sharedSeeds;
@@ -1281,11 +1281,11 @@ export function evaluatePrerenderDataComponent(input: {
 				input.symbolPrefix !== '' &&
 				graphNodeId.startsWith('shared:');
 			const id = placed
-				? marklessComposedGraphNodeId(graphNodeId, onPage(graph, input.symbolPrefix), marklessGraphWidgetRegistry(graph))
+				? marklessComposedGraphNodeId(graphNodeId, onPage(graph, input.symbolPrefix), marklessGraphWidgetRegistry(pageGraphOf(graph)))
 				: instanceCellIds?.has(graphNodeId)
 					? input.symbolPrefix + graphNodeId
 					: graphNodeId;
-			// The registry spells roots from the page, so what it answers is read there.
+			// Asked and read on the page: a component that starts a widget of its own spells its registry from itself.
 			const from = placed ? pageGraphOf(graph) : graph;
 			// The live graph has no node yet for a widget this render roots, so its parts read the seed its root just wrote.
 			if (
