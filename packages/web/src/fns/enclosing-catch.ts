@@ -6,8 +6,11 @@ const holds = (range: Range, node: unknown) =>
 	range.startAnchor.isConnected &&
 	!!(range.startAnchor.compareDocumentPosition(node as Node) & 4) &&
 	!!(range.endAnchor.compareDocumentPosition(node as Node) & 2);
+// @try content that stays shown while the @catch is drawn after it.
+const keeps = ({ endAnchor: { __marklessAfter: after } }: Range, node: unknown) =>
+	!!after?.isConnected && !!(after.compareDocumentPosition(node as Node) & 2);
 
-// The innermost `@try` around the element whose `@catch` takes handlers and is not already showing.
+// The innermost `@try` around the element whose `@catch` takes handlers, unless the element is in that `@catch`.
 export function marklessInnermostCatch(
 	boundaries: Iterable<ResumeAsyncBoundaryRecord> | undefined,
 	graph: Pick<RuntimeGraph, 'read'>,
@@ -20,7 +23,7 @@ export function marklessInnermostCatch(
 			boundary.runnerGraphNodeId &&
 			holds(boundary, element) &&
 			// A @catch already showing: its own content's handlers belong to the next one out.
-			graph.read(boundary.runnerGraphNodeId, ['status']) !== 'rejected' &&
+			(graph.read(boundary.runnerGraphNodeId, ['status']) !== 'rejected' || keeps(boundary, element)) &&
 			(!target || holds(target, boundary.startAnchor))
 		)
 			target = boundary;
