@@ -102,7 +102,9 @@ export async function excludeSourceShippedDeps(config: UserConfig): Promise<void
 }
 
 type PackageManifest = {
+	readonly version?: string;
 	readonly dependencies?: Record<string, string>;
+	readonly peerDependencies?: Record<string, string>;
 	readonly devDependencies?: Record<string, string>;
 	readonly publishConfig?: { readonly marklessShipsSource?: unknown };
 };
@@ -116,7 +118,7 @@ function manifestFrom(text: string | undefined): PackageManifest | undefined {
 	}
 }
 
-async function nearestManifest(
+export async function nearestManifest(
 	root: string,
 ): Promise<{ readonly directory: string; readonly manifest: PackageManifest } | undefined> {
 	const directories = [root];

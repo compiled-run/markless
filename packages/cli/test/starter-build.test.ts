@@ -352,6 +352,7 @@ export default function Home() @{
 	);
 	await dev.click('a[href="/queue"]');
 	await dev.waitForURL('**/queue');
+	await dev.locator('[data-title]').waitFor();
 	await expect
 		.poll(() => dev.locator('[data-title]').evaluate((h1) => getComputedStyle(h1).color))
 		.toBe('rgb(102, 51, 153)');
@@ -368,6 +369,7 @@ export default function Home() @{
 	expect(await hoverLinksAndWait(built)).toEqual([]);
 	await built.click('a[href="/about"]');
 	await built.waitForURL('**/about');
+	await built.locator('[data-title]').waitFor();
 	await expect
 		.poll(() => built.locator('[data-title]').evaluate((h1) => getComputedStyle(h1).color))
 		.toBe('rgb(0, 128, 128)');
