@@ -149,3 +149,20 @@ test('disposing the container drops the crossing listener', async () => {
 	page.dispose();
 	expect(page.root.listeners.some((entry) => entry.type === 'pointerover')).toBe(false);
 });
+
+test('the drag data is read while the browser is still sending the event', async () => {
+	const page = await mount({ eventName: 'drop' });
+	let reads = 0;
+	const drop = Object.defineProperty(event('drop', page.target), 'dataTransfer', {
+		get() {
+			reads += 1;
+			return {};
+		},
+	});
+
+	void page.root.listeners.find((listener) => listener.type === 'drop')!.listener(drop);
+
+	// Firefox answers null to a handler that is the first to read it later.
+	expect(reads).toBe(1);
+	page.dispose();
+});
