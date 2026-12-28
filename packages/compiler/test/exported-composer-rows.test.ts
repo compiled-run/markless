@@ -70,7 +70,7 @@ test.each([
 	const entryRoute = entryRow!.captureSlots.find((slot) => slot.route.kind === 'callback-route')!.route;
 	expect(entryRoute).toMatchObject({ callbackSymbolId: callback.id });
 	expect(entryRoute).not.toHaveProperty('composerPath');
-	const own = componentEdgeBoundSymbolEntries(compiled.captureAnalysis).filter(
+	const own = componentEdgeBoundSymbolEntries(compiled.captureAnalysis, compiled.semanticGraph.componentEdges).filter(
 		(entry) => entry.edgeId === edge.id && entry.via === 'own',
 	);
 	expect(own.map((entry) => entry.rowId)).toContain(entryRow!.id);

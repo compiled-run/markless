@@ -51,7 +51,9 @@ export type ComposeRowTemplate = MarklessRowTemplate;
 type RowTemplateSlot =
 	| NonNullable<ComposeRowTemplate['textSlots']>[number]
 	| NonNullable<ComposeRowTemplate['attributeSlots']>[number]
+	| NonNullable<ComposeRowTemplate['propSlots']>[number]
 	| NonNullable<ComposeRowTemplate['branchSlots']>[number];
+declare const __MARKLESS_ROW_PROP_VALUES__: boolean;
 export type ComposeKeyedRepeat = {
 	readonly id: string;
 	readonly collectionGraphNodeId?: string;
@@ -1026,6 +1028,8 @@ function composedRowTemplate(
 	});
 	const composed = {
 		...remapSlots(rowTemplate),
+		...((typeof __MARKLESS_ROW_PROP_VALUES__ === 'undefined' || __MARKLESS_ROW_PROP_VALUES__) &&
+			rowTemplate.propSlots && { propSlots: rowTemplate.propSlots.map(remap) }),
 		...(rowTemplate.branchSlots && {
 			branchSlots: rowTemplate.branchSlots.map((branch) => ({
 				...remap(branch),

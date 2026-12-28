@@ -44,6 +44,7 @@ import {
 } from './evaluator.ts';
 
 declare const __MARKLESS_WIDGETS__: boolean;
+declare const __MARKLESS_ROW_PROP_VALUES__: boolean;
 
 export type RepeatRowComponentRender = {
 	readonly html: string;
@@ -117,6 +118,8 @@ export type RepeatRowComponentInput = {
 	readonly item: unknown;
 	readonly rowKey: unknown;
 	readonly rowIndex: number;
+	/** What the row's values that read page state too held when it was drawn, by source; absent, each is worked out now. */
+	readonly propValues?: ReadonlyMap<string, unknown>;
 	/** Set for a row of a nested list: its own repeat as the module spells it, and the row around it. */
 	readonly rowPlace?: Pick<SsrDataRow, 'repeatId' | 'repeatOuter'>;
 	/** The segments of the rows around a nested list's row, which lead its own as in the served page. */
@@ -210,8 +213,14 @@ function renderRowComponentEdge(
 		...input.composer,
 		read,
 	};
-	const readDecision = (source: string | undefined, context: SsrDataReadContext | undefined) =>
-		source &&
+	const readDecision = (source: string | undefined, context: SsrDataReadContext | undefined) => {
+		if (
+			(typeof __MARKLESS_ROW_PROP_VALUES__ === 'undefined' || __MARKLESS_ROW_PROP_VALUES__) &&
+			input.propValues?.has(source!) &&
+			(!context || context.repeatItem === input.item)
+		)
+			return input.propValues.get(source!);
+		return source &&
 		definition.readResidue?.(
 			{ kind: 'authored-expression', source },
 			{
@@ -223,6 +232,7 @@ function renderRowComponentEdge(
 				idPrefix: ownerIdPrefix,
 			},
 		);
+	};
 	const ownerChunks = input.surface.renderData.chunks.filter(
 		(chunk) => chunk.componentName === input.ownerComponentName,
 	);

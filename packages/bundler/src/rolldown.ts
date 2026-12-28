@@ -51,7 +51,7 @@ import type {
 import type { LinkResolveContext } from './link-driver.ts';
 import { browserImportsOf, importsNotToBundle } from './hooks/browser-imports.ts';
 import { loadHook, resolveIdHook } from './hooks/resolve-load.ts';
-import { throwMissingImports } from './hooks/missing-imports.ts';
+import { refuseMissingLoad, throwMissingImports } from './hooks/missing-imports.ts';
 import { resolvePageScript } from './hooks/script-rendered-exports.ts';
 import { transformHook } from './hooks/transform-hook.ts';
 import { fallbackImportedSource } from './link-driver.ts';
@@ -172,6 +172,12 @@ export function createMarklessRolldownPlugin(input: {
 	function nestedRowCollections() {
 		for (const manifest of state.moduleMetadata.symbolClaimManifests())
 			if (manifest.runtimeDemandMap?.nestedRowCollections) return true;
+		return false;
+	}
+
+	// Some compiled module of this build hands a component in a @for row a value that also reads page state.
+	function rowPropValues() {
+		for (const map of runtimeDemandMaps()) if (map?.rowPropValues) return true;
 		return false;
 	}
 
@@ -312,6 +318,7 @@ export function createMarklessRolldownPlugin(input: {
 			directCsrOnly,
 			joinedRepeatKeys,
 			nestedRowCollections,
+			rowPropValues,
 			rowBehaviors,
 			freshSharedSeeds,
 			unbuiltRows,
@@ -555,7 +562,7 @@ export function createMarklessRolldownPlugin(input: {
 			);
 		},
 		async load(id) {
-			return await loadHook(context, this, id);
+			return (await loadHook(context, this, id)) ?? refuseMissingLoad(id, isStoredFile);
 		},
 		async transform(code, id) {
 			return await transformHook(context, this, code, id);

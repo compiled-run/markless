@@ -33,7 +33,7 @@ const freePort = () =>
 /** Starts a Vite dev server for a router fixture in a child process and resolves once it says where it listens. */
 export async function startFixtureDev(
 	root: string,
-	options: { readonly env?: NodeJS.ProcessEnv } = {},
+	options: { readonly env?: NodeJS.ProcessEnv; readonly tsconfigPaths?: boolean } = {},
 ): Promise<FixtureDevServer> {
 	const port = await freePort();
 	const proc = spawn(
@@ -43,6 +43,7 @@ export async function startFixtureDev(
 			resolve(import.meta.dirname, 'fixture-dev-child.ts'),
 			root,
 			String(port),
+			...(options.tsconfigPaths ? ['tsconfig-paths'] : []),
 		],
 		{ stdio: ['pipe', 'pipe', 'pipe'], env: { ...process.env, ...options.env } },
 	);

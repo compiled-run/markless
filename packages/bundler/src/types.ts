@@ -361,6 +361,7 @@ export type MarklessRolldownPluginApi = {
 	runtimeDemandMaps: () => Iterable<RuntimeDemandMapManifest | undefined>;
 	joinedRepeatKeys: () => boolean;
 	nestedRowCollections: () => boolean;
+	rowPropValues: () => boolean;
 	rowBehaviors: () => boolean;
 	freshSharedSeeds: (linksNext?: boolean) => boolean;
 	/** The `index.html` the last client build wrote. */

@@ -43,6 +43,7 @@ export const inkState = shared(
 			readonly: false,
 			required: false,
 			invalid: false,
+			errors: 0,
 			name: '',
 			boxLeft: 0,
 			boxTop: 0,
@@ -320,12 +321,25 @@ export function InkDescription({ children, ...rest }: InkDescriptionProps) @{
 	<div {...rest} el={pad.descriptionEl}>{children}</div>
 }
 
-export function InkError({ children, ...rest }: InkErrorProps) @{
+export function InkError({ children, onIdle, ...rest }: InkErrorProps) @{
 	const pad = inkState();
-	// Mounting the error part is what marks the drawing invalid.
+	// Marks the first paint; from then on `attach` counts the errors in the page.
 	pad.invalid = true;
 
-	<div {...rest} el={pad.errorEl}>{children}</div>
+	<div
+		{...rest}
+		el={pad.errorEl}
+		// Written out, because beside a spread `attach` waits until the element is on screen.
+		onIdle={(event) => onIdle?.(event)}
+		attach={() => {
+			pad.errors += 1;
+			pad.invalid = true;
+			return () => {
+				pad.errors -= 1;
+				pad.invalid = pad.errors > 0;
+			};
+		}}
+	>{children}</div>
 }
 
 /**

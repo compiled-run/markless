@@ -512,6 +512,8 @@ export type SemanticComponentPropBinding =
 			readonly rowRead?: SemanticComponentRowRead;
 			// The value is worked out from an enclosing `@for` row's item or index (`at={i + 1}`).
 			readonly readsRow?: true;
+			/** The `@for` whose rows are drawn again when what this row value reads outside its row changes (`on={selectedId === item.id}`); with `readsState`, a list that cannot do so stops the build. */
+			readonly rowFollows?: { readonly repeatId: string; readonly readsState?: true };
 			// The value is a text made of the row's key alone, the same for as long as the row stands.
 			readonly rowKeyText?: true;
 			// The value reads nothing the browser can change, so the child keeps the one it rendered with.
@@ -988,6 +990,8 @@ export type ModuleGraphInterfaceArtifact = {
 			readonly derivedPropPaths?: Readonly<
 				Record<string, ReadonlyArray<ReadonlyArray<string>>>
 			>;
+			/** A spread hands on every prop but these where the browser draws it, so a module forwarding one serves it too. */
+			readonly derivedRestWithout?: ReadonlyArray<string>;
 			/**
 			 * Props a keyed repeat in this component's tree iterates and never reads
 			 * back: a caller passing one a value that never changes says so, and the
@@ -1700,6 +1704,7 @@ export type SemanticGraphDiagnostic = CompilerDiagnostic & {
 		| 'MARKLESS_ALLOW_STALE'
 		| 'MARKLESS_CALL_WRITES_ASSUMED'
 		| 'MARKLESS_ROW_VALUE_LOCAL_UNFOLLOWED'
+		| 'MARKLESS_BODY_CHANGE_NOT_REPEATED'
 		| 'MARKLESS_SHARED_SETTER_UNSUPPORTED'
 		| 'MARKLESS_SHARED_THIS_UNSUPPORTED'
 		| 'MARKLESS_SHARED_IMPORT_UNKNOWN'
@@ -2622,6 +2627,8 @@ export type SemanticMarkupArtifact = {
 	readonly loneTextPaths?: Readonly<Record<string, ReadonlyArray<ReadonlyArray<number>>>>;
 	/** Each run of text with a value in it in a row's elements, by row chunk; absent when none. */
 	readonly rowTextRuns?: Readonly<Record<string, ReadonlyArray<SemanticTextRun>>>;
+	/** The lists whose element holds more than the list: an element, text or another list; absent when none. */
+	readonly listsBesideNodes?: ReadonlyArray<string>;
 };
 
 /** Text a row element holds between its other children, with at least one value in it. */
@@ -3616,6 +3623,8 @@ export type CaptureSlotRoute =
 			};
 			// The expression reads only the keyed row's item or index: rendered with the row, never live.
 			readonly rowValue?: true;
+			// The expression reads the keyed row, maybe with page state: the row keeps it current in the props of the component it is handed to.
+			readonly heldByRow?: true;
 			// The expression reads nothing the browser can change: the child's own props hold the value it rendered with.
 			readonly fixedValue?: true;
 			readonly unroutableHandler?: { readonly why: string; readonly rewrite: string };
@@ -3973,6 +3982,8 @@ export type RuntimeDemandMapArtifact = {
 	readonly joinedRepeatKeys?: true;
 	/** A nested `@for` of this module reads its list from an expression over its enclosing rows, so the app's browser runtime must work such lists out; absent otherwise. */
 	readonly nestedRowCollections?: true;
+	/** A component in a `@for` row of this module is handed a value that also reads page state, so the app's browser runtime must compare such values; absent otherwise. */
+	readonly rowPropValues?: true;
 	/** An element in a `@for` row of this module has `attach`, so the app's browser runtime must run row behaviors; absent otherwise. */
 	readonly rowBehaviors?: true;
 	/** An `@if`, `@switch` or `@try` arm of this module that the browser renders holds a component that seeds a `shared()` instance, so the parts rendered with it must read that seed; absent otherwise. */

@@ -48,6 +48,17 @@ runtime.push('export function packs() { return installedPacks; }', '');
 // packs.js carries no types; TypeScript reads packs.d.ts for `./packs.js`, so each icon name type-checks.
 writeFileSync(resolve(iconsDirectory, 'packs.d.ts'), `${declarations.join('\n')}\n`);
 writeFileSync(resolve(iconsDirectory, 'packs.js'), `${runtime.join('\n')}\n`);
+const prefixLines = prefixes.map((prefix) => `\t'${prefix}',`);
+writeFileSync(
+	resolve(iconsDirectory, 'pack-prefixes.ts'),
+	[
+		'// Written by scripts/generate-icon-types.ts: every pack in @iconify/json.',
+		'export const PACK_PREFIXES: readonly string[] = [',
+		...prefixLines,
+		'];',
+		'',
+	].join('\n'),
+);
 
 function normalizePack(value: string): string {
 	return value.toLowerCase().replace(/[^a-z0-9]/g, '');

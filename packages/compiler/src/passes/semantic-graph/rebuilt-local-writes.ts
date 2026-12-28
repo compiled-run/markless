@@ -175,6 +175,21 @@ export function mayChangeAgain(
 	return !method || !Object.values(READS).some((reads) => reads.has(method));
 }
 
+/** Whether `reference`, of a kind the build does not know, is called with a method that changes a list, map or set. */
+export function callsFillingMethod(
+	reference: Identifier,
+	ancestors: ReadonlyArray<Node>,
+	init: Node,
+	source: string,
+): boolean {
+	if (!rebuiltLocalWrite(reference, ancestors, init, source)?.call) return false;
+	const { path } = memberUse(reference, ancestors);
+	const method = path.at(-1);
+	return path.length === 1 && Boolean(method) && (ARRAY_CHANGES.has(method!) || COLLECTION_CHANGES.has(method!));
+}
+
+const COLLECTION_CHANGES = new Set(['add', 'clear', 'delete', 'set']);
+
 /** The outermost member chain over `reference`, the names it goes through, and what holds it. */
 function memberUse(reference: Identifier, ancestors: ReadonlyArray<Node>) {
 	let node: Node = reference;

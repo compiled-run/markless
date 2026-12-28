@@ -1,0 +1,22 @@
+import { shared, state } from '@markless/core';
+
+export default function Box({ children, ...rest }) @{
+	<div {...rest}>{children}</div>
+}
+
+export const note = shared(
+	() => {
+		const own = state({ name: '' });
+		return { ...own };
+	},
+	{ scope: 'subtree' },
+);
+export function Group({ children, name = '' }) @{
+	const own = note();
+	own.name = name;
+	<section>{children}</section>
+}
+export function Tag({ children, ...rest }) @{
+	const own = note();
+	<b {...rest} data-name={own.name}>{children}</b>
+}
