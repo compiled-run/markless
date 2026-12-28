@@ -526,6 +526,7 @@ function applyKeyedRepeatRowOrder(
 	// Every attach and detach is reported to the pinned census, or later indexes shift.
 	const census = censusRoot(parent),
 		staying = new Set(nextRows),
+		leaving = new Set(currentRows.filter((row) => !staying.has(row))),
 		lastStaying = currentRows.findLast((row) => staying.has(row));
 	let place = currentRows[0] ? undefined : mint?.firstRowPlace?.(parent, repeat, arm.nodes.at(-1));
 	if (arm.mounted && nextRows.length > 0 && arm.nodes.length > 0) {
@@ -535,9 +536,8 @@ function applyKeyedRepeatRowOrder(
 		arm.nodes = [];
 	}
 	// A key that left returns as a fresh row where one can be built; the old row keeps its parent for an in-flight dispatch.
-	const leaving = asyncPlanes.dropRows && new Set(currentRows.filter((rowRoot) => !staying.has(rowRoot)));
-	if (leaving?.size)
-		asyncPlanes.dropRows!(
+	if (leaving.size)
+		asyncPlanes.dropRows?.(
 			graph,
 			repeat.id,
 			(repeat as RowScopedRepeat).rowPath ?? '',
@@ -550,16 +550,13 @@ function applyKeyedRepeatRowOrder(
 				rowRootsByKey.delete(rowKey);
 				slots.values.delete(rowKey);
 			}
-	const left = currentRows.filter((rowRoot) => !staying.has(rowRoot)).flatMap(rowNodes);
-	for (const rowRoot of currentRows) {
-		if (staying.has(rowRoot)) continue;
-		const element = rowRoot.nodeType === 1 && rowRoot;
-		if (element) mint?.dropRow?.(element, repeat);
-		// Asked once the row's own comments are gone; the last row to leave has the answer.
-		if (!lastStaying) place = mint?.firstRowPlace?.(parent, repeat, rowNodes(rowRoot).at(-1));
-		if (element) mint?.leaveRow?.(element);
-		for (const node of rowNodes(rowRoot)) mutableParent.removeChild?.(node);
-		(rowRoot as DisposedRepeatRow).__marklessRowParent = parent;
+	const left = [...leaving].flatMap(rowNodes);
+	for (const row of leaving) {
+		if (row.nodeType === 1) mint?.dropRow?.(row, repeat);
+		if (!lastStaying) place = mint?.firstRowPlace?.(parent, repeat, left.at(-1));
+		if (row.nodeType === 1) mint?.leaveRow?.(row);
+		for (const node of rowNodes(row)) mutableParent.removeChild?.(node);
+		(row as DisposedRepeatRow).__marklessRowParent = parent;
 	}
 	const anchor =
 		rangeEnd ??
