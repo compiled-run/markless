@@ -1,0 +1,13 @@
+import { state } from '@markless/core';
+
+export default function Dialog({ isOpen, name, onClose }: { readonly isOpen: boolean; readonly name: string; readonly onClose: () => void }) @{
+	let rows = state([] as readonly string[]);
+
+	<section>
+		@if (isOpen) {
+			<span hidden attach={() => { rows = [`${isOpen}:${name}`]; }}></span>
+		}
+		<output>{rows.join()}</output>
+		<button type="button" onClick={() => onClose()}>Close</button>
+	</section>
+}

@@ -3,9 +3,10 @@ import {
 	MARKLESS_SOURCE_ENDING_PATTERN,
 } from '@markless/compiler/source-files';
 import type { Plugin } from 'vite';
-import { CollectionLoader, installedPrefixes } from './collection-loader.ts';
+import { appPrefixes, CollectionLoader, type IconApp } from './collection-loader.ts';
 import { packName } from './naming.ts';
 import type { IconsOptions, ResolvedIconsOptions } from './options.ts';
+import { PACK_PREFIXES } from './pack-prefixes.ts';
 import { transformMdx } from './transform/mdx.ts';
 import { transformTsrx } from './transform/tsrx.ts';
 
@@ -14,7 +15,6 @@ export type { IconPackOptions, IconsOptions } from './options.ts';
 export const ICON_SOURCE_ID = new RegExp(`\\.(?:${MARKLESS_SOURCE_ENDING_PATTERN}|mdx)(?:$|[?#])`);
 
 export function icons(input: IconsOptions = {}): Plugin {
-	const options = resolveOptions(input);
 	const transform = iconSourceTransform(input);
 	return {
 		name: '@markless/ui',
@@ -24,10 +24,20 @@ export function icons(input: IconsOptions = {}): Plugin {
 			filter: { id: ICON_SOURCE_ID },
 			async handler(code, id) {
 				const filename = id.split(/[?#]/, 1)[0]!;
-				const { code: transformed, warnings } = await transform(code, filename);
+				// The phone build runs this hook without Vite, so without an environment.
+				const root = this.environment?.config.root;
+				const app: IconApp | undefined =
+					root === undefined
+						? undefined
+						: {
+								root,
+								resolve: async (specifier, importer) =>
+									(await this.resolve(specifier, importer))?.id,
+							};
+				const { code: transformed, warnings } = await transform(code, filename, app);
 				for (const message of warnings) this.warn(message);
 				if (transformed === undefined) return;
-				if (options.debug) this.info(`@markless/ui: transformed ${filename}`);
+				if (input.debug) this.info(`@markless/ui: transformed ${filename}`);
 				return { code: transformed, map: null };
 			},
 		},
@@ -40,25 +50,39 @@ export function icons(input: IconsOptions = {}): Plugin {
  */
 export function iconSourceTransform(
 	input: IconsOptions = {},
-): (code: string, filename: string) => Promise<{ code: string | undefined; warnings: string[] }> {
-	const options = resolveOptions(input);
-	const loader = new CollectionLoader(options);
+): (
+	code: string,
+	filename: string,
+	app?: IconApp,
+) => Promise<{ code: string | undefined; warnings: string[] }> {
+	const known = resolveOptions(input);
+	const loader = new CollectionLoader(known);
+	let withAppPacks: Promise<ResolvedIconsOptions> | undefined;
+	const optionsFor = (app: IconApp | undefined) => {
+		if (!app || input.availableCollections) return known;
+		return (withAppPacks ??= appPrefixes(app.root).then((prefixes) =>
+			prefixes.length === 0 ? known : resolveOptions(input, prefixes),
+		));
+	};
 	// Each query variant of one file (`?markless-symbols`, `?markless-render-data`, ...) arrives with the same code.
 	const lastByFile = new Map<
 		string,
 		{ code: string; result: Promise<{ code: string | undefined; warnings: string[] }> }
 	>();
-	return (code, filename) => {
+	return (code, filename, app) => {
 		let last = lastByFile.get(filename);
 		if (last?.code !== code) {
 			const warnings: string[] = [];
 			const diagnostic = (message: string) => warnings.push(message);
-			const transformed = isMarklessSourceFile(filename)
-				? transformTsrx(code, filename, options, loader, diagnostic)
-				: filename.endsWith('.mdx')
-					? transformMdx(code, filename, options, loader, diagnostic)
-					: Promise.resolve(undefined);
-			last = { code, result: transformed.then((value) => ({ code: value, warnings })) };
+			const transformed = async () => {
+				const options = await optionsFor(app);
+				if (isMarklessSourceFile(filename))
+					return transformTsrx(code, filename, options, loader, diagnostic, app);
+				if (filename.endsWith('.mdx'))
+					return transformMdx(code, filename, options, loader, diagnostic, app);
+				return undefined;
+			};
+			last = { code, result: transformed().then((value) => ({ code: value, warnings })) };
 			lastByFile.set(filename, last);
 			last.result.catch(() => lastByFile.delete(filename));
 		}
@@ -66,10 +90,11 @@ export function iconSourceTransform(
 	};
 }
 
-function resolveOptions(input: IconsOptions): ResolvedIconsOptions {
-	const prefixes = input.availableCollections
-		? [...input.availableCollections]
-		: installedPrefixes();
+function resolveOptions(
+	input: IconsOptions,
+	appPacks: readonly string[] = [],
+): ResolvedIconsOptions {
+	const prefixes = [...(input.availableCollections ?? PACK_PREFIXES), ...appPacks];
 	if (input.collections) {
 		prefixes.push(
 			...(input.collections instanceof Map

@@ -21,9 +21,9 @@ import {
 	bundleWithBuildFacts,
 	createBuildFacts,
 	factsForLaterEnvironments,
+	withAbsentFactsEmpty,
 	writeBuildFacts,
 } from './build/build-manifests.ts';
-import { removeLegacyBuildManifestDir, removeStaleBuildFacts } from './build/old-build-facts.ts';
 import { executionLogActivationInjection } from './execution-log.ts';
 import { outputDefaults } from './build/chunking.ts';
 import { nativePackingPlugins, type PackOwnership } from './build/native-packing.ts';
@@ -625,9 +625,7 @@ export function createMarklessRolldownPlugin(input: {
 					`Markless emitted chunks that import specifiers its import map does not resolve to an emitted chunk: ${unmapped.join(', ')}. A plugin changed chunk code or file names after the Markless finalize pass. ${DEBUGGING_PLAYBOOK_HINT}`,
 				);
 			if (output.dir) {
-				await removeLegacyBuildManifestDir(output.dir);
-				await removeStaleBuildFacts(output.dir, clientBuildFacts);
-				await writeBuildFacts(output.dir, clientBuildFacts);
+				await writeBuildFacts(output.dir, withAbsentFactsEmpty(clientBuildFacts));
 			}
 			clientBuildFacts = factsForLaterEnvironments(clientBuildFacts);
 		},
