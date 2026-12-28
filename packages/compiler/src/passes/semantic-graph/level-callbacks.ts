@@ -36,6 +36,9 @@ export function callbackProps(
 	const called = new Map<string, Map<string, number>>();
 	for (const [name, own] of calls)
 		for (const { prop, call } of own) add(called, name, prop, argumentCount(call));
+	// `onClick={onPick}` is written as no call.
+	for (const { componentName, relayedPropName } of state.graph.events)
+		if (componentName && relayedPropName) add(called, componentName, relayedPropName, 1);
 	spread(called, 'calledProps', edges, imported, () => []);
 
 	const level = new Map<string, Map<string, number>>();
@@ -95,7 +98,8 @@ function add(props: Map<string, Map<string, number>>, component: string, prop: s
 	return true;
 }
 
-function receivedPropName(prop: SemanticComponentPropBinding, name: string): string | undefined {
+/** The prop of the parent a child's prop is, handed on as it came. */
+export function receivedPropName(prop: SemanticComponentPropBinding, name: string): string | undefined {
 	if (prop.kind !== 'spread' && !(prop.kind === 'graph-reference' && prop.graphBindingKind === 'prop'))
 		return undefined;
 	const path = prop.kind === 'spread' ? [...prop.path, name] : prop.path;

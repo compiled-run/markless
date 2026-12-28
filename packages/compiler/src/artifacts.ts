@@ -509,6 +509,8 @@ export type SemanticComponentPropBinding =
 			readonly returnsPromise?: true;
 			// A callback the compiler wrote around a prop its composer received through a props spread: the read no authored span holds.
 			readonly relayedRead?: LoweredStateRead;
+			/** The received prop such a callback hands on. */
+			readonly relays?: string;
 			// An opaque prop that is plain constant data: the render still runs the
 			// expression, and browser code reads this value instead.
 			readonly buildTimeValue?: { readonly value: unknown };
@@ -3318,6 +3320,8 @@ export type PlannedSymbol =
 			readonly kind: 'callback-prop';
 			readonly componentEdgeId: string;
 			readonly propName: string;
+			/** The received prop a callback the compiler wrote hands on. */
+			readonly relays?: string;
 			/** Planned for a prop's `handlerValue`, not a function the author passed. */
 			readonly answersValue?: true;
 			readonly source: string;

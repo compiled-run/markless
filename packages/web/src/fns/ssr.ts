@@ -40,7 +40,7 @@ import {
 	marklessWidgetHandleId,
 	marklessRowPath,
 } from './instance-scope.ts';
-import { MARKLESS_SSR_CALLBACKS_PROP } from './level-callback.ts';
+import { MARKLESS_SSR_CALLBACKS_PROP } from './callbacks-prop.ts';
 import { marklessSerializeGraphValue } from './state-serialize.ts';
 import type { SsrDataStructure } from '../ssr-data/renderer.ts';
 

@@ -156,3 +156,27 @@ test('a callback handed on to such a component becomes a callback of the level t
 	]);
 	expect(handed(wrapper, 'Wrapper', 'Flat')).toEqual([['onPick', 'graph-reference', 'onChosen']]);
 });
+
+test('a symbol of such a component names the callbacks to load first, and the one it only hands on', async () => {
+	const { artifacts } = await compileNamed(`type Leaf = { id: string; kids: Leaf[] };
+export function Tree({ leaf, onPick, onAsk }: { leaf: Leaf; onPick: () => void; onAsk: (id: string) => boolean }) @{
+	<div>
+		<button type="button" onClick={onPick}>{leaf.id}</button>
+		<button type="button" onKeyDown={() => { if (onAsk(leaf.id)) onPick(); }}>ask</button>
+		@for (const kid of leaf.kids; key kid.id) {
+			<Tree leaf={kid} onPick={onPick} onAsk={(id) => onAsk(id)} />
+		}
+	</div>
+}
+`);
+	const exported = artifacts.symbolModules.modules.flatMap(
+		({ source }) => /export const \w+ = (marklessLevelCalls\(.*\));/.exec(source)?.[1] ?? [],
+	);
+
+	expect(exported.sort()).toEqual([
+		'marklessLevelCalls(["onAsk", "onPick"], marklessLevelRun)',
+		'marklessLevelCalls(["onAsk"], marklessLevelRun)',
+		'marklessLevelCalls(["onPick"], marklessLevelRun)',
+		'marklessLevelCalls(["onPick"], marklessLevelRun, "onPick")',
+	]);
+});

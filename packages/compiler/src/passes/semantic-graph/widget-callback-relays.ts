@@ -7,7 +7,7 @@ import type {
 	SemanticSharedCallbackBinding,
 } from '../../artifacts.ts';
 import { composesItself } from '../../component-edge-instance.ts';
-import { type CallbackProps, edgeCallbackProps } from './level-callbacks.ts';
+import { type CallbackProps, edgeCallbackProps, receivedPropName } from './level-callbacks.ts';
 
 /** The props a component files into a widget callback slot, published so a composing module can see them. */
 export function callbackSlotPropsField(
@@ -64,7 +64,7 @@ export function relayWidgetCallbackProps(input: {
 		const props = edge.props.map((prop) => {
 			const count = slotProps.get(prop.name);
 			return count !== undefined && receivedPropRead(prop)
-				? relayCallback(prop.name, prop.source, prop.sourceSpan, count)
+				? relayCallback(prop.name, prop.source, prop.sourceSpan, count, receivedPropName(prop, prop.name))
 				: prop;
 		});
 		for (const [name, count] of slotProps) {
@@ -86,7 +86,7 @@ export function relayWidgetCallbackProps(input: {
 				graphNodeId: spread.graphNodeId,
 				path: [...spread.path, name],
 			};
-			props.push(relayCallback(name, read.source, spread.sourceSpan, count, read));
+			props.push(relayCallback(name, read.source, spread.sourceSpan, count, receivedPropName(spread, name), read));
 		}
 		input.componentEdges[index] = {
 			...edge,
@@ -127,6 +127,7 @@ function relayCallback(
 	received: string,
 	sourceSpan: SemanticComponentPropBinding['sourceSpan'],
 	argumentCount: number,
+	relays: string | undefined,
 	relayedRead?: LoweredStateRead,
 ): SemanticComponentPropBinding {
 	const parameter = /^value\d*\b/.test(received) ? 'next' : 'value';
@@ -137,6 +138,7 @@ function relayCallback(
 		kind: 'callback',
 		parameters,
 		...(sourceSpan ? { sourceSpan } : {}),
+		...(relays ? { relays } : {}),
 		...(relayedRead ? { relayedRead } : {}),
 	};
 }

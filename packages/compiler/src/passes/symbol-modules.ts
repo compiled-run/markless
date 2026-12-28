@@ -6489,6 +6489,9 @@ export function buildEventHandlerEmission(
 	);
 	const navigation = handleReadingNavigate(symbol, imports);
 	const levelRows = symbol.kind === 'callback-prop' ? symbol.levelRows : undefined;
+	const levelCalls = referenced.has(LEVEL_CALLBACK_FN)
+		? [...new Set((input.captureSlots ?? []).flatMap((slot) => (slot.levelCallback && slot.propName ? [slot.propName] : [])))]
+		: [];
 
 	return {
 		program: moduleProgramNode([
@@ -6543,6 +6546,15 @@ export function buildEventHandlerEmission(
 							kind: 'named' as const,
 							localName: CALLBACK_SLOT_FN,
 							source: '@markless/web/fns/callback-slot',
+						}),
+					]
+				: []),
+			...(levelCalls.length > 0
+				? [
+						moduleImportNode({
+							kind: 'named' as const,
+							localName: LEVEL_CALLS_FN,
+							source: '@markless/web/fns/level-callback',
 						}),
 					]
 				: []),
@@ -6695,8 +6707,8 @@ export function buildEventHandlerEmission(
 						}),
 					]
 				: []),
-			exportNamedDeclarationNode(
-				wrappedHandlerFunctionNode(exportName, isAsync, [
+			...exportedHandler(
+				wrappedHandlerFunctionNode(levelCalls.length > 0 ? LEVEL_RUN : exportName, isAsync, [
 					...(navigation ? [afterNavigateStatement(navigation.localName)] : []),
 					...(levelRows
 						? [
@@ -6719,6 +6731,14 @@ export function buildEventHandlerEmission(
 							]
 						: bodyStatements),
 				], symbol),
+				levelCalls.length > 0
+					? callNode(identifierNode(LEVEL_CALLS_FN), [
+							stringArrayNode(levelCalls),
+							identifierNode(LEVEL_RUN),
+							...(symbol.kind === 'callback-prop' && symbol.relays ? [literalNode(symbol.relays)] : []),
+						])
+					: undefined,
+				exportName,
 			),
 		]),
 		source: carried.source,
@@ -6925,6 +6945,17 @@ function eventHandlerFunctionNode(
 	return functionDeclarationNode(name, ['context'], eventHandlerBody(statements, symbol), {
 		async: isAsync,
 	});
+}
+
+// A handler that calls a level's callbacks is exported as the symbol that loads them first.
+function exportedHandler(
+	handler: FunctionDeclaration,
+	calling: Expression | undefined,
+	exportName: string,
+): ProgramStatement[] {
+	return calling
+		? [handler, exportNamedDeclarationNode(constDeclarationNode(exportName, calling))]
+		: [exportNamedDeclarationNode(handler)];
 }
 
 // `function name(context) { return marklessFieldAtEvent(context, (context) => { ... }) }`, inside `marklessSubmitOnce` for an async submit.
@@ -7728,6 +7759,8 @@ function unfilledCallbackSlotNode(
 
 const CALLBACK_SLOT_FN = 'marklessInvokeCallbackSlot';
 const LEVEL_CALLBACK_FN = 'marklessLevelCallback';
+const LEVEL_CALLS_FN = 'marklessLevelCalls';
+const LEVEL_RUN = 'marklessLevelRun';
 const LEVEL_ROWS_FN = 'marklessLevelRows';
 
 const slotReadNode = (slot: CaptureSlot): Expression =>

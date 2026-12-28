@@ -11,9 +11,11 @@ function Press({ leaf, onPress }: { leaf: Leaf; onPress?: (leaf: Leaf) => void }
 function Tree({ leaf, onPick }: { leaf: Leaf; onPick?: (leaf: Leaf) => void }) @{
 	<li>
 		<Press leaf={leaf} onPress={onPick} />
-		@for (const kid of leaf.kids ?? []; key kid.id) {
-			<Tree leaf={kid} onPick={onPick} />
-		}
+		<ul>
+			@for (const kid of leaf.kids ?? []; key kid.id) {
+				<Tree leaf={kid} onPick={onPick} />
+			}
+		</ul>
 	</li>
 }
 
