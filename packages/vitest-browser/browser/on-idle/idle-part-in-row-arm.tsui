@@ -1,0 +1,15 @@
+import { state } from '@markless/core';
+import { Mark } from './idle-mark.tsui';
+
+export function App() @{
+	let rows = state([{ id: 'a', on: true }, { id: 'b', on: false }]);
+
+	<ul>
+		@for (const row of rows; key row.id) {
+			<li>
+				{row.id}
+				@if (row.on) { <Mark name={row.id} /> }
+			</li>
+		}
+	</ul>
+}
