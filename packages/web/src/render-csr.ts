@@ -224,6 +224,19 @@ export async function renderCsrRuntime(input: {
 		syncPolicyGraph,
 		loadSymbol,
 	);
+	// A dev server serves the runtime as many files, too slow to start it on the drag itself: a build has it in time.
+	if (
+		import.meta.env?.DEV &&
+		[...view.events, ...rowEventRepeats(view).flatMap((repeat) => repeat.rowEvents)].some(
+			({ eventName }) => eventName === 'dragstart',
+		)
+	)
+		output.root.addEventListener?.(
+			'pointerover',
+			// The dispatch that needs the runtime reports a failed start.
+			() => void demandRuntime().catch(() => {}),
+			{ capture: true, once: true },
+		);
 	if (typeof __MARKLESS_BLOCK_CANCELS__ === 'undefined' || __MARKLESS_BLOCK_CANCELS__)
 		(output.root as BrowserDrawnRoot).__marklessDrawn = {
 			view,
@@ -501,6 +514,8 @@ function installDelegatedTriggers(
 		// addEventListener drops the returned promise, so a rejection would escape
 		// the flush unhandled: contain it here and report it instead.
 		const listener = (event: DelegatedEvent) => {
+			// Read now: Firefox answers null to a handler that is the first to read it once this listener has returned.
+			void (event as { readonly dataTransfer?: unknown }).dataTransfer;
 			// A row placed before its records register takes edits a waiting route has not dispatched yet.
 			const releaseControlEdits = marklessNoteArrivingControlEdits(event);
 			return route(event)

@@ -1676,13 +1676,18 @@ async function main(argv) {
 					);
 			}
 		}
+		// Listing the test files starts Vitest, so a call without a reason is refused before that.
+		const sharingWorkers =
+			command === 'suite' && reason
+				? new Set((await unitProjects(repoRoot)).find(({ name }) => name === SHARED_WORKER_PROJECT).files)
+				: undefined;
 		const next =
 			command === 'accept'
 				? acceptAnchors(budget, runs, reason)
 				: command === 'models'
 					? deriveModels(budget, runs, reason)
 					: command === 'suite'
-						? deriveSuite(budget, runs, reason, undefined, undefined, undefined, undefined, new Set((await unitProjects(repoRoot)).find(({ name }) => name === SHARED_WORKER_PROJECT).files))
+						? deriveSuite(budget, runs, reason, undefined, undefined, undefined, undefined, sharingWorkers)
 						: command === 'landed-margin'
 							? deriveSuiteMargin(budget, runs, reason, undefined, undefined, undefined, args.includes('--landed') ? new Set(listFlag(args, '--landed')) : null, args.includes('--read-by') ? readBudget(resolve(flags(args, '--read-by')[0])) : budget)
 							: deriveMargin(budget, runs, reason);

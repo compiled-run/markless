@@ -516,43 +516,41 @@ function applyKeyedRepeatRowOrder(
 		return;
 	// Every attach and detach is reported to the pinned census, or later indexes shift.
 	const census = censusRoot(parent);
-	if (arm.mounted && nextRows.length > 0 && arm.nodes.length > 0) {
-		for (const node of arm.nodes) mutableParent.removeChild?.(node);
-		if (census) spliceDomOrderCensus(census, arm.nodes, []);
-		arm.mounted = false;
-		arm.nodes = [];
-	}
 	// A key that left returns as a fresh row where one can be built; the old row keeps its parent for an in-flight dispatch.
 	const staying = new Set(nextRows),
-		leftRows = currentRows.filter((rowRoot) => !staying.has(rowRoot)),
-		leaving = asyncPlanes.dropRows && new Set(leftRows);
-	if (leaving?.size)
-		asyncPlanes.dropRows!(
+		leaving = new Set(currentRows.filter((row) => !staying.has(row))),
+		lastStaying = currentRows.findLast((row) => staying.has(row));
+	if (leaving.size)
+		asyncPlanes.dropRows?.(
 			graph,
 			repeat.id,
 			(repeat as RowScopedRepeat).rowPath ?? '',
-			[...rowRootsByKey].flatMap(([rowKey, rowRoot]) => (leaving.has(rowRoot) ? [rowKey] : [])),
+			[...rowRootsByKey].flatMap(([rowKey, row]) => (leaving.has(row) ? [rowKey] : [])),
 		);
-	mint?.releaseRows?.(leftRows, staying);
+	mint?.releaseRows?.(leaving, staying);
 	if (mint && rowSource)
 		for (const [rowKey, rowRoot] of rowRootsByKey)
 			if (!staying.has(rowRoot)) {
 				rowRootsByKey.delete(rowKey);
 				slots.values.delete(rowKey);
 			}
-	const left = leftRows.flatMap(rowNodes);
-	for (const rowRoot of leftRows)
-		if (rowRoot.nodeType !== 1)
-			for (const node of rowNodes(rowRoot)) mutableParent.removeChild?.(node);
-		else {
-			mint?.dropRow?.(rowRoot, repeat);
-			mint?.leaveRow?.(rowRoot);
-			mutableParent.removeChild?.(rowRoot);
-			(rowRoot as DisposedRepeatRow).__marklessRowParent = parent;
-		}
-	const lastStaying = currentRows.findLast((row) => staying.has(row));
+	const left = [...leaving].flatMap(rowNodes);
+	for (const row of leaving) if (row.nodeType === 1) mint?.dropRow?.(row, repeat);
+	const place = mint?.firstRowPlace?.(parent, repeat, currentNodes.at(-1) ?? arm.nodes.at(-1), lastStaying);
+	if (arm.mounted && nextRows.length > 0 && arm.nodes.length > 0) {
+		for (const node of arm.nodes) mutableParent.removeChild?.(node);
+		if (census) spliceDomOrderCensus(census, arm.nodes, []);
+		arm.mounted = false;
+		arm.nodes = [];
+	}
+	for (const row of leaving) {
+		mint?.leaveRow?.(row);
+		for (const node of rowNodes(row)) mutableParent.removeChild?.(node);
+		(row as DisposedRepeatRow).__marklessRowParent = parent;
+	}
 	const anchor =
 		rangeEnd ??
+		place ??
 		rowsAnchor(parent, repeat, lastStaying && rowNodes(lastStaying).at(-1)) ??
 		// Counted from the start, the elements past the offset are a ranged row's own.
 		(repeat.rowRange && repeat.rowEndOffset === undefined

@@ -994,6 +994,18 @@ drag carries no data, and the next one does. The handler must use the data befor
 its first `await`. Validated in three browsers by
 `packages/router/test/vite/drag-data.test.ts`.
 
+A build packs a page's handlers together and keeps what it loaded, so a repeated
+`import()` there costs nothing. A dev server serves every module as its own file
+and each `import()` costs a task, so in development the runtime loads the code of
+`dragstart` and `drop` handlers, and the callbacks they call, when it registers
+them, and keeps it. Builds contain none of this. The first drag right after the
+dev server started can still be too early, since the server compiles the handler
+only then.
+
+A page drawn only in the browser reads `event.dataTransfer` in its own listener,
+for the same Firefox reason. Validated by
+`packages/web/test/pointer-primed-csr-preload.test.ts`.
+
 For `attach`, behavior entries install in authored order and clean up in reverse
 order. Each behavior has its own serialized input and code reference, so one
 behavior can be lazy-loaded or diagnosed independently from the others.
