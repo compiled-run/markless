@@ -565,6 +565,13 @@ function checkRouteTable({ few, many }, fail, note) {
 }
 
 function checkStaticPropArms({ short, long }, fail, note) {
+	const pressJs = [...new Set([...short.pressJs, ...long.pressJs])];
+	if (pressJs.length > 0)
+		fail(
+			'G2',
+			`the first press of a button inside an @if on a prop fetched ${pressJs.join(', ')}. ${INVARIANT}`,
+		);
+	else note('G2', 'the first press of a button inside an @if on a prop fetches no JS');
 	if (!short.answered || !long.answered)
 		return fail('G18', `the static-prop fixture's /glossary did not open its Gloss on click. ${INVARIANT}`);
 	const shown = long.routes.shown.jsGzipBytes - short.routes.shown.jsGzipBytes;

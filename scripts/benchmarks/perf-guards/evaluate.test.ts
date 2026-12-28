@@ -115,6 +115,7 @@ function measurement(): Json {
 					shown: { executedChars: 3_820, jsGzipBytes: 19_439 },
 				},
 				answered: true,
+				pressJs: [],
 			},
 			long: {
 				routes: {
@@ -123,6 +124,7 @@ function measurement(): Json {
 					shown: { executedChars: 3_820, jsGzipBytes: 22_929 },
 				},
 				answered: true,
+				pressJs: [],
 			},
 		},
 		serverStylesheets: {
@@ -420,6 +422,14 @@ describe('performance guards', () => {
 		broken.staticPropArms.long.answered = false;
 		expect(failures(broken)).toEqual([
 			expect.stringContaining("[G18] the static-prop fixture's /glossary did not open its Gloss"),
+		]);
+	});
+
+	test('G2 fails a button inside an @if on a prop whose first press fetches code', () => {
+		const late = measurement();
+		for (const variant of ['short', 'long'] as const) late.staticPropArms[variant].pressJs = ['/build/late.js'];
+		expect(failures(late)).toEqual([
+			expect.stringContaining('[G2] the first press of a button inside an @if on a prop fetched /build/late.js'),
 		]);
 	});
 

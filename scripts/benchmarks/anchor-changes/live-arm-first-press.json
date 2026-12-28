@@ -1,0 +1,64 @@
+{
+	"changes": [
+		{
+			"surface": "perf-guards",
+			"path": [
+				"loadWeight",
+				"linux-x64",
+				"docs /",
+				"jsGzipBytes"
+			],
+			"delta": 3,
+			"reason": "no code of its own: a file every docs page shares lists the names of the built files, and with other names it compresses to a few bytes more",
+			"date": "2026-12-28"
+		},
+		{
+			"surface": "perf-guards",
+			"path": [
+				"loadWeight",
+				"linux-x64",
+				"docs /concepts/state",
+				"jsGzipBytes"
+			],
+			"delta": -8566,
+			"reason": "a first press loads the code of what it changes in a block that stays open, and no code of drawings that never change: the ID card answers without the network",
+			"date": "2026-12-28"
+		},
+		{
+			"surface": "perf-guards",
+			"path": [
+				"loadWeight",
+				"linux-x64",
+				"docs /ui/accordion",
+				"jsGzipBytes"
+			],
+			"delta": 4,
+			"reason": "no code of its own: a file every docs page shares lists the names of the built files, and with other names it compresses to a few bytes more",
+			"date": "2026-12-28"
+		},
+		{
+			"surface": "perf-guards",
+			"path": [
+				"loadWeight",
+				"linux-x64",
+				"docs / scroll",
+				"jsGzipBytes"
+			],
+			"delta": 82,
+			"reason": "files that load on scrolling hold a little more code that no first press needs, now that the first load leaves it out",
+			"date": "2026-12-28"
+		},
+		{
+			"surface": "perf-guards",
+			"path": [
+				"loadWeight",
+				"linux-x64",
+				"docs /concepts/state scroll",
+				"jsGzipBytes"
+			],
+			"delta": 11959,
+			"reason": "the code of drawings that never change left the first load and shares files with what the playground prefetches near the screen, so it comes with scrolling",
+			"date": "2026-12-28"
+		}
+	]
+}
