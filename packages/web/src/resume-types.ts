@@ -263,6 +263,7 @@ export type ResumeArmBranchRecord = {
 	readonly armSeeds?: ResumeBranchRecord['armSeeds'];
 	readonly armComponents?: ReadonlyArray<ReadonlyArray<string>>;
 	readonly declaredEmptyArms?: ReadonlyArray<number>;
+	readonly escalates?: ResumeBranchRecord['escalates'];
 	// A composed child's branch keeps the `dom-order-comment` anchors its own
 	// module counted; they resolve by anchor text inside the arm, not by index.
 	readonly startAnchor?:
@@ -381,7 +382,14 @@ export type ResumeSymbolContext = {
 	readonly status?: 'fulfilled' | 'rejected';
 	readonly args?: ReadonlyArray<unknown>;
 	readonly invokeCallback?: (symbolId: string, args: ReadonlyArray<unknown>) => Promise<unknown>;
-	readonly invokeSymbol?: (symbolId: string, context: ResumeSymbolContext) => Promise<unknown>;
+	readonly invokeSymbol?: (symbolId: string, context: ResumeSymbolContext) => unknown;
+	readonly loadSymbol?: (symbolId: string) => ResumeSymbol | Promise<ResumeSymbol>;
+	/** Runs a loaded symbol where it is called and answers what it returned. */
+	readonly callSymbol?: (symbol: ResumeSymbol, symbolId: string, context: ResumeSymbolContext) => unknown;
+	/** The callbacks this run may call, loaded before it starts. */
+	readonly readyCallbacks?: Map<string, ResumeSymbol | undefined>;
+	/** Asks a symbol to load what it may call, without running it. */
+	readonly preparing?: true;
 	// Called at an authored `await` in a handler: the page's next event may start.
 	readonly releaseQueue?: () => void;
 	// Open while this call runs inside a real DOM event's dispatch.
@@ -390,14 +398,21 @@ export type ResumeSymbolContext = {
 	readonly quietTurn?: true;
 };
 export type ResumeBehaviorCleanup = () => void;
-export type ResumeSymbol = (
+export type ResumeSymbol = {
+	/** It calls callbacks: answers the context to run it with, once their code has loaded. */
+	readonly marklessCalls?: (
+		symbol: ResumeSymbol,
+		symbolId: string,
+		context: ResumeSymbolContext,
+	) => Promise<ResumeSymbolContext>;
+} & ((
 	context: ResumeSymbolContext,
 ) =>
 	| void
 	| DomJournalResult
 	| ResumeBehaviorCleanup
 	| ResumeBranchUpdate
-	| Promise<void | DomJournalResult | ResumeBehaviorCleanup | ResumeBranchUpdate>;
+	| Promise<void | DomJournalResult | ResumeBehaviorCleanup | ResumeBranchUpdate>);
 export type ResumeRuntimeErrorContext =
 	| {
 			readonly phase: 'event';

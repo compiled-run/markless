@@ -1,0 +1,28 @@
+{
+	"changes": [
+		{
+			"surface": "perf-guards",
+			"path": [
+				"loadWeight",
+				"linux-x64",
+				"docs / scroll",
+				"jsGzipBytes"
+			],
+			"delta": 1371,
+			"reason": "the compiler in the docs playground can say where a file names each import, so a missing one is reported with its line",
+			"date": "2026-12-27"
+		},
+		{
+			"surface": "perf-guards",
+			"path": [
+				"loadWeight",
+				"linux-x64",
+				"docs /concepts/state scroll",
+				"jsGzipBytes"
+			],
+			"delta": 1371,
+			"reason": "the compiler in the docs playground can say where a file names each import, so a missing one is reported with its line",
+			"date": "2026-12-27"
+		}
+	]
+}

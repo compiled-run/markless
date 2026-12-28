@@ -62,6 +62,21 @@ export function Page() @{
 				</li>
 			}
 		</ul>
+		<ul id="filled">
+			@for (const row of rows; key row.id) {
+				const signs: string[] = [];
+				if (chosen === row.id) signs.push('+');
+				if (row.name !== 'bob') signs.push('-');
+				<li><Word text={signs.join('')} /></li>
+			}
+		</ul>
+		<ul id="written">
+			@for (const row of rows; key row.id) {
+				let word = row.name;
+				word = word + '?';
+				<li><Word text={word} /></li>
+			}
+		</ul>
 		<ul id="picks">
 			@for (const row of rows; key row.id) {
 				const pick = () => { chosen = row.id; };

@@ -10,6 +10,7 @@ import {
 	walkNode,
 } from '../../ast/nodes.ts';
 import { expressionSource } from '../../ast/source.ts';
+import { placeAuthored, rememberAuthored } from '../../authored-positions.ts';
 import type {
 	SemanticGraphAlias,
 	SemanticGraphBinding,
@@ -254,6 +255,8 @@ export function pureCompositeReadSources(
 		if (node.operator === 'delete') return null;
 		return pureCompositeReadSources(node.argument, state, options);
 	}
+	if (node.type === 'SequenceExpression')
+		return joinReadSources(node.expressions.map((part) => branchReadSources(part, state, options)));
 	if (node.type === 'TemplateLiteral') {
 		return joinReadSources(
 			node.expressions.map((part) => pureCompositeReadSources(part, state, options)),
@@ -614,6 +617,19 @@ export function mintTemplateExpressionComputed(
 	const graphNodeId = `computed:templateExpression:${index}`;
 	const nativeExpression =
 		NATIVE_FACTS && node && state.nativeFacts ? nativeCollectors(state.nativeFacts).expression(node) : undefined;
+	const functionSource = (value: string, shown: string | undefined) =>
+		shown
+			? `() => (${shown}) ? ${value} : undefined`
+			: `() => ${node && opensWithObjectLiteral(node) ? `(${value})` : value}`;
+	const { authoredTexts } = state.graph;
+	const writtenAt = node?.start ?? state.currentComponentBodyStart;
+	if (authoredTexts && writtenAt !== null)
+		rememberAuthored(
+			authoredTexts,
+			functionSource(expression, guard?.source),
+			writtenAt,
+			functionSource(placeAuthored(authoredTexts, expression, writtenAt, state.source), guard?.source),
+		);
 	const binding: SemanticGraphBinding = {
 		id: graphNodeId,
 		name: `marklessTemplateExpression${index}`,
@@ -621,10 +637,8 @@ export function mintTemplateExpressionComputed(
 		writable: false,
 		async: false,
 		asyncCapable: false,
-		functionSource: guard
-			? `() => (${guard.source}) ? ${expression} : undefined`
-			: `() => ${node && opensWithObjectLiteral(node) ? `(${expression})` : expression}`,
-		...writtenAtField(node?.start ?? state.currentComponentBodyStart),
+		functionSource: functionSource(expression, guard?.source),
+		...writtenAtField(writtenAt),
 		dependencies: uniqueDependencies(guard ? [...dependencies, ...guard.reads] : dependencies),
 		...(nativeExpression ? { nativeExpression } : {}),
 		...(joinsText ? { joinsText: true as const } : {}),

@@ -52,7 +52,7 @@ export function Menu({ group }: { readonly group: Group }) @{
 }
 `);
 	const [repeat] = result.protocolView.keyedRepeats ?? [];
-	expect(repeat?.collectionGraphNodeId).toMatch(/^computed:/);
+	expect(repeat?.collectionGraphNodeId).toBe('prop:props');
 	expect(repeat?.rowEvents).toEqual([
 		{ hostPath: [0], eventName: 'click', symbolIds: ['symbol:0'] },
 	]);

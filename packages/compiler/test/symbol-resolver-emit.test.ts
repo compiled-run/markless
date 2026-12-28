@@ -1,4 +1,5 @@
 import { expect, test } from 'vitest';
+import { withCallbackCalls } from './support/callback-calls-url.ts';
 import {
 	emitSymbolResolverHelpersModule,
 	emitSymbolResolverModule,
@@ -563,7 +564,7 @@ test('emitSymbolResolverModule hands back a callable when a symbol reads a callb
 		],
 	} as never);
 	const generatedModule = (await import(
-		`data:text/javascript,${encodeURIComponent(output)}`
+		`data:text/javascript,${encodeURIComponent(withCallbackCalls(output))}`
 	)) as {
 		loadSymbol(id: string): Promise<(context: unknown) => unknown>;
 	};

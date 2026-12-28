@@ -1,0 +1,64 @@
+{
+	"changes": [
+		{
+			"surface": "perf-guards",
+			"path": [
+				"loadWeight",
+				"linux-x64",
+				"docs /",
+				"jsGzipBytes"
+			],
+			"delta": -2,
+			"reason": "the playground compiler, which scrolling to a playground loads, marks a list whose component spreads its props; the pages themselves load no more",
+			"date": "2026-12-27"
+		},
+		{
+			"surface": "perf-guards",
+			"path": [
+				"loadWeight",
+				"linux-x64",
+				"docs /concepts/state",
+				"jsGzipBytes"
+			],
+			"delta": -2,
+			"reason": "the playground compiler, which scrolling to a playground loads, marks a list whose component spreads its props; the pages themselves load no more",
+			"date": "2026-12-27"
+		},
+		{
+			"surface": "perf-guards",
+			"path": [
+				"loadWeight",
+				"linux-x64",
+				"docs /ui/accordion",
+				"jsGzipBytes"
+			],
+			"delta": -2,
+			"reason": "the playground compiler, which scrolling to a playground loads, marks a list whose component spreads its props; the pages themselves load no more",
+			"date": "2026-12-27"
+		},
+		{
+			"surface": "perf-guards",
+			"path": [
+				"loadWeight",
+				"linux-x64",
+				"docs / scroll",
+				"jsGzipBytes"
+			],
+			"delta": 124,
+			"reason": "the playground compiler, which scrolling to a playground loads, marks a list whose component spreads its props; the pages themselves load no more",
+			"date": "2026-12-27"
+		},
+		{
+			"surface": "perf-guards",
+			"path": [
+				"loadWeight",
+				"linux-x64",
+				"docs /concepts/state scroll",
+				"jsGzipBytes"
+			],
+			"delta": 124,
+			"reason": "the playground compiler, which scrolling to a playground loads, marks a list whose component spreads its props; the pages themselves load no more",
+			"date": "2026-12-27"
+		}
+	]
+}

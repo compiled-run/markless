@@ -21,6 +21,7 @@ import { symbolVirtualModuleId } from '../src/source-module.ts';
 import { triggerGroupVirtualModuleId } from '../src/trigger-groups.ts';
 import { RESIDENT_LOAD_MODULE } from '../src/rebound-symbol-route.ts';
 import { marklessWhenLoaded } from '@markless/web/fns/resident-load';
+import { withCallbackCalls } from '../../compiler/test/support/callback-calls-url.ts';
 import {
 	callBuildStart,
 	callGenerateBundle,
@@ -135,6 +136,7 @@ describe('TSUI Rolldown plugin structure', () => {
 					__MARKLESS_UNBUILT_ROWS__: 'true',
 					__MARKLESS_ARM_WIDGETS__: 'true',
 					__MARKLESS_BLOCK_CANCELS__: 'true',
+					__MARKLESS_CLOSED_ROW_LISTS__: 'true',
 				},
 			},
 		};
@@ -159,6 +161,7 @@ describe('TSUI Rolldown plugin structure', () => {
 					__MARKLESS_UNBUILT_ROWS__: 'false',
 					__MARKLESS_ARM_WIDGETS__: 'false',
 					__MARKLESS_BLOCK_CANCELS__: 'false',
+					__MARKLESS_CLOSED_ROW_LISTS__: 'false',
 				},
 			},
 		});
@@ -1043,7 +1046,12 @@ export default function LiveFeed() @{
 		callBuildStart(plugin, { cwd: '/workspace/app' });
 		await callTransform(plugin, source, filename);
 		const symbolId = `virtual:markless:symbol:${encodeURIComponent(filename)}:${encodeURIComponent('symbol:0')}`;
-		const symbolSource = (await callLoad(plugin, `\0${symbolId}`)) as string;
+		// In development a symbol module comes with the map to its written lines.
+		const { code: symbolSource, map } = (await callLoad(plugin, `\0${symbolId}`)) as {
+			code: string;
+			map: { sources: string[] };
+		};
+		expect(map.sources).toEqual([filename]);
 		const logSource = (await callLoad(plugin, '\0virtual:markless:dev-log')) as string;
 		const loggedId = `virtual:markless:symbol:${encodeURIComponent('src/App.tsui')}:${encodeURIComponent('symbol:0')}`;
 
@@ -1981,7 +1989,7 @@ export function App() @{
 		)!;
 		const childHandlerUrl = `data:text/javascript,${encodeURIComponent(childHandlerModule.source)}`;
 		const resolverUrl = `data:text/javascript,${encodeURIComponent(
-			resolver.source
+			withCallbackCalls(resolver.source)
 				.split(childHandlerModule.id)
 				.join(childHandlerUrl)
 				.split(RESIDENT_LOAD_MODULE)

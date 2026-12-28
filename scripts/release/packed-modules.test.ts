@@ -14,7 +14,12 @@ beforeAll(async () => {
 	const build = await rolldown({
 		input: web.entry as Record<string, string>,
 		cwd: web.cwd!,
-		plugins: web.plugins,
+		// No types are built here, so the plugin that adds them has nothing to add.
+		plugins: [web.plugins]
+			.flat(3)
+			.filter(
+				(plugin) => !(plugin && 'name' in plugin && plugin.name === 'markless:entry-types'),
+			),
 		external: [/^@markless\/(?:runtime|serializer)/],
 		platform: 'neutral',
 	});

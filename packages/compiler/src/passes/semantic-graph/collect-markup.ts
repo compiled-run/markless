@@ -1,3 +1,4 @@
+import { isProjectedChildren } from './attach-start.ts';
 import { PROTOCOL_GLOBAL_EVENT_OWNER_ATTRIBUTE } from '@markless/serializer/protocol-global-events';
 import { protocolTextMark } from '@markless/serializer';
 import {
@@ -25,11 +26,14 @@ import { globalEventAttribute, isEventAttribute, normalizeEventName } from '../.
 import { getIdentifierName, ownReturns, type FunctionNode } from '../../ast/nodes.ts';
 import { componentExportNames } from '../../ast/component-exports.ts';
 import { expressionSource, sourceSpan } from '../../ast/source.ts';
+import { markAuthored, rememberAuthored } from '../../authored-positions.ts';
 import {
 	escapeAttribute,
 	escapeHtml,
 	getDynamicTagExpression,
+	attributeName,
 	getElementAttributes,
+	limitsBeforeValue,
 	getElementTagName,
 	isHostTagName,
 	isConstantTextNode,
@@ -64,6 +68,7 @@ import {
 	asyncArmOrderDiagnostic,
 	asyncCatchWithoutTryDiagnostic,
 	branchElseSpellingDiagnostic,
+	htmlCommentShownDiagnostic,
 	idrefElementHandleIdConflictDiagnostic,
 } from './diagnostics.ts';
 import { isCssAnchorAttribute, isIdrefAttribute } from './idref-attributes.ts';
@@ -76,14 +81,19 @@ import {
 	type StyleObjectLowering,
 } from './style-object.ts';
 import { componentMarkupRoot } from '../public-render/component-markup-root.ts';
-import { hostChildren, isTextSeparator, textMark } from './collect-elements.ts';
+import { fragmentChildren, hostChildren, isTextSeparator, textMark } from './collect-elements.ts';
 import { collectStyleScopes, takesStyleScopeClass } from '../public-render/style-scopes.ts';
 import { PROJECTION_PROP_NAME } from '../public-render/shared-seed-pass.ts';
 import { propsRestSignature } from './spread-event-guard.ts';
 import type { MutableSemanticGraphArtifact } from './types.ts';
 import { rawElementText } from '../../ast/raw-text.ts';
 import { detachedContentMode } from './detached-content.ts';
-import { aliasedItemPath, repeatItemBinding, type RepeatItemAlias } from './repeat-item-binding.ts';
+import {
+	aliasedItemPath,
+	repeatItemBinding,
+	type RepeatItemAlias,
+	writtenCollection,
+} from './repeat-item-binding.ts';
 import { memberReadPath } from './composite-reads.ts';
 import { NATIVE_FACTS, nativeCollectors, type NativeFactsHandle } from './native-facts-flag.ts';
 
@@ -134,10 +144,12 @@ type CollectionContext = {
 	// The value of the `<select>` being emitted, which its options are matched against.
 	selectValue: MarkupValue | null;
 	readonly nestedLocalSource: ((expression: Node, inRow: boolean) => string | null) | null;
+	readonly readsHidingName: ((expression: Node) => boolean) | null;
 	readonly nativeFacts: NativeFactsHandle | null;
 	/** `@if` chains the build's target constants decide: the kept arm is emitted in place, the others not at all. */
 	readonly foldedIfs: ReadonlyMap<Node, number | null>;
 	readonly foldedTexts: ReadonlyMap<Node, string>;
+	readonly valueTextareas: ReadonlySet<Node>;
 };
 
 type ChunkBuilder = {
@@ -184,9 +196,11 @@ export function collectSemanticMarkup(input: {
 	readonly graph: MutableSemanticGraphArtifact;
 	readonly hostIds: WeakMap<object, string>;
 	readonly nestedLocalSource?: (expression: Node, inRow: boolean) => string | null;
+	readonly readsHidingName?: (expression: Node) => boolean;
 	readonly nativeFacts?: NativeFactsHandle | null;
 	readonly foldedIfs?: ReadonlyMap<Node, number | null>;
 	readonly foldedTexts?: ReadonlyMap<Node, string>;
+	readonly valueTextareas?: ReadonlySet<Node>;
 	/** Components the build's target never renders (named only by removed arms): not collected. */
 	readonly absentComponents?: ReadonlySet<string>;
 	readonly scriptRenderedExports?: readonly string[];
@@ -210,9 +224,11 @@ export function collectSemanticMarkup(input: {
 		restName: null,
 		selectValue: null,
 		nestedLocalSource: input.nestedLocalSource ?? null,
+		readsHidingName: input.readsHidingName ?? null,
 		nativeFacts: NATIVE_FACTS ? (input.nativeFacts ?? null) : null,
 		foldedIfs: input.foldedIfs ?? new Map(),
 		foldedTexts: input.foldedTexts ?? new Map(),
+		valueTextareas: input.valueTextareas ?? new Set(),
 	};
 	const components: Array<{
 		readonly name: string;
@@ -510,6 +526,7 @@ function emitNode(
 	if (isStaticTextNode(node)) {
 		const text = staticTextValue(node);
 		if (!text) return 0;
+		if (node.type === 'JSXText') warnOfHtmlComments(node, context);
 		return appendText(builder, path, text);
 	}
 
@@ -526,7 +543,7 @@ function emitNode(
 	if (interpolated) return emitTextSlot(interpolated, path, builder, context, repeat);
 
 	if (node.type === 'JSXFragment')
-		return emitNodes(node.children, path, builder, context, repeat);
+		return emitNodes(fragmentChildren(node), path, builder, context, repeat);
 
 	if (node.type === 'JSXIfExpression') {
 		const folded = context.foldedIfs.get(node);
@@ -559,7 +576,7 @@ function emitNode(
 			(candidate) =>
 				!context.usedRepeatIds.has(candidate.id) &&
 				candidate.itemName === itemName &&
-				candidate.collectionSource === collectionSource &&
+				writtenCollection(candidate) === collectionSource &&
 				candidate.keySource === keySource,
 		);
 		if (semanticRepeat) context.usedRepeatIds.add(semanticRepeat.id);
@@ -700,6 +717,9 @@ function emitNode(
 			hostNodeId,
 			tagName,
 			coordinate: { kind: 'child-index', path },
+			...(attributeNames(getElementAttributes(node)).some((name) => name.toLowerCase() === 'contenteditable')
+				? { editable: true as const }
+				: {}),
 			...(hostSpan ? { sourceSpan: hostSpan } : {}),
 		});
 	}
@@ -708,7 +728,7 @@ function emitNode(
 	if (!takesStyleScopeClass(tagName)) context.styleScopeClass = null;
 	append(builder, `<${tagName}`);
 	let classSeen = false;
-	const elementAttributes = getElementAttributes(node);
+	const elementAttributes = limitsBeforeValue(getElementAttributes(node), attributeName);
 	// The element an IDREF names carries the minted id. It is written before the
 	// authored attributes so the pair is emitted from one record, never from an
 	// author-visible string.
@@ -731,7 +751,21 @@ function emitNode(
 	const spreadCount = elementAttributes.filter(isSpreadAttribute).length;
 	let spreadClassResidue: SemanticMarkupResidue | null = null;
 	// A textarea ignores a value attribute: its text content is the value it shows.
-	let textareaValue: JSXAttribute | null = null;
+	let textareaValue: Node | null | undefined = context.valueTextareas.has(node) ? textareaHole(node) : null;
+	// Nor does a select's name its option: a spread leaves the value of either to its content.
+	const tag = tagName.toLowerCase();
+	const showsOnlyOption =
+		tag === 'select' &&
+		!(NATIVE_FACTS && context.nativeFacts) &&
+		!declaredAttributeNames.includes('multiple') &&
+		holdsOnePlainOption(node);
+	const showsSpreadValue =
+		!(NATIVE_FACTS && context.nativeFacts) &&
+		spreadCount === 1 &&
+		!declaredAttributeNames.includes('value') &&
+		((tag === 'select' && !showsOnlyOption) ||
+			(tag === 'textarea' && node.children.every((child) => isIgnorableStaticTextNode(child))));
+	let spreadValue: Extract<MarkupValue, { readonly source: string }> | null = null;
 	const ownedGlobalEvents = globalEventOwnerValue(elementAttributes);
 	if (ownedGlobalEvents)
 		append(builder, ` ${PROTOCOL_GLOBAL_EVENT_OWNER_ATTRIBUTE}="${ownedGlobalEvents}"`);
@@ -756,6 +790,17 @@ function emitNode(
 				spreadClassResidue = memberResidue(residue, 'class');
 				if (spreadClassResidue && !excludeNames.includes('class')) excludeNames.push('class');
 			}
+			if (showsOnlyOption && !excludeNames.includes('value')) excludeNames.push('value');
+			else if (showsSpreadValue && !excludeNames.includes('value')) {
+				const value = memberResidue(residue, 'value');
+				if (value) {
+					excludeNames.push('value');
+					spreadValue = {
+						source: `(${expressionSource(attribute.argument, context.source)})?.value`,
+						...residueValue(value, repeat),
+					};
+				}
+			}
 			addSlot(builder, {
 				kind: 'spread-attributes',
 				coordinate: { kind: 'child-index', path },
@@ -768,6 +813,7 @@ function emitNode(
 				...(spreadClassResidue && context.styleScopeClass
 					? { leadingClass: context.styleScopeClass }
 					: {}),
+				...(spreadValue ? { showsValue: true as const } : {}),
 			});
 			continue;
 		}
@@ -809,7 +855,7 @@ function emitNode(
 			continue;
 		}
 		if (name === 'value' && tagName.toLowerCase() === 'textarea') {
-			textareaValue = attribute;
+			textareaValue = unwrapExpressionContainer(attribute.value);
 			continue;
 		}
 		if (name === 'class') classSeen = true;
@@ -873,13 +919,23 @@ function emitNode(
 		} else appendStaticAttribute(builder, path, 'class', context.styleScopeClass);
 	}
 	context.styleScopeClass = componentScopeClass;
-	const tag = tagName.toLowerCase();
 	if (tag === 'option' && !declaredAttributeNames.includes('selected'))
 		emitSelectedOption(node, elementAttributes, path, builder, context, repeat);
 	append(builder, '>');
 	const enclosingSelectValue = context.selectValue;
-	if (tag === 'select') context.selectValue = selectValue(elementAttributes, context, repeat, builder.componentName);
+	if (tag === 'select')
+		context.selectValue = spreadValue
+			? spreadValue
+			: selectValue(elementAttributes, context, repeat, builder.componentName);
 	if (textareaValue) emitTextareaValue(textareaValue, path, builder, context, repeat);
+	else if (spreadValue && tag === 'textarea')
+		addSlot(builder, {
+			kind: 'attribute',
+			name: 'value',
+			coordinate: { kind: 'child-index', path },
+			residue: spreadValue.residue,
+			alwaysPresent: true,
+		});
 	else if (tagName === 'script') emitScriptBody(node, path, builder, context, repeat);
 	else {
 		const enclosingDetached = context.inDetachedContent;
@@ -955,14 +1011,23 @@ function emitDetachedStyle(node: JSXStyleElement, builder: ChunkBuilder): void {
 	append(builder, `>${rawElementText(node) ?? ''}</style>`);
 }
 
+// The one expression a textarea holds, with no other text around it and no `value` of its own.
+export function textareaHole(node: JSXElement): Node | null {
+	const [only, ...others] = node.children.filter((child) => !isIgnorableStaticTextNode(child));
+	if (!only || others.length > 0 || only.type !== 'JSXExpressionContainer') return null;
+	if (literalContainerText(only) !== null || isProjectedChildren(only.expression)) return null;
+	return getElementAttributes(node).some((attribute) => !isSpreadAttribute(attribute) && getIdentifierName(attribute.name) === 'value')
+		? null
+		: only.expression;
+}
+
 function emitTextareaValue(
-	attribute: JSXAttribute,
+	expression: Node,
 	path: ReadonlyArray<number>,
 	builder: ChunkBuilder,
 	context: CollectionContext,
 	repeat: { readonly id: string; readonly itemName: string } | null,
 ): void {
-	const expression = unwrapExpressionContainer(attribute.value);
 	const literal = staticAttributeValue('value', expression);
 	if (literal) {
 		const text = attributeText('value', literal.value);
@@ -972,7 +1037,6 @@ function emitTextareaValue(
 			builder.texts?.push({ coordinate: { kind: 'child-index', path: [...path, 0] }, text });
 		return;
 	}
-	if (!expression) return;
 	addSlot(builder, {
 		kind: 'attribute',
 		name: 'value',
@@ -1025,11 +1089,30 @@ function markupValue(
 			residue.kind === 'authored-expression'
 				? residue.source
 				: expressionSource(expression, context.source),
-		residue,
-		repeatId: repeat?.id ?? null,
-		readsRow: residue.kind !== 'graph-read',
-		...(repeat ? { itemName: repeat.itemName } : {}),
+		...residueValue(residue, repeat),
 	};
+}
+
+const residueValue = (
+	residue: SemanticMarkupResidue,
+	repeat: { readonly id: string; readonly itemName: string } | null,
+) => ({
+	residue,
+	repeatId: repeat?.id ?? null,
+	readsRow: residue.kind !== 'graph-read',
+	...(repeat ? { itemName: repeat.itemName } : {}),
+});
+
+// A select with nothing else to show shows its only option, whatever value it is given. Written while that option's
+// text is still the old one, the value would leave the select blank.
+function holdsOnePlainOption(select: JSXElement): boolean {
+	const [option, ...others] = select.children.filter((child) => !isIgnorableStaticTextNode(child));
+	return (
+		others.length === 0 &&
+		option?.type === 'JSXElement' &&
+		getElementTagName(option) === 'option' &&
+		option.openingElement.attributes.length === 0
+	);
 }
 
 // HTML names an option by its value attribute, else by its text with whitespace stripped and collapsed.
@@ -1111,6 +1194,12 @@ function emitSelectedOption(
 				}
 			: {}),
 	});
+}
+
+// Read from the source: an author who writes `&lt;!--` means the characters.
+function warnOfHtmlComments({ start, end }: Node, { source, filename, graph }: CollectionContext): void {
+	for (let at = source.indexOf('<!--', start); at >= 0 && at < end; at = source.indexOf('<!--', at + 4))
+		graph.diagnostics.push(htmlCommentShownDiagnostic({ filename, start: at, end: at + 4 }));
 }
 
 // The parser hands a script body over as raw JSXText, braces and all: literal
@@ -1544,6 +1633,14 @@ function expressionResidue(
 	attributeName?: string,
 ): SemanticMarkupResidue {
 	const source = expressionSource(expression, context.source);
+	const { authoredTexts } = context.graph;
+	if (authoredTexts)
+		rememberAuthored(
+			authoredTexts,
+			source,
+			expression.start,
+			markAuthored(source, expression.start, context.source),
+		);
 	const residue = sourceResidue(
 		source,
 		sourceSpan(expression, context.filename),
@@ -1552,7 +1649,7 @@ function expressionResidue(
 		componentName,
 		attributeName === 'style' &&
 			(expression.type === 'ObjectExpression' || expression.type === 'Identifier'),
-		memberReadPath(expression) ?? source,
+		context.readsHidingName?.(expression) ? null : (memberReadPath(expression) ?? source),
 	);
 	if (residue.kind !== 'authored-expression' || residue.source !== source) return residue;
 	// No computed stands behind it, so the render writes the object's CSS text itself.
@@ -1570,7 +1667,8 @@ function sourceResidue(
 	repeat: RowNames | { readonly id: string; readonly itemName: string } | null,
 	componentName: string,
 	loweredStyle = false,
-	memberPath = source,
+	/** Null when a const of the row or arm has the name: no graph value answers for it. */
+	memberPath: string | null = source,
 ): SemanticMarkupResidue {
 	if (repeat && (source === repeat.itemName || source.startsWith(`${repeat.itemName}.`))) {
 		const path =
@@ -1582,7 +1680,7 @@ function sourceResidue(
 	const aliased = repeat && 'aliases' in repeat ? aliasedItemPath(repeat.aliases, source) : null;
 	if (repeat && aliased && aliased.every((part) => /^\d+$/.test(part) || isIdentifierName(part)))
 		return { kind: 'repeat-item', repeatId: repeat.id, path: aliased };
-	const resolved = memberPath.split('.').every(isIdentifierName)
+	const resolved = memberPath?.split('.').every(isIdentifierName)
 		? // Component scope only: a factory local and a component's shared-instance
 			// local routinely share a name, and the instance is what markup names.
 			// The declaring component narrows it further: two sibling parts may each

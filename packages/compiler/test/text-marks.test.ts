@@ -66,9 +66,9 @@ test('text in a component that is the page root is followed, or refused as in an
 		(await compile(`<Card>${go}<p>x</p>${text}</Card>`)).symbolResolver.symbols.filter(
 			(symbol) => symbol.kind === 'dom-update',
 		);
-	for (const text of ['{count}', '{count + 1}', '{props.title.trim()}']) expect(await targets(text)).toHaveLength(1);
-	const refused = await compile(`<Card>${go}<p>x</p>{count as number}</Card>`);
-	const inElement = await compile(`<main>${go}<p>x</p>{count as number}</main>`);
+	for (const text of ['{count}', '{count + 1}', '{count as number}', '{props.title.trim()}']) expect(await targets(text)).toHaveLength(1);
+	const refused = await compile(`<Card>${go}<p>x</p>{[count]}</Card>`);
+	const inElement = await compile(`<main>${go}<p>x</p>{[count]}</main>`);
 	expect(messages(refused)).toHaveLength(1);
 	expect(messages(refused)).toEqual(messages(inElement));
 });

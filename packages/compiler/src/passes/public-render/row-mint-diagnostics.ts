@@ -60,6 +60,7 @@ import {
 	repeatItemBinding,
 	rowBoundNames,
 	rowItemLabel,
+	writtenCollection,
 } from '../semantic-graph/repeat-item-binding.ts';
 
 /**
@@ -150,7 +151,7 @@ export function collectKeyedRepeatRowMintDiagnostics(input: {
 			diagnostics.push({
 				...keyedRepeatRowCanBeEmptyDiagnostic({
 					itemName: rowItemLabel(repeat),
-					collectionSource: repeat.collectionSource,
+					collectionSource: writtenCollection(repeat),
 					branchLabel: emptyBranch.type === 'JSXSwitchExpression' ? '@switch' : '@if',
 					testSource: expressionSource(
 						emptyBranch.type === 'JSXSwitchExpression'
@@ -186,7 +187,7 @@ export function collectKeyedRepeatRowMintDiagnostics(input: {
 						? {
 								innerFor: {
 									itemName: innerFor.itemName,
-									collectionSource: innerFor.collectionSource,
+									collectionSource: writtenCollection(innerFor),
 								},
 							}
 						: {}),
@@ -515,7 +516,7 @@ function unpaintedRowValues(repeat: Repeat, graph: SemanticGraphArtifact): Unpai
 	const cause: KeyedRepeatRowValueUnpaintedCause | null = betweenLists
 		? { kind: 'between-lists' }
 		: servedOnlyRefused
-			? { kind: 'served-only-list', listSource: servedOnly[0]!.collectionSource }
+			? { kind: 'served-only-list', listSource: writtenCollection(servedOnly[0]!) }
 			: null;
 	return cause
 		? livePageValues(chunk, graph, component, rowNames).map((value) => ({ ...value, cause }))
@@ -706,7 +707,7 @@ function pairedRepeat(
 		(candidate) =>
 			!paired.has(candidate.id) &&
 			candidate.itemName === itemName &&
-			candidate.collectionSource === collectionSource &&
+			writtenCollection(candidate) === collectionSource &&
 			candidate.keySource === keySource,
 	);
 }

@@ -32,6 +32,7 @@ import {
 import { moduleExportName } from '../../ast/component-exports.ts';
 import { SERIALIZABLE_BUILT_IN_CONSTRUCTORS } from '@markless/serializer';
 import { expressionSource, sourceSpan } from '../../ast/source.ts';
+import { placeAuthored, rememberAuthored } from '../../authored-positions.ts';
 import { parseModule } from '../../js-ast.ts';
 import { isMarklessSourceFile } from '../../source-files.ts';
 import { getComponentFunction } from '../../ast/tsrx.ts';
@@ -101,6 +102,20 @@ import {
 import { NATIVE_FACTS, nativeCollectors } from './native-facts-flag.ts';
 
 export function collectVariableDeclaration(node: VariableDeclaration, state: WalkState): void {
+	const { graphBindings, sharedInstances, aliases } = state.graph;
+	const from = [graphBindings.length, sharedInstances.length, aliases.length] as const;
+	collectDeclarators(node, state);
+	const made = new Set([
+		...graphBindings.slice(from[0]).map(({ name }) => name),
+		...sharedInstances.slice(from[1]).map(({ localName }) => localName),
+		...aliases.slice(from[2]).map(({ name }) => name),
+	]);
+	if (made.size === 0) return;
+	for (const { id } of node.declarations)
+		for (const { name, start } of patternIdentifiers(id)) if (made.has(name)) state.graphDeclarations.add(start);
+}
+
+function collectDeclarators(node: VariableDeclaration, state: WalkState): void {
 	const declarationKind = variableDeclarationKind(node);
 
 	for (const { id, init } of node.declarations) {
@@ -544,6 +559,14 @@ export function collectComputedBinding(input: {
 		...(NATIVE_FACTS ? nativeComputed(body, state) : {}),
 	};
 	state.graph.graphBindings.push(binding);
+	const { authoredTexts } = state.graph;
+	if (authoredTexts && body && binding.functionSource)
+		rememberAuthored(
+			authoredTexts,
+			binding.functionSource,
+			binding.writtenAt!,
+			placeAuthored(authoredTexts, binding.functionSource, body.start, state.source),
+		);
 	if (body && definitions.length === 0 && !isAsync) rememberComputedBody(state, binding, body);
 	for (const read of [body, ...definitions])
 		state.pendingComputedDependencies.push({

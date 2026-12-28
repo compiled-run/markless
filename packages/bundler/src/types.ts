@@ -2,6 +2,7 @@ import type { PackOwnership } from './build/native-packing.ts';
 import type { ChangingProps } from './prop-flow.ts';
 import type {
 	ArtifactChildMaterialization,
+	AuthoredSourceMap,
 	BrowserRunSite,
 	CompilerDiagnostic,
 	ModuleGraphInterfaceArtifact,
@@ -70,6 +71,8 @@ export interface MarklessVirtualModule {
 	id: string;
 	type: MarklessVirtualModuleType;
 	source: string;
+	/** Development: works out the lines of the authored file `source` came from, once the module is asked for. */
+	map?: () => AuthoredSourceMap;
 	symbolId?: string;
 	exportName?: string;
 	canonicalRenderData?: boolean;
@@ -102,7 +105,10 @@ export interface TransformTsrxModuleInput {
 	source: string;
 	/** The text of another module, for an error that points into it. */
 	textOf?: (file: string) => Promise<string | undefined>;
+	/** Development-shaped output, which a build asks for too, for the page it renders. */
 	dev?: boolean;
+	/** Keeps the lines the code was written on. Only a dev server asks: a build would compile each page again for it. */
+	authoredPositions?: boolean;
 	importedModuleInterfaces?: SemanticGraphInput['importedModuleInterfaces'];
 	importedModuleConstants?: SemanticGraphInput['importedModuleConstants'];
 	importedFunctionWrites?: SemanticGraphInput['importedFunctionWrites'];
@@ -164,7 +170,8 @@ export interface TransformTsrxModuleInput {
 
 export interface TransformTsrxModuleResult {
 	code: string;
-	map: null;
+	/** Development, on the server: the lines of the authored file `code` came from. */
+	map: AuthoredSourceMap | null;
 	virtualModules: MarklessVirtualModule[];
 	manifest: MarklessTransformManifest;
 	/** Warning diagnostics this compile raised that no `markless-allow` comment suppressed. */
@@ -190,9 +197,10 @@ export interface TransformTsrxModuleResult {
 	importedFunctionWriteRequests?: ReadonlyArray<string>;
 	/** Refusals a `linkPending` compile held; a compile with every component interface decides them. */
 	linkPendingDiagnostics?: ReadonlyArray<CompilerDiagnostic>;
-	/** Module meta: each import the file's plain exports reach, for the browser build's server-code guard. */
+	/** Module meta: each import the file's plain exports reach, for the browser build's server-code guard, and what the page reads of its host's props. */
 	meta?: {
-		readonly marklessPlainExportImports: import('@markless/compiler').PlainExportsArtifact['importSources'];
+		readonly marklessPlainExportImports?: import('@markless/compiler').PlainExportsArtifact['importSources'];
+		readonly marklessServerOnlyPropReads?: ReadonlyArray<import('./source-module.ts').ServerOnlyPropReads>;
 	};
 }
 
@@ -356,7 +364,8 @@ export type MarklessRolldownPluginApi = {
 	rowPropValues: () => boolean;
 	rowBehaviors: () => boolean;
 	freshSharedSeeds: (linksNext?: boolean) => boolean;
-	writtenClientOutput: () => { readonly dir: string; readonly files: ReadonlyArray<string> } | undefined;
+	/** The `index.html` the last client build wrote. */
+	indexHtml: () => string | undefined;
 	/** A fact of the last client build by asset name, such as `build/compiled-records.json`, for a later environment to read. */
 	clientBuildFact: (file: string) => string | undefined;
 	/** Keeps a fact of another plugin's with the client build's own, also when the client is built in a process of its own. */
@@ -364,6 +373,7 @@ export type MarklessRolldownPluginApi = {
 	unbuiltRows: () => boolean;
 	armWidgets: (linksNext?: boolean) => boolean;
 	blockCancels: () => boolean;
+	closedRowLists: () => boolean;
 	changingProps: () => ReadonlyMap<string, ChangingProps>;
 	runtimeDemandSources: () => Iterable<{
 		readonly source: string;
@@ -401,6 +411,9 @@ export type ClientBuildHandoff = {
 	readonly settleModuleUrls: ReadonlyArray<readonly [string, string]>;
 	readonly prerenderWakeCapabilities: ReadonlyArray<readonly [string, boolean]>;
 	readonly styleClosures: ReadonlyArray<readonly [string, ReadonlyArray<string>]>;
-	readonly changingProps: ReadonlyArray<readonly [string, ChangingProps]>;
+	/** Absent when the client build did not look at its callers. */
+	readonly changingProps?: ReadonlyArray<readonly [string, ChangingProps]>;
 	readonly printedWarnings: import('./compiler-warnings.ts').PrintedCompilerWarnings;
+	/** The `index.html` the client build wrote, for an app that has one. */
+	readonly indexHtml?: string;
 };

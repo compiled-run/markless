@@ -869,7 +869,7 @@ export type ProtocolViewPayload = {
 			readonly itemPropName?: string;
 			readonly slotPath?: ReadonlyArray<number>;
 			readonly rowChunkId?: string;
-			/** The row holds an `@if` a new item can change that the row's own `branchSlots` do not reach, such as one inside a component. */
+			/** The rows can change, and hold a form field or an `@if` the row's own `branchSlots` do not reach: what differs is written or swapped, and the rest of the row stays. */
 			readonly swapsContent?: true;
 		};
 		readonly rowElementHandles?: ReadonlyArray<{

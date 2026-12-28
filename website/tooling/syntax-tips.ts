@@ -89,10 +89,10 @@ export function addSyntaxTips(code: string, mdxToHast: (source: string) => unkno
 	} catch {
 		return code;
 	}
-	const points = Array.from(code);
+	const points = code.split('');
 	const edits = syntaxTipEdits(tree, points);
 	if (edits.length === 0) return code;
 	for (const edit of edits.sort((a, b) => b.start - a.start))
-		points.splice(edit.start, edit.end - edit.start, ...Array.from(edit.text));
+		points.splice(edit.start, edit.end - edit.start, ...edit.text.split(''));
 	return points.join('');
 }

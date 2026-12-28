@@ -7,7 +7,7 @@ afterEach(() => cleanup());
 const press = (selector: string) => document.querySelector<HTMLElement>(selector)!.click();
 const shown = () =>
 	Object.fromEntries(
-		['marks', 'words', 'both', 'same', 'arms'].map((id) => [
+		['marks', 'words', 'both', 'same', 'arms', 'filled', 'written'].map((id) => [
 			id,
 			[...document.querySelectorAll(`#${id} > li`)].map((row) => row.textContent!.trim()).join('|'),
 		]),
@@ -25,6 +25,8 @@ for (const [mode, open] of [
 			both: 'ann!1|bob1|cat1',
 			same: '1|1|1',
 			arms: '+|none|-',
+			filled: '+-||-',
+			written: 'ann?|bob?|cat?',
 		});
 		press('#next');
 		await expect.poll(shown).toEqual({
@@ -33,6 +35,8 @@ for (const [mode, open] of [
 			both: 'ann2|bob!2|cat2',
 			same: '2|2|2',
 			arms: '-|none|-',
+			filled: '-|+|-',
+			written: 'ann?|bob?|cat?',
 		});
 		press('#rename');
 		press('#picks > li:nth-child(3) button');
@@ -42,6 +46,8 @@ for (const [mode, open] of [
 			both: 'amy3|bob3|cat!3',
 			same: '3|3|3',
 			arms: '-|none|+',
+			filled: '-||+-',
+			written: 'amy?|bob?|cat?',
 		});
 		press('#add');
 		await expect.poll(() => document.querySelectorAll('#picks > li').length).toBe(4);
@@ -52,6 +58,8 @@ for (const [mode, open] of [
 			both: 'amy4|bob4|cat4|dan!4',
 			same: '4|4|4|4',
 			arms: '-|none|-|+',
+			filled: '-||-|+-',
+			written: 'amy?|bob?|cat?|dan?',
 		});
 	});
 }

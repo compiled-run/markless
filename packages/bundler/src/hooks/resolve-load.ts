@@ -5,7 +5,6 @@ import type { PluginContext } from 'rolldown';
 import { withQuery } from 'ufo';
 import { marklessRuntimeSpecifierId } from '../build/delegate-loader.ts';
 import { MARKLESS_EXECUTION_SIZES } from '../build/execution-sizes.ts';
-import { RUNTIME_FUNCTIONS_PREFIX } from '../optimized-deps.ts';
 import {
 	MARKLESS_EXECUTION_LOG_MODULE_ID,
 	executionLogVirtualModuleSource,
@@ -25,6 +24,7 @@ import { rewriteTemplateDynamicImports } from '../template-dynamic-imports.ts';
 import { marklessVirtualModuleSourceFile } from '../transform.ts';
 import type { MarklessEnvironment } from '../types.ts';
 import {
+	RUNTIME_FUNCTIONS_PREFIX,
 	TSRX_SOURCE_FILE,
 	normalizeVirtualId,
 	resolveVirtualId,
@@ -213,8 +213,14 @@ export async function loadHook(ctx: MarklessHookContext, pluginContext: PluginCo
 			authoringSource && root
 				? rewriteTemplateDynamicImports(code, authoringSource, root)
 				: code;
-		return module.browserRunSite
-			? { code: loaded, meta: { [BROWSER_RUN_SITE_META]: module.browserRunSite } }
+		// The map is of the module's own code; an edited import or another module's code would shift under it.
+		const map = loaded === module.source ? module.map?.() : undefined;
+		return module.browserRunSite || map
+			? {
+					code: loaded,
+					...(map ? { map } : {}),
+					...(module.browserRunSite ? { meta: { [BROWSER_RUN_SITE_META]: module.browserRunSite } } : {}),
+				}
 			: loaded;
 	}
 	throwIfChildSymbolMissing(ctx.state.importedChildSources, normalizedId);

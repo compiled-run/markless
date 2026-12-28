@@ -2,7 +2,7 @@ import { parse } from '@markless/yuku';
 import { TokenKind, walk, type Node, type NodeType, type Reference, type SourceFile } from '@markless/yuku/yuku';
 import { is } from '@markless/yuku/yuku/utils';
 import { marklessAttributeName } from '@markless/web/fns/attribute-name';
-import { lowerEmptyArms } from './ast/empty-arm.ts';
+import { settleMarkup } from './ast/empty-arm.ts';
 import { isMarklessSourceFile, refuseOldEnding } from './source-files.ts';
 
 export type Program = SourceFile['program'];
@@ -193,8 +193,8 @@ export type MarklessParseOptions = {
 	collect?: boolean;
 	/** Keep camelCase attribute names as written, for the type checker, rather than the real names they spell. */
 	authoredAttributeNames?: boolean;
-	/** Keep each `@for`'s `@empty` arm where it was written, for the type checker, rather than as the `@if` the compiler reads. */
-	authoredEmptyArms?: boolean;
+	/** Keep each `@for`'s `@empty` arm and the types around markup values as written, for the type checker, rather than as the compiler reads them. */
+	authoredMarkup?: boolean;
 	loose?: boolean;
 	errors?: MarklessCompileError[];
 	comments?: MarklessParserComment[];
@@ -391,6 +391,45 @@ export function openTagStop(source: string, filename = 'module.tsui'): OpenTagSt
 	return undefined;
 }
 
+/** The `{` that a closing tag ends: `</p>` inside an open expression parses as `<` and a regular expression. */
+export function unclosedBrace(
+	source: string,
+	filename = 'module.tsui',
+): { readonly offset: number; readonly attribute: boolean; readonly closingTag: string } | undefined {
+	const { tokens, diagnostics } = parse(source, { ...languageOptions(languageOf(filename)), tokens: true });
+	const stop = diagnostics.find((diagnostic) => diagnostic.severity === 'error');
+	if (!stop) return undefined;
+	const open: number[] = [];
+	for (let index = 0; index + 1 < tokens.length && tokens.start(index) < stop.start; index++) {
+		const kind = tokens.kind(index);
+		if (kind === TokenKind.LeftBrace) open.push(index);
+		if (kind === TokenKind.RightBrace) open.pop();
+		const brace = open.at(-1);
+		if (kind !== TokenKind.LessThan || !brace) continue;
+		const readAsCode =
+			tokens.kind(index + 1) === TokenKind.RegexLiteral ||
+			(tokens.kind(index + 1) === TokenKind.Slash &&
+				(brace === index - 1 || !CLOSING_TAG_TOKENS.has(tokens.kind(index + 2))));
+		const closingTag = readAsCode && CLOSING_TAG.exec(source.slice(tokens.start(index)))?.[0];
+		if (!closingTag || !BEFORE_EXPRESSION.has(tokens.kind(brace - 1))) continue;
+		return {
+			offset: tokens.start(brace),
+			attribute: tokens.kind(brace - 1) === TokenKind.Assign,
+			closingTag,
+		};
+	}
+	return undefined;
+}
+
+const CLOSING_TAG = /^<\/[\w.:-]*>/;
+const CLOSING_TAG_TOKENS: ReadonlySet<number> = new Set([TokenKind.JSXIdentifier, TokenKind.GreaterThan]);
+// What stands before the `{` of a value in text or an attribute; a block's `{` follows a `)`, a `=>` or an `@`.
+const BEFORE_EXPRESSION: ReadonlySet<number> = new Set([
+	TokenKind.GreaterThan,
+	TokenKind.RightBrace,
+	TokenKind.Assign,
+]);
+
 // A tag name still being typed followed by the next tag's `<` reads that tag as its type arguments (`<ui.it` then `<p>`), so the typed tag ends before that `<`.
 function unendedTagEnd(tokens: SourceFile['tokens'], stopStart: number): number {
 	for (let index = lastTokenEndingBy(tokens, stopStart); index > 0; index--) {
@@ -501,7 +540,7 @@ function parseModuleWith(
 		preserveParens = true,
 		attachComments = outputComments !== undefined,
 		authoredAttributeNames = false,
-		authoredEmptyArms = false,
+		authoredMarkup = false,
 	} = options;
 	const result = parse(source, {
 		...languageOptions(lang),
@@ -535,7 +574,7 @@ function parseModuleWith(
 		if (fatal) throw fatal;
 	}
 	settleTemplateShapes(program, source, result.comments, !authoredAttributeNames);
-	if (!authoredEmptyArms) lowerEmptyArms(program, source);
+	if (!authoredMarkup) settleMarkup(program, source);
 	if (!cacheable) return program;
 	const shared = freezeParsedTrees ? deepFreeze(program) : program;
 	const byFile = parseCache.get(source) ?? new Map<string, Program>();

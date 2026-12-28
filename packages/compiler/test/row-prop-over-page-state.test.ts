@@ -66,8 +66,8 @@ for (const [value, written] of [
 		});
 	});
 
-test('a let the row writes again cannot be written out, so it stops the build', async () => {
-	const row = 'let on = item.id === 1; on = !on; <Row on={on} name={item.name} />';
+test('a let over page state the row writes again stops the build', async () => {
+	const row = 'let on = selectedId === item.id; on = !on; <Row on={on} name={item.name} />';
 	expect((await compile(page(row))).errors).toEqual(['MARKLESS_COMPONENT_PROP_EXPRESSION_UNSUPPORTED']);
 });
 

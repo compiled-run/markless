@@ -27,7 +27,8 @@ import {
 	type RowComponentMintHost,
 	type RowWithoutArms,
 } from './row-component-mint.ts';
-import { withoutPlainContent } from './row-plain-content.ts';
+import { keptRowWrites } from './row-kept-writes.ts';
+import { withoutPlainContent, type SwappedContent } from './row-plain-content.ts';
 
 declare const __MARKLESS_ROW_PROP_VALUES__: boolean;
 const rowProps = typeof __MARKLESS_ROW_PROP_VALUES__ === 'undefined' || __MARKLESS_ROW_PROP_VALUES__;
@@ -63,20 +64,21 @@ export function marklessRowArmMint(
 	// A comparison that waits here would miss a second write in the same handler.
 	const readers = new WeakMap<ResumeKeyedRepeatRecord, RowSlotReader>();
 	// What each kept row still has to swap once its new item lands.
-	const swaps = new WeakMap<ResumeRowRoot, () => void>();
-	const withoutArms: RowWithoutArms = (input, from, live, before, after, writesOf) => {
+	const swaps = new WeakMap<ResumeRowRoot, NonNullable<ReturnType<typeof withoutPlainContent>>['swap']>();
+	const withoutArms: RowWithoutArms = (input, from, live, before, after) => {
 		swaps.delete(live);
 		return marklessThen(withoutDrawnArms(input, from, live), (bare) => {
 			const { graph: rowGraph, parent, repeat } = input,
 				swapsContent = repeat.rowComponent?.swapsContent;
 			if (!bare && !swapsContent) return undefined;
 			const [was, now, shown] = bare ?? [before, after, []],
-				writes = writesOf(rowGraph, parent, repeat, was, now, live, shown);
+				writes = keptRowWrites(rowGraph, parent, repeat, was, now, live, shown);
 			// Most changes need no content swapped, so the row is taken apart only when the plain writes do not do.
 			const plain = !writes && swapsContent && withoutPlainContent(parent, repeat, [was, now], live);
 			if (!plain) return [now, writes];
+			assertRowWidgetsResolved(repeat, after.rendered.state, input.enclosing);
 			swaps.set(live, plain.swap);
-			return [plain.renders[1], writesOf(rowGraph, parent, repeat, ...plain.renders, live, [...shown, ...plain.shown])];
+			return [plain.renders[1], keptRowWrites(rowGraph, parent, repeat, ...plain.renders, live, [...shown, ...plain.shown])];
 		});
 	};
 	const withoutDrawnArms = (
@@ -180,23 +182,29 @@ export function marklessRowArmMint(
 		const nodes = content?.nodes ?? [];
 		replaceArm(row, range, nodes);
 		rewire?.();
-		const committed = commitMintedRow(
-			host!,
-			content?.rendered ?? NOTHING,
-			content?.elementsByHostId ?? new Map(),
-			repeat,
-			{
-				branches: content?.branches ?? [],
-				comments: content?.comments ?? [],
-				rowKey: `${String(rowKeyOf(row.__marklessRowLocals?.()[repeat.itemName], repeat))}:${branch.branchId}`,
-				rowSegment: content?.rowSegment ?? '',
-				outgoing: range.childNodes,
-			},
+		return held(
+			nodes,
+			commitMintedRow(
+				host!,
+				content?.rendered ?? NOTHING,
+				content?.elementsByHostId ?? new Map(),
+				repeat,
+				{
+					branches: content?.branches ?? [],
+					comments: content?.comments ?? [],
+					rowKey: `${String(rowKeyOf(row.__marklessRowLocals?.()[repeat.itemName], repeat))}:${branch.branchId}`,
+					rowSegment: content?.rowSegment ?? '',
+					outgoing: range.childNodes,
+				},
+			),
 		);
+	};
+
+	const held = (nodes: ReadonlyArray<ResumeDomNode>, committed: Promise<void>): Promise<void> => {
 		// The arm is clickable before its events are registered; the container's listener waits on this entry.
 		const root = host!.runtimeInput.root,
 			registering = root && (root.__marklessArmRegistering ??= new Set());
-		const held: ResumeArmRegistration = {
+		const entry: ResumeArmRegistration = {
 			settled: committed.then(
 				() => true,
 				() => false,
@@ -204,9 +212,24 @@ export function marklessRowArmMint(
 			holds: (node) =>
 				nodes.some((own) => own === node || (own as ResumeDomElement).contains?.(node as ResumeDomElement)),
 		};
-		registering?.add(held);
-		void held.settled.then(() => registering?.delete(held));
+		registering?.add(entry);
+		void entry.settled.then(() => registering?.delete(entry));
 		return committed;
+	};
+
+	// A row's swapped content is registered in turn, so one that already left never takes the place of a newer one.
+	const registered = new WeakMap<ResumeRowRoot, Promise<void>>();
+	const register = (row: ResumeRowRoot, rowKey: unknown, repeat: ResumeKeyedRepeatRecord) => (content: SwappedContent): void => {
+		const committed = (registered.get(row) ?? Promise.resolve()).then(() =>
+			commitMintedRow(host!, content, content.elementsByHostId, repeat, {
+				branches: content.branches,
+				comments: content.comments,
+				rowKey: `${String(rowKey)}:${content.id}`,
+				rowSegment: content.rowSegment,
+				outgoing: content.outgoing,
+			}),
+		);
+		registered.set(row, held(content.nodes, committed).catch(reportError));
 	};
 
 	const flip = (
@@ -254,7 +277,7 @@ export function marklessRowArmMint(
 		marklessThen(mint.rows(repeat, parent, live, served, registerRow, painted), (commit) => async () => {
 			await commit();
 			for (const [rowKey, row] of live) {
-				swaps.get(row)?.();
+				swaps.get(row)?.(graph!, register(row, rowKey, repeat));
 				swaps.delete(row);
 				for (const [branch, arm] of due.get(row) ?? [])
 					flip(row as Row, repeat, branch, arm, () => registerRow?.(row, rowKey, true));

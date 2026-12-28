@@ -29,7 +29,7 @@ import {
 } from './public-render/residue-dependencies.ts';
 import { childRootIsOneElement } from './row-range.ts';
 import { rowBoundNames } from './semantic-graph/repeat-item-binding.ts';
-import { slotChunkIds } from './symbol-modules.ts';
+import { slotChunkIds } from './semantic-graph/slot-chunks.ts';
 
 export type RowComponentMint = {
 	/** Absent when `rowChunkId` names the row's own markup instead of one edge. */
@@ -47,7 +47,7 @@ export type RowComponentMint = {
 	 * neither its markup alone nor one component can finish.
 	 */
 	readonly rowChunkId?: string;
-	/** Set when the row holds an @if its own branch slots do not reach. */
+	/** Set when the row can change and holds a form field, or an @if its own branch slots do not reach. */
 	readonly swapsContent?: true;
 };
 

@@ -3,6 +3,7 @@ import type { FunctionParameter, JSXSpreadAttribute, Node } from '@markless/yuku
 import { is } from '@markless/yuku/yuku/utils';
 import { componentExportedAs, componentExportPath, componentImport, linkedComponentTarget } from '../link/component-target.ts';
 import { isEventAttribute, normalizeEventName } from '../../ast/events.ts';
+import { plainValue } from '../../ast/markup-values.ts';
 import { asNodes, getIdentifierName, isFunctionNode, unwrapTypeAssertion } from '../../ast/nodes.ts';
 import {
 	expressionSource,
@@ -217,6 +218,8 @@ export function collectComponentEdge(
 		state.graph.diagnostics.push(
 			componentTagUnresolvedDiagnostic({ tagName, node, filename: state.filename }),
 		);
+	} else if (!importSource.importSource && state.componentsWithoutBlock?.has(tagName)) {
+		// Already refused where it is written.
 	} else if (!importSource.importSource && !renderedProp && tagNamesValue(node, state)) {
 		state.graph.diagnostics.push(
 			moduleValueTag(node, state)
@@ -317,7 +320,7 @@ function componentPropBindings(
 
 		const value = attribute.value;
 		// `id={selected!}` hands the child the same value as `id={selected}`.
-		let expression = unwrapTypeAssertion(unwrapExpressionContainer(value));
+		let expression = plainValue(unwrapExpressionContainer(value));
 		let source = expression
 			? expressionSource(expression, state.source)
 			: expressionSourceOrFallback(value ?? undefined, state.source, 'true');
@@ -416,7 +419,7 @@ function componentPropBindings(
 				? hasSyncEventPolicyCandidate(callback) ||
 					Boolean(firstDetachedSyncPolicyReference(callback))
 				: false;
-			const strayCancel = syncPolicy ? uncoveredSyncPolicyCall(callback, state) : null;
+			const strayCancel = syncPolicy ? uncoveredSyncPolicyCall(name, callback, state) : null;
 			const misplacedCancel =
 				hasSyncPolicyCandidate && !syncPolicy
 					? unextractableSyncPolicyDiagnostic(name, callback, [callback], state)
@@ -635,7 +638,7 @@ function componentPropBindings(
 		}
 
 		const literal = serializableLiteralValue(expression);
-		const written = expression && inRow && !literal.known ? rowConstsWritten(expression, state) : undefined;
+		const written = expression && !literal.known ? rowConstsWritten(expression, state) : undefined;
 		const definitions = written?.definitions ?? [];
 		// A function handed over is only read when it runs.
 		const locals =
@@ -653,7 +656,7 @@ function componentPropBindings(
 			expression && !literal.known && !caught && name !== 'attach'
 				? rowFollowing(expression, definitions, state, unrouted === true)
 				: undefined;
-		if (expression && (written === null || (unrouted && !rowFollows))) {
+		if (expression && ((inRow && written === null) || (unrouted && !rowFollows))) {
 			state.graph.diagnostics.push(
 				componentPropExpressionUnsupportedDiagnostic({
 					propName: name,
@@ -705,7 +708,7 @@ function componentPropBindings(
 		const rowRead =
 			expression && opaqueSource === source ? rowItemRead(expression as Node, state) : null;
 		const fixedValue =
-			!rowRead && !constant?.value.ok && expression ? fixedPropValue(expression, state) : null;
+			!rowRead && !rowFollows && !constant?.value.ok && expression ? fixedPropValue(expression, state) : null;
 		props.push({
 			name,
 			source: opaqueSource,

@@ -1,0 +1,38 @@
+import { state } from '@markless/core';
+
+const count = (from: number) => [from, from + 1, from + 2];
+const place = () => ({ city: 'Oslo', at: { x: 3 }, zip: 7, area: 8 });
+
+function Tag({ value }: { value: number }) @{
+	<b>{value}</b>
+}
+
+export default function TakenApart() @{
+	const [first, second] = count(5);
+	const { length } = count(0);
+	const { city, at: { x: across }, floor = 9, ...rest } = place();
+	const [doubled] = count(first * 2);
+	const [head, ...others] = count(1);
+	let plain = count(20);
+	let [taken] = plain;
+	let greeting = 'hi';
+	let presses = state(second);
+
+	<main>
+		<b>{first + second}</b>
+		<b>{length}</b>
+		<b>{city}</b>
+		<b>{`${across} ${floor} ${rest.zip} ${rest.area}`}</b>
+		<b title={city}>{doubled}</b>
+		<b>{plain[1]! + taken}</b>
+		<b>{greeting}</b>
+		@if (head) {
+			<b>yes</b>
+		}
+		@for (const other of others; key other) {
+			<b>{other + head}</b>
+		}
+		<Tag value={first} />
+		<button onClick={() => presses++}>{presses}</button>
+	</main>
+}

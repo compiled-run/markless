@@ -109,7 +109,9 @@ function reboundAt(
 ): LoadedSymbol {
 	return marklessThen(loaded, (bound): ReboundSymbol => {
 		const run = (context: ResumeSymbolContext) => bound(context);
+		const { marklessCalls } = bound;
 		return Object.assign(run, {
+			marklessCalls,
 			...(boundId === undefined
 				? {}
 				: { marklessBoundId: boundId, marklessBoundOuter: outerOf }),
@@ -122,8 +124,9 @@ function reboundAt(
 					return (context) =>
 						marklessThen(loadUnbound(), (raw) => scope(raw, instancePath)(context));
 				// Scoping `run` itself would re-enter this rescope and drop the bound row.
-				const scopedTo = (path: string) => (path ? scope((context) => bound(context), path) : run);
-				return (context) => {
+				const scopedTo = (path: string) =>
+					path ? scope(Object.assign((context: ResumeSymbolContext) => bound(context), { marklessCalls }), path) : run;
+				const placedSymbol: ResumeSymbol = (context) => {
 					const graph = (context.graph as MarklessScopedGraph | undefined)?.marklessPageGraph ?? context.graph;
 					// A graph that says which row its writer stands in places the bound row itself, so the row is not spelled twice.
 					const host = (graph as { readonly marklessRowHostPath?: string } | undefined)?.marklessRowHostPath,
@@ -132,6 +135,7 @@ function reboundAt(
 						placed = graph && !host && above !== outer ? { ...graph, marklessRowHostPath: marklessHostScopePath(instancePath) } : graph;
 					return scopedTo(above)({ ...context, graph: placed } as ResumeSymbolContext);
 				};
+				return Object.assign(placedSymbol, { marklessCalls });
 			},
 		});
 	});

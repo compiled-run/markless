@@ -8,6 +8,7 @@ export const RUNTIME_PARTS = {
 	unbuiltRows: '__MARKLESS_UNBUILT_ROWS__',
 	armWidgets: '__MARKLESS_ARM_WIDGETS__',
 	blockCancels: '__MARKLESS_BLOCK_CANCELS__',
+	closedRowLists: '__MARKLESS_CLOSED_ROW_LISTS__',
 } as const;
 
 export type RuntimePart = keyof typeof RUNTIME_PARTS;
@@ -83,6 +84,7 @@ export function createClientGraphGate(
 	const askedExternal = new Set<string>();
 	let round = deferred<void>();
 	let relinking = false;
+	let gaveUp = false;
 	let closed = false;
 	let entriesKnown: Promise<void> | undefined;
 	let entriesPending = true;
@@ -188,11 +190,21 @@ export function createClientGraphGate(
 		lastRound.resolve();
 	};
 
+	/** Lets everything go once the build is sure to fail: its error shows only once nothing waits. Half an app decides no parts. */
+	const fail = () => {
+		gaveUp = true;
+		if (!decided) parts.resolve((decided = NO_RUNTIME_PARTS));
+		close();
+	};
+
 	return {
 		expect,
 		decided: () => decided,
 		settle,
 		close,
+		fail,
+		/** Whether the build was taken for failed; one that succeeds after all was decided from half an app. */
+		gaveUp: () => gaveUp,
 		/** Entries are named before they are resolved, so nothing is settled until each has its module id. */
 		enter(entries: readonly string[], resolve: Resolve) {
 			entriesKnown ??= Promise.all(entries.map((entry) => resolve(entry).catch(() => null))).then(
@@ -208,9 +220,7 @@ export function createClientGraphGate(
 			try {
 				return await run();
 			} catch (error) {
-				// The build has failed, and its error shows only once nothing waits. Half an app decides no parts.
-				if (!decided) parts.resolve((decided = NO_RUNTIME_PARTS));
-				close();
+				fail();
 				throw error;
 			} finally {
 				compiling--;

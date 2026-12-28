@@ -2,6 +2,7 @@
 // first-pass transform, then drives the link and emit steps in order.
 import {
 	compileTsrxModuleLinkArtifact,
+	importSpecifierSpans,
 	isReExportOnlyModule,
 	overlayBarrelInterfaces,
 } from '@markless/compiler';
@@ -9,6 +10,7 @@ import { refuseOldEnding } from '@markless/compiler/source-files';
 import type { TransformPluginContext } from 'rolldown';
 import { importedModuleConstants, missingConstantSources } from './module-constants.ts';
 import { normalize } from 'pathe';
+import { throwMissingImports } from './missing-imports.ts';
 import { importedFunctionWrites, missingFunctionWriteSources } from './function-writes.ts';
 import {
 	MARKLESS_EXECUTION_LOG_MODULE_ID,
@@ -266,6 +268,35 @@ function transformNonTsrxModule(
 	return null;
 }
 
+function refuseMissingImports(
+	{ ctx, pluginContext, code, source }: TransformRequest,
+	{
+		moduleImports,
+		importOrder = [],
+	}: Pick<TransformTsrxModuleResult, 'moduleImports'> &
+		Partial<Pick<TransformTsrxModuleResult, 'importOrder'>>,
+): Promise<void> {
+	const types = new Set(
+		moduleImports.flatMap((entry) => (entry.typeOnly ? [entry.source] : [])),
+	);
+	return throwMissingImports({
+		filename: source,
+		source: code,
+		root: ctx.getRoot(),
+		listFiles: ctx.listFiles,
+		isFile: ctx.isFile,
+		specifiers: [
+			...moduleImports.flatMap((entry) => (entry.typeOnly ? [] : [entry.source])),
+			// Imports for effect alone bind no name; a stylesheet that was not found keeps its specifier.
+			...importOrder
+				.map((entry) => ('specifier' in entry ? entry.specifier : entry.stylesheet))
+				.filter((specifier) => !types.has(specifier)),
+		],
+		spans: () => importSpecifierSpans(code, source, { usedAsValue: true }),
+		resolve: (specifier) => pluginContext.resolve(specifier, source, { skipSelf: true }),
+	});
+}
+
 // Serves the cached transform when its imported interfaces and claims still
 // match, and otherwise compiles, publishing a provisional link artifact so a
 // cycle that diagnoses before linking never waits on itself.
@@ -286,6 +317,7 @@ async function runFirstPassTransform(
 	let linkedTransformInput = transformInput;
 	let reusedLinkedTransform = false;
 	if (cached?.code === code) {
+		await refuseMissingImports(request, cached.result);
 		const cachedImports = await resolveImportedModuleInterfaces(
 			pluginContext,
 			manifestSource,
@@ -352,6 +384,7 @@ async function runFirstPassTransform(
 			} catch {
 				throw error;
 			}
+			await refuseMissingImports(request, provisional);
 			publishModuleLinkArtifact(moduleLinkArtifacts, source, provisional, {
 				provisionalUntil: request.id,
 				dev: internalOptions.dev === true,
@@ -413,6 +446,7 @@ async function runFirstPassTransform(
 		}
 	}
 	if (!reusedLinkedTransform) {
+		await refuseMissingImports(request, linkedTransformResult);
 		const missing = missingConstantSources(
 			linkedTransformResult.importedConstantRequests,
 			linkedTransformInput.importedModuleConstants,

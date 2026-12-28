@@ -1,0 +1,19 @@
+import { state } from '@markless/core';
+
+export default function Page() @{
+	let isMac = state(false);
+	let presses = state(0);
+
+	<div>
+		<input
+			aria-label="Message"
+			onDocumentKeyDown={(event) => {
+				if (event.key !== 'b' || event.shiftKey || (isMac ? !event.metaKey || event.ctrlKey : !event.ctrlKey || event.metaKey)) return;
+				event.preventDefault();
+				presses++;
+			}}
+		/>
+		<button type="button" onClick={() => (isMac = !isMac)}>Other platform</button>
+		<output>{presses}</output>
+	</div>
+}

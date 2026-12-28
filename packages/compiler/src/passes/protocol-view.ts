@@ -33,11 +33,12 @@ import type {
 import {
 	armChildBehaviorInputs,
 	armChildRead,
+	armChildSyncPolicy,
 	armHostPaths,
 	type ArmHostPlacement,
 } from './arm-child-content.ts';
-import { rowsDecidedBy } from '../artifact-helpers/prop-deciders.ts';
-import { drawsRowArms, holdsInnerBranch, planRowChunk, type RowChunkPlan } from './row-chunk-plan.ts';
+import { rowsCanChange, rowsDecidedBy } from '../artifact-helpers/prop-deciders.ts';
+import { drawsRowArms, planRowChunk, type RowChunkPlan } from './row-chunk-plan.ts';
 import {
 	constantInBrowser,
 	expressionSlotValue,
@@ -1618,7 +1619,13 @@ function rowComponentMint(
 		itemName: render.itemName,
 		...(semanticRepeat?.indexName ? { indexName: semanticRepeat.indexName } : {}),
 	});
-	if (componentRow) return componentRow;
+	const swapsContent = (owner: string) =>
+		semanticRepeat?.rowHolds &&
+		(rowFollowedProps(input.semanticGraph!, semanticRepeat.id).length > 0 ||
+			rowsCanChange(semanticRepeat, owner, input.semanticGraph!, input.source?.changingProps))
+			? { swapsContent: true as const }
+			: {};
+	if (componentRow) return { ...componentRow, ...swapsContent(componentRow.componentName) };
 	// A rebuilt row loses its elements, so a row a template can patch in place never takes the chunk mint.
 	if (mintableRowTemplate(input, render, null).rowTemplate) return null;
 	const plan = rowChunkPlan(input, render);
@@ -1626,7 +1633,7 @@ function rowComponentMint(
 		plan && {
 			componentName: plan.componentName,
 			rowChunkId: plan.rowChunkId,
-			...(holdsInnerBranch(rowMintInput, render.rowChunkId) ? { swapsContent: true as const } : {}),
+			...swapsContent(plan.componentName),
 		}
 	);
 }
@@ -2125,7 +2132,7 @@ function branchArmRecords(input: ProtocolViewPayloadInput, branchSiteId: string)
 				.map((event) => ({
 					hostPath: hostIds.get(event.hostNodeId)!.path,
 					eventName: event.eventName,
-					syncPolicy: event.syncPolicy,
+					syncPolicy: armChildSyncPolicy(hostIds.get(event.hostNodeId)!, event.syncPolicy),
 					symbolIds: (eventSymbols.get(`${event.hostNodeId}:${event.eventName}`) ?? []).map(
 						(symbolId) => eventSymbolIdOn(event.hostNodeId, symbolId),
 					),

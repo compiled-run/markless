@@ -11,6 +11,7 @@ import { resolvedSymbolAt } from './collect-expressions.ts';
 import { findSharedInstance, resolveSharedInstanceGraphPath } from './collect-shared.ts';
 import { rowValueLocalUnfollowedDiagnostic } from './diagnostics.ts';
 import type { ModuleSemantics } from './shared-ast.ts';
+import { readsHidingName } from './row-body-names.ts';
 import type { WalkState } from './types.ts';
 
 /**
@@ -18,12 +19,25 @@ import type { WalkState } from './types.ts';
  * behind it: its definition's reads plus those of every local that definition
  * names, so a helper, a helper chain or a factory's closure wakes the row.
  */
-export function collectRowLocalReads(expression: Node, state: WalkState, report = true): void {
+export function collectRowLocalReads(
+	expression: Node,
+	state: WalkState,
+	report = true,
+	followed = new Set<number>(),
+): void {
 	const componentName = state.currentComponentName;
 	if (state.currentKeyedRepeatScopeIds.length === 0 || !componentName) return;
 	if (state.currentSharedDefinitionId) return;
 	const entries = (state.graph.rowLocalReads ??= []);
+	const semantic = state.semantic();
 	for (const { name, symbolId } of bodyLocalsNamed(expression, state)) {
+		if (followed.has(symbolId)) continue;
+		followed.add(symbolId);
+		// A const of the row is replaced by its definition, so what that names needs entries of its own.
+		const [declared] = semantic.bindings[symbolId]!.declarations;
+		const definition = declared && definitionOf(declared, semantic);
+		const spliced = definition && definition !== 'row' && insideRowBody(definition, semantic);
+		if (spliced) collectRowLocalReads(definition, state, report, followed);
 		if (entries.some((entry) => entry.componentName === componentName && entry.name === name))
 			continue;
 		const reads: SemanticGraphDependency[] = [];
@@ -34,7 +48,7 @@ export function collectRowLocalReads(expression: Node, state: WalkState, report 
 			reads: unique(reads),
 			...(unfollowed ? { unfollowed: true as const } : {}),
 		});
-		if (unfollowed && report)
+		if (unfollowed && report && !spliced)
 			state.graph.diagnostics.push(
 				rowValueLocalUnfollowedDiagnostic({
 					localName: unfollowed,
@@ -98,7 +112,7 @@ function bodyLocalsNamed(
 		const { scope, declarations } = semantic.bindings[symbolId]!;
 		if (scope.kind === 'module') return;
 		if (scope.node.start >= node.start && scope.node.end <= node.end) return;
-		if (readsGraph(name, state)) return;
+		if (!readsHidingName(candidate, state) && readsGraph(name, state)) return;
 		if (declarations.length === 1 && definitionOf(declarations[0]!, semantic) === 'row') return;
 		found.push({ name, symbolId });
 	});

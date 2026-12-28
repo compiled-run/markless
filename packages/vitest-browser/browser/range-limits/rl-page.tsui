@@ -1,0 +1,27 @@
+import { state } from '@markless/core';
+
+function Slide({ label, ...rest }: { readonly label: string; readonly [name: string]: unknown }) @{
+	<label>{label}<input type="range" data-case="spread" {...rest} /></label>
+}
+
+export default function RangeLimitsPage() @{
+	let size = state(40);
+	let least = state(30);
+	let most = state(50);
+	let step = state(10);
+	let rows = state([{ id: 1, size: 40, most: 50 }]);
+
+	<section>
+		<input type="range" data-case="max" value={size} max={most} />
+		<input type="range" data-case="min" value={size} min={least} step={step} max="200" />
+		<input data-case="type" value={size} max={most} type="range" />
+		<input type="number" data-case="number" value={size} max={most} />
+		<Slide label="size" value={size} max={most} />
+		@for (const row of rows; key row.id) {
+			<input type="range" data-case="row" value={row.size} max={row.most} />
+		}
+		<button type="button" data-press="up" onClick={() => { most = 200; size = 150; rows = [{ id: 1, size: 150, most: 200 }]; }}>up</button>
+		<button type="button" data-press="down" onClick={() => { least = 0; step = 5; size = 15; }}>down</button>
+		<output>{size}</output>
+	</section>
+}

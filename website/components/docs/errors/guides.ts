@@ -443,7 +443,23 @@ export const guides: Readonly<Record<string, GuideSource>> = {
 		summary:
 			'An event handler reads a local from the component body that the browser cannot rebuild.',
 		what: 'The handler reads a local from the component body. The body runs only for the first render, so the browser has no value for that local.',
-		how: 'Build the local only from props, state, and imported values. Or move it to the top of the file. Or make it `state()`.',
+		how: 'Build the local only from props, state, and imported values. Or move it to the top of the file. Or make it `state()`. If you know React: write `let count = state(0)` in place of `useState(0)`, and assign to `count` in place of calling a setter.',
+		example: [
+			"import { state } from '@markless/core';",
+			'',
+			'export function Counter() @{',
+			'\tlet count = state(0);',
+			'',
+			'\t<button onClick={() => count++}>{count}</button>',
+			'}',
+		],
+		before: [
+			'export function Counter() @{',
+			'\tlet count = 0;',
+			'',
+			'\t<button onClick={() => count++}>{count}</button>',
+			'}',
+		],
 	},
 	MARKLESS_HANDLER_WRITES_RENDER_LOCAL: {
 		summary:
@@ -455,6 +471,13 @@ export const guides: Readonly<Record<string, GuideSource>> = {
 			'<button onClick={() => (list = [...list, list.length + 1])}>Add</button>',
 		],
 	},
+	MARKLESS_COMPONENT_BLOCK_SPELLING: {
+		summary: 'A component starts with { instead of @{.',
+		what: 'The body of a component stands in `@{ }`. With a plain `{`, it is an ordinary function, and an ordinary function cannot show an element.',
+		how: 'Write `@{` instead of `{`. Put the element last and leave out `return`.',
+		example: ['export default function Home() @{', '\t<h1>Hello</h1>', '}'],
+		before: ['export default function Home() {', '\treturn <h1>Hello</h1>;', '}'],
+	},
 	MARKLESS_TEMPLATE_AS_VALUE: {
 		summary: 'Markup is stored in a variable, in state, or in an array.',
 		what: 'In Markless, markup is not a value. You cannot store it in a variable, in state, or in an array.',
@@ -464,6 +487,31 @@ export const guides: Readonly<Record<string, GuideSource>> = {
 		summary: 'A component returns markup from more than one place.',
 		what: 'A component needs one root. This one has a second place that returns markup.',
 		how: 'Keep one root and put `@if` and `@else` inside it. For an early exit, `return null` before that root.',
+	},
+	MARKLESS_CONTROL_FLOW_SPELLING: {
+		summary: 'An element is shown or repeated with JavaScript instead of @if or @for.',
+		what: 'In React, `{open && <p>…</p>}` and `{items.map(…)}` show elements. In Markless, an element is not a value that JavaScript can return, so it cannot stand inside braces, or under an `if` or a `for` without its `@`.',
+		how: 'Use `@if` to show an element on a condition and `@for` to repeat it. Take the braces away.',
+		example: [
+			'@if (open) {',
+			'\t<p>Open</p>',
+			'} @else {',
+			'\t<p>Closed</p>',
+			'}',
+			'',
+			'@for (const item of items; key item.id) {',
+			'\t<li>{item.name}</li>',
+			'}',
+		],
+		before: [
+			"import { state } from '@markless/core';",
+			'',
+			'export function Menu() @{',
+			'\tlet open = state(false);',
+			'',
+			'\t<main>{open ? <p>Open</p> : <p>Closed</p>}</main>',
+			'}',
+		],
 	},
 	MARKLESS_BRANCH_ELSE_SPELLING: {
 		summary: 'An @if branch uses else without the @ sign.',
@@ -595,6 +643,11 @@ export const guides: Readonly<Record<string, GuideSource>> = {
 		summary: 'Markless could not read a .tsui file.',
 		what: 'Markless could not read this file. The text after "reported:" names the problem.',
 		how: 'Fix the syntax at the line in the message. The page on [reading a .tsui file](/start/reading-tsui) shows the rules.',
+	},
+	MARKLESS_IMPORT_NOT_FOUND: {
+		summary: 'An import names a file that is not there.',
+		what: 'A file imports another file of the project by a path that leads to no file. The message names the importing file, the line and, when one is close, the file you may have meant.',
+		how: 'Correct the path in the import. An import of a `.tsui` file needs the ending: `./card.tsui`, not `./card`. Upper and lower case count too, on some computers and not on others.',
 	},
 	MARKLESS_TSRX_FILE_UNSUPPORTED: {
 		summary: 'A file still ends in .tsrx. Markless files end in .tsui.',
