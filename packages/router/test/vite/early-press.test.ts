@@ -217,9 +217,10 @@ describe.each([
 		const server = await holdingServer();
 		const page = await browser!.newPage();
 		const errors: string[] = [];
-		// Firefox fails the files still loading when the visitor leaves the page.
+		// Firefox and WebKit fail the files still loading when the visitor leaves the page.
 		page.on('pageerror', (error) => {
-			if (!leaves || !error.message.startsWith('error loading dynamically')) errors.push(error.message);
+			if (!leaves || !/error loading dynamically|Importing a module script failed/.test(error.message))
+				errors.push(error.message);
 		});
 		try {
 			await page.goto(server.origin + path, { waitUntil: 'commit' });
@@ -365,6 +366,8 @@ describe.each([
 				server.sendDocument();
 				server.sendScripts();
 				await page.waitForURL('**/plain?*', { waitUntil: 'commit' });
+				await page.getByRole('heading', { name: 'Plain' }).waitFor();
+				expect(server.asked.filter((url) => url.startsWith('/plain'))).toHaveLength(1);
 			}, true);
 		});
 	});
