@@ -11,6 +11,7 @@ import { resolvedSymbolAt } from './collect-expressions.ts';
 import { findSharedInstance, resolveSharedInstanceGraphPath } from './collect-shared.ts';
 import { rowValueLocalUnfollowedDiagnostic } from './diagnostics.ts';
 import type { ModuleSemantics } from './shared-ast.ts';
+import { readsHidingName } from './row-body-names.ts';
 import type { WalkState } from './types.ts';
 
 /**
@@ -98,7 +99,7 @@ function bodyLocalsNamed(
 		const { scope, declarations } = semantic.bindings[symbolId]!;
 		if (scope.kind === 'module') return;
 		if (scope.node.start >= node.start && scope.node.end <= node.end) return;
-		if (readsGraph(name, state)) return;
+		if (!readsHidingName(candidate, state) && readsGraph(name, state)) return;
 		if (declarations.length === 1 && definitionOf(declarations[0]!, semantic) === 'row') return;
 		found.push({ name, symbolId });
 	});
