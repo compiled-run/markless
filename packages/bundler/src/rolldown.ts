@@ -48,6 +48,8 @@ import type {
 	InternalMarklessRolldownOptions,
 	MarklessHookContext,
 } from './hooks/hook-context.ts';
+import type { LinkResolveContext } from './link-driver.ts';
+import { browserImportsOf, importsNotToBundle } from './hooks/browser-imports.ts';
 import { loadHook, resolveIdHook } from './hooks/resolve-load.ts';
 import { throwMissingImports } from './hooks/missing-imports.ts';
 import { resolvePageScript } from './hooks/script-rendered-exports.ts';
@@ -314,6 +316,18 @@ export function createMarklessRolldownPlugin(input: {
 			unreachableChildren,
 			relinkCallerDecided: (busy: boolean, prepare: () => Promise<string | undefined>) =>
 				relinkCallerDecided(context, busy, prepare),
+			browserImportsOf: (
+				resolveContext: LinkResolveContext,
+				file: string,
+				source: string,
+				envDir: string | undefined,
+			) => browserImportsOf(context, resolveContext, file, source, envDir),
+			importsNotToBundle: (
+				resolveContext: LinkResolveContext,
+				file: string,
+				specifiers: readonly string[],
+				envDir: string | undefined,
+			) => importsNotToBundle(context, resolveContext, file, specifiers, envDir),
 			refusedChildReads: (graph: ChildReadGraph) =>
 				refusedChildReads(graph, state.moduleMetadata.propFlow, getRoot(), true, (file) =>
 					sources.textOf(graph, file),

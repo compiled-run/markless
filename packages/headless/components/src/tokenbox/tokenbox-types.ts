@@ -123,24 +123,23 @@ export type TokenBoxRootProps = Omit<PropsOf<'div'>, 'onChange'> & {
  * The graph cells every tokenbox part reads and writes, plus the methods the
  * instance carries. A consumer building autocomplete reaches this through
  * `tokenbox.state()` from a component mounted inside the root.
- *
- * `segments` is what the surface RENDERS. It is deliberately not written while a
- * person types: the browser is editing those text nodes, and a write would
- * re-render them out from under the caret.
  */
 export type TokenBoxInstanceState = Seeded<
 	TokenBoxRootProps,
 	'disabled' | 'required' | 'invalid' | 'multiline' | 'triggers' | 'name'
 > & {
-	/** The rendered value. Written on structural changes only. */
+	/** The value as the page or the family last wrote it, without what was typed since. */
 	segments: readonly TokenBoxSegment[];
 	/**
 	 * The value as it stands right now, including text the browser has typed into
-	 * the surface since the last structural change. This is what `tokenbox.field`
-	 * submits and what a consumer's own summary should read; `segments` is only
-	 * what was last rendered.
+	 * the surface. This is what `tokenbox.field` submits and what a consumer's own
+	 * summary should read.
 	 */
 	reported: readonly TokenBoxSegment[];
+	/** The value the surface was last known to show, or `undefined` while it shows its first one. */
+	typed: readonly TokenBoxSegment[] | undefined;
+	/** The run the caret goes to once the value is rendered, or `-1`. */
+	landing: number;
 	/** The trigger context under the caret, or `undefined` when there is none. */
 	trigger: TokenBoxTrigger | undefined;
 	/** True between `compositionstart` and `compositionend`. Nothing mutates while it is up. */
@@ -220,3 +219,9 @@ export type TokenBoxErrorProps = PropsOf<'div'>;
  * JSON. Read it back with `JSON.parse` and hand it straight to `value`.
  */
 export type TokenBoxFieldProps = PropsOf<'div'>;
+
+/** One rendered piece of the value. */
+export type TokenBoxRun = {
+	readonly key: string;
+	readonly segment: TokenBoxSegment;
+};
