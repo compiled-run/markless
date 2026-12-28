@@ -1,0 +1,64 @@
+{
+	"changes": [
+		{
+			"surface": "perf-guards",
+			"path": [
+				"loadWeight",
+				"linux-x64",
+				"docs /",
+				"jsGzipBytes"
+			],
+			"delta": 66,
+			"reason": "a row with a library's field keeps it: the row comparison lets shared() state take the new item, and counts text beside a component",
+			"date": "2026-12-28"
+		},
+		{
+			"surface": "perf-guards",
+			"path": [
+				"loadWeight",
+				"linux-x64",
+				"docs / scroll",
+				"jsGzipBytes"
+			],
+			"delta": 66,
+			"reason": "a row with a library's field keeps it: the row comparison lets shared() state take the new item, and counts text beside a component",
+			"date": "2026-12-28"
+		},
+		{
+			"surface": "perf-guards",
+			"path": [
+				"loadWeight",
+				"linux-x64",
+				"docs /concepts/state",
+				"jsGzipBytes"
+			],
+			"delta": 66,
+			"reason": "a row with a library's field keeps it: the row comparison lets shared() state take the new item, and counts text beside a component",
+			"date": "2026-12-28"
+		},
+		{
+			"surface": "perf-guards",
+			"path": [
+				"loadWeight",
+				"linux-x64",
+				"docs /concepts/state scroll",
+				"jsGzipBytes"
+			],
+			"delta": 66,
+			"reason": "a row with a library's field keeps it: the row comparison lets shared() state take the new item, and counts text beside a component",
+			"date": "2026-12-28"
+		},
+		{
+			"surface": "perf-guards",
+			"path": [
+				"loadWeight",
+				"linux-x64",
+				"docs /ui/accordion",
+				"jsGzipBytes"
+			],
+			"delta": 66,
+			"reason": "a row with a library's field keeps it: the row comparison lets shared() state take the new item, and counts text beside a component",
+			"date": "2026-12-28"
+		}
+	]
+}

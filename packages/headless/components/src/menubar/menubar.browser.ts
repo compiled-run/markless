@@ -85,6 +85,8 @@ async function openBar(itemId: string, panelId: string) {
 	el(itemId).focus();
 	keyOn(el(itemId), 'ArrowDown');
 	await expectShowing(panelId);
+	// Opening hands focus to the menu a moment later, which would take it from the item a test moves to next.
+	await expect.poll(() => el(panelId).contains(document.activeElement), COLD_POLL).toBe(true);
 }
 
 async function expectNoAxeViolations(scope: Element, phase: string) {
