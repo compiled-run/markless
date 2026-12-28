@@ -988,6 +988,8 @@ export type ModuleGraphInterfaceArtifact = {
 			readonly derivedPropPaths?: Readonly<
 				Record<string, ReadonlyArray<ReadonlyArray<string>>>
 			>;
+			/** A spread hands on every prop but these where the browser draws it, so a module forwarding one serves it too. */
+			readonly derivedRestWithout?: ReadonlyArray<string>;
 			/**
 			 * Props a keyed repeat in this component's tree iterates and never reads
 			 * back: a caller passing one a value that never changes says so, and the
