@@ -514,6 +514,8 @@ export type SemanticComponentPropBinding =
 			readonly readsRow?: true;
 			/** The `@for` whose rows are drawn again when what this row value reads outside its row changes (`on={selectedId === item.id}`); with `readsState`, a list that cannot do so stops the build. */
 			readonly rowFollows?: { readonly repeatId: string; readonly readsState?: true };
+			// The value is a text made of the row's key alone, the same for as long as the row stands.
+			readonly rowKeyText?: true;
 			// The value reads nothing the browser can change, so the child keeps the one it rendered with.
 			readonly fixedValue?: true;
 			/** What a fixed value reads of the page's props, and its code with the body locals written out. */
@@ -832,6 +834,14 @@ export type ModuleGraphInterfaceSharedDefinition = {
 	readonly composedDefinitions?: ReadonlyArray<ModuleGraphInterfaceSharedDefinition>;
 };
 
+/** The id an author gives the element of a shared() handle: a text, or the path it is read by from the component's props. */
+export type ModuleGraphInterfaceOwnId = readonly [
+	handle: string,
+	from: string | ReadonlyArray<string>,
+	/** The element stands in a branch that is drawn again while what names it is not. */
+	redrawn?: true,
+];
+
 export type ModuleGraphInterfaceArtifact = {
 	readonly passId: 'module-graph-interface';
 	readonly filename: string;
@@ -905,6 +915,8 @@ export type ModuleGraphInterfaceArtifact = {
 			/** Props this component files into a widget callback slot. */
 			readonly callbackSlotProps?: ReadonlyArray<string>;
 			readonly armMaterial?: ModuleGraphInterfaceArmMaterial;
+			/** The paths any code reads of each prop (an empty path reads it whole; a prop not listed is never read); absent when unknown. */
+			readonly propReads?: Readonly<Record<string, ReadonlyArray<ReadonlyArray<string>>>>;
 			/** A handler this component or one it renders can reject past every @catch of its own, into its parent's. */
 			readonly rejectingHandlers?: true;
 			/** This component or one it renders has an `onIdle` record. */
@@ -913,6 +925,12 @@ export type ModuleGraphInterfaceArtifact = {
 			readonly editRecords?: true;
 			/** This component or one it renders carries an `overlay` mark. */
 			readonly overlayRecords?: true;
+			/** The ids it puts on elements a shared() handle names, in its own markup or through a child it places. */
+			readonly ownIds?: ReadonlyArray<ModuleGraphInterfaceOwnId>;
+			/** The elements a shared() handle names that it puts a made-up id on, whatever its caller hands it. */
+			readonly withoutOwnId?: ReadonlyArray<string>;
+			/** The subtree shared() definitions every rendered instance of this component starts anew. */
+			readonly startsWidgets?: ReadonlyArray<string>;
 			/** This component or one it renders has a `@pending`. */
 			readonly pendingArms?: true;
 			/** This component or one it renders has a @try that loads something and that no `@pending` of theirs covers. */
@@ -972,6 +990,8 @@ export type ModuleGraphInterfaceArtifact = {
 			readonly derivedPropPaths?: Readonly<
 				Record<string, ReadonlyArray<ReadonlyArray<string>>>
 			>;
+			/** A spread hands on every prop but these where the browser draws it, so a module forwarding one serves it too. */
+			readonly derivedRestWithout?: ReadonlyArray<string>;
 			/**
 			 * Props a keyed repeat in this component's tree iterates and never reads
 			 * back: a caller passing one a value that never changes says so, and the
@@ -1634,6 +1654,9 @@ export type SemanticGraphDiagnostic = CompilerDiagnostic & {
 		| 'MARKLESS_ELEMENT_HANDLE_IDREF_ROW_OWNED'
 		| 'MARKLESS_ELEMENT_HANDLE_IDREF_WIDGET_ROOT'
 		| 'MARKLESS_ELEMENT_HANDLE_IDREF_ID_CONFLICT'
+		| 'MARKLESS_ELEMENT_OWN_ID_CHANGES'
+		| 'MARKLESS_ELEMENT_OWN_ID_HIDDEN'
+		| 'MARKLESS_ELEMENT_OWN_ID_PER_ARM'
 		| 'MARKLESS_CSS_ANCHOR_ATTRIBUTE'
 		| 'MARKLESS_ATTACH_HOST_ELEMENT_REQUIRED'
 		| 'MARKLESS_DETACHED_CONTENT_DYNAMIC'
@@ -2105,6 +2128,14 @@ export type SemanticHandlerStatement =
 	  }
 	| { readonly kind: 'unsupported'; readonly construct: string };
 
+/** The paths any reference reads of one async value (an empty path reads it whole), and whether a `@catch` can show its error. */
+export type SemanticServedValueRead = {
+	readonly graphNodeId: string;
+	readonly componentName?: string;
+	readonly paths: ReadonlyArray<ReadonlyArray<string>>;
+	readonly errorRead: boolean;
+};
+
 export type SemanticTemplateRead = {
 	readonly source: string;
 	/** The read's value as a tree (for a conditional class, its test). */
@@ -2396,6 +2427,11 @@ export type SemanticMarkupSlotCoordinate =
 	| { readonly kind: 'child-index'; readonly path: ReadonlyArray<number> }
 	| { readonly kind: 'comment-anchor'; readonly path: ReadonlyArray<number> };
 
+/** The id an author gives an element a handle names: written in the markup, or handed in as a prop. */
+export type ElementOwnId =
+	| { readonly value: string }
+	| { readonly graphNodeId: string; readonly path: ReadonlyArray<string> };
+
 export type SemanticMarkupResidue =
 	| {
 			readonly kind: 'graph-read';
@@ -2421,6 +2457,8 @@ export type SemanticMarkupResidue =
 			// must then write no attribute at all; the id-carrying side renders with
 			// its own element or not at all.
 			readonly idref?: true;
+			// The id the author gave the element, on the id-carrying side only.
+			readonly ownId?: ElementOwnId;
 	  }
 	// The space-joined ids of several handles named by one IDREF position that
 	// HTML defines as a list. Referencing side only, and each entry is omitted on
@@ -2588,6 +2626,8 @@ export type SemanticMarkupArtifact = {
 	readonly loneTextPaths?: Readonly<Record<string, ReadonlyArray<ReadonlyArray<number>>>>;
 	/** Each run of text with a value in it in a row's elements, by row chunk; absent when none. */
 	readonly rowTextRuns?: Readonly<Record<string, ReadonlyArray<SemanticTextRun>>>;
+	/** The lists whose element holds more than the list: an element, text or another list; absent when none. */
+	readonly listsBesideNodes?: ReadonlyArray<string>;
 };
 
 /** Text a row element holds between its other children, with at least one value in it. */
@@ -2708,6 +2748,8 @@ export type SemanticGraphArtifact = {
 		readonly keywordSpan?: SourceSpan;
 	}>;
 	readonly branchSites: ReadonlyArray<SemanticBranchSite>;
+	/** What code can read of each async value a component settles; the served payload carries only that. Omitted when the module has none. */
+	readonly servedValueReads?: ReadonlyArray<SemanticServedValueRead>;
 	readonly markup: SemanticMarkupArtifact;
 	/** With `authoredPositions` only. */
 	readonly authoredTexts?: import('./authored-positions.ts').AuthoredTexts;
@@ -3215,6 +3257,8 @@ export type PlannedSymbol =
 			readonly fieldFollows?: FieldFollows;
 			/** An async submit handler: a repeat of a submission it still runs is dropped. */
 			readonly submitsOnce?: true;
+			/** Its list (`onClick={[a, b]}`), when one of the handlers before the last can fail after it returned. */
+			readonly inList?: string;
 	  }
 	| {
 			readonly id: string;

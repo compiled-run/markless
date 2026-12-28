@@ -922,7 +922,7 @@ function replaceRow(
 	if (path && path.length && row.rowRoot.nodeType === 1) refocus(parent, [[row.rowRoot, path]]);
 }
 
-function sameItem(left: unknown, right: unknown, depth: number): boolean {
+export function sameItem(left: unknown, right: unknown, depth: number): boolean {
 	if (Object.is(left, right)) return true;
 	if (!left || !right || typeof left !== 'object' || typeof right !== 'object' || depth > 32)
 		return false;
@@ -1644,8 +1644,13 @@ export async function commitMintedRow(
 	// A row built again under its key releases every host its old row registered.
 	const gone = row.outgoing ?? row.replaced ?? [];
 	for (const [hostNodeId, element] of deps.elementsByHostId)
-		if (gone.some((node) => node === element || (node as ResumeDomElement).contains?.(element)))
+		// Content an author moved out of its row outlives it, still under the names this row takes.
+		if (
+			(elementsByHostId.get(hostNodeId) ?? element) !== element ||
+			gone.some((node) => node === element || (node as ResumeDomElement).contains?.(element))
+		)
 			deps.disposeHost(hostNodeId);
+	const returning = rendered.state.computed.filter((node) => !node.async && deps.graph?.holds?.(node.graphNodeId));
 	await seedMintedGraphNodes(deps, rendered.state);
 	if (deps.graph) evaluatorModule?.marklessNoteMintedRow(deps.graph, row.rowSegment);
 	await mergeMintedWidgetRoots(deps, rendered.state, repeat, row.rowSegment);
@@ -1662,6 +1667,8 @@ export async function commitMintedRow(
 			comments: row.comments,
 		},
 	);
+	// Until the row's own @if was registered, the one it had before it left held these back.
+	for (const node of returning) deps.graph!.read(node.graphNodeId);
 }
 
 type EnclosingWidgets = {

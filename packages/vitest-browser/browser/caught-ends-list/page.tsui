@@ -1,0 +1,79 @@
+import { state } from '@markless/core';
+import { send } from './send.ts';
+
+const later = () => new Promise((resolve) => setTimeout(resolve, 5));
+
+async function fail(): Promise<void> {
+	await later();
+	throw new Error('not sent');
+}
+
+// Rendered inside the page's @try: its own file does not know that a @catch is around it.
+function Child({ onRan }) @{
+	let ran = state('');
+	<button data-child data-ran={ran} onClick={[
+		async () => { ran = 'a'; await fail(); },
+		() => { ran = ran + 'b'; onRan(); },
+	]}>child</button>
+}
+
+function Caller({ onSend }) @{
+	let ran = state('');
+	<button data-callback data-ran={ran} onClick={[
+		async () => { ran = 'a'; await onSend(); },
+		() => { ran = ran + 'b'; },
+	]}>callback</button>
+}
+
+export default function CaughtEndsListPage() @{
+	let draft = state('hello');
+	let ran = state('');
+	let presses = state(0);
+	const rows = state([{ id: 'one' }]);
+
+	<main data-draft={draft} data-list-ran={ran} data-presses={presses} onClick={() => { presses = presses + 1; }}>
+		@try {
+			<button data-awaits onClick={[
+				() => { ran = 'a'; },
+				async () => { ran = ran + 'b'; await fail(); },
+				() => { ran = ran + 'c'; draft = ''; },
+			]}>awaits</button>
+		} @catch (error) {
+			<p data-problem>{error.message}</p>
+		}
+		@try {
+			<button data-returns onClick={[() => fail(), () => { draft = ''; }]}>returns</button>
+		} @catch (error) {
+			<p data-problem>{error.message}</p>
+		}
+		@try {
+			<button data-imported onClick={[send, () => { draft = ''; }]}>imported</button>
+		} @catch (error) {
+			<p data-problem>{error.message}</p>
+		}
+		@try {
+			<Child onRan={() => { draft = ''; }} />
+		} @catch (error) {
+			<p data-problem>{error.message}</p>
+		}
+		@try {
+			<Caller onSend={async () => { await fail(); }} />
+		} @catch (error) {
+			<p data-problem>{error.message}</p>
+		}
+		@try {
+			<ul>
+				@for (const row of rows; key row.id) {
+					<li data-row onClick={[async () => { await fail(); }, () => { draft = row.id; }]}>{row.id}</li>
+				}
+			</ul>
+		} @catch (error) {
+			<p data-problem>{error.message}</p>
+		}
+		@try {
+			<button data-works onClick={[async () => { await later(); }, () => { draft = 'sent'; }]}>works</button>
+		} @catch (error) {
+			<p data-problem>{error.message}</p>
+		}
+	</main>
+}

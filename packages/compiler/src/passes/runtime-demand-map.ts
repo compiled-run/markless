@@ -2025,12 +2025,36 @@ function consequenceReach(
 	const staticRow = (edge: SemanticComponentEdge) =>
 		edge.keyedRepeatScopeIds.length > 0 &&
 		edge.keyedRepeatScopeIds.every((id) => scope.staticRepeatIds.has(id));
+	// What a press brings on screen reads its values for the first time, also those the press left alone.
+	const computedById = new Map(state.computed.map((node) => [node.graphNodeId, node]));
+	const shown = new Set<unknown>();
+	const show = (value: unknown): void => {
+		if (shown.has(value)) return;
+		if (typeof value === 'string') {
+			const node = computedById.get(value);
+			if (!node) return;
+			shown.add(value);
+			if (node.deriveSymbolId) symbolIds.add(node.deriveSymbolId);
+			for (const dependency of node.dependencies ?? []) show(dependency.graphNodeId);
+		} else if (typeof value === 'object' && value !== null) {
+			shown.add(value);
+			for (const entry of Object.values(value)) show(entry);
+		}
+	};
 	let mountsLocalChild = false;
 	if (affected.size > 0) {
+		// The state records drop an empty dependency list; the graph keeps it, and such a value reads only module constants.
+		const constant = new Set(
+			scope.graphBindings.flatMap((binding) =>
+				binding.kind === 'computed' && !binding.async && binding.dependencies?.length === 0
+					? [binding.id]
+					: [],
+			),
+		);
 		for (let grew = true; grew;) {
 			grew = false;
 			for (const node of [...state.computed, ...(state.sharedSeeds ?? [])]) {
-				if (affected.has(node.graphNodeId)) continue;
+				if (affected.has(node.graphNodeId) || constant.has(node.graphNodeId)) continue;
 				if (node.dependencies !== undefined && !reads(node.dependencies)) continue;
 				affected.set(node.graphNodeId, null);
 				grew = true;
@@ -2071,6 +2095,7 @@ function consequenceReach(
 		const names =
 			mounts || staticRow(edge) ? new Set<string>() : changedPropNames(edge, affected, reads);
 		if (!mounts && names.size === 0) continue;
+		if (mounts) show(edge);
 		const child = importedChildReach(scope, edge);
 		if (!child) return 'unknown';
 		const { reach, file } = child;
@@ -2096,6 +2121,7 @@ function consequenceReach(
 	}
 	const armSymbols = (set: ArmRecordSetLike | undefined): boolean => {
 		if (!set) return true;
+		show(set);
 		for (const event of set.events ?? [])
 			for (const id of event.symbolIds ?? []) symbolIds.add(id);
 		for (const record of [...(set.domUpdates ?? []), ...(set.behaviors ?? [])]) {
@@ -2112,12 +2138,7 @@ function consequenceReach(
 		}
 		return true;
 	};
-	const readsNothing = (branch: {
-		readonly symbolId?: string;
-		readonly testReads?: ReadonlyArray<unknown>;
-		readonly contentReads?: ReadonlyArray<unknown>;
-	}) => fixed(branch) || (!branch.testReads?.length && !branch.contentReads?.length);
-	// A branch that reads nothing never flips, so its served arm stays wired and a write reaches that arm's records like the page's own.
+	// A branch this write does not flip keeps its arm on screen, so the write reaches that arm's records like the page's own.
 	const liveArmReach = (set: ArmRecordSetLike | undefined): boolean => {
 		if (!set) return true;
 		for (const update of (set.domUpdates ?? []) as NonNullable<
@@ -2130,13 +2151,13 @@ function consequenceReach(
 		for (const repeat of set.keyedRepeats ?? []) {
 			if (!repeatMoves(repeat)) continue;
 			recordIds.add(`keyed-repeat:${repeat.id}`);
+			show(repeat);
 			for (const event of repeat.rowEvents)
 				for (const id of event.symbolIds ?? []) symbolIds.add(id);
 		}
 		for (const branch of set.branches ?? []) {
 			if (fixed(branch) || !(reads(branch.testReads) || reads(branch.contentReads))) {
-				if (readsNothing(branch))
-					for (const arm of branch.armRecords ?? []) if (!liveArmReach(arm)) return false;
+				for (const arm of branch.armRecords ?? []) if (!liveArmReach(arm)) return false;
 				continue;
 			}
 			if (!branch.symbolId) return false;
@@ -2153,8 +2174,7 @@ function consequenceReach(
 				if (typeof symbolId === 'string') symbolIds.add(symbolId);
 			}
 		if (!branchFlips(branch)) {
-			if (readsNothing(branch))
-				for (const arm of branch.armRecords ?? []) if (!liveArmReach(arm)) return 'unknown';
+			for (const arm of branch.armRecords ?? []) if (!liveArmReach(arm)) return 'unknown';
 			continue;
 		}
 		if (branch.escalates || !branch.symbolId) return 'unknown';
@@ -2166,6 +2186,7 @@ function consequenceReach(
 	for (const repeat of view.keyedRepeats ?? []) {
 		if (!recordIds.has(`keyed-repeat:${repeat.id}`) && !repeatMoves(repeat)) continue;
 		recordIds.add(`keyed-repeat:${repeat.id}`);
+		show(repeat);
 		for (const event of repeat.rowEvents)
 			for (const id of event.symbolIds ?? []) symbolIds.add(id);
 	}

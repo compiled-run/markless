@@ -1,0 +1,14 @@
+import { state } from '@markless/core';
+
+export default function Tags() @{
+	let post = state({ title: 'Boats', tags: ['wood', 'sail'], links: ['home'] });
+	<main>
+		<button data-add onClick={() => { post.tags.push('oars'); }}>Add</button>
+		<button data-rename onClick={() => { post.title = 'Ships'; }}>Rename</button>
+		<p data-before>Tags: @for (const tag of post.tags; key tag) { <b>{tag}</b> }</p>
+		<p data-after>@for (const tag of post.tags; key tag) { <b>{tag}</b> } and more</p>
+		<p data-value>@for (const tag of post.tags; key tag) { <b>{tag}</b> }{post.title}</p>
+		<p data-around>{post.title}@for (const tag of post.tags; key tag) { <b>{tag}</b> }{post.title}</p>
+		<p data-lists>@for (const tag of post.tags; key tag) { <b>{tag}</b> }@for (const link of post.links; key link) { <i>{link}</i> }</p>
+	</main>
+}

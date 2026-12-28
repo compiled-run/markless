@@ -1,6 +1,7 @@
 import { markless } from '@markless/core/vite';
 import { playwright } from 'vite-plus/test/browser-playwright';
 import { defineConfig } from 'vitest/config';
+import { parkPointer } from '../../../../scripts/test-utils/park-pointer.ts';
 
 // The chaos lane: the same browser, provider and setup file as the `ui` project
 // in ../vitest.config.ts, on its own standalone config because the lane is gated
@@ -32,6 +33,7 @@ export default defineConfig({
 			provider: playwright(),
 			screenshotDirectory: 'test/__screenshots__',
 			instances: [{ browser: 'chromium' }],
+			commands: { parkPointer },
 		},
 	},
 });

@@ -1,5 +1,6 @@
 import { markUnshownBrowserWrites } from './browser-object-writes.ts';
 import { collectStorageLookups } from './storage-lookup.ts';
+import { collectServedValueReads, componentPropReadsOf, propReadsField } from './served-value-reads.ts';
 import { parseModule } from '../../js-ast.ts';
 import type { FunctionDeclaration, Node, Program, ProgramStatement } from '@markless/yuku/yuku';
 import type { JSXCodeBlock } from '@markless/yuku';
@@ -39,6 +40,8 @@ import {
 	collectResponseStatements,
 	type BodyStatementReads,
 } from './response-statements.ts';
+import { ownIdDiagnostics } from './own-id-diagnostics.ts';
+import { collectOwnIds } from './own-ids.ts';
 import {
 	componentsWithBehaviorCallbacks, componentsWithBehaviors,
 	componentsWithBlocks,
@@ -320,6 +323,12 @@ export function buildSemanticGraphSync(input: SemanticGraphInput): SemanticGraph
 	collectComputedWriteDiagnostics(state);
 	markUnshownBrowserWrites(state);
 	finalizeComputedDependencies(state);
+	const servedReadContext = {
+		semantic: state.semantic(),
+		componentEdges: graph.componentEdges,
+		importedModuleInterfaces: state.importedModuleInterfaces,
+	};
+	collectServedValueReads(graph, servedReadContext);
 	pairRowCollectionsWithRowValues(graph);
 	collectStorageLookups(state);
 	propagateAsyncComputedCapability(graph);
@@ -443,6 +452,8 @@ export function buildSemanticGraphSync(input: SemanticGraphInput): SemanticGraph
 	const idleComponents = componentsWithIdleRecords(graph, input.importedModuleInterfaces);
 	const editComponents = componentsWithEditRecords(graph, input.importedModuleInterfaces);
 	const overlayComponents = componentsWithOverlays(graph, input.importedModuleInterfaces);
+	const ownIds = collectOwnIds(graph, input.importedModuleInterfaces);
+	if (!(NATIVE_FACTS && state.nativeFacts)) graph.diagnostics.push(...ownIdDiagnostics(graph, ownIds));
 	const blockComponents = componentsWithBlocks(graph, input.importedModuleInterfaces);
 	const pendingArmComponents = componentsWithPendingArms(graph, input.importedModuleInterfaces);
 	const behaviorComponents = componentsWithBehaviors(graph, state.attachComponentNames, input.importedModuleInterfaces);
@@ -566,10 +577,20 @@ export function buildSemanticGraphSync(input: SemanticGraphInput): SemanticGraph
 							rootChunkId: root.id,
 						}),
 						...armMaterialField(graph, component.name, chunks),
+						...propReadsField(componentPropReadsOf(servedReadContext, component.name)),
 						...(rejectingHandlers.has(component.name) ? { rejectingHandlers: true as const } : {}),
 						...(idleComponents.has(component.name) ? { idleRecords: true as const } : {}),
 						...(editComponents.has(component.name) ? { editRecords: true as const } : {}),
 						...(overlayComponents.has(component.name) ? { overlayRecords: true as const } : {}),
+						...(ownIds.ofComponent(component.name).length > 0
+							? { ownIds: ownIds.ofComponent(component.name) }
+							: {}),
+						...(ownIds.withoutOwnId(component.name).length > 0
+							? { withoutOwnId: ownIds.withoutOwnId(component.name) }
+							: {}),
+						...(ownIds.startedBy(component.name).length > 0
+							? { startsWidgets: ownIds.startedBy(component.name) }
+							: {}),
 						...(pendingArmComponents.has(component.name) ? { pendingArms: true as const } : {}),
 						...(waits.components.has(component.name) ? { blockingTry: true as const } : {}),
 						...(blockComponents.has(component.name) ? { blocks: true as const } : {}),

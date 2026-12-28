@@ -1,0 +1,16 @@
+import { desk } from './desk.tsui';
+import SpotView from './Spot.tsui';
+
+export default function Page() @{
+	const all = desk();
+	<main>
+		<button type="button" data-begin onClick={() => all.begin()}>Comment</button>
+		<button type="button" data-drop onClick={() => all.drop()}>Give up</button>
+		<div data-seat />
+		<div>
+			@for (const spot of all.spots; key spot.key) {
+				<section><SpotView spot={spot} isMoved={true} /></section>
+			}
+		</div>
+	</main>
+}

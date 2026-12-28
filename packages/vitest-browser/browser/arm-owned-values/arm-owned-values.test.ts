@@ -92,6 +92,8 @@ for (const mode of ['CSR', 'SSR'] as const) {
 		expect(derives).toContain(2);
 		click('[data-open]');
 		await expect.poll(() => text('[data-inside]')).toBe('2');
+		// Left running, this load would start in the next test's list.
+		await settle('flight', 1);
 	});
 
 	test(`${mode}: an arm open at load whose owner is handed the value loads nothing while closed, and afresh when it reopens`, async () => {

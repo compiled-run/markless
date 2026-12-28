@@ -110,7 +110,16 @@ const seedProjectingChild: SharedSeedPass = (context, definition, slot, read, in
 			marklessWalk(projected.length, (index) =>
 				seedEdgeAndOwnTemplate(context, projected[index]!, read, seeded),
 			),
-			() => roster(seeded),
+			() => {
+				// What names an element is drawn before a block that is still closed, so every arm's ids are filed.
+				definition.fileOwnIds?.(
+					context,
+					[rootEdge, ...projectedEdges(context.surface, definition, componentEdgeId, read, true)],
+					read,
+					seeded,
+				);
+				return roster(seeded);
+			},
 		);
 	});
 };
@@ -266,6 +275,7 @@ function projectedEdges(
 	definition: PrerenderDataDefinition,
 	componentEdgeId: string,
 	read: PrerenderReadSeed,
+	everyArm = false,
 ): SeedEdge[] {
 	const chunks = surface.renderData.chunks.filter(
 		(chunk) => chunk.componentName === definition.name,
@@ -319,8 +329,8 @@ function projectedEdges(
 		walked.add(chunkId);
 		for (const slot of byId.get(chunkId)?.slots ?? []) {
 			if (slot.kind === 'branch') {
-				const armChunkId = slot.armTemplateIds[takenArm(definition, slot.branchSiteId, read)];
-				if (armChunkId) walk(armChunkId);
+				const taken = everyArm ? slot.armTemplateIds : [slot.armTemplateIds[takenArm(definition, slot.branchSiteId, read)]];
+				for (const armChunkId of taken) if (armChunkId) walk(armChunkId);
 				continue;
 			}
 			if (slot.kind !== 'child-component') continue;
@@ -459,8 +469,8 @@ function takenArm(
 
 // What one component edge hands its child, read in the scope that declared it.
 // `surface` is that declaring scope: the edge's ids are its module's.
-function edgeChildProps(
-	context: SeedContext,
+export function edgeChildProps(
+	context: Pick<SeedContext, 'readEdgeProp'>,
 	surface: PrerenderDataSurface,
 	edge: SeedEdge,
 	read: PrerenderReadSeed,
@@ -632,7 +642,7 @@ function sharedDefinitionIdOf(graphNodeId: string): string {
 	return end === -1 ? graphNodeId : graphNodeId.slice(0, end);
 }
 
-function readPath(value: unknown, path: ReadonlyArray<string>): unknown {
+export function readPath(value: unknown, path: ReadonlyArray<string>): unknown {
 	let current = value;
 	for (const segment of path) {
 		if (current === null || current === undefined) return undefined;

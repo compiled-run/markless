@@ -224,7 +224,8 @@ export function wireKeyedRepeats(
 	for (const repeat of repeats) {
 		const parent = input.elementsByHostId.get(repeat.parentHostNodeId);
 		if (!parent) continue;
-		const items = painted.collections?.get(repeat.id) ?? readKeyedRepeatCollection(input.graph, repeat),
+		const latest = () => readKeyedRepeatCollection(input.graph, repeat),
+			items = painted.collections?.get(repeat.id) ?? latest(),
 			rowRootsByKey = new Map<unknown, ResumeRowRoot>(),
 			served = new Map<unknown, [unknown, number, unknown]>(),
 			slots: RowSlots = {
@@ -285,7 +286,7 @@ export function wireKeyedRepeats(
 					input,
 					arm,
 					adopt,
-					() => readKeyedRepeatCollection(input.graph, repeat),
+					latest,
 					() => void readyMint()?.then(apply),
 				)
 			: undefined;
@@ -349,17 +350,16 @@ export function wireKeyedRepeats(
 			if (!builds || repeat.lazy) return;
 			loading = readyMint();
 			// Rows adopted from these very items: a reconcile would only undo the browser's own edit, as in a contenteditable.
-			const applied = loading?.then(
-				(mint) =>
-					(!slots.moved &&
-						items.length &&
-						served.size === items.length &&
-						readKeyedRepeatCollection(input.graph, repeat) === items) ||
-					apply(mint),
-			);
+			const done = loading?.then(async (mint) => {
+				if (!slots.moved && items.length && served.size === items.length && latest() === items) return;
+				// A list in a row just built has no write to draw it.
+				const commit = input.built && repeat.rowComponent && (await drawRows(mint));
+				apply(mint);
+				await (commit && commit());
+			});
 			(rowProps
-				? applied?.then(async () => rowPropReads(repeat).some(painted.moved) && (await redraw())?.())
-				: applied
+				? done?.then(async () => rowPropReads(repeat).some(painted.moved) && (await redraw())?.())
+				: done
 			)?.catch(() => {});
 		};
 		// No gesture changes a fixed prop list, so its row code loads when idle.
@@ -402,8 +402,7 @@ export function wireKeyedRepeats(
 					// Rows still being drawn hold an earlier write.
 					if (typeof pending === 'object') pending = pending.then(() => drawRows(cell!.mint!)!);
 					const settled = settledMint();
-					if (settled && !firstDuplicateRepeatKey(repeat, readKeyedRepeatCollection(input.graph, repeat)))
-						apply(settled.mint);
+					if (settled && !firstDuplicateRepeatKey(repeat, latest())) apply(settled.mint);
 				} catch {}
 			},
 		});
@@ -786,7 +785,7 @@ export function movedSincePaint(graph: Pick<RuntimeGraph, 'read'>, repeats: Read
 		return served.has(key) && served.get(key) !== text(read);
 	};
 	if (rowProps)
-		moved.values = [...new Set(repeats.flatMap(rowPropReads))].flatMap((read) => {
+		moved.values = repeats.flatMap(rowPropReads).flatMap((read) => {
 			try {
 				return [[read, itemCopy(graph.read(read.graphNodeId, read.path))]];
 			} catch {
@@ -814,9 +813,9 @@ function slotReadGroups(repeat: ResumeKeyedRepeatRecord): SlotRead[][] {
 		),
 	);
 }
-function rowSlotReads(repeat: ResumeKeyedRepeatRecord): SlotRead[] {
+function rowSlotReads(repeat: ResumeKeyedRepeatRecord) {
 	return slotReadGroups(repeat).flat().concat(rowPropReads(repeat));
 }
-function rowPropReads(repeat: ResumeKeyedRepeatRecord): SlotRead[] {
+function rowPropReads(repeat: ResumeKeyedRepeatRecord) {
 	return (rowProps && repeat.rowTemplate?.propSlots?.flatMap((slot) => slot.reads)) || [];
 }

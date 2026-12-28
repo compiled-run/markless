@@ -44,7 +44,7 @@ import { collectObjectPatternAliases } from './collect-aliases.ts';
 import { getFrameworkApiForCall } from './imports.ts';
 import { constantPropValue } from './constant-props.ts';
 import { repeatRowBindsName } from './collect-repeat.ts';
-import { readsRowItem, rowItemRead } from './row-item-read.ts';
+import { readsRowItem, readsRowKeyOnly, rowItemRead } from './row-item-read.ts';
 import { collectRowLocalReads } from './row-local-reads.ts';
 import { tagRenderedProp } from './prop-tag.ts';
 import { tagNamesValue, tagTarget } from './tag-target.ts';
@@ -719,6 +719,9 @@ function componentPropBindings(
 				? { readsRow: true as const }
 				: {}),
 			...(rowFollows ? { rowFollows } : {}),
+			...(expression && opaqueSource === source && readsRowKeyOnly(expression as Node, state)
+				? { rowKeyText: true as const }
+				: {}),
 			...(fixedValue ? { fixedValue: true as const, ...fixedValue } : {}),
 			...(NATIVE_FACTS ? nativeExpressionOf(expression, state) : {}),
 			...(constant?.value.ok ? { buildTimeValue: { value: constant.value.value } } : {}),
