@@ -172,10 +172,7 @@ export async function buildClientInChildProcess(
 			return { differs: JSON.parse(readFileSync(handoffFile, 'utf8')) as string[] };
 		const reason = exit && failureReason(handoffFile);
 		if (reason) {
-			const failure = new Error(`MARKLESS_CLIENT_BUILD_FAILED: the client build failed.\n\n${reason}`);
-			// This process's own stack would stand between the author and the last thing printed, the error itself.
-			failure.stack = failure.message;
-			throw failure;
+			throw withoutStack(`MARKLESS_CLIENT_BUILD_FAILED: the client build failed.\n\n${reason}`);
 		}
 		if (exit)
 			throw new Error(
@@ -187,28 +184,47 @@ export async function buildClientInChildProcess(
 	}
 }
 
-const SHOWN_FAILURES = 5;
+/** A failed build's errors as one error that lists each once; the bundler's own lists a file once for every way it is read. */
+export function readableBuildFailure(error: unknown): unknown {
+	const { errors } = (error ?? {}) as { errors?: unknown };
+	return Array.isArray(errors) && errors.length > 0 ? withoutStack(`The build failed.\n\n${clientBuildFailureReason(error)}`) : error;
+}
 
-/** What stopped the build, for its last line: each error once, without the stacks printed above it. */
+// Our own stack would stand between the author and the last thing printed, the error itself.
+function withoutStack(message: string): Error {
+	const failure = new Error(message);
+	failure.stack = message;
+	return failure;
+}
+
+/** What stopped the build, in full, as this is all that is printed of it: each error once. */
 export function clientBuildFailureReason(error: unknown): string {
 	const { errors } = (error ?? {}) as { errors?: unknown };
-	const reasons = [
-		...new Set((Array.isArray(errors) && errors.length > 0 ? errors : [error]).map(failureText)),
-	];
-	const more = reasons.length - SHOWN_FAILURES;
-	return [
-		...reasons.slice(0, SHOWN_FAILURES),
-		...(more > 0 ? [`${more} more ${more === 1 ? 'error is' : 'errors are'} printed above.`] : []),
-	].join('\n\n');
+	const reasons = new Map<string, string>();
+	for (const each of Array.isArray(errors) && errors.length > 0 ? errors : [error]) {
+		const text = failureText(each);
+		if (!reasons.has(text)) reasons.set(text, text + stackBelow(each));
+	}
+	return [...reasons.values()].join('\n\n');
+}
+
+// Our own errors say what to change; one a plugin or a config threw is found by its stack.
+function stackBelow(error: unknown): string {
+	const { message, stack } = (error ?? {}) as { message?: unknown; stack?: unknown };
+	if (typeof stack !== 'string' || (typeof message === 'string' && message.startsWith('MARKLESS_'))) return '';
+	const frames = stack.split('\n').filter((line) => line.startsWith('    at '));
+	return frames.length > 0 ? `\n${frames.join('\n')}` : '';
 }
 
 function failureText(error: unknown): string {
-	const { message, id, loc } = (error ?? {}) as {
+	const { message, id, loc, frame } = (error ?? {}) as {
 		message?: unknown;
 		id?: unknown;
 		loc?: { line?: unknown; column?: unknown };
+		frame?: unknown;
 	};
-	const text = typeof message === 'string' && message ? message : String(error);
+	const said = typeof message === 'string' && message ? message : String(error);
+	const text = typeof frame === 'string' && frame.trim() && !said.includes(frame) ? `${said}\n${frame.trimEnd()}` : said;
 	const file = typeof id === 'string' ? id.replace(/[?#].*$/s, '') : '';
 	if (!file || text.includes(file)) return text;
 	const place =

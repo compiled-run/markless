@@ -1,4 +1,4 @@
-import { execFileSync, spawn } from 'node:child_process';
+import { execFileSync, spawn, spawnSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
 import { createServer, type AddressInfo } from 'node:net';
 import { mkdtemp, readdir, readFile, realpath, rm, writeFile } from 'node:fs/promises';
@@ -20,14 +20,14 @@ import {
 
 const packages = join(import.meta.dirname, '../..');
 
-async function writeConfig(app: string, pidLog: string) {
+async function writeConfig(app: string, pidLog: string, logLevel = 'silent') {
 	await writeFile(
 		join(app, 'vite.config.ts'),
 		`import { appendFileSync } from 'node:fs';
 import { markless } from ${JSON.stringify(join(packages, 'core/src/vite.ts'))};
 import { router } from ${JSON.stringify(join(packages, 'router/src/vite/index.ts'))};
 export default {
-	logLevel: 'silent',
+	logLevel: '${logLevel}',
 	plugins: [
 		markless(),
 		router(),
@@ -112,6 +112,35 @@ test('a failed client build ends with the error itself, once per file', { timeou
 	}
 });
 
+test.each(['1', '0'])(
+	'what a failed build prints has its report once, with the line of code and no stack (own process: %s)',
+	{ timeout: 120_000 },
+	async (ownProcess) => {
+		const scratch = await realpath(await mkdtemp(join(tmpdir(), 'markless-client-report-')));
+		try {
+			const app = join(scratch, 'app');
+			await generateBuildScaleApp({ dir: app, pages: 1, components: 1, perPage: 1, layers: 1 });
+			await writeConfig(app, join(scratch, 'pids.txt'), 'info');
+			await writeFile(
+				join(app, 'pages/broken.tsui'),
+				'export default function Broken() @{\n\t<p>one</p>\n\t<p>two</p>\n}\n',
+			);
+			const { status, stdout, stderr } = spawnSync(
+				process.execPath,
+				[join(packages, '../node_modules/vite-plus/bin/vp'), 'build'],
+				{ cwd: app, encoding: 'utf8', env: { ...process.env, NO_COLOR: '1', [SEPARATE_CLIENT_BUILD_ENV]: ownProcess } },
+			);
+			const printed = stdout + stderr;
+			expect(status).toBe(1);
+			expect(printed.match(/MARKLESS_BLOCK_SIBLING_NODES: /g)).toHaveLength(1);
+			expect(printed.match(/> 3 \| /g)).toHaveLength(1);
+			expect(printed).not.toMatch(/^ +at /m);
+		} finally {
+			await rm(scratch, { recursive: true, force: true });
+		}
+	},
+);
+
 // Rolldown frees a build's native memory only when its process exits, so the client graph builds in a child process.
 test(
 	'a config-file build runs the client environment in its own process and ships the same files',
@@ -150,14 +179,15 @@ test(
 	},
 );
 
-test('a build failure names a file its message leaves out, and a long list is cut short', () => {
+test('a build failure names a file its message leaves out, shows a stack only for errors that are not ours, and lists each once', () => {
 	const loc = { line: 3, column: 4 };
 	expect(
 		clientBuildFailureReason({ message: 'all', errors: [{ message: 'bad link', id: '/app/a.tsui?x', loc }] }),
 	).toBe('/app/a.tsui:3:4: bad link');
-	expect(clientBuildFailureReason(new Error('no config'))).toBe('no config');
-	const errors = Array.from({ length: 7 }, (_, index) => ({ message: `error ${index}` }));
-	expect(clientBuildFailureReason({ errors })).toMatch(/error 4\n\n2 more errors are printed above\.$/);
+	expect(clientBuildFailureReason(new Error('no config'))).toMatch(/^no config\n    at /);
+	expect(clientBuildFailureReason(new Error('MARKLESS_BAD: change it'))).toBe('MARKLESS_BAD: change it');
+	const errors = Array.from({ length: 7 }, (_, index) => ({ message: `error ${index % 6}` }));
+	expect(clientBuildFailureReason({ errors })).toBe([0, 1, 2, 3, 4, 5].map((index) => `error ${index}`).join('\n\n'));
 });
 
 const fakeBuilder = (inlineConfig: Record<string, unknown>, build: Record<string, unknown> = {}) =>

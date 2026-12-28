@@ -38,7 +38,6 @@ try {
 	writeFileSync(request.handoffFile, JSON.stringify(await plugin.api.buildClientOnly(builder)));
 	process.exit(0);
 } catch (error) {
-	console.error(error);
 	writeFileSync(request.handoffFile, JSON.stringify(clientBuildFailureReason(error)));
 	process.exit(1);
 }
