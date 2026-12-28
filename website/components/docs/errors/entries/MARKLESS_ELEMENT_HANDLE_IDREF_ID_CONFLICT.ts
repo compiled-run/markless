@@ -3,22 +3,23 @@ import type { ErrorEntry } from '../types.ts';
 
 export const entry: ErrorEntry = {
 	code: 'MARKLESS_ELEMENT_HANDLE_IDREF_ID_CONFLICT',
-	title: 'An element named by an IDREF cannot also declare an id',
+	title: 'The id of an element that another one names is worked out in place',
 	area: 'state',
 	packageName: '@markless/compiler',
 	stage: 'compile',
 	severity: 'error',
-	description: 'An element named by an IDREF cannot also declare an id: a Markless build error.',
+	description:
+		'The id of an element that another one names is worked out in place: a Markless build error.',
 	printed: [
-		'MARKLESS_ELEMENT_HANDLE_IDREF_ID_CONFLICT: Cannot mint the id for el={<handleName>} because this element already declares an id attribute.',
-		'An IDREF position is written from the id the compiler mints for the bound element. A second, authored id on the same element would emit two id attributes and leave the relationship pointing at whichever one the HTML parser kept.',
-		'Remove the authored id from this element, or drop the element() handle and write the IDREF attribute with your own id string.',
+		'MARKLESS_ELEMENT_HANDLE_IDREF_ID_CONFLICT: Cannot read the id of el={<handleName>} where another element names it: it is neither a fixed text nor a prop.',
+		'What names the element writes the same id, and may be drawn first. A fixed text or a prop is known by then; a value worked out on the element is not.',
+		'Write the id as a fixed text or pass it in as a prop, or leave it out: Markless then gives the element one.',
 		'https://markless.dev/errors/MARKLESS_ELEMENT_HANDLE_IDREF_ID_CONFLICT',
 	],
 	structured: true,
-	why: 'An IDREF position is written from the id the compiler mints for the bound element. A second, authored id on the same element would emit two id attributes and leave the relationship pointing at whichever one the HTML parser kept.',
+	why: 'What names the element writes the same id, and may be drawn first. A fixed text or a prop is known by then; a value worked out on the element is not.',
 	suggestion:
-		'Remove the authored id from this element, or drop the element() handle and write the IDREF attribute with your own id string.',
+		'Write the id as a fixed text or pass it in as a prop, or leave it out: Markless then gives the element one.',
 	sources: [
 		{
 			id: 'f0',

@@ -1,6 +1,6 @@
 import { isProjectedChildren } from './attach-start.ts';
 import { PROTOCOL_GLOBAL_EVENT_OWNER_ATTRIBUTE } from '@markless/serializer/protocol-global-events';
-import { protocolTextMark } from '@markless/serializer';
+import { PROTOCOL_PROP_GRAPH_NODE_PREFIX, protocolTextMark } from '@markless/serializer';
 import {
 	ENUMERATED_BOOLEAN_ATTRIBUTE,
 	marklessAttributeValue as attributeText,
@@ -57,6 +57,7 @@ import type {
 	SemanticExpression,
 	SemanticMarkupArtifact,
 	SemanticMarkupChunk,
+	ElementOwnId,
 	SemanticMarkupResidue,
 	SemanticMarkupSlot,
 	SelectedOptionOperands,
@@ -733,14 +734,14 @@ function emitNode(
 	// The element an IDREF names carries the minted id. It is written before the
 	// authored attributes so the pair is emitted from one record, never from an
 	// author-visible string.
-	const mintedIdHandle = mintedElementIdHandle(context, node, elementAttributes);
-	if (mintedIdHandle) {
+	const mintedId = mintedElementId(context, node, elementAttributes, repeat, builder.componentName);
+	if (mintedId) {
 		append(builder, ' id="');
 		addSlot(builder, {
 			kind: 'attribute',
 			name: 'id',
 			coordinate: { kind: 'child-index', path },
-			residue: { kind: 'element-handle-id', handleGraphNodeId: mintedIdHandle },
+			residue: mintedId,
 			alwaysPresent: true,
 		});
 		append(builder, '"');
@@ -791,6 +792,7 @@ function emitNode(
 				spreadClassResidue = memberResidue(residue, 'class');
 				if (spreadClassResidue && !excludeNames.includes('class')) excludeNames.push('class');
 			}
+			if (mintedId?.ownId && !excludeNames.includes('id')) excludeNames.push('id');
 			if (showsOnlyOption && !excludeNames.includes('value')) excludeNames.push('value');
 			else if (showsSpreadValue && !excludeNames.includes('value')) {
 				const value = memberResidue(residue, 'value');
@@ -837,6 +839,7 @@ function emitNode(
 			isCssAnchorAttribute(name)
 		)
 			continue;
+		if (name === 'id' && mintedId) continue;
 		const idrefHandles = elementHandleIdrefTarget(context, node, name);
 		if (idrefHandles) {
 			// An omittable reference writes the whole attribute or nothing, rather
@@ -1358,23 +1361,28 @@ function idrefOmittable(handles: ReadonlyArray<string>): boolean {
 }
 
 /**
- * The handle whose minted id this element must carry, because at least one
- * IDREF position named it. An authored id on the same element would emit two id
- * attributes, so that is refused rather than silently resolved.
+ * The id this element must carry because at least one IDREF position named it:
+ * the author's own where there is one, else the minted one. An authored id the
+ * IDREF side could not read the same way is refused.
  */
-function mintedElementIdHandle(
+function mintedElementId(
 	context: CollectionContext,
 	node: Node,
 	attributes: ReadonlyArray<JSXAttributeItem>,
-): string | undefined {
+	repeat: { readonly id: string; readonly itemName: string } | null,
+	componentName: string,
+): Extract<SemanticMarkupResidue, { readonly kind: 'element-handle-id' }> | undefined {
 	const hostNodeId = context.hostIds.get(node);
 	if (!hostNodeId) return undefined;
 	const idref = context.graph.elementHandleIdrefs.find(
 		(candidate) => candidate.boundHostNodeId === hostNodeId,
 	);
 	if (!idref) return undefined;
+	const minted = { kind: 'element-handle-id', handleGraphNodeId: idref.handleGraphNodeId } as const;
 	const authoredId = attributeNamed(attributes, 'id');
-	if (authoredId) {
+	const forPhone = NATIVE_FACTS && context.nativeFacts;
+	const ownId = forPhone ? null : elementOwnId(context, attributes, authoredId, repeat, componentName);
+	if (authoredId && !ownId) {
 		context.graph.diagnostics.push(
 			idrefElementHandleIdConflictDiagnostic({
 				handleName: idref.handleName,
@@ -1383,7 +1391,36 @@ function mintedElementIdHandle(
 		);
 		return undefined;
 	}
-	return idref.handleGraphNodeId;
+	return ownId ? { ...minted, ownId } : minted;
+}
+
+function elementOwnId(
+	context: CollectionContext,
+	attributes: ReadonlyArray<JSXAttributeItem>,
+	authoredId: ReturnType<typeof attributeNamed>,
+	repeat: { readonly id: string; readonly itemName: string } | null,
+	componentName: string,
+): ElementOwnId | null {
+	if (authoredId && !isSpreadAttribute(authoredId)) {
+		const expression = unwrapExpressionContainer(authoredId.value);
+		const literal = staticAttributeValue('id', expression);
+		if (literal) return typeof literal.value === 'string' ? { value: literal.value } : null;
+		return expression ? propRead(expressionResidue(expression, context, repeat, componentName)) : null;
+	}
+	const spreads = attributes.filter(isSpreadAttribute);
+	for (const spread of spreads.reverse()) {
+		if (spreadExclusions(spread, [], context).excludeNames.includes('id')) continue;
+		const props = expressionResidue(spread.argument, context, repeat, componentName);
+		const read = propRead(memberResidue(props, 'id'));
+		if (read) return read;
+	}
+	return null;
+}
+
+function propRead(residue: SemanticMarkupResidue | null): ElementOwnId | null {
+	return residue?.kind === 'graph-read' && residue.graphNodeId.startsWith(PROTOCOL_PROP_GRAPH_NODE_PREFIX)
+		? { graphNodeId: residue.graphNodeId, path: residue.path }
+		: null;
 }
 
 function directClassMatch(
@@ -1438,12 +1475,15 @@ function emitDynamicHost(
 	const ownedGlobalEvents = globalEventOwnerValue(elementAttributes);
 	if (ownedGlobalEvents) staticAttributes[PROTOCOL_GLOBAL_EVENT_OWNER_ATTRIBUTE] = ownedGlobalEvents;
 	const declaredAttributeNames = attributeNames(elementAttributes);
+	const mintedId = mintedElementId(context, node, elementAttributes, repeat, builder.componentName);
 	for (const attribute of elementAttributes) {
 		if (isSpreadAttribute(attribute)) {
+			const { excludeNames } = spreadExclusions(attribute, declaredAttributeNames, context);
+			if (mintedId?.ownId && !excludeNames.includes('id')) excludeNames.push('id');
 			attributeSlots.push({
 				kind: 'spread',
 				residue: expressionResidue(attribute.argument, context, repeat, builder.componentName),
-				excludeNames: spreadExclusions(attribute, declaredAttributeNames, context).excludeNames,
+				excludeNames,
 			});
 			continue;
 		}
@@ -1461,6 +1501,7 @@ function emitDynamicHost(
 			isCssAnchorAttribute(name)
 		)
 			continue;
+		if (name === 'id' && mintedId) continue;
 		const idrefHandles = elementHandleIdrefTarget(context, node, name);
 		if (idrefHandles) {
 			attributeSlots.push({
@@ -1496,14 +1537,7 @@ function emitDynamicHost(
 			});
 		}
 	}
-	const mintedIdHandle = mintedElementIdHandle(context, node, elementAttributes);
-	if (mintedIdHandle) {
-		attributeSlots.push({
-			kind: 'attribute',
-			name: 'id',
-			residue: { kind: 'element-handle-id', handleGraphNodeId: mintedIdHandle },
-		});
-	}
+	if (mintedId) attributeSlots.push({ kind: 'attribute', name: 'id', residue: mintedId });
 	if (context.styleScopeClass) {
 		staticAttributes.class = staticAttributes.class
 			? `${staticAttributes.class} ${context.styleScopeClass}`

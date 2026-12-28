@@ -1,3 +1,4 @@
+import { collectOwnIds } from '../semantic-graph/own-ids.ts';
 import {
 	renderAddressedHostNodeIds,
 	foldInertHosts,
@@ -96,6 +97,7 @@ export function collectPublicRenderComponentDefinitions(
 		renderData: input.renderData,
 	});
 	const pageSpaceGraphNodeIds = pageSpaceStateNodeIds(input);
+	const ownIds = collectOwnIds(input.semanticGraph, input.source.importedModuleInterfaces);
 	return withoutSiblingDerives([...componentNames].flatMap((componentName) => {
 		const componentNode = componentMap.get(componentName);
 		const componentRoot = componentNode ? firstComponentRoot(componentNode) : null;
@@ -115,7 +117,9 @@ export function collectPublicRenderComponentDefinitions(
 				...edge.props.map((prop) => prop.name),
 				...(text || texts ? [PROJECTION_PROP_NAME] : []),
 			]);
+			const edgeOwnIds = ownIds.ofEdge(edge);
 			return {
+				...(edgeOwnIds.length > 0 ? { ownIds: edgeOwnIds } : {}),
 				...projectionProp(
 					input.source.source,
 					edge.sourceSpan ? componentInvocations.get(edge.sourceSpan.start) : undefined,
