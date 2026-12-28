@@ -8,7 +8,7 @@
 				"docs /",
 				"jsGzipBytes"
 			],
-			"delta": 142,
+			"delta": 427,
 			"reason": "storage() counts its cookies before it saves, so long text is kept and requests stay under a header limit",
 			"date": "2026-12-28"
 		},
@@ -20,7 +20,7 @@
 				"docs /concepts/state",
 				"jsGzipBytes"
 			],
-			"delta": 142,
+			"delta": 427,
 			"reason": "storage() counts its cookies before it saves, so long text is kept and requests stay under a header limit",
 			"date": "2026-12-28"
 		},
@@ -32,7 +32,7 @@
 				"docs /ui/accordion",
 				"jsGzipBytes"
 			],
-			"delta": 142,
+			"delta": 427,
 			"reason": "storage() counts its cookies before it saves, so long text is kept and requests stay under a header limit",
 			"date": "2026-12-28"
 		},
@@ -44,7 +44,7 @@
 				"mdx /docs/getting-started",
 				"jsGzipBytes"
 			],
-			"delta": 90,
+			"delta": 360,
 			"reason": "storage() counts its cookies before it saves, so long text is kept and requests stay under a header limit",
 			"date": "2026-12-28"
 		},
