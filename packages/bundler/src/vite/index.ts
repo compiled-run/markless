@@ -47,7 +47,7 @@ import { nativePackingPlugins } from '../build/native-packing.ts';
 import { fileModulesPlugins, isViteAssetModule } from './tracked-files-plugin.ts';
 import { DEPRECATED_NATIVE_PACKING_WARNING, nativePackingEnabled } from '../packing-option.ts';
 import {
-	excludeSourceShippedDeps,
+	prepareInstalledPackages,
 	includeOptimizedDeps,
 	runtimeFunctionSpecifiers,
 } from '../optimized-deps.ts';
@@ -854,7 +854,7 @@ async function prepareDevDependencies(config: UserConfig): Promise<void> {
 		STORAGE_FREE_RESUME_ENTRY_SPECIFIER,
 		...(await runtimeFunctionSpecifiers()),
 	]);
-	await excludeSourceShippedDeps(config);
+	await prepareInstalledPackages(config);
 }
 
 async function buildMarklessEnvironments(builder: ViteBuilder, options: MarklessViteOptions) {

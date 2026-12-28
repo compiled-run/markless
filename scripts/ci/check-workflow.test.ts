@@ -102,6 +102,14 @@ describe('merge-queue-only lanes', () => {
 	});
 });
 
+test('a lane split over a matrix that saves its own marker fails the check', () => {
+	const found = problems((workflow) => {
+		const save = { name: 'Save the marker', uses: 'actions/cache/save@v4' };
+		workflow.jobs['perf-guards']!.steps!.push(save);
+	});
+	expect(found).toContain('Lane `perf-guards` saves a cache marker from inside its own matrix');
+});
+
 describe('self-hosted routing', () => {
 	test('a step that needs root in a job a self-hosted runner can take fails the check', () => {
 		const found = problems((workflow) => {

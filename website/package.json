@@ -15,6 +15,7 @@
 		"audio:verify": "node scripts/audio/verify.ts",
 		"two-apps": "node scripts/two-apps.ts",
 		"examples-pass": "node --experimental-strip-types scripts/examples-pass.ts",
+		"prepare": "node tooling/errors.ts --lists",
 		"route-types": "node scripts/write-route-types.ts",
 		"typecheck": "pnpm run route-types && pnpm run typecheck:tsui",
 		"typecheck:tsui": "tsc -p tsconfig.check.json --runExternalCode --noEmit"
