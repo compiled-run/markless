@@ -1,0 +1,31 @@
+import type { PropsOf } from '@markless/core';
+import { shared, state } from '@markless/core';
+import { Button } from './button.tsui';
+
+export const shelf = shared(
+	() => {
+		const box = state({ sold: 0 });
+		return { ...box };
+	},
+	{ scope: 'subtree' },
+);
+
+/** Holds the same kind of shared value as the row around it. */
+function Inner({ children, ...rest }: PropsOf<'button'>) @{
+	const own = shelf();
+	<span data-inner={own.sold}><Button {...rest}>{children}</Button></span>
+}
+
+function Sell({ name }: { name: string }) @{
+	const around = shelf();
+	<Inner data-at={'sell-' + name} onClick={() => (around.sold = around.sold + 1)}>{name}</Inner>
+}
+
+function Shelf({ name }: { name: string }) @{
+	const own = shelf();
+	<li data-shelf={name}><b data-sold>{own.sold}</b><Sell name={name} /></li>
+}
+
+export default function Shelves() @{
+	<ul>@for (const name of ['a', 'b']; key name) { <Shelf name={name} /> }</ul>
+}
