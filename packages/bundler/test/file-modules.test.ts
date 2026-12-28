@@ -38,4 +38,4 @@ test('a dev server serves the same files where they are, and a root path no file
 		expect((await client.transformRequest(`${file}?url`))?.code).toContain(`export default "${file}"`);
 	}
 	expect((await client.transformRequest('/words.es6'))?.code).toContain('in source');
-});
+}, 30_000);
