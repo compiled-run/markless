@@ -39,3 +39,14 @@ test('a build names the file and line of an import that leads to no file, and th
 	await expect(built).rejects.toThrow(`${join(root, 'pages/index.tsui')}:1:20`);
 	await expect(built).rejects.toThrow('Did you mean "../components/Notice.tsui"?');
 });
+
+test('a build names the file and line of a re-export that leads to no file', async () => {
+	await writeFile(join(root, 'components/parts.ts'), "export { default as Notice } from './Notcie.tsui';\n");
+	await writeFile(
+		join(root, 'pages/index.tsui'),
+		"import { Notice } from '../components/parts.ts';\n\nexport default function Home() @{\n\t<main>\n\t\t<Notice />\n\t</main>\n}\n",
+	);
+	const built = buildFixture({ root });
+	await expect(built).rejects.toThrow(`${join(root, 'components/parts.ts')}:1:35`);
+	await expect(built).rejects.toThrow('Did you mean "./Notice.tsui"?');
+});

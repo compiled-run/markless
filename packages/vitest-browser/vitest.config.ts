@@ -54,6 +54,8 @@ export default defineProject({
 		// Serial on purpose: 136 files sharing one dev server push cold demand-loaded
 		// symbol modules past the 1000ms poll ceiling (green 2/2 serial, ~9 red parallel).
 		fileParallelism: false,
+		// A test is a chain of short waits; Vitest's 50 ms step was about a quarter of the slowest files' time.
+		expect: { poll: { interval: 10 } },
 		browser: {
 			enabled: true,
 			headless: true,

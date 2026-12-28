@@ -1,8 +1,7 @@
-// An app that is on no disk: the host is handed its files and answers for nothing else.
+// An app that is on no disk: one plugin serves its files, as Vite's own plugins serve a disk's.
 import { existsSync } from 'node:fs';
 import { dirname, join, resolve } from 'pathe';
 import type { Plugin } from 'vite';
-import type { BuildHost } from '../../src/build-host.ts';
 import { markless, type MarklessViteOptions } from '../../src/vite/index.ts';
 import { marklessSourceAliases } from '../helpers.ts';
 
@@ -44,31 +43,8 @@ export function App() @{
 		'export function Frame({ label }: { readonly label: string }) @{\n\t<i>{label}</i>\n}\n',
 };
 
-/** A host over the given files alone, noting which of them it was asked for. */
-function memoryHost(files: Map<string, string>) {
-	const asked = new Set<string>();
-	const has = (file: string) => {
-		if (files.has(file)) asked.add(file.slice(root.length + 1));
-		return files.has(file);
-	};
-	const read = new Set<string>();
-	const host: BuildHost = {
-		readText: (file) => {
-			if (has(file)) read.add(file.slice(root.length + 1));
-			return files.get(file);
-		},
-		isFile: has,
-		list: (folder) =>
-			[...files.keys()]
-				.filter((file) => dirname(file) === folder)
-				.map((file) => file.slice(folder.length + 1))
-				.sort(),
-	};
-	return { host, asked, read };
-}
-
-/** Serves the same files as modules, the way Vite's own plugins serve a disk's. */
-function memoryModules(files: Map<string, string>): Plugin {
+/** Serves the files as modules, noting which were asked for as text beside a compile. */
+function memoryModules(files: Map<string, string>, asked: Set<string>): Plugin {
 	return {
 		name: 'memory-modules',
 		enforce: 'pre',
@@ -83,7 +59,9 @@ function memoryModules(files: Map<string, string>): Plugin {
 			return files.has(id.split('?')[0]!) ? id : null;
 		},
 		load(id) {
-			const text = files.get(id.split('?')[0]!);
+			const [file, query] = id.split('?');
+			const text = files.get(file!);
+			if (query === 'raw') asked.add(file!.slice(root.length + 1));
 			if (text === undefined || (id.includes('?') && id.endsWith('.css'))) return null;
 			return id.endsWith('?raw') ? `export default ${JSON.stringify(text)}` : text;
 		},
@@ -93,14 +71,14 @@ function memoryModules(files: Map<string, string>): Plugin {
 export function appInMemory() {
 	if (existsSync(root)) throw new Error(`${root} is on this disk`);
 	const files = new Map(Object.entries(app).map(([file, text]) => [join(root, file), text]));
-	const { host, asked, read } = memoryHost(files);
-	const options = { executionLog: 'never', compileCache: false, host } as MarklessViteOptions;
+	const asked = new Set<string>();
+	const options = { executionLog: 'never', compileCache: false } as MarklessViteOptions;
 	const config = {
 		root,
 		configFile: false as const,
 		logLevel: 'silent' as const,
-		plugins: [memoryModules(files), markless(options)],
+		plugins: [memoryModules(files, asked), markless(options)],
 		resolve: { alias: marklessSourceAliases(repoRoot) },
 	};
-	return { files, asked, read, config };
+	return { files, asked, config };
 }

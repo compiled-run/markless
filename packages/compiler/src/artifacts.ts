@@ -94,7 +94,8 @@ export type SemanticGraphInput = {
 	/**
 	 * Props of this module's components that some caller passes a value that changes, by component name, as the
 	 * build found across every caller; `true` when the compile cannot know its callers (a dev server). An `@if` such
-	 * a prop decides, whose content only running it can produce, renders that content in the browser.
+	 * a prop decides, whose content only running it can produce, renders that content in the browser. Left out when no
+	 * build looks, so a list drawn from an exported component's props counts as one that changes.
 	 */
 	readonly changingProps?: true | Readonly<Record<string, ReadonlyArray<string>>>;
 	/**
@@ -861,6 +862,8 @@ export type ModuleGraphInterfaceArtifact = {
 	readonly updateMoments?: true;
 	/** The events that can lose the page and that a handler cancels, or that send a form through the runtime, from inside an `@if`, `@try` or `@for` row of this module or of a component it renders. */
 	readonly blockCancels?: ReadonlyArray<string>;
+	/** A list of this module draws for its rows a component with a `@for` inside an `@if`, or that renders one with it. */
+	readonly closedRowLists?: true;
 	/** A component of this module resolves a shared() instance that outlives the page, itself or through a component it renders. */
 	readonly liveShared?: true;
 	/** A page of this module can hold a shared() definition: of this module, or of one it renders a component of. */
@@ -887,6 +890,8 @@ export type ModuleGraphInterfaceArtifact = {
 			readonly addressSteps?: ModuleGraphInterfaceElementCount;
 			// Absent on an interface built before this field existed, which reads as 'unknown'.
 			readonly constructReach?: ModuleGraphInterfaceConstructReach;
+			/** This component or one it renders holds a form field, or else an `@if` or `@switch`, which a row that draws it keeps while the rest changes. */
+			readonly rowHolds?: 'field' | 'branches';
 			/** A @try stands at the component's top level, outside every element it renders. */
 			readonly rootBoundary?: true;
 			readonly projection?: ModuleGraphInterfaceProjection;
@@ -898,6 +903,8 @@ export type ModuleGraphInterfaceArtifact = {
 			/** Props this component files into a widget callback slot. */
 			readonly callbackSlotProps?: ReadonlyArray<string>;
 			readonly armMaterial?: ModuleGraphInterfaceArmMaterial;
+			/** The paths any code reads of each prop (an empty path reads it whole; a prop not listed is never read); absent when unknown. */
+			readonly propReads?: Readonly<Record<string, ReadonlyArray<ReadonlyArray<string>>>>;
 			/** A handler this component or one it renders can reject past every @catch of its own, into its parent's. */
 			readonly rejectingHandlers?: true;
 			/** This component or one it renders has an `onIdle` record. */
@@ -932,6 +939,10 @@ export type ModuleGraphInterfaceArtifact = {
 			readonly liveShared?: true;
 			/** This component or one it renders has a `@for`. */
 			readonly rows?: true;
+			/** This component or one it renders has a `@for` inside an `@if`. */
+			readonly closedLists?: true;
+			/** This component shows the children it is handed in the rows of a list, or hands them to one that does. */
+			readonly childrenInRows?: true;
 			/** This component's module, or the module of one it renders, has a shared() definition, or may have one. */
 			readonly holdsShared?: true;
 			/** This component or one it renders has an async value the page asks its own address for after a save. */
@@ -1374,6 +1385,8 @@ export type SemanticKeyedRepeat = {
 	readonly itemPattern?: string;
 	readonly indexName?: string;
 	readonly collectionSource: string;
+	/** The collection as the author wrote it, when `collectionSource` has the locals of a row or branch replaced by their definitions. */
+	readonly writtenCollectionSource?: string;
 	readonly collectionGraphNodeId?: string;
 	readonly collectionPath: ReadonlyArray<string>;
 	/** The collection as a tree (native builds only). */
@@ -1393,6 +1406,8 @@ export type SemanticKeyedRepeat = {
 	readonly enclosingItemPath?: ReadonlyArray<string>;
 	// Set when a row's top level is not exactly one element: the browser tracks each row between row comments.
 	readonly rowRange?: true;
+	/** The row holds a form field, or else an `@if` or `@switch` below its own ones, itself or in a component. */
+	readonly rowHolds?: 'field' | 'branches';
 };
 
 // A reactive branch site (@if or @switch) sharing the unified document-order
@@ -2090,6 +2105,14 @@ export type SemanticHandlerStatement =
 	  }
 	| { readonly kind: 'unsupported'; readonly construct: string };
 
+/** The paths any reference reads of one async value (an empty path reads it whole), and whether a `@catch` can show its error. */
+export type SemanticServedValueRead = {
+	readonly graphNodeId: string;
+	readonly componentName?: string;
+	readonly paths: ReadonlyArray<ReadonlyArray<string>>;
+	readonly errorRead: boolean;
+};
+
 export type SemanticTemplateRead = {
 	readonly source: string;
 	/** The read's value as a tree (for a conditional class, its test). */
@@ -2538,6 +2561,8 @@ export type SemanticMarkupChunk = {
 	readonly hosts: ReadonlyArray<{
 		readonly hostNodeId: string;
 		readonly tagName: string;
+		/** A person can edit its content: it is written `contentEditable`. */
+		readonly editable?: true;
 		readonly coordinate: { readonly kind: 'child-index'; readonly path: ReadonlyArray<number> };
 		/** Where the element is written; collected only for native builds, which name it in build errors. */
 		readonly sourceSpan?: SourceSpan;
@@ -2691,6 +2716,8 @@ export type SemanticGraphArtifact = {
 		readonly keywordSpan?: SourceSpan;
 	}>;
 	readonly branchSites: ReadonlyArray<SemanticBranchSite>;
+	/** What code can read of each async value a component settles; the served payload carries only that. Omitted when the module has none. */
+	readonly servedValueReads?: ReadonlyArray<SemanticServedValueRead>;
 	readonly markup: SemanticMarkupArtifact;
 	/** With `authoredPositions` only. */
 	readonly authoredTexts?: import('./authored-positions.ts').AuthoredTexts;
@@ -3198,6 +3225,8 @@ export type PlannedSymbol =
 			readonly fieldFollows?: FieldFollows;
 			/** An async submit handler: a repeat of a submission it still runs is dropped. */
 			readonly submitsOnce?: true;
+			/** Its list (`onClick={[a, b]}`), when one of the handlers before the last can fail after it returned. */
+			readonly inList?: string;
 	  }
 	| {
 			readonly id: string;
@@ -3928,11 +3957,15 @@ export type RuntimeDemandMapArtifact = {
 	readonly armWidgets?: ReadonlyArray<string>;
 	/** An `@if`, a `@try` or a row of this module, or of one it renders, holds a handler that cancels an event which can lose the page, so a page the browser draws must be found from its root at the press; absent otherwise. */
 	readonly blockCancels?: true;
+	/** A list of this module draws for its rows a component with a `@for` inside an `@if`, or that renders one with it, so a new row must leave such a list to its `@if`; absent otherwise. */
+	readonly closedRowLists?: true;
 	/** Component rows whose list only props decide: `map` holds in place of this one while no caller changes the props `owners` name, which the build checks across every caller. Only the build-time pack planner reads it; absent otherwise. */
 	readonly propDecidedRows?: {
 		readonly owners: ReadonlyArray<{ readonly componentName: string; readonly props: ReadonlyArray<string> }>;
 		readonly map: RuntimeDemandMapArtifact;
 	};
+	/** Row code this module's start code has every list on the page load in place of `replaces`. Only the build-time pack planner reads it; absent otherwise. */
+	readonly rowStandIns?: ReadonlyArray<{ readonly replaces: string; readonly loads: string }>;
 };
 
 export type RuntimeDemandMapsArtifact = Record<RuntimeDemandClass, RuntimeDemandMapArtifact>;

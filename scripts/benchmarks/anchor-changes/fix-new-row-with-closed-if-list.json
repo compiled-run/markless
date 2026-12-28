@@ -1,0 +1,64 @@
+{
+	"changes": [
+		{
+			"surface": "perf-guards",
+			"path": [
+				"loadWeight",
+				"linux-x64",
+				"docs /",
+				"jsGzipBytes"
+			],
+			"delta": -10,
+			"reason": "the code that starts a new list row is shorter: its check for a list in a closed @if is left out where no list needs it",
+			"date": "2026-12-27"
+		},
+		{
+			"surface": "perf-guards",
+			"path": [
+				"loadWeight",
+				"linux-x64",
+				"docs /concepts/state",
+				"jsGzipBytes"
+			],
+			"delta": -10,
+			"reason": "the code that starts a new list row is shorter: its check for a list in a closed @if is left out where no list needs it",
+			"date": "2026-12-27"
+		},
+		{
+			"surface": "perf-guards",
+			"path": [
+				"loadWeight",
+				"linux-x64",
+				"docs /ui/accordion",
+				"jsGzipBytes"
+			],
+			"delta": -10,
+			"reason": "the code that starts a new list row is shorter: its check for a list in a closed @if is left out where no list needs it",
+			"date": "2026-12-27"
+		},
+		{
+			"surface": "perf-guards",
+			"path": [
+				"loadWeight",
+				"linux-x64",
+				"docs / scroll",
+				"jsGzipBytes"
+			],
+			"delta": 475,
+			"reason": "the playground's compiler works out which lists can draw a row that has another list in a closed @if; the playground worker bundled alone grows 549 B gzip, all of it compiler files",
+			"date": "2026-12-27"
+		},
+		{
+			"surface": "perf-guards",
+			"path": [
+				"loadWeight",
+				"linux-x64",
+				"docs /concepts/state scroll",
+				"jsGzipBytes"
+			],
+			"delta": 475,
+			"reason": "the playground's compiler works out which lists can draw a row that has another list in a closed @if; the playground worker bundled alone grows 549 B gzip, all of it compiler files",
+			"date": "2026-12-27"
+		}
+	]
+}

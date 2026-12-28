@@ -1,0 +1,16 @@
+{
+	"changes": [
+		{
+			"surface": "perf-guards",
+			"path": [
+				"loadWeight",
+				"linux-x64",
+				"docs /concepts/state",
+				"jsGzipBytes"
+			],
+			"delta": 49,
+			"reason": "What a page reads of a loaded value is narrowed in one new server file in packages/web/src; the docs playground lists every file there by name, about 49 B a row in CI run 52164758317. An app that loads no data does not load the file.",
+			"date": "2026-12-27"
+		}
+	]
+}

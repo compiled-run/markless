@@ -3,7 +3,6 @@
 // so such a dependency has no `import()` route at all: it is compiled here
 // through the pipeline's own two entry points and evaluated in process against
 // Vite's module-runner protocol.
-import { readFile } from 'node:fs/promises';
 import { isMarklessSourceFile } from '@markless/compiler/source-files';
 import { dirname, isAbsolute, join } from 'pathe';
 import { moduleRunnerTransform } from 'vite';
@@ -32,7 +31,9 @@ import {
 import { isRelativeImport as isRelative, normalizeVirtualId, pathname } from '../virtual-ids.ts';
 import {
 	createLinkedModuleInterfaces,
+	requiredText,
 	type DelegateSpecifierResolve,
+	type SourceText,
 } from './linked-interfaces.ts';
 
 // Every extension whose file is authored source rather than runnable JavaScript.
@@ -41,7 +42,12 @@ const isSourceModule = (file: string) => /\.(?:m|c)?tsx?$/.test(file) || isMarkl
 export type { DelegateSpecifierResolve };
 
 export type BuildDelegateLoader = {
-	load(source: string, resolve: DelegateSpecifierResolve, root?: string): Promise<unknown>;
+	load(
+		source: string,
+		resolve: DelegateSpecifierResolve,
+		root: string | undefined,
+		textOf: SourceText,
+	): Promise<unknown>;
 	clear(): void;
 };
 
@@ -84,21 +90,23 @@ export function createBuildDelegateLoader(): BuildDelegateLoader {
 		id: string,
 		resolve: DelegateSpecifierResolve,
 		root: string | undefined,
+		textOf: SourceText,
 	): Promise<string> {
 		const virtual = virtualSources.get(normalizeVirtualId(id));
 		if (virtual !== undefined) return virtual;
 		const sharedInlineSources = await sharedInlineSourcesModuleSource(normalizeVirtualId(id));
 		if (sharedInlineSources !== null) return sharedInlineSources;
 		const file = pathname(id);
-		const source = await readFile(file, 'utf8');
+		const source = await requiredText(textOf, file);
 		if (!isMarklessSourceFile(file)) return await stripEmittedTypes(source, file);
 		const importedModuleInterfaces = await linkedInterfaces.importedInterfacesFor(
 			file,
 			source,
 			resolve,
 			root,
+			textOf,
 		);
-		await learnModuleId(file, root, (path) => readFile(path, 'utf8').catch(() => undefined));
+		await learnModuleId(file, root, textOf);
 		const transformed = await transformTsrxModule({
 			filename: file,
 			moduleId: moduleIdFor(file, root),
@@ -121,22 +129,23 @@ export function createBuildDelegateLoader(): BuildDelegateLoader {
 		importer: string,
 		resolve: DelegateSpecifierResolve,
 		root: string | undefined,
+		textOf: SourceText,
 	): Promise<unknown> {
 		const virtualId = normalizeVirtualId(specifier);
-		if (isSharedInlineSourcesModuleId(virtualId)) return await load(virtualId, resolve, root);
+		if (isSharedInlineSourcesModuleId(virtualId)) return await load(virtualId, resolve, root, textOf);
 		const virtualOwner = marklessVirtualModuleSourceFile(virtualId, root);
 		if (virtualOwner) {
 			// A sibling minted by a module this loader has not compiled yet: compile
 			// the owner first, which is what registers the sibling's code.
-			if (!virtualSources.has(virtualId)) await load(virtualOwner, resolve, root);
-			return await load(virtualId, resolve, root);
+			if (!virtualSources.has(virtualId)) await load(virtualOwner, resolve, root, textOf);
+			return await load(virtualId, resolve, root, textOf);
 		}
 		const runtimeId = marklessRuntimeSpecifierId(specifier);
 		const resolved = runtimeId ?? (await resolvedSource(specifier, importer, resolve));
 		if (resolved === undefined) return await import(specifier);
 		if (!isAbsolute(pathname(resolved))) return await import(resolved);
 		return isSourceModule(pathname(resolved))
-			? await load(resolved, resolve, root)
+			? await load(resolved, resolve, root, textOf)
 			: await import(fileUrlFor(pathname(resolved)));
 	}
 
@@ -144,13 +153,14 @@ export function createBuildDelegateLoader(): BuildDelegateLoader {
 		id: string,
 		resolve: DelegateSpecifierResolve,
 		root: string | undefined,
+		textOf: SourceText,
 	): Promise<Record<string, unknown>> {
-		const code = await moduleCode(id, resolve, root);
+		const code = await moduleCode(id, resolve, root, textOf);
 		const file = pathname(id);
 		const transformed = await moduleRunnerTransform(code, null, file, code);
 		const exports: Record<string, unknown> = Object.create(null);
 		Object.defineProperty(exports, Symbol.toStringTag, { value: 'Module' });
-		const request = (dep: string) => importSpecifier(dep, file, resolve, root);
+		const request = (dep: string) => importSpecifier(dep, file, resolve, root, textOf);
 		const context: ModuleRunnerContext = {
 			[ssrModuleExportsKey]: exports,
 			[ssrImportKey]: request,
@@ -168,18 +178,21 @@ export function createBuildDelegateLoader(): BuildDelegateLoader {
 		return exports;
 	}
 
-	function load(id: string, resolve: DelegateSpecifierResolve, root: string | undefined) {
+	function load(
+		id: string,
+		resolve: DelegateSpecifierResolve,
+		root: string | undefined,
+		textOf: SourceText,
+	) {
 		const running = graph.get(id);
 		if (running) return running;
-		const started = evaluate(id, resolve, root);
+		const started = evaluate(id, resolve, root, textOf);
 		graph.set(id, started);
 		return started;
 	}
 
 	return {
-		load(source, resolve, root) {
-			return load(source, resolve, root);
-		},
+		load,
 		clear() {
 			graph = new Map();
 			virtualSources = new Map();

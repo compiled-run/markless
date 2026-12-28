@@ -44,7 +44,7 @@ export default defineProject({
 		// even serial (the p99 measurement above); every expect.poll in the lane
 		// gets the budget the slow environment actually needs, and fast machines
 		// still return on the first poll.
-		expect: { poll: { timeout: 5_000 } },
+		expect: { poll: { timeout: 5_000, interval: 10 } },
 		browser: {
 			enabled: true,
 			headless: true,

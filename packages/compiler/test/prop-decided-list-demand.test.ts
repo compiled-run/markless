@@ -38,3 +38,12 @@ test('component rows drawn from state always ask for the code that builds one', 
 	expect(asksForRows(map)).toBe(true);
 	expect(map.propDecidedRows).toBeUndefined();
 });
+
+test('a module whose start code loads the row code for fields and @ifs says so, also where its own list never changes', async () => {
+	const standIns = [{ replaces: 'web/fns/row-component-mint', loads: 'web/fns/row-arm-mint' }];
+	const plain = await demand(list('', 'panel.cards'));
+	expect(plain.rowStandIns).toBeUndefined();
+	const withField = await demand(list('', 'panel.cards').replace('<li>{item.label}</li>', '<li><input />{item.label}</li>'));
+	expect(withField.rowStandIns).toEqual(standIns);
+	expect(withField.propDecidedRows!.map.rowStandIns).toEqual(standIns);
+});

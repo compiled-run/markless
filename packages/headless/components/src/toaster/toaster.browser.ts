@@ -199,10 +199,10 @@ for (const mode of ['CSR', 'SSR'] as const)
 		// The browser reads the cancel before any handler code has loaded.
 		expect(key(el(Save), 'F8')).toBe(false);
 		await expect.poll(() => document.activeElement).toBe(el(Root));
-		expect(el(Root).hasAttribute('ui-expanded')).toBe(true);
+		await expect.poll(() => el(Root).hasAttribute('ui-expanded')).toBe(true);
 		expect(key(el(Root), 'Escape')).toBe(true);
 		await expect.poll(() => document.activeElement).toBe(el(Save));
-		expect(el(Root).hasAttribute('ui-expanded')).toBe(false);
+		await expect.poll(() => el(Root).hasAttribute('ui-expanded')).toBe(false);
 		// Outside the region Escape is someone else's.
 		key(el(Save), 'Escape');
 		await new Promise((resolve) => setTimeout(resolve, 50));

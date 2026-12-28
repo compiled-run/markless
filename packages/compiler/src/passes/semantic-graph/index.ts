@@ -1,5 +1,6 @@
 import { markUnshownBrowserWrites } from './browser-object-writes.ts';
 import { collectStorageLookups } from './storage-lookup.ts';
+import { collectServedValueReads, componentPropReadsOf, propReadsField } from './served-value-reads.ts';
 import { parseModule } from '../../js-ast.ts';
 import type { FunctionDeclaration, Node, Program, ProgramStatement } from '@markless/yuku/yuku';
 import type { JSXCodeBlock } from '@markless/yuku';
@@ -64,7 +65,7 @@ import { moduleRelayedProps, relayCancelDiagnostics } from './relayed-props.ts';
 import { callbackSlotPropsField, relayWidgetCallbackProps } from './widget-callback-relays.ts';
 import { elementOnlyAttributeDiagnostics } from './element-only-attributes.ts';
 import { armMaterialField } from './arm-material.ts';
-import { componentConstructReach, componentRootBoundary } from '../construct-reach.ts';
+import { componentConstructReach, componentRootBoundary, rowHolds } from '../construct-reach.ts';
 import { componentEdgeReads, pairedAsyncValues, showsAsyncChain } from '../paired-async-values.ts';
 import {
 	chunkElementCount,
@@ -87,6 +88,7 @@ import {
 	collectTemplateExpression,
 } from './collect-elements.ts';
 import { blockCancelFacts } from './block-cancels.ts';
+import { closedRowListFacts } from './closed-row-lists.ts';
 import { childrenAlwaysFacts } from './children-always.ts';
 import {
 	collectAssignment,
@@ -137,6 +139,7 @@ import {
 import { collectSemanticMarkup, componentStyleScopeClass } from './collect-markup.ts';
 import { moduleIdOf } from '../../module-id.ts';
 import { inlineNestedTemplateLocals } from './render-local-inline.ts';
+import { readsHidingName } from './row-body-names.ts';
 import { collectComponentsWithoutBlock } from './component-without-block.ts';
 import { collectDirectEvalDiagnostics } from './direct-eval.ts';
 import { collectMarkupInCode, holdsMarkup } from './markup-in-code.ts';
@@ -318,6 +321,12 @@ export function buildSemanticGraphSync(input: SemanticGraphInput): SemanticGraph
 	collectComputedWriteDiagnostics(state);
 	markUnshownBrowserWrites(state);
 	finalizeComputedDependencies(state);
+	const servedReadContext = {
+		semantic: state.semantic(),
+		componentEdges: graph.componentEdges,
+		importedModuleInterfaces: state.importedModuleInterfaces,
+	};
+	collectServedValueReads(graph, servedReadContext);
 	pairRowCollectionsWithRowValues(graph);
 	collectStorageLookups(state);
 	propagateAsyncComputedCapability(graph);
@@ -370,6 +379,7 @@ export function buildSemanticGraphSync(input: SemanticGraphInput): SemanticGraph
 		graph,
 		hostIds: state.hostIds,
 		nestedLocalSource: (expression, inRow) => inlineNestedTemplateLocals(expression, state, inRow),
+		readsHidingName: (expression) => readsHidingName(expression, state),
 		nativeFacts: NATIVE_FACTS ? state.nativeFacts : null,
 		foldedIfs: state.foldedIfs,
 		foldedTexts: state.foldedTexts,
@@ -422,9 +432,14 @@ export function buildSemanticGraphSync(input: SemanticGraphInput): SemanticGraph
 			? { importedModuleInterfaces: input.importedModuleInterfaces }
 			: {}),
 	};
-	for (const [at, repeat] of graph.keyedRepeats.entries())
-		if (!chunkRootIsOneElement(constructReachInput, `repeat:${repeat.id}:row`))
-			graph.keyedRepeats[at] = { ...repeat, rowRange: true };
+	for (const [at, repeat] of graph.keyedRepeats.entries()) {
+		const rowChunkId = `repeat:${repeat.id}:row`;
+		graph.keyedRepeats[at] = {
+			...repeat,
+			...(chunkRootIsOneElement(constructReachInput, rowChunkId) ? {} : { rowRange: true as const }),
+			...rowHoldsField(rowHolds(constructReachInput, rowChunkId)),
+		};
+	}
 	// Published for a module that routes a roster count into one of these props:
 	// the count is a placeholder until the page composes, and only this module
 	// knows what its own components do with the value once it lands.
@@ -448,6 +463,7 @@ export function buildSemanticGraphSync(input: SemanticGraphInput): SemanticGraph
 	const blockCancels = blockCancelFacts(graph, childrenAlways, input.importedModuleInterfaces);
 	const liveSharedComponents = componentsWithLiveShared(graph, input.importedModuleInterfaces);
 	const rowComponents = componentsWithRows(graph, input.importedModuleInterfaces);
+	const closedRowLists = closedRowListFacts(graph, input.importedModuleInterfaces);
 	const sharedRecordComponents = componentsWithSharedRecords(graph, input.importedModuleInterfaces);
 	const widgetComponents = componentsWithWidgets(graph, input.importedModuleInterfaces);
 	const seedingComponents = componentsSeedingShared(graph, input.importedModuleInterfaces);
@@ -491,6 +507,7 @@ export function buildSemanticGraphSync(input: SemanticGraphInput): SemanticGraph
 		...(blockCancels.inBlock.size > 0
 			? { blockCancels: [...new Set([...blockCancels.inBlock.values()].flatMap((names) => [...names]))].sort() }
 			: {}),
+		...(closedRowLists.inRow ? { closedRowLists: true as const } : {}),
 		...(liveSharedComponents.size > 0 ? { liveShared: true as const } : {}),
 		...(sharedRecordComponents.size > 0 ? { holdsShared: true as const } : {}),
 		render: {
@@ -537,6 +554,7 @@ export function buildSemanticGraphSync(input: SemanticGraphInput): SemanticGraph
 							}),
 						),
 						constructReach: componentConstructReach(constructReachInput, root.id),
+						...rowHoldsField(rowHolds(constructReachInput, root.id, 'any')),
 						...(componentRootBoundary(constructReachInput, root.id)
 							? { rootBoundary: true as const }
 							: {}),
@@ -555,6 +573,7 @@ export function buildSemanticGraphSync(input: SemanticGraphInput): SemanticGraph
 							rootChunkId: root.id,
 						}),
 						...armMaterialField(graph, component.name, chunks),
+						...propReadsField(componentPropReadsOf(servedReadContext, component.name)),
 						...(rejectingHandlers.has(component.name) ? { rejectingHandlers: true as const } : {}),
 						...(idleComponents.has(component.name) ? { idleRecords: true as const } : {}),
 						...(editComponents.has(component.name) ? { editRecords: true as const } : {}),
@@ -578,6 +597,8 @@ export function buildSemanticGraphSync(input: SemanticGraphInput): SemanticGraph
 							: {}),
 						...(liveSharedComponents.has(component.name) ? { liveShared: true as const } : {}),
 						...(rowComponents.has(component.name) ? { rows: true as const } : {}),
+						...(closedRowLists.components.has(component.name) ? { closedLists: true as const } : {}),
+						...(closedRowLists.childrenInRows.has(component.name) ? { childrenInRows: true as const } : {}),
 						...(sharedRecordComponents.has(component.name) ? { holdsShared: true as const } : {}),
 						...(widgetComponents.has(component.name) ? { widgets: true as const } : {}),
 						...(seedingComponents.has(component.name) ? { sharedSeeds: true as const } : {}),
@@ -780,6 +801,13 @@ function mergeComponentLocalDeclarations(state: WalkState): void {
 
 function walk(node: Node | null | undefined, state: WalkState): void {
 	if (!node) return;
+	const before = state.walkedAt;
+	state.walkedAt = node.start;
+	walkNodeAt(node, state);
+	state.walkedAt = before;
+}
+
+function walkNodeAt(node: Node, state: WalkState): void {
 	if (state.handledTemplateValues.has(node)) {
 		for (const child of childNodes(node)) walk(child, state);
 		return;
@@ -1150,3 +1178,5 @@ function moduleAsyncPlanes(
 		...(unsent ? { unsent: true as const } : {}),
 	};
 }
+
+const rowHoldsField = (holds: ReturnType<typeof rowHolds>) => (holds ? { rowHolds: holds } : {});

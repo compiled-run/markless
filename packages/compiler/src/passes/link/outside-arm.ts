@@ -1,5 +1,5 @@
 import type { LinkedBoundarySymbolsInput, RenderDataArtifact } from '../../artifacts.ts';
-import { slotChunkIds } from '../symbol-modules.ts';
+import { slotChunkIds } from '../semantic-graph/slot-chunks.ts';
 import { importedEdgeComponent } from './component-target.ts';
 
 type Slot = RenderDataArtifact['chunks'][number]['slots'][number];
