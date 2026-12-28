@@ -171,6 +171,7 @@ export function analyzeCaptures(input: CaptureAnalysisInput): CaptureAnalysisArt
 				: [],
 		),
 	);
+	const reportedAwaits = new Set<object>();
 	const diagnostics = [
 		...extractedSymbols.flatMap((symbol) => opaqueSlotDiagnostics(symbol, input)),
 		...localSymbols.flatMap((symbol, index) =>
@@ -181,7 +182,7 @@ export function analyzeCaptures(input: CaptureAnalysisInput): CaptureAnalysisArt
 				semantics,
 			),
 		),
-		...extractedSymbols.flatMap((symbol, index) => {
+		...extractedSymbols.flatMap((symbol, index): CaptureAnalysisDiagnostic[] => {
 			if (refusedByInliner.has(symbol.symbolId)) return [];
 			const { freeNames, analysisFailed } = semantics.read(
 				carriedSources.get(symbol.symbolId) ?? symbol.source,
@@ -194,11 +195,33 @@ export function analyzeCaptures(input: CaptureAnalysisInput): CaptureAnalysisArt
 			// failed symbol, using the existing unsupported-capture code because the
 			// author's problem is the same one. `freeNames` is empty on failure, so
 			// returning here also cannot drop a name-based diagnostic.
-			if (analysisFailed) return [unsupportedCaptureDiagnostic(symbol, undefined)];
+			const writtenIn =
+				index < localSymbols.length
+					? componentWrittenIn(input.symbolResolver.symbols[index], input.semanticGraph)
+					: undefined;
+			if (analysisFailed) {
+				const planned = input.symbolResolver.symbols[index];
+				const awaited = awaitedIn(
+					input.semanticGraph,
+					symbol.owner?.componentName ?? writtenIn ?? (planned && computedOwner(planned, input.semanticGraph)),
+				);
+				return awaited.length > 0
+					? awaited.flatMap((diagnostic) => {
+							if (reportedAwaits.has(diagnostic)) return [];
+							reportedAwaits.add(diagnostic);
+							return [{
+								...diagnostic,
+								code: AWAITED_VALUE_CODE,
+								phase: CAPTURE_ANALYSIS_PHASE,
+								passId: CAPTURE_ANALYSIS_PASS_ID,
+								source: symbol.source,
+							}];
+						})
+					: [unsupportedCaptureDiagnostic(symbol, undefined)];
+			}
 
 			// A child's symbol was written in the child's own file.
 			if (index >= localSymbols.length) return [];
-			const writtenIn = componentWrittenIn(input.symbolResolver.symbols[index], input.semanticGraph);
 			return componentScopeBindings.flatMap((binding) =>
 				freeNames.has(binding.name) && mayReach(symbol.owner?.componentName ?? writtenIn, binding) ? [unsupportedCaptureDiagnostic(symbol, binding)] : [],
 			);
@@ -2097,6 +2120,16 @@ function declarationOwnsSymbol(
 	return Boolean(span && range && range.start <= span.start && range.end >= span.end);
 }
 
+const computedOwner = (symbol: PlannedSymbol, graph: CaptureAnalysisInput['semanticGraph']) =>
+	'graphNodeId' in symbol
+		? graph.graphBindings.find(({ id }) => id === symbol.graphNodeId)?.componentName
+		: undefined;
+
+const awaitedIn = (graph: CaptureAnalysisInput['semanticGraph'], componentName: string | undefined) =>
+	(graph.awaitedInBody ?? []).flatMap((awaited) =>
+		componentName !== undefined && awaited.componentName === componentName ? [awaited.diagnostic] : [],
+	);
+
 // `binding` is the component-local the symbol was proven to read. It is absent
 // when the source itself could not be analyzed: there is no name to blame, but
 // the captures are unknown, which refuses for the same reason.
@@ -2368,6 +2401,8 @@ function parsedExpression(source: string): Node | null {
 		return null;
 	}
 }
+
+const AWAITED_VALUE_CODE = 'MARKLESS_AWAITED_VALUE_IN_BODY' as const;
 
 const UNREADABLE_SOURCE_REASON =
 	'the compiler could not read its source, so the values it captures across the resume boundary are unknown.';

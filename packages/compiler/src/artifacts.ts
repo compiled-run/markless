@@ -1586,6 +1586,14 @@ export type FieldFollows = {
 	readonly graphNodeIds: ReadonlyArray<string>;
 };
 
+/** A value a component body waits for, with the error to give when the browser needs it. */
+export type AwaitedInBody = {
+	readonly componentName?: string;
+	/** The state that starts from it. */
+	readonly stateName?: string;
+	readonly diagnostic: SemanticGraphDiagnostic;
+};
+
 export type SemanticGraphDiagnostic = CompilerDiagnostic & {
 	readonly code:
 		| 'MARKLESS_PARSE_ERROR'
@@ -1617,6 +1625,7 @@ export type SemanticGraphDiagnostic = CompilerDiagnostic & {
 		| 'MARKLESS_STATE_ELEMENT_HANDLE_UNSERIALIZABLE'
 		| 'MARKLESS_STATE_FUNCTION_UNSERIALIZABLE'
 		| 'MARKLESS_STATE_INITIAL_ASYNC_VALUE'
+		| 'MARKLESS_AWAITED_VALUE_IN_BODY'
 		| 'MARKLESS_STATE_CLASS_METHOD_CALL'
 		| 'MARKLESS_STATE_CLASS_METHOD_UNBOUND'
 		| 'MARKLESS_TYPE_STRIP_PARAMETER_PROPERTY'
@@ -2674,6 +2683,7 @@ export type SemanticGraphArtifact = {
 	}>;
 	/** Body statements that read async values and write a server-only prop: the server runs each once those values settle, before the response starts. */
 	readonly responseStatements?: ReadonlyArray<SemanticResponseStatement>;
+	readonly awaitedInBody?: ReadonlyArray<AwaitedInBody>;
 	readonly componentPropBindings: ReadonlyArray<SemanticComponentPropDeclaration>;
 	readonly componentEdges: ReadonlyArray<SemanticComponentEdge>;
 	readonly moduleImports: ReadonlyArray<SemanticModuleImport>;
@@ -3503,6 +3513,7 @@ export type CaptureAnalysisDiagnostic = CompilerDiagnostic & {
 	readonly code:
 		| 'MARKLESS_ASYNC_BOUNDARY_REQUIRED'
 		| 'MARKLESS_CAPTURE_UNSUPPORTED_VALUE'
+		| 'MARKLESS_AWAITED_VALUE_IN_BODY'
 		| 'MARKLESS_CAPTURE_OPAQUE_PROP'
 		| 'MARKLESS_BEHAVIOR_SYMBOL_EMIT_UNSUPPORTED'
 		| 'MARKLESS_EVENT_HANDLER_EMIT_UNSUPPORTED'

@@ -141,6 +141,7 @@ import {
 import { collectSemanticMarkup, componentStyleScopeClass } from './collect-markup.ts';
 import { moduleIdOf } from '../../module-id.ts';
 import { inlineNestedTemplateLocals, reportShownChangesNotRepeated } from './render-local-inline.ts';
+import { collectAwaitedInBody } from './awaited-in-body.ts';
 import { readsHidingName } from './row-body-names.ts';
 import { collectComponentsWithoutBlock } from './component-without-block.ts';
 import { collectDirectEvalDiagnostics } from './direct-eval.ts';
@@ -288,6 +289,8 @@ export function buildSemanticGraphSync(input: SemanticGraphInput): SemanticGraph
 		collectDirectSharedReferences(component, state);
 		walk(block, state);
 		reportShownChangesNotRepeated(component, state);
+		const awaited = collectAwaitedInBody(block, state);
+		if (awaited.length > 0) graph.awaitedInBody = [...(graph.awaitedInBody ?? []), ...awaited];
 		bodyStatementReads.push(...collectBodyStatementReads(component, state));
 		graph.diagnostics.push(
 			...collectDirectEvalDiagnostics({
