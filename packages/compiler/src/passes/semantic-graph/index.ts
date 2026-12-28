@@ -574,6 +574,8 @@ export function buildSemanticGraphSync(input: SemanticGraphInput): SemanticGraph
 						...projectionPlacementFields({
 							chunks: graph.markup.chunks,
 							branchSites: graph.branchSites,
+							componentEdges: graph.componentEdges,
+							importedModuleInterfaces: input.importedModuleInterfaces,
 							componentName: component.name,
 							rootChunkId: root.id,
 						}),
