@@ -240,9 +240,12 @@ export function collectElement(node: JSXElement, state: WalkState, walk: Semanti
 		hostNodeId = `h${state.nextHostId++}`;
 		state.hostIds.set(node, hostNodeId);
 		const hostSpan = NATIVE_FACTS && state.nativeFacts ? sourceSpan(node, state.filename) : undefined;
+		const inputType = tagName === 'input' ? writtenInputType(node) : 'text';
 		state.graph.hostNodes.push({
 			id: hostNodeId,
 			tagName: tagName ?? '*',
+			...(inputType === 'text' ? {} : { inputType }),
+			...(tagName === 'input' && isWrittenReadonly(node) ? { inputReadonly: true as const } : {}),
 			...(hostSpan ? { sourceSpan: hostSpan } : {}),
 			...(state.currentAsyncBoundaryId
 				? {
@@ -2508,18 +2511,28 @@ function submitsItsForm(node: JSXElement,tagName: string | null | undefined): bo
 	return type === 'submit' || (tagName === 'input' && type === 'image');
 }
 
+// A spread never replaces an attribute the element writes itself.
+function writtenInputType(node: JSXElement): string {
+	const attributes = getElementAttributes(node);
+	const type = attributes.find((attribute) => !isSpreadAttribute(attribute) && getIdentifierName(attribute.name) === 'type');
+	if (!type || isSpreadAttribute(type)) return attributes.some(isSpreadAttribute) ? 'unknown' : 'text';
+	const literal = unwrapExpressionContainer(type.value);
+	return literal?.type === 'Literal' && typeof literal.value === 'string' ? literal.value.toLowerCase() : 'unknown';
+}
+
+function isWrittenReadonly(node: JSXElement): boolean {
+	return getElementAttributes(node).some((attribute) => {
+		if (isSpreadAttribute(attribute) || getIdentifierName(attribute.name)?.toLowerCase() !== 'readonly') return false;
+		const literal = unwrapExpressionContainer(attribute.value);
+		return !attribute.value || (literal?.type === 'Literal' && literal.value === true);
+	});
+}
+
 // A hidden input or a button carries its value attribute as its value, which a form reset never changes.
 function resetLeavesValue(node: JSXElement,tagName: string | null | undefined): boolean {
 	if (tagName === 'button') return true;
 	if (tagName !== 'input') return false;
-	let type: unknown;
-	for (const attribute of getElementAttributes(node)) {
-		if (isSpreadAttribute(attribute)) return false;
-		if (getIdentifierName(attribute.name) !== 'type') continue;
-		const literal = unwrapExpressionContainer(attribute.value);
-		if (literal?.type !== 'Literal') return false;
-		type = typeof literal.value === 'string' ? literal.value.toLowerCase() : literal.value;
-	}
+	const type = writtenInputType(node);
 	return type === 'hidden' || type === 'submit' || type === 'reset' || type === 'button' || type === 'image';
 }
 

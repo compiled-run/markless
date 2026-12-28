@@ -459,6 +459,10 @@ async function prepareBoundarySettle(
 		boundary.asyncReads.some(
 			(read) => !!read.runnerSymbolId && input.graph.read(read.graphNodeId, ['status']) === 'pending',
 		);
+	const asyncVersions = () =>
+		boundary.asyncReads
+			.map((read) => read.runnerSymbolId && input.graph.read(read.graphNodeId, ['version']))
+			.join();
 	// A newer run that started while this settle waited or rendered owns the boundary: its own settle commits, and the hold keeps what is shown.
 	if (
 		(await input.settleTracker?.waitOutCommitHold()) === true &&
@@ -485,6 +489,7 @@ async function prepareBoundarySettle(
 		const land = await prepareArm(input, after as ResumeAsyncBoundaryRecord, { nodes: [], armRecords: noRecords(), after: true });
 		return landShown(input, boundary, ASYNC_BOUNDARY_ARM.try, land);
 	}
+	const drawnFrom = asyncVersions();
 	const source = resolveBoundarySettleSource(input, boundary);
 	const arm = status === 'rejected' ? ASYNC_BOUNDARY_ARM.catch : ASYNC_BOUNDARY_ARM.try;
 	// Only an arm committed with its own records carries the value bindings an in-place refresh needs.
@@ -497,8 +502,6 @@ async function prepareBoundarySettle(
 		const collections: PaintSnapshot['collections'] = new Map();
 		const drawn = input.root.__marklessBranchArms?.get(boundary.id)?.hold?.(arm);
 		const owned = new Set([...(update.cells ?? []), ...(update.computed ?? [])].map((each) => each.graphNodeId));
-		// The async values this block waited for are settled, and are what it was drawn from; a plain computed among its reads may be stale.
-		for (const read of boundary.asyncReads) if (read.runnerSymbolId) owned.delete(read.graphNodeId);
 		for (const { id, collectionGraphNodeId: node, collectionPath, enclosingRow } of rows ?? []) {
 			const items = node && !enclosingRow && !owned.has(node) && input.graph.read(node, collectionPath);
 			if (Array.isArray(items)) collections.set(id, items);
@@ -517,6 +520,8 @@ async function prepareBoundarySettle(
 			arm,
 			...(after && { after: true }),
 		});
+		// A newer value arrived while this arm's code loaded: its own settle draws it.
+		if (asyncVersions() !== drawnFrom) return;
 		// Another settle of this block got here first: drawing the arm again would replace content a press is on.
 		if (arm === ASYNC_BOUNDARY_ARM.try && !rerender && !boundary.rerendersOnRefresh && !kept && showsTry(boundary)) return;
 		return landShown(

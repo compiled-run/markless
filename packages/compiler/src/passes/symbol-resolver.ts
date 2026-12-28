@@ -132,6 +132,9 @@ export function planSymbolResolver(input: SymbolResolverInput): SymbolResolverPl
 			required.names.has(call.handleName) ? { ...call, required: true as const } : call,
 		);
 	const entryMarksOf = entryMarksResolver(input.semanticGraph);
+	const numberReads = input.semanticGraph.templateReads.filter((read) => read.numberField);
+	const numberHosts = new Set(numberReads.map((read) => read.hostNodeId));
+	const rowNumberHosts = new Set(numberReads.flatMap((read) => (read.keyedRepeatId ? [read.hostNodeId] : [])));
 
 	// `onClick={[a, b]}` is several records on one host and event name. Their
 	// authored order is the order they run, and `order` is where the view payload
@@ -221,6 +224,7 @@ export function planSymbolResolver(input: SymbolResolverInput): SymbolResolverPl
 			...(event.eventName === 'submit' && (event.handlerReturnsPromise || event.handlerMayReject)
 				? { submitsOnce: true as const }
 				: {}),
+			...(event.fieldReads && !event.relayedPropName && rowNumberHosts.has(event.hostNodeId) ? { rowNumberField: true as const } : {}),
 			...(lists.has(orderKey) ? { inList: lists.get(orderKey)! } : {}),
 			...(event.fieldFollows && !event.relayedPropName ? { fieldFollows: event.fieldFollows } : {}),
 			...(event.fieldReads && !event.relayedPropName
@@ -327,6 +331,9 @@ export function planSymbolResolver(input: SymbolResolverInput): SymbolResolverPl
 			graphNodeId: domUpdate.graphNodeId,
 			target: domUpdate.target,
 			...(asyncArmMark ? { asyncArmMark } : {}),
+			...(numberHosts.has(domUpdate.hostNodeId) && domUpdate.target?.kind === 'property' && domUpdate.target.name === 'value'
+				? { numberField: true as const }
+				: {}),
 		});
 	}
 
@@ -646,7 +653,11 @@ export function planBoundSymbolResolver(
 						: [];
 				});
 				if (symbol.kind === 'behavior') {
-					if (!edgeDependentSlots.some((slot) => slotMayRunCallback(slot, componentEdgePath)))
+					// A prop nothing can change is read from the instance it was drawn with.
+					if (
+						!edgeDependentSlots.some((slot) => slotMayRunCallback(slot, componentEdgePath)) &&
+						!captureSlots.some(({ route }) => route.kind === 'graph-reference')
+					)
 						continue;
 				} else if (captureSlots.length !== edgeDependentSlots.length) continue;
 				if (
