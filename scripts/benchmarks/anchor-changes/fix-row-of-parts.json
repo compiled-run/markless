@@ -5,44 +5,10 @@
 			"path": [
 				"modules",
 				"@fixtures/vite-csr",
-				"web/fns/served-row-ranges"
-			],
-			"delta": 1708,
-			"reason": "A row of several parts is patched in place instead of built again, so what is typed in it stays",
-			"date": "2026-12-28"
-		},
-		{
-			"surface": "fixture-runtime",
-			"path": [
-				"modules",
-				"@fixtures/vite-csr",
 				"web/resume-keyed-repeats"
 			],
-			"delta": 62,
-			"reason": "A row of several parts is patched in place instead of built again, so what is typed in it stays",
-			"date": "2026-12-27"
-		},
-		{
-			"surface": "fixture-runtime",
-			"path": [
-				"walls",
-				"@fixtures/vite-csr",
-				"maxEmittedRuntimeGzipBytes",
-				"measured"
-			],
-			"delta": -84,
-			"reason": "A row of several parts is patched in place instead of built again, so what is typed in it stays",
-			"date": "2026-12-27"
-		},
-		{
-			"surface": "fixture-runtime",
-			"path": [
-				"modules",
-				"@fixtures/vite-plus",
-				"web/fns/served-row-ranges"
-			],
-			"delta": 1708,
-			"reason": "A row of several parts is patched in place instead of built again, so what is typed in it stays",
+			"delta": 53,
+			"reason": "A row of several parts with something to keep is updated in place instead of built again",
 			"date": "2026-12-28"
 		},
 		{
@@ -52,21 +18,9 @@
 				"@fixtures/vite-plus",
 				"web/resume-keyed-repeats"
 			],
-			"delta": 62,
-			"reason": "A row of several parts is patched in place instead of built again, so what is typed in it stays",
-			"date": "2026-12-27"
-		},
-		{
-			"surface": "fixture-runtime",
-			"path": [
-				"walls",
-				"@fixtures/vite-plus",
-				"maxEmittedRuntimeGzipBytes",
-				"measured"
-			],
-			"delta": -86,
-			"reason": "A row of several parts is patched in place instead of built again, so what is typed in it stays",
-			"date": "2026-12-27"
+			"delta": 53,
+			"reason": "A row of several parts with something to keep is updated in place instead of built again",
+			"date": "2026-12-28"
 		}
 	]
 }

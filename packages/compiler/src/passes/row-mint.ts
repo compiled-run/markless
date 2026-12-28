@@ -776,6 +776,22 @@ export function rowValueDecidedBy(
 	);
 }
 
+const USER_STATE_TAGS = new Set(['audio', 'details', 'iframe', 'input', 'select', 'textarea', 'video']);
+const FOCUS_TAGS = new Set(['a', 'button']);
+
+/** Whether a row's own markup has an element whose state is the reader's and dies with it: what they typed or opened, or the focus. */
+export function rowHoldsUserState(graph: SemanticGraphArtifact, chunkId: string): boolean {
+	return !!graph.markup.chunks
+		.find((candidate) => candidate.id === chunkId)
+		?.hosts.some(
+			(host) =>
+				host.editable ||
+				USER_STATE_TAGS.has(host.tagName) ||
+				FOCUS_TAGS.has(host.tagName) ||
+				graph.events.some((event) => event.hostNodeId === host.hostNodeId),
+		);
+}
+
 /** The run of text holding this slot. */
 export function textRunOf(
 	graph: SemanticGraphArtifact,

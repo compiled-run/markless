@@ -74,8 +74,9 @@ test('a row of several parts names what a live row is patched by, text by its pi
 	const parts = async (row: string) =>
 		(await compileList(`<p>@for (const part of parts; key part.k) { ${row} }</p>`)).protocolView.keyedRepeats?.[0]
 			?.rowTemplate?.parts;
-	expect(await parts('<><b>{part.text}</b><i>{part.mark}</i></>')).toEqual([0, 1]);
-	expect(await parts('<>{part.text}: {part.mark}<b>x</b> fixed <i>y</i></>')).toEqual([[0, ': ', 1], 3, 5]);
+	expect(await parts('<><b>{part.text}</b><i>{part.mark}</i><input /></>')).toEqual([0, 1, 2]);
+	expect(await parts('<><b>{part.text}</b><i>{part.mark}</i></>')).toBeUndefined();
+	expect(await parts('<>{part.text}: {part.mark}<b>x</b> fixed <button>y</button></>')).toEqual([[0, ': ', 1], 3, 5]);
 	expect(await parts('<li>{part.text}<b>{part.mark}</b></li>')).toBeUndefined();
 });
 

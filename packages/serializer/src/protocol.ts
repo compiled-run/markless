@@ -803,7 +803,8 @@ export type ProtocolViewPayload = {
 			 * What a row of several parts is patched by, in order: an element as its
 			 * place among the nodes of `html`, or text that shows a value as its
 			 * pieces, where a number names the text slot. Text that never changes is
-			 * left out, and a row of one element omits the field.
+			 * left out. A row of one element omits the field, and so does one holding
+			 * nothing of the reader's (a field, the focus): it is built again.
 			 */
 			readonly parts?: ReadonlyArray<number | ReadonlyArray<string | number>>;
 		};

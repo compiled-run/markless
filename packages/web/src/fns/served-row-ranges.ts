@@ -1,5 +1,4 @@
 import { PROTOCOL_ROW_COMMENT } from '../../../serializer/src/protocol/page-markers.ts';
-import { markupNodes } from '../markup-nodes.ts';
 import { pageNodes } from '../resume-anchor-census.ts';
 import type {
 	ResumeDomComment,
@@ -8,7 +7,6 @@ import type {
 	ResumeKeyedRepeatRecord,
 	ResumeRowContent,
 } from '../resume-types.ts';
-import type { patchRow } from './row-mint.ts';
 
 // Loaded only by a page with a list whose rows are not one element each.
 
@@ -77,66 +75,4 @@ export function wrapRowRange(
 	];
 	document.createDocumentFragment!().append(...wrapped);
 	return wrapped;
-}
-
-type Template = NonNullable<ResumeKeyedRepeatRecord['rowTemplate']>;
-type LiveNode = ResumeDomNode & { remove?: () => void; before?: (text: string) => void };
-type ElementPart = readonly [template: Template, values: ReadonlyArray<number>];
-const elementParts = new WeakMap<Template, ElementPart[]>();
-
-/** Writes moved values onto a row's live nodes, element by element and text by text; false means rebuild the row. */
-export function patchRowRange(
-	mint: { readonly patchRow?: typeof patchRow },
-	start: ResumeDomNode,
-	repeat: ResumeKeyedRepeatRecord,
-	before: ReadonlyArray<unknown>,
-	after: ReadonlyArray<unknown>,
-): boolean {
-	const template = repeat.rowTemplate,
-		nodes = rowRangeNodes(start) as LiveNode[],
-		live = nodes.filter((node) => node.nodeType === 1),
-		same = (value: string | number) =>
-			typeof value === 'string' || Object.is(before[value], after[value]);
-	let at = 0;
-	return !!template?.parts?.every((part) => {
-		if (typeof part === 'number') {
-			const element = live[at++] as ResumeDomElement,
-				[rowTemplate, values] = elementPart(element, template, part);
-			return (
-				values.every(same) ||
-				mint.patchRow?.(
-					element,
-					{ ...repeat, rowTemplate },
-					values.map((value) => before[value]),
-					values.map((value) => after[value]),
-				)
-			);
-		}
-		if (part.every(same)) return true;
-		const end = live[at] ?? nodes.at(-1)!;
-		for (const node of nodes.slice(nodes.indexOf(live[at - 1] ?? start) + 1, nodes.indexOf(end))) node.remove?.();
-		end.before?.(part.map((piece) => (typeof piece === 'string' ? piece : (after[piece] ?? ''))).join(''));
-		return true;
-	});
-}
-
-// The template of one element of the row, and which of the row's values it shows.
-function elementPart(element: ResumeDomElement, template: Template, index: number): ElementPart {
-	let parts = elementParts.get(template);
-	if (!parts) elementParts.set(template, (parts = []));
-	if (parts[index]) return parts[index];
-	const texts = template.textSlots ?? [],
-		values: number[] = [],
-		own = <S extends { readonly path: ReadonlyArray<number> }>(slots: ReadonlyArray<S>, from: number) =>
-			slots.flatMap((slot, at) =>
-				slot.path[0] === index ? (values.push(from + at), [{ ...slot, path: [0, ...slot.path.slice(1)] }]) : [],
-			),
-		textSlots = own(texts, 0),
-		attributeSlots = own(template.attributeSlots ?? [], texts.length),
-		markup = markupNodes<{ readonly outerHTML: string }>(
-			element.ownerDocument!.createElement!('template'),
-			template.html,
-			element.parentNode,
-		);
-	return (parts[index] = [{ html: markup[index]!.outerHTML, textSlots, attributeSlots }, values]);
 }

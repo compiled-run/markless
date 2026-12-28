@@ -43,6 +43,7 @@ import {
 	constantInBrowser,
 	expressionSlotValue,
 	markupWithTextRuns,
+	rowHoldsUserState,
 	mintableSlotValue,
 	payloadRecordHosts,
 	readsChangingItem,
@@ -1460,6 +1461,8 @@ function rowTemplateParts(
 ): NonNullable<MintableRowTemplate['parts']> | undefined {
 	const nodes = input.semanticGraph?.markup.topLevelNodes?.[render.rowChunkId];
 	if (!render.rowRange || !nodes || nodes.includes('other')) return undefined;
+	// Building the row again loses nothing of the reader's.
+	if (!rowHoldsUserState(input.semanticGraph!, render.rowChunkId)) return undefined;
 	const parts: Array<number | Array<string | number>> = [];
 	let text: Array<string | number> = [];
 	const endText = () => {

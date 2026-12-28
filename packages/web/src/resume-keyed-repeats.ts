@@ -72,6 +72,8 @@ const rowNodes = (row: ResumeRowRoot): ResumeDomNode[] =>
 type RowMint = typeof import('./fns/row-mint.ts') &
 	Partial<import('./fns/row-component-mint.ts').RowComponentMintApi> &
 	Partial<ReturnType<typeof import('./fns/row-branch-mint.ts').marklessRowBranches>> &
+	Partial<Pick<ReturnType<typeof import('./fns/row-text-runs.ts').marklessRowTextRuns>, 'patchRowRange'>> &
+	import('./fns/row-arm-mint.ts').ArmPatch &
 	Partial<ReturnType<typeof import('./fns/update-moments-exit.ts').marklessExitPart>>;
 type RowComponentHost = import('./fns/row-component-mint.ts').RowComponentMintHost;
 type RowMintHost = {
@@ -477,7 +479,7 @@ function applyKeyedRepeatRowOrder(
 				? mint.patchRow?.(rowRoot, repeat, seen, values!, () =>
 						registerRowEvents(rowRoot!, rowKey, true),
 					)
-				: rowRanges!.patchRowRange(mint, rowRoot, repeat, seen, values!)) &&
+				: mint.patchRowRange?.(rowRoot, repeat, seen, values!)) &&
 			!repeat.rowComponent
 				? (rowRoot.nodeType === 1 && mint.focusPath?.(rowRoot)) || []
 				: undefined;
