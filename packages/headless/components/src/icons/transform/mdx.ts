@@ -1,5 +1,5 @@
 import MagicString from 'magic-string';
-import type { CollectionLoader } from '../collection-loader.ts';
+import type { CollectionLoader, IconApp } from '../collection-loader.ts';
 import type { ResolvedIconsOptions } from '../options.ts';
 import {
 	cleanImports,
@@ -16,6 +16,7 @@ export async function transformMdx(
 	options: ResolvedIconsOptions,
 	loader: CollectionLoader,
 	diagnostic?: (message: string) => void,
+	app?: IconApp,
 ): Promise<string | undefined> {
 	// Fenced blocks and backtick spans are documentation, not code: no import, tag or
 	// reference inside one belongs to the module.
@@ -41,7 +42,7 @@ export async function transformMdx(
 				`@markless/ui: ${file}: <${tag.name}> sits inside <${outer.tag}>; an icon tag cannot contain another icon tag`,
 			);
 		}
-		const icon = await loader.icon(prefix, parts[1]!, file, pack, diagnostic);
+		const icon = await loader.icon(prefix, parts[1]!, file, pack, diagnostic, app);
 		magic.overwrite(
 			tag.start,
 			tag.end,
