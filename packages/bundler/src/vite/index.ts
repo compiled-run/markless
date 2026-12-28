@@ -110,6 +110,7 @@ import { buildTextLoader } from './text-loader.ts';
 import { noPreloadHelper } from './no-preload-helper.ts';
 import {
 	buildClientInChildProcess,
+	readableBuildFailure,
 	clientBuildRequest,
 	clientConfigDiffersMessage,
 } from './separate-client-build.ts';
@@ -629,7 +630,7 @@ export function markless(options: MarklessViteOptions = {}): Plugin[] {
 				} catch (error) {
 					// A failed build still has compile results landing in the store; resolving first races whoever removes it.
 					await flushCompileCache().catch(() => {});
-					throw error;
+					throw readableBuildFailure(error);
 				}
 				await flushCompileCache();
 				if (prerender && prerenderEntry) {

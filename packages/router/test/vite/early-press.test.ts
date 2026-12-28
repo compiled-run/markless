@@ -1,9 +1,10 @@
+import { existsSync } from 'node:fs';
 import { mkdir, mkdtemp, rm, symlink, writeFile } from 'node:fs/promises';
 import { createServer } from 'node:http';
 import type { AddressInfo } from 'node:net';
 import { tmpdir } from 'node:os';
 import { dirname, join, resolve } from 'pathe';
-import { chromium, webkit, type Browser, type Page } from '@playwright/test';
+import { chromium, firefox, webkit, type Browser, type Page } from '@playwright/test';
 import { afterAll, beforeAll, describe, expect, test } from 'vitest';
 import { startBuiltServer, type BuiltServer } from '../../../../scripts/test-utils/built-server.ts';
 import { launchBrowser } from '../../../../scripts/test-utils/browser.ts';
@@ -153,6 +154,7 @@ test('a page without handlers carries no capture', async () => {
 
 describe.each([
 	['chromium', chromium],
+	...(existsSync(firefox.executablePath()) ? [['firefox', firefox] as const] : []),
 	['webkit', webkit],
 ] as const)('%s', (_name, type) => {
 	let browser: Browser | undefined;
@@ -166,11 +168,15 @@ describe.each([
 	async function open(
 		path: string,
 		run: (page: Page, server: Awaited<ReturnType<typeof holdingServer>>) => Promise<void>,
+		leaves = false,
 	) {
 		const server = await holdingServer();
 		const page = await browser!.newPage();
 		const errors: string[] = [];
-		page.on('pageerror', (error) => errors.push(error.message));
+		// Firefox fails the files still loading when the visitor leaves the page.
+		page.on('pageerror', (error) => {
+			if (!leaves || !error.message.startsWith('error loading dynamically')) errors.push(error.message);
+		});
 		try {
 			await page.goto(server.origin + path, { waitUntil: 'commit' });
 			await page.locator('[data-shown]').waitFor({ state: 'attached' });
@@ -267,6 +273,6 @@ describe.each([
 			expect(server.asked.filter((url) => url.startsWith('/plain'))).toEqual([
 				'/plain?word=hat&by=go',
 			]);
-		});
+		}, true);
 	});
 });
