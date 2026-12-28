@@ -1383,6 +1383,8 @@ export type SemanticKeyedRepeat = {
 	readonly itemPattern?: string;
 	readonly indexName?: string;
 	readonly collectionSource: string;
+	/** The collection as the author wrote it, when `collectionSource` has the locals of a row or branch replaced by their definitions. */
+	readonly writtenCollectionSource?: string;
 	readonly collectionGraphNodeId?: string;
 	readonly collectionPath: ReadonlyArray<string>;
 	/** The collection as a tree (native builds only). */
@@ -3211,6 +3213,8 @@ export type PlannedSymbol =
 			readonly fieldFollows?: FieldFollows;
 			/** An async submit handler: a repeat of a submission it still runs is dropped. */
 			readonly submitsOnce?: true;
+			/** Its list (`onClick={[a, b]}`), when one of the handlers before the last can fail after it returned. */
+			readonly inList?: string;
 	  }
 	| {
 			readonly id: string;

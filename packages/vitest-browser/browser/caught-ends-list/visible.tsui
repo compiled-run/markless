@@ -1,0 +1,16 @@
+import { state } from '@markless/core';
+
+export default function CaughtVisible() @{
+	let ran = state('');
+
+	<main data-list-ran={ran}>
+		@try {
+			<p onVisible={[
+				async () => { ran = 'a'; await null; throw new Error('not sent'); },
+				() => { ran = ran + 'b'; },
+			]}>seen</p>
+		} @catch (error) {
+			<p data-problem>{error.message}</p>
+		}
+	</main>
+}

@@ -2,6 +2,7 @@
 import { isIdentifierName } from '@markless/yuku/yuku/utils';
 import { PROTOCOL_PROP_GRAPH_NODE_PREFIX, PROTOCOL_PROPS_GRAPH_NODE_ID } from '@markless/serializer';
 import { propsDeciding, rowsDecidedBy } from '../artifact-helpers/prop-deciders.ts';
+import { writtenCollection } from './semantic-graph/repeat-item-binding.ts';
 import type {
 	ProjectionArmsArtifact,
 	ProjectionLiveness,
@@ -222,7 +223,7 @@ function liveness(
 					if (skipProjectedRepeats && repeat && retargetedIntoChild(repeat, chunk, chunks)) continue;
 					const deciding = repeat ? rowsDecidedBy(repeat, graph) : [];
 					if (deciding) for (const prop of deciding) props.add(prop);
-					else reason ??= `it lists \`${repeat?.collectionSource ?? ''}\`, which changes`;
+					else reason ??= `it lists \`${repeat ? writtenCollection(repeat) : ''}\`, which changes`;
 					break;
 				}
 				case 'child-component':

@@ -89,6 +89,9 @@
 			}
 		},
 		"access": "public",
+		"marklessBrowserEntries": [
+			"./native-device"
+		],
 		"provenance": true
 	},
 	"scripts": {

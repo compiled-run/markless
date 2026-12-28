@@ -11,7 +11,7 @@ import type { PropsOf } from '@markless/core';
  * `ui-empty` for styling.
  */
 export type NumberboxRootProps = Omit<PropsOf<'div'>, 'onChange'> & {
-	/** The number the field shows. `null`, or omitted, and it starts empty. */
+	/** The number the field shows, and follows when it changes. `null`, or omitted, and it starts empty. */
 	readonly value?: number | null;
 	/** The lowest number the field settles on. Omit it and the field is unbounded below. */
 	readonly min?: number;
@@ -100,16 +100,15 @@ export type NumberboxFieldProps = Omit<PropsOf<'input'>, 'value' | 'type'>;
 /**
  * The graph cells every numberbox part reads and writes.
  *
- * `seed` is the number the consumer wrote. `typed` is the text a person has
- * entered and not yet committed, `null` whenever the display is the family's own
- * formatting. `held` is the number the last commit settled on and `settled` says
- * whether there has been one. Everything else is derived from those four by
+ * `number` is the last number written, by the root's `value` or by a commit.
+ * `typed` is the text a person has entered and not yet committed, `null` whenever
+ * the display is the family's own formatting. `settled` says whether the family
+ * has committed anything yet. Everything else is derived from those three by
  * `./numberbox-math.ts`.
  */
 export type NumberboxInstanceState = {
-	seed: number | null;
+	number: number | null;
 	typed: string | null;
-	held: number | null;
 	settled: boolean;
 	min: number | undefined;
 	max: number | undefined;

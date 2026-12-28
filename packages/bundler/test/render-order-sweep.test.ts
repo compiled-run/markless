@@ -2,7 +2,7 @@ import { execFile } from 'node:child_process';
 import { readdirSync, existsSync } from 'node:fs';
 import { promisify } from 'node:util';
 import { resolve } from 'pathe';
-import { describe, expect, test } from 'vitest';
+import { beforeAll, describe, expect, test } from 'vitest';
 import { componentsRoot, type Divergence } from './helpers/render-order-census.ts';
 
 const census = resolve(import.meta.dirname, 'helpers/render-order-census.ts');
@@ -41,26 +41,31 @@ async function censusInChildProcesses(paths: ReadonlyArray<string>): Promise<Rea
 	return found;
 }
 
+// Both checks read one sweep of every scenario, not a sample.
+let swept: ReadonlyArray<Divergence>;
+beforeAll(async () => {
+	swept = await censusInChildProcesses(scenarioPaths());
+}, 900_000);
 
 // The four shapes that exercise the census's hard cases: a repeat whose rows
 // come from data, a toaster's custom content, an accordion, and a select whose
 // parts nest several levels deep.
-const REPRESENTATIVE = [
+const REPRESENTATIVE: readonly string[] = [
 	'src/navbar/scenarios/items-from-data.tsui',
 	'src/toaster/scenarios/basic.tsui',
 	'src/accordion/scenarios/basic.tsui',
 	'src/select/scenarios/basic.tsui',
-] as const;
+];
 
 describe('render-order oracle', () => {
-	test('representative scenarios: every served locator index names its own element', async () => {
-		expect(await censusInChildProcesses(REPRESENTATIVE)).toEqual([]);
-	}, 180_000);
+	test('representative scenarios: every served locator index names its own element', () => {
+		expect(scenarioPaths()).toEqual(expect.arrayContaining([...REPRESENTATIVE]));
+		expect(swept.filter(({ scenario }) => REPRESENTATIVE.includes(scenario))).toEqual([]);
+	});
 
-	// Every scenario, not a sample.
-	test('full sweep: no scenario serves a locator index that names another element', async () => {
-		expect(await censusInChildProcesses(scenarioPaths())).toEqual([]);
-	}, 900_000);
+	test('full sweep: no scenario serves a locator index that names another element', () => {
+		expect(swept).toEqual([]);
+	});
 
 	test('the sweep actually covers the family scenarios, so an empty pass is not vacuous', () => {
 		// A silent drop to zero paths would make every assertion above trivially
