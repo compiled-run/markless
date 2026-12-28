@@ -327,6 +327,7 @@ export function router(options: MarklessRouterOptions = {}): PluginOption[] {
 		pageServerHandlerChunksPlugin(pageServerHandlers),
 		pageFetchPlugin(pageFetch),
 		devSourceModuleRequestPlugin(),
+		devPageWarmupPlugin(),
 		outsideVitest(devProxyPrecedencePlugin()),
 		outsideVitest(devPageHintPlugin()),
 		outsideVitest(devAddedPagesPlugin()),
@@ -509,6 +510,47 @@ function devSourceModuleRequestPlugin(): Plugin {
 				}
 				next();
 			});
+		},
+	};
+}
+
+// A dev server compiles a file when the browser first asks for it, so on a busy computer a drag right after a first visit
+// found its handler still on the way and lost its data. A page's browser code is compiled, not run, once the page is there.
+function devPageWarmupPlugin(): Plugin {
+	let pages = '';
+	const waiting = new Set<string>();
+	return {
+		name: 'markless-router:dev-page-warmup',
+		apply: 'serve',
+		configureServer(server) {
+			pages = join(server.config.root, 'pages/');
+			const { client } = server.environments;
+			const warm = async (url: string, seen: Set<string>): Promise<void> => {
+				if (seen.has(url)) return;
+				seen.add(url);
+				await client.transformRequest(url);
+				const module = await client.moduleGraph.getModuleByUrl(url);
+				// The table of every page's code: only this page's is wanted.
+				if (module?.file?.endsWith('/entries/resume-modules.ts')) return;
+				await Promise.all([...(module?.importedModules ?? [])].map(({ url }) => warm(url, seen)));
+			};
+			server.middlewares.use((request, _response, next) => {
+				next();
+				// The browser asks for its first script once it has the page; compiling any earlier would hold the page back.
+				if (!waiting.size || request.headers['sec-fetch-dest'] !== 'script') return;
+				// Vite compiles an import under its address without `import`.
+				const urls = [RESUME_ENTRY_ID, ...[...waiting].map((file) => `/@fs${file}?markless-resume`)];
+				waiting.clear();
+				const seen = new Set<string>();
+				// A file that does not compile is reported when the browser asks for it.
+				for (const url of urls) void warm(url, seen).catch(() => {});
+			});
+		},
+		transform: {
+			filter: { id: PAGE_ENDING },
+			handler(_code, id) {
+				if (this.environment.config.consumer !== 'client' && id.startsWith(pages)) waiting.add(id);
+			},
 		},
 	};
 }

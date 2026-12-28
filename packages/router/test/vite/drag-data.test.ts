@@ -43,6 +43,19 @@ afterAll(async () => {
 	if (root) await rm(root, { recursive: true, force: true });
 });
 
+test('a dev server compiles the handlers of the page it sent, and of no other page, before the browser asks for them', async () => {
+	const fresh = await startFixtureDev(root, { env: { DEBUG: 'vite:transform' } });
+	try {
+		const compiled = (page: string) => fresh.output().includes(`%2Fpages%2F${page}.tsui:symbol%3A`);
+		expect(await (await fetch(fresh.origin)).text()).toContain('id="hat"');
+		await fetch(`${fresh.origin}/@vite/client`, { headers: { 'sec-fetch-dest': 'script' } });
+		await expect.poll(() => compiled('index'), { timeout: 20_000 }).toBe(true);
+		expect(compiled('rows')).toBe(false);
+	} finally {
+		await fresh.close();
+	}
+});
+
 // The files each page still waits for, and how many it has asked for in all.
 const asked = new WeakMap<Page, { open: Set<unknown>; count: number; runtime: string[] }>();
 
