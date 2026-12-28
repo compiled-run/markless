@@ -230,8 +230,9 @@ export function planSymbolResolver(input: SymbolResolverInput): SymbolResolverPl
 	}
 
 	for (const edge of input.semanticGraph.componentEdges) {
-		for (const prop of edge.props) {
-			if (prop.kind !== 'callback') continue;
+		for (const edgeProp of edge.props) {
+			const prop = plannedCallback(edgeProp);
+			if (!prop) continue;
 			// A callback prop carries no runtime shared instance either, so a method
 			// it calls is inlined the way an event handler's is.
 			const inlined = inlineSharedMethodCalls(
@@ -275,6 +276,7 @@ export function planSymbolResolver(input: SymbolResolverInput): SymbolResolverPl
 				kind: 'callback-prop',
 				componentEdgeId: edge.id,
 				propName: prop.name,
+				...(prop.answersValue ? { answersValue: true as const } : {}),
 				source,
 				sourceSpan: prop.sourceSpan,
 				parameters: prop.parameters ?? [],
@@ -1486,6 +1488,26 @@ function ownTurnWrites(
 	return writes.filter(
 		(write) => !handlerContainsWrite(handlerSource, write) || handlerContainsWrite(own, write),
 	);
+}
+
+type EdgeProp = SymbolResolverInput['semanticGraph']['componentEdges'][number]['props'][number];
+
+// A row value a handler of the child reads is a callback too: each read calls it, so it answers with the page as it is then.
+function plannedCallback(
+	prop: EdgeProp,
+): (Exclude<EdgeProp, { readonly kind: 'graph-reference' | 'spread' | 'element-handle-id' }> & { readonly answersValue?: true }) | undefined {
+	if (prop.kind === 'callback') return prop;
+	if (prop.kind !== 'opaque' || !prop.handlerValue) return undefined;
+	const { name, sourceSpan, handlerValue } = prop;
+	return {
+		name,
+		kind: 'callback',
+		source: `() => (${handlerValue.source})`,
+		definitionSpans: handlerValue.definitionSpans,
+		sourceSpan,
+		parameters: [],
+		answersValue: true,
+	};
 }
 
 function eventReads(

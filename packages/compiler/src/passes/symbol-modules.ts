@@ -2921,7 +2921,7 @@ function symbolPositions(
 function callbackCaptureSlot(slot: CaptureSlot): boolean {
 	return slot.routes.some(
 		(route) =>
-			route.kind === 'callback-route' ||
+			(route.kind === 'callback-route' && !route.value) ||
 			route.kind === 'widget-callback-route' ||
 			route.kind === 'callback-slot-route',
 	);
