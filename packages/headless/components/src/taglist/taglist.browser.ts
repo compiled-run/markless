@@ -402,6 +402,8 @@ for (const mode of MODES) {
 		await expect
 			.poll(() => [...el(Field).querySelectorAll('input')].map((one) => one.value))
 			.toEqual(['beta']);
+		// The press hands focus to the next tag's button, and typing before that lands there.
+		await expect.poll(() => document.activeElement).toBe(closeFor('beta'));
 		await typeInto(Input, 'alpha,');
 		await expect
 			.poll(() => [...el(Field).querySelectorAll('input')].map((one) => one.value))

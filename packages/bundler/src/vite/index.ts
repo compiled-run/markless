@@ -45,6 +45,7 @@ import { dropRepeatedStylesheetRules } from '../build/stylesheet-repeats.ts';
 import { prefetchChunkDynamicImports } from '../build/chunk-workers.ts';
 import { nativePackingPlugins } from '../build/native-packing.ts';
 import { fileModulesPlugins, isViteAssetModule } from './tracked-files-plugin.ts';
+import { mixedVersionsPlugin } from '../mixed-versions.ts';
 import { DEPRECATED_NATIVE_PACKING_WARNING, nativePackingEnabled } from '../packing-option.ts';
 import {
 	prepareInstalledPackages,
@@ -97,6 +98,7 @@ import { type CallerDecided, createCallerDecided } from '../hooks/caller-decided
 import { mergeChangingProps, mergeRefusals } from '../hooks/caller-relink.ts';
 import { browserNodeGuard } from './browser-node-guard.ts';
 import { callReachResolver } from './call-reach-resolver.ts';
+import { dependencyScan } from './dependency-scan.ts';
 import { serverModuleImports } from '../hooks/server-module-imports.ts';
 import { moduleServerReads } from '../server-read-branches.ts';
 import { lateRuntimeParts } from './late-runtime-parts.ts';
@@ -753,11 +755,13 @@ export function markless(options: MarklessViteOptions = {}): Plugin[] {
 		browserSourceMaps(),
 		emptyClosedServer(),
 		...fileModulesPlugins(),
+		mixedVersionsPlugin(),
 		browserNodeGuard(
 			() => brokenChildReads.length > 0,
 			(error) => hmr.reportError(undefined, error),
 		),
 		callReachResolver(),
+		dependencyScan(basePlugin.api),
 		lateParts.plugin,
 		constantSlicesPlugin(sources),
 		setupAtBuildTime,
