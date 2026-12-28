@@ -61,6 +61,7 @@ import type {
 	SelectedOptionOperands,
 	SemanticTextNeighbor,
 	SemanticTextRun,
+	SemanticTopLevelNode,
 	SourceSpan,
 } from '../../artifacts.ts';
 import { resolveSharedInstanceGraphPath, sharedInstanceVisibleFrom } from './collect-shared.ts';
@@ -124,6 +125,7 @@ type CollectionContext = {
 	readonly usedRepeatIds: Set<string>;
 	readonly loneTextPaths: Record<string, ReadonlyArray<number>[]>;
 	readonly rowTextRuns: Record<string, SemanticTextRun[]>;
+	readonly topLevelNodes: Record<string, ReadonlyArray<SemanticTopLevelNode>>;
 	branchIndex: number;
 	boundaryIndex: number;
 	styleScopeClass: string | null;
@@ -166,6 +168,8 @@ type ChunkBuilder = {
 type TextPiece = Pick<SemanticTextRun, 'source' | 'start' | 'end'> & {
 	readonly index: number;
 	readonly value: boolean;
+	/** The text itself, when it is fixed. */
+	readonly text?: string;
 };
 type ChildPiece = TextPiece | SemanticTextNeighbor;
 
@@ -208,6 +212,7 @@ export function collectSemanticMarkup(input: {
 		usedRepeatIds: new Set(),
 		loneTextPaths: {},
 		rowTextRuns: {},
+		topLevelNodes: {},
 		branchIndex: 0,
 		boundaryIndex: 0,
 		styleScopeClass: null,
@@ -280,6 +285,9 @@ export function collectSemanticMarkup(input: {
 			: {}),
 		...(Object.keys(context.rowTextRuns).length > 0
 			? { rowTextRuns: context.rowTextRuns }
+			: {}),
+		...(Object.keys(context.topLevelNodes).length > 0
+			? { topLevelNodes: context.topLevelNodes }
 			: {}),
 	};
 }
@@ -356,6 +364,7 @@ function appendText(builder: ChunkBuilder, path: ReadonlyArray<number>, text: st
 		builder.pieces[builder.pieces.length - 1] = {
 			...before,
 			source: `${before.source}+${JSON.stringify(text)}`,
+			text: before.text + text,
 			end: writtenTo(builder),
 		};
 		const own = NATIVE_FACTS ? builder.texts?.pop() : undefined;
@@ -366,11 +375,26 @@ function appendText(builder: ChunkBuilder, path: ReadonlyArray<number>, text: st
 	builder.pieces.push({
 		index: path.at(-1)!,
 		value: false,
+		text,
 		source: JSON.stringify(text),
 		start,
 		end: writtenTo(builder),
 	});
 	return 1;
+}
+
+// Each child is one piece, unless something wrote a number of nodes this pass does not know.
+function recordTopLevel(nodes: number, builder: ChunkBuilder, context: CollectionContext): void {
+	if (nodes < 2 || builder.pieces.length !== nodes) return;
+	context.topLevelNodes[builder.id] = builder.pieces.map((piece) =>
+		typeof piece === 'string'
+			? piece
+			: !('source' in piece)
+				? 'other'
+				: piece.value
+					? 'value'
+					: { text: piece.text! },
+	);
 }
 
 // The runs of text in an element whose children are all written.
@@ -550,7 +574,7 @@ function emitNode(
 		const armTemplateIds = branchArms(node).map((arm, armIndex) => {
 			const id = `branch:${branchSiteId}:arm:${armIndex}`;
 			const armBuilder = createChunk(id, 'branch-arm', builder.componentName, NATIVE_FACTS && builder.texts != null);
-			emitNodes(arm, [0], armBuilder, context, repeat);
+			recordTopLevel(emitNodes(arm, [0], armBuilder, context, repeat), armBuilder, context);
 			context.chunks.push(finishChunk(armBuilder));
 			return id;
 		});
@@ -576,7 +600,7 @@ function emitNode(
 		const rowTemplateId = `repeat:${repeatId}:row`;
 		const rowBuilder = createChunk(rowTemplateId, 'repeat-row', builder.componentName, NATIVE_FACTS && builder.texts != null);
 		const row: RowNames = { id: repeatId, itemName, aliases: binding?.aliases ?? [] };
-		emitNodes(node.body.body, [0], rowBuilder, context, row);
+		recordTopLevel(emitNodes(node.body.body, [0], rowBuilder, context, row), rowBuilder, context);
 		context.chunks.push(finishChunk(rowBuilder));
 
 		const emptyNodes = node.empty?.body ?? [];

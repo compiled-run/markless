@@ -468,16 +468,16 @@ function applyKeyedRepeatRowOrder(
 		// Set before the row's arm events register: they read which arm it now shows.
 		if (values) slots.values.set(rowKey, values);
 		let rowRoot = rowRootsByKey.get(rowKey);
-		// A ranged row is never patched in place: a moved value rebuilds it.
 		const focus =
 			rowRoot &&
 			mint &&
 			(!repeat.rowComponent || repeat.rowTemplate) &&
 			seen?.some((value, at) => !Object.is(value, values![at])) &&
-			(rowRoot.nodeType !== 1 ||
-				!mint.patchRow?.(rowRoot, repeat, seen, values!, () =>
-					registerRowEvents(rowRoot!, rowKey, true),
-				)) &&
+			!(rowRoot.nodeType === 1
+				? mint.patchRow?.(rowRoot, repeat, seen, values!, () =>
+						registerRowEvents(rowRoot!, rowKey, true),
+					)
+				: rowRanges!.patchRowRange(mint, rowRoot, repeat, seen, values!)) &&
 			!repeat.rowComponent
 				? (rowRoot.nodeType === 1 && mint.focusPath?.(rowRoot)) || []
 				: undefined;

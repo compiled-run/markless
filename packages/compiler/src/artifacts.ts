@@ -2584,7 +2584,12 @@ export type SemanticMarkupArtifact = {
 	readonly loneTextPaths?: Readonly<Record<string, ReadonlyArray<ReadonlyArray<number>>>>;
 	/** Each run of text with a value in it in a row's elements, by row chunk; absent when none. */
 	readonly rowTextRuns?: Readonly<Record<string, ReadonlyArray<SemanticTextRun>>>;
+	/** What stands at each child index of a row's or an arm's top level, by chunk; absent when it is one node. */
+	readonly topLevelNodes?: Readonly<Record<string, ReadonlyArray<SemanticTopLevelNode>>>;
 };
+
+/** Fixed text, text showing a value, an element, or anything else. */
+export type SemanticTopLevelNode = { readonly text: string } | 'value' | 'element' | 'other';
 
 /** Text a row element holds between its other children, with at least one value in it. */
 export type SemanticTextRun = {

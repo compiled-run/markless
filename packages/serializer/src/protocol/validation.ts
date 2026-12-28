@@ -668,6 +668,11 @@ function assertOptionalRowTemplate(record: Record<string, unknown>, context: str
 	assertOptionalRowTemplateSlots(template.textSlots, `${context}.textSlots`);
 	assertOptionalRowTemplateSlots(template.attributeSlots, `${context}.attributeSlots`, true);
 	assertOptionalRowTemplateBranchSlots(template.branchSlots, `${context}.branchSlots`);
+	if (template.parts !== undefined && !Array.isArray(template.parts))
+		throw invalidPayloadShapeError(
+			contextPayloadType(context),
+			`Invalid ${context}.parts: expected array.`,
+		);
 	type Slot = Record<string, unknown>;
 	const slotsOf = (owner: Slot): Slot[] => [
 		...((owner.textSlots as Slot[] | undefined) ?? []),

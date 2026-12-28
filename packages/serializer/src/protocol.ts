@@ -799,6 +799,13 @@ export type ProtocolViewPayload = {
 			 * Pay-per-use: a row with no such branch omits the field.
 			 */
 			readonly branchSlots?: ReadonlyArray<ProtocolRowTemplateBranchSlot>;
+			/**
+			 * What a row of several parts is patched by, in order: an element as its
+			 * place among the nodes of `html`, or text that shows a value as its
+			 * pieces, where a number names the text slot. Text that never changes is
+			 * left out, and a row of one element omits the field.
+			 */
+			readonly parts?: ReadonlyArray<number | ReadonlyArray<string | number>>;
 		};
 		/**
 		 * The parent graph node each prop a `rowTemplate` source slot reads follows,
