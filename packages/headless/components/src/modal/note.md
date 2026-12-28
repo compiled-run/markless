@@ -72,10 +72,14 @@ Containment needs no family code. The behaviour marks every subtree beside the c
 enlisted element `inert`, and sequential navigation skips inert subtrees, so a Tab off the last
 control has nothing outside the dialog to land on.
 
-Focus restoration targets the trigger. The programmatic half of the ruling - "programmatically
-opened -> the element focused at the moment open flipped" - is **not implemented**: a prop-driven
-flip runs no family handler, and there is no hook that fires when a bound attribute lands. Recorded
-below as an open question rather than approximated.
+Focus restoration targets the trigger when the trigger opened the dialog.
+
+Any other opener - the page's own button, an address, a dialog served open - runs no family handler,
+so the overlay behaviour answers for it: a modal surface that shows while focus is outside it gets
+the focus on the element its `aria-labelledby` names, which is the title, else on itself. When it
+hides and nothing is focused, focus goes back to where it was, or in Safari, which focuses no button
+that is pressed, to the pressed control. An alert opened by the page lands on its title, not on its
+close control: the behaviour knows no parts.
 
 ## Finding 1 - a close button three levels deep never runs its click record
 
