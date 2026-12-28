@@ -139,6 +139,25 @@
 				"default": "./dist/vite.js"
 			}
 		},
+		"marklessBrowserEntries": [
+			".",
+			"./runtime",
+			"./runtime/dom-journal",
+			"./runtime/dom-update",
+			"./runtime/event-only-resume",
+			"./runtime/event-resume",
+			"./runtime/render",
+			"./runtime/resume",
+			"./router",
+			"./web",
+			"./web/dom-journal",
+			"./web/dom-update",
+			"./web/event-only-resume",
+			"./web/event-resume",
+			"./web/render",
+			"./web/resume",
+			"./web/resume-storage-free"
+		],
 		"provenance": true
 	},
 	"scripts": {

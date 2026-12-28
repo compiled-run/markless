@@ -11,6 +11,7 @@ import type {
 import { isRepeatChunkId } from './collect-markup.ts';
 import { projectedRepeatHoleRepeatedDiagnostic } from './diagnostics.ts';
 import { projectionPlacementFields } from './projection-placement.ts';
+import { writtenCollection } from './repeat-item-binding.ts';
 
 /** Retarget a projected `@for` to the child element that renders its rows. */
 export function retargetProjectedRepeatHosts(input: {
@@ -27,7 +28,7 @@ export function retargetProjectedRepeatHosts(input: {
 			diagnostics.push(
 				projectedRepeatHoleRepeatedDiagnostic({
 					childComponentName: placement.childComponentName,
-					collectionSource: repeat.collectionSource,
+					collectionSource: writtenCollection(repeat),
 					span: placement.span,
 				}),
 			);

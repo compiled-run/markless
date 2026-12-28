@@ -1,4 +1,5 @@
 import { computed, state } from '@markless/core';
+import { loading } from './loads.ts';
 
 function Count({ total }: { total: number }) @{
 	<strong data-total>{total}</strong>
@@ -9,7 +10,7 @@ export function InventoryPanel() @{
 	let compact = state(false);
 	const stock = computed(async () => {
 		const at = shelf;
-		await new Promise((resolve) => setTimeout(resolve, at === 'north' ? 10 : 700));
+		await loading('stock', at === 'north');
 		return {
 			label: 'Shelf ' + at,
 			total: at === 'north' ? 2 : 1,

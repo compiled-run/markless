@@ -77,20 +77,19 @@ no question where they belong — and the describedby names `error` before
 `description`, the shipped handle-list form. A part that was never placed drops out
 of the list rather than dangling.
 
-## Value, and the four cells behind it
+## Value, and the three cells behind it
 
 `value` is `number | null`, and `null` is what an empty field holds. Not `NaN`
 (React Aria's and WinUI's answer): `NaN !== NaN` is miserable in a consumer's
 comparison, and `null` is datebox's shipped spelling.
 
-The graph holds four cells and derives the rest: `seed` is what the consumer
-wrote, `typed` is text a person has entered and not committed, `held` is what the
-last commit settled on and `settled` says whether there has been one.
+The graph holds three cells and derives the rest: `number` is the last number
+written, by the root's `value` or by a commit, `typed` is text a person has
+entered and not committed, and `settled` says whether there has been a commit.
 
-**The seed is a seed, not a mirror.** After the first gesture `value` is never
-re-read. Writing `value={n}` with `onChange={setN}` is redundant rather than
-harmful — a number survives its own round trip — but the React habit of treating
-it as a controlled prop does not apply.
+**`value` is followed.** A later `value` replaces the number a person entered,
+the same as in textbox and select. A page that never hands the change back leaves
+`value` as it was, so nothing overwrites what was entered.
 
 ## Parsing and formatting: `Intl`, and no format props
 
