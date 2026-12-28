@@ -260,6 +260,7 @@ export type ResumeArmBranchRecord = {
 	readonly armSeeds?: ResumeBranchRecord['armSeeds'];
 	readonly armComponents?: ReadonlyArray<ReadonlyArray<string>>;
 	readonly declaredEmptyArms?: ReadonlyArray<number>;
+	readonly escalates?: ResumeBranchRecord['escalates'];
 	// A composed child's branch keeps the `dom-order-comment` anchors its own
 	// module counted; they resolve by anchor text inside the arm, not by index.
 	readonly startAnchor?:
