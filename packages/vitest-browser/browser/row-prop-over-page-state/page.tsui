@@ -1,0 +1,45 @@
+import { state } from '@markless/core';
+import Picker from './picker.tsui';
+
+function Plain({ on, name }: { on: boolean; name: string }) @{
+	<b class={on ? 'on' : 'off'}>{name}{on ? '*' : ''}</b>
+}
+
+function Counting({ on, name }: { on: boolean; name: string }) @{
+	let presses = state(0);
+	<button type="button" data-count aria-pressed={on} onClick={() => presses++}>{name}{on ? '*' : ''}{presses}</button>
+}
+
+function Opening({ on, name }: { on: boolean; name: string }) @{
+	<i>{name}@if (on) { <u>*</u> }</i>
+}
+
+const TABS = [{ id: 1, name: 'x' }, { id: 2, name: 'y' }];
+
+export default function Page() @{
+	let items = state([{ id: 1, name: 'a', parts: [{ id: 11 }, { id: 12 }] }, { id: 2, name: 'b', parts: [{ id: 21 }] }]);
+	let selectedId = state(0);
+	let picked = state<number[]>([]);
+	const isPicked = (id: number) => picked.includes(id);
+	<main>
+		<button data-select onClick={() => { selectedId = 2; }}>select</button>
+		<button data-pick onClick={() => { picked = [...picked, 1]; }}>pick</button>
+		<button data-add onClick={() => { items = [{ id: 3, name: 'c', parts: [] }, ...items]; selectedId = 3; }}>add</button>
+		<button data-part onClick={() => { selectedId = 12; }}>part</button>
+		<p data-at="plain">@for (const item of items; key item.id) { <Plain on={selectedId === item.id} name={item.name} /> }</p>
+		<ul data-at="wrapped">@for (const item of items; key item.id) { <li><Plain on={isPicked(item.id)} name={item.name} /></li> }</ul>
+		<p data-at="counting">@for (const item of items; key item.id) { <Counting on={selectedId === item.id} name={item.name} /> }</p>
+		<p data-at="opening">@for (const item of items; key item.id) { <Opening on={selectedId === item.id} name={item.name} /> }</p>
+		<ul data-at="two">@for (const item of items; key item.id) {
+			<li><Plain on={selectedId === item.id} name={item.name} /><Counting on={isPicked(item.id)} name={item.name} /></li>
+		}</ul>
+		<ul data-at="arm">@for (const item of items; key item.id) {
+			<li>@if (item.id < 3) { <Plain on={selectedId === item.id} name={item.name} /> }</li>
+		}</ul>
+		<div data-at="nested">@for (const item of items; key item.id) {
+			<p>@for (const part of item.parts; key part.id) { <Plain on={selectedId === part.id} name={item.name} /> }</p>
+		}</div>
+		<p data-at="constant">@for (const tab of TABS; key tab.id) { <Plain on={selectedId === tab.id} name={tab.name} /> }</p>
+		<Picker rows={items} chosen={selectedId} />
+	</main>
+}

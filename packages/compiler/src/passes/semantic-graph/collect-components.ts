@@ -3,7 +3,8 @@ import type { FunctionParameter, JSXSpreadAttribute, Node } from '@markless/yuku
 import { is } from '@markless/yuku/yuku/utils';
 import { componentExportedAs, componentExportPath, componentImport, linkedComponentTarget } from '../link/component-target.ts';
 import { isEventAttribute, normalizeEventName } from '../../ast/events.ts';
-import { getIdentifierName, isFunctionNode, unwrapTypeAssertion } from '../../ast/nodes.ts';
+import { plainValue } from '../../ast/markup-values.ts';
+import { asNodes, getIdentifierName, isFunctionNode, unwrapTypeAssertion } from '../../ast/nodes.ts';
 import {
 	expressionSource,
 	expressionSourceOrFallback,
@@ -44,12 +45,15 @@ import { getFrameworkApiForCall } from './imports.ts';
 import { constantPropValue } from './constant-props.ts';
 import { repeatRowBindsName } from './collect-repeat.ts';
 import { readsRowItem, readsRowKeyOnly, rowItemRead } from './row-item-read.ts';
+import { collectRowLocalReads } from './row-local-reads.ts';
 import { tagRenderedProp } from './prop-tag.ts';
 import { tagNamesValue, tagTarget } from './tag-target.ts';
 import { resolveSharedInstanceGraphPath } from './collect-shared.ts';
 import {
+	type CompositeReadOptions,
 	type GraphReadScope,
 	collectCompositeTemplateExpression,
+	collectLiteralTemplateExpression,
 	liftArmModuleValue,
 	memberReadPath,
 	mintTemplateExpressionComputed,
@@ -79,12 +83,16 @@ import { moduleHandlerCall, namedHandler } from './named-handler.ts';
 import { eventFieldReadsField } from './event-field-reads.ts';
 import { handlerMayReturnPromise } from './handler-returns-promise.ts';
 import {
+	bodyLocalReads,
 	collectDefinitionReads,
 	factoryHandlerSource,
+	holdsMarkupOrWrite,
 	inlineHandlerRenderLocals,
 	liftArmRenderLocalValue,
+	liftRenderLocalComposite,
 	resetRelay,
-	splicedNestedValue,
+	rowConstsWritten,
+	rowConstValue,
 } from './render-local-inline.ts';
 import {
 	extractSyncPolicy,
@@ -312,8 +320,8 @@ function componentPropBindings(
 
 		const value = attribute.value;
 		// `id={selected!}` hands the child the same value as `id={selected}`.
-		const expression = unwrapTypeAssertion(unwrapExpressionContainer(value));
-		const source = expression
+		let expression = plainValue(unwrapExpressionContainer(value));
+		let source = expression
 			? expressionSource(expression, state.source)
 			: expressionSourceOrFallback(value ?? undefined, state.source, 'true');
 		const span = expression
@@ -357,9 +365,11 @@ function componentPropBindings(
 			continue;
 		}
 		const factoryCall = named?.kind === 'factory' ? expression : undefined;
+		const inRow = state.currentKeyedRepeatScopeIds.length > 0;
+		const rowValue = expression && inRow ? rowConstValue(expression, state) : expression;
 		const callback =
-			expression && isFunctionNode(expression)
-				? expression
+			rowValue && isFunctionNode(rowValue)
+				? rowValue
 				: named?.kind === 'function'
 					? named.node
 					: named?.kind === 'factory'
@@ -502,6 +512,12 @@ function componentPropBindings(
 			continue;
 		}
 
+		const authored = expression;
+		if (rowValue && rowValue !== authored) {
+			expression = rowValue;
+			source = expressionSource(rowValue, state.source);
+		}
+
 		// A class on a child tag reaches the DOM through the child's rest spread, so
 		// the caller's scoped selectors match it only if the scope crosses the edge.
 		if (name === 'class' && state.currentStyleScopeClass) {
@@ -582,15 +598,15 @@ function componentPropBindings(
 		// seeded once and never hears about the group again; a props-only one (`depth - 1`)
 		// moves when the parent's value does. `!board.wide` is the same recombination behind one operator, and leaving it
 		// out sent it to the refusal below instead of the route it already had.
+		// A scoped class joins its value with the scope, so an array or object there stays opaque.
+		const scopedClass = name === 'class' && !!state.currentStyleScopeClass;
+		const options = { ...PROP_READ_OPTIONS, literalBranches: !scopedClass };
 		const composite = expression
-			? collectCompositeTemplateExpression(expression, state, {
-					scope: propScope,
-					methodCalls: true,
-					unaryOperators: true,
-					throughTypeAssertions: true,
-					// A scoped class joins its value with the scope, so an array or object there stays opaque.
-					literalBranches: !(name === 'class' && state.currentStyleScopeClass),
-				})
+			? (collectCompositeTemplateExpression(expression, state, { scope: propScope, ...options }) ??
+				(scopedClass || holdsFunctionValue(expression)
+					? null
+					: (collectLiteralTemplateExpression(expression, state, options) ??
+						liftRenderLocalComposite(expression, state, options, true))))
 			: null;
 		if (composite) {
 			if (
@@ -622,26 +638,43 @@ function componentPropBindings(
 		}
 
 		const literal = serializableLiteralValue(expression);
-		if (!literal.known && expression && readsUnroutedGraphCell(expression, state, scope)) {
+		const written = expression && !literal.known ? rowConstsWritten(expression, state) : undefined;
+		const definitions = written?.definitions ?? [];
+		// A function handed over is only read when it runs.
+		const locals =
+			!expression || expression.type === 'Identifier' || isFunctionNode(expression)
+				? 'first-value'
+				: bodyLocalReads(expression, state);
+		const unrouted =
+			!literal.known &&
+			expression &&
+			name !== 'attach' &&
+			(locals === 'live' ||
+				readsUnroutedGraphCell(expression, state, scope, options, locals !== 'first-value') ||
+				definitions.some((definition) => readsUnroutedGraphCell(definition, state, scope, options, true)));
+		const rowFollows =
+			expression && !literal.known && !caught && name !== 'attach'
+				? rowFollowing(expression, definitions, state, unrouted === true)
+				: undefined;
+		if (expression && ((inRow && written === null) || (unrouted && !rowFollows))) {
 			state.graph.diagnostics.push(
 				componentPropExpressionUnsupportedDiagnostic({
 					propName: name,
-					source,
+					source: expressionSource(authored!, state.source),
 					childComponentName,
-					node: expression,
+					node: authored!,
 					filename: state.filename,
 				}),
 			);
 			continue;
 		}
+		if (written) source = written.source;
 		// A class no computed could carry - a `@for` row read, a local the graph
 		// does not own - still owes the scope, so it rides the expression itself.
-		const spliced = expression ? splicedNestedValue(expression, state) : null;
-		const valueSource = spliced ? `(${spliced.source})` : source;
 		const opaqueSource =
 			name === 'class' && state.currentStyleScopeClass
-				? scopedClassSource(valueSource, state.currentStyleScopeClass)
-				: valueSource;
+				? scopedClassSource(source, state.currentStyleScopeClass)
+				: source;
 		if (literal.known) {
 			props.push({
 				name,
@@ -653,12 +686,11 @@ function componentPropBindings(
 			continue;
 		}
 		const constant =
-			expression && opaqueSource === valueSource ? constantPropValue(expression as Node, state) : null;
+			expression && opaqueSource === source ? constantPropValue(expression as Node, state) : null;
 		const lifted =
-			expression && opaqueSource === valueSource && !constant?.value.ok
+			expression && opaqueSource === source && !constant?.value.ok
 				? (liftArmModuleValue(expression, state) ??
-					liftArmRenderLocalValue(expression, state) ??
-					spliced?.computed())
+					liftArmRenderLocalValue(expression, state))
 				: null;
 		if (lifted) {
 			props.push({
@@ -674,20 +706,20 @@ function componentPropBindings(
 			continue;
 		}
 		const rowRead =
-			expression && opaqueSource === valueSource ? rowItemRead(expression as Node, state) : null;
+			expression && opaqueSource === source ? rowItemRead(expression as Node, state) : null;
 		const fixedValue =
-			!rowRead && !constant?.value.ok && expression ? fixedPropValue(expression, state) : null;
+			!rowRead && !rowFollows && !constant?.value.ok && expression ? fixedPropValue(expression, state) : null;
 		props.push({
 			name,
 			source: opaqueSource,
 			kind: 'opaque',
 			sourceSpan: span,
 			...(rowRead ? { rowRead } : {}),
-			...(!rowRead &&
-			[...(expression ? [expression] : []), ...(spliced?.definitions ?? [])].some((read) => readsRowItem(read, state))
+			...(!rowRead && expression && [expression, ...definitions].some((read) => readsRowItem(read, state))
 				? { readsRow: true as const }
 				: {}),
-			...(expression && opaqueSource === valueSource && readsRowKeyOnly(expression as Node, state)
+			...(rowFollows ? { rowFollows } : {}),
+			...(expression && opaqueSource === source && readsRowKeyOnly(expression as Node, state)
 				? { rowKeyText: true as const }
 				: {}),
 			...(fixedValue ? { fixedValue: true as const, ...fixedValue } : {}),
@@ -700,6 +732,48 @@ function componentPropBindings(
 	}
 
 	return props;
+}
+
+/** The `@for` whose rows are drawn again when this value of theirs (`selectedId === item.id`) changes, if its record can say so. */
+function rowFollowing(
+	expression: Node,
+	definitions: ReadonlyArray<Node>,
+	state: WalkState,
+	readsState: boolean,
+): { readonly repeatId: string; readonly readsState?: true } | undefined {
+	const repeatId = state.currentKeyedRepeatScopeIds.at(-1);
+	if (!repeatId || (NATIVE_FACTS && state.nativeFacts)) return undefined;
+	const read = [expression, ...definitions];
+	if (rowItemRead(expression, state) || !read.some((node) => readsRowItem(node, state))) return undefined;
+	if (read.some((node) => holdsFunctionValue(node) || holdsMarkupOrWrite(node))) return undefined;
+	for (const node of read) collectRowLocalReads(node, state, false);
+	return { repeatId, ...(readsState ? { readsState: true } : {}) };
+}
+
+const PROP_READ_OPTIONS: CompositeReadOptions = {
+	methodCalls: true,
+	unaryOperators: true,
+	throughTypeAssertions: true,
+	arrowArguments: true,
+	workedOutMembers: true,
+};
+
+// `{ label, onPick: () => … }`: a computed's value is sent with the page, and a function cannot be.
+function holdsFunctionValue(node: Node): boolean {
+	const value = unwrapTypeAssertion(node);
+	if (isFunctionNode(value)) return true;
+	if (value.type === 'ParenthesizedExpression' || value.type === 'SpreadElement')
+		return holdsFunctionValue(value.type === 'SpreadElement' ? value.argument : value.expression);
+	if (value.type === 'ConditionalExpression')
+		return holdsFunctionValue(value.consequent) || holdsFunctionValue(value.alternate);
+	if (value.type === 'LogicalExpression') return holdsFunctionValue(value.left) || holdsFunctionValue(value.right);
+	if (value.type === 'ArrayExpression') return asNodes(value.elements).some(holdsFunctionValue);
+	return (
+		value.type === 'ObjectExpression' &&
+		value.properties.some((property) =>
+			property.type === 'SpreadElement' ? holdsFunctionValue(property) : property.method || holdsFunctionValue(property.value),
+		)
+	);
 }
 
 /**

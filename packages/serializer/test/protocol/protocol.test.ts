@@ -516,6 +516,42 @@ test('keyed repeat row markup round-trips and refuses a malformed shape', () => 
 	).toThrow(/keyedRepeat\[0\]\.rowTemplate\.textSlots\[0\]/);
 });
 
+test('the values a row hands its components round-trip, and one with no reads or no source is refused', () => {
+	const read = (propSlots: unknown) =>
+		decodePayloadScripts(
+			renderPayloadScripts({
+				state: { version: ASYNC_PROTOCOL_VERSION, cells: [], computed: [] },
+				view: {
+					version: ASYNC_PROTOCOL_VERSION,
+					locators: [],
+					events: [],
+					domUpdates: [],
+					behaviors: [],
+					elementHandles: [],
+					keyedRepeats: [
+						{
+							id: 'repeat:rows',
+							parentHostNodeId: 'h0',
+							collectionGraphNodeId: 'state:rows',
+							collectionPath: [],
+							keyPath: ['id'],
+							itemName: 'row',
+							rowElementCount: 1,
+							rowTemplate: { html: '', componentName: 'Page', propSlots },
+							rowEvents: [],
+						},
+					],
+					asyncBoundaries: [],
+				} as never,
+			}),
+		).view.keyedRepeats?.[0]?.rowTemplate?.propSlots;
+	const source = 'picked === row.id';
+	const reads = [{ graphNodeId: 'state:picked', path: [] }];
+	expect(read([{ source, reads }])).toEqual([{ source, reads }]);
+	for (const slot of [{ source }, { reads }, { source, reads: [{ path: [] }] }])
+		expect(() => read([slot])).toThrow(/rowTemplate\.propSlots\[0\]/);
+});
+
 // A row slot's value comes from the repeated item OR from a graph node the page
 // already holds, and exactly one of the two: a slot naming both would give the
 // mint two answers for one position, and one naming neither would write

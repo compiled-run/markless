@@ -33,8 +33,7 @@ export default function Page() @{
 	return results.flatMap((result) => collectTsrxModuleDiagnostics(result).map((diagnostic) => diagnostic.code));
 }
 
-// A component row is rebuilt only when its item or index moves, and the page's record of a keyed list has no place to name the other state a row prop reads.
-test.fails('a component row prop that compares its row item with page state builds', async () => {
+test('a component row prop that compares its row item with page state builds', async () => {
 	expect(
 		await codes(
 			`<li class={active ? 'on' : ''}>{id}</li>`,
@@ -54,7 +53,7 @@ test('a row expression over a member of the object prop it was given stays curre
 	).toEqual([]);
 });
 
-test('the row the lists page recommends instead, plain props compared inside the row, builds clean', async () => {
+test('plain props compared inside the row, builds clean', async () => {
 	expect(
 		await codes(
 			`<li id={'item-' + id} class={id === picked ? 'on' : ''}>{id}</li>`,
