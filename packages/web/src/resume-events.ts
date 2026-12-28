@@ -63,6 +63,13 @@ type DispatchSymbolContext = Omit<ResumeSymbolContext, 'graph'> & {
 
 // Asked for once a submission is still running and never awaited on the way to a handler; a page whose forms need it preloads it.
 let submitHold: Promise<typeof import('./submit-hold.ts') | undefined> | undefined;
+// A build keeps the modules it has loaded; on a dev server a repeat import() costs a task, and a drag's data is gone by the next one.
+let devRepeats: typeof import('./resume-keyed-repeats-lazy.ts') | undefined;
+let devRowLocals: typeof import('./fns/row-locals.ts') | undefined;
+const loadDevRowModules = async () => {
+	devRepeats ??= await import('./resume-keyed-repeats-lazy.ts');
+	devRowLocals ??= await import('./fns/row-locals.ts');
+};
 const loadSubmitHold = () => (submitHold ??= import('./submit-hold.ts').catch(() => (submitHold = undefined)));
 // What a form sent in place carried when the runtime heard its press; a handler's form is read when the handler runs.
 const pressRecords = new WeakMap<object, string>();
@@ -376,7 +383,34 @@ export function createEventWiring(input: {
 				graph: RuntimeGraph,
 				event: ResumeDomEvent,
 		  ) => void);
+	// A build loads a page's handlers together; a dev server serves each as its own file, so a drag's are asked for
+	// here, with the callbacks they call: the browser takes and gives a drag's data only during its events.
+	const devAhead = new Set<string>();
+	const loadDevDrag = (
+		element: ResumeDomElement,
+		{ eventName, symbolIds }: { readonly eventName: string; readonly symbolIds: ReadonlyArray<string> },
+	): void => {
+		if (eventName !== 'dragstart' && eventName !== 'drop') return;
+		void Promise.all([loadDevRowModules(), input.prepareRuntimeShared()]).catch(() => {});
+		for (const symbolId of symbolIds) {
+			if (devAhead.has(symbolId)) continue;
+			devAhead.add(symbolId);
+			// The dispatch that needs one reports its failure.
+			void Promise.resolve(input.loadSymbol(symbolId))
+				.then((symbol) =>
+					symbol.marklessCalls?.(symbol, symbolId, {
+						graph: input.graph,
+						element,
+						getElementHandle: readHandle,
+						loadSymbol: input.loadSymbol,
+						callSymbol: (callee, _id, context) => callee(context),
+					}),
+				)
+				.catch(() => {});
+		}
+	};
 	const addEventRecord = (element: ResumeDomElement, record: ResumeEventRecord) => {
+		if (import.meta.env?.DEV) loadDevDrag(element, record);
 		let byName = eventRecords.get(element);
 		if (!byName) {
 			byName = new Map();
@@ -500,6 +534,7 @@ export function createEventWiring(input: {
 		pressPreload.release();
 	};
 	const addRowEvent = (host: ResumeDomElement, match: ResumeRowEventMatch) => {
+		if (import.meta.env?.DEV) loadDevDrag(host, match.rowEvent);
 		let byName = rowEventRecords.get(host);
 		if (!byName) {
 			byName = new Map();
@@ -722,7 +757,7 @@ export function createEventWiring(input: {
 				}
 				await settleWriteObservers();
 				return rowScope?.length
-					? (await import('./fns/row-locals.ts')).marklessRowLocals(input, element)
+					? ((import.meta.env?.DEV && devRowLocals) || (await import('./fns/row-locals.ts'))).marklessRowLocals(input, element)
 					: undefined;
 			},
 		);
@@ -735,7 +770,7 @@ export function createEventWiring(input: {
 		stopsImmediately?: () => boolean,
 	): Promise<void> {
 		const beforeExecution = marklessExecutionLogSnapshot();
-		const repeats = await import('./resume-keyed-repeats-lazy.ts');
+		const repeats = (import.meta.env?.DEV && devRepeats) || (await import('./resume-keyed-repeats-lazy.ts'));
 		const { repeat, rowKey, rowEvent } = match;
 		const item = () => repeats.findRepeatItemByKey(input.graph, repeat, rowKey);
 		// The row is out of the document AND its item is out of the collection, so
