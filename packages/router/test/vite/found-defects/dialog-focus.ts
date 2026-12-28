@@ -23,6 +23,28 @@ export default function Page() @{
 }
 `;
 
+const takenAway = `import { state } from '@markless/core';
+import { modal } from '@markless/ui';
+
+export default function Page() @{
+	let open = state(false);
+	let there = state(true);
+	<main>
+		<button type="button" data-opener onClick={() => (open = true)}>Open</button>
+		@if (there) {
+			<modal.root open={open} onChange={(next) => (open = next)}>
+				<modal.backdrop data-layer>
+					<modal.content>
+						<modal.title data-title>Delete</modal.title>
+						<button type="button" data-delete onClick={() => (there = false)}>Yes</button>
+					</modal.content>
+				</modal.backdrop>
+			</modal.root>
+		}
+	</main>
+}
+`;
+
 // Safari focuses no button a person presses, so only real presses in each engine show where focus goes back to.
 export const dialogFocus: FoundDefects = {
 	files: {
@@ -30,6 +52,7 @@ export const dialogFocus: FoundDefects = {
 		'pages/dialog-by-page.tsui': page('modal', 'false'),
 		'pages/dialog-served-open.tsui': page('modal', 'true'),
 		'pages/drawer-by-page.tsui': page('drawer', 'false'),
+		'pages/dialog-taken-away.tsui': takenAway,
 	},
 	tests({ visit }) {
 		const focused = (attribute: string) => `document.activeElement.hasAttribute('${attribute}')`;
@@ -49,6 +72,16 @@ export const dialogFocus: FoundDefects = {
 					await layer.waitFor({ state: 'hidden' });
 					await expect.poll(() => page.evaluate(focused(opener))).toBe(true);
 				}
+			});
+		});
+
+		test('a dialog that leaves the page while it is open gives the focus back', async () => {
+			await visit('/dialog-taken-away', async (page) => {
+				await page.locator('[data-opener]').click();
+				await expect.poll(() => page.evaluate(focused('data-title'))).toBe(true);
+				await page.locator('[data-delete]').click();
+				await page.locator('[data-layer]').waitFor({ state: 'detached' });
+				await expect.poll(() => page.evaluate(focused('data-opener'))).toBe(true);
 			});
 		});
 

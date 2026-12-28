@@ -12,7 +12,6 @@ import { DEVICE_TARGET_FACTS } from '@markless/compiler/native';
 import type { PersistentCompileCache } from './compile-store.ts';
 import {
 	runChunkTaskInline,
-	type ChunkTaskContext,
 	type ChunkTaskName,
 	type ChunkTaskResult,
 } from './build/chunk-tasks.ts';
@@ -35,7 +34,6 @@ type ChunkJob = {
 	readonly task: ChunkTaskName;
 	readonly fileName: string;
 	readonly code: string;
-	readonly context: unknown;
 	readonly resolve: (result: never) => void;
 	readonly reject: (error: unknown) => void;
 };
@@ -373,7 +371,6 @@ function dispatch(lane: Lane): void {
 								task: job.task,
 								fileName: job.fileName,
 								code: job.code,
-								context: job.context,
 							}
 						: compileMessage(job),
 				);
@@ -409,7 +406,7 @@ function giveBack(job: Job): void {
 	}
 	try {
 		job.resolve(
-			runChunkTaskInline(job.task, job.fileName, job.code, job.context as never) as never,
+			runChunkTaskInline(job.task, job.fileName, job.code) as never,
 		);
 	} catch (error) {
 		job.reject(error);
@@ -428,12 +425,11 @@ export function runChunkJob<T extends ChunkTaskName>(
 	task: T,
 	fileName: string,
 	code: string,
-	context?: ChunkTaskContext<T>,
 ): Promise<ChunkTaskResult<T>> {
 	chunkReads.size = Math.max(chunkReads.size, buildWorkerCount());
 	if (chunkReads.unavailable || chunkReads.size === 0) {
 		try {
-			return Promise.resolve(runChunkTaskInline(task, fileName, code, context));
+			return Promise.resolve(runChunkTaskInline(task, fileName, code));
 		} catch (error) {
 			return Promise.reject(error);
 		}
@@ -445,7 +441,6 @@ export function runChunkJob<T extends ChunkTaskName>(
 			task,
 			fileName,
 			code,
-			context,
 			resolve,
 			reject,
 		});

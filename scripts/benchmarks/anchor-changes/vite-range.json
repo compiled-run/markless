@@ -1,0 +1,15 @@
+{
+	"changes": [
+		{
+			"surface": "build-scale",
+			"path": [
+				"budgets",
+				"clientModules",
+				"value"
+			],
+			"delta": -1,
+			"reason": "Vite's preload helper is no longer a module of the client build",
+			"date": "2026-12-28"
+		}
+	]
+}
