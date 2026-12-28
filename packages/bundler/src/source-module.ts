@@ -310,6 +310,7 @@ export function emitSourceModule(input: {
 	readonly linkedNestedRowCollections?: boolean;
 	readonly linkedRowBranches?: boolean;
 	readonly linkedRowTextRuns?: boolean;
+	readonly linkedTextBesideRows?: boolean;
 	readonly linkedEmptyArmSlots?: boolean;
 	readonly canonicalRenderData?: boolean;
 	readonly symbols: ReadonlyArray<SourceSymbolRow>;
@@ -946,6 +947,7 @@ function componentRowLoader(input: {
 	readonly linkedNestedRowCollections?: boolean;
 	readonly linkedRowBranches?: boolean;
 	readonly linkedRowTextRuns?: boolean;
+	readonly linkedTextBesideRows?: boolean;
 	readonly linkedEmptyArmSlots?: boolean;
 }): string | undefined {
 	if (!input.renderDataId) return undefined;
@@ -969,6 +971,7 @@ function rowBranchesLoader(
 	linkedEmptyArms = false,
 	moments = demandsUpdateMoments(runtimeDemandMap),
 	linkedTextRuns = false,
+	linkedTextBesideRows = false,
 ): string | null {
 	const lines = [
 		linked || demandsKeyedRepeatModule(runtimeDemandMap, ROW_BRANCH_MINT_RUNTIME_MODULE_ID)
@@ -979,6 +982,9 @@ function rowBranchesLoader(
 			: null,
 		linkedEmptyArms || demandsKeyedRepeatModule(runtimeDemandMap, EMPTY_ARM_SLOTS_RUNTIME_MODULE_ID)
 			? "(globalThis.__marklessRowParts ??= {}).emptyArms ??= () => import('@markless/web/fns/empty-arm-slots').then((arms) => arms.marklessEmptyArmSlots());"
+			: null,
+		linkedTextBesideRows || demandsKeyedRepeatModule(runtimeDemandMap, TEXT_BESIDE_ROWS_RUNTIME_MODULE_ID)
+			? "(globalThis.__marklessRowParts ??= {}).textBeside ??= () => import('@markless/web/fns/text-beside-rows').then((text) => text.marklessTextBesideRows());"
 			: null,
 		// Rows with an onBeforeRemove handler: dropping a row hands it to that handler.
 		moments
@@ -1001,6 +1007,7 @@ function clientRowMintLoader(input: {
 	readonly linkedNestedRowCollections?: boolean;
 	readonly linkedRowBranches?: boolean;
 	readonly linkedRowTextRuns?: boolean;
+	readonly linkedTextBesideRows?: boolean;
 	readonly linkedEmptyArmSlots?: boolean;
 	readonly rendersBehaviors?: boolean;
 	readonly rendersRowBehaviors?: boolean;
@@ -1022,7 +1029,7 @@ function clientRowMintLoader(input: {
 			input.linkedNestedRowCollections,
 			input.linkedNestedPartRows,
 		),
-		rowBranchesLoader(input.runtimeDemandMap, input.linkedRowBranches, input.linkedEmptyArmSlots, undefined, input.linkedRowTextRuns),
+		rowBranchesLoader(input.runtimeDemandMap, input.linkedRowBranches, input.linkedEmptyArmSlots, undefined, input.linkedRowTextRuns, input.linkedTextBesideRows),
 		rowBehaviorsLoader(input.runtimeDemandMap, input.rendersRowBehaviors, input.behaviorCallbacks),
 		behaviorsLoader(input.runtimeDemandMap, input.rendersBehaviors, input.behaviorCallbacks),
 		lateCancelInstall(input.blockCancels),
@@ -1076,6 +1083,7 @@ const ROW_ARM_MINT_RUNTIME_MODULE_ID = 'web/fns/row-arm-mint';
 const ROW_BRANCH_MINT_RUNTIME_MODULE_ID = 'web/fns/row-branch-mint';
 const ROW_TEXT_RUNS_RUNTIME_MODULE_ID = 'web/fns/row-text-runs';
 const EMPTY_ARM_SLOTS_RUNTIME_MODULE_ID = 'web/fns/empty-arm-slots';
+const TEXT_BESIDE_ROWS_RUNTIME_MODULE_ID = 'web/fns/text-beside-rows';
 
 /** True when a handler of this module itself is an update moment. */
 function demandsUpdateMoments(runtimeDemandMap: unknown): boolean {
@@ -1168,6 +1176,7 @@ export function resumeModule(input: {
 	readonly linkedNestedRowCollections?: boolean;
 	readonly linkedRowBranches?: boolean;
 	readonly linkedRowTextRuns?: boolean;
+	readonly linkedTextBesideRows?: boolean;
 	readonly linkedEmptyArmSlots?: boolean;
 	// The page's component tree derives from an element() roster, possibly through a child module whose computeds this payload never holds.
 	readonly rosterDerivation?: boolean;
@@ -1328,7 +1337,7 @@ export function resumeModule(input: {
 			input.linkedNestedRowCollections,
 			input.linkedNestedPartRows,
 		),
-		rowBranchesLoader(input.runtimeDemandMap, input.linkedRowBranches, input.linkedEmptyArmSlots, input.updateMoments === true, input.linkedRowTextRuns),
+		rowBranchesLoader(input.runtimeDemandMap, input.linkedRowBranches, input.linkedEmptyArmSlots, input.updateMoments === true, input.linkedRowTextRuns, input.linkedTextBesideRows),
 		rowBehaviorsLoader(input.runtimeDemandMap, input.rendersRowBehaviors, input.behaviorCallbacks),
 		behaviorsLoader(input.runtimeDemandMap, input.rendersBehaviors, input.behaviorCallbacks),
 		scalarSpecializations.length > 0

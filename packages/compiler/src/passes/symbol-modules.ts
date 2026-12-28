@@ -76,6 +76,7 @@ import type {
 } from '../artifacts.ts';
 import { rowsDecidedBy } from '../artifact-helpers/prop-deciders.ts';
 import {
+	protocolTextMark,
 	PROTOCOL_PROP_GRAPH_NODE_PREFIX,
 	PROTOCOL_PROPS_GRAPH_NODE_ID,
 	protocolElementHandleReadId,
@@ -2341,7 +2342,9 @@ function renderChunkParts(
 					: undefined;
 				if (emptyChunk && emptyChunk.slots.length > 0)
 					return refuse('its @empty block holds a value that changes');
-				const empty = emptyChunk?.statics.join('');
+				const empty =
+					emptyChunk?.statics.join('') ??
+					(repeat.textBeside === 'around' ? protocolTextMark() : undefined);
 				parts.push({
 					repeat: {
 						read: {
