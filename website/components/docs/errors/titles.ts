@@ -123,6 +123,7 @@ export function areaOf(code: string, stage: 'compile' | 'build' | 'runtime', gui
 /** Plain titles: a short sentence a reader can scan, leading with what went wrong. */
 export const TITLES: Readonly<Record<string, string>> = {
 	// Codes with a written guide.
+	MARKLESS_MIXED_VERSIONS: 'Markless packages of different versions are installed',
 	MARKLESS_ROW_BEHAVIOR_INPUT_UNSUPPORTED: 'An attach argument reads its row in a way the browser cannot pass',
 	MARKLESS_GLOBAL_EVENT_UNKNOWN: 'onDocument or onWindow names an event that never gets there',
 	MARKLESS_GLOBAL_EVENT_IN_ROW: 'A document or window listener sits inside a list row',

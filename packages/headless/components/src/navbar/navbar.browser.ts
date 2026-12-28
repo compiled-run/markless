@@ -665,12 +665,15 @@ test('CSR: with no switch delay, moving to the next entry while one is showing o
 	await userEvent.hover(el(ProductsTrigger));
 	await expect.poll(() => el(ProductsTrigger).getAttribute('aria-expanded')).toBe('true');
 
-	await userEvent.hover(el(DocsTrigger));
-	// The second panel must show before the cold-start delay could have elapsed. Vitest 5 stops polling at the timeout, so the checks must come faster than it.
-	await expect
-		.poll(() => el(DocsTrigger).getAttribute('aria-expanded'), { timeout: 50, interval: 5 })
-		.toBe('true');
-	await expect.poll(() => el(ProductsTrigger).getAttribute('aria-expanded')).toBe('false');
+	// No timer of the page ends from here on, so a panel that waited for any delay would never show.
+	vi.useFakeTimers({ toFake: ['setTimeout'] });
+	try {
+		await userEvent.hover(el(DocsTrigger));
+		await expect.poll(() => el(DocsTrigger).getAttribute('aria-expanded')).toBe('true');
+		await expect.poll(() => el(ProductsTrigger).getAttribute('aria-expanded')).toBe('false');
+	} finally {
+		vi.useRealTimers();
+	}
 });
 
 // `unhover` parks the cursor on document.body, which proves nothing here: the sign-in button outside the nav is where the pointer goes.

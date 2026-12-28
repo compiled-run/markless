@@ -56,10 +56,10 @@ for (const mode of ['CSR', 'SSR'] as const) {
 
 		advance(container);
 		await expect.poll(() => text(container, '[data-amount]')).toBe('60 of 100 rows');
-		expect(one(container, '[data-gauge-bar]').getAttribute('aria-valuetext')).toBe(
-			'60 of 100 rows',
-		);
-		expect(text(container, '[data-gauge-note]')).toBe('60 of 100 rows');
+		await expect
+			.poll(() => one(container, '[data-gauge-bar]').getAttribute('aria-valuetext'))
+			.toBe('60 of 100 rows');
+		await expect.poll(() => text(container, '[data-gauge-note]')).toBe('60 of 100 rows');
 	});
 
 	// The arm's text comes from the branch-update symbol's OWN read of the part-local
@@ -74,6 +74,6 @@ for (const mode of ['CSR', 'SSR'] as const) {
 
 		advance(container);
 		await expect.poll(() => text(container, '[data-gauge-note]')).toBe('60 of 100 rows');
-		expect(text(container, '[data-gauge-caption]')).toBe('60 of 100 rows');
+		await expect.poll(() => text(container, '[data-gauge-caption]')).toBe('60 of 100 rows');
 	});
 }

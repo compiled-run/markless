@@ -6282,6 +6282,7 @@ const EVENT_SCALAR_LEAF_MARKER = ' scalar leaf marker: context.graph.update({ ';
 
 const FIELD_AT_EVENT_FN = 'marklessFieldAtEvent';
 const SUBMIT_ONCE_FN = 'marklessSubmitOnce';
+const IN_LIST_FN = 'marklessInList';
 const NOTE_FIELD_WRITES_FN = 'marklessNoteFieldWrites';
 const FIELD_FOLLOWS_FN = 'marklessFieldFollows';
 
@@ -6347,6 +6348,7 @@ export function buildEventHandlerEmission(
 		!readsAfterWrite &&
 		!entryMarks &&
 		!catchRunner &&
+		!(symbol.kind === 'event-handler' && symbol.inList) &&
 		!input.buildResultCalls?.length
 			? eventHandlerScalarLeafStatements(input, projection)
 			: null;
@@ -6387,11 +6389,16 @@ export function buildEventHandlerEmission(
 		!importedReference &&
 		(symbol.source.trimStart().startsWith('async ') ||
 			input.captureSlots.some((slot) => resolvedCallbackSlotRoute(slot) !== undefined));
+	const inList = symbol.kind === 'event-handler' ? symbol.inList : undefined;
+	// Inside the `@catch` wrap, so the list hears of the failure before the `@catch` takes it.
+	const ownStatements = inList
+		? [returnStatementNode(inListNode(inList, isAsync, carried.bodyStatements))]
+		: carried.bodyStatements;
 	const bodyStatements = !catchRunner
-		? carried.bodyStatements
+		? ownStatements
 		: isAsync
-			? [handlerCatchNode(carried.bodyStatements, catchRunner)]
-			: carried.bodyStatements.map((statement) =>
+			? [handlerCatchNode(ownStatements, catchRunner)]
+			: ownStatements.map((statement) =>
 					catchReturnedPromises(statement, catchRunner),
 				);
 	const catchFn = isAsync ? HANDLER_CATCH_FN : HANDLER_CATCH_RETURNED_FN;
@@ -6545,6 +6552,15 @@ export function buildEventHandlerEmission(
 							kind: 'named' as const,
 							localName: FIELD_AT_EVENT_FN,
 							source: '@markless/web/fns/field-at-event',
+						}),
+					]
+				: []),
+			...(inList
+				? [
+						moduleImportNode({
+							kind: 'named' as const,
+							localName: IN_LIST_FN,
+							source: '@markless/web/fns/handler-list',
 						}),
 					]
 				: []),
@@ -8340,6 +8356,14 @@ function handlerCatchNode(
 			]),
 		}),
 	});
+}
+
+function inListNode(list: string, isAsync: boolean, body: ReadonlyArray<BodyStatement>): Expression {
+	return callNode(identifierNode(IN_LIST_FN), [
+		identifierNode('context'),
+		literalNode(list),
+		b.ArrowFunctionExpression({ async: isAsync, params: [], body: blockStatementNode(body) }),
+	]);
 }
 
 // A plain handler's returned promise rejects into its nearest `@catch`; one it only starts does not.
