@@ -19,6 +19,7 @@ export const toggleState = shared(
 			disabled: false,
 			required: false,
 			invalid: false,
+			errors: 0,
 			name: '',
 			value: '',
 		});
@@ -115,12 +116,25 @@ export function ToggleDescription({ children, ...rest }: ToggleDescriptionProps)
 	<div {...rest} el={toggle.descriptionEl}>{children}</div>
 }
 
-export function ToggleError({ children, ...rest }: ToggleErrorProps) @{
+export function ToggleError({ children, onIdle, ...rest }: ToggleErrorProps) @{
 	const toggle = toggleState();
-	// Mounting the error part is what marks the switch invalid.
+	// Marks the first paint; from then on `attach` counts the errors in the page.
 	toggle.invalid = true;
 
-	<div {...rest} el={toggle.errorEl}>{children}</div>
+	<div
+		{...rest}
+		el={toggle.errorEl}
+		// Written out, because beside a spread `attach` waits until the element is on screen.
+		onIdle={(event) => onIdle?.(event)}
+		attach={() => {
+			toggle.errors += 1;
+			toggle.invalid = true;
+			return () => {
+				toggle.errors -= 1;
+				toggle.invalid = toggle.errors > 0;
+			};
+		}}
+	>{children}</div>
 }
 
 // No change handler of its own: the input is clipped, aria-hidden and out of the

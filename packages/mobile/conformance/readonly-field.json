@@ -41,6 +41,11 @@
 				"initial": false
 			},
 			{
+				"id": "component-edge:0/shared:packages/headless/components/src/textbox/textbox.tsui#textboxState/state:textbox.errors",
+				"name": "textbox.errors",
+				"initial": 0
+			},
+			{
 				"id": "component-edge:0/shared:packages/headless/components/src/textbox/textbox.tsui#textboxState/state:textbox.name",
 				"name": "textbox.name",
 				"initial": "email"
