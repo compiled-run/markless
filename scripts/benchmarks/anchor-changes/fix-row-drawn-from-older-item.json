@@ -1,0 +1,40 @@
+{
+	"changes": [
+		{
+			"surface": "perf-guards",
+			"path": [
+				"loadWeight",
+				"linux-x64",
+				"docs /",
+				"jsGzipBytes"
+			],
+			"delta": 75,
+			"reason": "A list whose rows take time to draw now looks at its items once more before it places them, and draws again a row whose item was written meanwhile; before, that row kept the older content for good. The docs pages load that code at start because they hold lists of components: 75 B more Markless runtime code measured on each. The change is in one source file, row-component-mint.ts, which is 45 B larger compressed alone. Bench load and scroll downloads do not change.",
+			"date": "2026-12-28"
+		},
+		{
+			"surface": "perf-guards",
+			"path": [
+				"loadWeight",
+				"linux-x64",
+				"docs /concepts/state",
+				"jsGzipBytes"
+			],
+			"delta": 75,
+			"reason": "A list whose rows take time to draw now looks at its items once more before it places them, and draws again a row whose item was written meanwhile; before, that row kept the older content for good. The docs pages load that code at start because they hold lists of components: 75 B more Markless runtime code measured on each. The change is in one source file, row-component-mint.ts, which is 45 B larger compressed alone. Bench load and scroll downloads do not change.",
+			"date": "2026-12-28"
+		},
+		{
+			"surface": "perf-guards",
+			"path": [
+				"loadWeight",
+				"linux-x64",
+				"docs /ui/accordion",
+				"jsGzipBytes"
+			],
+			"delta": 75,
+			"reason": "A list whose rows take time to draw now looks at its items once more before it places them, and draws again a row whose item was written meanwhile; before, that row kept the older content for good. The docs pages load that code at start because they hold lists of components: 75 B more Markless runtime code measured on each. The change is in one source file, row-component-mint.ts, which is 45 B larger compressed alone. Bench load and scroll downloads do not change.",
+			"date": "2026-12-28"
+		}
+	]
+}
