@@ -17,7 +17,7 @@ import {
 import { asyncKeyInputs, asyncReach } from '../paired-async-values.ts';
 import { TEMPLATE_EXPRESSION_GRAPH_NODE_PREFIX } from '../public-render/boundary-runner.ts';
 import { asyncInputBesideValueDiagnostic, managedAriaBusyDiagnostic } from './diagnostics.ts';
-import { FIELD_TAGS, FOCUSED_FIELD_EVENTS, reachedFunctionSpans, writesEachRun, writesFieldAsTyped, writesNumber } from './event-field-reads.ts';
+import { FIELD_TAGS, FOCUSED_FIELD_EVENTS, reachedFunctionSpans, writesEachRun, writesFieldAsTyped, writesNumber, writesWhatIsCompared } from './event-field-reads.ts';
 import { spreadHostsField } from './spread-hosts.ts';
 import type { ModuleSemantics } from './shared-ast.ts';
 import { answersText, expressionAt } from './text-answers.ts';
@@ -486,7 +486,7 @@ export function markFieldFollows(
 	graph: Omit<RefreshGraph, 'events'> & Pick<MutableSemanticGraphArtifact, 'events'>,
 	semantic: () => ModuleSemantics,
 ): void {
-	if (!graph.events.some((event) => event.fieldReads)) return;
+	if (!graph.events.some(({ eventName }) => FOLLOWED_EVENTS.has(eventName))) return;
 	const { hostsById, bindingsById, readNodes } = refreshContext(graph);
 	const rowNodes = rowReadNodes(graph, semantic, readNodes);
 	const statesBehind = (node: string, path: ReadonlyArray<string>, seen: ReadonlySet<string> = new Set()): ReadonlyArray<ShownPart> => {
@@ -504,8 +504,8 @@ export function markFieldFollows(
 	};
 	graph.events = graph.events.map((event) => {
 		if (event.handlerIsAsync || event.handlerReturnsPromise) return event;
-		if (!event.fieldReads || !event.handlerSpan || !FOLLOWED_EVENTS.has(event.eventName)) return event;
-		if (!FOLLOWED_TAGS.has(hostsById.get(event.hostNodeId)?.tagName ?? '')) return event;
+		if (!event.handlerSpan || !FOLLOWED_EVENTS.has(event.eventName)) return event;
+		if (!FIELD_TAGS.has(hostsById.get(event.hostNodeId)?.tagName ?? '')) return event;
 		const spans = reachedFunctionSpans(semantic(), event.handlerSpan);
 		const writes = graph.stateWrites.flatMap((write) => {
 			const at = write.targetSpan?.start;
@@ -523,7 +523,14 @@ export function markFieldFollows(
 			const shown = writes.filter(({ node, path }) =>
 				parts.some((part) => part.node === node && path.every((name, at) => (part.path[at] ?? name) === name)),
 			);
-			if (shown.every(({ write, at }) => write.target === read.source && writesFieldAsTyped(semantic(), at))) continue;
+			const { sourceSpan } = read;
+			if (
+				shown.every(
+					({ write, at }) =>
+						(write.target === read.source && writesFieldAsTyped(semantic(), at)) || (sourceSpan && writesWhatIsCompared(semantic(), at, sourceSpan)),
+				)
+			)
+				continue;
 			return { ...event, fieldFollows: { property, graphNodeIds: [...new Set(shown.map(({ node }) => node))] } };
 		}
 		return event;
@@ -531,9 +538,6 @@ export function markFieldFollows(
 }
 
 type ShownPart = { readonly node: string; readonly path: ReadonlyArray<string> };
-
-// A select offers only its options, so nothing in it is refused.
-const FOLLOWED_TAGS: ReadonlySet<string> = new Set(['input', 'textarea']);
 
 /** An input shows a number when its type says so, or when what it shows is not known to be text. */
 export function markNumberFields(

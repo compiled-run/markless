@@ -1,3 +1,4 @@
+import { existsSync } from 'node:fs';
 import { rm } from 'node:fs/promises';
 import { join } from 'pathe';
 import { chromium, firefox, webkit, type Browser, type Page } from '@playwright/test';
@@ -5,6 +6,7 @@ import { afterAll, beforeAll, describe, vi } from 'vitest';
 import { launchBrowser } from '../../../../scripts/test-utils/browser.ts';
 import { startBuiltServer, type BuiltServer } from '../../../../scripts/test-utils/built-server.ts';
 import { numberFields } from './found-defects/typing/number-fields.ts';
+import { refusedChoices } from './found-defects/typing/refused-choices.ts';
 import { buildProduction, visitPage, writeSharedApp } from './found-defects/write-shared-app.ts';
 
 // Real keys in form fields of a production build, in each browser engine: they differ in what a field's `value` says and where a write leaves the caret.
@@ -15,7 +17,7 @@ let root: string;
 let app: BuiltServer;
 
 beforeAll(async () => {
-	root = await writeSharedApp('markless-typing-into-fields-', [numberFields]);
+	root = await writeSharedApp('markless-typing-into-fields-', [numberFields, refusedChoices]);
 	await buildProduction(root);
 	app = await startBuiltServer(join(root, '.output/server/index.mjs'), {
 		env: { PATH: process.env.PATH, HOST: '127.0.0.1' },
@@ -29,7 +31,7 @@ afterAll(async () => {
 
 describe.each([
 	['chromium', chromium],
-	['firefox', firefox],
+	...(existsSync(firefox.executablePath()) ? [['firefox', firefox] as const] : []),
 	['webkit', webkit],
 ] as const)('%s', (_name, engine) => {
 	let browser: Browser;
@@ -39,9 +41,11 @@ describe.each([
 	afterAll(async () => {
 		await browser?.close();
 	});
-	numberFields.tests({
+	const served = {
 		origin: () => app.origin,
 		browser: () => browser,
 		visit: (path: string, run: (page: Page) => Promise<void>) => visitPage(browser, app.origin, path, run),
-	});
+	};
+	numberFields.tests(served);
+	refusedChoices.tests(served);
 });
