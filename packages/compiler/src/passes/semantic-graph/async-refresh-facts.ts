@@ -12,13 +12,16 @@ import {
 	resolveGraphPath,
 	semanticAliasMap,
 	splitStaticGraphPath,
+	valueAtPath,
 } from '../../artifact-helpers/graph-paths.ts';
 import { asyncKeyInputs, asyncReach } from '../paired-async-values.ts';
 import { TEMPLATE_EXPRESSION_GRAPH_NODE_PREFIX } from '../public-render/boundary-runner.ts';
 import { asyncInputBesideValueDiagnostic, managedAriaBusyDiagnostic } from './diagnostics.ts';
-import { FIELD_TAGS, FOCUSED_FIELD_EVENTS, reachedFunctionSpans, writesEachRun, writesFieldAsTyped } from './event-field-reads.ts';
+import { FIELD_TAGS, FOCUSED_FIELD_EVENTS, reachedFunctionSpans, writesEachRun, writesFieldAsTyped, writesNumber } from './event-field-reads.ts';
+import { resolveSharedInstanceGraphPath, type SharedInstanceGraph } from './collect-shared.ts';
 import { spreadHostsField } from './spread-hosts.ts';
 import type { ModuleSemantics } from './shared-ast.ts';
+import { answersText, expressionAt } from './text-answers.ts';
 import type { AuthoredAriaBusy, MutableSemanticGraphArtifact } from './types.ts';
 
 type RefreshGraph = Pick<
@@ -532,3 +535,45 @@ type ShownPart = { readonly node: string; readonly path: ReadonlyArray<string> }
 
 // A select offers only its options, so nothing in it is refused.
 const FOLLOWED_TAGS: ReadonlySet<string> = new Set(['input', 'textarea']);
+
+/** An input shows a number when its type says so, or when what it shows is not known to be text. */
+export function markNumberFields(
+	graph: Omit<RefreshGraph, 'templateReads'> & Pick<MutableSemanticGraphArtifact, 'templateReads'> & SharedInstanceGraph,
+	semantic: () => ModuleSemantics,
+): void {
+	const isValue = (read: SemanticTemplateRead) => read.target.kind === 'property' && read.target.name === 'value';
+	if (!graph.templateReads.some(isValue)) return;
+	const hostsById = new Map(graph.hostNodes.map((host) => [host.id, host]));
+	const resolve = (source: string, componentName: string | undefined, definitionId?: string) => {
+		const [root, ...path] = splitStaticGraphPath(source);
+		const binding = root && graphBindingMap(graph, definitionId ?? null, componentName).get(root);
+		return binding ? { binding, path } : definitionId ? null : resolveSharedInstanceGraphPath(source, graph, componentName);
+	};
+	const written = graph.stateWrites.map((write) => ({ write, to: resolve(write.target, write.componentName, write.sharedDefinitionId) }));
+	const storesText = ({ valueSpan }: RefreshGraph['stateWrites'][number]) =>
+		!!valueSpan && answersText(semantic(), expressionAt(semantic(), valueSpan), () => false);
+	// Text to start with and never given a number; or from elsewhere, and only given text.
+	const isTextState = (source: string, componentName: string | undefined): boolean => {
+		const shown = resolve(source, componentName);
+		if (shown?.binding.kind !== 'state') return false;
+		const writes = written.flatMap(({ write, to }) =>
+			to?.binding === shown.binding && to.path.every((name, at) => (shown.path[at] ?? name) === name) ? [write] : [],
+		);
+		return typeof valueAtPath(shown.binding.initialValue, shown.path) === 'string'
+			? !writes.some(({ targetSpan }) => targetSpan && writesNumber(semantic(), targetSpan.start))
+			: writes.length > 0 && writes.every(storesText);
+	};
+	const showsText = (read: SemanticTemplateRead): boolean =>
+		!!read.sourceSpan &&
+		answersText(semantic(), expressionAt(semantic(), read.sourceSpan), (path) => isTextState(path.join('.'), read.componentName));
+	graph.templateReads = graph.templateReads.map((read) => {
+		const host = hostsById.get(read.hostNodeId);
+		if (!isValue(read) || host?.tagName !== 'input' || host.inputReadonly) return read;
+		const { inputType = 'text' } = host;
+		return NUMBER_TYPES.has(inputType) || (NUMBER_TEXT_TYPES.has(inputType) && !showsText(read)) ? { ...read, numberField: true as const } : read;
+	});
+}
+
+const NUMBER_TYPES: ReadonlySet<string> = new Set(['number', 'unknown']);
+// The types a visitor types a number into as text.
+const NUMBER_TEXT_TYPES: ReadonlySet<string> = new Set(['text', 'tel', 'search']);
