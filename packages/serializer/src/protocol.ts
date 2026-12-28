@@ -669,9 +669,10 @@ export type ProtocolViewPayload = {
 		 * that range's anchors, and only while `arm` is the one shown. `branchId` is
 		 * the branch site or async boundary id as the authoring module spells it.
 		 * Composition does not prefix it: the runtime finds the branch under the
-		 * prefix this record's `id` carries.
+		 * prefix this record's `id` carries. `beside` says the arm holds more than
+		 * the rows. Pay-per-use: an arm of only the rows omits it.
 		 */
-		readonly branchArm?: { readonly branchId: string; readonly arm: number };
+		readonly branchArm?: { readonly branchId: string; readonly arm: number; readonly beside?: true };
 		readonly itemName: string;
 		/**
 		 * The `index` name of the `@for`. A row handler reading it is handed it

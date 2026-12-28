@@ -1,0 +1,24 @@
+import { state } from '@markless/core';
+
+type Entry = { id: number; name: string };
+
+function Item({ name }: { name: string }) @{
+	let count = state(0);
+	<i onClick={() => count++}>{name}{count}</i>
+}
+
+export default function Page() @{
+	let items = state<Entry[]>([{ id: 1, name: 'x' }, { id: 2, name: 'y' }]);
+	let open = state(true);
+	<main>
+		<button type="button" id="open" onClick={() => { open = !open; }}>open</button>
+		<button type="button" id="add" onClick={() => { items.push({ id: 10 + items.length, name: 'n' }); }}>add</button>
+		<div id="rows">
+			@if (open) {
+				@for (const item of items.filter((one) => one.id > 1); key item.id) {
+					<Item name={item.name} />
+				}
+			}
+		</div>
+	</main>
+}

@@ -1,0 +1,48 @@
+{
+	"changes": [
+		{
+			"surface": "fixture-runtime",
+			"path": [
+				"modules",
+				"@fixtures/vite-csr",
+				"web/resume-keyed-repeats"
+			],
+			"delta": -17,
+			"reason": "a list written straight in an @if keeps its rows in place beside other content and components: this file, which only lists standing in a block load, counts what stands around the rows and finds where new ones go",
+			"date": "2026-12-28"
+		},
+		{
+			"surface": "fixture-runtime",
+			"path": [
+				"modules",
+				"@fixtures/vite-csr",
+				"web/resume-repeat-branch-arm"
+			],
+			"delta": 1024,
+			"reason": "a list written straight in an @if keeps its rows in place beside other content and components: this file, which only lists standing in a block load, counts what stands around the rows and finds where new ones go",
+			"date": "2026-12-28"
+		},
+		{
+			"surface": "fixture-runtime",
+			"path": [
+				"modules",
+				"@fixtures/vite-plus",
+				"web/resume-keyed-repeats"
+			],
+			"delta": -17,
+			"reason": "a list written straight in an @if keeps its rows in place beside other content and components: this file, which only lists standing in a block load, counts what stands around the rows and finds where new ones go",
+			"date": "2026-12-28"
+		},
+		{
+			"surface": "fixture-runtime",
+			"path": [
+				"modules",
+				"@fixtures/vite-plus",
+				"web/resume-repeat-branch-arm"
+			],
+			"delta": 1024,
+			"reason": "a list written straight in an @if keeps its rows in place beside other content and components: this file, which only lists standing in a block load, counts what stands around the rows and finds where new ones go",
+			"date": "2026-12-28"
+		}
+	]
+}
