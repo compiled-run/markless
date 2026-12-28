@@ -440,6 +440,7 @@ What changed, and the rule going forward:
 - `prepare-playwright` looks the browser cache up instead of restoring it, and skips the pnpm store cache.
 - No lane needs `prepare-playwright`: it fills the caches beside the lanes, and on a miss (a Playwright bump; for the system packages also a new runner image version) each lane installs its own copy and restores the newest older system-package entry. Waiting on it cost a merge group a second runner queue, 12 minutes on 2026-10-27.
 - `cache-cleanup.yml` deletes a pull request's caches when it closes, and a daily sweep deletes caches of closed pull requests and deleted branches and every main tool cache but the newest per key. Dry run against 2026-10-23: 232 of 722 entries, 6.6 of 10.6 GB.
+- Firefox is in no cache. One `unit` shard downloads it after its tests and runs only `packages/router/test/vite/typing-into-fields.test.ts` in it: typing differs between engines. This happens on pull requests only: the download comes from outside, and in the merge queue a failed one would stop every pull request in line. The other tests that use Firefox where it is installed still skip it in CI.
 - A new cache step needs a reason it pays for itself: what one restore costs, how many jobs restore it per run, and what it saves over downloading. A cache restored by a large matrix is the first suspect.
 
 ### Playwright's system packages and apt's sources

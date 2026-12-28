@@ -490,6 +490,17 @@ jobs:
                   MARKLESS_UNIT_BUDGET_SHARD: ${{ matrix.shard }}
               run: node scripts/ci/unit-budget.mjs measure -- pnpm exec vp test --project node --project compiler --shard=${{ matrix.shard }}
 
+            # After the tests above, so no other file runs in Firefox too; never in the merge queue, where a failed download would stop everyone.
+            - name: Install Firefox for the typing pages
+              if: steps.lane.outputs.run == 'true' && matrix.shard == '1/4' && github.event_name == 'pull_request'
+              timeout-minutes: 5
+              run: pnpm --dir packages/vitest-browser exec playwright install firefox
+
+            - name: Run the typing pages in Firefox
+              if: steps.lane.outputs.run == 'true' && matrix.shard == '1/4' && github.event_name == 'pull_request'
+              timeout-minutes: 5
+              run: pnpm exec vp test run --project node packages/router/test/vite/typing-into-fields.test.ts -t firefox
+
             - name: Upload the unit budget measurement
               if: steps.lane.outputs.run == 'true' && !cancelled()
               uses: actions/upload-artifact@v4
