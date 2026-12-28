@@ -504,7 +504,8 @@ function instanceScopeLines(widgetAware: boolean, rowed: boolean, hostScoped: bo
 		...(widgetAware || handleScope
 			? [
 					'		...(typeof context.getElementHandle === "function"',
-					`			? { getElementHandle: (handleIdOrName${handleScope && ', ownScope'}) => context.getElementHandle(${widgetAware ? `${placesRowHandles ? `${handleScope ? 'marklessRowBoundHandleId' : 'marklessRowBoundGraphNodeId'}(handleIdOrName, path, rowedPath` : 'marklessWidgetHandleId(handleIdOrName, path'}, marklessGraphWidgetRegistry(context.graph))` : 'handleIdOrName'}${handleScope && `, ownScope${handleScope}`}) }`,
+					// A whole scope comes from a callback written elsewhere: its handle is not this part's to place.
+					`			? { getElementHandle: (handleIdOrName${handleScope || placesRowHandles ? ', ownScope' : ''}) => ${placesRowHandles ? 'ownScope?.[0] === "/" ? context.getElementHandle(handleIdOrName, ownScope) : ' : ''}context.getElementHandle(${widgetAware ? `${placesRowHandles ? `${handleScope ? 'marklessRowBoundHandleId' : 'marklessRowBoundGraphNodeId'}(handleIdOrName, path, rowedPath` : 'marklessWidgetHandleId(handleIdOrName, path'}, marklessGraphWidgetRegistry(context.graph))` : 'handleIdOrName'}${handleScope && `, ownScope${handleScope}`}) }`,
 					'			: {}),',
 				]
 			: []),

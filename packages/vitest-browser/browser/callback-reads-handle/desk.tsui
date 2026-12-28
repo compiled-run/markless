@@ -1,0 +1,25 @@
+import { shared, state } from '@markless/core';
+
+export interface NoteView { readonly id: string; readonly words: string; readonly mayEdit: boolean }
+export interface TalkView { readonly id: string; readonly note: NoteView; readonly replies: readonly NoteView[] }
+
+const note = (id: string, word: string): NoteView => ({ id, words: word, mayEdit: true });
+const talks = (word: string): readonly TalkView[] => [{ id: 'a', note: note('a', word), replies: [note('a1', word), note('a2', word)] }, { id: 'b', note: note('b', word), replies: [] }];
+
+export const desk = shared(() => {
+	let shown = state<readonly TalkView[]>(talks('old'));
+	let saved = state('');
+
+	return {
+		shown,
+		saved,
+		more() {
+			shown = [...shown, { id: 'c', note: note('c', 'old'), replies: [note('c1', 'old')] }];
+		},
+		async save(id: string) {
+			await Promise.resolve();
+			saved = id;
+			return true;
+		},
+	};
+});
