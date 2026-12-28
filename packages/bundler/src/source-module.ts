@@ -1638,11 +1638,8 @@ function emitCompiledAppDefault(input: {
 		!!input.ssrExportName &&
 		(input.environment !== 'client' || input.prerenderRecords || input.dev);
 	const renderSsrEntry = servesSsr
-		? [
-				'	renderSsr(props, marklessRenderContext) {',
-				`		return ${input.ssrExportName}(props, marklessRenderContext);`,
-				'	},',
-			]
+		? // The function itself: what a composing page asks about the component is written on it.
+			[`	renderSsr: ${input.ssrExportName},`]
 		: [];
 	// A composing page names the component it imported, so a module serving more
 	// than one publishes each entry under the name it exports it as.

@@ -1,0 +1,18 @@
+import type { Spot } from './desk.tsui';
+import Draft from './Draft.tsui';
+
+export default function SpotView({ spot, isMoved }: { readonly spot: Spot; readonly isMoved: boolean }) @{
+	<div data-spot attach={(node) => {
+		if (isMoved) document.querySelector('[data-seat]')?.append(node);
+		return () => node.remove();
+	}}>
+		<div>
+			@for (const note of spot.notes; key note) {
+				<p>{note}</p>
+			}
+		</div>
+		@if (spot.draft !== '') {
+			<Draft place={spot.draft} />
+		}
+	</div>
+}

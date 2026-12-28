@@ -1,0 +1,33 @@
+import { state } from '@markless/core';
+import { textbox } from '../../index.ts';
+
+// The field is drawn first, and what describes it opens later with an id of its own.
+export default function OwnIdOpens() @{
+	let shown = state(false);
+	let note = state<{ text: string } | null>(null);
+
+	<main>
+		<button
+			type="button"
+			data-testid="open"
+			onClick={() => {
+				shown = !shown;
+				note = note ? null : { text: 'Note' };
+			}}
+		>
+			Open
+		</button>
+		<textbox.root>
+			<textbox.input data-testid="opens-help" />
+			@if (shown) { <textbox.description id="opens-help-text" data-testid="opens-help-text">Help</textbox.description> }
+		</textbox.root>
+		<textbox.root>
+			<textbox.input data-testid="opens-note" />
+			@if (note) { <textbox.description id="opens-note-text" data-testid="opens-note-text" title={note.text}>{note.text}</textbox.description> }
+		</textbox.root>
+		<textbox.root>
+			<textbox.input data-testid="opens-made" />
+			@if (shown) { <textbox.description data-testid="opens-made-text">Help</textbox.description> }
+		</textbox.root>
+	</main>
+}
