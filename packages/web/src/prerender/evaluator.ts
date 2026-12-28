@@ -10,7 +10,7 @@ import {
 	type StructureToken,
 } from '../ssr-data/renderer.ts';
 import type { SsrRenderable, SsrRenderOutput } from '../render-to-string.ts';
-import type { ResumeArmRecordSet, ShownAsyncArm } from '../resume-types.ts';
+import type { ResumeArmRecordSet, ResumeDomElement, ShownAsyncArm } from '../resume-types.ts';
 import type { RuntimeGraph, RuntimeGraphAsyncSnapshot } from '@markless/runtime';
 import { ASYNC_BOUNDARY_ARM } from '@markless/serializer/async-boundary-arm';
 import type { ComposedBranchGraph } from '../resume-branches.ts';
@@ -512,9 +512,13 @@ export async function renderPrerenderBranch(
 	graph: RuntimeGraph,
 	propsOrLoadSymbol?: unknown | PrerenderLoadSymbol,
 	pageBranchId?: string,
-	shownAsyncArm?: (boundaryId: string) => ShownAsyncArm | undefined,
+	root?: ResumeDomElement,
 	ownerFilePath?: string,
 ): Promise<PrerenderedBranch | { readonly [K in keyof PrerenderedBranch]?: undefined }> {
+	const unsent = ((graph as ComposedBranchGraph).composedGraphProps ?? []).flatMap(({ name, graphNodeId }) =>
+		graph.read(PROTOCOL_PROPS_GRAPH_NODE_ID, [name]) === undefined ? [graphNodeId] : [],
+	);
+	if (root && unsent.length > 0) await (await import('../fns/unsent-props.ts')).deriveUnsentProps(root, unsent);
 	let output: SsrRenderOutput;
 	let owner: BranchOwnerPlacement | undefined;
 	let cellIds: ReadonlySet<string> = new Set();
@@ -528,7 +532,7 @@ export async function renderPrerenderBranch(
 		const ownerName = branchOwnerName(page, branchSiteId);
 		owner = branchOwnerPlacement(page, ownerName, graph, ownerFilePath);
 		if (!owner && ownerName && ownerName !== page.rootComponentName) throw unplacedOwnerError(pageBranchId ?? branchSiteId);
-		const arm = armRender(page, graph, owner, { rootName: ownerName, branchSiteId, drawnAt, shownAsyncArm, keepsShown: page.keepsShown });
+		const arm = armRender(page, graph, owner, { rootName: ownerName, branchSiteId, drawnAt, shownAsyncArm: root?.__marklessShownAsyncArm, keepsShown: page.keepsShown });
 		cellIds = arm.cellIds;
 		output = await evaluatePrerenderDataSurface(
 			page,
