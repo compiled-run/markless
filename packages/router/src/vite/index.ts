@@ -137,6 +137,7 @@ import { withoutDeprecatedSsrOption } from './nitro-vite-future.ts';
 import {
 	prerenderedFilesModule,
 } from './nitro-prerender.ts';
+import { publicHtmlCacheModule } from './nitro-public-html-cache.ts';
 import { staticPagesModule } from './nitro-static-pages.ts';
 import { missingBuildFilesModule } from './nitro-missing-build-files.ts';
 import {
@@ -1003,7 +1004,7 @@ function createNitroConfig(
 				},
 				cloudflare,
 			),
-			...(isBuild ? [buildFileCacheModule()] : []),
+			...(isBuild ? [buildFileCacheModule(), publicHtmlCacheModule()] : []),
 			pageErrorsModule(isBuild),
 			pageServerHandlersModule(pageServerHandlers),
 			...(isBuild

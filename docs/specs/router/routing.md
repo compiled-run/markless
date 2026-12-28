@@ -317,6 +317,11 @@ Rules:
   replay the headers the page set. Nitro writes no file for a route that
   answers with an error status such as 404, and lists it as a failed route
   (the build stops only with `prerender.failOnError`).
+- Where the server sends its own files, as on Node, an HTML file goes out with
+  `cache-control: no-cache` beside the `etag` and `last-modified` Nitro sets,
+  so a browser asks again and gets a 304 until a deploy changes the page. A
+  `cache-control` from a route rule is kept. On a host that serves the files
+  itself, its own rules apply.
 - A static build (Nitro's `static` preset and the presets built on it) writes
   `pages/404.tsui` to `404.html`, the file a static host sends for an address
   it has no file for; a `404.html` in the app's public folder is kept instead.
