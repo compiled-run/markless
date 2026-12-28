@@ -70,6 +70,27 @@ test('a row of text beside an element, or of text alone, builds as a ranged row'
 	]);
 });
 
+test('a row of several parts names what a live row is patched by, text by its pieces', async () => {
+	const parts = async (row: string) =>
+		(await compileList(`<p>@for (const part of parts; key part.k) { ${row} }</p>`)).protocolView.keyedRepeats?.[0]
+			?.rowTemplate?.parts;
+	expect(await parts('<><b>{part.text}</b><i>{part.mark}</i><input /></>')).toEqual([0, 1, 2]);
+	expect(await parts('<><b>{part.text}</b><i>{part.mark}</i></>')).toBeUndefined();
+	expect(await parts('<>{part.text}: {part.mark}<b>x</b> fixed <button>y</button></>')).toEqual([[0, ': ', 1], 3, 5]);
+	expect(await parts('<li>{part.text}<b>{part.mark}</b></li>')).toBeUndefined();
+});
+
+test('a row with a space before its element is a row of one element, and its event has a place', async () => {
+	const compiled = await compileList(`<p>
+		@for (const part of parts; key part.k) { <>{' '}<b onClick={() => part.k}><i title={part.text}>x</i></b></> }
+	</p>`);
+	expect(refusals(compiled)).toEqual([]);
+	const [repeat] = compiled.protocolView.keyedRepeats ?? [];
+	expect(repeat).not.toHaveProperty('rowRange');
+	expect(repeat?.rowEvents.map((event) => event.hostPath)).toEqual([[]]);
+	expect(repeat?.rowTemplate?.attributeSlots?.map((slot) => slot.path)).toEqual([[1, 0]]);
+});
+
 test('a one-element row pays nothing: no rowRange in its record or its render data', async () => {
 	const compiled = await compileList(`<ul>
 		@for (const part of parts; key part.k) { <li>{part.text}</li> }

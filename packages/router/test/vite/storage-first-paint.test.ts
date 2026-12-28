@@ -203,7 +203,10 @@ async function savedContext(browser: Browser, saved: string | undefined): Promis
 	const context = await browser.newContext({ viewport: { width: 800, height: 600 } });
 	if (saved !== undefined) {
 		await context.addCookies([{ name: 'markless-mode', value: saved, url: proxy.origin }]);
-		await context.addInitScript(`try { localStorage.setItem('mode', ${JSON.stringify(saved)}); } catch {}`);
+		// Once: a value the visit saves later must survive the next page.
+		await context.addInitScript(
+			`try { if (localStorage.getItem('mode') === null) localStorage.setItem('mode', ${JSON.stringify(saved)}); } catch {}`,
+		);
 	}
 	await context.addInitScript(sampler);
 	return context;
