@@ -945,6 +945,19 @@ policy and run it before the event returns. The policy is never found by the
 element's position, so a script that changed the page before Markless woke
 cannot make a form submit natively.
 
+The inline boot is the last thing in the document, so a press can come while the
+parser is still above it. A capture script in the head keeps such events for the
+boot, which dispatches them in order, and applies the same `m:on` policy while
+the event is being sent: an unconditional `preventDefault` is called at once. A
+conditional policy may read state served at the end of the page, so an early
+`submit` or `click` with one is kept from the browser until the boot has run the
+policy; if that lets it go, the browser's own action is repeated then, unseen by
+handlers. The other event types are left to the browser, since their action
+cannot be repeated. The policy half ships only on a page whose records can cancel
+an event (`inline/early-events.ts`), and a form sent in place stays the browser's
+until the boot is there. Validated by
+`packages/router/test/vite/early-press.test.ts`.
+
 #### Data a browser takes only during the event
 
 A drag's data can be written only while the browser is sending `dragstart`, and

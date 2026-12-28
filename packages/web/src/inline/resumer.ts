@@ -148,6 +148,10 @@ export type InlineResumerSourceVariants = {
 	readonly globalRelay?: string;
 	/** The drag data function, minified. */
 	readonly dragData?: string;
+	/** The capture of events that land before the boot, minified. */
+	readonly earlyCapture?: string;
+	/** What cancels such an event as its handler would, minified. */
+	readonly earlyPolicy?: string;
 	/** The form field capture, minified. */
 	readonly fieldCapture?: string;
 	/** The in-place POST submit check, minified. */
@@ -1526,7 +1530,11 @@ function runInlineResumer(
 	}
 	const earlyEvents = root.__marklessEarlyEvents;
 	root.__marklessEarlyEvents = 0;
-	if (earlyEvents) for (const event of earlyEvents) dispatch(event);
+	if (earlyEvents)
+		for (const event of earlyEvents) {
+			dispatch(event);
+			if (__MARKLESS_INLINE_SYNC_POLICY__) event.__mAgain?.();
+		}
 	if (__MARKLESS_INLINE_DEBUG__) {
 		try {
 			debugControls?.activate();
