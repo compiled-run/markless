@@ -245,7 +245,8 @@ function isUnreadProps({ rowSegment, rendered: { state, view } }: Render, id: st
 			...view.locators.map((locator) => locator.hostNodeId),
 			...(view.branches ?? []).map((branch) => branch.id),
 		].some(inside) &&
-		!state.computed.some((node) => node.dependencies?.some((read) => read.graphNodeId === id))
+		!state.computed.some((node) => node.dependencies?.some((read) => read.graphNodeId === id)) &&
+		!view.domUpdates.some((update) => update.graphNodeId === id)
 	);
 }
 

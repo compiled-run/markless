@@ -1,4 +1,5 @@
 import { savedEdits, type ControlNote } from '../control-edit-hold.ts';
+import { PROTOCOL_PROPS_GRAPH_NODE_ID as PROPS } from '../../../serializer/src/protocol/constants.ts';
 import { edited } from './field-at-event.ts';
 import type { FieldElement, FieldEvent } from './field-capture.ts';
 import type { FieldProperty } from './field-properties.ts';
@@ -8,7 +9,7 @@ import type { FieldProperty } from './field-properties.ts';
 type NotingGraph = Partial<
 	Record<(typeof WRITES)[number], (operation: { readonly graphNodeId: string }) => unknown>
 > & {
-	readonly read: (graphNodeId: string) => unknown;
+	readonly read: (graphNodeId: string, path?: ReadonlyArray<string>) => unknown;
 	readonly pendingFlush?: () => Promise<void> | undefined;
 	readonly marklessPageGraph?: object;
 };
@@ -56,8 +57,29 @@ export function marklessNoteFieldWrites<Context extends NotingContext>(context: 
 	const graph = context.graph as NotingGraph | undefined;
 	if (!event || !graph?.pendingFlush) return context;
 	if (!handedOn.has(event)) named.add(event);
-	// Widgets and routes are filed under the page's graph, which a copy must still name.
-	const noting = { ...graph, marklessPageGraph: graph.marklessPageGraph ?? graph } as NotingGraph;
+	// A callback writes through the page's graph, so from here on not every write of this event is noted.
+	const handEventOn = () => {
+		handedOn.add(event);
+		named.delete(event);
+	};
+	const handOn =
+		<Args extends unknown[]>(invoke: (...args: Args) => unknown) =>
+		(...args: Args) => {
+			handEventOn();
+			return invoke(...args);
+		};
+	const callable = (value: unknown) => (typeof value === 'function' ? handOn(value as (...args: unknown[]) => unknown) : value);
+	const noting = {
+		...graph,
+		// Props read whole hold callbacks that are called out of sight.
+		read(graphNodeId, path) {
+			const value = graph.read(graphNodeId, path);
+			if (graphNodeId.endsWith(PROPS) && value && Object.values(value).some((held) => typeof held === 'function')) handEventOn();
+			return callable(value);
+		},
+		// Widgets and routes are filed under the page's graph, which a copy must still name.
+		marklessPageGraph: graph.marklessPageGraph ?? graph,
+	} as NotingGraph;
 	for (const method of WRITES)
 		noting[method] = (operation) => {
 			const result = graph[method]!(operation);
@@ -68,14 +90,6 @@ export function marklessNoteFieldWrites<Context extends NotingContext>(context: 
 			void Promise.resolve(graph.pendingFlush!()).then(painted, painted);
 			return result;
 		};
-	// A callback writes through the page's graph, so from here on not every write of this event is noted.
-	const handOn =
-		<Args extends unknown[]>(invoke: (...args: Args) => unknown) =>
-		(...args: Args) => {
-			handedOn.add(event);
-			named.delete(event);
-			return invoke(...args);
-		};
 	const { capture, invokeCallback, invokeSymbol } = context;
 	return {
 		...context,
@@ -83,10 +97,7 @@ export function marklessNoteFieldWrites<Context extends NotingContext>(context: 
 		...(capture && {
 			capture: {
 				...capture,
-				read: (slotId: string) => {
-					const value = capture.read(slotId);
-					return typeof value === 'function' ? handOn(value as (...args: unknown[]) => unknown) : value;
-				},
+				read: (slotId: string) => callable(capture.read(slotId)),
 				invoke: handOn(capture.invoke),
 			},
 		}),
