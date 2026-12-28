@@ -1,6 +1,5 @@
 import { describe, expect, test } from 'vitest';
 import {
-	calleeOffsets,
 	clearParsedChunkCode,
 	mayContainDynamicImport,
 	PARSED_CHUNK_CACHE_MAX_CODE_LENGTH,
@@ -67,16 +66,6 @@ describe('chunk syntax trees shared across post-bundle passes', () => {
 		expect(mayContainDynamicImport('import{a}from"./a.js";a(import.meta.url)')).toBe(false);
 		expect(mayContainDynamicImport('import // ("./a.js")\n.meta')).toBe(false);
 		expect(mayContainDynamicImport('const a=1;')).toBe(false);
-	});
-
-	test('finds every spot a name may be called from, but not inside longer names', () => {
-		const code = 'e(1);ee(2);e /* c */ (3);e?.(4);new e;e$(5);x.e\n(6);e=1';
-		expect(calleeOffsets(code, 'e').map((offset) => code.slice(offset, offset + 3))).toEqual([
-			'e(1',
-			'e /',
-			'e?.',
-			'e\n(',
-		]);
 	});
 
 	test('keeps a subtree only when its source range holds a match', () => {

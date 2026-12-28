@@ -69,6 +69,7 @@ export type MutableSemanticGraphArtifact = {
 	pageQueryInPlace?: true;
 	authoredTexts?: import('../../authored-positions.ts').AuthoredTexts;
 	responseStatements?: ReadonlyArray<import('../../artifacts.ts').SemanticResponseStatement>;
+	bodyStateChanges?: import('../../artifacts.ts').SemanticGraphArtifact['bodyStateChanges'];
 	componentEdges: SemanticComponentEdge[];
 	moduleImports: SemanticModuleImport[];
 	importOrder?: string[];
@@ -120,6 +121,7 @@ export type MutableSemanticGraphArtifact = {
 		readonly keywordSpan?: SourceSpan;
 	}>;
 	branchSites: SemanticBranchSite[];
+	servedValueReads?: import('../../artifacts.ts').SemanticServedValueRead[];
 	markup: SemanticMarkupArtifact;
 	diagnostics: SemanticGraphDiagnostic[];
 	moduleGraphInterface: ModuleGraphInterfaceArtifact;

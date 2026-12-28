@@ -1,0 +1,11 @@
+import { state } from '@markless/core';
+import { Mark } from './idle-mark.tsui';
+
+export function App() @{
+	let open = state(true);
+
+	<>
+		<button type="button" onClick={() => (open = !open)}>Toggle</button>
+		@if (open) { <Mark name="arm" /> }
+	</>
+}

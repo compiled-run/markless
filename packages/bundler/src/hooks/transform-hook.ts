@@ -294,6 +294,8 @@ function refuseMissingImports(
 		],
 		spans: () => importSpecifierSpans(code, source, { usedAsValue: true }),
 		resolve: (specifier) => pluginContext.resolve(specifier, source, { skipSelf: true }),
+		// Vite's own field; Rolldown's type of the context does not name it.
+		environment: 'environment' in pluginContext ? pluginContext.environment : undefined,
 	});
 }
 

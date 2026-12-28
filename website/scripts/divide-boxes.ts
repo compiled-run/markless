@@ -1,11 +1,12 @@
-// Seconds on CI (merge-queue run 52148903458). A box not listed takes about OTHER_SECONDS.
+// Seconds on CI (merge-queue run 52148903458; the how-it-works pages were in `others` then, its time is split by a local run). A box not listed takes about OTHER_SECONDS.
 const SECONDS: Readonly<Record<string, number>> = {
-	'boxes/press-sounds-others.box.ts': 166,
 	'boxes/press-sounds-concepts.box.ts': 159,
 	'boxes/press-sounds-build.box.ts': 132,
 	'boxes/navbar.box.ts': 129,
+	'boxes/press-sounds-others.box.ts': 102,
 	'boxes/built-site.box.ts': 100,
 	'boxes/press-sounds-router.box.ts': 97,
+	'boxes/press-sounds-how-it-works.box.ts': 64,
 	'boxes/docs-search.box.ts': 43,
 };
 const OTHER_SECONDS = 20;

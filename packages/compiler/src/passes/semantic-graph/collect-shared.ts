@@ -1495,20 +1495,22 @@ export function collectSubtreeRootDiagnostics(state: WalkState): void {
 }
 
 /**
- * The component of this module that roots each subtree definition it roots
- * for its importers' sake, by the order public-render applies: a component
+ * The component of this module that roots each subtree definition it declares or
+ * roots for its importers' sake, by the order public-render applies: a component
  * that assigns to it, else the first user no other user renders.
  */
-export function importerRootedWidgetRoots(
+export function subtreeRootComponents(
 	graph: SharedInstanceGraph &
 		Pick<
 			SemanticGraphArtifact,
-			'stateWrites' | 'sharedCallbackBindings' | 'componentEdges'
+			'moduleId' | 'stateWrites' | 'sharedCallbackBindings' | 'componentEdges'
 		>,
-): ReadonlyMap<string, ReadonlyArray<string>> {
-	const roots = new Map<string, string[]>();
+): ReadonlyMap<string, string> {
+	const roots = new Map<string, string>();
 	for (const definition of graph.sharedDefinitions) {
-		if (definition.scope !== 'subtree' || definition.rootedByImporters !== true) continue;
+		if (definition.scope !== 'subtree') continue;
+		const declared = definition.id === sharedDefinitionId(graph.moduleId, definition.exportedName);
+		if (!declared && definition.rootedByImporters !== true) continue;
 		const users = [
 			...new Set(
 				graph.sharedInstances.flatMap((instance) =>
@@ -1522,7 +1524,19 @@ export function importerRootedWidgetRoots(
 			subtreeAssigningComponents(graph, definition.id)[0] ??
 			users.find((name) => !rendersWithin(graph.componentEdges, users, name)) ??
 			users[0];
-		if (root) roots.set(root, [...(roots.get(root) ?? []), definition.id]);
+		if (root) roots.set(definition.id, root);
+	}
+	return roots;
+}
+
+/** The definitions among them that each component roots for the files importing them. */
+export function importerRootedWidgetRoots(
+	graph: Parameters<typeof subtreeRootComponents>[0],
+): ReadonlyMap<string, ReadonlyArray<string>> {
+	const roots = new Map<string, string[]>();
+	for (const [definitionId, root] of subtreeRootComponents(graph)) {
+		const definition = graph.sharedDefinitions.find((candidate) => candidate.id === definitionId);
+		if (definition?.rootedByImporters === true) roots.set(root, [...(roots.get(root) ?? []), definitionId]);
 	}
 	return roots;
 }

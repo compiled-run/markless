@@ -6,7 +6,7 @@ import { rowRangeNodes } from './served-row-ranges.ts';
 
 /** What a row with text beside other nodes, or of several parts with something to keep, adds to the mint. Only a page with such a row loads it. */
 export function marklessRowTextRuns() {
-	return { patchRow: patchTextRuns, patchRowRange };
+	return { patchRow: patchTextRuns };
 }
 
 type TextSlot = { readonly path: ReadonlyArray<number>; readonly fromEnd?: ReadonlyArray<number> };
@@ -20,6 +20,8 @@ const patchTextRuns = function (
 	this: ArmPatch | void,
 	...[row, repeat, before, after, rewire]: Parameters<typeof patchRow>
 ): ReturnType<typeof patchRow> {
+	// A row of several parts is handed over by the comment it starts with.
+	if (repeat.rowTemplate!.parts) return patchRowRange.call(this, row, repeat, before, after);
 	const slots: ReadonlyArray<TextSlot> = repeat.rowTemplate!.textSlots ?? [];
 	const besideNodes = (at: number) => slots[at]?.fromEnd?.includes(slots[at]!.path.length - 1);
 	const writes: Array<() => void> = [];

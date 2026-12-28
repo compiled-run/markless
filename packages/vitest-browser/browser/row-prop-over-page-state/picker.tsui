@@ -1,0 +1,9 @@
+type Item = { id: number; name: string };
+
+function Mark({ look }: { look: { name: string; on: boolean } }) @{
+	<em>{look.name}{look.on ? '*' : ''}</em>
+}
+
+export default function Picker({ rows, chosen }: { rows: Item[]; chosen: number }) @{
+	<p data-at="handed">@for (const row of rows; key row.id) { <Mark look={{ name: row.name, on: chosen === row.id }} /> }</p>
+}

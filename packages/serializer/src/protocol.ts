@@ -470,11 +470,16 @@ export type ProtocolEmptyArmSlot = {
 export type ProtocolRowTemplateArm = {
 	readonly html: string;
 	readonly textSlots?: ReadonlyArray<
-		{ readonly path: ReadonlyArray<number> } & ProtocolRowTemplateSlotValue
+		{
+			readonly path: ReadonlyArray<number>;
+			readonly fromEnd?: ReadonlyArray<number>;
+		} & ProtocolRowTemplateSlotValue
 	>;
+	/** `fromEnd` is a row template's: the depths counted from the end because a nested list stands in front. */
 	readonly attributeSlots?: ReadonlyArray<
 		{
 			readonly path: ReadonlyArray<number>;
+			readonly fromEnd?: ReadonlyArray<number>;
 			readonly name: string;
 		} & ProtocolRowTemplateSlotValue
 	>;
@@ -696,6 +701,11 @@ export type ProtocolViewPayload = {
 		 */
 		readonly rowEndOffset?: number;
 		/**
+		 * Text follows the rows, alone (`after`) or with text in front of them too (`around`). An empty
+		 * list between two texts holds a text mark in its place.
+		 */
+		readonly textBeside?: 'after' | 'around';
+		/**
 		 * Each row renders between a pair of row comments because its top level is not one element;
 		 * offsets count only elements outside rows, and `hostPath`s start inside the comments.
 		 */
@@ -807,6 +817,21 @@ export type ProtocolViewPayload = {
 			 * nothing of the reader's (a field, the focus): it is built again.
 			 */
 			readonly parts?: ReadonlyArray<number | ReadonlyArray<string | number>>;
+			/**
+			 * The values the row hands its components that page state changes too
+			 * (`selected={selectedId === item.id}`), by the source the reader answers:
+			 * a row is brought up to date when one of its own values moves. A row that
+			 * IS its component carries these beside an empty `html`.
+			 *
+			 * Pay-per-use: a row handing over no such value omits the field.
+			 */
+			readonly propSlots?: ReadonlyArray<{
+				readonly source: string;
+				readonly reads: ReadonlyArray<{
+					readonly graphNodeId: string;
+					readonly path: ReadonlyArray<string>;
+				}>;
+			}>;
 		};
 		/**
 		 * The parent graph node each prop a `rowTemplate` source slot reads follows,

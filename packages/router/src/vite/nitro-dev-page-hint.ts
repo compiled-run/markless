@@ -55,7 +55,7 @@ export function pageHint(address: string, files: readonly string[]): string | un
 	return undefined;
 }
 
-function onlyRoute(file: string) {
+export function onlyRoute(file: string) {
 	try {
 		return buildRouteManifestFromFileIds([file]).routes[0];
 	} catch {

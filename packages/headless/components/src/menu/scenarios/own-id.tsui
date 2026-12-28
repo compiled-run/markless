@@ -1,0 +1,20 @@
+import { menu } from '../../index.ts';
+
+// A menu in a menu: each item names its own panel, and each panel its own item.
+export default function OwnIds() @{
+	<menu.root>
+		<menu.trigger id="open">Open</menu.trigger>
+		<menu.content id="panel">
+			<menu.item id="recent" value="recent" submenu>
+				Recent <menu.itemcontent id="recent-panel">
+					<menu.item id="draft" value="draft">Draft</menu.item>
+					<menu.item id="archive" value="archive" submenu>
+						Archive <menu.itemcontent id="archive-panel">
+							<menu.item value="old">Old</menu.item>
+						</menu.itemcontent>
+					</menu.item>
+				</menu.itemcontent>
+			</menu.item>
+		</menu.content>
+	</menu.root>
+}

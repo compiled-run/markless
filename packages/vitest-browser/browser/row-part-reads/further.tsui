@@ -1,0 +1,3 @@
+import { FarArms } from './parts.tsui';
+
+export function Further({ item }) @{ <div><FarArms value={item.value} pairs={item.pairs} /></div> }

@@ -166,6 +166,45 @@ export function writesEachRun(semantic: ModuleSemantics, handler: Span, target: 
 	return isFunctionNode(run) && run.start === handler.start && run.end === handler.end && !run.async;
 }
 
+// Global functions that answer with a number.
+const NUMBER_FUNCTIONS: ReadonlySet<string> = new Set(['Number', 'parseFloat', 'parseInt']);
+
+/** Whether the assignment whose target starts at `target` may store a number. */
+export function writesNumber(semantic: ModuleSemantics, target: number): boolean {
+	let node: Node | undefined = semantic.references.find((reference) => reference.node.start === target)?.node;
+	let parent = node && semantic.parentOf(node);
+	while (parent?.type === 'MemberExpression' && parent.object === node) {
+		node = parent;
+		parent = semantic.parentOf(node);
+	}
+	if (parent?.type === 'UpdateExpression') return true;
+	if (parent?.type !== 'AssignmentExpression' || parent.left !== node) return false;
+	const seen = new Set<Node>();
+	const isGlobal = (name: Node) => name.type === 'Identifier' && !semantic.referenceOf(name)?.binding;
+	const mayBeNumber = (value: Node | null | undefined): boolean => {
+		const read = unwrapTypeAssertion(value);
+		if (!read || seen.has(read)) return false;
+		seen.add(read);
+		if (read.type === 'Literal') return typeof read.value === 'number';
+		if (read.type === 'UnaryExpression') return read.operator === '-' || read.operator === '+';
+		if (read.type === 'BinaryExpression')
+			return read.operator === '+' ? mayBeNumber(read.left) && mayBeNumber(read.right) : /^[-*/%]/.test(read.operator);
+		if (read.type === 'LogicalExpression') return mayBeNumber(read.left) || mayBeNumber(read.right);
+		if (read.type === 'ConditionalExpression') return mayBeNumber(read.consequent) || mayBeNumber(read.alternate);
+		if (read.type === 'CallExpression') {
+			const { callee } = read;
+			if (callee.type === 'MemberExpression')
+				return callee.object.type === 'Identifier' && callee.object.name === 'Math' && isGlobal(callee.object);
+			return callee.type === 'Identifier' && NUMBER_FUNCTIONS.has(callee.name) && isGlobal(callee);
+		}
+		if (read.type !== 'Identifier') return false;
+		const [declared, ...others] = semantic.referenceOf(read)?.binding?.declarations ?? [];
+		const declarator = declared && others.length === 0 ? semantic.parentOf(declared) : undefined;
+		return declarator?.type === 'VariableDeclarator' && declarator.id === declared && mayBeNumber(declarator.init);
+	};
+	return mayBeNumber(parent.right);
+}
+
 /** Whether the assignment whose target starts at `target` stores the event's field just as it reads, or that as a number. */
 export function writesFieldAsTyped(semantic: ModuleSemantics, target: number): boolean {
 	let node: Node | undefined = semantic.references.find((reference) => reference.node.start === target)?.node;

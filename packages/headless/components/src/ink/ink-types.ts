@@ -69,8 +69,9 @@ export type InkInstanceState = {
 	disabled: boolean;
 	readonly: boolean;
 	required: boolean;
-	/** Set by mounting `ink.error`, the same way textbox does it. */
 	invalid: boolean;
+	/** How many error parts the browser has in the page. */
+	errors: number;
 	name: string;
 	/** The area's top-left in client coordinates, measured once when a stroke begins. */
 	boxLeft: number;

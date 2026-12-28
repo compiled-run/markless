@@ -3,10 +3,8 @@ import { createServerModuleRunner } from 'vite';
 import type { SsrRenderable } from '../../../web/src/render-to-string.ts';
 import { assemblePrerenderPageParts } from '../../../web/src/render-to-string.ts';
 import { evaluateBuiltPageClosure } from '../../../web/src/prerender/evaluator.ts';
-import {
-	normalizeMarklessDevError,
-	renderMarklessDevErrorDocument,
-} from '../dev-error/index.ts';
+import { browserGlobalInFile } from '../browser-global.ts';
+import { explainMarklessDevError, renderMarklessDevErrorDocument } from '../dev-error/index.ts';
 import { pageInHtml } from '../build/prerender.ts';
 import { injectDevClients } from './hmr.ts';
 
@@ -97,9 +95,10 @@ export function createDevPrerender(input: {
 					| DevEnvironment
 					| undefined;
 				input.reportError(environment, error);
-				const payload = normalizeMarklessDevError(error, {
+				const payload = await explainMarklessDevError(error, {
 					id: input.entry,
 					root: server?.config.root,
+					browserGlobalAt: browserGlobalInFile,
 				});
 				return injectDevClients(
 					renderMarklessDevErrorDocument(payload, { base: input.base }),

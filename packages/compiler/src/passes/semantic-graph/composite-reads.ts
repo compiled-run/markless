@@ -255,6 +255,8 @@ export function pureCompositeReadSources(
 		if (node.operator === 'delete') return null;
 		return pureCompositeReadSources(node.argument, state, options);
 	}
+	if (node.type === 'SequenceExpression')
+		return joinReadSources(node.expressions.map((part) => branchReadSources(part, state, options)));
 	if (node.type === 'TemplateLiteral') {
 		return joinReadSources(
 			node.expressions.map((part) => pureCompositeReadSources(part, state, options)),

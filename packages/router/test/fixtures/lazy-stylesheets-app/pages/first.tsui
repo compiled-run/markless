@@ -1,0 +1,19 @@
+import { state } from '@markless/core';
+
+export default function First() @{
+	let own = state('');
+	let shared = state('');
+	let bare = state('');
+	let nested = state('');
+	<main>
+		<h1>First</h1>
+		<button onClick={async () => { own = (await import('../lib/first.ts')).text; }}>own</button>
+		<button onClick={async () => { shared = (await import('../lib/shared.ts')).text; }}>shared</button>
+		<button onClick={async () => { await import('../lib/bare.css'); bare = 'bare'; }}>bare</button>
+		<button onClick={async () => { nested = (await (await import('../lib/outer.ts')).inner()).text; }}>nested</button>
+		<p id="own" class="first">{own}</p>
+		<p id="shared" class="shared">{shared}</p>
+		<p id="bare" class="bare">{bare}</p>
+		<p id="nested" class="nested">{nested}</p>
+	</main>
+}

@@ -21,9 +21,9 @@ import {
 	bundleWithBuildFacts,
 	createBuildFacts,
 	factsForLaterEnvironments,
+	withAbsentFactsEmpty,
 	writeBuildFacts,
 } from './build/build-manifests.ts';
-import { removeLegacyBuildManifestDir, removeStaleBuildFacts } from './build/old-build-facts.ts';
 import { executionLogActivationInjection } from './execution-log.ts';
 import { outputDefaults } from './build/chunking.ts';
 import { nativePackingPlugins, type PackOwnership } from './build/native-packing.ts';
@@ -48,8 +48,10 @@ import type {
 	InternalMarklessRolldownOptions,
 	MarklessHookContext,
 } from './hooks/hook-context.ts';
+import type { LinkResolveContext } from './link-driver.ts';
+import { browserImportsOf, importsNotToBundle } from './hooks/browser-imports.ts';
 import { loadHook, resolveIdHook } from './hooks/resolve-load.ts';
-import { throwMissingImports } from './hooks/missing-imports.ts';
+import { refuseMissingLoad, throwMissingImports } from './hooks/missing-imports.ts';
 import { resolvePageScript } from './hooks/script-rendered-exports.ts';
 import { transformHook } from './hooks/transform-hook.ts';
 import { fallbackImportedSource } from './link-driver.ts';
@@ -170,6 +172,12 @@ export function createMarklessRolldownPlugin(input: {
 	function nestedRowCollections() {
 		for (const manifest of state.moduleMetadata.symbolClaimManifests())
 			if (manifest.runtimeDemandMap?.nestedRowCollections) return true;
+		return false;
+	}
+
+	// Some compiled module of this build hands a component in a @for row a value that also reads page state.
+	function rowPropValues() {
+		for (const map of runtimeDemandMaps()) if (map?.rowPropValues) return true;
 		return false;
 	}
 
@@ -304,6 +312,7 @@ export function createMarklessRolldownPlugin(input: {
 			directCsrOnly,
 			joinedRepeatKeys,
 			nestedRowCollections,
+			rowPropValues,
 			rowBehaviors,
 			freshSharedSeeds,
 			unbuiltRows,
@@ -314,6 +323,18 @@ export function createMarklessRolldownPlugin(input: {
 			unreachableChildren,
 			relinkCallerDecided: (busy: boolean, prepare: () => Promise<string | undefined>) =>
 				relinkCallerDecided(context, busy, prepare),
+			browserImportsOf: (
+				resolveContext: LinkResolveContext,
+				file: string,
+				source: string,
+				envDir: string | undefined,
+			) => browserImportsOf(context, resolveContext, file, source, envDir),
+			importsNotToBundle: (
+				resolveContext: LinkResolveContext,
+				file: string,
+				specifiers: readonly string[],
+				envDir: string | undefined,
+			) => importsNotToBundle(context, resolveContext, file, specifiers, envDir),
 			refusedChildReads: (graph: ChildReadGraph) =>
 				refusedChildReads(graph, state.moduleMetadata.propFlow, getRoot(), true, (file) =>
 					sources.textOf(graph, file),
@@ -534,7 +555,7 @@ export function createMarklessRolldownPlugin(input: {
 			);
 		},
 		async load(id) {
-			return await loadHook(context, this, id);
+			return (await loadHook(context, this, id)) ?? refuseMissingLoad(id, isStoredFile);
 		},
 		async transform(code, id) {
 			return await transformHook(context, this, code, id);
@@ -597,9 +618,7 @@ export function createMarklessRolldownPlugin(input: {
 					`Markless emitted chunks that import specifiers its import map does not resolve to an emitted chunk: ${unmapped.join(', ')}. A plugin changed chunk code or file names after the Markless finalize pass. ${DEBUGGING_PLAYBOOK_HINT}`,
 				);
 			if (output.dir) {
-				await removeLegacyBuildManifestDir(output.dir);
-				await removeStaleBuildFacts(output.dir, clientBuildFacts);
-				await writeBuildFacts(output.dir, clientBuildFacts);
+				await writeBuildFacts(output.dir, withAbsentFactsEmpty(clientBuildFacts));
 			}
 			clientBuildFacts = factsForLaterEnvironments(clientBuildFacts);
 		},
@@ -662,6 +681,7 @@ export const refuseMissingImports = (
 		listFiles,
 		isFile: isStoredFile,
 	});
+export { browserGlobalInFile } from './browser-global.ts';
 export { listFiles, readTextFiles, writeFiles } from './build/folder-files.ts';
 export { browserExternalId } from './vite/browser-node-guard.ts';
 export {
@@ -674,5 +694,6 @@ export {
 	MARKLESS_VIRTUAL_PREFIX,
 	prerenderWakeVirtualModuleId,
 	resumeVirtualModuleId,
+	throwIfBlocked,
 	transformTsrxModule,
 } from './transform.ts';

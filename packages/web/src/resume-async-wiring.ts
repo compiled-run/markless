@@ -172,6 +172,9 @@ export function wireAsyncBoundariesWithoutLoadingCapability(input: {
 		if (boundary.initiallyServedArm === ASYNC_BOUNDARY_ARM.catch && read && !shownArms.has(boundary))
 			shownArms.set(boundary, shownFor(boundaryGateSnapshot(input.graph, boundary, read.graphNodeId, input.graph.read(read.graphNodeId, []))));
 		const painted = new Map(shown);
+		// The answer the page came with is drawn already: a save that puts it back must not redraw content a press is on.
+		if (boundary.rerendersOnRefresh && !shown && showsTry(boundary))
+			for (const { graphNodeId } of boundary.asyncReads) painted.set(graphNodeId, input.graph.read(graphNodeId, ['version']));
 		// A settle that resolves after disposal claims nothing, so it commits nothing.
 		const claimFor = (graphNodeId: string, snapshot: unknown) => {
 			const claim = claimSettle(painted, graphNodeId, snapshot);
@@ -459,6 +462,10 @@ async function prepareBoundarySettle(
 		boundary.asyncReads.some(
 			(read) => !!read.runnerSymbolId && input.graph.read(read.graphNodeId, ['status']) === 'pending',
 		);
+	const asyncVersions = () =>
+		boundary.asyncReads
+			.map((read) => read.runnerSymbolId && input.graph.read(read.graphNodeId, ['version']))
+			.join();
 	// A newer run that started while this settle waited or rendered owns the boundary: its own settle commits, and the hold keeps what is shown.
 	if (
 		(await input.settleTracker?.waitOutCommitHold()) === true &&
@@ -485,13 +492,14 @@ async function prepareBoundarySettle(
 		const land = await prepareArm(input, after as ResumeAsyncBoundaryRecord, { nodes: [], armRecords: noRecords(), after: true });
 		return landShown(input, boundary, ASYNC_BOUNDARY_ARM.try, land);
 	}
+	const drawnFrom = asyncVersions();
 	const source = resolveBoundarySettleSource(input, boundary);
 	const arm = status === 'rejected' ? ASYNC_BOUNDARY_ARM.catch : ASYNC_BOUNDARY_ARM.try;
 	// Only an arm committed with its own records carries the value bindings an in-place refresh needs.
 	const commit = async (
 		update: Omit<ArmCommitUpdate, 'arm' | 'after'>,
 		ownRecords = true,
-	): Promise<RuntimeGraphCommit> => {
+	): Promise<RuntimeGraphCommit | void> => {
 		const rows = update.armRecords.keyedRepeats;
 		// Read before the first await, so a write landing while the arm loads is applied over these rows; the arm's own values are absent or stale until it registers.
 		const collections: PaintSnapshot['collections'] = new Map();
@@ -515,6 +523,10 @@ async function prepareBoundarySettle(
 			arm,
 			...(after && { after: true }),
 		});
+		// A newer value arrived while this arm's code loaded: its own settle draws it.
+		if (asyncVersions() !== drawnFrom) return;
+		// Another settle of this block got here first: drawing the arm again would replace content a press is on.
+		if (arm === ASYNC_BOUNDARY_ARM.try && !rerender && !boundary.rerendersOnRefresh && !kept && showsTry(boundary)) return;
 		return landShown(
 			input,
 			boundary,

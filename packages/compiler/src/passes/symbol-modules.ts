@@ -76,6 +76,7 @@ import type {
 } from '../artifacts.ts';
 import { rowsDecidedBy } from '../artifact-helpers/prop-deciders.ts';
 import {
+	protocolTextMark,
 	PROTOCOL_PROP_GRAPH_NODE_PREFIX,
 	PROTOCOL_PROPS_GRAPH_NODE_ID,
 	protocolElementHandleReadId,
@@ -204,49 +205,58 @@ import { mentionsName } from '../artifact-helpers/names.ts';
 import { callbackCalleeIn, captureSlotReadInContext } from './capture-analysis.ts';
 import { prerenderInterfacesComplete } from './link/interfaces-complete.ts';
 
+type BranchArmsInput = Pick<SymbolModulesInput, 'semanticGraph' | 'symbolResolver' | 'renderData'> & {
+	readonly source?: Pick<SemanticGraphInput, 'importedModuleInterfaces' | 'routeRoot' | 'changingProps'>;
+};
+
 /**
  * The branch sites whose every arm refusal a page re-render can answer. The
  * protocol view runs ahead of this pass, so it asks the same question here
  * rather than restating the rule; a page with no flippable branch answers
  * without walking anything.
  */
-export function armEscalationCandidateSiteIds(input: SymbolModulesInput): ReadonlySet<string> {
+export function armEscalationCandidateSiteIds(input: BranchArmsInput): ReadonlySet<string> {
 	if (!input.renderData?.branches?.length) return new Set();
 	return new Set(
 		renderBranchArms(
-			input,
+			input as SymbolModulesInput,
 			asyncComputedGraphNodeIds(input.semanticGraph),
 		).escalationCandidates.map((candidate) => candidate.branchSiteId),
 	);
 }
 
-/** The `@if`s a caller's changing prop opens in the browser: their flip symbols, and the chunks their arms render. */
-export function callerOpenedBranches(
-	input: Pick<SymbolModulesInput, 'semanticGraph' | 'symbolResolver' | 'renderData'> & {
-		readonly source?: Pick<SemanticGraphInput, 'importedModuleInterfaces' | 'routeRoot' | 'changingProps'>;
-	},
-): {
-	readonly symbolIds: ReadonlySet<string>;
-	readonly armChunks: ReadonlyArray<RenderDataArtifact['chunks'][number]>;
-} {
-	const changing = input.source?.changingProps;
-	if (!changing || (changing !== true && Object.keys(changing).length === 0)) return { symbolIds: new Set(), armChunks: [] };
-	const opened = renderBranchArms(
+/** The branch sites whose arms the browser builds, by a render of the page or from their parts: not those a prop nobody changes decides. */
+export function browserBuiltArmSiteIds(input: BranchArmsInput): ReadonlySet<string> {
+	const { renderData, semanticGraph } = input;
+	if (!renderData?.branches?.length) return new Set();
+	const { armsBySite, escalationCandidates } = renderBranchArms(
 		input as SymbolModulesInput,
-		asyncComputedGraphNodeIds(input.semanticGraph),
-	).escalationCandidates.filter((candidate) => candidate.decidedByProps);
-	const sites = new Set(opened.map((candidate) => candidate.branchSiteId));
-	const armChunks = new Set<RenderDataArtifact['chunks'][number]>();
-	const pending = (input.renderData?.branches ?? []).flatMap((branch) =>
-		sites.has(branch.branchSiteId) ? branch.armChunkIds : [],
+		asyncComputedGraphNodeIds(semanticGraph),
 	);
-	for (const id of pending) {
-		const chunk = input.renderData?.chunks.find((candidate) => candidate.id === id);
-		if (!chunk || armChunks.has(chunk)) continue;
-		armChunks.add(chunk);
-		pending.push(...chunk.slots.flatMap(slotChunkIds));
-	}
-	return { symbolIds: new Set(opened.map((candidate) => candidate.symbolId)), armChunks: [...armChunks] };
+	const opens = (branch: RenderDataBranch): boolean => {
+		if (!armsBySite.has(branch.branchSiteId) || branch.testReads.length === 0) return false;
+		const owner = renderData.chunks.find((chunk) => chunk.id === branch.armChunkIds[0])?.componentName;
+		return (
+			!branch.testReads.every((read) => readsOnlyCallerProps(read, owner, semanticGraph)) ||
+			(owner !== undefined && callerChanges(input as SymbolModulesInput, owner, decidingPropNames(branch, semanticGraph)))
+		);
+	};
+	return new Set([
+		...escalationCandidates.map((candidate) => candidate.branchSiteId),
+		...renderData.branches.flatMap((branch) => (opens(branch) ? [branch.branchSiteId] : [])),
+	]);
+}
+
+/** The flip symbols of the `@if`s a caller's changing prop opens in the browser. */
+export function callerOpenedSymbolIds(input: BranchArmsInput): ReadonlySet<string> {
+	const changing = input.source?.changingProps;
+	if (!changing || (changing !== true && Object.keys(changing).length === 0)) return new Set();
+	return new Set(
+		renderBranchArms(
+			input as SymbolModulesInput,
+			asyncComputedGraphNodeIds(input.semanticGraph),
+		).escalationCandidates.flatMap((candidate) => (candidate.decidedByProps ? [candidate.symbolId] : [])),
+	);
 }
 
 export function emitSymbolModules(input: SymbolModulesInput): SymbolModulesArtifact {
@@ -1799,14 +1809,7 @@ function renderBranchArms(
 					input.semanticGraph,
 					componentName,
 				);
-				const props = [
-					...new Set([
-						...branch.testReads.flatMap((read) =>
-							readPropNames(read.graphNodeId, read.path, input.semanticGraph),
-						),
-						...(rowListDeciders(branch, input.semanticGraph) ?? []),
-					]),
-				];
+				const props = decidingPropNames(branch, input.semanticGraph);
 				// A row's item can change under its key in a list state holds, so that warning stays printed.
 				const decided =
 					refused.severity === 'warning' &&
@@ -2020,6 +2023,19 @@ function rowListDeciders(
 		? semanticGraph.keyedRepeats.find((candidate) => row.id === `repeat:${candidate.id}:row`)
 		: undefined;
 	return repeat ? rowsDecidedBy(repeat, semanticGraph) : [];
+}
+
+// The props a branch's test and the list around it read.
+function decidingPropNames(
+	branch: RenderDataBranch,
+	semanticGraph: SemanticGraphArtifact | undefined,
+): ReadonlyArray<string> {
+	return [
+		...new Set([
+			...branch.testReads.flatMap((read) => readPropNames(read.graphNodeId, read.path, semanticGraph)),
+			...(rowListDeciders(branch, semanticGraph) ?? []),
+		]),
+	];
 }
 
 function readPropNames(
@@ -2326,7 +2342,9 @@ function renderChunkParts(
 					: undefined;
 				if (emptyChunk && emptyChunk.slots.length > 0)
 					return refuse('its @empty block holds a value that changes');
-				const empty = emptyChunk?.statics.join('');
+				const empty =
+					emptyChunk?.statics.join('') ??
+					(repeat.textBeside === 'around' ? protocolTextMark() : undefined);
 				parts.push({
 					repeat: {
 						read: {
@@ -2906,7 +2924,7 @@ function symbolPositions(
 function callbackCaptureSlot(slot: CaptureSlot): boolean {
 	return slot.routes.some(
 		(route) =>
-			route.kind === 'callback-route' ||
+			(route.kind === 'callback-route' && !route.value) ||
 			route.kind === 'widget-callback-route' ||
 			route.kind === 'callback-slot-route',
 	);
@@ -2959,6 +2977,8 @@ export type DomBindingEmissionInput = {
 	readonly mayBeLoaded: boolean;
 };
 
+const NUMBER_HELD_FN = 'marklessNumberHeld';
+
 type DomUpdateTarget = Extract<PlannedSymbol, { readonly kind: 'dom-update' }>['target'];
 type DomTextTarget = Extract<DomUpdateTarget, { readonly kind: 'text' }>;
 
@@ -2985,11 +3005,24 @@ export function buildDomBindingEmission(input: DomBindingEmissionInput): Emissio
 				...(finder
 					? [moduleImportNode({ kind: 'named', localName: finder.localName, source: finder.source })]
 					: []),
+				...(input.symbol.numberField
+					? [moduleImportNode({ kind: 'named', localName: NUMBER_HELD_FN, source: '@markless/web/fns/number-field' })]
+					: []),
 				exportNamedDeclarationNode(
 					functionDeclarationNode(
 						exportName,
 						['context'],
-						[returnStatementNode(domJournalEntryNode(input.symbol, input.mayBeLoaded))],
+						[
+							...(input.symbol.numberField
+								? [
+										ifStatementNode(
+											callNode(identifierNode(NUMBER_HELD_FN), [memberChainNode('context.element'), memberChainNode('context.value')]),
+											returnStatementNode(null),
+										),
+									]
+								: []),
+							returnStatementNode(domJournalEntryNode(input.symbol, input.mayBeLoaded)),
+						],
 					),
 				),
 			];
@@ -6282,8 +6315,10 @@ const EVENT_SCALAR_LEAF_MARKER = ' scalar leaf marker: context.graph.update({ ';
 
 const FIELD_AT_EVENT_FN = 'marklessFieldAtEvent';
 const SUBMIT_ONCE_FN = 'marklessSubmitOnce';
+const IN_LIST_FN = 'marklessInList';
 const NOTE_FIELD_WRITES_FN = 'marklessNoteFieldWrites';
 const FIELD_FOLLOWS_FN = 'marklessFieldFollows';
+const ROW_NUMBER_FIELD_FN = 'marklessRowNumberField';
 
 /** The one import a scalar-leaf module carries. */
 const EVENT_SCALAR_WRITE_IMPORT: SemanticModuleImport = {
@@ -6347,6 +6382,7 @@ export function buildEventHandlerEmission(
 		!readsAfterWrite &&
 		!entryMarks &&
 		!catchRunner &&
+		!(symbol.kind === 'event-handler' && symbol.inList) &&
 		!input.buildResultCalls?.length
 			? eventHandlerScalarLeafStatements(input, projection)
 			: null;
@@ -6387,11 +6423,16 @@ export function buildEventHandlerEmission(
 		!importedReference &&
 		(symbol.source.trimStart().startsWith('async ') ||
 			input.captureSlots.some((slot) => resolvedCallbackSlotRoute(slot) !== undefined));
+	const inList = symbol.kind === 'event-handler' ? symbol.inList : undefined;
+	// Inside the `@catch` wrap, so the list hears of the failure before the `@catch` takes it.
+	const ownStatements = inList
+		? [returnStatementNode(inListNode(inList, isAsync, carried.bodyStatements))]
+		: carried.bodyStatements;
 	const bodyStatements = !catchRunner
-		? carried.bodyStatements
+		? ownStatements
 		: isAsync
-			? [handlerCatchNode(carried.bodyStatements, catchRunner)]
-			: carried.bodyStatements.map((statement) =>
+			? [handlerCatchNode(ownStatements, catchRunner)]
+			: ownStatements.map((statement) =>
 					catchReturnedPromises(statement, catchRunner),
 				);
 	const catchFn = isAsync ? HANDLER_CATCH_FN : HANDLER_CATCH_RETURNED_FN;
@@ -6548,12 +6589,30 @@ export function buildEventHandlerEmission(
 						}),
 					]
 				: []),
+			...(inList
+				? [
+						moduleImportNode({
+							kind: 'named' as const,
+							localName: IN_LIST_FN,
+							source: '@markless/web/fns/handler-list',
+						}),
+					]
+				: []),
 			...(symbol.kind === 'event-handler' && symbol.submitsOnce
 				? [
 						moduleImportNode({
 							kind: 'named' as const,
 							localName: SUBMIT_ONCE_FN,
 							source: '@markless/web/fns/submit-once',
+						}),
+					]
+				: []),
+			...(symbol.kind === 'event-handler' && symbol.rowNumberField
+				? [
+						moduleImportNode({
+							kind: 'named' as const,
+							localName: ROW_NUMBER_FIELD_FN,
+							source: '@markless/web/fns/number-field',
 						}),
 					]
 				: []),
@@ -6819,6 +6878,10 @@ function wrappedHandlerFunctionNode(
 				jsonValueNode(follows.graphNodeIds),
 			])
 		: context;
+	const typed =
+		symbol.kind === 'event-handler' && symbol.rowNumberField
+			? callNode(identifierNode(ROW_NUMBER_FIELD_FN), [followed])
+			: followed;
 	const handler = b.ArrowFunctionExpression({
 		async: isAsync,
 		params: [context],
@@ -6827,8 +6890,8 @@ function wrappedHandlerFunctionNode(
 	const atEvent = symbol.seesFieldAtEvent
 		? callNode(identifierNode(FIELD_AT_EVENT_FN), [
 				symbol.notesFieldWrites
-					? callNode(identifierNode(NOTE_FIELD_WRITES_FN), [followed])
-					: followed,
+					? callNode(identifierNode(NOTE_FIELD_WRITES_FN), [typed])
+					: typed,
 				handler,
 			])
 		: undefined;
@@ -8340,6 +8403,14 @@ function handlerCatchNode(
 			]),
 		}),
 	});
+}
+
+function inListNode(list: string, isAsync: boolean, body: ReadonlyArray<BodyStatement>): Expression {
+	return callNode(identifierNode(IN_LIST_FN), [
+		identifierNode('context'),
+		literalNode(list),
+		b.ArrowFunctionExpression({ async: isAsync, params: [], body: blockStatementNode(body) }),
+	]);
 }
 
 // A plain handler's returned promise rejects into its nearest `@catch`; one it only starts does not.

@@ -1,0 +1,18 @@
+import type { PropsOf } from '@markless/core';
+
+export function Button({ children, ...rest }: PropsOf<'button'>) @{
+	<>
+		<button type="button" class="base" {...rest}>{children}</button>
+		<style>
+			.base { color: rgb(1, 2, 3); }
+		</style>
+	</>
+}
+
+export function Form({ children, ...rest }: PropsOf<'form'>) @{
+	<form {...rest}>{children}</form>
+}
+
+export function Field({ ...rest }: PropsOf<'input'>) @{
+	<input {...rest} />
+}

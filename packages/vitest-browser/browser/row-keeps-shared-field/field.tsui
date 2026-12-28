@@ -1,0 +1,35 @@
+import { shared, state, type Children } from '@markless/core';
+
+const fieldState = shared(
+	() => {
+		const field = state({ value: '', hint: '', tries: 0 });
+		return {
+			...field,
+			onText: undefined as ((text: string) => void) | undefined,
+			type(text: string) {
+				field.value = text;
+				field.onText?.(text);
+			},
+		};
+	},
+	{ scope: 'subtree' },
+);
+
+type RootProps = { value: string; hint: string; onText: (text: string) => void; children?: Children };
+
+export function Root({ value, hint, onText, children }: RootProps) @{
+	const field = fieldState();
+	field.onText = onText;
+	field.value = value;
+	field.hint = hint;
+	<div data-empty={field.value === ''}>{children}</div>
+}
+export function Input({ id }: { id: string }) @{
+	const field = fieldState();
+	<input id={id} value={field.value} title={field.hint} onInput={(event) => field.type(event.currentTarget.value)} />
+}
+export function Tries() @{
+	const field = fieldState();
+	<button type="button" data-tries onClick={() => field.tries++}>{field.tries}</button>
+}
+

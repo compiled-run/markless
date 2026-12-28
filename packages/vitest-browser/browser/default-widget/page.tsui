@@ -1,0 +1,11 @@
+import Hint from './help.tsui';
+import { Help, Input, Label, Root } from './field.tsui';
+import Wrapped, { Named } from './wrapped.tsui';
+
+export default function Page() @{
+	<main>
+		<Wrapped name="default"><Label>Default</Label><Input /><Help>Help</Help></Wrapped>
+		<Named name="named"><Label>Named</Label><Input /><Help>Help</Help></Named>
+		<Root name="hint"><Label>Hint</Label><Input /><Hint /></Root>
+	</main>
+}

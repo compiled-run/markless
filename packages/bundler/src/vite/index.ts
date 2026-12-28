@@ -36,15 +36,16 @@ import {
 	type CompileWorkerPool,
 } from '../build-workers.ts';
 import { outputDefaults } from '../build/chunking.ts';
-import { unwrapAsyncImportWrappers } from '../build/async-import-wrappers.ts';
 import { collapseInitFacadeImports } from '../build/init-facade-imports.ts';
 import { runtimePartNames, type RuntimeParts } from '../build/runtime-parts.ts';
 import { deferredRuntimePlugin } from '../build/deferred-runtime.ts';
 import { clearChunkFactCaches } from '../build/chunk-ast.ts';
+import { type ChunkStylesheets, chunkStylesheets, settleLazyStylesheets } from '../build/lazy-stylesheets.ts';
 import { dropRepeatedStylesheetRules } from '../build/stylesheet-repeats.ts';
 import { prefetchChunkDynamicImports } from '../build/chunk-workers.ts';
 import { nativePackingPlugins } from '../build/native-packing.ts';
 import { fileModulesPlugins, isViteAssetModule } from './tracked-files-plugin.ts';
+import { mixedVersionsPlugin } from '../mixed-versions.ts';
 import { DEPRECATED_NATIVE_PACKING_WARNING, nativePackingEnabled } from '../packing-option.ts';
 import {
 	prepareInstalledPackages,
@@ -97,6 +98,7 @@ import { type CallerDecided, createCallerDecided } from '../hooks/caller-decided
 import { mergeChangingProps, mergeRefusals } from '../hooks/caller-relink.ts';
 import { browserNodeGuard } from './browser-node-guard.ts';
 import { callReachResolver } from './call-reach-resolver.ts';
+import { dependencyScan } from './dependency-scan.ts';
 import { serverModuleImports } from '../hooks/server-module-imports.ts';
 import { moduleServerReads } from '../server-read-branches.ts';
 import { lateRuntimeParts } from './late-runtime-parts.ts';
@@ -105,8 +107,10 @@ import { emptyClosedServer } from './closed-server.ts';
 import { constantSlicesPlugin } from '../constant-slices.ts';
 import { createModuleSources, type ModuleSources } from '../module-sources.ts';
 import { buildTextLoader } from './text-loader.ts';
+import { noPreloadHelper } from './no-preload-helper.ts';
 import {
 	buildClientInChildProcess,
+	readableBuildFailure,
 	clientBuildRequest,
 	clientConfigDiffersMessage,
 } from './separate-client-build.ts';
@@ -140,6 +144,7 @@ export interface MarklessViteOptions extends MarklessRolldownOptions {
 type MarklessOutputOptions = OutputOptions | OutputOptions[] | undefined;
 type InternalMarklessRolldownOptions = MarklessRolldownOptions & {
 	chunkImportMap?: boolean;
+	documentStylesheets?: boolean;
 	emitResumeModules?: boolean;
 	inlineResumerDebug?: boolean;
 	prerender?: boolean;
@@ -150,6 +155,7 @@ type InternalMarklessRolldownOptions = MarklessRolldownOptions & {
 	updateDevPrerenderHashes?: (hashes: ReadonlyMap<string, string>) => void;
 	joinedRepeatKeys?: boolean;
 	nestedRowCollections?: boolean;
+	rowPropValues?: boolean;
 	rowBehaviors?: boolean;
 	freshSharedSeeds?: boolean;
 	unbuiltRows?: boolean;
@@ -317,6 +323,7 @@ export function markless(options: MarklessViteOptions = {}): Plugin[] {
 	const neededRuntimeParts = (): RuntimeParts => ({
 		joinedRepeatKeys: basePlugin.api.joinedRepeatKeys(),
 		nestedRowCollections: basePlugin.api.nestedRowCollections(),
+		rowPropValues: basePlugin.api.rowPropValues(),
 		rowBehaviors: basePlugin.api.rowBehaviors(),
 		freshSharedSeeds: basePlugin.api.freshSharedSeeds(true),
 		unbuiltRows: basePlugin.api.unbuiltRows(),
@@ -410,6 +417,7 @@ export function markless(options: MarklessViteOptions = {}): Plugin[] {
 			) => {
 				hmrOptions.pageForUrl = pageForUrl;
 			},
+			devFileAdded: hmr.fileAdded,
 			registerBundleGraphAdder: (adder: BundleGraphAdder) => bundleGraphAdders.add(adder),
 			registerDevInjection: (injection: GlobalInjections) => devTags.register(injection),
 			registerPreloadGraphEntries: (adder: PreloadGraphEntriesAdder) =>
@@ -500,6 +508,10 @@ export function markless(options: MarklessViteOptions = {}): Plugin[] {
 			)
 				this.error(
 					'MARKLESS_ROW_COLLECTIONS_REBUILD_UNAVAILABLE: a @for here sits in another @for\'s rows and reads its list from an expression over them, which needs a second client build with the runtime that works such lists out, and this build ran without the builder that runs it. Build with `vite build` (or createBuilder().buildApp()).',
+				);
+			if (rebuildMissing && !rolldownOptions.rowPropValues && basePlugin.api.rowPropValues())
+				this.error(
+					'MARKLESS_ROW_PROP_VALUES_REBUILD_UNAVAILABLE: a component in a @for row here is handed a value that reads the row and page state together, which needs a second client build with the runtime that keeps such values current, and this build ran without the builder that runs it. Build with `vite build` (or createBuilder().buildApp()).',
 				);
 			if (rebuildMissing && !rolldownOptions.armWidgets && basePlugin.api.armWidgets())
 				this.error(
@@ -612,7 +624,7 @@ export function markless(options: MarklessViteOptions = {}): Plugin[] {
 				} catch (error) {
 					// A failed build still has compile results landing in the store; resolving first races whoever removes it.
 					await flushCompileCache().catch(() => {});
-					throw error;
+					throw readableBuildFailure(error);
 				}
 				await flushCompileCache();
 				if (prerender && prerenderEntry) {
@@ -746,18 +758,22 @@ export function markless(options: MarklessViteOptions = {}): Plugin[] {
 		configureVitest(context: VitestCacheKeyContext): void;
 	};
 
+	let writtenStylesheets: ChunkStylesheets = new Map();
 	return markFrameworkPlugins([
 		marklessPlugin,
 		sources.plugin,
 		appPluginTimingsPlugin(),
+		noPreloadHelper(),
 		browserSourceMaps(),
 		emptyClosedServer(),
 		...fileModulesPlugins(),
+		mixedVersionsPlugin(),
 		browserNodeGuard(
 			() => brokenChildReads.length > 0,
 			(error) => hmr.reportError(undefined, error),
 		),
 		callReachResolver(),
+		dependencyScan(basePlugin.api),
 		lateParts.plugin,
 		constantSlicesPlugin(sources),
 		setupAtBuildTime,
@@ -777,10 +793,14 @@ export function markless(options: MarklessViteOptions = {}): Plugin[] {
 		{
 			name: 'markless:stylesheet-repeats',
 			apply: 'build',
+			// One closure with markless:init-facade-imports and the router's calls to the base plugin.
+			sharedDuringBuild: true,
 			// Before any plugin reads the stylesheets, the router's inlined copies among them.
 			generateBundle: {
 				order: 'pre',
 				handler(_options, bundle) {
+					if (this.environment.config.consumer === 'client')
+						writtenStylesheets = chunkStylesheets(bundle);
 					dropRepeatedStylesheetRules(bundle);
 				},
 			},
@@ -790,19 +810,24 @@ export function markless(options: MarklessViteOptions = {}): Plugin[] {
 			apply: 'build',
 			// Ahead of every plugin that lists the bundle's chunks, the router's preloads among them.
 			enforce: 'pre',
+			sharedDuringBuild: true,
 			applyToEnvironment(environment) {
 				return environment.config.consumer === 'client';
 			},
 			generateBundle: {
 				order: 'post',
 				async handler(_options, bundle) {
+					settleLazyStylesheets(
+						bundle,
+						writtenStylesheets,
+						rolldownOptions.documentStylesheets === true,
+					);
 					await prefetchChunkDynamicImports(
 						Object.values(bundle).filter(
 							(output) => output.type === 'chunk' && output.code.includes('import('),
 						) as Array<{ readonly fileName: string; readonly code: string }>,
 					);
 					collapseInitFacadeImports(bundle);
-					await unwrapAsyncImportWrappers(bundle);
 					// Held to finalize, one entry per chunk with an import() grew with page count; finalize reads its own.
 					clearChunkFactCaches();
 				},
@@ -826,6 +851,7 @@ export function markless(options: MarklessViteOptions = {}): Plugin[] {
 						) as Plugin),
 						apply: 'build' as const,
 						enforce: 'post' as const,
+						sharedDuringBuild: true,
 						applyToEnvironment(environment: { config: { consumer: string } }) {
 							return environment.config.consumer === 'client';
 						},
@@ -1123,6 +1149,8 @@ type MarklessVitePluginApi = {
 	declarePageForUrl: (
 		pageForUrl: (url: string) => string | undefined | Promise<string | undefined>,
 	) => void;
+	/** Handles a file the watcher has not reported, or not yet, as added; done once the next request sees it. */
+	devFileAdded: (file: string) => Promise<void>;
 	registerBundleGraphAdder?: (adder: BundleGraphAdder) => void;
 	registerDevInjection?: (injection: GlobalInjections) => void;
 	registerPreloadGraphEntries?: (adder: PreloadGraphEntriesAdder) => void;

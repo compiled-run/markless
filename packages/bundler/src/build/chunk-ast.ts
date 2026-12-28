@@ -127,23 +127,6 @@ export function mayContainDynamicImport(code: string): boolean {
 	return false;
 }
 
-// Every place `name` may stand as a callee (`name(`, `name?.(`), past whitespace and comments.
-export function calleeOffsets(code: string, name: string): number[] {
-	const offsets: number[] = [];
-	for (let index = code.indexOf(name); index >= 0; index = code.indexOf(name, index + 1)) {
-		const end = index + name.length;
-		if (
-			isAsciiIdentifierPart(code.charCodeAt(index - 1)) ||
-			isAsciiIdentifierPart(code.charCodeAt(end))
-		)
-			continue;
-		let next = nextTokenStart(code, end);
-		if (next >= 0 && code.startsWith('?.', next)) next = nextTokenStart(code, next + 2);
-		if (next < 0 || code[next] === '(') offsets.push(index);
-	}
-	return offsets;
-}
-
 // -1 when an unterminated block comment hides what follows.
 function nextTokenStart(code: string, from: number): number {
 	let cursor = from;
@@ -164,16 +147,6 @@ function nextLineBreak(code: string, from: number): number {
 	for (let index = from; index < code.length; index++)
 		if (isLineTerminator(code.charCodeAt(index))) return index;
 	return code.length;
-}
-
-function isAsciiIdentifierPart(char: number): boolean {
-	return (
-		(char >= 48 && char <= 57) ||
-		(char >= 65 && char <= 90) ||
-		(char >= 97 && char <= 122) ||
-		char === 36 ||
-		char === 95
-	);
 }
 
 function isLineTerminator(char: number): boolean {

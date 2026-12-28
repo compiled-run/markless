@@ -1,0 +1,9 @@
+import Picker from './picker.tsui';
+
+export default function Tools({ tides }: { readonly tides: readonly string[] }) @{
+	<div>
+		@if (tides.length > 0) {
+			<Picker tides={tides} />
+		}
+	</div>
+}
