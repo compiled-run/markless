@@ -13,6 +13,7 @@ import SpentTrigger from './scenarios/spent-trigger.tsui';
 import Fallback from './scenarios/fallback.tsui';
 import Labelled from './scenarios/labelled.tsui';
 import LiveRegionBehind from './scenarios/live-region-behind.tsui';
+import Synced from './scenarios/synced.tsui';
 import Unnamed from './scenarios/unnamed.tsui';
 import WithOnChange from './scenarios/with-onchange.tsui';
 import WithoutOnChange from './scenarios/without-onchange.tsui';
@@ -36,6 +37,8 @@ const Order = page.getByTestId('order');
 const Confirm = page.getByTestId('confirm');
 const Opener = page.getByTestId('opener');
 const Closer = page.getByTestId('closer');
+const Later = page.getByTestId('later');
+const OpenerToSave = page.getByTestId('opener-to-save');
 const OuterTrigger = page.getByTestId('outer-trigger');
 const OuterTitle = page.getByTestId('outer-title');
 const OuterBackdrop = page.getByTestId('outer-backdrop');
@@ -687,6 +690,61 @@ for (const mode of MODES) {
 		await expect.poll(() => document.activeElement).toBe(el(Opener));
 	});
 }
+
+// Every way a dialog can open puts focus on its title, and every way it can close puts it back on what opened it.
+for (const mode of MODES) {
+	const isClosed = () => el(Backdrop).hasAttribute('hidden');
+	const opensOnTitle = async () => {
+		await expect.poll(isClosed).toBe(false);
+		await expect.poll(() => document.activeElement).toBe(el(Title));
+	};
+
+	test(`${mode}: pressing the trigger puts focus on the title, and Escape puts it back`, async () => {
+		await (mode === 'CSR' ? render(Basic) : renderSSR(Basic));
+		await userEvent.click(Trigger);
+		await opensOnTitle();
+		await userEvent.keyboard('{Escape}');
+		await expect.poll(isClosed).toBe(true);
+		await expect.poll(() => document.activeElement).toBe(el(Trigger));
+	});
+
+	for (const [way, close] of [
+		['Escape', () => userEvent.keyboard('{Escape}')],
+		['the close button', () => userEvent.click(Close)],
+		['the page', async () => el(Closer).click()],
+	] as const)
+		test(`${mode}: pressing a button of the page puts focus on the title, and closing by ${way} puts it back`, async () => {
+			await (mode === 'CSR' ? render(Synced) : renderSSR(Synced));
+			await userEvent.click(Opener);
+			await opensOnTitle();
+			await close();
+			await expect.poll(isClosed).toBe(true);
+			await expect.poll(() => document.activeElement).toBe(el(Opener));
+		});
+
+	test(`${mode}: a dialog the page opens with nobody pressing anything takes the focus`, async () => {
+		await (mode === 'CSR' ? render(Synced) : renderSSR(Synced));
+		el(Later).click();
+		el(Later).blur();
+		await opensOnTitle();
+	});
+}
+
+for (const mode of MODES)
+	test(`${mode}: a dialog open from the start takes the focus once the behaviour starts`, async () => {
+		await (mode === 'CSR' ? render(ServedOpen) : renderSSR(ServedOpen));
+		el(Content).dispatchEvent(new PointerEvent('pointerdown', { bubbles: true }));
+		await expect.poll(() => document.activeElement).toBe(el(Title));
+	});
+
+test('CSR: a control inside the dialog that the page focuses as it opens keeps the focus', async () => {
+	await render(Synced);
+	el(OpenerToSave).click();
+	await expect.poll(() => el(Backdrop).hasAttribute('hidden')).toBe(false);
+	await expect.poll(() => document.activeElement).toBe(el(Save));
+	await quiet();
+	expect(document.activeElement).toBe(el(Save));
+});
 
 test('SSR: the served dialog is closed, attached and already named', async () => {
 	await renderSSR(Basic);

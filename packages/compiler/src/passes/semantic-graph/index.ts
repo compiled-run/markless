@@ -1,4 +1,6 @@
 import { markUnshownBrowserWrites } from './browser-object-writes.ts';
+import { collectBodyTimers } from './body-timers.ts';
+import { collectIgnoredPageTitles } from './page-titles.ts';
 import { collectStorageLookups } from './storage-lookup.ts';
 import { collectServedValueReads, componentPropReadsOf, propReadsField } from './served-value-reads.ts';
 import { parseModule } from '../../js-ast.ts';
@@ -231,6 +233,8 @@ export function buildSemanticGraphSync(input: SemanticGraphInput): SemanticGraph
 		})
 	)
 		graph.pageQueryInPlace = true;
+	if (input.documentTitle)
+		graph.diagnostics.push(...collectIgnoredPageTitles(state.semantic(), input.filename));
 	collectMemberTagTargets(program, state);
 	for (const statement of statements) {
 		const declaration = declarationOf(statement);
@@ -312,6 +316,9 @@ export function buildSemanticGraphSync(input: SemanticGraphInput): SemanticGraph
 				filename: input.filename,
 				reported: state.handledTemplateValues,
 			}),
+			...(state.target === 'web'
+				? collectBodyTimers(component, state.semantic(), input.filename)
+				: []),
 		);
 		mergeComponentLocalDeclarations(state);
 		state.currentComponentName = previousComponentName;

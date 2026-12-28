@@ -6,7 +6,7 @@ import { promisify } from 'node:util';
 import { join, resolve } from 'pathe';
 import { chromium, type Page } from '@playwright/test';
 import { createServer } from 'vite';
-import { afterEach, expect, test } from 'vitest';
+import { afterAll, afterEach, expect, test } from 'vitest';
 import { buildWarnings } from '../../../scripts/ci/build-warnings.mjs';
 import { clientOutputDir, scanBrowserOutput } from '../../../scripts/ci/browser-output-scan.mjs';
 import { launchBrowser } from '../../../scripts/test-utils/browser.ts';
@@ -16,10 +16,15 @@ import { createNodeRuntime } from '../src/node-runtime.ts';
 
 const repoRoot = resolve(import.meta.dirname, '../../..');
 const cleanups: Array<() => Promise<void> | void> = [];
+const sharedCleanups: Array<() => Promise<void> | void> = [];
 const execFileAsync = promisify(execFile);
 
 afterEach(async () => {
 	for (const cleanup of cleanups.splice(0).reverse()) await cleanup();
+});
+
+afterAll(async () => {
+	for (const cleanup of sharedCleanups.splice(0).reverse()) await cleanup();
 });
 
 // Stands in for the install step: the scaffold's dependencies resolve to this checkout. The scaffold lists no nitro; the router brings it.
@@ -51,10 +56,10 @@ const servedPages: Record<Starter, ReadonlyArray<readonly [path: string, text: s
 	],
 };
 
-async function scaffold(starter: Starter, printed: string[] = []): Promise<string> {
+async function scaffold(starter: Starter, printed: string[] = [], kept = cleanups): Promise<string> {
 	// Nitro's dev worker fails to import its runner from a symlinked path, as macOS's tmpdir is.
 	const root = await mkdtemp(join(await realpath(tmpdir()), `markless-starter-${starter}-`));
-	cleanups.push(() => rm(root, { force: true, recursive: true }));
+	kept.push(() => rm(root, { force: true, recursive: true }));
 	const writable = { write: (chunk: string) => void printed.push(chunk) };
 	await new CreateProgram().run(
 		['app', '--starter', starter, '--no-install', '--no-git'],
@@ -95,7 +100,8 @@ async function check(appRoot: string): Promise<string> {
 	const bins = `${join(appRoot, 'node_modules/.bin')}:${join(repoRoot, 'node_modules/.bin')}`;
 	const result = await execFileAsync(join(repoRoot, 'node_modules/.bin/vp'), ['run', 'check'], {
 		cwd: appRoot,
-		env: { ...process.env, NO_COLOR: '1', PATH: `${bins}:${process.env.PATH}` },
+		// The type checker is a Go program: over an app this small, collecting garbage less often costs little memory.
+		env: { ...process.env, GOGC: '400', NO_COLOR: '1', PATH: `${bins}:${process.env.PATH}` },
 	}).catch((error: { stdout?: string; stderr?: string }) => {
 		throw new Error(`vp run check failed:\n${error.stdout ?? ''}${error.stderr ?? ''}`);
 	});
@@ -122,7 +128,7 @@ test('the starter list this build covers is the list the CLI offers', () => {
 });
 
 test.each(STARTER_CHOICES.map((choice) => choice.value))(
-	'the next steps for a %s starter print the port its dev server resolves to',
+	'the next steps for a %s starter print the port its dev server resolves to, and once closed it leaves nothing writing into its app',
 	async (starter) => {
 		const printed: string[] = [];
 		const appRoot = await scaffold(starter, printed);
@@ -136,45 +142,17 @@ test.each(STARTER_CHOICES.map((choice) => choice.value))(
 		cleanups.push(() => server.close());
 		expect(server.config.server.port).toBe(STARTER_DEV_PORTS[starter]);
 		expect(printed.join('')).toContain(`http://localhost:${server.config.server.port}\n`);
+
+		if (starter !== 'minimal') return;
+		// Nitro starts its dev worker while the config resolves; only closing the server stops it.
+		await server.close();
+		const nitroDir = join(appRoot, 'node_modules/.nitro');
+		await rm(nitroDir, { force: true, recursive: true });
+		await new Promise((done) => setTimeout(done, 500));
+		expect(existsSync(nitroDir)).toBe(false);
 	},
 	60_000,
 );
-
-// Nitro starts its dev worker while the config resolves; only closing the server stops it.
-test('a closed starter dev server leaves nothing writing into its app', async () => {
-	const appRoot = await scaffold('minimal');
-	const server = await startDevServer(appRoot);
-	await server.close();
-	const nitroDir = join(appRoot, 'node_modules/.nitro');
-	await rm(nitroDir, { force: true, recursive: true });
-	await new Promise((done) => setTimeout(done, 500));
-	expect(existsSync(nitroDir)).toBe(false);
-}, 60_000);
-
-test('a path alias in the tsconfig of a new app reaches a component from a page', async () => {
-	const appRoot = await scaffold('minimal');
-	const edit = async (file: string, from: string, to: string) => {
-		const text = await readFile(join(appRoot, file), 'utf8');
-		expect(text).toContain(from);
-		await writeFile(join(appRoot, file), text.replace(from, to));
-	};
-	await edit('tsconfig.json', '"compilerOptions": {', '"compilerOptions": {\n\t\t"paths": { "~/*": ["./*"] },');
-	await edit('vite.config.ts', 'plugins:', 'resolve: { tsconfigPaths: true },\n\tplugins:');
-	await mkdir(join(appRoot, 'components'));
-	await writeFile(
-		join(appRoot, 'components/Note.tsui'),
-		'export default function Note() @{\n\t<p>reached by its alias</p>\n}\n',
-	);
-	await writeFile(
-		join(appRoot, 'pages/note.tsui'),
-		"import Note from '~/components/Note.tsui';\n\nexport default function NotePage() @{\n\t<main>\n\t\t<Note />\n\t</main>\n}\n",
-	);
-	await check(appRoot);
-	expect(await build(appRoot)).toEqual([]);
-	const server = await startBuiltServer(join(appRoot, '.output/server/index.mjs'), { cwd: appRoot });
-	cleanups.push(() => server.close());
-	expect(await (await fetch(new URL('/note', server.origin))).text()).toContain('reached by its alias');
-}, 120_000);
 
 test.each(STARTER_CHOICES.map((choice) => choice.value))(
 	'a freshly scaffolded %s starter builds with its own vite config and serves its pages',
@@ -220,53 +198,6 @@ test("a freshly scaffolded full-stack starter's test script calls its api handle
 	const output = await runTests(appRoot);
 	expect(output).toMatch(/Tests\s+1 passed/);
 	expect(existsSync(join(appRoot, 'node_modules/.nitro'))).toBe(false);
-}, 60_000);
-
-test('a type error in a .tsui, or in a .ts nothing imports, fails the scaffold check at its file, line and column, and passes once fixed', async () => {
-	const appRoot = await scaffold('minimal');
-	await mkdir(join(appRoot, 'components'));
-	await writeFile(
-		join(appRoot, 'components/Badge.tsui'),
-		`export default function Badge(props: { label: string; total: number }) @{
-	<span>
-		{props.label}: {props.total}
-	</span>
-}
-`,
-	);
-	const page = (total: string, shown: string) => `import { state } from '@markless/core';
-import Badge from '../components/Badge.tsui';
-
-export default function Home() @{
-	let visits = state(0);
-
-	<main>
-		<Badge label="Visits" total=${total} />
-		<button onClick={() => visits++}>Count {${shown}}</button>
-	</main>
-}
-`;
-	const endpoint = (total: string) =>
-		`const total: number = ${total};\n\nexport default () => Response.json({ total });\n`;
-	await mkdir(join(appRoot, 'api'));
-	await writeFile(join(appRoot, 'api/total.get.ts'), endpoint("'many'"));
-	await writeFile(join(appRoot, 'pages/index.tsui'), page('"many"', 'visit'));
-
-	const failure = await check(appRoot).then(
-		() => '',
-		(error: Error) => error.message,
-	);
-	expect(failure).toContain(
-		"pages/index.tsui(8,25): error TS2322: Type 'string' is not assignable to type 'number'.",
-	);
-	expect(failure).toContain("pages/index.tsui(9,43): error TS2552: Cannot find name 'visit'.");
-	expect(failure).toContain(
-		"api/total.get.ts(1,7): error TS2322: Type 'string' is not assignable to type 'number'.",
-	);
-
-	await writeFile(join(appRoot, 'api/total.get.ts'), endpoint('3'));
-	await writeFile(join(appRoot, 'pages/index.tsui'), page('{3}', 'visits'));
-	await check(appRoot);
 }, 60_000);
 
 // A dev server on a port the OS picks; the scaffold's dependencies are links into this checkout, so it may serve from there.
@@ -328,6 +259,106 @@ export default function Page() @{
 }
 `;
 
+const typedPage = (total: string, shown: string) => `import { state } from '@markless/core';
+import Badge from '../components/Badge.tsui';
+
+export default function Home() @{
+	let visits = state(0);
+
+	<main>
+		<Badge label="Visits" total=${total} />
+		<button onClick={() => visits++}>Count {${shown}}</button>
+	</main>
+}
+`;
+
+const typedEndpoint = (total: string) =>
+	`const total: number = ${total};\n\nexport default () => Response.json({ total });\n`;
+
+// One minimal app serves the alias, type error and hovered link tests: checked with type errors, checked again once fixed, built once.
+async function editMinimalApp() {
+	const appRoot = await scaffold('minimal', [], sharedCleanups);
+	const write = async (file: string, text: string) => {
+		await mkdir(resolve(appRoot, file, '..'), { recursive: true });
+		await writeFile(join(appRoot, file), text);
+	};
+	const edit = async (file: string, from: string, to: string) => {
+		const text = await readFile(join(appRoot, file), 'utf8');
+		expect(text).toContain(from);
+		await write(file, text.replace(from, to));
+	};
+	await edit('tsconfig.json', '"compilerOptions": {', '"compilerOptions": {\n\t\t"paths": { "~/*": ["./*"] },');
+	await edit('vite.config.ts', 'plugins:', 'resolve: { tsconfigPaths: true },\n\tplugins:');
+	await write(
+		'components/Note.tsui',
+		'export default function Note() @{\n\t<p>reached by its alias</p>\n}\n',
+	);
+	await write(
+		'pages/note.tsui',
+		"import Note from '~/components/Note.tsui';\n\nexport default function NotePage() @{\n\t<main>\n\t\t<Note />\n\t</main>\n}\n",
+	);
+	await write(
+		'components/Badge.tsui',
+		`export default function Badge(props: { label: string; total: number }) @{
+	<span>
+		{props.label}: {props.total}
+	</span>
+}
+`,
+	);
+	await write('api/total.get.ts', typedEndpoint("'many'"));
+	await write('pages/index.tsui', typedPage('"many"', 'visit'));
+	const failure = await check(appRoot).then(
+		() => '',
+		(error: Error) => error.message,
+	);
+	await write('api/total.get.ts', typedEndpoint('3'));
+	await write('pages/index.tsui', typedPage('{3}', 'visits'));
+	await check(appRoot);
+
+	await write(
+		'pages/index.tsui',
+		`import { Link } from '@markless/router';
+
+export default function Home() @{
+	<main>
+		<h1>Home</h1>
+		<nav>
+			<Link href="/queue">Queue</Link>
+			<Link href="/about">About</Link>
+		</nav>
+	</main>
+}
+`,
+	);
+	await write('pages/queue.tsui', linkedPage('queue', 'rgb(102, 51, 153)'));
+	await write('pages/about.tsui', linkedPage('about', 'rgb(0, 128, 128)'));
+	const warnings = await build(appRoot);
+	const server = await startBuiltServer(join(appRoot, '.output/server/index.mjs'), { cwd: appRoot });
+	sharedCleanups.push(() => server.close());
+	return { appRoot, failure, warnings, origin: server.origin };
+}
+
+let editedApp: ReturnType<typeof editMinimalApp> | undefined;
+const editedMinimalApp = () => (editedApp ??= editMinimalApp());
+
+test('a type error in a .tsui, or in a .ts nothing imports, fails the scaffold check at its file, line and column, and passes once fixed', async () => {
+	const { failure } = await editedMinimalApp();
+	expect(failure).toContain(
+		"pages/index.tsui(8,25): error TS2322: Type 'string' is not assignable to type 'number'.",
+	);
+	expect(failure).toContain("pages/index.tsui(9,43): error TS2552: Cannot find name 'visit'.");
+	expect(failure).toContain(
+		"api/total.get.ts(1,7): error TS2322: Type 'string' is not assignable to type 'number'.",
+	);
+}, 180_000);
+
+test('a path alias in the tsconfig of a new app reaches a component from a page', async () => {
+	const { warnings, origin } = await editedMinimalApp();
+	expect(warnings).toEqual([]);
+	expect(await (await fetch(new URL('/note', origin))).text()).toContain('reached by its alias');
+}, 180_000);
+
 // Hovers each link long enough to count as intent, moves off, and waits past the browser's few seconds for an unused preload.
 async function hoverLinksAndWait(page: Page): Promise<string[]> {
 	for (const href of ['/queue', '/about']) {
@@ -344,24 +375,7 @@ async function hoverLinksAndWait(page: Page): Promise<string[]> {
 }
 
 test("a page's hovered links leave no other page's stylesheet preloaded, in dev and in a build", async () => {
-	const appRoot = await scaffold('minimal');
-	await writeFile(
-		join(appRoot, 'pages/index.tsui'),
-		`import { Link } from '@markless/router';
-
-export default function Home() @{
-	<main>
-		<h1>Home</h1>
-		<nav>
-			<Link href="/queue">Queue</Link>
-			<Link href="/about">About</Link>
-		</nav>
-	</main>
-}
-`,
-	);
-	await writeFile(join(appRoot, 'pages/queue.tsui'), linkedPage('queue', 'rgb(102, 51, 153)'));
-	await writeFile(join(appRoot, 'pages/about.tsui'), linkedPage('about', 'rgb(0, 128, 128)'));
+	const { appRoot, warnings, origin } = await editedMinimalApp();
 	const browser = await launchBrowser(chromium);
 	cleanups.push(() => browser.close());
 	const unusedPreload = (line: string) => line.includes('was preloaded using link preload');
@@ -390,14 +404,10 @@ export default function Home() @{
 		.toBe('rgb(102, 51, 153)');
 	expect(devConsole.filter(unusedPreload)).toEqual([]);
 
-	expect(await build(appRoot)).toEqual([]);
-	const server = await startBuiltServer(join(appRoot, '.output/server/index.mjs'), {
-		cwd: appRoot,
-	});
-	cleanups.push(() => server.close());
+	expect(warnings).toEqual([]);
 	const built = await browser.newPage({ viewport: { width: 800, height: 600 } });
 	const builtConsole = consoleOf(built);
-	await built.goto(server.origin + '/');
+	await built.goto(origin + '/');
 	expect(await hoverLinksAndWait(built)).toEqual([]);
 	await built.click('a[href="/about"]');
 	await built.waitForURL('**/about');

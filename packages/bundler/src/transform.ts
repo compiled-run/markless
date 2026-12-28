@@ -2004,6 +2004,7 @@ type CompiledTransformInput = Pick<
 	| 'elementOnlyAttributes'
 	| 'deviceTargetFacts'
 	| 'routeRoot'
+	| 'documentTitle'
 	| 'scriptRenderedExports'
 	| 'changingProps'
 	| 'routeModule'
@@ -2030,6 +2031,7 @@ export function transformCompileInput(input: CompiledTransformInput): CompileTsr
 			? { elementOnlyAttributes: input.elementOnlyAttributes }
 			: {}),
 		...(input.routeRoot ? { routeRoot: true } : {}),
+		...(input.documentTitle ? { documentTitle: true } : {}),
 		...(input.scriptRenderedExports ? { scriptRenderedExports: input.scriptRenderedExports } : {}),
 		...(input.changingProps ? { changingProps: input.changingProps } : {}),
 		...(input.deviceTargetFacts ? { deviceTargetFacts: input.deviceTargetFacts } : {}),

@@ -36,14 +36,16 @@ write `ui-closed` while it does not.
 
 - While the dialog is open, the page behind it is inert. Focus cannot reach it, and the page does not scroll.
 - **Tab** never leaves the dialog.
-- **Escape** closes the dialog and puts focus back on the trigger.
+- Opening the dialog puts focus on `modal.title`, whatever opened it.
+- **Escape** closes the dialog and puts focus back on what opened it.
 - If a dialog opens a second dialog, **Escape** closes only the one on top.
 - A press on the backdrop closes the dialog. The press must start and end on the backdrop.
 - A right-button press on the backdrop does nothing.
 - A press inside the dialog never closes it.
 
-When the dialog opens, focus goes to `modal.content` itself, not to its first control. If your own
-code opens the dialog through `open`, focus goes back where it was when the dialog closes.
+A dialog without a title takes the focus on `modal.content` itself. Focus never goes to the first
+control. If your own code opens the dialog through `open` and focuses something inside it, the focus
+stays there.
 
 ## Name the dialog
 
@@ -62,8 +64,8 @@ Render `modal.title` and it names the dialog: the content points `aria-labelledb
 ## Alerts
 
 Set `alert` on the root for a dialog that asks a person to confirm something. The content then
-writes `role="alertdialog"`. A press on the backdrop does not close it, but **Escape** does. Focus
-goes to `modal.close` when it opens.
+writes `role="alertdialog"`. A press on the backdrop does not close it, but **Escape** does. When
+`modal.trigger` opens it, focus goes to `modal.close`.
 
 ```tsui
 <modal.root alert>
