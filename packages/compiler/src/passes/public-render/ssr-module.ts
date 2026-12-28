@@ -1582,6 +1582,11 @@ function emitSsrDataLines(
 	// Every computed whose value this render puts in the state map, in emission
 	// order — the only ones a served value can be read back out of.
 	const derivedComputedIds: string[] = [];
+	const setInBody = new Set(
+		(input.semanticGraph.bodyStateChanges ?? []).flatMap((change) =>
+			change.componentName === componentName ? change.graphNodeIds : [],
+		),
+	);
 	const bindingLines = input.semanticGraph.graphBindings.flatMap((binding) => {
 		// A shared() node has no render-body local to re-read: its seed value is
 		// already in the state map the factory payload built.
@@ -1596,6 +1601,9 @@ function emitSsrDataLines(
 		)
 			return [];
 		if (binding.kind === 'computed') derivedComputedIds.push(binding.id);
+		// Resume never runs the body again, so the served cell has to hold what the body left there.
+		if (binding.componentName === componentName && setInBody.has(binding.id))
+			return [`marklessStateValue(marklessSsrRenderStateValues,marklessSsrPayloadState,${JSON.stringify(binding.id)},${binding.name});`];
 		return [`if(typeof ${binding.name}!=='undefined')marklessSsrRenderStateValues.set(${JSON.stringify(binding.id)},${binding.name});`];
 	});
 	// A computed over an async value is derived by its @try boundary's runner once the value settles.

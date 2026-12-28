@@ -671,6 +671,8 @@ export type SemanticGraphBinding = {
 	readonly initialValue?: unknown;
 	readonly initialValueKnown?: boolean;
 	readonly initializerSource?: string;
+	/** State only: its value once the body's own statements changed it, for a page the browser draws. */
+	readonly drawnSource?: string;
 	readonly storage?: { readonly key: string };
 	readonly async?: boolean;
 	readonly asyncCapable?: boolean;
@@ -2680,6 +2682,12 @@ export type SemanticGraphArtifact = {
 	}>;
 	/** Body statements that read async values and write a server-only prop: the server runs each once those values settle, before the response starts. */
 	readonly responseStatements?: ReadonlyArray<SemanticResponseStatement>;
+	/** The component-body statements that change a state as they run, by where each starts. */
+	readonly bodyStateChanges?: ReadonlyArray<{
+		readonly componentName?: string;
+		readonly start: number;
+		readonly graphNodeIds: ReadonlyArray<string>;
+	}>;
 	readonly componentPropBindings: ReadonlyArray<SemanticComponentPropDeclaration>;
 	readonly componentEdges: ReadonlyArray<SemanticComponentEdge>;
 	readonly moduleImports: ReadonlyArray<SemanticModuleImport>;
