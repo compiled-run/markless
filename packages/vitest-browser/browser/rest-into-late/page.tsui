@@ -1,0 +1,37 @@
+import { state } from '@markless/core';
+import type { PropsOf } from '@markless/core';
+import { Named, Press } from './part.tsui';
+
+/** Hands everything on to a part that stands in a block of its own. */
+function InIf({ open, ...rest }: PropsOf<'button'> & { open: boolean }) @{
+	<div>@if (open) { <Press {...rest}>if</Press> }</div>
+}
+
+function InNested({ open, ...rest }: PropsOf<'button'> & { open: boolean }) @{
+	<div>@if (open) { <p>@if (rest.title) { <Press {...rest}>nested</Press> }</p> }</div>
+}
+
+function InRow({ names, ...rest }: PropsOf<'button'> & { names: string[] }) @{
+	<div>@for (const name of names; key name) { <Press {...rest}>{name}</Press> }</div>
+}
+
+function ByName({ open, onClick, title }: { open: boolean; onClick: () => void; title: string }) @{
+	<div>@if (open) { <Named onClick={onClick} title={title}>named</Named> }</div>
+}
+
+export default function Page() @{
+	let open = state(false);
+	let title = state('one');
+	let names = state<string[]>([]);
+	let log = state<string[]>([]);
+
+	<main>
+		<button type="button" data-open onClick={() => { open = true; names = ['row']; }}>Open</button>
+		<button type="button" data-retitle onClick={() => (title = 'two')}>Retitle</button>
+		<output>{log.join(' ')}</output>
+		<InIf open={open} title={title} data-at="if" onClick={() => (log = [...log, 'if'])} />
+		<InNested open={open} title={title} data-at="nested" onClick={() => (log = [...log, 'nested'])} />
+		<InRow names={names} title={title} data-at="row" onClick={() => (log = [...log, 'row'])} />
+		<ByName open={open} title={title} onClick={() => (log = [...log, 'named'])} />
+	</main>
+}

@@ -1,0 +1,52 @@
+import { state } from '@markless/core';
+import List from './list.tsui';
+import Row from './row.tsui';
+
+function Own({ on, onPick }: { on: unknown; onPick: (on: unknown) => void }) @{
+	<button type="button" data-own onClick={() => onPick(on)}>{String(on)}</button>
+}
+
+function Counting({ on, onPick }: { on: { picked: boolean }; onPick: (on: unknown) => void }) @{
+	let presses = state(0);
+	<button type="button" data-own onClick={() => { presses++; if (!on.picked) onPick('not picked'); else onPick('picked'); }}>{String(on.picked)}{presses}</button>
+}
+
+function Again({ on, onPick }: { on: boolean; onPick: (on: unknown) => void }) @{
+	<button type="button" data-own onClick={async (event) => { const tag = event.currentTarget?.tagName; await onPick(on); await onPick(on + ' ' + tag); }}>{String(on)}</button>
+}
+
+function Choosing({ on, onPick, onChoose }: { on: string; onPick: (on: unknown) => void; onChoose: () => void }) @{
+	<button type="button" data-own onClick={() => { onChoose(); onPick(on); }}>{on}</button>
+}
+
+function Spread({ on, onPick }: { on: { id: number; name: string }; onPick: (on: unknown) => void }) @{
+	<button type="button" data-own onClick={() => onPick(on.id + on.name)}>{on.name}</button>
+}
+
+export default function Page() @{
+	let items = state([{ id: 1, name: 'a', parts: [{ id: 11 }, { id: 12 }] }, { id: 2, name: 'b', parts: [{ id: 21 }] }]);
+	let selectedId = state(0);
+	let picked = state<number[]>([]);
+	let said = state<string[]>([]);
+	const isPicked = (id: number) => picked.includes(id);
+	const say = (on: unknown) => { said = [...said, JSON.stringify(on)]; };
+	<main>
+		<button data-select onClick={() => { selectedId = 2; picked = [2]; }}>select</button>
+		<button data-part onClick={() => { selectedId = 12; }}>part</button>
+		<button data-add onClick={() => { items = [{ id: 3, name: 'c', parts: [] }, ...items]; selectedId = 3; }}>add</button>
+		<button data-rename onClick={() => { items = items.map((item) => (item.id === 2 ? { ...item, name: 'new' } : item)); }}>rename</button>
+		<button data-clear onClick={() => { said = []; }}>clear</button>
+		<output>{said.join(', ')}</output>
+		<p data-at="own">@for (const item of items; key item.id) { <Own on={selectedId === item.id} onPick={(on) => say(on)} /> }</p>
+		<ul data-at="helper">@for (const item of items; key item.id) { <li><Own on={isPicked(item.id)} onPick={(on) => say(on)} /></li> }</ul>
+		<ul data-at="imported">@for (const item of items; index at; key item.id) { <li><Row on={{ id: item.id, at, on: selectedId === item.id }} onPick={(on) => say(on)} /></li> }</ul>
+		<ul data-at="rowonly">@for (const { id } of items; key id) { <li><Own on={id * 10} onPick={(on) => say(on)} /></li> }</ul>
+		<ul data-at="spread">@for (const item of items; key item.id) { <li><Spread on={{ ...item }} onPick={(on) => say(on)} /></li> }</ul>
+		<p data-at="field">@for (const item of items; key item.id) { <Counting on={{ picked: selectedId === item.id }} onPick={(on) => say(on)} /> }</p>
+		<ul data-at="again">@for (const item of items; key item.id) { <li><Again on={selectedId === item.id} onPick={(on) => { say(on); selectedId = item.id; }} /></li> }</ul>
+		<ul data-at="choosing">@for (const item of items; key item.id) { <li><Choosing on={item.name + (selectedId === item.id)} onPick={(on) => say(on)} onChoose={() => { selectedId = item.id; }} /></li> }</ul>
+		<ul data-at="nested">@for (const item of items; key item.id) { <li>@for (const part of item.parts; key part.id) { <Own on={selectedId === part.id} onPick={(on) => say(on)} /> }</li> }</ul>
+		<ul data-at="arm">@for (const item of items; key item.id) { <li>@if (item.id > 0) { <Own on={selectedId === item.id} onPick={(on) => say(on)} /> }</li> }</ul>
+		<List rows={items} chosen={selectedId} onPick={(on) => say(on)} />
+	</main>
+}

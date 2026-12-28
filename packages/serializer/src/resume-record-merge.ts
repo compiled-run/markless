@@ -1,5 +1,7 @@
 import type { ProtocolStatePayload, ProtocolViewPayload } from './protocol.ts';
 
+declare const __MARKLESS_LATE_SPREADS__: boolean;
+
 export type ResumeRecordSet = {
 	readonly state: ProtocolStatePayload;
 	readonly view: ProtocolViewPayload;
@@ -36,6 +38,8 @@ export function mergeResumeRecordDelta(
 		},
 		view: {
 			...baseline.view,
+			...((typeof __MARKLESS_LATE_SPREADS__ === 'undefined' || __MARKLESS_LATE_SPREADS__) &&
+				delta.view.lateSpreads && { lateSpreads: delta.view.lateSpreads }),
 			...mergeAsyncRunners(baseline.view, delta.view),
 			locators: mergeRecords(
 				baseline.view.locators,

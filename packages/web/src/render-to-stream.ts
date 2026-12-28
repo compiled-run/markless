@@ -38,6 +38,7 @@ import {
 	type SsrRenderable,
 	type SsrRenderOutput,
 	withArmEventHostMarks,
+	withPoliciesAroundArm,
 } from './render-to-string.ts';
 import { __marklessDebugBootstrapSource } from './debug-channel.ts';
 import { RESUME_MODULE_ATTRIBUTE } from './fns/container-region.ts';
@@ -526,11 +527,16 @@ function renderArmAppend(
 		...(sharedDefinitions.length ? { sharedDefinitions } : {}),
 		...(sharedSeeds.length ? { sharedSeeds } : {}),
 	});
-	const armEvents = withPaintedBlockEvents(
-		armRecords,
-		nested,
-		renderedAnchor.elementStart,
-		output.structure?.anchors ?? [],
+	const armEvents = withPoliciesAroundArm(
+		withPaintedBlockEvents(
+			armRecords,
+			nested,
+			renderedAnchor.elementStart,
+			output.structure?.anchors ?? [],
+		),
+		output,
+		view,
+		arm.boundaryId,
 	);
 	const servedArmRecords = withPaintedBranchArms(
 		nested.length > 0 ? ({ ...armEvents, asyncBoundaries: nested } satisfies ProtocolArmRecordSet) : armEvents,

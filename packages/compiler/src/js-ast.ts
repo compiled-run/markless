@@ -59,7 +59,7 @@ export function argumentsUseOf(reference: Reference): ArgumentsUse | null {
 const GLOBAL_OBJECT_NAMES = new Set(['globalThis', 'window', 'self']);
 
 /** A global read by one of the names of the global object, not a local of that name. */
-function isGlobalObject(module: AnalyzedModule, node: Node): boolean {
+export function isGlobalObject(module: AnalyzedModule, node: Node): boolean {
 	return (
 		node.type === 'Identifier' &&
 		GLOBAL_OBJECT_NAMES.has(node.name) &&

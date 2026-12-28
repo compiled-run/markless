@@ -19,6 +19,7 @@ import {
 	parseURL,
 	stringifyQuery,
 	withoutLeadingSlash,
+	withTrailingSlash,
 } from 'ufo';
 import {
 	walk,
@@ -62,9 +63,11 @@ import {
 	MARKLESS_COMPILED_RECORDS,
 	marklessBuildManifestPath,
 	MARKLESS_IMPORT_MAP_ASSET,
+	browserGlobalInFile,
 	importMapScript,
 	listFiles,
 	readTextFiles,
+	throwIfBlocked,
 	writeFiles,
 } from '@markless/bundler/rolldown';
 import { markFrameworkPlugins } from '@markless/bundler/vite';
@@ -90,7 +93,12 @@ import { parseSource } from './tsrx-ast.ts';
 import { LINK_ATTRIBUTE, PREFETCH_ATTRIBUTE } from '../link-attributes.ts';
 import { NAVIGATION_POLYFILL_MODULE } from '../navigation-polyfill.ts';
 import { listenForLinkIntent } from './link-intent.ts';
-import { documentHandlerError, documentHeadCarriesText, documentNavigationFor } from './document-navigation.ts';
+import {
+	documentHandlerError,
+	documentHasTitle,
+	documentHeadCarriesText,
+	documentNavigationFor,
+} from './document-navigation.ts';
 import {
 	STYLESHEET_KEY_ATTRIBUTE,
 	runFragmentNavigation,
@@ -228,8 +236,10 @@ const STYLESHEET_TEXT_ID = 'virtual:markless-router/stylesheet-text';
 const SERVER_ENTRY_ID = 'virtual:markless-router/server-entry';
 const ROUTE_HREF_ID = 'virtual:markless-router/route-href';
 const ROUTER_OPTIONS_ID = 'virtual:markless-router/options';
+// The browser global that code reads at a place of the app, asked by the dev server's error page.
+const BROWSER_GLOBAL_ID = 'virtual:markless-router/browser-global';
 const PUBLIC_VIRTUAL_MODULE_ID_RE =
-	/^virtual:markless-router\/(?:routes|client-entry|resume-entry|resume-entry-path|resume-modules|dev-resume-modules|prerender-wake-entry|prerender-wake-entry-path|navigation-entry|navigation-entry-path|fragment-entry|fragment-entry-path|route-preloads|compiled-records|server-entry|route-href|options)(?:\?.*)?$/;
+	/^virtual:markless-router\/(?:routes|client-entry|resume-entry|resume-entry-path|resume-modules|dev-resume-modules|prerender-wake-entry|prerender-wake-entry-path|navigation-entry|navigation-entry-path|fragment-entry|fragment-entry-path|route-preloads|compiled-records|server-entry|route-href|options|browser-global)(?:\?.*)?$/;
 const VITE_PLUGIN_FILE = decodePath(parseURL(import.meta.url).pathname);
 // The app-context entry files ship as SOURCE at src/vite/entries (see the
 // `files` field): running from src, they sit next to this file; running from
@@ -284,7 +294,7 @@ export function router(options: MarklessRouterOptions = {}): PluginOption[] {
 			pageServerOnlyPropsPlugin(),
 			mdxTransformPlugin(),
 			routeTypegenPlugin(),
-			anchorTransformPlugin(discoverPageFiles),
+			anchorTransformPlugin(discoverPageFiles, throwIfBlocked),
 			htmlTransformPlugin(),
 			virtualModulesPlugin(undefined, undefined, undefined, undefined, options),
 		]);
@@ -324,7 +334,7 @@ export function router(options: MarklessRouterOptions = {}): PluginOption[] {
 		pageServerOnlyPropsPlugin(),
 		mdxTransformPlugin(),
 		routeTypegenPlugin(),
-		anchorTransformPlugin(discoverPageFiles),
+		anchorTransformPlugin(discoverPageFiles, throwIfBlocked),
 		htmlTransformPlugin(),
 		virtualModulesPlugin(
 			resumeEntry,
@@ -347,9 +357,18 @@ export function router(options: MarklessRouterOptions = {}): PluginOption[] {
 }
 
 function pageServerOnlyPropsPlugin(): Plugin {
+	let documentFile = '';
+	let titledDocument = false;
+	const readDocument = async () => {
+		titledDocument = documentHasTitle(await textOf(documentFile));
+	};
 	return {
 		name: 'markless-router:page-server-only-props',
+		async watchChange(id) {
+			if (normalize(id) === documentFile) await readDocument();
+		},
 		configResolved(config) {
+			documentFile = `${config.root}/${DOCUMENT_FILE}`;
 			const markless = config.plugins.find(
 				(plugin) =>
 					typeof (plugin as { api?: { declareServerOnlyProps?: unknown } }).api
@@ -366,6 +385,7 @@ function pageServerOnlyPropsPlugin(): Plugin {
 								resolve: (moduleId: string) => typeof PAGE_ADDRESS_PROPS | undefined,
 							): void;
 							declareRouteModules?(isRoute: (moduleId: string) => boolean): void;
+							declareTitledDocumentPages?(isTitled: (moduleId: string) => boolean): void;
 							declareElementOnlyAttributes?(
 								attributes: ReadonlyArray<{
 									readonly name: string;
@@ -387,10 +407,14 @@ function pageServerOnlyPropsPlugin(): Plugin {
 			markless?.api.declareRouteModules?.((moduleId) =>
 				isPageModuleFile(normalizeRouteFileId(moduleId)),
 			);
+			markless?.api.declareTitledDocumentPages?.(
+				(moduleId) => titledDocument && isPageModuleFile(normalizeRouteFileId(moduleId)),
+			);
 			// The anchor transform lowers `prefetch={false}` on a component to this attribute; only an <a> acts on it.
 			markless?.api.declareElementOnlyAttributes?.([
 				{ name: PREFETCH_ATTRIBUTE, tagName: 'a', authored: 'prefetch={false}' },
 			]);
+			return readDocument();
 		},
 	};
 }
@@ -974,7 +998,8 @@ function createNitroConfig(
 				},
 				cloudflare,
 			),
-			...(isBuild ? [buildFileCacheModule(), pageErrorsModule()] : []),
+			...(isBuild ? [buildFileCacheModule()] : []),
+			pageErrorsModule(isBuild),
 			pageServerHandlersModule(pageServerHandlers),
 			...(isBuild
 				? [
@@ -1217,6 +1242,7 @@ function virtualModulesPlugin(
 			},
 			handler(id) {
 				const baseId = virtualModuleBaseId(id);
+				if (baseId === BROWSER_GLOBAL_ID) return serving ? `\0${id}` : undefined;
 				if (baseId === ROUTER_OPTIONS_ID) {
 					return {
 						id: `\0${baseId}${rootScopeQuery(root, id)}`,
@@ -1248,6 +1274,12 @@ function virtualModulesPlugin(
 		load: {
 			filter: { id: /^\0/ },
 			handler(id) {
+				if (id.startsWith(`\0${BROWSER_GLOBAL_ID}?`)) {
+					const place = JSON.parse(decodeURIComponent(id.slice(id.indexOf('?') + 1)));
+					if (!place.filename.startsWith(withTrailingSlash(root))) return 'export default undefined;';
+					this.addWatchFile(place.filename);
+					return browserGlobalInFile(place).then((name) => `export default ${JSON.stringify(name)};`);
+				}
 				if (id.startsWith(`\0${SERVER_ENTRY_ID}`)) {
 					return serverEntrySource(root, options, serving);
 				}
@@ -1563,7 +1595,13 @@ function serverEntrySource(
 		`const entry = createServerEntry({`,
 		// The dev server's own entry shows error details; a build never does, whatever NODE_ENV says.
 		`  dev: ${serving},`,
-		...(serving ? [`  root: ${JSON.stringify(root)},`] : []),
+		...(serving
+			? [
+					`  root: ${JSON.stringify(root)},`,
+					// `/@id/`, or Vite looks the id up as a package; no dots, or a plugin that claims ids by their ending takes the file.
+					`  browserGlobalAt: (place) => import(/* @vite-ignore */ ${JSON.stringify(`/@id/${BROWSER_GLOBAL_ID}?`)} + encodeURIComponent(JSON.stringify(place)).replaceAll('.', '%2E')).then((module) => module.default),`,
+				]
+			: []),
 		`  linkBridgePaths: linkBridge?.paths,`,
 		`  cookiePages: linkBridge?.cookiePages,`,
 		`  base: import.meta.env.BASE_URL,`,

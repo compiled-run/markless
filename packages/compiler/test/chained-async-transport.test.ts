@@ -108,7 +108,7 @@ export function GlassArchive() @{
 		'dependencies:["computed:furnaceReading"]',
 	);
 	expect(result.publicRenderModule.ssrModuleSource).toContain(
-		'const displayCard=read("computed:displayCard",[]);',
+		'const displayCard=marklessRun.read("computed:displayCard",[]);',
 	);
 	const syncDerive = result.symbolModules.modules.find(
 		(module) =>
@@ -140,7 +140,7 @@ export function GlassArchive() @{
 			),
 	);
 	if (!downstreamRunner) throw new Error('Expected the downstream async runner module.');
-	expect(downstreamRunner.source).toContain('const displayCard = read("computed:displayCard");');
+	expect(downstreamRunner.source).toContain('const displayCard = marklessRead("computed:displayCard");');
 });
 
 test('sync computed without an async dependency stays available to linked render data', async () => {
@@ -201,7 +201,7 @@ export function SignalCard() @{
 		expect.objectContaining({ graphNodeId: 'computed:card' }),
 	]);
 	expect(result.publicRenderModule.ssrModuleSource).toContain(
-		"const derive=() => ({ label: east.label + '-' + west.label });return derive()",
+		"return (() => ({ label: east.label + '-' + west.label }))()",
 	);
 	expect(result.publicRenderModule.ssrModuleSource).toContain(
 		'marklessSsrRunAsyncComputed(marklessSsrAsyncSnapshots,"computed:card"',

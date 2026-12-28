@@ -55,6 +55,43 @@ export default function Imported() @{
 	<h1>{loud}</h1>
 }
 `,
+	'lib/saved.ts': `export function savedName(): string | null {
+	return localStorage.getItem('name'); // saved
+}
+`,
+	'pages/saved.tsui': `import { savedName } from '../lib/saved.ts';
+
+export default function Saved() @{
+	const name = savedName();
+
+	<h1>{name}</h1>
+}
+`,
+	'pages/wide.tsui': `const own = { document: 'mine' };
+
+export default function Wide() @{
+	const { document } = own;
+	const words = document + window.innerWidth; // wide
+
+	<h1>{words}</h1>
+}
+`,
+	'pages/loading.tsui': `import { computed } from '@markless/core';
+
+export default function Loading() @{
+	const place = computed(async () => location.hash); // loading
+
+	<main>
+		@try { <p>{place}</p> } @pending { <p>Wait</p> }
+	</main>
+}
+`,
+	'pages/misspelled.tsui': `export default function Misspelled() @{
+	const words = windo.innerWidth; // misspelled
+
+	<h1>{words}</h1>
+}
+`,
 	'pages/handler.tsui': `import { computed, state } from '@markless/core';
 
 type Count = number;
@@ -128,6 +165,31 @@ test.each([
 	expect(response.status).toBe(500);
 	expect(/<a class="location"[^>]*>([^<]*)</.exec(html)?.[1]).toContain(`${place}:`);
 	expect(server!.output().slice(printed)).toContain(`${place}:`);
+});
+
+test.each([
+	['saved', 'localStorage', 'storage(', marked('lib/saved.ts', 'saved')],
+	['wide', 'window', 'attach', marked('pages/wide.tsui', 'wide')],
+	['loading', 'location', 'attach', marked('pages/loading.tsui', 'loading')],
+])('reading a browser global in %s says the page is drawn before the browser has it', async (page, name, way, place) => {
+	const printed = server!.output().length;
+	const response = await fetch(new URL(page, server!.origin + '/'));
+	const html = await response.text();
+	expect(response.status).toBe(500);
+	expect(html).toContain('<span class="badge">MARKLESS_BROWSER_GLOBAL_BEFORE_BROWSER</span>');
+	expect(html).toContain(`<h1>The page is first drawn before the browser has it, so \`${name}\` does not exist here.</h1>`);
+	expect(/<h2>Suggested fix<\/h2><p>([^<]*)</.exec(html)?.[1]).toContain(way);
+	expect(/<a class="location"[^>]*>([^<]*)</.exec(html)?.[1]).toContain(`${place}:`);
+	const line = server!.output().slice(printed).split('\n').find((text) => text.includes('MARKLESS_BROWSER_GLOBAL_BEFORE_BROWSER:'));
+	expect(line).toContain(`\`${name}\``);
+	expect(line).toContain(`${place}:`);
+});
+
+test('a name no one declares stays the plain error it is', async () => {
+	const response = await fetch(new URL('misspelled', server!.origin + '/'));
+	const html = await response.text();
+	expect(html).toContain('windo is not defined');
+	expect(html).not.toContain('MARKLESS_BROWSER_GLOBAL_BEFORE_BROWSER');
 });
 
 // Each press is made on a fresh page: a page whose handler threw is not the subject here.

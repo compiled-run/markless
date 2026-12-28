@@ -1,0 +1,17 @@
+import { element, state } from '@markless/core';
+import { menu } from '../../../headless/components/src/index.ts';
+
+export default function Flat() @{
+	const label = element<HTMLSpanElement | undefined>();
+	let isOpen = state(false);
+	let picked = state('none');
+
+	<menu.root radio open={isOpen} onOpenChange={(open: boolean) => (isOpen = open)} onChange={(value: string) => {
+		isOpen = false;
+		label?.closest('button')?.focus();
+		picked = value;
+	}}>
+		<menu.trigger data-open><span el={label}>{picked}</span></menu.trigger>
+		<menu.content><menu.item value="all">all</menu.item><menu.item value="low">low</menu.item><menu.item value="high">high</menu.item></menu.content>
+	</menu.root>
+}

@@ -1,0 +1,64 @@
+{
+	"changes": [
+		{
+			"surface": "perf-guards",
+			"path": [
+				"loadWeight",
+				"linux-x64",
+				"docs /",
+				"jsGzipBytes"
+			],
+			"delta": 49,
+			"reason": "Values and handlers handed on with rest props now also reach content drawn later: a block that opens, a new row, a loaded part. Before, a handler was never called and a changed value stayed old. The start code asks whether a page has such content; what does the work loads only there.",
+			"date": "2026-12-28"
+		},
+		{
+			"surface": "perf-guards",
+			"path": [
+				"loadWeight",
+				"linux-x64",
+				"docs /concepts/state",
+				"jsGzipBytes"
+			],
+			"delta": 54,
+			"reason": "Values and handlers handed on with rest props now also reach content drawn later: a block that opens, a new row, a loaded part. Before, a handler was never called and a changed value stayed old. The start code asks whether a page has such content; what does the work loads only there.",
+			"date": "2026-12-28"
+		},
+		{
+			"surface": "perf-guards",
+			"path": [
+				"loadWeight",
+				"linux-x64",
+				"docs /ui/accordion",
+				"jsGzipBytes"
+			],
+			"delta": 49,
+			"reason": "Values and handlers handed on with rest props now also reach content drawn later: a block that opens, a new row, a loaded part. Before, a handler was never called and a changed value stayed old. The start code asks whether a page has such content; what does the work loads only there.",
+			"date": "2026-12-28"
+		},
+		{
+			"surface": "perf-guards",
+			"path": [
+				"loadWeight",
+				"linux-x64",
+				"docs / scroll",
+				"jsGzipBytes"
+			],
+			"delta": 142,
+			"reason": "Values and handlers handed on with rest props now also reach content drawn later: a block that opens, a new row, a loaded part. Before, a handler was never called and a changed value stayed old. The start code asks whether a page has such content; what does the work loads only there.",
+			"date": "2026-12-28"
+		},
+		{
+			"surface": "perf-guards",
+			"path": [
+				"loadWeight",
+				"linux-x64",
+				"docs /concepts/state scroll",
+				"jsGzipBytes"
+			],
+			"delta": 137,
+			"reason": "Values and handlers handed on with rest props now also reach content drawn later: a block that opens, a new row, a loaded part. Before, a handler was never called and a changed value stayed old. The start code asks whether a page has such content; what does the work loads only there.",
+			"date": "2026-12-28"
+		}
+	]
+}

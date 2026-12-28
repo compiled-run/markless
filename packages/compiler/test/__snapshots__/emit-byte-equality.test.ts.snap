@@ -465,7 +465,7 @@ async function marklessRenderSsr(marklessSsrProps = {}, marklessSsrRenderContext
 	const marklessSsrBranches = [];
 	const marklessSsrAsyncSnapshots = [];
 	const marklessSsrAsyncRuns = marklessSsrRequestRuns(marklessSsrRenderContext, {});
-	const marklessSsrAsyncRunnerDefinitions = new Map([["computed:details",{run:async () => ({ title: query }),key:({read})=>{const k=query;return Object(k)===k?[k]:k},dependencies:[],async:true}]]);
+	const marklessSsrAsyncRunnerDefinitions = new Map([["computed:details",{run:async () => ({ title: query }),key:(marklessRun)=>{const marklessKey=query;return Object(marklessKey)===marklessKey?[marklessKey]:marklessKey},dependencies:[],async:true}]]);
 	marklessSsrRenderStateValues.set('prop:props',marklessSsrProps);
 	if(typeof query!=='undefined')marklessSsrRenderStateValues.set("state:query",query);
 	const marklessSsrIdPrefix=marklessSsrRenderContext?.idPrefix??'';
@@ -497,10 +497,9 @@ export function symbol_0(context) {
 symbol:1
 export const authoredSource = "async () => ({ title: query })";
 export function symbol_1(context) {
-  const read = context.graph?.read ? context.graph.read.bind(context.graph) : context.read;
-  const query = read("state:query");
-  const run = async () => ({ title: query });
-  return run({ key: context.key, signal: context.signal, read });
+  const marklessRead = context.graph?.read ? context.graph.read.bind(context.graph) : context.read;
+  const query = marklessRead("state:query");
+  return (async () => ({ title: query }))({ key: context.key, signal: context.signal, read: marklessRead });
 }
 
 symbol:2

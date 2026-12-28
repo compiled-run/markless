@@ -226,6 +226,12 @@ export function createMarklessRolldownPlugin(input: {
 		return false;
 	}
 
+	// Some component of this build hands its rest props on into a block or a list row.
+	function lateSpreads() {
+		for (const map of runtimeDemandMaps()) if (map?.lateSpreads) return true;
+		return false;
+	}
+
 	// The props some caller of this build changes that decide an @if only the browser can render, by file.
 	function changingProps() {
 		return state.moduleMetadata.propFlow.changingProps();
@@ -319,6 +325,7 @@ export function createMarklessRolldownPlugin(input: {
 			armWidgets,
 			blockCancels,
 			closedRowLists,
+			lateSpreads,
 			changingProps,
 			unreachableChildren,
 			relinkCallerDecided: (busy: boolean, prepare: () => Promise<string | undefined>) =>
@@ -368,6 +375,9 @@ export function createMarklessRolldownPlugin(input: {
 			},
 			declareRouteModules: (isRoute: (moduleId: string) => boolean) => {
 				internalOptions.routeModules = isRoute;
+			},
+			declareTitledDocumentPages: (isTitled: (moduleId: string) => boolean) => {
+				internalOptions.titledDocumentPages = isTitled;
 			},
 			declarePackOwnership: (packs: PackOwnership) => {
 				declaredPacks = packs;
@@ -681,6 +691,7 @@ export const refuseMissingImports = (
 		listFiles,
 		isFile: isStoredFile,
 	});
+export { browserGlobalInFile } from './browser-global.ts';
 export { listFiles, readTextFiles, writeFiles } from './build/folder-files.ts';
 export { browserExternalId } from './vite/browser-node-guard.ts';
 export {
@@ -693,5 +704,6 @@ export {
 	MARKLESS_VIRTUAL_PREFIX,
 	prerenderWakeVirtualModuleId,
 	resumeVirtualModuleId,
+	throwIfBlocked,
 	transformTsrxModule,
 } from './transform.ts';

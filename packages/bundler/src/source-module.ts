@@ -347,7 +347,8 @@ export function emitSourceModule(input: {
 	readonly hasLiveSharedState?: boolean;
 	/** The module's tree reaches a storage() cell, its own or an imported child's. */
 	readonly storageCells?: boolean;
-	readonly hasIdleEvents?: boolean;
+	/** The component this module serves as a page draws an `onIdle`, itself or through what it renders. */
+	readonly rootWakesAtIdle?: boolean;
 	/** The document and window record names this module's own elements own (`document.keydown`). */
 	readonly globalEventNames?: ReadonlyArray<string>;
 	/** The events whose handlers read their form field, and the properties they read. */
@@ -450,9 +451,9 @@ export function emitSourceModule(input: {
 		input.environment === 'client' && input.storageCells === true
 			? emitStoragePlaneLoaderInstall()
 			: null,
-		// And for `onIdle`: a CSR mount gets the idle wake only from an app module with an idle record.
-		input.environment === 'client' && input.hasIdleEvents === true && !symbolsOnly
-			? emitIdleTriggerInstall()
+		// And for `onIdle`: a page drawn in the browser starts at idle only when its component draws one.
+		wakesAtIdle(input, symbolsOnly)
+			? "import { startMarklessIdleWake } from '@markless/web/fns/idle-trigger';"
 			: null,
 		// A composed page loads a child only as its symbols, so the relay rides there too.
 		input.environment === 'client' && (input.globalEventNames?.length ?? 0) > 0
@@ -563,6 +564,7 @@ export function emitSourceModule(input: {
 						: {}),
 					prerenderRecords: input.prerenderRecords,
 					dev: input.dev,
+					wakesAtIdle: wakesAtIdle(input, symbolsOnly),
 				}),
 		// Emitted in every variant, symbols-only included: a barrel re-exporting
 		// the name has to link whatever this build serves.
@@ -719,6 +721,13 @@ export function emitSharedPlaneInstall(): string {
 		"import { installMarklessSharedPlane } from '@markless/web/fns/shared-plane';",
 		'installMarklessSharedPlane();',
 	].join('\n');
+}
+
+function wakesAtIdle(
+	input: { readonly environment: string; readonly rootWakesAtIdle?: boolean },
+	symbolsOnly: boolean,
+): boolean {
+	return input.environment === 'client' && input.rootWakesAtIdle === true && !symbolsOnly;
 }
 
 export function emitIdleTriggerInstall(): string {
@@ -1626,6 +1635,7 @@ function emitCompiledAppDefault(input: {
 	readonly lazyFullRenderDataId?: string;
 	readonly prerenderRecords?: boolean;
 	readonly dev?: boolean;
+	readonly wakesAtIdle: boolean;
 }): string {
 	const renderCsrEntry = input.csrRootName ? [`	renderCsr: ${input.csrRootName},`] : [];
 	const symbolLoaderEntry =
@@ -1732,6 +1742,7 @@ function emitCompiledAppDefault(input: {
 		...storageSeedImportLines,
 		'const marklessCompiledApp = {',
 		...renderCsrEntry,
+		...(input.wakesAtIdle ? ['	wakeAtIdle: startMarklessIdleWake,'] : []),
 		...renderDataEntry,
 		...symbolLoaderEntry,
 		...renderSsrEntry,

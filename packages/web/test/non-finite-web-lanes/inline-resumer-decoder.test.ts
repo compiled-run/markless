@@ -12,7 +12,7 @@ import {
 } from '../../src/inline/resumer.ts';
 import { inlineResumerPage } from '../../src/render-to-string.ts';
 
-const BOOT_TAIL = `(${INLINE_MODULE_LOADER_SOURCE},${INLINE_RESUMER_PAGE_TOKEN});`;
+const BOOT_HEAD = `(${INLINE_MODULE_LOADER_SOURCE},${INLINE_RESUMER_PAGE_TOKEN}`;
 
 type SharedGraphPolicy = {
 	read?: (container: unknown, graphNodeId: string, path?: ReadonlyArray<string>) => unknown;
@@ -39,7 +39,7 @@ function bootSharedGraphPolicy(): SharedGraphPolicy {
 		sharedGraphPolicy: true,
 		syncPolicy: true,
 	});
-	expect(source).toContain(BOOT_TAIL);
+	expect(source).toContain(BOOT_HEAD);
 
 	const view = {
 		asyncBoundaries: [],
@@ -62,7 +62,7 @@ function bootSharedGraphPolicy(): SharedGraphPolicy {
 	const previousDocument = globalScope.document;
 	try {
 		const runnable = renderInlineResumerPageSource(
-			source.replace(BOOT_TAIL, `(__load,${INLINE_RESUMER_PAGE_TOKEN});`),
+			source.replace(BOOT_HEAD, `(__load,${INLINE_RESUMER_PAGE_TOKEN}`),
 			inlineResumerPage(view as never),
 		);
 		// eslint-disable-next-line @typescript-eslint/no-implied-eval
