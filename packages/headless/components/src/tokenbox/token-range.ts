@@ -241,3 +241,32 @@ export function caretAfter(element: HTMLElement): void {
 	selection.removeAllRanges();
 	selection.addRange(at);
 }
+
+/** Tells the surface that the value may have moved: a behavior may not write state, a handler may. */
+export const tellValue = (_value: readonly TokenBoxSegment[]) => (surface: HTMLElement) => {
+	const tell = () => surface.dispatchEvent(new Event('slotchange'));
+	tell();
+	return { update: tell };
+};
+
+/** Delete what the browser put on the surface outside the runs and the consumer's own children. */
+export function clearOutside(
+	surface: HTMLElement,
+	runs: readonly HTMLElement[] | undefined,
+	children: HTMLElement | undefined,
+): void {
+	const doc = documentOf(surface);
+	if (!doc) return;
+	const gap = doc.createRange();
+	gap.setStart(surface, 0);
+	for (const kept of [...(runs ?? []), children]) {
+		if (kept === undefined || !surface.contains(kept)) continue;
+		gap.setEndBefore(kept);
+		gap.deleteContents();
+		gap.setStartAfter(kept);
+	}
+	const rest = doc.createRange();
+	rest.selectNodeContents(surface);
+	rest.setStart(gap.startContainer, gap.startOffset);
+	rest.deleteContents();
+}

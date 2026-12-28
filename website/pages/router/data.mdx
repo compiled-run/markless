@@ -472,11 +472,42 @@ Data that's ready within 10 milliseconds is already on the page when it opens, s
 
 </Collapsible>
 
+<Collapsible sprite="bulb" summary="Which parts of the data reach the browser?">
+
+Only the fields your page's code reads. A page that shows `review.text` sends `text` and leaves the other columns on the server.
+
+Sometimes the build can't tell which fields are read: you pass the value to a function, spread it, or read it with a key held in a variable. Then it sends the whole value.
+
+An [API route](/router/api-routes) always sends what it returns, so return only what visitors may see.
+
+</Collapsible>
+
 <Collapsible sprite="bulb" summary="What does a click do while the next page loads?">
 
 The page you're on stays, and keeps working, for up to a quarter of a second. If the next page's data arrives in that time, it appears complete. If not, it appears with its `@pending`, and the data shows when it arrives. Click a second link before the first page has appeared, and only the second one shows.
 
 Resting the pointer on a link starts loading its page, data included, so by the click it's often ready.
+
+</Collapsible>
+
+<Collapsible sprite="bulb" summary="Where does code that only the server can run go?">
+
+Put it in its own file outside `pages/`. This one reads a file from the server's disk:
+
+```ts title="server/teas.ts"
+import { readFile } from 'node:fs/promises';
+
+type Tea = { name: string };
+
+export async function allTeas(): Promise<Tea[]> {
+	const text = await readFile('data/teas.json', 'utf8');
+	return JSON.parse(text);
+}
+```
+
+A page can load the teas with `computed(async () => allTeas())`. The server runs it, and the browser never gets `server/teas.ts`.
+
+A value that also reads `state` loads again in the browser each time that state changes, and a browser can't open files on your server. Call `allTeas()` in an [API route](/router/api-routes) instead, and `fetch` that route from the page.
 
 </Collapsible>
 

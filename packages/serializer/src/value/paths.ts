@@ -2,6 +2,19 @@ import { isPlainObject } from './value.ts';
 import { setDataField } from './own-field.ts';
 
 /**
+ * What code can read of one async value a component settles: `paths` into its value (an empty
+ * path reads it whole) and whether a `@catch` can show its error. The build decides both.
+ */
+export type ServedValueRead = readonly [
+	graphNodeId: string,
+	paths: ReadonlyArray<ReadonlyArray<string>>,
+	errorRead: 0 | 1,
+];
+
+/** A path segment that reaches every item of an array, as a `@for` row does. */
+export const PROTOCOL_EVERY_ITEM = '[]';
+
+/**
  * The value with only what `paths` reach kept, so the page ships the fields
  * browser code reads and not the whole value. An empty path keeps it whole; an
  * array read only for its length keeps its length; any other built-in (a Map's
