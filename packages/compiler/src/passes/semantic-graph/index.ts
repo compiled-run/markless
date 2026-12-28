@@ -62,7 +62,7 @@ import {
 } from './idle-records.ts';
 import { collectComponentPropSpends, collectElementRosterCounts } from './roster-count.ts';
 import { collectElementRosterPositions } from './roster-position.ts';
-import { spreadHostsField } from './spread-hosts.ts';
+import { reachedSpreadHosts } from './spread-hosts.ts';
 import { moduleRelayedProps, relayCancelDiagnostics } from './relayed-props.ts';
 import { callbackSlotPropsField, relayWidgetCallbackProps } from './widget-callback-relays.ts';
 import { elementOnlyAttributeDiagnostics } from './element-only-attributes.ts';
@@ -140,8 +140,8 @@ import {
 } from './types.ts';
 import { collectSemanticMarkup, componentStyleScopeClass } from './collect-markup.ts';
 import { moduleIdOf } from '../../module-id.ts';
-import { inlineNestedTemplateLocals, reportShownChangesNotRepeated } from './render-local-inline.ts';
 import { collectAwaitedInBody } from './awaited-in-body.ts';
+import { collectBodyStateChanges, inlineNestedTemplateLocals, reportShownChangesNotRepeated } from './render-local-inline.ts';
 import { readsHidingName } from './row-body-names.ts';
 import { collectComponentsWithoutBlock } from './component-without-block.ts';
 import { collectDirectEvalDiagnostics } from './direct-eval.ts';
@@ -155,6 +155,7 @@ import {
 	collectAsyncInputBesideValueDiagnostics,
 	markBoundFieldWrites,
 	markFieldFollows,
+	markNumberFields,
 	markNotedFieldWrites,
 	markControlWrittenInputs,
 	collectManagedAriaBusyDiagnostics,
@@ -291,6 +292,7 @@ export function buildSemanticGraphSync(input: SemanticGraphInput): SemanticGraph
 		reportShownChangesNotRepeated(component, state);
 		const awaited = collectAwaitedInBody(block, state);
 		if (awaited.length > 0) graph.awaitedInBody = [...(graph.awaitedInBody ?? []), ...awaited];
+		collectBodyStateChanges(block, state);
 		bodyStatementReads.push(...collectBodyStatementReads(component, state));
 		graph.diagnostics.push(
 			...collectDirectEvalDiagnostics({
@@ -394,6 +396,12 @@ export function buildSemanticGraphSync(input: SemanticGraphInput): SemanticGraph
 		scriptRenderedExports: input.scriptRenderedExports,
 	});
 	const waits = innerWaits(graph, input.importedModuleInterfaces);
+	const spreadHosts = reachedSpreadHosts({
+		components: graph.components,
+		componentEdges: graph.componentEdges,
+		chunks: graph.markup.chunks,
+		importedModuleInterfaces: input.importedModuleInterfaces,
+	});
 	mintGatesForInnerWaits(graph, waits.showing);
 	collectSubtreeRootDiagnostics(state);
 	collectSplitSubtreeDiagnostics(state);
@@ -408,6 +416,7 @@ export function buildSemanticGraphSync(input: SemanticGraphInput): SemanticGraph
 	collectMaybeAbsentElementHandles(graph, elementHandleFacts, childrenAlways);
 	if (state.target === 'web') markNotedFieldWrites(graph, state.hostParents, state.semantic);
 	if (state.target === 'web') markFieldFollows(graph, state.semantic);
+	if (state.target === 'web') markNumberFields(graph, state.semantic);
 	// Needs the chunks, so it runs after them: a repeat inside a child's
 	// `{children}` renders into that child's markup, not the enclosing element of
 	// the tag that projected it.
@@ -566,7 +575,7 @@ export function buildSemanticGraphSync(input: SemanticGraphInput): SemanticGraph
 						...(componentRootBoundary(constructReachInput, root.id)
 							? { rootBoundary: true as const }
 							: {}),
-						...spreadHostsField(chunks),
+						...(spreadHosts(component.name).length > 0 ? { spreadHosts: spreadHosts(component.name) } : {}),
 						...(relayedProps.get(component.name)?.size
 							? { relayedProps: [...relayedProps.get(component.name)!].sort() }
 							: {}),
