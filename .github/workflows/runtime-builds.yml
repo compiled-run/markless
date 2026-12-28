@@ -1,0 +1,60 @@
+# Builds three apps under Node, Bun and Deno and compares them (scripts/ci/runtime-builds.ts).
+#
+# Nightly on main and on each release commit, never on a pull request, and nothing waits for it.
+name: Runtime builds
+run-name: Runtime builds on ${{ inputs.ref || github.sha }}
+
+on:
+    schedule:
+        - cron: '23 5 * * *'
+    workflow_dispatch:
+        inputs:
+            ref:
+                description: 'Commit, branch or tag to build; main when empty'
+                required: false
+                type: string
+
+concurrency:
+    group: runtime-builds-${{ inputs.ref || github.sha }}
+    cancel-in-progress: true
+
+permissions:
+    contents: read
+
+jobs:
+    build:
+        if: github.repository == 'compiled-run/markless'
+        runs-on: ubuntu-26.04
+        timeout-minutes: 15
+        env:
+            PLAYWRIGHT_SKIP_BROWSER_DOWNLOAD: '1'
+            PUPPETEER_SKIP_DOWNLOAD: '1'
+            CHROMEDRIVER_SKIP_DOWNLOAD: 'true'
+        steps:
+            - uses: actions/checkout@v4
+              with:
+                  ref: ${{ inputs.ref || github.sha }}
+                  persist-credentials: false
+
+            - uses: pnpm/action-setup@v4
+              with:
+                  version: 10.33.2
+
+            - uses: actions/setup-node@v4
+              with:
+                  node-version: 24
+                  cache: pnpm
+
+            - uses: oven-sh/setup-bun@v2
+              with:
+                  bun-version: '1.4.5'
+
+            - uses: denoland/setup-deno@v2
+              with:
+                  deno-version: 'v2.9.10'
+
+            - name: Install dependencies
+              run: pnpm install --frozen-lockfile
+
+            - name: Build under Node, Bun and Deno and compare
+              run: node scripts/ci/runtime-builds.ts
