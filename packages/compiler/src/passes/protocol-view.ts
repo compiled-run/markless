@@ -43,6 +43,7 @@ import {
 	constantInBrowser,
 	expressionSlotValue,
 	markupWithTextRuns,
+	rowHoldsUserState,
 	mintableSlotValue,
 	payloadRecordHosts,
 	readsChangingItem,
@@ -1330,6 +1331,7 @@ function mintableRowTemplate(
 	].some((slot) => 'source' in slot);
 	const placed = <S extends { readonly path: ReadonlyArray<number> }>(slots: ReadonlyArray<S>): S[] =>
 		slots.map((slot) => ({ ...slot, path: pathWithTextRuns(slot.path, [...textRuns.keys()]) }));
+	const parts = rowTemplateParts(input, render, textSlots);
 	return {
 		...(mint?.slotPath && textRuns.size > 0
 			? { rowComponent: { ...mint, slotPath: pathWithTextRuns(mint.slotPath, [...textRuns.keys()]) } }
@@ -1340,6 +1342,7 @@ function mintableRowTemplate(
 			...(textSlots.length > 0 ? { textSlots: placed(textSlots) } : {}),
 			...(attributeSlots.length > 0 ? { attributeSlots: placed(attributeSlots) } : {}),
 			...(branchSlots.length > 0 ? { branchSlots } : {}),
+			...(parts && textSlots.length + attributeSlots.length > 0 ? { parts } : {}),
 		},
 	};
 }
@@ -1395,7 +1398,7 @@ function rowBranchSlot(
 	for (const chunkId of slot.armTemplateIds) {
 		const chunk = renderDataOf(input).chunks.find((candidate) => candidate.id === chunkId);
 		if (!chunk) return null;
-		if (root && !armRootsOneElement(chunk)) return null;
+		if (root && !armRootsOneElement(input, chunk)) return null;
 		if (chunk.hosts.some((host) => unwired.has(host.hostNodeId))) return null;
 		const textSlots: Array<RowTemplateTextSlot> = [];
 		const attributeSlots: Array<RowTemplateAttributeSlot> = [];
@@ -1462,13 +1465,45 @@ function rowBranchIsRow(chunk: SemanticMarkupChunk, slot: SemanticMarkupSlot): b
 	);
 }
 
-// An arm that is a whole row renders exactly one element, first, and nothing beside it.
-function armRootsOneElement(chunk: SemanticMarkupChunk): boolean {
+// An arm that is a whole row renders exactly one element, with nothing but blank text beside it.
+function armRootsOneElement(input: ProtocolViewPayloadInput, chunk: SemanticMarkupChunk): boolean {
+	const roots = chunk.hosts.filter((host) => host.coordinate.path.length === 1);
+	const root = roots[0]?.coordinate.path[0];
+	const first = input.semanticGraph?.markup.topLevelNodes?.[chunk.id]?.[0];
+	const afterBlankText = root === 1 && typeof first === 'object' && first.text.trim() === '';
 	return (
-		chunk.hosts.filter((host) => host.coordinate.path.length === 1).length === 1 &&
-		chunk.hosts.every((host) => host.coordinate.path[0] === 0) &&
-		chunk.slots.every((slot) => slot.coordinate.path[0] === 0)
+		roots.length === 1 &&
+		(root === 0 || afterBlankText) &&
+		chunk.hosts.every((host) => host.coordinate.path[0] === root) &&
+		chunk.slots.every((slot) => slot.coordinate.path[0] === root)
 	);
+}
+
+// What a live row of several parts is patched by: an element by its place in the markup, and text showing a value by its pieces, a number naming the text slot.
+function rowTemplateParts(
+	input: ProtocolViewPayloadInput,
+	render: RenderDataArtifact['repeats'][number],
+	textSlots: ReadonlyArray<RowTemplateTextSlot>,
+): NonNullable<MintableRowTemplate['parts']> | undefined {
+	const nodes = input.semanticGraph?.markup.topLevelNodes?.[render.rowChunkId];
+	if (!render.rowRange || !nodes || nodes.includes('other')) return undefined;
+	// Building the row again loses nothing of the reader's.
+	if (!rowHoldsUserState(input.semanticGraph!, render.rowChunkId)) return undefined;
+	const parts: Array<number | Array<string | number>> = [];
+	let text: Array<string | number> = [];
+	const endText = () => {
+		if (text.some((piece) => typeof piece === 'number')) parts.push(text);
+		text = [];
+	};
+	for (const [index, node] of nodes.entries()) {
+		if (node === 'element') {
+			endText();
+			parts.push(index);
+		} else if (typeof node === 'object') text.push(node.text);
+		else text.push(textSlots.findIndex(({ path }) => path.length === 1 && path[0] === index));
+	}
+	endText();
+	return parts;
 }
 
 // A nested repeat in a minted row builds its own rows once the row is wired, so the row
@@ -1924,7 +1959,7 @@ function rowRootsOneElement(
 	const chunk = renderDataOf(input).chunks.find(
 		(candidate) => candidate.id === render.rowChunkId,
 	);
-	if (render.rowElementCount > 0) return chunk !== undefined && armRootsOneElement(chunk);
+	if (render.rowElementCount > 0) return chunk !== undefined && armRootsOneElement(input, chunk);
 	if ((chunk?.slots ?? []).some((slot) => slot.kind === 'child-component')) return true;
 	// A row that is one @if or @switch is the one element its shown arm renders.
 	const slot = chunk?.slots[0];
@@ -1941,7 +1976,7 @@ function rowRootsOneElement(
 		rowBranchIsRow(chunk!, slot) &&
 		slot.armTemplateIds.every((chunkId) => {
 			const arm = renderDataOf(input).chunks.find((candidate) => candidate.id === chunkId);
-			return arm !== undefined && armRootsOneElement(arm);
+			return arm !== undefined && armRootsOneElement(input, arm);
 		})
 	);
 }
@@ -1974,7 +2009,7 @@ function hostPathsForChunk(
 			return [
 				[
 					host.hostNodeId,
-					relativeToRoot && host.coordinate.path[0] === 0 ? address.slice(1) : address,
+					relativeToRoot && address[0] === 0 ? address.slice(1) : address,
 				] as const,
 			];
 		}),

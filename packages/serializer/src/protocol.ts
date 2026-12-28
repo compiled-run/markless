@@ -822,6 +822,14 @@ export type ProtocolViewPayload = {
 			 */
 			readonly branchSlots?: ReadonlyArray<ProtocolRowTemplateBranchSlot>;
 			/**
+			 * What a row of several parts is patched by, in order: an element as its
+			 * place among the nodes of `html`, or text that shows a value as its
+			 * pieces, where a number names the text slot. Text that never changes is
+			 * left out. A row of one element omits the field, and so does one holding
+			 * nothing of the reader's (a field, the focus): it is built again.
+			 */
+			readonly parts?: ReadonlyArray<number | ReadonlyArray<string | number>>;
+			/**
 			 * The values the row hands its components that page state changes too
 			 * (`selected={selectedId === item.id}`), by the source the reader answers:
 			 * a row is brought up to date when one of its own values moves. A row that
