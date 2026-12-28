@@ -401,8 +401,8 @@ export function planSymbolResolver(input: SymbolResolverInput): SymbolResolverPl
 	}
 
 	for (const binding of input.semanticGraph.graphBindings) {
-		if (binding.kind !== 'state' || !binding.initializerSource || binding.initialValueKnown)
-			continue;
+		const source = binding.drawnSource ?? (binding.initialValueKnown ? undefined : binding.initializerSource);
+		if (binding.kind !== 'state' || !source) continue;
 		// A shared state adopted from another file reads that file's imports, which symbol-modules carries.
 		const definedIn = sharedDefinitionFilename(binding.id);
 		const moduleImports =
@@ -410,14 +410,14 @@ export function planSymbolResolver(input: SymbolResolverInput): SymbolResolverPl
 				? []
 				: referencedModuleImports(
 						input.semanticGraph.moduleImports,
-						binding.initializerSource,
+						source,
 					);
 		symbols.push({
 			id: `symbol:${nextSymbolId++}`,
 			kind: 'state-initializer',
 			graphNodeId: binding.id,
 			name: binding.name,
-			source: binding.initializerSource,
+			source,
 			...(moduleImports.length > 0 ? { moduleImports } : {}),
 		});
 	}
