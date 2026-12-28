@@ -40,6 +40,7 @@ import {
 	marklessWidgetHandleId,
 	marklessRowPath,
 } from './instance-scope.ts';
+import { MARKLESS_SSR_CALLBACKS_PROP } from './level-callback.ts';
 import { marklessSerializeGraphValue } from './state-serialize.ts';
 import type { SsrDataStructure } from '../ssr-data/renderer.ts';
 
@@ -186,8 +187,7 @@ type SsrChildComponent = {
 	/** SSR entry per exported component, for a module that serves more than one. */
 	readonly renderSsrComponents?: Readonly<Record<string, SsrChildComponent>>;
 };
-/** The prop a component edge hands its child the ids of its callback symbols under. */
-export const MARKLESS_SSR_CALLBACKS_PROP = '__marklessSsrCallbacks';
+export { MARKLESS_SSR_CALLBACKS_PROP };
 type SsrChildProps = Readonly<Record<string, unknown>> & {
 	readonly __marklessSsrCallbacks?: Readonly<Record<string, string>>;
 };
@@ -1004,6 +1004,7 @@ export function marklessSsrSeedPropCells(
 		readonly derivePaths?: Readonly<Record<string, ReadonlyArray<ReadonlyArray<string>>>>;
 		readonly rowKeys?: ReadonlyArray<string>;
 		readonly restWithout?: ReadonlyArray<string>;
+		readonly callbackKeys?: ReadonlyArray<string>;
 	}>,
 	renderContext?: Pick<SsrRenderContext, 'prerenderSettle'>,
 ) {
@@ -1027,6 +1028,11 @@ export function marklessSsrSeedPropCells(
 			)
 				derived.set(key, value);
 		}
+		const given = (cell.callbackKeys ?? []).flatMap((key) => {
+			const symbolId = marklessSsrCallbackSymbol(props, [key]);
+			return symbolId ? [[key, symbolId]] : [];
+		});
+		if (given.length > 0) derived.set(MARKLESS_SSR_CALLBACKS_PROP, Object.fromEntries(given));
 		const valueOf = (key: string) => (derived.has(key) ? derived.get(key) : props?.[key]);
 		const present = [
 			...(cell.keys ?? []).filter((key) => props?.[key] !== undefined),

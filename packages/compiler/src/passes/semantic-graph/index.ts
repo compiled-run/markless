@@ -64,7 +64,12 @@ import { collectComponentPropSpends, collectElementRosterCounts } from './roster
 import { collectElementRosterPositions } from './roster-position.ts';
 import { reachedSpreadHosts } from './spread-hosts.ts';
 import { moduleRelayedProps, relayCancelDiagnostics } from './relayed-props.ts';
-import { callbackSlotPropsField, relayWidgetCallbackProps } from './widget-callback-relays.ts';
+import { callbackProps } from './level-callbacks.ts';
+import {
+	callbackPropsFields,
+	callbackSlotPropsField,
+	relayWidgetCallbackProps,
+} from './widget-callback-relays.ts';
 import { elementOnlyAttributeDiagnostics } from './element-only-attributes.ts';
 import { armMaterialField } from './arm-material.ts';
 import { componentConstructReach, componentRootBoundary, rowHolds } from '../construct-reach.ts';
@@ -319,7 +324,9 @@ export function buildSemanticGraphSync(input: SemanticGraphInput): SemanticGraph
 	collectDirectSharedReferencesOutsideComponents(statements, state);
 	reportSharedCallSites(statements, state);
 	collectSharedCallbackBindings(state);
+	const callbacks = callbackProps(state, graph.componentEdges, state.importedModuleInterfaces);
 	relayWidgetCallbackProps({
+		callbackProps: callbacks,
 		componentEdges: graph.componentEdges,
 		componentPropBindings: graph.componentPropBindings,
 		sharedCallbackBindings: graph.sharedCallbackBindings,
@@ -584,6 +591,7 @@ export function buildSemanticGraphSync(input: SemanticGraphInput): SemanticGraph
 							? { relayedProps: [...relayedProps.get(component.name)!].sort() }
 							: {}),
 						...callbackSlotPropsField(graph.sharedCallbackBindings, component.name),
+						...callbackPropsFields(callbacks, component.name),
 						...(childrenAlways.component(component.name)
 							? { childrenAlwaysRendered: true as const }
 							: {}),

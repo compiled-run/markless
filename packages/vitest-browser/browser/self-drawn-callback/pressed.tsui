@@ -1,0 +1,30 @@
+import { state } from '@markless/core';
+
+type Leaf = { id: string; kids?: Leaf[] };
+const LEAVES: Leaf[] = [{ id: 'a', kids: [{ id: 'b', kids: [{ id: 'c' }] }] }, { id: 'd' }];
+
+function Press({ leaf, onPress }: { leaf: Leaf; onPress?: (leaf: Leaf) => void }) @{
+	<button type="button" data-press={leaf.id} onClick={() => onPress?.(leaf)}>{leaf.id}</button>
+}
+
+// Each level hands its callback to an ordinary component, and to the levels below.
+function Tree({ leaf, onPick }: { leaf: Leaf; onPick?: (leaf: Leaf) => void }) @{
+	<li>
+		<Press leaf={leaf} onPress={onPick} />
+		@for (const kid of leaf.kids ?? []; key kid.id) {
+			<Tree leaf={kid} onPick={onPick} />
+		}
+	</li>
+}
+
+export default function Pressed() @{
+	let picked = state('');
+	<main>
+		<ul>
+			@for (const leaf of LEAVES; key leaf.id) {
+				<Tree leaf={leaf} onPick={(leaf) => (picked = leaf.id)} />
+			}
+		</ul>
+		<output>{picked}</output>
+	</main>
+}

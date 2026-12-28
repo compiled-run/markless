@@ -1,0 +1,26 @@
+{
+	"changes": [
+		{
+			"surface": "fixture-runtime",
+			"path": [
+				"modules",
+				"@fixtures/vite-csr",
+				"web/fns/composition"
+			],
+			"delta": 148,
+			"reason": "a computed value in a component that renders itself names the prop it reads, and every composed child's record carries that name to its place on the page",
+			"date": "2026-12-28"
+		},
+		{
+			"surface": "fixture-runtime",
+			"path": [
+				"modules",
+				"@fixtures/vite-plus",
+				"web/fns/composition"
+			],
+			"delta": 148,
+			"reason": "a computed value in a component that renders itself names the prop it reads, and every composed child's record carries that name to its place on the page",
+			"date": "2026-12-28"
+		}
+	]
+}

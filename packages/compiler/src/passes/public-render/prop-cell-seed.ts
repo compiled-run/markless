@@ -4,6 +4,7 @@ import {
 } from '@markless/serializer';
 import type { PublicRenderModuleInput } from '../../artifacts.ts';
 import type { FunctionNode } from '../../ast/nodes.ts';
+import { composesItself } from '../../component-edge-instance.ts';
 import { authoredExpressionReads } from '../row-mint.ts';
 import { rowBoundNames } from '../semantic-graph/repeat-item-binding.ts';
 import { slotChunkIds } from '../semantic-graph/slot-chunks.ts';
@@ -27,7 +28,8 @@ import { childStaticRowProps, edgeStaticProps, staticRowRepeats } from './static
  * `staticRowDerives` names the derive keys only rows of such repeats read, with the
  * collections that all have to be fixed before one is left out. `restWithout` is a
  * spread of the whole object: every prop but the names it lists is carried as a
- * derive key is.
+ * derive key is. `callbackKeys` names the callback props a component that renders
+ * itself calls, carried as the ids of the handlers behind them.
  * An arm or derive key is dropped when the composer routes it to its own node,
  * which then carries it.
  */
@@ -41,6 +43,7 @@ export type SsrPropCellSeed = {
 	readonly staticRowKeys?: ReadonlyArray<string>;
 	readonly staticRowDerives?: Readonly<Record<string, ReadonlyArray<string>>>;
 	readonly restWithout?: ReadonlyArray<string>;
+	readonly callbackKeys?: ReadonlyArray<string>;
 };
 
 type PropRead = {
@@ -533,7 +536,35 @@ function rowTemplatePropKeys(
 		else if (symbol.kind === 'behavior' && componentHostIds.has(symbol.hostNodeId))
 			for (const read of symbol.graphAccess?.reads ?? []) addKey(read);
 	}
+	if (symbolReads) for (const read of levelPropReads(input, componentName)) addKey(read);
 	return keys;
+}
+
+// What a component's callbacks to levels read of it, and what components placed in one of its own levels do.
+function levelPropReads(input: PublicRenderModuleInput, componentName: string): ReadonlyArray<PropRead> {
+	const { componentEdges } = input.semanticGraph;
+	const own = new Map(
+		componentEdges.filter((edge) => edge.parentComponentName === componentName).map((edge) => [edge.id, edge]),
+	);
+	const rendersItself = composesItself(componentName, componentEdges);
+	const callbackReads = input.symbolResolver.symbols.flatMap((symbol) => {
+		const edge = symbol.kind === 'callback-prop' ? own.get(symbol.componentEdgeId) : undefined;
+		if (!edge || symbol.kind !== 'callback-prop') return [];
+		const toLevel = edge.props.some(
+			(prop) => prop.name === symbol.propName && prop.kind === 'callback' && prop.levelCallback,
+		);
+		return rendersItself || toLevel ? (symbol.reads ?? []) : [];
+	});
+	const placedReads = (rendersItself ? (input.captureAnalysis.boundResolverRows ?? []) : []).flatMap((row) =>
+		own.has(row.componentEdgePath[0]!)
+			? row.captureSlots.flatMap(({ route }) =>
+					route.kind === 'passthrough-route'
+						? [{ graphNodeId: PROTOCOL_PROPS_GRAPH_NODE_ID, path: [route.propName] }]
+						: [],
+				)
+			: [],
+	);
+	return [...callbackReads, ...placedReads];
 }
 
 // The props this component's own `@for` iterates: resume matches each served row
@@ -633,8 +664,10 @@ export function ssrPropCellSeedsForCell(
 		componentName,
 		symbolReads,
 	);
+	const callbackKeys = levelCallbackKeys(input, componentName);
 	return [
 		...new Set([
+			...(callbackKeys.length > 0 ? [PROTOCOL_PROPS_GRAPH_NODE_ID] : []),
 			...armKeysByCell.keys(),
 			...deriveKeysByCell.keys(),
 			...restByCell.keys(),
@@ -654,8 +687,10 @@ export function ssrPropCellSeedsForCell(
 		const deriveKeys = derivePaths.map(([key]) => key);
 		const restWithout = restByCell.get(graphNodeId);
 		if (armKeys === null) return [{ graphNodeId, keys: null }];
+		const given = graphNodeId === PROTOCOL_PROPS_GRAPH_NODE_ID ? callbackKeys : [];
 		if (
 			!restWithout &&
+			given.length === 0 &&
 			armKeys.size === 0 &&
 			deriveKeys.length === 0 &&
 			rowKeys.length === 0 &&
@@ -679,10 +714,20 @@ export function ssrPropCellSeedsForCell(
 				...(rowKeys.length > 0 ? { rowKeys } : {}),
 				...(staticRowKeys.length > 0 ? { staticRowKeys } : {}),
 				...(restWithout ? { restWithout } : {}),
+				...(given.length > 0 ? { callbackKeys: given } : {}),
 				...(staticDerives.length > 0 ? { staticRowDerives: Object.fromEntries(staticDerives) } : {}),
 			},
 		];
 	});
+}
+
+function levelCallbackKeys(input: PublicRenderModuleInput, componentName: string): string[] {
+	const names = input.captureAnalysis.extractedSymbols.flatMap((symbol) =>
+		symbol.captureSlots.flatMap((slot) =>
+			slot.levelCallback && slot.propName && slot.owner.componentName === componentName ? [slot.propName] : [],
+		),
+	);
+	return [...new Set(names)];
 }
 
 function propCellKeys(

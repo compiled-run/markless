@@ -1,0 +1,44 @@
+import { state } from '@markless/core';
+
+type Item = { id: string; kids?: Item[] };
+const FILES: Item[] = [{ id: 'src', kids: [{ id: 'lib', kids: [{ id: 'deep' }] }] }, { id: 'readme' }];
+
+// Each level wraps the callback in one of its own.
+function Item({ item, open, onPick }: { item: Item; open: string[]; onPick: (item: Item) => void }) @{
+	<div>
+		<button type="button" data-item={item.id} onClick={() => onPick(item)}>{item.id}{open.includes(item.id) ? '*' : ''}</button>
+		@if (item.kids) {
+			<div>
+				@for (const kid of item.kids; key kid.id) {
+					<Item item={kid} open={open} onPick={(chosen) => onPick(chosen)} />
+				}
+			</div>
+		}
+	</div>
+}
+
+// Each level tells the one above which of its rows was pressed.
+function Path({ item, onStep }: { item: Item; onStep: (path: string) => void }) @{
+	<div>
+		<button type="button" data-path={item.id} onClick={() => onStep('')}>{item.id}</button>
+		@for (const kid of item.kids ?? []; key kid.id) {
+			<Path item={kid} onStep={(path) => onStep(`${kid.id}/${path}`)} />
+		}
+	</div>
+}
+
+export default function Files() @{
+	let open = state<string[]>([]);
+	let path = state('');
+	<main>
+		@for (const file of FILES; key file.id) {
+			<Item item={file} open={open} onPick={(item) => { open = [...open, item.id]; }} />
+		}
+		<section>
+			@for (const file of FILES; key file.id) {
+				<Path item={file} onStep={(rest) => (path = `${file.id}/${rest}`)} />
+			}
+		</section>
+		<output>{path}</output>
+	</main>
+}

@@ -1076,6 +1076,11 @@ function assertOptionalComputedDependencies(
 		assertRecordShape(dependency, dependencyContext);
 		assertStringField(dependency, 'graphNodeId', dependencyContext);
 		assertStringArrayField(dependency, 'path', dependencyContext);
+		if (dependency.reads === undefined) continue;
+		const readsContext = `${dependencyContext}.reads`;
+		assertRecordShape(dependency.reads, readsContext);
+		assertStringField(dependency.reads, 'graphNodeId', readsContext);
+		assertStringArrayField(dependency.reads, 'path', readsContext);
 	}
 }
 

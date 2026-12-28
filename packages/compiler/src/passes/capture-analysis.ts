@@ -4,6 +4,7 @@ import type {
 	CaptureAnalysisInput,
 	CaptureSlot,
 	CaptureSlotRoute,
+	ExtractedCaptureSymbol,
 	LoweredStateRead,
 	PlannedSymbol,
 	RowLocalStep,
@@ -31,7 +32,7 @@ import {
 	protocolInstanceQualifies,
 	valueAlongPaths,
 } from '@markless/serializer';
-import { componentEdgeInstancePath, componentEdgePathsEndingAt } from '../component-edge-instance.ts';
+import { componentEdgeInstancePath, componentEdgePathsEndingAt, composesItself } from '../component-edge-instance.ts';
 import type { Node } from '@markless/yuku/yuku';
 import {
 	isFunctionNode,
@@ -152,6 +153,7 @@ export function analyzeCaptures(input: CaptureAnalysisInput): CaptureAnalysisArt
 					}
 				: {}),
 			...(inOwnRow ? { inOwnRow } : {}),
+			...levelRows(symbol, input),
 			captureSlots,
 		};
 	});
@@ -1383,7 +1385,11 @@ function captureSlot(
 		symbol.kind === 'behavior' ||
 		(absentUse === null &&
 			(symbol.kind === 'event-handler' || symbol.kind === 'callback-prop'));
-	let routes = propName
+	// The levels that run this callback know it by its place alone, so it reads the props of the component that wrote it there.
+	const readsOwnProps = levelCallbackEdge(symbol, input.semanticGraph.componentEdges) !== undefined;
+	let routes = propName && readsOwnProps
+		? [ownPropsRoute(propName, routePath)]
+		: propName
 		? propCaptureRoutes(
 				componentName,
 				propName,
@@ -1444,6 +1450,14 @@ function captureSlot(
 		...(propName ? { propName } : {}),
 		...(behaviorMayCall ? { mayCall: true as const } : {}),
 		...(propName &&
+		routePath.length === 0 &&
+		(symbol.kind === 'event-handler' || symbol.kind === 'callback-prop') &&
+		componentName &&
+		(readsOwnProps || composesItself(componentName, input.semanticGraph.componentEdges)) &&
+		invokes(read.source)
+			? { levelCallback: true as const }
+			: {}),
+		...(propName &&
 		routes.some((route) => route.componentEdgeId !== undefined) &&
 		input.semanticGraph.components.some((component) => component.name === componentName && (component.exportName || component.otherExportNames))
 			? { exportedOwner: true as const }
@@ -1465,6 +1479,12 @@ function keepConstantFields(
 	);
 }
 
+const ownPropsRoute = (propName: string, readPath: ReadonlyArray<string>): CaptureSlotRoute => ({
+	kind: 'graph-reference',
+	graphNodeId: PROTOCOL_PROPS_GRAPH_NODE_ID,
+	path: [propName, ...readPath],
+});
+
 function propCaptureRoutes(
 	componentName: string | undefined,
 	propName: string,
@@ -1485,9 +1505,7 @@ function propCaptureRoutes(
 		edges.length === 0 ||
 		(componentName && composesItself(componentName, input.semanticGraph.componentEdges))
 	) {
-		return [
-			{ kind: 'graph-reference', graphNodeId: 'prop:props', path: [propName, ...readPath] },
-		];
+		return [ownPropsRoute(propName, readPath)];
 	}
 
 	return edges.flatMap((edge) =>
@@ -1741,6 +1759,28 @@ function callbackRowItems(
 	return rowItems.length > 0 ? { rowItems, rowEdgeId: edge.id } : {};
 }
 
+// A level further down may call this callback, and its event names the items of its own rows.
+function levelRows(symbol: PlannedSymbol, input: CaptureAnalysisInput): Pick<ExtractedCaptureSymbol, 'levelRows'> {
+	const edge = levelCallbackEdge(symbol, input.semanticGraph.componentEdges);
+	if (!edge || symbol.kind !== 'callback-prop') return {};
+	const { rowItems } = callbackRowItems(symbol.source, edge, { ...input, inOwnRow: true });
+	return rowItems ? { levelRows: rowItems } : {};
+}
+
+/** The edge that hands this callback to a component whose levels find it by id. */
+function levelCallbackEdge(
+	symbol: PlannedSymbol,
+	edges: ReadonlyArray<SemanticComponentEdge>,
+): SemanticComponentEdge | undefined {
+	if (symbol.kind !== 'callback-prop') return undefined;
+	const edge = edges.find((candidate) => candidate.id === symbol.componentEdgeId);
+	return edge?.props.some(
+		(prop) => prop.kind === 'callback' && prop.levelCallback && prop.name === symbol.propName,
+	)
+		? edge
+		: undefined;
+}
+
 // An edge prop that is the item of a keyed row the edge renders in, or a static member path on it.
 function rowItemPath(
 	source: string | undefined,
@@ -1851,26 +1891,6 @@ export function createCompilerKnownConstantCaptureRoute(
 	};
 }
 
-// The component reaches itself through same-module edges: direct
-// self-composition and mutual cycles alike.
-function composesItself(
-	componentName: string,
-	edges: ReadonlyArray<SemanticComponentEdge>,
-): boolean {
-	const seen = new Set<string>();
-	const pending = [componentName];
-	while (pending.length > 0) {
-		const current = pending.pop();
-		if (current === undefined || seen.has(current)) continue;
-		seen.add(current);
-		for (const candidate of edges) {
-			if (candidate.importSource || candidate.parentComponentName !== current) continue;
-			if (candidate.childComponentName === componentName) return true;
-			pending.push(candidate.childComponentName);
-		}
-	}
-	return false;
-}
 
 
 /**
