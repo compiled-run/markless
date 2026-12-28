@@ -13,6 +13,8 @@ import InertLiftPage from './inert-lift-page.tsui';
 
 import KeyedRemintPage from './keyed-remint-page.tsui';
 
+import SaveAndReturnPage from './save-and-return-page.tsui';
+
 
 // A handler writes `open = true` and focuses the surface on the next line.
 // Seven families answer this today by retrying `focus()` for 12-30 animation
@@ -207,3 +209,29 @@ test('SSR: closing an overlay returns focus to a handle the handler read', async
 	await sleep(100);
 	expect(document.activeElement).toBe(el('origin'));
 });
+
+for (const isPressedMeanwhile of [false, true]) {
+	const when = isPressedMeanwhile ? ', with another press handled meanwhile' : '';
+	const saveAndReturn = async () => {
+		await userEvent.click(el('save'));
+		await expect.poll(textOf('save')).toContain('saving');
+		if (isPressedMeanwhile) {
+			await userEvent.click(el('other'));
+			await expect.poll(textOf('other')).toBe('1');
+		}
+		document.dispatchEvent(new Event('answer'));
+		await expect.poll(hiddenOf('line')).toBe(false);
+
+		expect(document.activeElement).toBe(el('pencil'));
+	};
+
+	test(`CSR: focus asked for after a save answered lands${when}`, async () => {
+		await render(SaveAndReturnPage);
+		await saveAndReturn();
+	});
+
+	test(`SSR: focus asked for after a save answered lands${when}`, async () => {
+		await renderSSR(SaveAndReturnPage);
+		await saveAndReturn();
+	});
+}

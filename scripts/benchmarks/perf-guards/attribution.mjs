@@ -14,15 +14,21 @@ export const CATEGORIES = ['runtime', 'glue', 'author', 'third-party'];
 const UNATTRIBUTED = 'unattributed';
 const RUNTIME = CATEGORIES[0];
 
-export function readBuildJson(publicDir, asset) {
+// A build writes an empty file for a fact it has none of.
+function readBuildFact(publicDir, asset) {
 	const file = marklessBuildManifestPath(publicDir, asset);
-	return existsSync(file) ? JSON.parse(readFileSync(file, 'utf8')) : null;
+	return existsSync(file) ? readFileSync(file, 'utf8') : '';
+}
+
+export function readBuildJson(publicDir, asset) {
+	const text = readBuildFact(publicDir, asset);
+	return text ? JSON.parse(text) : null;
 }
 
 export const readAttribution = (publicDir) => readBuildJson(publicDir, MARKLESS_BYTE_ATTRIBUTION);
 export const readDemand = (publicDir) => {
-	const file = marklessBuildManifestPath(publicDir, MARKLESS_EXECUTION_DEMAND);
-	return existsSync(file) ? readExecutionDemandAsset(readFileSync(file, 'utf8')) : null;
+	const text = readBuildFact(publicDir, MARKLESS_EXECUTION_DEMAND);
+	return text ? readExecutionDemandAsset(text) : null;
 };
 
 const chunkKey = (pathname, base) => {

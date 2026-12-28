@@ -1,0 +1,8 @@
+import { state } from '@markless/core';
+import Deep from './deep.tsui';
+
+export default function Page() @{
+	let asked = state(true);
+
+	<main onClick={() => (asked = true)}><Deep asked={asked} /></main>
+}

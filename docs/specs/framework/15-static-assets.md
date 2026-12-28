@@ -545,8 +545,9 @@ same report, with `fetched` reading `packaged`).
 
 The build writes `assets.json` beside `byte-attribution.json` (in
 `.output/markless/build/`, the `markless/build` folder next to the client
-output, never served). One entry per
-file:
+output, never served). It is an empty file when the app has none, as is every
+other build fact a build has none of, so nothing of an earlier build stays.
+One entry per file:
 
 - `file`: source path; `emitted`: hashed name; `bytes` and gzip bytes;
   `mediaType`; `inlined` (true when it became a `data:` URL);
