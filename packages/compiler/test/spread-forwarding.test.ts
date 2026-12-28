@@ -157,3 +157,60 @@ export function App() @{
 		{ hostNodeId: 'c1:h1', handleId: 'element:spot', name: 'spot', componentEdgeId: expect.stringMatching(/^component-edge:\d+$/) },
 	]);
 });
+
+const throughModule = `export function Knob({ children, onClick, ...rest }) @{
+	<button {...rest} type="button">{children}</button>
+}
+function Middle({ children, tone, ...rest }) @{
+	<p><i>{tone}</i><Knob {...rest} title="own">{children}</Knob></p>
+}
+export function Outer(props) @{
+	<section><Middle {...props} /></section>
+}
+export function Own({ ...rest }) @{
+	const mine = { title: 'fixed' };
+	<Knob {...mine}>{rest.title}</Knob>
+}
+export function Nest({ depth, ...rest }) @{
+	<div>@if (depth > 0) { <Nest {...rest} depth={depth - 1} /> }</div>
+}
+`;
+
+test('a prop handed on by a component in the middle is stated for the element it ends on', async () => {
+	const result = await compileConsumer(
+		throughModule,
+		`import { state } from '@markless/core';
+import { Outer } from './Parts.tsui';
+export function App() @{
+	let name = state('one');
+	<main><Outer onKeyDown={() => { name = 'two'; }} aria-label={name} onClick={() => { name = 'three'; }} title={name} tone={name}>Go</Outer></main>
+}
+`,
+	);
+
+	// `onClick` and `tone` are taken out on the way and `title` is overwritten there.
+	expect(
+		result.protocolView?.events.map(({ hostNodeId, eventName }) => [hostNodeId, eventName]),
+	).toEqual([['c0:c0:c0:h0', 'keydown']]);
+	expect(
+		result.protocolView?.domUpdates.flatMap(({ hostNodeId, target }) =>
+			target && 'name' in target ? [[hostNodeId, target.name]] : [],
+		),
+	).toEqual([['c0:c0:c0:h0', 'aria-label']]);
+});
+
+test('a spread of another object, and a component that places itself, hand nothing on', async () => {
+	const result = await compileConsumer(
+		throughModule,
+		`import { state } from '@markless/core';
+import { Nest, Own } from './Parts.tsui';
+export function App() @{
+	let name = state('one');
+	<main><Own title={name} onKeyDown={() => { name = 'two'; }} /><Nest depth={2} title={name} onKeyDown={() => { name = 'two'; }} /></main>
+}
+`,
+	);
+
+	expect(result.protocolView?.events).toEqual([]);
+	expect(result.protocolView?.domUpdates.filter(({ hostNodeId }) => hostNodeId.includes(':'))).toEqual([]);
+});

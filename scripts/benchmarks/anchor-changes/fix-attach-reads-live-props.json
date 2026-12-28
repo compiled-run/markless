@@ -1,0 +1,28 @@
+{
+	"changes": [
+		{
+			"surface": "perf-guards",
+			"path": [
+				"loadWeight",
+				"linux-x64",
+				"docs / scroll",
+				"jsGzipBytes"
+			],
+			"delta": 13,
+			"reason": "The docs playground compiles in the browser, and the compiler grew by one condition: an attach that only reads a prop is now connected to the parent's value, as one that calls a prop was. Scrolling to the playground downloads 13 B more on home and State; nothing changes at load.",
+			"date": "2026-12-28"
+		},
+		{
+			"surface": "perf-guards",
+			"path": [
+				"loadWeight",
+				"linux-x64",
+				"docs /concepts/state scroll",
+				"jsGzipBytes"
+			],
+			"delta": 13,
+			"reason": "The docs playground compiles in the browser, and the compiler grew by one condition: an attach that only reads a prop is now connected to the parent's value, as one that calls a prop was. Scrolling to the playground downloads 13 B more on home and State; nothing changes at load.",
+			"date": "2026-12-28"
+		}
+	]
+}

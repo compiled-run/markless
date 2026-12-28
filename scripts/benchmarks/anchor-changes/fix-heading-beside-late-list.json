@@ -1,0 +1,72 @@
+{
+	"changes": [
+		{
+			"surface": "perf-guards",
+			"path": [
+				"loadWeight",
+				"linux-x64",
+				"docs /concepts/state",
+				"jsGzipBytes"
+			],
+			"delta": 22,
+			"reason": "a block whose code loads slowly shows the newest value: each drawing compares its async values with the ones it started from",
+			"date": "2026-12-28"
+		},
+		{
+			"surface": "perf-guards",
+			"path": [
+				"loadWeight",
+				"linux-x64",
+				"docs / scroll",
+				"jsGzipBytes"
+			],
+			"delta": 21,
+			"reason": "a block whose code loads slowly shows the newest value: each drawing compares its async values with the ones it started from",
+			"date": "2026-12-28"
+		},
+		{
+			"surface": "perf-guards",
+			"path": [
+				"loadWeight",
+				"linux-x64",
+				"docs /concepts/state scroll",
+				"jsGzipBytes"
+			],
+			"delta": -1,
+			"reason": "a block whose code loads slowly shows the newest value: each drawing compares its async values with the ones it started from",
+			"date": "2026-12-28"
+		},
+		{
+			"surface": "perf-guards",
+			"path": [
+				"runtimeModules",
+				"web/resume-async-wiring"
+			],
+			"delta": 125,
+			"reason": "a block whose code loads slowly shows the newest value: each drawing compares its async values with the ones it started from",
+			"date": "2026-12-28"
+		},
+		{
+			"surface": "fixture-runtime",
+			"path": [
+				"modules",
+				"@fixtures/vite-csr",
+				"web/resume-async-wiring"
+			],
+			"delta": 125,
+			"reason": "a block whose code loads slowly shows the newest value: each drawing compares its async values with the ones it started from",
+			"date": "2026-12-28"
+		},
+		{
+			"surface": "fixture-runtime",
+			"path": [
+				"modules",
+				"@fixtures/vite-plus",
+				"web/resume-async-wiring"
+			],
+			"delta": 125,
+			"reason": "a block whose code loads slowly shows the newest value: each drawing compares its async values with the ones it started from",
+			"date": "2026-12-28"
+		}
+	]
+}

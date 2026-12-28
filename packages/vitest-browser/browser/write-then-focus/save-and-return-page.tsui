@@ -1,0 +1,31 @@
+import { element, state } from '@markless/core';
+
+const answered = () =>
+	new Promise<void>((resolve) => document.addEventListener('answer', () => resolve(), { once: true }));
+
+export default function WriteThenFocusSaveAndReturnPage() @{
+	let isEditing = state(true);
+	let isSaving = state(false);
+	let presses = state(0);
+	const pencil = element<HTMLButtonElement>();
+
+	<section data-write-then-focus="save">
+		<div data-testid="line" hidden={isEditing}>
+			<button type="button" data-testid="pencil" el={pencil}>edit</button>
+		</div>
+		<button
+			type="button"
+			data-testid="save"
+			onClick={async () => {
+				isSaving = true;
+				await answered();
+				isSaving = false;
+				isEditing = false;
+				pencil?.focus();
+			}}
+		>
+			{isSaving ? 'saving' : 'save'}
+		</button>
+		<button type="button" data-testid="other" onClick={() => (presses += 1)}>{presses}</button>
+	</section>
+}
