@@ -1,0 +1,6 @@
+export default function Editor({ onDone, onLater }: { readonly onDone: () => void; readonly onLater: () => void }) @{
+	<span>
+		<button data-done onClick={() => onDone()}>done</button>
+		<button data-later onClick={() => onLater()}>later</button>
+	</span>
+}
