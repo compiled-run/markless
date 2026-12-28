@@ -17,6 +17,7 @@ import {
 	shipsWhatItWasTold,
 	cancelling,
 	closedLists,
+	lateRest,
 	unbuildable,
 	withoutRowSkip,
 	writeApp,
@@ -189,6 +190,11 @@ test('a single client build refuses an @if holding a component with shared() sta
 test('a build that cannot run its client again warns about a list row whose component holds a list in an @if, and about no other app', async () => {
 	expect(await warningsOfOneBuild(closedLists)).toContain('MARKLESS_CLOSED_ROW_LISTS_REBUILD_UNAVAILABLE');
 	expect(await unbuildableWarnings()).not.toContain('MARKLESS_CLOSED_ROW_LISTS_REBUILD_UNAVAILABLE');
+});
+
+test('a build that cannot run its client again warns about a rest of props handed on to a part drawn later, and about no other app', async () => {
+	expect(await warningsOfOneBuild(lateRest)).toContain('MARKLESS_LATE_SPREADS_REBUILD_UNAVAILABLE');
+	expect(await unbuildableWarnings()).not.toContain('MARKLESS_LATE_SPREADS_REBUILD_UNAVAILABLE');
 });
 
 test('an @if a prop decides builds the client once although a caller changes the prop, and a build without the builder refuses it', async () => {

@@ -393,7 +393,11 @@ export type ProtocolArmBranchRecord = {
 	readonly composedGraphProps?: ReadonlyArray<ProtocolComposedGraphProp>;
 };
 
+/** Records a caller states for an element that a component it placed draws only later, in a block or a list row. */
+export type ProtocolLateSpreads = Pick<ProtocolViewPayload, 'events' | 'domUpdates' | 'elementHandles'>;
+
 export type ProtocolArmRecordSet = {
+	readonly lateSpreads?: ProtocolLateSpreads;
 	readonly locators: ReadonlyArray<{
 		readonly hostNodeId: string;
 		readonly index: number;
@@ -494,6 +498,7 @@ export type ProtocolRowTemplateBranchSlot = {
 } & ProtocolRowTemplateSlotValue;
 
 export type ProtocolViewPayload = {
+	readonly lateSpreads?: ProtocolLateSpreads;
 	readonly version: typeof ASYNC_PROTOCOL_VERSION;
 	// Async runner transport is independent from authored boundary reads. The
 	// compiler emits the dependency closure needed to reconstruct the client

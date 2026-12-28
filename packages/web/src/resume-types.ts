@@ -316,6 +316,7 @@ export type ComposedArmRecordQualifier = ((
 };
 
 export type ResumeArmRecordSet = {
+	readonly lateSpreads?: ProtocolViewPayload['lateSpreads'];
 	readonly locators: ReadonlyArray<ResumeArmLocator>;
 	readonly events: ProtocolViewPayload['events'];
 	readonly domUpdates?: ProtocolViewPayload['domUpdates'];
@@ -343,6 +344,7 @@ export type ResumeViewRecord = Pick<
 	| 'branches'
 	| 'keyedRepeats'
 	| 'asyncRunners'
+	| 'lateSpreads'
 > & {
 	readonly asyncBoundaries: ReadonlyArray<ResumeAsyncBoundaryPayload>;
 };

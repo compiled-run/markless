@@ -281,6 +281,8 @@ type RuntimeDemandInput = {
 	readonly blockCancels?: boolean;
 	/** A list draws for its rows a component with a `@for` inside an `@if` (the analyzer's `closedRowLists`). */
 	readonly closedRowLists?: boolean;
+	/** A component of this module hands `{...rest}` on into a block or a list row (the analyzer's `lateSpreads`). */
+	readonly lateSpreads?: boolean;
 	/** A @try of this module or one it imports holds a @try without a `@pending`. */
 	readonly blockingTry?: boolean;
 	/** Whether the handler that starts at this source offset can send a request. */
@@ -499,6 +501,7 @@ function demandMapOf(
 		...(armWidgets.length > 0 ? { armWidgets } : {}),
 		...(input.blockCancels ? { blockCancels: true as const } : {}),
 		...(input.closedRowLists ? { closedRowLists: true as const } : {}),
+		...(input.lateSpreads ? { lateSpreads: true as const } : {}),
 		recordKinds: recordKindPhases({ scalarEvents, scalarRows }),
 		symbols,
 		payloadRecords,

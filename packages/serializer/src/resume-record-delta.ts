@@ -99,6 +99,7 @@ export function classifyResumeRecordDelta(
 			(record) => record.id,
 			'async boundary',
 		),
+		...lateSpreadDelta(baseline.view, request.view),
 	} satisfies ProtocolViewPayload;
 	const delta = { state, view };
 	return hasDeltaRecords(delta) ? { kind: 'divergent', delta } : { kind: 'empty' };
@@ -195,6 +196,13 @@ function asyncRunnerDelta(
 	return { asyncRunners: delta };
 }
 
+function lateSpreadDelta(baseline: ProtocolViewPayload, request: ProtocolViewPayload): Pick<ProtocolViewPayload, 'lateSpreads'> {
+	const [built, asked] = [baseline.lateSpreads, request.lateSpreads].map((late) =>
+		durableComparisonValue(late, 'late spreads'),
+	);
+	return request.lateSpreads && built !== asked ? { lateSpreads: request.lateSpreads } : {};
+}
+
 function hasDeltaRecords(delta: ResumeRecordSet): boolean {
 	return (
 		delta.state.cells.length > 0 ||
@@ -209,7 +217,8 @@ function hasDeltaRecords(delta: ResumeRecordSet): boolean {
 		delta.view.elementHandles.length > 0 ||
 		(delta.view.keyedRepeats?.length ?? 0) > 0 ||
 		(delta.view.branches?.length ?? 0) > 0 ||
-		delta.view.asyncBoundaries.length > 0
+		delta.view.asyncBoundaries.length > 0 ||
+		delta.view.lateSpreads !== undefined
 	);
 }
 

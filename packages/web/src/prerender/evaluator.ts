@@ -58,6 +58,7 @@ import {
 import { branchArmIdrefResolution } from '../ssr-data/branch-arm-idrefs.ts';
 import { asyncPlanes } from '../reconcile-plane-slot.ts';
 
+declare const __MARKLESS_LATE_SPREADS__: boolean;
 declare const __MARKLESS_FRESH_SHARED_SEEDS__: boolean;
 
 // This evaluator is the seam where a SERIALIZED protocol payload meets the
@@ -600,6 +601,8 @@ export async function renderPrerenderBranch(
 		...arm,
 		armRecords: {
 			...armRecords,
+			...((typeof __MARKLESS_LATE_SPREADS__ === 'undefined' || __MARKLESS_LATE_SPREADS__) &&
+				output.view?.lateSpreads && { lateSpreads: output.view.lateSpreads as ResumeArmRecordSet['lateSpreads'] }),
 			...(lists.length > 0 && { keyedRepeats: lists }),
 			...(flips.length > 0 && { branches: [...(armRecords.branches ?? []), ...flips] }),
 			...(nested.length > 0 && { asyncBoundaries: nested }),
