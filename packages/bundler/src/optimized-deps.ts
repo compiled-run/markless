@@ -118,6 +118,7 @@ export async function prepareInstalledPackages(config: UserConfig): Promise<void
 }
 
 type PackageManifest = {
+	readonly version?: string;
 	readonly dependencies?: Record<string, string>;
 	readonly devDependencies?: Record<string, string>;
 	readonly publishConfig?: {
@@ -126,7 +127,7 @@ type PackageManifest = {
 	};
 };
 
-function manifestFrom(text: string | undefined): PackageManifest | undefined {
+export function manifestFrom(text: string | undefined): PackageManifest | undefined {
 	if (text === undefined) return undefined;
 	try {
 		return JSON.parse(text) as PackageManifest;
@@ -135,7 +136,7 @@ function manifestFrom(text: string | undefined): PackageManifest | undefined {
 	}
 }
 
-async function nearestManifest(
+export async function nearestManifest(
 	root: string,
 ): Promise<{ readonly directory: string; readonly manifest: PackageManifest } | undefined> {
 	const directories = [root];
