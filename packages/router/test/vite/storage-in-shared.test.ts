@@ -96,6 +96,45 @@ export default function Home() @{
 	</main>
 }
 `,
+	'lib/Cart.tsui': `import { computed, shared, storage } from '@markless/core';
+
+export const cart = shared(() => {
+	let saved = storage('attic-cart', '[]');
+	const lines = computed(() => JSON.parse(saved) as string[]);
+	const count = computed(() => lines.length);
+	return {
+		count,
+		add(id: string) {
+			if (!lines.find((line) => line === id)) saved = JSON.stringify([...lines, id]);
+		},
+	};
+});
+
+export default function Count() @{
+	<b data-count>{cart.count}</b>
+}
+`,
+	'pages/order.tsui': `import { computed } from '@markless/core';
+import Count, { cart } from '../lib/Cart.tsui';
+
+export default function Order() @{
+	const order = computed(async () => {
+		await new Promise((done) => setTimeout(done, 200));
+		return [{ id: 'mug' }, { id: 'pot' }];
+	});
+	<main>
+		<Count />
+		@try {
+			<ul>@for (const line of order; key line.id) {
+				<li><button type="button" data-again={line.id} onClick={() => cart.add(line.id)}>Buy again</button></li>
+			}</ul>
+		} @pending {
+			<p>Loading</p>
+		}
+		<button type="button" data-beside onClick={() => cart.add('cup')}>Buy a cup</button>
+	</main>
+}
+`,
 	'pages/pre.tsui': `import Lamp from '../lib/Lamp.tsui';
 import Switch from '../lib/Switch.tsui';
 
@@ -245,4 +284,18 @@ test('a page built ahead of time shows the value saved in this browser from its 
 		await page.locator('[data-flip]').click();
 		await expect.poll(() => text(page, '[data-lamp]')).toBe('on');
 	});
+});
+
+test('on a page whose @try part arrived later, a handler reads a shared computed from its first press', async () => {
+	expect(await (await fetch(app.origin + '/order')).text()).toContain('markless/state-patch');
+	for (const first of ['[data-again=mug]', '[data-beside]'])
+		await withPage(async (page) => {
+			await load(page, '/order');
+			await page.locator(first).click();
+			await expect.poll(() => text(page, '[data-count]')).toBe('1');
+			await page.locator('[data-again=pot]').click();
+			await expect.poll(() => text(page, '[data-count]')).toBe('2');
+			await load(page, '/order', true);
+			expect(await text(page, '[data-count]')).toBe('2');
+		});
 });
