@@ -44,6 +44,7 @@ export type InternalMarklessRolldownOptions = MarklessRolldownOptions & {
 	armWidgets?: boolean;
 	blockCancels?: boolean;
 	closedRowLists?: boolean;
+	lateSpreads?: boolean;
 	// By file, the props some caller changes that decide an @if only the browser can render; the client build finds them.
 	changingProps?: ReadonlyMap<string, ChangingProps>;
 	// What this build already said about rows a changing prop leaves stale.

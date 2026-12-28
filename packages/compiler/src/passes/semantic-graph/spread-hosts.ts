@@ -49,6 +49,7 @@ export function reachedSpreadHosts(input: {
 	readonly componentEdges: ReadonlyArray<SemanticComponentEdge>;
 	readonly chunks: ReadonlyArray<SemanticMarkupChunk>;
 	readonly importedModuleInterfaces?: Readonly<Record<string, ModuleGraphInterfaceArtifact>>;
+	readonly alwaysShown: (chunk: SemanticMarkupChunk) => boolean;
 }): (componentName: string) => ReadonlyArray<ModuleGraphInterfaceSpreadHost> {
 	const own = new Set(input.components.map((component) => component.name));
 	const known = new Map<string, ReadonlyArray<ModuleGraphInterfaceSpreadHost>>();
@@ -79,6 +80,10 @@ export function reachedSpreadHosts(input: {
 				);
 				const spread = edge.props[at];
 				if (spread?.kind !== 'spread') return [];
+				const placed = input.chunks.find((chunk) =>
+					chunk.slots.some((slot) => slot.kind === 'child-component' && slot.componentEdgeId === edge.id),
+				);
+				const late = !placed || !input.alwaysShown(placed);
 				const taken = [...spread.excludeNames, ...edge.props.slice(at + 1).map((prop) => prop.name)];
 				return childHosts(edge, inside).flatMap((host) =>
 					host.carriesProps
@@ -87,6 +92,7 @@ export function reachedSpreadHosts(input: {
 									...host,
 									hostNodeId: `c${index}:${host.hostNodeId}`,
 									destructuredNames: [...new Set([...host.destructuredNames, ...taken])],
+									...(late ? { late: true as const } : {}),
 								},
 							]
 						: [],

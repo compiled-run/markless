@@ -16,6 +16,7 @@ import {
 	ownerComposer,
 	ownerPlacedBy,
 	ownerProp,
+	ownerProps,
 	ownerReboundSymbolId,
 	withOwnerComputeds,
 	type OwnerPlacedBy,
@@ -70,6 +71,7 @@ import type {
 
 // False when no @for of the app joins its key from fields, so each joined-key branch folds away.
 declare const __MARKLESS_CLOSED_ROW_LISTS__: boolean;
+declare const __MARKLESS_LATE_SPREADS__: boolean;
 declare const __MARKLESS_JOINED_KEYS__: boolean;
 declare const __MARKLESS_ROW_PROP_VALUES__: boolean;
 const rowProps = typeof __MARKLESS_ROW_PROP_VALUES__ === 'undefined' || __MARKLESS_ROW_PROP_VALUES__;
@@ -1467,6 +1469,11 @@ function ownerSpaceRead(
 	return (graphNodeId, path = []) => {
 		if (!graphNodeId.startsWith('prop:')) return graphRead(pageNode(graphNodeId, owner.symbolPrefix), path);
 		const [name, ...rest] = graphNodeId === 'prop:props' ? path : [graphNodeId.slice(5), ...path];
+		if ((typeof __MARKLESS_LATE_SPREADS__ === 'undefined' || __MARKLESS_LATE_SPREADS__) && name === undefined) {
+			const props = ownerProps(owner.placed, owner.symbolPrefix, graphRead, pageNode);
+			for (const route of routes ?? []) Object.assign(props, { [route.name]: graphRead(route.graphNodeId, route.path) });
+			return props;
+		}
 		const route = routes?.find((entry) => entry.name === name);
 		if (route) return graphRead(route.graphNodeId, [...route.path, ...rest]);
 		const from = ownerProp(owner.placed, owner.symbolPrefix, name, rest, pageNode);
@@ -1666,6 +1673,8 @@ export async function commitMintedRow(
 		);
 	}
 	const armRecords: ResumeArmRecordSet = {
+		...((typeof __MARKLESS_LATE_SPREADS__ === 'undefined' || __MARKLESS_LATE_SPREADS__) &&
+			rendered.view.lateSpreads && { lateSpreads: rendered.view.lateSpreads }),
 		locators: [],
 		events: rendered.view.events,
 		domUpdates: rendered.view.domUpdates,

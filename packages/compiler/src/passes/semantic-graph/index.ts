@@ -393,12 +393,6 @@ export function buildSemanticGraphSync(input: SemanticGraphInput): SemanticGraph
 		scriptRenderedExports: input.scriptRenderedExports,
 	});
 	const waits = innerWaits(graph, input.importedModuleInterfaces);
-	const spreadHosts = reachedSpreadHosts({
-		components: graph.components,
-		componentEdges: graph.componentEdges,
-		chunks: graph.markup.chunks,
-		importedModuleInterfaces: input.importedModuleInterfaces,
-	});
 	mintGatesForInnerWaits(graph, waits.showing);
 	collectSubtreeRootDiagnostics(state);
 	collectSplitSubtreeDiagnostics(state);
@@ -409,6 +403,13 @@ export function buildSemanticGraphSync(input: SemanticGraphInput): SemanticGraph
 		...(input.importedModuleInterfaces
 			? { importedModuleInterfaces: input.importedModuleInterfaces }
 			: {}),
+	});
+	const spreadHosts = reachedSpreadHosts({
+		components: graph.components,
+		componentEdges: graph.componentEdges,
+		chunks: graph.markup.chunks,
+		importedModuleInterfaces: input.importedModuleInterfaces,
+		alwaysShown: childrenAlways.chunk,
 	});
 	collectMaybeAbsentElementHandles(graph, elementHandleFacts, childrenAlways);
 	if (state.target === 'web') markNotedFieldWrites(graph, state.hostParents, state.semantic);
@@ -522,6 +523,9 @@ export function buildSemanticGraphSync(input: SemanticGraphInput): SemanticGraph
 			? { blockCancels: [...new Set([...blockCancels.inBlock.values()].flatMap((names) => [...names]))].sort() }
 			: {}),
 		...(closedRowLists.inRow ? { closedRowLists: true as const } : {}),
+		...(graph.components.some((component) => spreadHosts(component.name).some((host) => host.late))
+			? { lateSpreads: true as const }
+			: {}),
 		...(liveSharedComponents.size > 0 ? { liveShared: true as const } : {}),
 		...(sharedRecordComponents.size > 0 ? { holdsShared: true as const } : {}),
 		render: {

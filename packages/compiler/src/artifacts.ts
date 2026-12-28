@@ -880,6 +880,8 @@ export type ModuleGraphInterfaceArtifact = {
 	readonly blockCancels?: ReadonlyArray<string>;
 	/** A list of this module draws for its rows a component with a `@for` inside an `@if`, or that renders one with it. */
 	readonly closedRowLists?: true;
+	/** This module or one it renders hands props to an element that can appear after its component does. */
+	readonly lateSpreads?: true;
 	/** A component of this module resolves a shared() instance that outlives the page, itself or through a component it renders. */
 	readonly liveShared?: true;
 	/** A page of this module can hold a shared() definition: of this module, or of one it renders a component of. */
@@ -1142,6 +1144,8 @@ export type ModuleGraphInterfaceSpreadHost = {
 	readonly leadingClass?: string;
 	/** The element shows a spread-carried `value` in its content: a textarea its text, a select its option. */
 	readonly showsValue?: true;
+	/** The element stands in a block or a list row on the way, so it can appear long after its component does. */
+	readonly late?: true;
 };
 
 /**
@@ -4027,6 +4031,8 @@ export type RuntimeDemandMapArtifact = {
 	readonly blockCancels?: true;
 	/** A list of this module draws for its rows a component with a `@for` inside an `@if`, or that renders one with it, so a new row must leave such a list to its `@if`; absent otherwise. */
 	readonly closedRowLists?: true;
+	/** A component of this module hands `{...rest}` on into a block or a list row, so the app's browser runtime must keep what its callers stated for the element there; absent otherwise. */
+	readonly lateSpreads?: true;
 	/** Component rows whose list only props decide: `map` holds in place of this one while no caller changes the props `owners` name, which the build checks across every caller. Only the build-time pack planner reads it; absent otherwise. */
 	readonly propDecidedRows?: {
 		readonly owners: ReadonlyArray<{ readonly componentName: string; readonly props: ReadonlyArray<string> }>;
