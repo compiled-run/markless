@@ -610,6 +610,22 @@ function engineSuite(name: string, browserType: BrowserType): void {
 			).toEqual([true]);
 		});
 
+		test('a stylesheet the document adds for a page fetched before any press is prefetched, never preloaded', async () => {
+			const { page, errors } = await open(browser, '/', docOrigin);
+			const hints = () =>
+				page.evaluate(() => [
+					...new Set(
+						[...document.querySelectorAll<HTMLLinkElement>('link[as="style"]')].map(
+							(link) => `${link.rel} ${new URL(link.href).pathname}`,
+						),
+					),
+				]);
+			await page.locator('[data-pager-next]').hover();
+			await expect.poll(hints).toEqual(['prefetch /guide.css']);
+			expect(errors).toEqual([]);
+			await page.close();
+		});
+
 		test('route stylesheets and the title follow the destination', async () => {
 			const { page, errors } = await open(browser);
 			const color = () =>
