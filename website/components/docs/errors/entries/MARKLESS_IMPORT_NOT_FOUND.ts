@@ -21,7 +21,7 @@ export const entry: ErrorEntry = {
 		what: [
 			{
 				id: 's0',
-				text: 'A file imports another file of the project by a path that leads to no file. The message names the importing file, the line and, when one is close, the file you may have meant.',
+				text: 'A file imports or re-exports another file of the project by a path that leads to no file. The message names the importing file, the line and, when one is close, the file you may have meant.',
 			},
 		],
 		how: [
