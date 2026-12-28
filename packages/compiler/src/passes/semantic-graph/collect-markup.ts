@@ -134,6 +134,7 @@ type CollectionContext = {
 	readonly rowTextRuns: Record<string, SemanticTextRun[]>;
 	readonly topLevelNodes: Record<string, ReadonlyArray<SemanticTopLevelNode>>;
 	readonly listsBesideNodes: string[];
+	readonly focusableHosts: string[];
 	branchIndex: number;
 	boundaryIndex: number;
 	styleScopeClass: string | null;
@@ -224,6 +225,7 @@ export function collectSemanticMarkup(input: {
 		rowTextRuns: {},
 		topLevelNodes: {},
 		listsBesideNodes: [],
+		focusableHosts: [],
 		branchIndex: 0,
 		boundaryIndex: 0,
 		styleScopeClass: null,
@@ -304,6 +306,7 @@ export function collectSemanticMarkup(input: {
 		...(context.listsBesideNodes.length > 0
 			? { listsBesideNodes: context.listsBesideNodes }
 			: {}),
+		...(context.focusableHosts.length > 0 ? { focusableHosts: context.focusableHosts } : {}),
 	};
 }
 
@@ -755,12 +758,12 @@ function emitNode(
 	if (hostNodeId) {
 		const hostSpan = NATIVE_FACTS && context.nativeFacts ? sourceSpan(node, context.filename) : undefined;
 		const names = attributeNames(getElementAttributes(node)).map((name) => name.toLowerCase());
+		if (names.includes('tabindex')) context.focusableHosts.push(hostNodeId);
 		builder.hosts.push({
 			hostNodeId,
 			tagName,
 			coordinate: { kind: 'child-index', path },
 			...(names.includes('contenteditable') ? { editable: true as const } : {}),
-			...(names.includes('tabindex') ? { focusable: true as const } : {}),
 			...(hostSpan ? { sourceSpan: hostSpan } : {}),
 		});
 	}

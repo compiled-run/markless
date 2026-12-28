@@ -876,7 +876,7 @@ export function rowHoldsUserState(graph: SemanticGraphArtifact, chunkId: string)
 		(chunk.hosts.some(
 			(host) =>
 				host.editable ||
-				host.focusable ||
+				graph.markup.focusableHosts?.includes(host.hostNodeId) ||
 				USER_STATE_TAGS.has(host.tagName) ||
 				// A custom element.
 				host.tagName.includes('-') ||

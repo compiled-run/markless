@@ -2625,8 +2625,6 @@ export type SemanticMarkupChunk = {
 		readonly tagName: string;
 		/** A person can edit its content: it is written `contentEditable`. */
 		readonly editable?: true;
-		/** Its author gives it a `tabindex`. */
-		readonly focusable?: true;
 		readonly coordinate: { readonly kind: 'child-index'; readonly path: ReadonlyArray<number> };
 		/** Where the element is written; collected only for native builds, which name it in build errors. */
 		readonly sourceSpan?: SourceSpan;
@@ -2664,6 +2662,8 @@ export type SemanticMarkupArtifact = {
 	readonly topLevelNodes?: Readonly<Record<string, ReadonlyArray<SemanticTopLevelNode>>>;
 	/** The lists whose element holds more than the list: an element, text or another list; absent when none. */
 	readonly listsBesideNodes?: ReadonlyArray<string>;
+	/** The elements written with a `tabindex`, by host; absent when none. Kept beside the chunks, which ship to the browser. */
+	readonly focusableHosts?: ReadonlyArray<string>;
 };
 
 /** Fixed text, text showing a value, an element, or anything else. */
