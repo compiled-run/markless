@@ -1,5 +1,5 @@
 import { MARKLESS_SOURCE_ENDINGS } from '@markless/compiler/source-files';
-import { isAbsolute, join, normalize } from 'pathe';
+import { dirname, isAbsolute, join, normalize } from 'pathe';
 import {
 	createIdResolver,
 	type DevEnvironment,
@@ -116,18 +116,20 @@ async function announce(
 }
 
 function sourceFileScan(analysis: Analysis, clientOf: () => Client | undefined): Rolldown.Plugin {
-	let scanning = false;
+	let scanning: Client['context'] | undefined;
 	// Vite takes an import written as a full path for one that is not a file; these are files.
 	const handedOut = new Set<string>();
+	const textOf = readTogether();
 	return {
 		name: 'markless:source-file-scan',
 		resolveId: {
 			order: 'pre',
 			async handler(id, importer, { kind }) {
 				const client = clientOf();
-				if (!scanning || !client || importer === undefined) return null;
+				const context = scanning;
+				if (!context || !client || importer === undefined) return null;
 				if (handedOut.has(id)) return id;
-				const { context, environment } = client;
+				const { environment } = client;
 				if (TSRX_SOURCE_FILE.test(id)) {
 					const file = (await context.resolve(id, importer))?.id;
 					return file && isAppFile(file) ? file : { id, external: true };
@@ -149,29 +151,62 @@ function sourceFileScan(analysis: Analysis, clientOf: () => Client | undefined):
 				const client = clientOf();
 				if (!client) return null;
 				if (normalize(id) === DEV_SCAN_ENTRY) {
-					scanning = true;
+					scanning = remembering(client.context);
 					const files = await startsOf(client);
 					for (const file of files) handedOut.add(file);
 					return { code: importsOf(files), moduleType: 'js' };
 				}
-				if (!scanning || !TSRX_SOURCE_FILE.test(id)) return null;
-				const source = (await readableTextFiles([id])).get(id);
+				const context = scanning;
+				if (!context || !TSRX_SOURCE_FILE.test(id)) return null;
+				const source = await textOf(id);
 				if (source === undefined) return { code: '', moduleType: 'js' };
 				await yieldToEventLoop();
-				const { context, environment } = client;
 				const imports = await analysis.browserImportsOf(
 					context,
 					id,
 					source,
-					envDirOf(environment),
+					envDirOf(client.environment),
 				);
 				return { code: importsOf(imports), moduleType: 'js' };
 			},
 		},
 		buildEnd() {
-			scanning = false;
+			scanning = undefined;
 			handedOut.clear();
 		},
+	};
+}
+
+/** Looks an import up once for each folder it is written in: a scan asks for the same few packages in every file. */
+function remembering({ environment, resolve }: Client['context']): Client['context'] {
+	const found = new Map<string, ReturnType<typeof resolve>>();
+	return {
+		environment,
+		resolve(source, importer) {
+			const key = `${importer && dirname(importer)}\0${source}`;
+			const known = found.get(key) ?? resolve(source, importer);
+			found.set(key, known);
+			return known;
+		},
+	};
+}
+
+/** Reads files asked for at the same time in one go: each read is a bundler run of its own. */
+function readTogether(): (file: string) => Promise<string | undefined> {
+	let next:
+		| { readonly files: string[]; readonly texts: Promise<ReadonlyMap<string, string>> }
+		| undefined;
+	return async (file) => {
+		if (!next) {
+			const files: string[] = [];
+			const texts = yieldToEventLoop().then(() => {
+				next = undefined;
+				return readableTextFiles(files);
+			});
+			next = { files, texts };
+		}
+		next.files.push(file);
+		return (await next.texts).get(file);
 	};
 }
 
