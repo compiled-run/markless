@@ -294,6 +294,7 @@
 		"packages/router/test/vite/shared-request-isolation.test.ts",
 		"packages/router/test/vite/shared-sibling-import.test.ts",
 		"packages/router/test/vite/source-maps.test.ts",
+		"packages/router/test/vite/static-build-pages.test.ts",
 		"packages/router/test/vite/static-prop-arm-build.test.ts",
 		"packages/router/test/vite/static-prop-rows.test.ts",
 		"packages/router/test/vite/storage-child-production.test.ts",
