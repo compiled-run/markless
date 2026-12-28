@@ -1,0 +1,9 @@
+import Flat from './flat.tsui';
+
+export default function Page() @{
+	<main>
+		<button data-fill>fill</button>
+		<section><Flat /></section>
+		<section><Flat /></section>
+	</main>
+}

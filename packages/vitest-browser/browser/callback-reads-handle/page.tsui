@@ -1,0 +1,14 @@
+import { desk } from './desk.tsui';
+import Talk from './talk.tsui';
+
+export default function NotesPage() @{
+	const store = desk();
+
+	<main>
+		<button data-more onClick={() => store.more()}>more</button>
+		<output>{store.saved}</output>
+		@for (const talk of store.shown; key talk.id) {
+			<Talk talk={talk} />
+		}
+	</main>
+}
