@@ -36,12 +36,12 @@ test('the served module binds a sibling read as a local off the sibling cell', a
 	const compiled = await compileOne('src/family.tsui', CHAIN);
 
 	const banged = servedDeriveLine(compiled, NODE('banged'));
-	expect(banged).toContain(`const loud=read(${JSON.stringify(NODE('loud'))},[])`);
-	expect(banged).toContain(`const derive=() => loud + '!'`);
+	expect(banged).toContain(`const loud=marklessRun.read(${JSON.stringify(NODE('loud'))},[])`);
+	expect(banged).toContain(`return (() => loud + '!')()`);
 
 	const asked = servedDeriveLine(compiled, NODE('asked'));
-	expect(asked).toContain(`const banged=read(${JSON.stringify(NODE('banged'))},[])`);
-	expect(asked).toContain(`const derive=() => banged + '?'`);
+	expect(asked).toContain(`const banged=marklessRun.read(${JSON.stringify(NODE('banged'))},[])`);
+	expect(asked).toContain(`return (() => banged + '?')()`);
 });
 
 test('the browser module reads the sibling cell in place of the name', async () => {
@@ -94,7 +94,7 @@ test('an alternate-shaped factory lowers the same way', async () => {
 
 	expect(errors(compiled)).toEqual([]);
 	expect(servedDeriveLine(compiled, capped)).toContain(
-		`const doubled=read(${JSON.stringify(doubled)},[])`,
+		`const doubled=marklessRun.read(${JSON.stringify(doubled)},[])`,
 	);
 	expect(clientDeriveModule(compiled, capped)).toContain(
 		`Math.min(context.graph.read(${JSON.stringify(doubled)}), 6)`,
@@ -119,7 +119,7 @@ test('another module copying the chain gets the same reads and no refusal', asyn
 	expect(errors(consumer!)).toEqual([]);
 	expect(callRefusals(consumer!)).toEqual([]);
 	expect(servedDeriveLine(consumer!, NODE('asked'))).toContain(
-		`const banged=read(${JSON.stringify(NODE('banged'))},[])`,
+		`const banged=marklessRun.read(${JSON.stringify(NODE('banged'))},[])`,
 	);
 	expect(clientDeriveModule(consumer!, NODE('asked'))).toContain(
 		`context.graph.read(${JSON.stringify(NODE('banged'))}) + '?'`,

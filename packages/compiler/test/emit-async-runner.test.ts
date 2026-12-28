@@ -443,15 +443,15 @@ function dependencyDeclarationLines(code: string): string[] {
 		.map((line) => line.trim())
 		.filter(
 			(line) =>
-				/^const [$\w]+ = read\(/.test(line) ||
+				/^const [$\w]+ = marklessRead\(/.test(line) ||
 				/^const [$\w]+ = context\.capture\.read\(/.test(line),
 		);
 }
 
 test('the read binding and the runner call are emitted identically by both paths', async () => {
 	const readBinding =
-		'const read = context.graph?.read ? context.graph.read.bind(context.graph) : context.read;';
-	const runnerCall = 'return run({ key: context.key, signal: context.signal, read });';
+		'const marklessRead = context.graph?.read ? context.graph.read.bind(context.graph) : context.read;';
+	const runnerCall = '({ key: context.key, signal: context.signal, read: marklessRead });';
 
 	for (const fixture of FIXTURES) {
 		const paths = await bothPaths(fixture);
@@ -460,8 +460,8 @@ test('the read binding and the runner call are emitted identically by both paths
 
 		expect(printedLines, `${fixture.name}: printed read binding`).toContain(readBinding);
 		expect(splicedLines, `${fixture.name}: spliced read binding`).toContain(readBinding);
-		expect(printedLines, `${fixture.name}: printed runner call`).toContain(runnerCall);
-		expect(splicedLines, `${fixture.name}: spliced runner call`).toContain(runnerCall);
+		expect(printedLines, `${fixture.name}: printed runner call`).toSatisfy((lines: string[]) => lines.some((line) => line.endsWith(runnerCall)));
+		expect(splicedLines, `${fixture.name}: spliced runner call`).toSatisfy((lines: string[]) => lines.some((line) => line.endsWith(runnerCall)));
 	}
 });
 
@@ -505,4 +505,33 @@ test('the TSUI-node assertion is live at this site', async () => {
 	} catch (error) {
 		expect((error as EmissionDiagnosticError).diagnostic.code).toBe(EMISSION_TSRX_NODE_CODE);
 	}
+});
+
+// The module's own names stand beside the author's: a helper named `read` once answered with the framework's read, and the page went empty.
+test.each(['read', 'run'])('a helper or a state named %s keeps its own meaning in an async value', async (name) => {
+	const answer = async (above: string, inside: string, value: string) => {
+		const { symbolModules } = await compileTsrxModule({
+			filename: '/workspace/app/src/Names.tsui',
+			source: `
+import { computed, state } from '@markless/core';
+${above}
+export function App() @{
+	${inside}
+	const votes = computed(async () => ({ count: ${value} }));
+
+	@try {
+		<strong>{votes.count}</strong>
+	} @pending {
+		<strong>Loading</strong>
+	}
+}
+`,
+			symbols: [],
+		});
+		const runner = symbolModules.modules.find((module) => module.kind === 'async-computed-runner')!;
+		return runModule(runner.source, runner.exportName, { [`state:${name}|`]: 7 });
+	};
+
+	expect(await answer(`const ${name} = () => 7;`, '', `${name}()`)).toEqual({ count: 7 });
+	expect(await answer('', `let ${name} = state(7);`, name)).toEqual({ count: 7 });
 });
