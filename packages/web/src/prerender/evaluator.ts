@@ -772,7 +772,15 @@ async function evaluatePrerenderDataSurface(
 ): Promise<SsrRenderOutput & { readonly structure?: SsrDataStructure }> {
 	const rootName = arm?.rootName ?? surface.rootComponentName;
 	if (!rootName) throw new Error('MARKLESS_PRERENDER_DATA_ROOT_MISSING');
-	const sharedSeeds = marklessRosterPositionSeeds();
+	const rosterSeeds = marklessRosterPositionSeeds();
+	const path = arm && (graph as MarklessScopedGraph | undefined)?.marklessInstancePath;
+	const sharedSeeds =
+		(path &&
+			sharedSeedPass()?.standsIn?.(
+				{ surface, componentName: rootName, path, hostPath: arm.drawnAt, roots: graph!, read: (id, at) => graph!.read(id, at) },
+				rosterSeeds,
+			)) ||
+		rosterSeeds;
 	const rendered = await evaluatePrerenderDataComponent({
 		surface,
 		componentName: rootName,
@@ -1263,22 +1271,25 @@ export function evaluatePrerenderDataComponent(input: {
 		const graph = input.graph;
 		if (graph) {
 			// A widget part's shared() reads name the instance its enclosing root holds on the page.
-			const id = instanceCellIds?.has(graphNodeId)
-				? input.symbolPrefix + graphNodeId
-				: input.symbolPrefix && graphNodeId.startsWith('shared:')
-					? marklessComposedGraphNodeId(graphNodeId, input.symbolPrefix, marklessGraphWidgetRegistry(graph))
+			const placed = input.symbolPrefix !== '' && graphNodeId.startsWith('shared:');
+			const id = placed
+				? marklessComposedGraphNodeId(graphNodeId, onPage(graph, input.symbolPrefix), marklessGraphWidgetRegistry(graph))
+				: instanceCellIds?.has(graphNodeId)
+					? input.symbolPrefix + graphNodeId
 					: graphNodeId;
+			// The registry spells roots from the page, so what it answers is read there.
+			const from = placed ? pageGraphOf(graph) : graph;
 			// The live graph has no node yet for a widget this render roots, so its parts read the seed its root just wrote.
 			if (
 				(typeof __MARKLESS_FRESH_SHARED_SEEDS__ === 'undefined' || __MARKLESS_FRESH_SHARED_SEEDS__) &&
 				input.freshInstance &&
 				input.sharedSeeds?.has(graphNodeId) &&
-				graph.read(id) === undefined
+				from.read(id) === undefined
 			)
 				return readPath(input.sharedSeeds.get(graphNodeId), path);
 			// Markup lands on the page, so it reads a state a save's hold shows as the page paints it.
 			const hold = graph.paintHold?.();
-			return hold ? hold.asShown(() => graph.read(id, graphPath)) : graph.read(id, graphPath);
+			return hold ? hold.asShown(() => from.read(id, graphPath)) : from.read(id, graphPath);
 		}
 		if (input.boundGraphValues?.has(graphNodeId))
 			return readPath(input.boundGraphValues.get(graphNodeId), path);

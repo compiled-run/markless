@@ -7,6 +7,9 @@ import type {
 	ResumeRenderDataThunk,
 	ResumeRowRoot,
 } from '../resume-types.ts';
+import type { PrerenderDataSurface } from '../prerender/evaluator.ts';
+import { marklessOwningSurface } from '../prerender/owning-surface.ts';
+import { projectionsAround } from '../prerender/projections-around.ts';
 import { marklessThen, type Awaitable } from '../ssr-data/awaitable.ts';
 import { armRange, branchValues, flatCount, replaceArm } from './row-branch-mint.ts';
 import { marklessRowSlotReader, type RowSlotReader } from './row-slot-mint.ts';
@@ -141,6 +144,7 @@ export function marklessRowArmMint(
 							rowIndex: Number(row.__marklessRowLocals?.()[repeat.indexName ?? ''] ?? 0),
 							graph: graph!,
 							enclosing,
+							writtenInto: writtenInto(surface, repeat, chunkId),
 							loadSymbol: settledSymbol(host!.runtimeInput.loadSymbol),
 							registration: host!,
 						}),
@@ -273,6 +277,12 @@ export function marklessRowArmMint(
 			return read;
 		});
 	return { ...mint, slotReader, rows, patchRow: patchArms, patchArms };
+}
+
+function writtenInto(surface: PrerenderDataSurface, repeat: ResumeKeyedRepeatRecord, chunkId: string): string | undefined {
+	const { componentName } = repeat.rowComponent!,
+		owner = marklessOwningSurface(surface, componentName, repeat.ownerHostNodeId ?? repeat.parentHostNodeId)?.surface ?? surface;
+	return projectionsAround(owner, owner.components[componentName]!, chunkId)[0]?.symbolPrefix;
 }
 
 function armContent(

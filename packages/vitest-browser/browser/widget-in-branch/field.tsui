@@ -1,0 +1,37 @@
+import { element, shared, state } from '@markless/core';
+import type { Children } from '@markless/core';
+
+const field = shared(
+	() => {
+		const s = state({ name: '' });
+		const input = element<HTMLInputElement | undefined>();
+		const help = element<HTMLElement | undefined>();
+		return { ...s, input, help };
+	},
+	{ scope: 'subtree' },
+);
+
+export function Root({ name = '', children }: { name?: string; children: Children }) @{
+	const own = field();
+	own.name = name;
+
+	<div data-root={name}>{children}</div>
+}
+
+export function Label({ children }: { children: Children }) @{
+	const own = field();
+
+	<label for={own.input}>{children}</label>
+}
+
+export function Input({ ...rest }: { id?: string }) @{
+	const own = field();
+
+	<input el={own.input} aria-describedby={own.help} data-of={own.name} {...rest} />
+}
+
+export function Help({ children, ...rest }: { children: Children; id?: string }) @{
+	const own = field();
+
+	<p el={own.help} data-help={own.name} {...rest}>{children}</p>
+}

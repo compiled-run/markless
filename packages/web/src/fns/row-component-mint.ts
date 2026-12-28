@@ -565,6 +565,8 @@ type ComponentRowInput = {
 	readonly outer?: unknown;
 	readonly graph: RuntimeGraph;
 	readonly enclosing: EnclosingWidgets;
+	/** For an arm drawn alone: the path, within its row, of the component it is written into. */
+	readonly writtenInto?: string;
 	readonly loadSymbol: (symbolId: string) => unknown;
 	readonly registration: RowRegistration;
 	/** The wrapper's slot values, text slots first, as the repeat runtime reads them. */
@@ -665,6 +667,17 @@ export function renderComponentRow(input: ComponentRowInput): Awaitable<Rendered
 					rowPath: (input.repeat as NestedRecord).rowPath,
 				}),
 				hostPrefix = ownerIdPrefix(owner.surface, rowComponent.componentName, input.repeat);
+			// Two widgets of one family can stand in a row, so an arm asks from its own place.
+			const roots =
+				input.writtenInto && instanceScopeModule
+					? new Map([
+							...input.enclosing.roots,
+							...instanceScopeModule.marklessEnclosingWidgetRoots(
+								ownerPrefix + rowSegment + input.writtenInto,
+								instanceScopeModule.marklessGraphWidgetRegistry(input.graph),
+							),
+						])
+					: input.enclosing.roots;
 			return marklessThen(
 				oneRowRenderAtATime(() =>
 					withOwnerComputeds(input.graph, input.registration.runtimeInput.state?.computed ?? [], deriveUnsent(input), (graphRead) => {
@@ -695,7 +708,7 @@ export function renderComponentRow(input: ComponentRowInput): Awaitable<Rendered
 							? { elementIdScope: input.surface.elementIdScope }
 							: {}),
 						symbolPrefix: owner.symbolPrefix,
-						enclosingWidgetRoots: input.enclosing.roots,
+						enclosingWidgetRoots: roots,
 						enclosingInstancePath: rowInstancePath,
 						});
 					}),

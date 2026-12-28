@@ -390,6 +390,8 @@ function renderRowComponentEdge(
 			ownerChunks,
 			ownerIdPrefix,
 			rowSegment,
+			read,
+			readEdgeProp: (prop) => readDecision(prop.source, undefined),
 			readRow,
 			selectBranchArm,
 			seedPart,
@@ -435,7 +437,7 @@ function renderRowComponentEdge(
 			definition,
 			{ componentEdgeId: edge.id, ...(projectionChunkId ? { projectionChunkId } : {}) },
 			read,
-			undefined,
+			standsInRow(input, undefined, ownerIdPrefix, rowSegment, read, (prop) => readDecision(prop.source, undefined)),
 		),
 		(sharedSeeds) => {
 			// The projected children are the OWNER's markup rendered inside this row, so
@@ -544,6 +546,8 @@ type RowChunkScope = {
 	readonly ownerChunks: ReadonlyArray<PrerenderRenderData['chunks'][number]>;
 	readonly ownerIdPrefix: string;
 	readonly rowSegment: string;
+	readonly read: PrerenderRead;
+	readonly readEdgeProp: (prop: { readonly source?: string }) => unknown;
 	readonly readRow: (residue: SsrDataResidue, context: SsrDataReadContext) => unknown;
 	readonly selectBranchArm: NonNullable<Parameters<typeof renderSsrData>[0]['selectBranchArm']>;
 	readonly seedPart: NonNullable<Parameters<typeof renderSsrData>[0]['seedChild']>;
@@ -551,6 +555,28 @@ type RowChunkScope = {
 	readonly projected: Array<MarklessSsrComposedChild>;
 	readonly projectedOutputs: ReadonlyArray<{ readonly state?: ProtocolStatePayload }>;
 };
+
+// The row's own draw meets no widget root above it, so what those roots hand down is read off the live page.
+const standsInRow = (
+	input: RepeatRowComponentInput,
+	chunkId: string | undefined,
+	idPrefix: string,
+	rowSegment: string,
+	read: PrerenderRead,
+	readEdgeProp: (prop: { readonly source?: string }) => unknown,
+): ReadonlyMap<string, unknown> | undefined =>
+	input.enclosingWidgetRoots?.size
+		? sharedSeedPass()?.standsIn?.({
+				surface: input.surface,
+				componentName: input.ownerComponentName,
+				...(chunkId && { chunkId }),
+				path: (input.symbolPrefix ?? '') + rowSegment,
+				hostPath: idPrefix + rowSegment,
+				roots: input.enclosingWidgetRoots,
+				read,
+				readEdgeProp,
+			})
+		: undefined;
 
 // The owner's whole row chunk, rendered the way the served page rendered it: the
 // compiler admits only rows whose arm choice and values come from the row itself.
@@ -560,6 +586,7 @@ function renderRowChunk(
 	scope: RowChunkScope,
 ): Awaitable<RepeatRowComponentRender> {
 	const { definition } = scope;
+	const around = standsInRow(input, rowChunkId, scope.ownerIdPrefix, scope.rowSegment, scope.read, scope.readEdgeProp);
 	return marklessThen(
 		renderSsrData({
 			renderData: {
@@ -571,6 +598,7 @@ function renderRowChunk(
 			},
 			idPrefix: scope.ownerIdPrefix,
 			projectionSegment: definition.rowHosts?.segment,
+			...(around && { sharedSeeds: around }),
 			rowSegment: () => scope.rowSegment,
 			attributeName: definition.attributeName,
 			rootContext: { item: input.item, index: input.rowIndex, key: input.rowKey, ...input.rowPlace },
