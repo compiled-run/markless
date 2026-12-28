@@ -27,7 +27,7 @@ export function bodyChangeNotRepeatedDiagnostic(input: Input): SemanticGraphDiag
 		phase: 'semantic-graph',
 		title: `\`${name}\` can show without a change the component makes to it`,
 		message: `${advice} ${because}, so \`${name}\` can show without ${items ? 'these items' : 'that change'}.`,
-		why: 'A component body runs once. When a handler, a computed() or an element that appears later needs a value from the body, the browser works it out again from the statements behind it. A statement that also writes state, returns, waits, or changes a value from elsewhere cannot run a second time.',
+		why: 'A component body runs once. When a handler, a computed() or an element that appears later needs a value from the body, the browser works it out again from the statements behind it. A statement that also changes state it reads, returns, waits, or changes a value from elsewhere cannot run a second time.',
 		primarySpan: sourceSpan(change.statement, filename),
 		passId: 'tsrx-semantic-graph',
 		artifactKeys: ['semanticGraph'],
