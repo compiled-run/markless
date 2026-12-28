@@ -1,0 +1,88 @@
+{
+	"changes": [
+		{
+			"surface": "perf-guards",
+			"path": [
+				"loadWeight",
+				"linux-x64",
+				"bench /",
+				"jsGzipBytes"
+			],
+			"delta": 81,
+			"reason": "Every page's resume entry can tell a file Firefox failed because the visitor is leaving from one a deploy removed, so a reload no longer cancels the visitor's form or link.",
+			"date": "2026-12-28"
+		},
+		{
+			"surface": "perf-guards",
+			"path": [
+				"loadWeight",
+				"linux-x64",
+				"bench /records",
+				"jsGzipBytes"
+			],
+			"delta": 81,
+			"reason": "Every page's resume entry can tell a file Firefox failed because the visitor is leaving from one a deploy removed, so a reload no longer cancels the visitor's form or link.",
+			"date": "2026-12-28"
+		},
+		{
+			"surface": "perf-guards",
+			"path": [
+				"loadWeight",
+				"linux-x64",
+				"bench /settings",
+				"jsGzipBytes"
+			],
+			"delta": 81,
+			"reason": "Every page's resume entry can tell a file Firefox failed because the visitor is leaving from one a deploy removed, so a reload no longer cancels the visitor's form or link.",
+			"date": "2026-12-28"
+		},
+		{
+			"surface": "perf-guards",
+			"path": [
+				"loadWeight",
+				"linux-x64",
+				"docs /",
+				"jsGzipBytes"
+			],
+			"delta": 83,
+			"reason": "Every page's resume entry can tell a file Firefox failed because the visitor is leaving from one a deploy removed, so a reload no longer cancels the visitor's form or link.",
+			"date": "2026-12-28"
+		},
+		{
+			"surface": "perf-guards",
+			"path": [
+				"loadWeight",
+				"linux-x64",
+				"docs /concepts/state",
+				"jsGzipBytes"
+			],
+			"delta": 83,
+			"reason": "Every page's resume entry can tell a file Firefox failed because the visitor is leaving from one a deploy removed, so a reload no longer cancels the visitor's form or link.",
+			"date": "2026-12-28"
+		},
+		{
+			"surface": "perf-guards",
+			"path": [
+				"loadWeight",
+				"linux-x64",
+				"docs /ui/accordion",
+				"jsGzipBytes"
+			],
+			"delta": 83,
+			"reason": "Every page's resume entry can tell a file Firefox failed because the visitor is leaving from one a deploy removed, so a reload no longer cancels the visitor's form or link.",
+			"date": "2026-12-28"
+		},
+		{
+			"surface": "perf-guards",
+			"path": [
+				"loadWeight",
+				"linux-x64",
+				"mdx /docs/getting-started",
+				"jsGzipBytes"
+			],
+			"delta": 84,
+			"reason": "Every page's resume entry can tell a file Firefox failed because the visitor is leaving from one a deploy removed, so a reload no longer cancels the visitor's form or link.",
+			"date": "2026-12-28"
+		}
+	]
+}

@@ -90,8 +90,13 @@ function rosterKey(get: string, handle: string): string {
 	return `${boundKey}+${tokenRead(get, handle)}+'|'+${handle}`;
 }
 
-const filing = `${rosterKey('marklessSsrSeeds.get', 'marklessSsrHandle')},true);`;
-const servedRead = rosterKey('marklessSsrRenderStateValues.get', 'marklessResidue.handleGraphNodeId');
+const filing = `const marklessSsrKey=${rosterKey('marklessSsrSeeds.get', 'marklessSsrHandle')};marklessSsrSeeds.has(marklessSsrKey)||marklessSsrSeeds.set(marklessSsrKey,true);`;
+
+/** A reader's roster read, over the token it took for the handle just before. */
+function readerRead(get: string): string {
+	return `const marklessToken=${tokenRead(get, 'marklessHandle')};const marklessBound=${get}(${boundKey}+marklessToken+'|'+marklessHandle)`;
+}
+const servedRead = readerRead('marklessSsrRenderStateValues.get');
 
 test('the served seed pass files every roster entry under a widget-instance token', () => {
 	expect(count(ssrSource, filing)).toBeGreaterThan(0);
@@ -110,13 +115,10 @@ test('the browser reader asks for the same key, handle by handle', () => {
 	const readers = clientReaderSources().filter((text) => text.includes(boundKey));
 	expect(readers.length).toBeGreaterThan(0);
 
-	// The handle expression differs between the single and the list form; the
-	// prefix, the token read and the separator do not.
+	// The single and the list form ask through one function.
 	for (const reader of readers) {
-		const single = rosterKey('marklessResidueContext.read', 'marklessResidue.handleGraphNodeId');
-		const list = rosterKey('marklessResidueContext.read', 'h');
-		expect(count(reader, single)).toBeGreaterThan(0);
-		expect(count(reader, `${boundKey}+`)).toBe(count(reader, single) + count(reader, list));
+		expect(count(reader, readerRead('marklessResidueContext.read'))).toBe(1);
+		expect(count(reader, `${boundKey}+`)).toBe(1);
 	}
 });
 

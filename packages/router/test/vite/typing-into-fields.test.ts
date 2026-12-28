@@ -5,6 +5,7 @@ import { chromium, firefox, webkit, type Browser, type Page } from '@playwright/
 import { afterAll, beforeAll, describe, vi } from 'vitest';
 import { launchBrowser } from '../../../../scripts/test-utils/browser.ts';
 import { startBuiltServer, type BuiltServer } from '../../../../scripts/test-utils/built-server.ts';
+import { libraryFields } from './found-defects/typing/library-fields.ts';
 import { numberFields } from './found-defects/typing/number-fields.ts';
 import { refusedChoices } from './found-defects/typing/refused-choices.ts';
 import { buildProduction, visitPage, writeSharedApp } from './found-defects/write-shared-app.ts';
@@ -17,7 +18,7 @@ let root: string;
 let app: BuiltServer;
 
 beforeAll(async () => {
-	root = await writeSharedApp('markless-typing-into-fields-', [numberFields, refusedChoices]);
+	root = await writeSharedApp('markless-typing-into-fields-', [libraryFields, numberFields, refusedChoices]);
 	await buildProduction(root);
 	app = await startBuiltServer(join(root, '.output/server/index.mjs'), {
 		env: { PATH: process.env.PATH, HOST: '127.0.0.1' },
@@ -46,6 +47,7 @@ describe.each([
 		browser: () => browser,
 		visit: (path: string, run: (page: Page) => Promise<void>) => visitPage(browser, app.origin, path, run),
 	};
+	libraryFields.tests(served);
 	numberFields.tests(served);
 	refusedChoices.tests(served);
 });

@@ -20,32 +20,55 @@ export function escapeInlineScript(value: string): string {
 	return value.replace(/<\/script/gi, '<\\/script');
 }
 
+// A reference and its place in the page's list cost about as much as this many characters.
+const SHORT = 16;
+
 function eachSource(
 	sources: InlineResumerSourceVariants,
 	visit: (text: string) => string,
 ): InlineResumerSourceVariants {
-	const paged = (text: string) =>
-		text.split(INLINE_RESUMER_PAGE_TOKEN).map(visit).join(INLINE_RESUMER_PAGE_TOKEN);
+	const { wakes, census } = sources;
+	// The boots are given the loader and the census as they stand, and those that cancel events share a body: each text is held once.
+	const seen = new Map<string, string>();
+	const once = (text: string) => {
+		if (!seen.has(text)) seen.set(text, visit(text));
+		return seen.get(text)!;
+	};
+	const shared = [wakes?.moduleLoader, census].filter((text) => text !== undefined);
+	const boot = (text: string, at = 0): string =>
+		at < shared.length
+			? text.split(shared[at]!).map((part) => boot(part, at + 1)).join(once(shared[at]!))
+			: text
+					.split(INLINE_RESUMER_PAGE_TOKEN)
+					.map((part) => (part.length > SHORT ? once(part) : part))
+					.join(INLINE_RESUMER_PAGE_TOKEN);
 	const optional = (text: string | undefined) => (text === undefined ? undefined : visit(text));
-	const { wakes } = sources;
 	return {
 		debug: sources.debug,
 		executionLog: sources.executionLog,
 		file: sources.file,
-		event: paged(sources.event),
-		syncPolicy: paged(sources.syncPolicy),
-		graphSyncPolicyOwner: paged(sources.graphSyncPolicyOwner),
-		graphSyncPolicyConsumer: paged(sources.graphSyncPolicyConsumer),
+		census,
+		event: boot(sources.event),
+		syncPolicy: boot(sources.syncPolicy),
+		markPolicy: sources.markPolicy && boot(sources.markPolicy),
+		graphSyncPolicyOwner: boot(sources.graphSyncPolicyOwner),
+		// Only a document with several islands serves it, and no island arrives in one.
+		graphSyncPolicyConsumer: sources.graphSyncPolicyConsumer,
 		defer: optional(sources.defer),
 		wakes: wakes && {
 			selfWake: visit(wakes.selfWake),
 			returnWake: visit(wakes.returnWake),
 			storageWake: visit(wakes.storageWake),
-			moduleLoader: visit(wakes.moduleLoader),
+			moduleLoader: once(wakes.moduleLoader),
 			// Only a page rendered ahead of time serves it, in a whole document.
 			storagePaint: wakes.storagePaint,
 		},
 		globalRelay: optional(sources.globalRelay),
+		// Few pages have a drag, so one that does carries this itself and no other page's file grows.
+		dragData: sources.dragData,
+		// Only a whole document serves these.
+		earlyCapture: sources.earlyCapture,
+		earlyPolicy: sources.earlyPolicy,
 		fieldCapture: optional(sources.fieldCapture),
 		inPlaceCheck: optional(sources.inPlaceCheck),
 		inPlaceNavigation: optional(sources.inPlaceNavigation),

@@ -188,7 +188,7 @@ function slotTargets(owner: Template | Arm, sample: ResumeDomNode): ReadonlyArra
 	targets = [...texts, ...(owner.attributeSlots ?? [])].map((slot, at) => {
 		const path = at < texts.length ? slot.path.slice(0, -1) : slot.path,
 			element = nodeAtPath(nodes, path) as AttributableNode | undefined,
-			address = templateAddress(nodes, path, blocks);
+			address = templateAddress(nodes, path, blocks, slot.fromEnd);
 		return element?.nodeType === 1 && address && (at >= texts.length || element.childNodes?.length === 1)
 			? ([address, element] as const)
 			: undefined;
@@ -216,13 +216,17 @@ function templateAddress(
 	nodes: ReadonlyArray<ResumeDomNode>,
 	path: ReadonlyArray<number>,
 	blocks: ReadonlySet<ResumeDomNode>,
+	fromEnd: ReadonlyArray<number> = [],
 ): number[] | undefined {
 	const address: number[] = [];
 	let siblings = nodes;
-	for (const index of path) {
+	for (const [depth, index] of path.entries()) {
 		const node = siblings[index];
 		if (node?.nodeType !== 1) return;
-		address.push(siblings.slice(0, index).filter((sibling) => sibling.nodeType === 1 || blocks.has(sibling)).length);
+		const steps = siblings.filter((sibling) => sibling.nodeType === 1 || blocks.has(sibling)),
+			step = steps.indexOf(node);
+		// The rows of a list in front of it are only in the live row.
+		address.push(fromEnd.includes(depth) ? step - steps.length : step);
 		siblings = Array.from(node.childNodes ?? []);
 	}
 	return address;

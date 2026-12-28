@@ -55,9 +55,7 @@ export type TooltipTriggerProps = PropsOf<'button'>;
  * report that, so put the tip last and the question never comes up.
  *
  * It stays in the page when the tooltip is hidden - `hidden` decides whether it
- * shows, never an arm - because the trigger points at its minted id and because
- * an elevated element removed from the document while showing leaves the overlay
- * stack's marks behind.
+ * shows, never an arm - because the trigger points at its minted id.
  *
  * Its `position: absolute`, anchor binding and a default `position-area` of
  * `block-start` live in the part's own scoped stylesheet, inside

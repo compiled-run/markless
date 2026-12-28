@@ -1,0 +1,24 @@
+import { shared, state } from '@markless/core';
+
+export interface Run { readonly key: string; readonly text: string }
+export interface Block { readonly key: string; readonly kind: string; readonly runs: readonly Run[] }
+export interface NoteView { readonly id: string; readonly blocks: readonly Block[] }
+export interface TalkView { readonly id: string; readonly note: NoteView; readonly replies: readonly NoteView[] }
+
+const runs = (words: readonly string[]): readonly Run[] => words.map((text, at) => ({ key: `r${at}`, text }));
+const note = (id: string, words: readonly string[]): NoteView => ({ id, blocks: [{ key: 'b', kind: 'p', runs: runs(words) }] });
+const talk = (id: string, words: readonly string[]): TalkView => ({ id, note: note(id, words), replies: [note(`${id}1`, words), note(`${id}2`, words)] });
+
+export const desk = shared(() => {
+	let shown = state<readonly TalkView[]>([talk('a', ['old'])]);
+
+	return {
+		shown,
+		more() {
+			shown = [...shown, talk('c', ['old'])];
+		},
+		renew() {
+			shown = shown.map((one) => talk(one.id, ['new', ' words']));
+		},
+	};
+});

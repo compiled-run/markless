@@ -1,6 +1,6 @@
 import type { JSXForExpression } from '@markless/yuku';
 import type { JSXAttributeItem, Node } from '@markless/yuku/yuku';
-import { childNodes, getIdentifierName } from '../../ast/nodes.ts';
+import { childNodes, getIdentifierName, isFunctionNode } from '../../ast/nodes.ts';
 import { isSpreadAttribute, unwrapExpressionContainer } from '../../ast/tsrx.ts';
 import {
 	graphBindingMap,
@@ -10,7 +10,9 @@ import {
 } from '../../artifact-helpers/graph-paths.ts';
 import { repeatRowBindsName } from './collect-repeat.ts';
 import { resolveSharedInstanceGraphPath } from './collect-shared.ts';
+import { collectGraphDependencies } from './collect-async.ts';
 import { pureCompositeReadSources } from './composite-reads.ts';
+import { inlineRenderLocals, keepsFirstValue } from './render-local-inline.ts';
 import { repeatItemPattern } from './repeat-item-binding.ts';
 import type { WalkState } from './types.ts';
 
@@ -48,17 +50,19 @@ export function firstReactiveRowRead(
 	return scan.found;
 }
 
-/** The first read in a `@for` collection expression that a later write can move. */
+/** The first read a `@for` collection makes, itself or through a function of the component, that a later write can move. */
 export function firstReactiveCollectionRead(
 	collectionNode: Node,
 	state: WalkState,
 ): ReactiveRowRead | null {
-	const scan: Scan = {
-		state,
-		...rowScopeMaps(state),
-		found: null,
-	};
-	scanRowNode(collectionNode, new Set(), scan);
+	const inlined = inlineRenderLocals(collectionNode, state, { inlineFunctions: true });
+	const definitions = inlined.kind === 'inlined' ? inlined.definitions : [];
+	const functions = definitions.some((definition) => keepsFirstValue(definition, state))
+		? []
+		: definitions.filter(isFunctionNode);
+	const scan: Scan = { state, ...rowScopeMaps(state), found: null };
+	for (const { source } of [collectionNode, ...functions].flatMap((node) => collectGraphDependencies(node, state)))
+		classifyRowRead(source, new Set(), scan);
 	return scan.found;
 }
 

@@ -65,11 +65,37 @@ import {
 	resolveSharedInstanceGraphPath,
 	sharedCallbackSlotGraphNodeId,
 } from './semantic-graph/collect-shared.ts';
+import { isUpdateMomentEvent } from '@markless/web/fns/update-moment-names';
 import { asyncKeyInputs, asyncReach } from './paired-async-values.ts';
 import { handlerCatchBoundaryIds, resolveBoundaryRunners } from './public-render/boundary-runner.ts';
 import { forwardedSpreadAttributeUpdates } from './spread-forwarding.ts';
 import { withReadsAfterWrite } from './reads-after-write.ts';
 import { leadingName, standsAlone } from '../artifact-helpers/names.ts';
+import { shortHash } from '../artifact-helpers/short-hash.ts';
+
+type ListedEvent = SymbolResolverInput['payloadArena']['view']['events'][number];
+
+/**
+ * The handler lists (`onClick={[a, b]}`) whose rest a late failure has to stop, by host and event
+ * name. A handler that throws at once already ends its list where it is run; one whose promise
+ * rejects may be answered by a `@catch` first, and then nothing at the run tells it failed.
+ */
+function listsThatCanFailLate(events: ReadonlyArray<ListedEvent>): ReadonlyMap<string, string> {
+	const byHost = new Map<string, ListedEvent[]>();
+	for (const event of events) {
+		if (event.handlerSource === undefined || isUpdateMomentEvent(event.eventName)) continue;
+		const key = `${event.hostNodeId}:${event.eventName}`;
+		byHost.set(key, [...(byHost.get(key) ?? []), event]);
+	}
+	return new Map(
+		[...byHost]
+			.filter(([, list]) =>
+				list.slice(0, -1).some((event) => event.handlerReturnsPromise || event.handlerMayReject),
+			)
+			// Two files' lists can meet on one element, so the name holds more than the host.
+			.map(([key, list]) => [key, shortHash([key, ...list.map((event) => event.handlerSource)].join('\n'))]),
+	);
+}
 
 export function planSymbolResolver(input: SymbolResolverInput): SymbolResolverPlan {
 	const symbols: PlannedSymbol[] = [];
@@ -129,6 +155,7 @@ export function planSymbolResolver(input: SymbolResolverInput): SymbolResolverPl
 			? [...resets, [runner, ...resets.map(([id]) => id!)]]
 			: resets;
 	};
+	const lists = listsThatCanFailLate(input.payloadArena.view.events);
 	const momentWrites: StateLoweringDiagnostic[] = [];
 	for (const event of input.payloadArena.view.events) {
 		if (event.handlerSource === undefined) continue;
@@ -198,6 +225,7 @@ export function planSymbolResolver(input: SymbolResolverInput): SymbolResolverPl
 				? { submitsOnce: true as const }
 				: {}),
 			...(event.fieldReads && !event.relayedPropName && rowNumberHosts.has(event.hostNodeId) ? { rowNumberField: true as const } : {}),
+			...(lists.has(orderKey) ? { inList: lists.get(orderKey)! } : {}),
 			...(event.fieldFollows && !event.relayedPropName ? { fieldFollows: event.fieldFollows } : {}),
 			...(event.fieldReads && !event.relayedPropName
 				? { seesFieldAtEvent: true as const, ...(event.notesFieldWrites && { notesFieldWrites: true as const }) }
@@ -206,8 +234,9 @@ export function planSymbolResolver(input: SymbolResolverInput): SymbolResolverPl
 	}
 
 	for (const edge of input.semanticGraph.componentEdges) {
-		for (const prop of edge.props) {
-			if (prop.kind !== 'callback') continue;
+		for (const edgeProp of edge.props) {
+			const prop = plannedCallback(edgeProp);
+			if (!prop) continue;
 			// A callback prop carries no runtime shared instance either, so a method
 			// it calls is inlined the way an event handler's is.
 			const inlined = inlineSharedMethodCalls(
@@ -251,6 +280,7 @@ export function planSymbolResolver(input: SymbolResolverInput): SymbolResolverPl
 				kind: 'callback-prop',
 				componentEdgeId: edge.id,
 				propName: prop.name,
+				...(prop.answersValue ? { answersValue: true as const } : {}),
 				source,
 				sourceSpan: prop.sourceSpan,
 				parameters: prop.parameters ?? [],
@@ -380,8 +410,8 @@ export function planSymbolResolver(input: SymbolResolverInput): SymbolResolverPl
 	}
 
 	for (const binding of input.semanticGraph.graphBindings) {
-		if (binding.kind !== 'state' || !binding.initializerSource || binding.initialValueKnown)
-			continue;
+		const source = binding.drawnSource ?? (binding.initialValueKnown ? undefined : binding.initializerSource);
+		if (binding.kind !== 'state' || !source) continue;
 		// A shared state adopted from another file reads that file's imports, which symbol-modules carries.
 		const definedIn = sharedDefinitionFilename(binding.id);
 		const moduleImports =
@@ -389,14 +419,14 @@ export function planSymbolResolver(input: SymbolResolverInput): SymbolResolverPl
 				? []
 				: referencedModuleImports(
 						input.semanticGraph.moduleImports,
-						binding.initializerSource,
+						source,
 					);
 		symbols.push({
 			id: `symbol:${nextSymbolId++}`,
 			kind: 'state-initializer',
 			graphNodeId: binding.id,
 			name: binding.name,
-			source: binding.initializerSource,
+			source,
 			...(moduleImports.length > 0 ? { moduleImports } : {}),
 		});
 	}
@@ -625,7 +655,11 @@ export function planBoundSymbolResolver(
 						: [];
 				});
 				if (symbol.kind === 'behavior') {
-					if (!edgeDependentSlots.some((slot) => slotMayRunCallback(slot, componentEdgePath)))
+					// A prop nothing can change is read from the instance it was drawn with.
+					if (
+						!edgeDependentSlots.some((slot) => slotMayRunCallback(slot, componentEdgePath)) &&
+						!captureSlots.some(({ route }) => route.kind === 'graph-reference')
+					)
 						continue;
 				} else if (captureSlots.length !== edgeDependentSlots.length) continue;
 				if (
@@ -1465,6 +1499,26 @@ function ownTurnWrites(
 	return writes.filter(
 		(write) => !handlerContainsWrite(handlerSource, write) || handlerContainsWrite(own, write),
 	);
+}
+
+type EdgeProp = SymbolResolverInput['semanticGraph']['componentEdges'][number]['props'][number];
+
+// A row value a handler of the child reads is a callback too: each read calls it, so it answers with the page as it is then.
+function plannedCallback(
+	prop: EdgeProp,
+): (Exclude<EdgeProp, { readonly kind: 'graph-reference' | 'spread' | 'element-handle-id' }> & { readonly answersValue?: true }) | undefined {
+	if (prop.kind === 'callback') return prop;
+	if (prop.kind !== 'opaque' || !prop.handlerValue) return undefined;
+	const { name, sourceSpan, handlerValue } = prop;
+	return {
+		name,
+		kind: 'callback',
+		source: `() => (${handlerValue.source})`,
+		definitionSpans: handlerValue.definitionSpans,
+		sourceSpan,
+		parameters: [],
+		answersValue: true,
+	};
 }
 
 function eventReads(

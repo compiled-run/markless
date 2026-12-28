@@ -1,10 +1,12 @@
-import { mkdir, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
+import { execFileSync } from 'node:child_process';
+import { chmod, mkdir, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 
 import { describe, expect, test } from 'vitest';
 import { parse } from 'yaml';
 
+import { readJsfbResultsDirectory } from './jsfb-baseline.mjs';
 import { appRootFor } from './prepare-jsfb-markless.mjs';
 
 const workflowPath = join(process.cwd(), '.github/workflows/ci.yml');
@@ -57,20 +59,95 @@ describe('CI benchmark workflow', () => {
 			'run: pnpm bench:jsfb:prepare -- --jsfb-root "$JSFB_ROOT"',
 			fixtureInstall,
 		);
-		const pairedRun = find('- name: Run interleaved baseline/current benchmark pairs');
-		expect(fixturePrepare).toBeLessThan(pairedRun);
-		// Each side's app is copied afresh and built from that side's revision root,
-		// and baseline/current pairs run back-to-back per benchmark so the guard
-		// compares results from the same runner-speed window.
-		const copy = 'prepare-jsfb-markless.mjs" --jsfb-root "$JSFB_ROOT" --built-by';
-		expect(find(`${copy} "$1"`)).toBeLessThan(pairedRun);
-		expect(find(`${copy} "$repo_root"`, pairedRun)).toBeLessThan(
-			find('MARKLESS_REPO_ROOT="$repo_root" node --input-type=module', pairedRun),
+		const timedRun = find('- name: Run interleaved baseline/current benchmark rounds');
+		expect(fixturePrepare).toBeLessThan(timedRun);
+		// Each side's app is copied afresh and built from that side's revision root, once, and kept
+		// for the timing.
+		const copy = find('prepare-jsfb-markless.mjs" --jsfb-root "$JSFB_ROOT" --built-by "$1"');
+		const build = find('MARKLESS_REPO_ROOT="$1" node --input-type=module', copy);
+		const baseline = find('digest "$MARKLESS_BASE_REPO_ROOT"', build);
+		const keptBaseline = find(
+			'cp -R frameworks/keyed/markless "$RUNNER_TEMP/app-baseline"',
+			baseline,
 		);
-		find('run_side baseline "$bench" "$MARKLESS_BASE_REPO_ROOT"', pairedRun);
-		find('run_side current "$bench" "$MARKLESS_REPO_ROOT"', pairedRun);
+		const current = find('digest "$MARKLESS_REPO_ROOT"', keptBaseline);
+		expect(
+			find('cp -R frameworks/keyed/markless "$RUNNER_TEMP/app-current"', current),
+		).toBeLessThan(timedRun);
 		expect(workflow).not.toContain('- name: Install baseline Markless benchmark fixture');
 		expect(workflow).not.toContain('- name: Install current Markless benchmark fixture');
+	});
+
+	// The job runs only in the merge queue, and only when the app changed, so its shell is run here,
+	// with a stand-in for the timer that notes which side's app is in place.
+	test('times both sides back to back in three rounds, swapping the order, and keeps every round', async () => {
+		const workflow = parse(await readFile(workflowPath, 'utf8')) as {
+			jobs: Record<
+				string,
+				{ env: Record<string, string>; steps: Array<{ name?: string; run?: string }> }
+			>;
+		};
+		const { env, steps } = workflow.jobs.benchmark!;
+		const timed = steps.find(
+			(step) => step.name === 'Run interleaved baseline/current benchmark rounds',
+		)!.run!;
+		const root = await mkdtemp(join(tmpdir(), 'jsfb-rounds-'));
+		const at = (...parts: string[]) => join(root, ...parts);
+		try {
+			for (const side of ['baseline', 'current']) {
+				await mkdir(at(`app-${side}`, 'dist'), { recursive: true });
+				await writeFile(at(`app-${side}`, 'dist/side'), side);
+			}
+			await mkdir(at('jsfb/frameworks/keyed'), { recursive: true });
+			await mkdir(at('jsfb/webdriver-ts'), { recursive: true });
+			await mkdir(at('bin'));
+			await writeFile(
+				at('bin/npm'),
+				`#!/bin/bash
+side=$(cat frameworks/keyed/markless/dist/side)
+while [ "$1" != --benchmark ]; do shift; done
+echo "$2 $side" >> "$RUNNER_TEMP/order"
+n=$(grep -c "^$2 $side$" "$RUNNER_TEMP/order")
+mkdir -p webdriver-ts/results webdriver-ts/traces
+echo '{}' > webdriver-ts/traces/trace.json
+echo "{\\"framework\\":\\"markless-keyed\\",\\"benchmark\\":\\"$2row\\",\\"type\\":\\"cpu\\",\\"values\\":{\\"total\\":{\\"median\\":$n,\\"values\\":[$n]}}}" > "webdriver-ts/results/markless-keyed_$2row.json"
+`,
+			);
+			await chmod(at('bin/npm'), 0o755);
+			execFileSync('bash', ['-e', '-c', timed], {
+				cwd: at('jsfb'),
+				env: {
+					...process.env,
+					PATH: `${at('bin')}:${process.env.PATH}`,
+					RUNNER_TEMP: root,
+					MARKLESS_CI_TEMP: at('ci'),
+					MARKLESS_REPO_ROOT: at('repo'),
+					MARKLESS_BASE_REPO_ROOT: at('base-repo'),
+					MARKLESS_JSFB_BASELINE_RESULTS: at('results/base'),
+					MARKLESS_JSFB_RESULTS: at('results/current'),
+					MARKLESS_JSFB_BASELINE_TRACES: at('traces/base'),
+					MARKLESS_JSFB_TRACES: at('traces/current'),
+					MARKLESS_JSFB_CI_COUNT: env.MARKLESS_JSFB_CI_COUNT,
+					MARKLESS_JSFB_CI_ROUNDS: env.MARKLESS_JSFB_CI_ROUNDS,
+					MARKLESS_JSFB_BENCHMARKS: '02_ 03_',
+				},
+				stdio: 'pipe',
+			});
+			const sides = ['baseline', 'current', 'current', 'baseline', 'baseline', 'current'];
+			expect((await readFile(at('order'), 'utf8')).trim().split('\n')).toEqual(
+				['02_', '03_'].flatMap((row) => sides.map((side) => `${row} ${side}`)),
+			);
+			// The stand-in's n-th sample is n, so the middle of all three rounds is 2.
+			for (const side of ['base', 'current']) {
+				expect(
+					await readJsfbResultsDirectory(at('results', side), {
+						framework: 'markless-keyed',
+					}),
+				).toEqual({ '02_row': 2, '03_row': 2 });
+			}
+		} finally {
+			await rm(root, { recursive: true, force: true });
+		}
 	});
 
 	test('timing is skipped, and the guard passes, only when every shard built an app byte-identical to the baseline', async () => {
@@ -99,7 +176,7 @@ describe('CI benchmark workflow', () => {
 		expect(compare.run).toContain('jsfb-bundle-digest.mjs" compare');
 		for (const timed of [
 			'Start JS Framework Benchmark server',
-			'Run interleaved baseline/current benchmark pairs',
+			'Run interleaved baseline/current benchmark rounds',
 		]) {
 			const step = benchmark!.steps.find((candidate) => candidate.name === timed)!;
 			expect(step.if).toBe("steps.bundle.outputs.identical != 'true'");

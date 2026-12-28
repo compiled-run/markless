@@ -84,7 +84,7 @@ async function expectEditServedWhileCompiling(
 	const plugins = markless();
 	const invalidation = releaseAfterInvalidation(plugins[0]!, badgeGate.release);
 	const server = await startServer(fixture.root, fixture.entry, [badgeGate.plugin, ...plugins]);
-	const send = vi.spyOn(server.environments.client.hot, 'send');
+	const reloaded = editDrivenReload(server, fixture.root);
 
 	const staleCompile =
 		requester === 'server render'
@@ -103,7 +103,7 @@ async function expectEditServedWhileCompiling(
 		server.watcher.emit('change', fixture.child);
 	}
 	await invalidation.started;
-	await vi.waitFor(() => expect(editDrivenReloads(send, fixture.root)).toBeGreaterThan(0));
+	await reloaded;
 	await staleCompile.catch(() => undefined);
 
 	const html = await requestHtml(server);
@@ -208,13 +208,20 @@ async function requestHtml(server: ViteDevServer) {
 	return { status: response.status, body: await response.text() };
 }
 
-function editDrivenReloads(send: ReturnType<typeof vi.spyOn>, fixtureRoot: string) {
-	return send.mock.calls.filter(([payload]) => {
-		const message = payload as HotPayload;
-		return (
-			message.type === 'full-reload' &&
-			typeof message.triggeredBy === 'string' &&
-			message.triggeredBy.startsWith(fixtureRoot)
-		);
-	}).length;
+// The reload follows a whole compile, so it has the test's own time limit and no shorter one.
+function editDrivenReload({ environments }: ViteDevServer, fixtureRoot: string): Promise<void> {
+	const { hot } = environments.client;
+	const send = hot.send.bind(hot) as (...args: unknown[]) => void;
+	return new Promise((reloaded) => {
+		vi.spyOn(hot, 'send').mockImplementation((...args: unknown[]) => {
+			send(...args);
+			const message = args[0] as HotPayload;
+			if (
+				message.type === 'full-reload' &&
+				typeof message.triggeredBy === 'string' &&
+				message.triggeredBy.startsWith(fixtureRoot)
+			)
+				reloaded();
+		});
+	});
 }

@@ -1,0 +1,41 @@
+import { state } from '@markless/core';
+
+export interface Item {
+	readonly id: string;
+	readonly isShut: boolean;
+	readonly signs: ReadonlyArray<{ readonly id: string; readonly count: number }>;
+}
+
+function Signs({ signs }: { readonly signs: Item['signs'] }) @{
+	<p>
+		@for (const sign of signs; key sign.id) {
+			<b>{sign.id}{sign.count}</b>
+		}
+	</p>
+}
+
+export function Plain({ item }: { readonly item: Item }) @{
+	const isOpen = state(false);
+
+	<li data-row={item.id}>
+		<input />
+		@if (!item.isShut || isOpen) {
+			<p>
+				@for (const sign of item.signs; key sign.id) {
+					<b>{sign.id}{sign.count}</b>
+				}
+			</p>
+		}
+	</li>
+}
+
+export function Handed({ item }: { readonly item: Item }) @{
+	const isOpen = state(false);
+
+	<li data-row={item.id}>
+		<input />
+		@if (!item.isShut || isOpen) {
+			<Signs signs={item.signs} />
+		}
+	</li>
+}

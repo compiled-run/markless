@@ -61,10 +61,12 @@ import {
 	PROTOCOL_VARY_TEXT,
 } from '@markless/web/fns/keep-parts';
 import {
+	BROWSER_GLOBAL_CODE,
 	MARKLESS_DEV_STALE_CODE_PROPERTY,
 	MARKLESS_DEV_ERROR_EVENT,
-	normalizeMarklessDevError,
+	explainMarklessDevError,
 	renderMarklessDevErrorDocument,
+	type DevErrorPlace,
 } from '@markless/bundler/dev-error';
 import { __marklessDebugBootstrapSource } from '../../../../web/src/debug-channel.ts';
 import { renderPageValues } from '../../../../web/src/render-page-values.ts';
@@ -137,6 +139,8 @@ export interface ServerEntryOptions {
 	readonly dev?: boolean;
 	// In development, the app's folder: an error page names the reader's own line of it.
 	readonly root?: string;
+	// In development, the browser's own global that the app's code reads at a place.
+	readonly browserGlobalAt?: (place: DevErrorPlace) => Promise<string | undefined>;
 	// The app's public base path; the shared link bridge module sits under it.
 	readonly base?: string;
 	readonly navigationEntryPath?: string;
@@ -440,24 +444,32 @@ export function createServerEntry(options: ServerEntryOptions) {
 		};
 	}
 
-	function developmentErrorPayload(url: URL, error: unknown) {
-		return normalizeMarklessDevError(error, {
+	async function developmentErrorPayload(url: URL, error: unknown) {
+		const payload = await explainMarklessDevError(error, {
 			id: `navigation:${url.pathname}`,
 			root: options.root,
+			browserGlobalAt: options.browserGlobalAt,
 		});
+		// The terminal has shown the thrown error alone.
+		const [primary] = payload.diagnostics;
+		if (primary?.code === BROWSER_GLOBAL_CODE)
+			console.error(
+				`${primary.code}: ${primary.message} (${primary.filename}:${primary.line}:${primary.column})\n${primary.why}\n${primary.suggestion}\n${primary.docsUrl}`,
+			);
+		return payload;
 	}
 
-	function developmentErrorScript(url: URL, error: unknown): string {
-		return `<script>window.__MARKLESS_DEV_ERROR__=${escapeScriptJson(developmentErrorPayload(url, error))};dispatchEvent(new Event(${JSON.stringify(MARKLESS_DEV_ERROR_EVENT)}))</script>`;
+	async function developmentErrorScript(url: URL, error: unknown): Promise<string> {
+		return `<script>window.__MARKLESS_DEV_ERROR__=${escapeScriptJson(await developmentErrorPayload(url, error))};dispatchEvent(new Event(${JSON.stringify(MARKLESS_DEV_ERROR_EVENT)}))</script>`;
 	}
 
-	function renderDevelopmentError(url: URL, error: unknown): Response {
+	async function renderDevelopmentError(url: URL, error: unknown): Promise<Response> {
 		const headers = {
 			'cache-control': 'no-store',
 			'content-type': 'text/html;charset=utf-8',
 		};
 		try {
-			return new Response(renderMarklessDevErrorDocument(developmentErrorPayload(url, error)), {
+			return new Response(renderMarklessDevErrorDocument(await developmentErrorPayload(url, error)), {
 				status: 500,
 				headers,
 			});
@@ -565,6 +577,7 @@ export function createServerEntry(options: ServerEntryOptions) {
 				: documentLoads
 					? options.routeSsrModulePreloads
 					: options.routeModulePreloads;
+		const pagePreloads = (fragment ? arrivalPreloads(options) : options.routeSsrModulePreloads)?.[file];
 		const pageArtifact = routedPageArtifact(
 			renderSsr,
 			baseArtifact,
@@ -611,6 +624,7 @@ export function createServerEntry(options: ServerEntryOptions) {
 			options.fragmentSwapModules && {
 				modules: options.fragmentSwapModules,
 				source: options.fragmentPressSource ?? fetchSwapModulesAtPress.toString(),
+				preloaded: pagePreloads?.map((preload) => (typeof preload === 'string' ? preload : preload.href)),
 			},
 			fragment ? undefined : options.routeIdleModulePreloads?.[file],
 			fragment || !options.routeIdleFiles?.[file]
@@ -665,9 +679,7 @@ export function createServerEntry(options: ServerEntryOptions) {
 			resumeModuleUrl: options.resumeEntryPath ?? baseArtifact?.resumeModuleUrl,
 			modulePreloads: (html: string, resumes: boolean) =>
 				landingModulePreloads(
-					resumes
-						? (fragment ? arrivalPreloads(options) : options.routeSsrModulePreloads)?.[file]
-						: undefined,
+					resumes ? pagePreloads : undefined,
 					linkBridges?.[html.includes('href="#/') ? 1 : 0],
 				),
 		};
@@ -752,7 +764,7 @@ export function createServerEntry(options: ServerEntryOptions) {
 					for await (const chunk of stream.appends()) {
 						if (cancelled) return;
 						const late = loads.takeUncaught();
-						const shown = late ? developmentErrorScript(url, late.error) : '';
+						const shown = late ? await developmentErrorScript(url, late.error) : '';
 						controller.enqueue(encoder.encode(chunk + shown + appendEnd));
 					}
 				} catch (error) {
@@ -957,7 +969,12 @@ function routedPageArtifact(
 	};
 }
 
-type SwapModulesAtPress = { readonly modules: FragmentSwapModules; readonly source: string };
+type SwapModulesAtPress = {
+	readonly modules: FragmentSwapModules;
+	readonly source: string;
+	// What the page loads anyway: a page that keeps state preloads the runtime the swap modules import.
+	readonly preloaded?: readonly string[] | undefined;
+};
 
 function updateQueryInPlaceScript(options: ServerEntryOptions): string {
 	const args = [
@@ -980,6 +997,7 @@ function swapModulesAtPress(output: RenderOutput, swap: SwapModulesAtPress): str
 			: []),
 		...((output as { readonly keptState?: true }).keptState ? kept : []),
 	]);
+	for (const file of swap.preloaded ?? []) files.delete(file);
 	if (files.size === 0) return '';
 	return `<script type="application/json" ${SWAP_MODULES_SCRIPT_ATTRIBUTE}>${escapeScriptJson([...files])}</script><script>(${swap.source})(document,${JSON.stringify(SWAP_MODULES_SCRIPT_ATTRIBUTE)},${FRAGMENT_HOVER_DWELL_MS})</script>`;
 }

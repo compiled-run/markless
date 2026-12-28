@@ -1,6 +1,6 @@
 import { parse } from '@markless/yuku';
 import MagicString from 'magic-string';
-import type { CollectionLoader } from '../collection-loader.ts';
+import type { CollectionLoader, IconApp } from '../collection-loader.ts';
 import type { ResolvedIconsOptions } from '../options.ts';
 import {
 	cleanImports,
@@ -46,6 +46,7 @@ export async function transformTsrx(
 	options: ResolvedIconsOptions,
 	loader: CollectionLoader,
 	diagnostic?: (message: string) => void,
+	app?: IconApp,
 ): Promise<string | undefined> {
 	if (!mayContainIconTags(source, options)) return undefined;
 	const result = parse(source);
@@ -98,7 +99,7 @@ export async function transformTsrx(
 				`@markless/ui: ${file}: <${tag}> sits inside <${outer.tag}>; an icon tag cannot contain another icon tag`,
 			);
 		}
-		const icon = await loader.icon(prefix, member.parts[1]!, file, pack, diagnostic);
+		const icon = await loader.icon(prefix, member.parts[1]!, file, pack, diagnostic, app);
 		const closing = element.closingElement as Node | null;
 		const attributes = attributeSpans((opening.attributes as Node[]) ?? []);
 		const replacement = renderSvg({

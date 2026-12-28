@@ -496,9 +496,8 @@ test('creates a minimal Markless Router app with TSUI pages and Nitro-backed dep
 	});
 	expect(tsconfig.include).toEqual([
 		'.output/markless/types/routes.d.ts',
-		'document.tsui',
-		'pages',
-		'vite.config.ts',
+		'**/*.ts',
+		'**/*.tsui',
 	]);
 	await expect(exists(join(appRoot, 'markless-router-env.d.ts'))).resolves.toBe(false);
 	expect(viteConfig).not.toContain('markless-router-env');
@@ -533,7 +532,7 @@ test('packs no repository agent configuration templates', async () => {
 	expect(packedPaths).not.toContain('templates/common/.gitignore');
 }, 30_000);
 
-test('every starter type-checks exactly the files and folders it writes, with the TypeScript 7 editor setup', async () => {
+test('every starter type-checks every .ts and .tsui file, with the TypeScript 7 editor setup', async () => {
 	for (const starter of STARTER_CHOICES.map((choice) => choice.value)) {
 		const root = await makeWorkspace();
 		await new CreateProgram().run(
@@ -552,11 +551,12 @@ test('every starter type-checks exactly the files and folders it writes, with th
 		]);
 		expect(tsconfig, starter).not.toHaveProperty('tsrx');
 		expect(tsconfig.compilerOptions.plugins, starter).toBeUndefined();
-		const [routeTypes, ...written] = tsconfig.include;
-		expect(routeTypes, starter).toBe('.output/markless/types/routes.d.ts');
-		for (const path of written) {
-			await expect(exists(join(appRoot, path)), `${starter} ${path}`).resolves.toBe(true);
-		}
+		// A folder's name takes in no .tsui file, and TypeScript leaves out node_modules and folders that start with a dot.
+		expect(tsconfig.include, starter).toEqual([
+			'.output/markless/types/routes.d.ts',
+			'**/*.ts',
+			'**/*.tsui',
+		]);
 		const settings = JSON.parse(
 			await readFile(join(appRoot, '.vscode/settings.json'), 'utf-8'),
 		) as Record<string, unknown>;
@@ -572,32 +572,6 @@ test('every starter type-checks exactly the files and folders it writes, with th
 			'TypeScriptTeam.native-preview',
 		]);
 	}
-	const includes = async (starter: string) => {
-		const root = await makeWorkspace();
-		await new CreateProgram().run(
-			['typed-app', '--starter', starter, '--no-install', '--no-git'],
-			runtime(root),
-		);
-		return (
-			JSON.parse(await readFile(join(root, 'typed-app/tsconfig.json'), 'utf-8')) as {
-				include: string[];
-			}
-		).include.slice(1);
-	};
-	expect(await includes('full-stack')).toEqual([
-		'api',
-		'document.tsui',
-		'middleware',
-		'pages',
-		'test',
-		'vite.config.ts',
-	]);
-	expect(await includes('docs')).toEqual([
-		'components',
-		'document.tsui',
-		'pages',
-		'vite.config.ts',
-	]);
 });
 
 test('generates app and full-stack status pages under pages', async () => {
@@ -619,7 +593,6 @@ test('generates app and full-stack status pages under pages', async () => {
 			await expect(exists(join(appRoot, 'pages/500.tsui'))).resolves.toBe(true);
 			await expect(exists(join(appRoot, '404.tsui'))).resolves.toBe(false);
 			await expect(exists(join(appRoot, '500.tsui'))).resolves.toBe(false);
-			expect(tsconfigJson).toContain('"pages"');
 			expect(tsconfigJson).toContain('"package": "@markless/compiler"');
 			expect(tsconfigJson).not.toContain('"404.tsui"');
 			expect(tsconfigJson).not.toContain('"500.tsui"');

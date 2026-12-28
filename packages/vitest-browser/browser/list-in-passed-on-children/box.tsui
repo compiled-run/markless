@@ -1,0 +1,6 @@
+export default function Box({ children }: { children?: unknown }) @{
+	<section>
+		<h2>box</h2>
+		{children}
+	</section>
+}

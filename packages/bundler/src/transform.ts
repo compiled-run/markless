@@ -24,6 +24,7 @@ import {
 	importedEmptyArmSlots,
 	importedRowBranchMints,
 	importedRowTextRuns,
+	importedTextBesideRows,
 	importedRowComponentMints,
 	importedRowSlotReaders,
 	importedRowTemplateMints,
@@ -48,7 +49,6 @@ import {
 } from '@markless/compiler';
 import {
 	PROTOCOL_EVENT_ACTION_KIND,
-	PROTOCOL_IDLE_EVENT_NAME,
 	createStorageSeedMetadataFromGraphNodeId,
 	jsonSourceWithNonFiniteNumbers,
 	type ProtocolStatePayload,
@@ -819,6 +819,7 @@ export async function transformTsrxModuleWithPrerenderWakeClosure(
 		linkedNestedRowCollections: importedNestedRowCollections(input.importedModuleInterfaces),
 		linkedRowBranches: importedRowBranchMints(input.importedModuleInterfaces),
 		linkedRowTextRuns: importedRowTextRuns(input.importedModuleInterfaces),
+		linkedTextBesideRows: importedTextBesideRows(input.importedModuleInterfaces),
 		linkedEmptyArmSlots: importedEmptyArmSlots(input.importedModuleInterfaces),
 		rosterDerivation,
 		hasLiveSharedState,
@@ -976,6 +977,7 @@ export async function transformTsrxModuleWithPrerenderWakeClosure(
 							linkedNestedRowCollections: importedNestedRowCollections(input.importedModuleInterfaces),
 							linkedRowBranches: importedRowBranchMints(input.importedModuleInterfaces),
 							linkedRowTextRuns: importedRowTextRuns(input.importedModuleInterfaces),
+							linkedTextBesideRows: importedTextBesideRows(input.importedModuleInterfaces),
 							linkedEmptyArmSlots: importedEmptyArmSlots(input.importedModuleInterfaces),
 							prerenderTriggerGroups: prerenderTriggerGroups.map((group, index) => ({
 								...group,
@@ -1160,6 +1162,7 @@ export async function transformTsrxModuleWithPrerenderWakeClosure(
 		linkedNestedRowCollections: importedNestedRowCollections(input.importedModuleInterfaces),
 		linkedRowBranches: importedRowBranchMints(input.importedModuleInterfaces),
 		linkedRowTextRuns: importedRowTextRuns(input.importedModuleInterfaces),
+		linkedTextBesideRows: importedTextBesideRows(input.importedModuleInterfaces),
 		linkedEmptyArmSlots: importedEmptyArmSlots(input.importedModuleInterfaces),
 		clientOutput: input.clientOutput ?? 'full',
 		executionLog: input.executionLog,
@@ -1197,7 +1200,9 @@ export async function transformTsrxModuleWithPrerenderWakeClosure(
 		),
 		hasLiveSharedState,
 		storageCells,
-		hasIdleEvents: moduleHasIdleEvents(compiled.semanticGraph),
+		rootWakesAtIdle: compiled.moduleGraphInterface.render.components.some(
+			(component) => component.componentName === compiled.renderData.root?.componentName && component.idleRecords === true,
+		),
 		globalEventNames: moduleGlobalEventNames(compiled.semanticGraph),
 		fieldReads: moduleFieldReads(compiled.semanticGraph),
 		runtimeDemandMap: compiled.runtimeDemandMap,
@@ -1576,6 +1581,7 @@ async function prerenderDataModuleSource(
 	let namesAttributes = false;
 	let routesSpreads = false;
 	let filesRowSpreads = false;
+	let filesOwnIds = false;
 	let readsShared = false;
 	for (const definition of compiled.publicRenderModule.componentDefinitions) {
 		const {
@@ -1604,6 +1610,7 @@ async function prerenderDataModuleSource(
 			}>;
 			readonly residueReaderDeclarations?: ReadonlyArray<string>;
 			readonly rootsWidget?: boolean;
+			readonly edges?: ReadonlyArray<{ readonly ownIds?: unknown }>;
 			readonly initialValues?: RenderDataArtifact['initialValues'];
 			readonly initializerResidues?: Readonly<Record<string, string>>;
 		};
@@ -1667,6 +1674,8 @@ async function prerenderDataModuleSource(
 		if (spreadsAttributes) namesAttributes = true;
 		if (spreadsProps) routesSpreads = true;
 		if (spreadsInRows) filesRowSpreads = true;
+		const givesOwnIds = record.edges?.some((edge) => edge.ownIds) === true;
+		if (givesOwnIds) filesOwnIds = true;
 		const functions = [
 			...(place === undefined
 				? []
@@ -1676,6 +1685,7 @@ async function prerenderDataModuleSource(
 			...(spreadsAttributes ? ['attributeName:marklessAttributeName'] : []),
 			...(spreadsProps ? ['spreadRoutes:marklessSpreadRoutes'] : []),
 			...(spreadsInRows ? ['rowSpreads:marklessRowSpreads'] : []),
+			...(givesOwnIds ? ['fileOwnIds:marklessFileOwnIds'] : []),
 			...(initializers.size
 				? [
 						`initializers:{${[...initializers].map(([id, local]) => `${JSON.stringify(id)}:${local}`).join(',')}}`,
@@ -1743,6 +1753,7 @@ async function prerenderDataModuleSource(
 			? ["import { marklessAttributeName } from '@markless/web/fns/attribute-name';"]
 			: []),
 		...(filesRowSpreads ? ["import { marklessRowSpreads } from '@markless/web/fns/row-spreads';"] : []),
+		...(filesOwnIds ? ["import { marklessFileOwnIds } from '@markless/web/fns/own-ids';"] : []),
 		...(routesSpreads
 			? ["import { marklessSpreadRoutes } from '@markless/web/fns/spread-routes';"]
 			: []),
@@ -2035,7 +2046,9 @@ async function compileWithBlockingDiagnostics(input: CompiledTransformInput) {
 					) ||
 						routerRendered(input, compiled, diagnostic.decidedByProps.componentName) ||
 						(!diagnostic.decidedByProps.readsGlobals &&
-							(input.dev !== true || diagnostic.decidedByProps.props.length === 0)))),
+							(input.dev !== true ||
+								diagnostic.decidedByProps.atCallers === true ||
+								diagnostic.decidedByProps.props.length === 0)))),
 		),
 		blockingDiagnostics: moduleDiagnostics(compiled).filter(
 			(diagnostic) => diagnostic.severity === 'error',
@@ -2422,12 +2435,6 @@ function moduleGlobalEventNames(graph: {
 			graph.events.flatMap((event) => (protocolGlobalEvent(event.eventName) ? [event.eventName] : [])),
 		),
 	];
-}
-
-function moduleHasIdleEvents(graph: {
-	readonly events: ReadonlyArray<{ readonly eventName: string }>;
-}): boolean {
-	return graph.events.some((event) => event.eventName === PROTOCOL_IDLE_EVENT_NAME);
 }
 
 async function resolvedStylesheetImports(

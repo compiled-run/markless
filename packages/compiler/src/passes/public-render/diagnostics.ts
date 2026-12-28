@@ -159,7 +159,9 @@ export type KeyedRepeatRowValueUnpaintedCause =
 			readonly unplaced: { readonly read: string; readonly cause: 'beside-text' | 'uncounted' } | null;
 	  }
 	/** Text beside content that can bring text of its own, which a write could not tell apart. */
-	| { readonly kind: 'beside-nodes' };
+	| { readonly kind: 'beside-nodes' }
+	/** A value among the children the row passes to a component. */
+	| { readonly kind: 'children'; readonly componentName: string };
 
 // A row value reading page state with no row markup to patch it would keep the served value forever.
 export function keyedRepeatRowValueUnpaintedDiagnostic(input: {
@@ -176,6 +178,8 @@ export function keyedRepeatRowValueUnpaintedDiagnostic(input: {
 	if (input.cause.kind === 'constant-list')
 		return constantListValueDiagnostic({ ...input, value, unplaced: input.cause.unplaced });
 	if (input.cause.kind === 'beside-nodes') return textBesideNodesDiagnostic({ ...input, value });
+	if (input.cause.kind === 'children')
+		return childrenValueDiagnostic({ ...input, value, componentName: input.cause.componentName });
 	const between = input.cause.kind === 'between-lists';
 	return {
 		code: KEYED_REPEAT_ROW_VALUE_UNPAINTED_CODE,
@@ -232,6 +236,33 @@ function constantListValueDiagnostic(input: {
 						: unplaced
 							? 'Put the element in front of that component or list, or wrap the component or list in an element of its own.'
 							: 'Move the row into a component of its own and pass it the value as a prop.',
+			},
+		],
+		docsUrl: `https://markless.dev/errors/${KEYED_REPEAT_ROW_VALUE_UNPAINTED_CODE}`,
+	};
+}
+
+function childrenValueDiagnostic(input: {
+	readonly itemName: string;
+	readonly value: string;
+	readonly source: string;
+	readonly componentName: string;
+	readonly node: Node;
+	readonly filename: string;
+}): CompilerDiagnostic {
+	return {
+		code: KEYED_REPEAT_ROW_VALUE_UNPAINTED_CODE,
+		severity: 'error',
+		phase: PUBLIC_RENDER_PHASE,
+		title: 'This value in a @for row never updates in the browser',
+		message: `This @for row over ${input.itemName} ${input.value} among the children it passes to <${input.componentName}>, and that reads page state. The browser cannot draw those children again, so neither they nor the props of <${input.componentName}> would follow the state.`,
+		why: 'The browser updates a row that renders a component by drawing the row again. Children that read page state directly cannot be drawn there, so the whole row would keep what the server rendered.',
+		primarySpan: sourceSpan(input.node, input.filename),
+		passId: PUBLIC_RENDER_PLAN_PASS_ID,
+		artifactKeys: ['publicRenderPlan'],
+		suggestions: [
+			{
+				message: `Move the element that shows \`${input.source}\` into a component of its own and pass it the value as a prop, or pass the value to <${input.componentName}> as a prop and show it there.`,
 			},
 		],
 		docsUrl: `https://markless.dev/errors/${KEYED_REPEAT_ROW_VALUE_UNPAINTED_CODE}`,

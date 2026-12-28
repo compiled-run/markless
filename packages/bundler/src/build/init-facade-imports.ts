@@ -155,7 +155,7 @@ export function collapseInitFacadeImports(bundle: Record<string, unknown>): Read
 }
 
 // Getters over the target's live bindings, and only the ones destructured: handing on
-// the whole namespace would let the preload-helper removal see reads it cannot rule out.
+// the whole namespace would hide which exports the importer reads.
 function requestSource(importer: Chunk, facade: Facade, keys: readonly Key[]): string {
 	const path = relative(dirname(importer.fileName), facade.target.fileName);
 	const member = (name: string) =>

@@ -17,15 +17,16 @@ export default function Page() @{
 	</ul>
 }`,
 	});
-	const { source, kind, readsRow } = compiled.semanticGraph.componentEdges[0]!.props[0] as {
+	const { source, kind, readsRow, rowRead } = compiled.semanticGraph.componentEdges[0]!.props[0] as {
 		readonly source: string;
 		readonly kind: string;
 		readonly readsRow?: true;
+		readonly rowRead?: object;
 	};
 	return {
 		source,
 		kind,
-		readsRow,
+		readsRow: readsRow === true || rowRead !== undefined,
 		errors: collectTsrxModuleDiagnostics(compiled).filter(
 			({ severity }) => severity === 'error',
 		),
@@ -33,21 +34,21 @@ export default function Page() @{
 }
 
 for (const [name, row, source] of [
-	['a const', 'const size = item.size; <li><Count value={size} /></li>', '((item.size))'],
+	['a const', 'const size = item.size; <li><Count value={size} /></li>', 'item.size'],
 	[
 		'a const used in a sum',
 		'const size = item.size; <li><Count value={size + 1} /></li>',
-		'((item.size) + 1)',
+		'(item.size) + 1',
 	],
 	[
 		'a const made from another',
 		'const size = item.size; const more = size + 1; <li><Count value={more} /></li>',
-		'(((item.size) + 1))',
+		'(item.size) + 1',
 	],
 	[
 		'a const of an @if in the row',
 		'<li>@if (item.size) { const more = item.size + 1; <Count value={more} /> }</li>',
-		'((item.size + 1))',
+		'item.size + 1',
 	],
 ] as const)
 	test(`${name} reaches the component as what it is made from, and follows the row's item`, async () => {
@@ -63,7 +64,7 @@ test('a const over page state alone reaches the component as a value that follow
 	expect(await valueProp('const next = unit + 1; <li><Count value={next} /></li>')).toMatchObject(
 		{
 			kind: 'graph-reference',
-			readsRow: undefined,
+			readsRow: false,
 			errors: [],
 		},
 	);

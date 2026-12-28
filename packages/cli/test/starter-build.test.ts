@@ -151,6 +151,31 @@ test('a closed starter dev server leaves nothing writing into its app', async ()
 	expect(existsSync(nitroDir)).toBe(false);
 }, 60_000);
 
+test('a path alias in the tsconfig of a new app reaches a component from a page', async () => {
+	const appRoot = await scaffold('minimal');
+	const edit = async (file: string, from: string, to: string) => {
+		const text = await readFile(join(appRoot, file), 'utf8');
+		expect(text).toContain(from);
+		await writeFile(join(appRoot, file), text.replace(from, to));
+	};
+	await edit('tsconfig.json', '"compilerOptions": {', '"compilerOptions": {\n\t\t"paths": { "~/*": ["./*"] },');
+	await edit('vite.config.ts', 'plugins:', 'resolve: { tsconfigPaths: true },\n\tplugins:');
+	await mkdir(join(appRoot, 'components'));
+	await writeFile(
+		join(appRoot, 'components/Note.tsui'),
+		'export default function Note() @{\n\t<p>reached by its alias</p>\n}\n',
+	);
+	await writeFile(
+		join(appRoot, 'pages/note.tsui'),
+		"import Note from '~/components/Note.tsui';\n\nexport default function NotePage() @{\n\t<main>\n\t\t<Note />\n\t</main>\n}\n",
+	);
+	await check(appRoot);
+	expect(await build(appRoot)).toEqual([]);
+	const server = await startBuiltServer(join(appRoot, '.output/server/index.mjs'), { cwd: appRoot });
+	cleanups.push(() => server.close());
+	expect(await (await fetch(new URL('/note', server.origin))).text()).toContain('reached by its alias');
+}, 120_000);
+
 test.each(STARTER_CHOICES.map((choice) => choice.value))(
 	'a freshly scaffolded %s starter builds with its own vite config and serves its pages',
 	async (starter) => {
@@ -197,7 +222,7 @@ test("a freshly scaffolded full-stack starter's test script calls its api handle
 	expect(existsSync(join(appRoot, 'node_modules/.nitro'))).toBe(false);
 }, 60_000);
 
-test('a type error in a .tsui fails the scaffold check at its file, line and column, and passes once fixed', async () => {
+test('a type error in a .tsui, or in a .ts nothing imports, fails the scaffold check at its file, line and column, and passes once fixed', async () => {
 	const appRoot = await scaffold('minimal');
 	await mkdir(join(appRoot, 'components'));
 	await writeFile(
@@ -221,6 +246,10 @@ export default function Home() @{
 	</main>
 }
 `;
+	const endpoint = (total: string) =>
+		`const total: number = ${total};\n\nexport default () => Response.json({ total });\n`;
+	await mkdir(join(appRoot, 'api'));
+	await writeFile(join(appRoot, 'api/total.get.ts'), endpoint("'many'"));
 	await writeFile(join(appRoot, 'pages/index.tsui'), page('"many"', 'visit'));
 
 	const failure = await check(appRoot).then(
@@ -231,7 +260,11 @@ export default function Home() @{
 		"pages/index.tsui(8,25): error TS2322: Type 'string' is not assignable to type 'number'.",
 	);
 	expect(failure).toContain("pages/index.tsui(9,43): error TS2552: Cannot find name 'visit'.");
+	expect(failure).toContain(
+		"api/total.get.ts(1,7): error TS2322: Type 'string' is not assignable to type 'number'.",
+	);
 
+	await writeFile(join(appRoot, 'api/total.get.ts'), endpoint('3'));
 	await writeFile(join(appRoot, 'pages/index.tsui'), page('{3}', 'visits'));
 	await check(appRoot);
 }, 60_000);

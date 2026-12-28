@@ -23,6 +23,8 @@ let slowly: Server;
 let origin: string;
 // How long every answer waits before it starts, and again halfway.
 let pauseMs = 0;
+// How long every answer waits before it starts, and then arrives at once: a busy server, or one far away.
+let lateMs = 0;
 
 beforeAll(async () => {
 	root = await mkdtemp(join(tmpdir(), 'markless-link-speed-'));
@@ -51,7 +53,7 @@ beforeAll(async () => {
 		request.pipe(
 			ask(new URL(url!, built.origin), { method, headers }, async (answer) => {
 				const body = Buffer.concat(await answer.toArray());
-				if (pauseMs) await new Promise((done) => setTimeout(done, pauseMs));
+				if (pauseMs || lateMs) await new Promise((done) => setTimeout(done, pauseMs + lateMs));
 				response.writeHead(answer.statusCode!, answer.headers);
 				if (pauseMs && body.length > 1) {
 					response.write(body.subarray(0, body.length / 2));
@@ -85,6 +87,7 @@ describe.each([
 
 	async function visit(stop: number, pause: number) {
 		pauseMs = pause;
+		lateMs = 0;
 		const page = await browser.newPage();
 		const asked: string[] = [];
 		page.on('request', (request) => {
@@ -120,6 +123,16 @@ describe.each([
 		const visitor = await visit(0, 100);
 		await visitor.notAheadOf(0);
 		pauseMs = 0;
+		await visitor.next(1);
+		await visitor.aheadOf(1);
+		await visitor.page.close();
+	});
+
+	test('a server that answers late over a fast link does not keep the link slow', async () => {
+		const visitor = await visit(0, 100);
+		await visitor.notAheadOf(0);
+		pauseMs = 0;
+		lateMs = 150;
 		await visitor.next(1);
 		await visitor.aheadOf(1);
 		await visitor.page.close();

@@ -23,6 +23,7 @@ type RowMintFlag =
 	| 'rowArmMint'
 	| 'rowTextRuns'
 	| 'emptyArmSlots'
+	| 'textBesideRows'
 	| 'stateBranch';
 
 /** Components whose tree rebuilds rows through a render-data reader, transitively through imports. */
@@ -64,7 +65,8 @@ export function rowTemplateMintComponents(
 		| 'rowBranchMint'
 		| 'rowArmMint'
 		| 'rowTextRuns'
-		| 'emptyArmSlots' = 'rowTemplateMint',
+		| 'emptyArmSlots'
+		| 'textBesideRows' = 'rowTemplateMint',
 ): ReadonlySet<string> {
 	// A plain row record names no component, so every component of its module may own it.
 	const owns = (input.protocolView.keyedRepeats ?? []).some((repeat) =>
@@ -82,6 +84,8 @@ export function rowTemplateMintComponents(
 				? rowsWriteTextRuns(repeat)
 				: flag === 'emptyArmSlots'
 					? emptyArmShowsValues(repeat)
+				: flag === 'textBesideRows'
+					? repeat.textBeside !== undefined
 					: (repeat.rowTemplate ?? repeat.emptyArm) !== undefined,
 	);
 	return withComposingComponents(new Set(owns ? componentNames : []), input, flag);
@@ -131,6 +135,7 @@ export function withRowSlotReaders(
 	const drawingArms = rowTemplateMintComponents(input, componentNames, 'rowArmMint');
 	const texting = rowTemplateMintComponents(input, componentNames, 'rowTextRuns');
 	const emptyArms = rowTemplateMintComponents(input, componentNames, 'emptyArmSlots');
+	const besideText = rowTemplateMintComponents(input, componentNames, 'textBesideRows');
 	if (
 		reading.size === 0 &&
 		minting.size === 0 &&
@@ -139,7 +144,8 @@ export function withRowSlotReaders(
 		collecting.size === 0 &&
 		flipping.size === 0 &&
 		texting.size === 0 &&
-		emptyArms.size === 0
+		emptyArms.size === 0 &&
+		besideText.size === 0
 	)
 		return moduleGraphInterface;
 	return {
@@ -166,6 +172,7 @@ export function withRowSlotReaders(
 				...(flipping.has(component.componentName) ? { rowBranchMint: true as const } : {}),
 				...(texting.has(component.componentName) ? { rowTextRuns: true as const } : {}),
 				...(emptyArms.has(component.componentName) ? { emptyArmSlots: true as const } : {}),
+				...(besideText.has(component.componentName) ? { textBesideRows: true as const } : {}),
 			})),
 		},
 	};
@@ -258,5 +265,14 @@ export function importedEmptyArmSlots(
 ): boolean {
 	return Object.values(importedModuleInterfaces ?? {}).some((moduleInterface) =>
 		moduleInterface.render.components.some((component) => component.emptyArmSlots === true),
+	);
+}
+
+/** Whether any component a module imports holds a list that text follows, in its tree. */
+export function importedTextBesideRows(
+	importedModuleInterfaces: Readonly<Record<string, ModuleGraphInterfaceArtifact>> | undefined,
+): boolean {
+	return Object.values(importedModuleInterfaces ?? {}).some((moduleInterface) =>
+		moduleInterface.render.components.some((component) => component.textBesideRows === true),
 	);
 }

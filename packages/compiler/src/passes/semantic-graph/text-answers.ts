@@ -1,6 +1,6 @@
 import type { Node } from '@markless/yuku/yuku';
 import type { SourceSpan } from '../../artifacts.ts';
-import { isFunctionNode, memberKey, returnedExpressions, unwrapTypeAssertion } from '../../ast/nodes.ts';
+import { isFunctionNode, memberKey, returnedExpressions, staticKey, unwrapTypeAssertion } from '../../ast/nodes.ts';
 import { soleDefinition, type ModuleSemantics } from './shared-ast.ts';
 
 // Only a string has these, and each answers with one.
@@ -68,6 +68,7 @@ export function answersText(semantic: ModuleSemantics, expression: Node | undefi
 				return returned.length > 0 && returned.every(answers);
 			}
 			case 'MemberExpression': {
+				if (memberKey(node) === 'value' && isEventField(semantic, node.object)) return true;
 				const path = staticPath(node);
 				return !!path && isTextState(path);
 			}
@@ -76,6 +77,26 @@ export function answersText(semantic: ModuleSemantics, expression: Node | undefi
 		}
 	};
 	return answers(expression);
+}
+
+// `event.target` and `event.currentTarget` of a handler, also taken apart or behind a const.
+function isEventField(semantic: ModuleSemantics, value: Node): boolean {
+	const node = unwrapTypeAssertion(value);
+	if (node?.type === 'ChainExpression') return isEventField(semantic, node.expression);
+	const isField = (key: string | null) => key === 'target' || key === 'currentTarget';
+	const isParameter = (declared: Node | undefined) => {
+		const owner = declared && semantic.parentOf(declared);
+		return isFunctionNode(owner) && owner.params[0] === declared;
+	};
+	const declared = (name: Node | undefined) => {
+		const [only, ...others] = (name?.type === 'Identifier' && semantic.referenceOf(name)?.binding?.declarations) || [];
+		return others.length === 0 ? only : undefined;
+	};
+	if (node?.type === 'MemberExpression') return isField(memberKey(node)) && isParameter(declared(unwrapTypeAssertion(node.object)));
+	const own = declared(node);
+	const parent = own && semantic.parentOf(own);
+	if (parent?.type === 'VariableDeclarator') return parent.id === own && !!parent.init && isEventField(semantic, parent.init);
+	return parent?.type === 'Property' && parent.value === own && isField(staticKey(parent.key, parent.computed)) && isParameter(semantic.parentOf(parent) ?? undefined);
 }
 
 function isComputedCall(semantic: ModuleSemantics, { callee }: Extract<Node, { type: 'CallExpression' }>): boolean {

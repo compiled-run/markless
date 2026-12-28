@@ -1,0 +1,20 @@
+import { computed, state } from '@markless/core';
+
+export default function Page() @{
+	let last = state(0);
+	let user = state({ name: 'ann', tags: [] as string[] });
+	let rows = state([1]);
+	const double = computed(() => last * 2);
+	for (const each of [38, 39]) last = each;
+	user.name = 'bob';
+	user.tags.push('new');
+	rows = [...rows, 2];
+	<div>
+		<b data-last>{last}</b>
+		<b data-double>{double}</b>
+		<b data-user>{user.name}:{user.tags.length}</b>
+		<b data-if>@if (last > 5) { <u>big</u> } @else { <u>small</u> }</b>
+		<ul>@for (const row of rows; key row) { <li>{row}</li> }</ul>
+		<button data-add onClick={() => { last++; rows.push(3); }}>add</button>
+	</div>
+}

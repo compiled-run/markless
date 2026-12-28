@@ -326,8 +326,8 @@ const loaderObjectsByChunk = new WeakMap<
 	{ code: string; objects: LoaderObject[] }
 >();
 
-// A packed resolver loads each symbol through `"<symbol id>": () => import("<chunk>")`, possibly behind Vite's
-// preload helper; a loader with no import() reads a module Rolldown placed in the resolver's own chunk.
+// A packed resolver loads each symbol through `"<symbol id>": () => import("<chunk>")`, possibly held
+// back by a stylesheet; a loader with no import() reads a module Rolldown placed in the resolver's own chunk.
 // Several resolvers can share a chunk and their symbol ids, so a table owns the first loader object after it.
 function tableLoaderTargets(
 	chunk: GeneratedChunk,

@@ -48,7 +48,7 @@ export function createRenderData(input: {
 		root: semanticGraph.markup.root,
 		chunks: semanticGraph.markup.chunks,
 		// What the build alone asks of an element stays out of the page.
-		hosts: semanticGraph.hostNodes.map(({ inputType: _inputType, ...host }) => ({ ...host, hostNodeId: host.id })),
+		hosts: semanticGraph.hostNodes.map(({ inputType: _inputType, inputReadonly: _inputReadonly, ...host }) => ({ ...host, hostNodeId: host.id })),
 		initialValues: semanticGraph.graphBindings.flatMap((binding) =>
 			initialValue(binding, symbolResolver),
 		),
@@ -117,7 +117,7 @@ function initialValue(
 			: [];
 	}
 	if (binding.kind !== 'state') return [];
-	if (binding.initialValueKnown === true || !binding.initializerSource) {
+	if (!binding.drawnSource && (binding.initialValueKnown === true || !binding.initializerSource)) {
 		return binding.initialValueKnown === true || 'initialValue' in binding
 			? [{ graphNodeId: binding.id, value: { kind: 'constant', value: binding.initialValue } }]
 			: [];
@@ -378,6 +378,7 @@ function repeatRecord(
 		...(rowRange ? { rowRange: true as const } : {}),
 		...(rowStartOffset === 0 ? {} : { rowStartOffset }),
 		...(typeof rowEndOffset === 'number' ? { rowEndOffset } : {}),
+		...(slot?.textBeside ? { textBeside: slot.textBeside } : {}),
 		...(parent ? { parentPath: relativePath(parent.coordinate.path) } : {}),
 		...(classWrites.length > 0 ? { classWrites } : {}),
 		...(eventControls.length > 0 ? { eventControls } : {}),

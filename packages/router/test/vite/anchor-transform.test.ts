@@ -2,6 +2,7 @@ import { mkdir, mkdtemp, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'pathe';
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
+import { throwIfBlocked } from '@markless/bundler/rolldown';
 import { __marklessRouteHref } from '../../src/vite/entries/route-href.ts';
 import { anchorTransformPlugin, transformAnchorSource } from '../../src/vite/anchor-transform.ts';
 import { discoverPageFiles } from '../../src/vite/route-typegen.ts';
@@ -32,7 +33,7 @@ export default function Menu({ pages, replace, scroll }) @{
 		<RouteLink href={page.href} class={page.active ? 'active' : 'link'} replace={replace} scroll={scroll} prefetch={false}><span>{page.title}</span></RouteLink>
 	}
 }`;
-			const plugin = anchorTransformPlugin(discoverPageFiles);
+			const plugin = anchorTransformPlugin(discoverPageFiles, throwIfBlocked);
 			const handler = (plugin.transform as { handler: Function }).handler;
 			(plugin.configResolved as Function)({ root: project });
 			const result = await handler.call({}, source, '/project/menu.tsui');
@@ -62,7 +63,7 @@ export default function Nav({ mode }) @{
 		<Link href="/f" prefetch={'viewport'}>F</Link>
 	</nav>
 }`;
-		const plugin = anchorTransformPlugin(discoverPageFiles);
+		const plugin = anchorTransformPlugin(discoverPageFiles, throwIfBlocked);
 		const handler = (plugin.transform as { handler: Function }).handler;
 		(plugin.configResolved as Function)({ root: project });
 		const result = await handler.call({}, source, '/project/nav.tsui');
@@ -88,7 +89,7 @@ export default function Nav({ mode }) @{
 	});
 
 	async function lowered(source: string) {
-		const plugin = anchorTransformPlugin(discoverPageFiles);
+		const plugin = anchorTransformPlugin(discoverPageFiles, throwIfBlocked);
 		const handler = (plugin.transform as { handler: Function }).handler;
 		(plugin.configResolved as Function)({ root: project });
 		return handler.call({}, source, '/project/nav.tsui');
@@ -140,7 +141,7 @@ export default function Nav() @{
 export default function Tag({ tag }) @{
 	<Link class="nav-link"><i class="icon"></i>{tag}</Link>
 }`;
-		const plugin = anchorTransformPlugin(discoverPageFiles);
+		const plugin = anchorTransformPlugin(discoverPageFiles, throwIfBlocked);
 		const handler = (plugin.transform as { handler: Function }).handler;
 		(plugin.configResolved as Function)({ root: project });
 		const result = await handler.call({}, source, '/project/tag.tsui');
@@ -266,13 +267,13 @@ export default function Home() {
 	});
 
 	it('runs as a Vite transform for TSUI modules', () => {
-		const plugin = anchorTransformPlugin(discoverPageFiles);
+		const plugin = anchorTransformPlugin(discoverPageFiles, throwIfBlocked);
 		expect(transformsId(plugin, '/project/pages/index.tsui')).toBe(true);
 		expect(transformsId(plugin, '/project/pages/index.tsui?markless-symbols')).toBe(true);
 	});
 
 	it('leaves virtual modules, whose ids can end in .tsui, to the plugin that made them', () => {
-		const plugin = anchorTransformPlugin(discoverPageFiles);
+		const plugin = anchorTransformPlugin(discoverPageFiles, throwIfBlocked);
 
 		expect(
 			transformsId(plugin, '\0virtual:markless:render-data:pages%2Fdocs%2Findex.tsui'),
@@ -283,7 +284,7 @@ export default function Home() {
 	});
 
 	it('transforms route-pattern markup from ids with package-cache-looking segments', async () => {
-		const plugin = anchorTransformPlugin(discoverPageFiles);
+		const plugin = anchorTransformPlugin(discoverPageFiles, throwIfBlocked);
 		const transformHandler = (
 			plugin.transform as {
 				handler: (
@@ -348,27 +349,36 @@ export default () => <Link href="/missing/[slug]" params={{ slug: "x" }} />;`,
 		const message = `Typed route error: ${href} does not match any route in pages/.${suggestion}`;
 		expect(() =>
 			transform(`export default () => <a href="${href}" params={{ slug: "x" }} />;`),
-		).toThrow(new Error(message));
+		).toThrow(expect.objectContaining({ message }));
 	});
 
 	it.each([
 		[
 			'an unknown route',
 			`href="/blgo/[slug]" params={{ slug: 'x' }}`,
-			'Typed route error: /blgo/[slug] does not match any route in pages/. Did you mean /blog/[slug]?\nat /project/pages/index.tsui:4:6',
+			'Typed route error: /blgo/[slug] does not match any route in pages/. Did you mean /blog/[slug]? (/project/pages/index.tsui:4:6)',
+			'Write `href="/blog/[slug]"`, or add a page for /blgo/[slug] to pages/.',
+		],
+		[
+			'a route with nothing like it',
+			`href="/missing/[slug]" params={{ slug: 'x' }}`,
+			'Typed route error: /missing/[slug] does not match any route in pages/. (/project/pages/index.tsui:4:6)',
+			'Add a page for /missing/[slug] to pages/, or link to a page that is there.',
 		],
 		[
 			'no params',
 			`href="/blog/[slug]"`,
-			'Typed route error: /blog/[slug] requires params:\n- slug\nat /project/pages/index.tsui:4:6',
+			'Typed route error: /blog/[slug] requires params:\n- slug (/project/pages/index.tsui:4:6)',
+			'Write `params={{ slug: ... }}`.',
 		],
 		[
 			'a wrong param',
 			`href="/blog/[slug]" params={{ id: 'x' }}`,
-			'Typed route error: /blog/[slug] does not define param:\n- id\nat /project/pages/index.tsui:4:26',
+			'Typed route error: /blog/[slug] does not define param:\n- id (/project/pages/index.tsui:4:26)',
+			'Write `params={{ slug: ... }}`.',
 		],
-	])('names the file and line of a refused link: %s', async (_, attributes, message) => {
-		const plugin = anchorTransformPlugin(discoverPageFiles);
+	])('names the file, line, fix and page of a refused link: %s', async (_, attributes, message, fix) => {
+		const plugin = anchorTransformPlugin(discoverPageFiles, throwIfBlocked);
 		(plugin.configResolved as Function)({ root: project });
 		await expect(
 			(plugin.transform as { handler: Function }).handler.call(
@@ -382,7 +392,9 @@ export default () => <Link href="/missing/[slug]" params={{ slug: "x" }} />;`,
 `,
 				'/project/pages/index.tsui?markless-symbols',
 			),
-		).rejects.toThrow(new Error(message));
+		).rejects.toThrow(
+			`MARKLESS_LINK_ROUTE_MISMATCH: ${message}\nAn address with a [name] in it names a page file in pages/, and params gives each name its value.\n${fix}\nhttps://markless.dev/errors/MARKLESS_LINK_ROUTE_MISMATCH`,
+		);
 	});
 
 	it('rejects route-pattern anchors without params', () => {

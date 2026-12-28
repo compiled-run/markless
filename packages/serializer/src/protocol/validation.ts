@@ -588,6 +588,11 @@ function assertOptionalKeyedRepeats(record: Record<string, unknown>): void {
 			assertNonNegativeIntegerField(repeat, 'rowStartOffset', context);
 		if (repeat.rowEndOffset !== undefined)
 			assertNonNegativeIntegerField(repeat, 'rowEndOffset', context);
+		if (repeat.textBeside !== undefined && repeat.textBeside !== 'after' && repeat.textBeside !== 'around')
+			throw invalidPayloadShapeError(
+				'markless/view',
+				`Invalid ${context}: expected textBeside after or around when present.`,
+			);
 		if (repeat.rowRange !== undefined && repeat.rowRange !== true)
 			throw invalidPayloadShapeError(
 				'markless/view',
@@ -668,6 +673,7 @@ function assertOptionalRowTemplate(record: Record<string, unknown>, context: str
 	assertOptionalRowTemplateSlots(template.textSlots, `${context}.textSlots`);
 	assertOptionalRowTemplateSlots(template.attributeSlots, `${context}.attributeSlots`, true);
 	assertOptionalRowTemplateBranchSlots(template.branchSlots, `${context}.branchSlots`);
+	assertOptionalRowPropSlots(template.propSlots, `${context}.propSlots`);
 	type Slot = Record<string, unknown>;
 	const slotsOf = (owner: Slot): Slot[] => [
 		...((owner.textSlots as Slot[] | undefined) ?? []),
@@ -676,6 +682,7 @@ function assertOptionalRowTemplate(record: Record<string, unknown>, context: str
 	const branchSlots = (template.branchSlots as Slot[] | undefined) ?? [];
 	const expressionSlots = [
 		...slotsOf(template),
+		...((template.propSlots as Slot[] | undefined) ?? []),
 		...branchSlots,
 		...branchSlots.flatMap((branch) => (branch.arms as Slot[]).flatMap(slotsOf)),
 	].some((slot) => slot.source !== undefined);
@@ -684,6 +691,20 @@ function assertOptionalRowTemplate(record: Record<string, unknown>, context: str
 			contextPayloadType(context),
 			`Invalid ${context}: expected componentName exactly when a slot carries source.`,
 		);
+	}
+}
+
+function assertOptionalRowPropSlots(slots: unknown, context: string): void {
+	if (slots === undefined) return;
+	if (!Array.isArray(slots))
+		throw invalidPayloadShapeError(contextPayloadType(context), `Invalid ${context}: expected array.`);
+	for (const [index, slot] of slots.entries()) {
+		const slotContext = `${context}[${index}]`;
+		assertRecordShape(slot, slotContext);
+		assertStringField(slot, 'source', slotContext);
+		if (!Array.isArray(slot.reads))
+			throw invalidPayloadShapeError(contextPayloadType(slotContext), `Invalid ${slotContext}: expected reads array.`);
+		assertRowTemplateSlotValue(slot, slotContext);
 	}
 }
 

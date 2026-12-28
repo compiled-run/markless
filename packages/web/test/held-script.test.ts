@@ -51,6 +51,31 @@ const scriptsOf = (html: string) =>
 		text: text!,
 	}));
 
+test('the drag script is no part of the shared file, so a page without drags does not fetch it', () => {
+	expect(sources.dragData).toBeTruthy();
+	expect(texts.some((text) => text.includes(sources.dragData!))).toBe(false);
+	expect(referencedSources(sources).dragData).toBe(sources.dragData);
+});
+
+test('the shared file holds what the boots have in common once, and no boot only a document with several islands serves', () => {
+	const holding = (text: string) => texts.filter((held) => held.includes(text)).length;
+	expect(holding(sources.census!)).toBe(1);
+	expect(holding(sources.wakes!.moduleLoader)).toBe(1);
+	// The boots without and with the policy half.
+	expect(holding('resumeContainerEvent({root:')).toBe(2 + Object.keys(sources.wakes!).filter((name) => name.endsWith('Wake')).length);
+	expect(referencedSources(sources).graphSyncPolicyConsumer).toBe(sources.graphSyncPolicyConsumer);
+});
+
+test('only a page that serves a guard table carries what runs it', async () => {
+	const press = (when: object) => page([event('h1', 'click', { syncPolicy: { when, actions: ['preventDefault'] } })]) as never;
+	const always = await renderToString(press({ type: 'constant-truthy', value: true }), {});
+	expect(always).toContain('m:on="click:0!p"');
+	expect(always).not.toContain('markless/policy');
+	const guarded = await renderToString(press({ type: 'event-equals', field: 'key', value: 'Enter' }), {});
+	expect(guarded).toContain('m:on="click:0!0"');
+	expect(guarded.match(/markless\/policy/g)).toHaveLength(2);
+});
+
 test.each([
 	['a press', [event('h1', 'click')]],
 	['a prevented press', [event('h1', 'click', { syncPolicy: { when: { type: 'constant-truthy', value: true }, actions: ['preventDefault'] } })]],
@@ -110,8 +135,18 @@ test.each([
 
 test('a page swapped into a loaded document carries no early event capture, which does nothing there', async () => {
 	const artifact = page([event('h1', 'click')]) as never;
-	expect(await renderToString(artifact, {})).toContain('captureEarlyEvents');
-	expect(await renderToString(artifact, { arrives: true })).not.toContain('captureEarlyEvents');
+	expect(await renderToString(artifact, {})).toContain('__marklessEarlyCapture');
+	expect(await renderToString(artifact, { arrives: true })).not.toContain('__marklessEarlyCapture');
+});
+
+test('only a page whose handlers can cancel an event carries what cancels an early one', async () => {
+	const when = { type: 'constant-truthy', value: true };
+	const inPlace = { type: 'submits-in-place' };
+	const cancels = async (events: ReadonlyArray<object>) =>
+		(await renderToString(page(events) as never, {})).includes('requestSubmit.call(');
+	expect(await cancels([event('h1', 'click')])).toBe(false);
+	expect(await cancels([event('h1', 'submit', { syncPolicy: { when: inPlace, actions: ['preventDefault'] } })])).toBe(false);
+	expect(await cancels([event('h1', 'click', { syncPolicy: { when, actions: ['preventDefault'] } })])).toBe(true);
 });
 
 test('text that would end a script is the same however the script is served', () => {

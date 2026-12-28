@@ -38,6 +38,7 @@ import {
 	PROTOCOL_VISIBLE_EVENT_NAME,
 	constantSyncPolicyCode,
 	formatEventHostEntries,
+	isInPlaceSubmitPolicy,
 	syncPolicyNeverActs,
 	type ProtocolEventHostEntry,
 } from '@markless/serializer/protocol';
@@ -83,7 +84,11 @@ import { marklessRosterPositions } from './prerender/shared-seed-slot.ts';
 import { derivePrerenderResumeRecords } from './prerender/evaluator.ts';
 import type { FieldReads } from './fns/field-properties.ts';
 import { createInlineFieldCaptureSource } from './inline/field-capture.ts';
-import { createEarlyEventCaptureSource } from './inline/early-events.ts';
+import {
+	authoredEarlyPolicySource,
+	createEarlyEventCaptureSource,
+	EARLY_CAPTURE_PROPERTY,
+} from './inline/early-events.ts';
 import {
 	escapeInlineScript,
 	heldScriptTexts,
@@ -99,6 +104,7 @@ import {
 	createInlineGlobalRelaySource,
 	globalEventNames,
 } from './inline/global-relay.ts';
+import { createInlineDragDataSource } from './inline/drag-data.ts';
 import { CONTAINER_REASK_PROPERTY } from './resume-return-reask.ts';
 import {
 	servedElementAt,
@@ -329,6 +335,7 @@ export async function assembleSsrContainer(
 	const sourceMatchesRenderMode = artifactSources?.executionLog === executionLog;
 	const syncPolicy = hasSyncPolicies(view);
 	const graphSyncPolicy = hasGraphSyncPolicies(view);
+	const guardTable = servesGuardTable(view);
 	const sharedGraphPolicy =
 		graphSyncPolicy && shouldEmitInlineRuntime(options.inlineRuntimeRegistry, 'sync-policy');
 	const defaultSource =
@@ -338,7 +345,9 @@ export async function assembleSsrContainer(
 					? artifactSources.graphSyncPolicyOwner
 					: artifactSources.graphSyncPolicyConsumer
 				: syncPolicy
-					? artifactSources.syncPolicy
+					? guardTable
+						? artifactSources.syncPolicy
+						: (artifactSources.markPolicy ?? artifactSources.syncPolicy)
 					: artifactSources.event
 			: defaultInlineResumerSource({
 					executionLog,
@@ -346,6 +355,7 @@ export async function assembleSsrContainer(
 					resumeModuleUrl,
 					sharedGraphPolicy,
 					syncPolicy,
+					guardTable,
 				});
 	const overlayPrimer = hasOverlayMark(output.html);
 	const fieldCapture = createInlineFieldCaptureSource(browserEvents(view), artifactSources?.fieldCapture);
@@ -375,6 +385,7 @@ export async function assembleSsrContainer(
 								renderInlineResumerPageSource(
 									defaultSource,
 									inlineResumerPage(view),
+									syncPolicy,
 								)),
 					options.nonce,
 					selectedResumeModuleUrl,
@@ -384,6 +395,7 @@ export async function assembleSsrContainer(
 					overlayPrimer,
 					deferredTriggerSource(view) +
 						createInlineGlobalRelaySource(browserEventNames(view), artifactSources?.globalRelay) +
+						dragDataSource(browserEventNames(view), artifactSources) +
 						storageWakeSource(state, selectedResumeModuleUrl, artifactSources?.wakes, selfWake ? false : storageWake) +
 						sharedWakeSource(state) +
 						returnWakeSource(view, selectedResumeModuleUrl, artifactSources?.wakes) +
@@ -461,7 +473,13 @@ export async function assembleSsrContainer(
 		? ''
 		: options.arrives
 			? fieldCapture
-			: createEarlyEventCaptureSource(elementEventNames(view)) +
+			: createEarlyEventCaptureSource(
+					elementEventNames(view),
+					artifactSources?.earlyCapture,
+					cancelsAtPress(view)
+						? (artifactSources?.earlyPolicy ?? authoredEarlyPolicySource())
+						: undefined,
+				) +
 				createEarlyGlobalEventCaptureSource(browserEventNames(view)) +
 				fieldCapture;
 	const capture = inlineScript(captureSource);
@@ -554,6 +572,7 @@ export async function assemblePrerenderPageParts(
 							eventNames,
 							artifactInlineResumerSources(component)?.globalRelay,
 						) +
+						dragDataSource(eventNames, artifactInlineResumerSources(component)) +
 						storageWakeSource(state, resumeModuleUrl, wakes, !selfWake) +
 						sharedWakeSource(state) +
 						returnWakeSource(view, resumeModuleUrl, wakes) +
@@ -1026,6 +1045,19 @@ export function armGlobalRelaySource(
 	return createInlineGlobalRelaySource(armEventNames(armRecords), sources?.globalRelay);
 }
 
+const dragDataSource = (
+	eventNames: ReadonlyArray<string>,
+	sources: InlineResumerSourceVariants | undefined,
+) => createInlineDragDataSource(eventNames, sources?.dragData, sources?.wakes?.moduleLoader);
+
+// A streamed arm can bring the page's first drag.
+export function armDragDataSource(
+	armRecords: ProtocolArmRecordSet,
+	sources: InlineResumerSourceVariants | undefined,
+): string {
+	return dragDataSource(armEventNames(armRecords), sources);
+}
+
 // A streamed arm can bring the page's first handler that reads its field.
 export function armFieldCaptureSource(
 	armRecords: ProtocolArmRecordSet,
@@ -1418,6 +1450,7 @@ function storagePaintWiring(
 		inPlaceFormChecksSource(view, sources),
 		hasSyncPolicies(view),
 		hasGraphSyncPolicies(view),
+		servesGuardTable(view),
 		sharedWakeSource(state),
 		Object.keys(view.asyncRunners ?? {}),
 		hasUnsettledAsyncBoundaryRunner(view, state),
@@ -1513,11 +1546,9 @@ export function splitEarlyEventCapture(head: string): {
 	readonly capture: string;
 	readonly rest: string;
 } {
-	// Built here, not at module scope, so a bundle that never splits drops this function whole.
-	const captureStart = `>${escapeInlineScript(createEarlyEventCaptureSource([]).slice(0, -'[]);'.length))}`;
-	const start = head.startsWith('<script') ? head.indexOf(captureStart) : -1;
-	if (start === -1 || head.lastIndexOf('<', start) !== 0) return { capture: '', rest: head };
-	const end = head.indexOf('</script>', start) + '</script>'.length;
+	const end = head.indexOf('</script>') + '</script>'.length;
+	if (!head.startsWith('<script') || !head.slice(0, end).includes(EARLY_CAPTURE_PROPERTY))
+		return { capture: '', rest: head };
 	return { capture: head.slice(0, end), rest: head.slice(end) };
 }
 
@@ -1633,6 +1664,21 @@ function hasSyncPolicies(view: ProtocolViewPayload): boolean {
 	return viewSyncPolicies(view).length > 0;
 }
 
+// A policy its mark cannot state is a row of the guard table. An arm still to come may bring one.
+function servesGuardTable(view: ProtocolViewPayload): boolean {
+	return (
+		view.asyncBoundaries.length > 0 ||
+		viewSyncPolicies(view).some(
+			(policy) => !constantSyncPolicyCode(policy) && !syncPolicyNeverActs(policy),
+		)
+	);
+}
+
+// An in-place form's submit stays the browser's until the boot is there to send it.
+function cancelsAtPress(view: ProtocolViewPayload): boolean {
+	return viewSyncPolicies(view).some((policy) => !isInPlaceSubmitPolicy(policy));
+}
+
 function hasGraphSyncPolicies(view: ProtocolViewPayload): boolean {
 	return viewSyncPolicies(view).some(syncPolicyReadsGraph);
 }
@@ -1671,6 +1717,7 @@ function defaultInlineResumerSource(options: {
 	readonly resumeModuleUrl: string | undefined;
 	readonly sharedGraphPolicy: boolean;
 	readonly syncPolicy: boolean;
+	readonly guardTable: boolean;
 }): string {
 	const debug = typeof __MARKLESS_DEBUG_ENABLED__ !== 'undefined' && __MARKLESS_DEBUG_ENABLED__;
 	return createInlineResumerSource({
