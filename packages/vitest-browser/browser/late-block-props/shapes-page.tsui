@@ -1,0 +1,16 @@
+import { OwnNamed } from './own.tsui';
+import { Added, Else, Nested, Over, Rows, Switch, Tried, Whole } from './shapes.tsui';
+
+export default function ShapesPage() @{
+	<main>
+		<Else label="Name" title="Hint" />
+		<Switch label="Name" title="Hint" />
+		<Nested label="Name" title="Hint" />
+		<Rows label="Name" title="Hint" />
+		<Added label="Name" title="Hint" />
+		<Tried label="Name" title="Hint" />
+		<Over label="Name" title="Hint" />
+		<Whole label="Name" title="Hint" />
+		<OwnNamed label="Name" title="Hint" />
+	</main>
+}

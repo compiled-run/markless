@@ -1,0 +1,73 @@
+import { state } from '@markless/core';
+
+function Tag({ label }: { label: string }) @{
+	<b>{label}</b>
+}
+
+function Count({ label }: { label: string }) @{
+	let presses = state(0);
+	<b data-count onClick={() => presses++}>{label}{'!'.repeat(presses)}</b>
+}
+
+export default function Page() @{
+	let tags = state([
+		{ id: 1, label: 'a' },
+		{ id: 2, label: 'b' },
+	]);
+	let items = state([{ id: 1 }]);
+	<main>
+		<button data-add onClick={() => (items = [...items, { id: items.length + 1 }])}>add</button>
+		<button data-first onClick={() => (items = [{ id: 9 }, ...items])}>first</button>
+		<button data-tag onClick={() => (tags = [...tags, { id: 3, label: 'c' }])}>tag</button>
+		<button data-name onClick={() => (tags = tags.map((tag) => (tag.id === 1 ? { ...tag, label: 'x' } : tag)))}>name</button>
+		<ul data-at="bare">
+			@for (const item of items; key item.id) {
+				<li>
+					@for (const tag of tags; key tag.id) {
+						<Tag label={tag.label} />
+					}
+				</li>
+			}
+		</ul>
+		<ul data-at="wrapped">
+			@for (const item of items; key item.id) {
+				<li>
+					@for (const tag of tags; key tag.id) {
+						<p><Tag label={tag.label} /></p>
+					}
+				</li>
+			}
+		</ul>
+		<ul data-at="two">
+			@for (const item of items; key item.id) {
+				<li>
+					@for (const tag of tags; key tag.id) {
+						<p><Tag label={tag.label} /><Tag label={tag.label} /></p>
+					}
+				</li>
+			}
+		</ul>
+		<ul data-at="counting">
+			@for (const item of items; key item.id) {
+				<li>
+					@for (const tag of tags; key tag.id) {
+						<Count label={tag.label} />
+					}
+				</li>
+			}
+		</ul>
+		<ul data-at="opened">
+			@for (const item of items; key item.id) {
+				<li>
+					@if (item.id > 0) {
+						<div>
+							@for (const tag of tags; key tag.id) {
+								<Tag label={tag.label} />
+							}
+						</div>
+					}
+				</li>
+			}
+		</ul>
+	</main>
+}

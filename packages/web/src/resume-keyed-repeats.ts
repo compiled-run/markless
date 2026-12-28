@@ -355,7 +355,7 @@ export function wireKeyedRepeats(
 							items.length &&
 							served.size === items.length &&
 							readKeyedRepeatCollection(input.graph, repeat) === items) ||
-						apply(mint),
+						(input.built && repeat.rowComponent ? draw(mint) : apply(mint)),
 				)
 				.catch(() => {});
 		};
@@ -368,6 +368,12 @@ export function wireKeyedRepeats(
 		let pending: ReturnType<NonNullable<RowMint['rows']>> | undefined;
 		const drawRows = (mint: RowMint) =>
 			mint.rows?.(repeat, parent, rowRootsByKey, served, registerRowEvents);
+		// A component row is drawn before it is placed; a list in a row just built has no write to draw it.
+		const draw = async (mint: RowMint) => {
+			const commit = await drawRows(mint);
+			apply(mint);
+			await commit?.();
+		};
 		const settledMint = (): { mint?: RowMint } | undefined => {
 			if (!builds) return {};
 			if (!cell?.mint || !(slots.ready || slots.settled)) return;
