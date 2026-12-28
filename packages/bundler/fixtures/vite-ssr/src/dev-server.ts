@@ -232,7 +232,7 @@ async function readClientResumeModuleUrl(dist: string) {
 	const candidates: string[] = [];
 	const imported = new Set<string>();
 	const imports = JSON.parse(
-		await readFile(marklessImportMapPath(dist), 'utf8').catch(() => '{}'),
+		(await readFile(marklessImportMapPath(dist), 'utf8').catch(() => '')) || '{}',
 	) as { imports?: Record<string, string> };
 	for (const fileName of await readdir(buildDir)) {
 		if (!fileName.endsWith('.js')) continue;
