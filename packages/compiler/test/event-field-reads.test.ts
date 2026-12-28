@@ -182,6 +182,7 @@ test.each([
 
 test.each([
 	['a checkbox its handler keeps off', '<input type="checkbox" checked={on} onChange={() => { on = false; }} />', 'let on = state(false);', 'on'],
+	['a checkbox its handler never unchecks', `<input type="checkbox" checked={text === 'a'} onChange={() => { text = 'a'; }} />`, '', 'text'],
 	['a radio button whose handler chooses another', `<input type="radio" checked={text === 'b'} onChange={() => { text = 'a'; }} />`, '', 'text'],
 ])('%s shows its state again, though the handler never looks at it', async (_, markup, setup, shown) => {
 	const { symbolModules } = await compile(markup, setup);

@@ -127,6 +127,14 @@ test.each([
 	expect(control.value).toBe(shown);
 });
 
+test('a select whose state is 0 does not stay on its empty option', async () => {
+	const { control, handle } = page(0, { value: '' });
+	Object.assign(control, { tagName: 'SELECT', type: 'select-one', options: [{ value: '' }, { value: '0', defaultSelected: true }], defaultValue: undefined });
+	store(handle(), 0);
+	await settled();
+	expect(control.value).toBe('0');
+});
+
 // The write of a state that did change, for a field that may show a number.
 test.each([
 	['12.', 12, '12.'],

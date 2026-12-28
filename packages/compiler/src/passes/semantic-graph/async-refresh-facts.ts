@@ -506,7 +506,8 @@ export function markFieldFollows(
 	graph.events = graph.events.map((event) => {
 		if (event.handlerIsAsync || event.handlerReturnsPromise) return event;
 		if (!event.handlerSpan || !FOLLOWED_EVENTS.has(event.eventName)) return event;
-		if (!FIELD_TAGS.has(hostsById.get(event.hostNodeId)?.tagName ?? '')) return event;
+		const host = hostsById.get(event.hostNodeId);
+		if (!FIELD_TAGS.has(host?.tagName ?? '')) return event;
 		const spans = reachedFunctionSpans(semantic(), event.handlerSpan);
 		const writes = graph.stateWrites.flatMap((write) => {
 			const at = write.targetSpan?.start;
@@ -528,7 +529,7 @@ export function markFieldFollows(
 			if (
 				shown.every(
 					({ write, at }) =>
-						(write.target === read.source && writesFieldAsTyped(semantic(), at)) || (sourceSpan && writesWhatIsCompared(semantic(), at, sourceSpan)),
+						(write.target === read.source && writesFieldAsTyped(semantic(), at)) || (host?.inputType === 'radio' && sourceSpan && writesWhatIsCompared(semantic(), at, sourceSpan)),
 				)
 			)
 				continue;
