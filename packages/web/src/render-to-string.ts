@@ -13,6 +13,7 @@ import {
 	type ProtocolViewPayload,
 	type StorageSeedMetadata,
 } from '@markless/serializer';
+import { savedValueHint } from './saved-value-hint.ts';
 import {
 	payloadScriptTexts,
 	type ProtocolStorageLookup,
@@ -239,7 +240,30 @@ export async function renderToString(
 export function storageRenderContext(cookie: string | null | undefined): {
 	readonly [STORAGE_RENDER_CONTEXT_READER]?: (key: string) => string | undefined;
 } {
-	return cookie ? { [STORAGE_RENDER_CONTEXT_READER]: createStorageCookieReader(cookie) } : {};
+	if (!cookie) return {};
+	const saved = createStorageCookieReader(cookie);
+	const keys = new Set<string>();
+	const read = (key: string) => {
+		const value = saved(key);
+		if (value !== undefined) keys.add(key);
+		return value;
+	};
+	savedKeysRead.set(read, keys);
+	return { [STORAGE_RENDER_CONTEXT_READER]: read };
+}
+
+// Per request, by its reader: the storage() keys whose saved value a render took.
+const savedKeysRead = new WeakMap<object, Set<string>>();
+
+function logSavedKeysRead(error: unknown, renderContext: unknown): void {
+	const read = (renderContext as { readonly [STORAGE_RENDER_CONTEXT_READER]?: object } | undefined)?.[
+		STORAGE_RENDER_CONTEXT_READER
+	];
+	const keys = read && savedKeysRead.get(read);
+	if (!keys?.size) return;
+	console.error(savedValueHint(error, keys));
+	// A request that renders again after a failure says it once.
+	savedKeysRead.delete(read!);
 }
 
 // A rebuilt value the serializer refuses is compared as absent: the request left it out too, or serves its own.
@@ -623,7 +647,10 @@ export async function renderSsrOutput(
 	props: unknown,
 	renderContext: unknown,
 ): Promise<SsrRenderOutput> {
-	const output = await renderSsrOutputWithLookups(component, props, renderContext);
+	const output = await renderSsrOutputWithLookups(component, props, renderContext).catch((error: unknown) => {
+		logSavedKeysRead(error, renderContext);
+		throw error;
+	});
 	const looked = (
 		output.state?.computed as ReadonlyArray<LookedComputed> | undefined
 	)?.filter((computed) => computed.storageLookup);
