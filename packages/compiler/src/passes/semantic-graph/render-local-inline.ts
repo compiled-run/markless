@@ -51,7 +51,7 @@ import {
 	undeclaredCallDiagnostic,
 	handlerWritesRenderLocalDiagnostic,
 } from './diagnostics.ts';
-import { bodyScriptSource, readBody, readStateChanges, type BodyReading, type BodyScript } from './body-script.ts';
+import { bodyScriptSource, readBody, readStateChanges, startOf, type BodyChange, type BodyReading, type BodyScript } from './body-script.ts';
 import { bodyChangeNotRepeatedDiagnostic, withValuesBehind } from './unrepeated-change.ts';
 import { mayChangeAgain, rebuiltLocalWrite, type RebuiltLocalWrite } from './rebuilt-local-writes.ts';
 import { findSharedInstance, resolveSharedInstanceGraphPath } from './collect-shared.ts';
@@ -425,7 +425,7 @@ function scriptValue(
 /** Records the states a component's own statements change, and gives each the source of its value after them. */
 export function collectBodyStateChanges(block: Node, state: WalkState): void {
 	if (!isStatementBlock(block)) return;
-	const { scripts, changes } = readStateChanges(block.body.filter((node) => !isDrawn(node)), state.semantic());
+	const { scripts, changes, firstChanges } = readStateChanges(block.body.filter((node) => !isDrawn(node)), state.semantic());
 	if (changes.length === 0) return;
 	const componentName = state.currentComponentName ?? undefined;
 	const stateNamed = (name: string) => {
@@ -456,6 +456,12 @@ export function collectBodyStateChanges(block: Node, state: WalkState): void {
 		const drawnSource = values.get(binding);
 		return drawnSource ? { ...binding, drawnSource } : binding;
 	});
+	const semantics = state.semantic();
+	for (const [binding, change] of firstChanges) {
+		const cell = stateNamed(binding.name);
+		if (cell && !cell.drawnSource)
+			reportBodyChange(binding, startOf(binding, semantics), change, true, state);
+	}
 }
 
 const DRAWN_STATE: ScriptArguments[4] = {
@@ -509,6 +515,17 @@ function reportChangeNotRepeated(symbolId: number, state: WalkState): void {
 	const declarator = semantics.parentOf(binding.declarations[0]!);
 	const init = declarator?.type === 'VariableDeclarator' ? declarator.init : null;
 	if (change.foreign && init && mayBeImportedState(init, binding.name, state)) return;
+	reportBodyChange(binding, init, change, false, state);
+}
+
+function reportBodyChange(
+	binding: ModuleBinding,
+	init: Node | null,
+	change: BodyChange,
+	startsState: boolean,
+	state: WalkState,
+): void {
+	const semantics = state.semantic();
 	const own = new Set(change.beside);
 	const diagnostic = bodyChangeNotRepeatedDiagnostic({
 		name: binding.name,
@@ -516,7 +533,9 @@ function reportChangeNotRepeated(symbolId: number, state: WalkState): void {
 		change,
 		semantics,
 		filename: state.filename,
+		startsState,
 		isState: (name) => readsGraph(name, state),
+		isComputed: (name) => graphPathOfName(name, state)?.binding.kind === 'computed',
 		isElement: (name) => graphPathOfName(name, state)?.binding.kind === 'element',
 		changesOutside: (reference, ancestors) => {
 			const id = resolvedSymbolAt(semantics, reference.start);
