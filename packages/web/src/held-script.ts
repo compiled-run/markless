@@ -46,6 +46,8 @@ function eachSource(
 			storagePaint: wakes.storagePaint,
 		},
 		globalRelay: optional(sources.globalRelay),
+		// Few pages have a drag, so one that does carries this itself and no other page's file grows.
+		dragData: sources.dragData,
 		fieldCapture: optional(sources.fieldCapture),
 		inPlaceCheck: optional(sources.inPlaceCheck),
 		inPlaceNavigation: optional(sources.inPlaceNavigation),
