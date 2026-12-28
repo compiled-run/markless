@@ -139,6 +139,7 @@ import {
 import { collectSemanticMarkup, componentStyleScopeClass } from './collect-markup.ts';
 import { moduleIdOf } from '../../module-id.ts';
 import { inlineNestedTemplateLocals } from './render-local-inline.ts';
+import { readsHidingName } from './row-body-names.ts';
 import { collectComponentsWithoutBlock } from './component-without-block.ts';
 import { collectDirectEvalDiagnostics } from './direct-eval.ts';
 import { collectMarkupInCode, holdsMarkup } from './markup-in-code.ts';
@@ -378,6 +379,7 @@ export function buildSemanticGraphSync(input: SemanticGraphInput): SemanticGraph
 		graph,
 		hostIds: state.hostIds,
 		nestedLocalSource: (expression, inRow) => inlineNestedTemplateLocals(expression, state, inRow),
+		readsHidingName: (expression) => readsHidingName(expression, state),
 		nativeFacts: NATIVE_FACTS ? state.nativeFacts : null,
 		foldedIfs: state.foldedIfs,
 		foldedTexts: state.foldedTexts,
@@ -799,6 +801,13 @@ function mergeComponentLocalDeclarations(state: WalkState): void {
 
 function walk(node: Node | null | undefined, state: WalkState): void {
 	if (!node) return;
+	const before = state.walkedAt;
+	state.walkedAt = node.start;
+	walkNodeAt(node, state);
+	state.walkedAt = before;
+}
+
+function walkNodeAt(node: Node, state: WalkState): void {
 	if (state.handledTemplateValues.has(node)) {
 		for (const child of childNodes(node)) walk(child, state);
 		return;

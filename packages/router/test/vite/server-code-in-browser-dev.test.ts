@@ -88,12 +88,11 @@ test('the open page names the file that needs Node, how it was reached and what 
 			join(root, 'lots.ts'),
 			'export const lotsLike = async (word: string): Promise<string[]> => [word];',
 		);
-		// The repair reloads the page; a press on the page being left would be lost.
-		const reloaded = page.waitForEvent('load', { timeout: 20_000 });
+		// The error page goes a moment before the reload, and a press in between is lost with the old page.
+		const reloaded = page.waitForEvent('framenavigated');
 		dev.changed(join(root, 'lots.ts'));
 		await reloaded;
-		await page.getByText('lamp', { exact: true }).waitFor();
-		expect(await shown.count()).toBe(0);
+		await expect.poll(() => shown.count(), { timeout: 20_000 }).toBe(0);
 		await page.getByRole('button', { name: 'Chairs' }).click();
 		await page.getByText('chair', { exact: true }).waitFor();
 		expect(await shown.count()).toBe(0);

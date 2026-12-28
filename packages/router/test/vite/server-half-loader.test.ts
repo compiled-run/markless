@@ -5,7 +5,7 @@ import { afterAll, expect, test } from 'vitest';
 import type { ByteAttribution } from '../../../bundler/src/build/byte-attribution.ts';
 import { marklessBuildManifestPath } from '../../../bundler/src/build/build-manifests.ts';
 import { MARKLESS_BYTE_ATTRIBUTION } from '../../../bundler/src/build/chunking.ts';
-import { buildFixture } from '../support/fixture-build.ts';
+import { buildFixture, buildFixtureOutput } from '../support/fixture-build.ts';
 
 // The data docs' loader: two pages call it with no arguments, and its server half reaches a package that imports
 // Node built-ins across several files, so the build's analysis resolves many of them at once.
@@ -117,6 +117,38 @@ test('two pages calling the split loader build, and no browser chunk holds its s
 	expect(shipped).toContain('lib/load.ts');
 	expect(shipped).not.toContain('server/counter.ts');
 	expect(shipped).not.toContain('npm:node-counter');
+}, 240_000);
+
+test('a page whose server code never reaches the browser builds without a word about its Node imports', async () => {
+	const root = await app({
+		'server/teas.ts': [
+			'import { readFile } from "node:fs/promises";',
+			'export const teas = async () => JSON.parse(await readFile("data/teas.json", "utf8"));',
+		].join('\n'),
+		'pages/index.tsui': [
+			'import { computed } from "@markless/core";',
+			'import { teas } from "../server/teas.ts";',
+			'export default function Home() @{',
+			'\tconst found = computed(async () => teas());',
+			'\t<main>',
+			'\t\t@try {',
+			'\t\t\t<p>{found.length}</p>',
+			'\t\t} @catch (error) {',
+			'\t\t\t<p>{error.message}</p>',
+			'\t\t}',
+			'\t</main>',
+			'}',
+		].join('\n'),
+		'pages/second.tsui': loaderPage('Second'),
+	});
+	const nodeEnv = process.env.NODE_ENV;
+	process.env.NODE_ENV = 'production';
+	try {
+		expect(await buildFixtureOutput({ root, logLevel: 'warn' })).not.toContain('externalized');
+	} finally {
+		if (nodeEnv === undefined) delete process.env.NODE_ENV;
+		else process.env.NODE_ENV = nodeEnv;
+	}
 }, 240_000);
 
 test('a page that imports a Node package at the top, outside server/, still fails, naming the chain to the built-in', async () => {

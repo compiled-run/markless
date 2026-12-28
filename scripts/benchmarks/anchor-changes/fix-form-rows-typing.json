@@ -1,0 +1,64 @@
+{
+	"changes": [
+		{
+			"surface": "perf-guards",
+			"path": [
+				"loadWeight",
+				"linux-x64",
+				"docs /",
+				"jsGzipBytes"
+			],
+			"delta": 19,
+			"reason": "a form row keeps its field beside a textarea's note, a clear button that is a component, or a component from another file",
+			"date": "2026-12-27"
+		},
+		{
+			"surface": "perf-guards",
+			"path": [
+				"loadWeight",
+				"linux-x64",
+				"docs /concepts/state",
+				"jsGzipBytes"
+			],
+			"delta": 20,
+			"reason": "a form row keeps its field beside a textarea's note, a clear button that is a component, or a component from another file",
+			"date": "2026-12-27"
+		},
+		{
+			"surface": "perf-guards",
+			"path": [
+				"loadWeight",
+				"linux-x64",
+				"docs /ui/accordion",
+				"jsGzipBytes"
+			],
+			"delta": 20,
+			"reason": "a form row keeps its field beside a textarea's note, a clear button that is a component, or a component from another file",
+			"date": "2026-12-27"
+		},
+		{
+			"surface": "perf-guards",
+			"path": [
+				"loadWeight",
+				"linux-x64",
+				"docs / scroll",
+				"jsGzipBytes"
+			],
+			"delta": -10,
+			"reason": "a form row keeps its field beside a textarea's note, a clear button that is a component, or a component from another file",
+			"date": "2026-12-27"
+		},
+		{
+			"surface": "perf-guards",
+			"path": [
+				"loadWeight",
+				"linux-x64",
+				"docs /concepts/state scroll",
+				"jsGzipBytes"
+			],
+			"delta": -10,
+			"reason": "a form row keeps its field beside a textarea's note, a clear button that is a component, or a component from another file",
+			"date": "2026-12-27"
+		}
+	]
+}
