@@ -9,6 +9,7 @@ import type {
 	PlannedSymbol,
 	PublicRenderModuleInput,
 	SemanticComponentPropDeclaration,
+	SemanticKeyedRepeat,
 	ServerOnlyProp,
 	ServerOnlyPropsArtifact,
 	ServerOnlyPropsDiagnostic,
@@ -74,12 +75,14 @@ export function checkServerOnlyProps(input: PublicRenderModuleInput): ServerOnly
 	const diagnostics = declared.flatMap((prop) => {
 		const component = serverOnlyComponent(input, prop);
 		if (!component) return [];
-		const symbols = symbolReads(input, component);
+		const copyable = copyableIn(component);
+		const symbols = symbolReads(input, component, copyable);
 		const seeds = payloadSeedReads(
 			input,
 			component,
 			symbols.length > 0,
 			symbols.some((symbol) => symbol.ownMarkup),
+			copyable,
 		);
 		const reads = [
 			...symbols.filter((symbol) => !seeds.some((seed) => readsHanded(symbol, seed))),
@@ -166,17 +169,25 @@ function serverOnlyComponent(
 	};
 }
 
+/** The text of a read when state() can take it as it is: it needs nothing but the prop. */
+type Copyable = (source: string) => string | undefined;
+
+function copyableIn(component: ServerOnlyComponent): Copyable {
+	const semantics = createSymbolSourceSemanticsReader();
+	return (source) => {
+		const names = [...semantics.read(source).freeNames];
+		return names.length > 0 && names.every((name) => component.taintedNames.has(name)) ? source : undefined;
+	};
+}
+
 function symbolReads(
 	input: PublicRenderModuleInput,
 	component: ServerOnlyComponent,
+	copyable: Copyable,
 ): SymbolRead[] {
 	const plans = new Map(input.symbolResolver.symbols.map((symbol) => [symbol.id, symbol]));
 	const semantics = createSymbolSourceSemanticsReader();
 	const branchSites = new Map(input.semanticGraph.branchSites.map((site) => [site.id, site]));
-	const copyable = (source: string) => {
-		const names = [...semantics.read(source).freeNames];
-		return names.length > 0 && names.every((name) => component.taintedNames.has(name)) ? source : undefined;
-	};
 	return input.captureAnalysis.extractedSymbols.flatMap((symbol) => {
 		const plan = plans.get(symbol.symbolId);
 		const markup = markupRead(input, component, plan);
@@ -210,7 +221,18 @@ function symbolReads(
 
 const branchWord = ({ kind }: { readonly kind: 'if' | 'switch' }) => (kind === 'if' ? '@if' : '@switch');
 
-/** Where the component's own markup makes this read, in the words of the file: a condition, or a text or attribute. */
+const listRead = (repeat: SemanticKeyedRepeat): Pick<BrowserRead, 'role' | 'source' | 'span'> => ({
+	role: 'an @for of its markup',
+	source: repeat.writtenCollectionSource ?? repeat.collectionSource,
+	span: repeat.collectionSpan,
+});
+
+const ownLists = (input: PublicRenderModuleInput, component: ServerOnlyComponent) =>
+	input.semanticGraph.keyedRepeats.filter((repeat) =>
+		component.hostNodeIds.has(repeat.rowHostNodeId ?? repeat.parentHostNodeId),
+	);
+
+/** Where the component's own markup makes this read, in the words of the file: a condition, a list, or a text or attribute. */
 function markupRead(
 	input: PublicRenderModuleInput,
 	component: ServerOnlyComponent,
@@ -243,6 +265,10 @@ function markupRead(
 			span: site.keywordSpan,
 		};
 	if (plan.kind === 'branch-update') return undefined;
+	const list =
+		plan.kind === 'sync-computed-derive' &&
+		ownLists(input, component).find((repeat) => repeat.collectionGraphNodeId === plan.graphNodeId);
+	if (list) return listRead(list);
 	const written = templateReads.filter(isOwn).find((read) =>
 		plan.kind === 'dom-update'
 			? read.hostNodeId === plan.hostNodeId && read.source === plan.source
@@ -284,6 +310,7 @@ function payloadSeedReads(
 	component: ServerOnlyComponent,
 	readByCode: boolean,
 	readByMarkup: boolean,
+	copyable: Copyable,
 ): BrowserRead[] {
 	const { propName } = component.declared;
 	// A handler's own read is refused where it is written, so only markup reads count here.
@@ -319,6 +346,16 @@ function payloadSeedReads(
 			},
 		}),
 	);
+	const lists = ownLists(input, component)
+		.filter(
+			({ collectionGraphNodeId, collectionPath }) =>
+				collectionGraphNodeId === PROTOCOL_PROPS_GRAPH_NODE_ID && collectionPath[0] === propName,
+		)
+		.map((repeat): BrowserRead => {
+			const read = listRead(repeat);
+			return { ...read, ownMarkup: { copy: copyable(read.source) } };
+		});
+	if (lists.length > 0) return [...handed, ...lists];
 	if (readByMarkup || (!ownMarkup && (handed.length > 0 || readByCode))) return handed;
 	const declaration = component.declarations.find(
 		(candidate) => candidate.propPath[0] === propName || candidate.propPath.length === 0,
