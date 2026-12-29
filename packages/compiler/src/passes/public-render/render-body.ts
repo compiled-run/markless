@@ -178,6 +178,11 @@ export function renderBodyLines(
 			continue;
 		}
 		if (isLoweredFrameworkDeclaration(statement)) continue;
+		const kept = withoutAsyncParts(statement, input);
+		if (kept) {
+			lines.push(...kept);
+			continue;
+		}
 		if (
 			isSharedInstanceDeclaration(statement, sharedInstanceNames) ||
 			isSharedInstancePathAliasDeclaration(
@@ -253,6 +258,20 @@ export function renderBodyLines(
 		...shared.flatMap(({ name, line }) => (declared.has(name) ? [] : [line])),
 	);
 	return indentLines(lines);
+}
+
+// The rest of a declaration that also names a part of an async value; `null` where it names none.
+function withoutAsyncParts(statement: Node, input: PublicRenderModuleInput): string[] | null {
+	const parts = input.semanticGraph.asyncPartDeclarators;
+	if (!parts || statement.type !== 'VariableDeclaration') return null;
+	const kept = statement.declarations.filter(({ start }) => !parts.includes(start));
+	if (kept.length === statement.declarations.length) return null;
+	return kept.map((declarator) =>
+		stripAuthoredStatements(`${statement.kind} ${expressionSource(declarator, input.source.source)};`, {
+			filename: input.source.filename,
+			what: 'a component-body constant carried into the SSR module',
+		}),
+	);
 }
 
 function boundNames(statement: Node): string[] {

@@ -1110,10 +1110,13 @@ export function asyncBodyStatementReadDiagnostic(
 		readonly source: string;
 		readonly sourceSpan: SourceSpan;
 		readonly serverOnlyPropName?: string;
+		readonly names?: ReadonlyArray<string>;
+		readonly init?: string;
 	},
 	binding: SemanticGraphBinding,
 ): SemanticGraphDiagnostic {
 	const computedLabel = binding.async === true ? 'async computed' : 'async-capable computed';
+	const name = read.names?.length === 1 ? read.names[0] : undefined;
 	const responseUse = read.serverOnlyPropName
 		? ` A statement that also sets "${read.serverOnlyPropName}" (such as its response status) is the one exception: the server runs it once "${binding.name}" has arrived, before the response starts.`
 		: '';
@@ -1129,7 +1132,10 @@ export function asyncBodyStatementReadDiagnostic(
 		artifactKeys: ['semanticGraph'],
 		suggestions: [
 			{
-				message: `Move what depends on "${binding.name}" into the markup inside @try, or into a computed() that reads it.`,
+				message:
+					name && read.init
+						? `Write \`const ${name} = computed(() => ${read.init});\` and read "${name}" inside @try.`
+						: `Move what depends on "${binding.name}" into the markup inside @try, or into a computed() that reads it.`,
 			},
 		],
 		docsUrl: 'https://markless.dev/errors/MARKLESS_ASYNC_BOUNDARY_REQUIRED',

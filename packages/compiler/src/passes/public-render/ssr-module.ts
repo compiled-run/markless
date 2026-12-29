@@ -119,7 +119,12 @@ import { collectSsrPropEvents, composerCallbackNames } from './component-wiring.
 import { boundSymbolsForEdge, componentEdgeGraphRoutes } from './component-wiring.ts';
 import { collectOwnIds } from '../semantic-graph/own-ids.ts';
 import type { ComponentEdge, PublicRenderRoot } from './types.ts';
-import { asyncComputedGraphNodeIds } from '../../artifact-helpers/graph-paths.ts';
+import {
+	asyncComputedGraphNodeIds,
+	graphBindingMap,
+	resolveGraphPath,
+	semanticAliasMap,
+} from '../../artifact-helpers/graph-paths.ts';
 
 const ssrPathRead = (graphNodeId: string, path: ReadonlyArray<string>): string =>
 	`marklessSsrReadPublicPath(marklessSsrRenderStateValues.get(${JSON.stringify(graphNodeId)}),${JSON.stringify(path)})`;
@@ -319,9 +324,13 @@ function responseStatementLines(input: PublicRenderModuleInput, componentName: s
 			},
 		);
 		const locals = statement.asyncGraphNodeIds.map((graphNodeId) => names.get(graphNodeId)).join(', ');
+		const parts = (statement.asyncParts ?? []).map(
+			({ name, graphNodeId, path }) =>
+				`const ${name} = marklessSsrReadPublicPath(${names.get(graphNodeId)}, ${JSON.stringify(path)}); `,
+		);
 		return [
 			`{ const marklessSsrSettled = await marklessSsrSettledValues(marklessSsrAsyncSnapshots, ${JSON.stringify(statement.asyncGraphNodeIds)}, marklessSsrRenderContext, marklessSsrAsyncRunnerDefinitions, marklessSsrAsyncRuns);`,
-			`if (marklessSsrSettled) { const [${locals}] = marklessSsrSettled; ${source} } }`,
+			`if (marklessSsrSettled) { const [${locals}] = marklessSsrSettled; ${parts.join('')}${source} } }`,
 		];
 	});
 }
@@ -865,7 +874,7 @@ function asyncValueLocalLines(
 	if (residueSources.length === 0) return [];
 	const readDependencies = createResidueDependencyReader();
 	const read = residueSources.map((source) => readDependencies(source, 'expression'));
-	return input.semanticGraph.graphBindings.flatMap((binding) =>
+	const values = input.semanticGraph.graphBindings.flatMap((binding) =>
 		binding.kind === 'computed' &&
 		(binding.async === true || binding.asyncCapable === true) &&
 		!taken.includes(binding.name) &&
@@ -876,6 +885,37 @@ function asyncValueLocalLines(
 				]
 			: [],
 	);
+	return [...values, ...asyncPartLines(input.semanticGraph, componentName, taken, (name) =>
+		read.some((dependencies) => residueReferences(dependencies, name)),
+	)];
+}
+
+/** The names that stand for a part of an async value, as `const entry = loaded.entry` does; one that means two values in two places is left out. */
+function asyncPartLines(
+	graph: PublicRenderModuleInput['semanticGraph'],
+	componentName: string,
+	taken: ReadonlyArray<string>,
+	reads: (name: string) => boolean,
+): string[] {
+	const aliases = semanticAliasMap(graph, null, componentName);
+	const bindings = graphBindingMap(graph, null, componentName);
+	return [...aliases.values()].flatMap((alias) => {
+		if (alias.componentName !== componentName || taken.includes(alias.name) || bindings.has(alias.name)) return [];
+		if (!reads(alias.name)) return [];
+		const twice = graph.aliases.some(
+			(other) =>
+				other.name === alias.name &&
+				other.componentName === componentName &&
+				other.sharedDefinitionId === undefined &&
+				other.target !== alias.target,
+		);
+		const part = twice ? null : resolveGraphPath(alias.name, bindings, aliases);
+		return part?.binding.kind === 'computed' && part.binding.asyncCapable === true
+			? [
+					`const ${alias.name}=marklessSsrReadPublicPath(marklessSsrRenderStateValues.get(${JSON.stringify(part.binding.id)}),${JSON.stringify(part.path)});`,
+				]
+			: [];
+	});
 }
 
 function ownedGraphBinding(input: PublicRenderModuleInput, componentName: string, name: string) {

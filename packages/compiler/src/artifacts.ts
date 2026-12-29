@@ -455,6 +455,12 @@ export type SemanticResponseStatement = {
 	readonly sourceSpan: SourceSpan;
 	/** The async values the statement reads, which the server awaits before running it. */
 	readonly asyncGraphNodeIds: ReadonlyArray<string>;
+	/** The body constants the statement reads that name a part of one of them. */
+	readonly asyncParts?: ReadonlyArray<{
+		readonly name: string;
+		readonly graphNodeId: string;
+		readonly path: ReadonlyArray<string>;
+	}>;
 };
 
 export type SemanticComponentPropDeclaration = {
@@ -2767,6 +2773,8 @@ export type SemanticGraphArtifact = {
 	}>;
 	/** Body statements that read async values and write a server-only prop: the server runs each once those values settle, before the response starts. */
 	readonly responseStatements?: ReadonlyArray<SemanticResponseStatement>;
+	/** Where each body constant starts that only names a part of an async value: every read of it goes to the graph, and the body has no such value yet. */
+	readonly asyncPartDeclarators?: ReadonlyArray<number>;
 	readonly awaitedInBody?: ReadonlyArray<AwaitedInBody>;
 	/** Elements in the file's own code, outside every component; reported only where that code has to run. */
 	readonly markupOutsideComponents?: ReadonlyArray<SemanticGraphDiagnostic>;

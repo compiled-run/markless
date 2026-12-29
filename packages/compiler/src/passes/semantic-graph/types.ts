@@ -69,6 +69,7 @@ export type MutableSemanticGraphArtifact = {
 	pageQueryInPlace?: true;
 	authoredTexts?: import('../../authored-positions.ts').AuthoredTexts;
 	responseStatements?: ReadonlyArray<import('../../artifacts.ts').SemanticResponseStatement>;
+	asyncPartDeclarators?: ReadonlyArray<number>;
 	awaitedInBody?: ReadonlyArray<import('../../artifacts.ts').AwaitedInBody>;
 	markupOutsideComponents?: ReadonlyArray<import('../../artifacts.ts').SemanticGraphDiagnostic>;
 	bodyStateChanges?: import('../../artifacts.ts').SemanticGraphArtifact['bodyStateChanges'];
