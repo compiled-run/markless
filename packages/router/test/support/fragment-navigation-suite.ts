@@ -800,21 +800,33 @@ function engineSuite(name: string, browserType: BrowserType): void {
 		});
 
 		test('the next Tab after a navigation goes where it goes after a full load, with no focus or scroll in between', async () => {
+			// The stops are text fields: with its default settings Safari's Tab passes over buttons and links.
 			const tabbed = async (page: Page) => {
 				await page.keyboard.press('Tab');
-				return page.evaluate(() => document.activeElement!.outerHTML);
+				return page.evaluate(() => {
+					const element = document.activeElement as HTMLElement;
+					return element.dataset.stop ?? element.localName;
+				});
 			};
-			for (const path of ['/places', '/places#part', '/asks']) {
+			for (const [path, focused, next] of [
+				['/places', 'body', 'first'],
+				['/places#part', 'body', 'in-part'],
+				['/asks', 'asked', 'after'],
+			] as const) {
 				const loaded = await open(browser, path);
 				// A browser may fire load before it focuses the field or scrolls to the fragment.
 				await loaded.page.waitForFunction(
-					([field, fragment]) =>
-						document.activeElement!.matches(field!) &&
-						(!fragment || Math.abs(document.querySelector(fragment)!.getBoundingClientRect().top) < 1),
-					[path === '/asks' ? '[data-asked]' : 'body', new URL(path, origin).hash],
+					([focused, fragment]) => {
+						const element = document.activeElement as HTMLElement;
+						return (
+							(element.dataset.stop ?? element.localName) === focused &&
+							(!fragment || Math.abs(document.querySelector(fragment)!.getBoundingClientRect().top) < 1)
+						);
+					},
+					[focused, new URL(path, origin).hash],
 				);
 				const y = await loaded.page.evaluate(() => window.scrollY);
-				const expected = await tabbed(loaded.page);
+				expect(await tabbed(loaded.page), `${path} after a full load`).toBe(next);
 				await loaded.page.close();
 
 				const { page, errors } = await open(browser);
@@ -825,18 +837,19 @@ function engineSuite(name: string, browserType: BrowserType): void {
 					link.textContent = 'Go';
 					document.querySelector('[data-bottom-link]')!.after(link);
 					const focused: string[] = ((window as { __focused?: string[] }).__focused = []);
-					document.addEventListener('marklessrouterrendered', () =>
-						focused.push(document.activeElement!.localName),
-					);
+					document.addEventListener('marklessrouterrendered', () => {
+						const element = document.activeElement as HTMLElement;
+						focused.push(element.dataset.stop ?? element.localName);
+					});
 				}, path);
 				await page.locator('[data-place-link]').focus();
 				await page.keyboard.press('Enter');
 				await landedOn(page, path.slice(1).split('#')[0]!);
 				await expect
 					.poll(() => page.evaluate(() => (window as { __focused?: string[] }).__focused))
-					.toEqual([path === '/asks' ? 'input' : 'body']);
+					.toEqual([focused]);
 				expect(await page.evaluate(() => window.scrollY)).toBe(y);
-				expect(await tabbed(page), path).toBe(expected);
+				expect(await tabbed(page), `${path} after a navigation`).toBe(next);
 				expect(errors).toEqual([]);
 				await page.close();
 			}

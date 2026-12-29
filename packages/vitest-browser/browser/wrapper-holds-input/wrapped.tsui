@@ -1,0 +1,32 @@
+import type { Children } from '@markless/core';
+import { Help, Input, Label, Root } from './field.tsui';
+
+type Props = { name: string; children: Children };
+
+export function Before({ name, children }: Props) @{
+	<Root name={name}>{children}<Input /></Root>
+}
+
+export function After({ name, children }: Props) @{
+	<Root name={name}><Input />{children}</Root>
+}
+
+export function Boxed({ name, children }: Props) @{
+	<div><Root name={name}><section>{children}</section><div><Input /></div></Root></div>
+}
+
+export function HoldsLabel({ name, children }: Props) @{
+	<Root name={name}><Label>{name}</Label>{children}</Root>
+}
+
+export function HoldsHelp({ name, children }: Props) @{
+	<Root name={name}>{children}<Help>Help</Help></Root>
+}
+
+function Own() @{
+	<div><Input /></div>
+}
+
+export function HoldsOwn({ name, children }: Props) @{
+	<Root name={name}>{children}<Own /></Root>
+}
