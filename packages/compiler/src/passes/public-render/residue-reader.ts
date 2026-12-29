@@ -785,13 +785,16 @@ function testedProps(
 ): string | undefined {
 	const tests = input.semanticGraph.callbackTests?.[componentName];
 	const props = propsWithGivenCallbacks('marklessProps', tests);
-	if (!props || componentAst?.params[0]?.type === 'Identifier') return props;
+	if (!props) return undefined;
+	const read = (value: string) =>
+		`((marklessProps)=>(${value}))(${CONTEXT}.read(${JSON.stringify(PROTOCOL_PROPS_GRAPH_NODE_ID)}))`;
+	if (componentAst?.params[0]?.type === 'Identifier') return read(props);
 	const path = resolveGraphPath(
 		localName,
 		graphBindingMap(input.semanticGraph, null, componentName),
 		semanticAliasMap(input.semanticGraph, null, componentName),
 	)?.path;
-	return path?.length === 1 && tests!.includes(path[0]!) ? `(${props})[${JSON.stringify(path[0])}]` : undefined;
+	return path?.length === 1 && tests!.includes(path[0]!) ? read(`(${props})[${JSON.stringify(path[0])}]`) : undefined;
 }
 
 const initializerResidueCache = new WeakMap<
@@ -1144,7 +1147,8 @@ export function emitClientResidueReader(
 			(!binding.componentName && componentName === rootComponentName);
 		if (!owned || bound.has(binding.name) || !reads(binding.name)) continue;
 		bound.add(binding.name);
-		lines.push(`const ${binding.name}=${CONTEXT}.read(${JSON.stringify(binding.id)});`);
+		const given = binding.kind === 'prop' ? testedProps(input, componentName, componentAst, binding.name) : undefined;
+		lines.push(`const ${binding.name}=${given ?? `${CONTEXT}.read(${JSON.stringify(binding.id)})`};`);
 	}
 	const rest = componentAst?.params[0]?.type === 'ObjectPattern' ? propsRestSignature(componentAst) : undefined;
 	for (const propName of componentPropNames(componentAst)) {
@@ -1156,11 +1160,7 @@ export function emitClientResidueReader(
 			continue;
 		}
 		const given = testedProps(input, componentName, componentAst, propName);
-		lines.push(
-			given
-				? `const ${propName}=((marklessProps)=>(${given}))(${CONTEXT}.read(${JSON.stringify(PROTOCOL_PROPS_GRAPH_NODE_ID)}));`
-				: `const ${propName}=${CONTEXT}.read(${JSON.stringify(`prop:${propName}`)});`,
-		);
+		lines.push(`const ${propName}=${given ?? `${CONTEXT}.read(${JSON.stringify(`prop:${propName}`)})`};`);
 	}
 	lines.push(
 		...sharedInstancePreludeLines(

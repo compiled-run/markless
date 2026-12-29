@@ -166,7 +166,6 @@ import {
 	letDeclarationNode,
 	literalNode,
 	logicalNode,
-	type GraphReadCallInput,
 	memberChainNode,
 	memberNode,
 	moduleImportNode,
@@ -4487,7 +4486,7 @@ function rewriteDeriveReads(
 		const dependency = matchingDependency(node, dependencies, wrappedSource);
 		if (!dependency) return null;
 		bound ??= localNameStarts(wrappedSource);
-		return bound.has(readRoot(node).start) ? null : deriveReadNode(dependency, captureSlots);
+		return bound.has(readRoot(node).start) ? null : deriveReadNode(dependency, dependencies, captureSlots);
 	};
 
 	for (const statement of statements)
@@ -4621,14 +4620,6 @@ function constantValueNode(value: unknown): Expression | null {
 	return null;
 }
 
-// A test finds a callback prop by its id, and `typeof onPick` asks for a function.
-function graphValueRead(input: GraphReadCallInput): Expression {
-	const read = graphReadCall(input);
-	return input.path[0] === SSR_CALLBACKS_PROP_NAME
-		? logicalNode('&&', read, arrowFunctionNode([], objectNode([])))
-		: read;
-}
-
 function captureSlotReadNode(slot: CaptureSlot): Expression {
 	return (
 		constantCaptureSlotNode(slot) ??
@@ -4638,14 +4629,25 @@ function captureSlotReadNode(slot: CaptureSlot): Expression {
 
 function deriveReadNode(
 	dependency: SemanticGraphDependency,
+	dependencies: ReadonlyArray<SemanticGraphDependency>,
 	captureSlots: ReadonlyArray<CaptureSlot>,
 ): Expression {
+	if (dependency.path[0] === SSR_CALLBACKS_PROP_NAME) {
+		const others = dependencies.filter((other) => other !== dependency);
+		const itself = others.find((other) => other.source === dependency.source)!;
+		// One value for every read, so a callback equals itself.
+		return conditionalNode(
+			graphReadCall({ callee: 'context.graph.read', graphNodeId: dependency.graphNodeId, path: dependency.path }),
+			memberChainNode('Function.prototype'),
+			deriveReadNode(itself, others, captureSlots),
+		);
+	}
 	const slot = captureSlots.find((candidate) => captureSlotMatchesRead(candidate, dependency));
 	if (slot) {
 		return captureSlotReadNode(slot);
 	}
 
-	return graphValueRead({
+	return graphReadCall({
 		callee: 'context.graph.read',
 		graphNodeId: dependency.graphNodeId,
 		path: dependency.path,
@@ -6052,7 +6054,7 @@ function graphReadValueNode(
 	if (slot) return slotReadNode(slot);
 	if (updaterRead && readsUpdated(graphRead, updaterRead)) return identifierNode(updaterRead.name);
 
-	return graphValueRead({
+	return graphReadCall({
 		callee: 'context.graph.read',
 		graphNodeId: graphRead.graphNodeId,
 		path: graphRead.path,
@@ -6299,7 +6301,7 @@ function graphReadsAndLocalsNode(
 	if (graphRead && input.updaterRead && readsUpdated(graphRead, input.updaterRead))
 		return identifierNode(input.updaterRead.name);
 	if (graphRead) {
-		return graphValueRead({
+		return graphReadCall({
 			callee: 'context.graph.read',
 			graphNodeId: graphRead.graphNodeId,
 			path: graphRead.path,
@@ -7897,7 +7899,7 @@ function eventReadNode(
 	const updaterRead = rewrite.writeValueInput.updaterRead;
 	if (updaterRead && readsUpdated(read, updaterRead)) return identifierNode(updaterRead.name);
 
-	return graphValueRead({
+	return graphReadCall({
 		callee: 'context.graph.read',
 		graphNodeId: read.graphNodeId,
 		path: read.path,

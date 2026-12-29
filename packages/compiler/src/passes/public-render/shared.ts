@@ -321,7 +321,7 @@ export function propsWithGivenCallbacks(
 	if (!callbackTests?.length) return undefined;
 	const given = callbackTests.map((name) => {
 		const key = JSON.stringify(name);
-		return `${key}: ${props}?.${SSR_CALLBACKS_PROP_NAME}?.[${key}] ? () => ({}) : ${props}?.[${key}]`;
+		return `...(${props}?.${SSR_CALLBACKS_PROP_NAME}?.[${key}] && { ${key}: Function.prototype })`;
 	});
 	return `{ ...${props}, ${given.join(', ')} }`;
 }

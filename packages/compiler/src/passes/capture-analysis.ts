@@ -551,6 +551,7 @@ function importedCaptureSymbols(
 				const routes = slot.routes.filter(
 					(route) =>
 						route.kind !== 'row-local' &&
+						!(slot.toldById && route.kind === 'callback-route') &&
 						(route.kind !== 'unsupported-opaque' ||
 							(kind === 'behavior'
 								? behaviorCallsOpaque(kind, captureSymbol.source, slot, route, semantics)
@@ -1452,6 +1453,10 @@ function captureSlot(
 		},
 		...((propName ?? read.followedProp) ? { propName: propName ?? read.followedProp } : {}),
 		...(behaviorMayCall ? { mayCall: true as const } : {}),
+		...('dependencies' in symbol &&
+		symbol.dependencies?.some(({ source, path }) => source === read.source && path[0] === SSR_CALLBACKS_PROP_NAME)
+			? { toldById: true as const }
+			: {}),
 		...(propName &&
 		routePath.length === 0 &&
 		(symbol.kind === 'event-handler' || symbol.kind === 'callback-prop') &&

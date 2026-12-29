@@ -24,7 +24,6 @@ import {
 } from '../artifact-helpers/graph-paths.ts';
 import { createRenderData } from './render-data/index.ts';
 import { resolveSharedInstanceGraphPath } from './semantic-graph/collect-shared.ts';
-import { choosesValue, testedPropPath } from './semantic-graph/callback-tests.ts';
 import { propForwardedElementHandle } from './semantic-graph/collect-elements.ts';
 
 export function planPayloadArena(input: PayloadArenaInput): PayloadArenaArtifact {
@@ -249,17 +248,7 @@ export function planPayloadArena(input: PayloadArenaInput): PayloadArenaArtifact
 				hostNodeId,
 				source: read.source,
 				graphNodeId: resolved.binding.id,
-				path: runtimeGraphReadPath(
-					resolved.binding,
-					choosesValue(target)
-						? testedPropPath(
-								input.semanticGraph.callbackTests,
-								read.componentName,
-								resolved.binding.id,
-								resolved.path,
-							)
-						: resolved.path,
-				),
+				path: runtimeGraphReadPath(resolved.binding, resolved.path),
 				target,
 			},
 		];

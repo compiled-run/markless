@@ -15,6 +15,10 @@ export function Keeps({ name, onPick }: Card) @{
 export function Calls({ name, onPick }: Card) @{
 	<button type="button" onClick={() => onPick?.(name)}>{name}</button>
 }
+export function Counts({ onPick, count }: { onPick?: () => void; count: number }) @{
+	const text = computed(() => typeof onPick + ' ' + count);
+	<button type="button" onClick={() => onPick?.()}>{text}</button>
+}
 export function Labels({ name, label }: { name: string; label?: string }) @{
 	<p>
 		@if (label) { <b>{label}</b> } @else { <i>{name}</i> }
@@ -50,7 +54,7 @@ test('a component says which callbacks it tells from none, and hands that on', a
 		),
 	);
 
-	expect(tested).toEqual({ Tests: ['onPick'], Keeps: ['onPick'], Calls: undefined, Labels: undefined, Hands: ['onPick'] });
+	expect(tested).toEqual({ Tests: ['onPick'], Keeps: ['onPick'], Counts: ['onPick'], Calls: undefined, Labels: undefined, Hands: ['onPick'] });
 });
 
 test('a test of a callback reads the id its caller handed over, and one of a value reads the value', async () => {

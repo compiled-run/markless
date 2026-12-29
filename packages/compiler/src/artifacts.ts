@@ -3739,6 +3739,8 @@ export type CaptureSlot = {
 	readonly propName?: string;
 	/** An attach behavior calls this prop, or passes it to a call that may. */
 	readonly mayCall?: true;
+	/** A computed finds a callback here by its id, and reads the prop itself for a plain value alone. */
+	readonly toldById?: true;
 	/** A callback prop of a component that renders itself: each level finds the one it was given in its own props. */
 	readonly levelCallback?: true;
 	/** The slot's component is exported: its uses in this file are not all of them, and another module's passes its own value. */

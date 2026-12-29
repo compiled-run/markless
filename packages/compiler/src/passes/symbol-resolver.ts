@@ -68,7 +68,6 @@ import {
 import { isUpdateMomentEvent } from '@markless/web/fns/update-moment-names';
 import { asyncKeyInputs, asyncReach } from './paired-async-values.ts';
 import { handlerCatchBoundaryIds, resolveBoundaryRunners } from './public-render/boundary-runner.ts';
-import { testedPropPath } from './semantic-graph/callback-tests.ts';
 import { forwardedSpreadAttributeUpdates } from './spread-forwarding.ts';
 import { withReadsAfterWrite } from './reads-after-write.ts';
 import { leadingName, standsAlone } from '../artifact-helpers/names.ts';
@@ -530,12 +529,7 @@ export function branchSiteTestRead(
 		semanticAliasMap(semanticGraph, undefined, site.componentName),
 		site.componentName,
 	);
-	if (!resolved) return null;
-	const { binding, path } = resolved;
-	return {
-		graphNodeId: binding.id,
-		path: testedPropPath(semanticGraph.callbackTests, site.componentName, binding.id, path),
-	};
+	return resolved ? { graphNodeId: resolved.binding.id, path: resolved.path } : null;
 }
 
 /**

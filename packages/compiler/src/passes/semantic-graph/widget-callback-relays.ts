@@ -121,7 +121,11 @@ export function handTestedCallbacks(input: {
 		if (tested.size === 0 && !edge.props.some((prop) => prop.kind === 'callback' && prop.relays)) return;
 		const calls = edgeCallbackProps(edge, input.called, 'calledProps', imported);
 		const counts = new Map([...tested.keys()].map((name) => [name, calls.get(name) ?? 0]));
-		const props = [...edge.props, ...spreadRelays(edge, counts, input.componentPropBindings)].map((prop) => {
+		// Only a received callback has an id to hand on; one inside an object has none.
+		const received = spreadRelays(edge, counts, input.componentPropBindings).filter(
+			(prop) => prop.kind === 'callback' && prop.relays,
+		);
+		const props = [...edge.props, ...received].map((prop) => {
 			if (prop.kind !== 'callback' || !prop.relays || tested.has(prop.name)) return prop;
 			const { relays: _relays, ...plain } = prop;
 			return plain;
