@@ -39,18 +39,23 @@ export function collectRowLocalReads(
 		const definition = declared && definitionOf(declared, semantic);
 		const spliced = definition && definition !== 'row' && insideRowBody(definition, semantic);
 		if (spliced) collectRowLocalReads(definition, state, position, followed);
-		if (entries.some((entry) => entry.componentName === componentName && entry.name === name))
-			continue;
+		const recorded = (state.recordedRowLocals ??= new Set());
+		if (recorded.has(symbolId)) continue;
 		const reads: SemanticGraphDependency[] = [];
 		const unfollowed = followLocal(symbolId, state, new Set([symbolId]), reads);
-		if (!unfollowed || position !== 'condition')
-			entries.push({
+		if (!unfollowed || position !== 'condition') {
+			recorded.add(symbolId);
+			// Rows look a name up by its text, so two locals spelled alike share one entry.
+			const at = entries.findIndex((entry) => entry.componentName === componentName && entry.name === name);
+			const alike = entries[at];
+			entries.splice(at < 0 ? entries.length : at, 1, {
 				componentName,
 				name,
-				reads: unique(reads),
-				...(unfollowed ? { unfollowed: true as const } : {}),
-				...(spliced ? { inRow: true as const } : {}),
+				reads: unique([...(alike?.reads ?? []), ...reads]),
+				...((alike ? alike.unfollowed : unfollowed) ? { unfollowed: true as const } : {}),
+				...(spliced || alike?.inRow ? { inRow: true as const } : {}),
 			});
+		}
 		if (unfollowed && position !== 'component-prop' && !spliced)
 			state.graph.diagnostics.push(
 				rowValueLocalUnfollowedDiagnostic({

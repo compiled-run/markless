@@ -45,6 +45,24 @@ test.each([
 	expect(reads).toEqual([['up', ['state:s.open']]]);
 });
 
+test.each([
+	['a condition', '@if (label > 1) { <b>up</b> }'],
+	['a text', '<b>{label + 1}</b>'],
+])("a row's own const in %s does not hide what a function of the same name reads", async (_, content) => {
+	const { reads } = await compile(
+		'const label = (spot: number) => `${s.open} ${spot}`;',
+		`<ol>
+				@for (const inner of s.list; key inner) {
+					const label = inner * 2;
+					<li>${content}</li>
+				}
+			</ol>
+			<b>{label(spot)}</b>`,
+	);
+
+	expect(reads).toContainEqual(['label', ['state:s.open']]);
+});
+
 test('a condition that names a local with no definition to follow warns and stays drawable', async () => {
 	const { diagnostics } = await compile(
 		'let limit: number;\n\tlimit = 1;',
