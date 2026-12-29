@@ -10,10 +10,16 @@ import { prerenderPages } from './helpers/prerender-pages.ts';
 // @try on a page woken from prerender records: a nested @try and a @try in each keyed row.
 const dist = prerenderPages(
 	'.markless-wake-try',
-	['NestedTry', 'NestedTryOwnValue', 'RowTry', 'RowTryNames', 'RowTryAdd'].map((name) => ({
-		page: `wake-try/${name}.tsui`,
-		wake: true,
-	})),
+	[
+		'wake-try/NestedTry.tsui',
+		'wake-try/NestedTryOwnValue.tsui',
+		'late-mount/SettleOnlyButton.tsui',
+		'late-mount/SettleOnlySeen.tsui',
+		'wake-try/RowTry.tsui',
+		'wake-try/RowTryNames.tsui',
+		'shared-storage/Page.tsui',
+		'wake-try/RowTryAdd.tsui',
+	].map((page) => ({ page, wake: true })),
 );
 
 async function withWokenPage(page: string, run: (tab: Page) => Promise<void>): Promise<void> {

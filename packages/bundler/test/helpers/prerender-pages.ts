@@ -36,6 +36,8 @@ export function prerenderPages(
 	}, 240_000);
 	afterAll(() => rm(root, { force: true, recursive: true }));
 	return async (page) => {
+		if (!pages.some((each) => each.page === page))
+			throw new Error(`${page} is not in this file's prerenderPages list, so it was not built`);
 		const failed = resolve(dist(page), 'failed.txt');
 		if (existsSync(failed)) throw new Error(`${page} did not build:\n${await readFile(failed, 'utf8')}`);
 		return dist(page);
