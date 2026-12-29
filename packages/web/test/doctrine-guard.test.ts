@@ -38,6 +38,8 @@ const RUNTIME_MOUNT_SCAN_ALLOWLIST: Readonly<Record<string, string>> = {
 		"A navigation compares a kept part's live comments with the next page's served ones before keeping it; it locates nothing.",
 	'packages/web/src/fns/settle-plan.ts :: const walker = root.ownerDocument!.createTreeWalker(root, 128);':
 		'The settle filler finds the build-emitted hole comments inside one arm template.',
+	"packages/web/src/inline/gone-build-files.ts :: ...document.querySelectorAll<HTMLLinkElement>('link[crossorigin]'),":
+		'After a failed import only, the inline boot reads the addresses of the files the page preloads to ask whether a deploy removed one; it locates no component.',
 	'packages/web/src/inline/payload-document.ts :: const text = element.textContent ?? element.text ?? element.innerHTML;':
 		'Inline payload decoding accepts innerHTML only as a legacy script-text fallback.',
 	"packages/web/src/inline/resumer.ts :: const preloaded = currentDocument.querySelectorAll('link[rel=modulepreload]').length;":

@@ -82,6 +82,7 @@ export async function sendInPlace(
 	const data = carried(kept.data);
 	if (sending.get(from) === data) return;
 	sending.set(from, data);
+	kept.sent = true;
 	const end = holdSubmit(form, by, sent, record.authoredSubmitAriaDisabled);
 	held(() => {
 		sending.delete(from);

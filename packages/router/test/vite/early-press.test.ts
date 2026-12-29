@@ -161,11 +161,13 @@ async function holdingServer() {
 	const document = gate();
 	const scripts = gate();
 	const asked: string[] = [];
+	const questions: string[] = [];
 	let pageFile = '';
 	let holdsPageFile = false;
 	let gone = false;
 	const server = createServer(async (request, response) => {
 		asked.push(request.url!);
+		if (request.method === 'HEAD') questions.push(request.url!);
 		const answer = await fetch(app!.origin + request.url, {
 			headers: { 'accept-encoding': 'identity' },
 		});
@@ -189,6 +191,8 @@ async function holdingServer() {
 	return {
 		origin: `http://127.0.0.1:${(server.address() as AddressInfo).port}`,
 		asked,
+		/** Files the page asked whether they are gone. */
+		questions,
 		sendDocument: document.open,
 		sendScripts: scripts.open,
 		/** Sends every script but the page's own resume file, which never arrives. */
@@ -437,6 +441,22 @@ describe.each([
 			await press(page, '[data-free]');
 			await failed;
 			expect(loads()).toBe(2);
+		}, 'gone');
+	});
+
+	test.each([
+		['a link its guard lets go', '/nested', '[data-free]', '**/plain?free'],
+		['a form its guard lets go', '/guarded', '[data-go]', '**/plain?word=hat&by=go'],
+	])('%s before any script goes where it leads when a deploy removed the page file', async (_way, path, selector, target) => {
+		await open(path, async (page, server) => {
+			server.removePageFile();
+			await press(page, selector);
+			server.sendDocument();
+			server.sendScripts();
+			await page.waitForURL(target, { waitUntil: 'commit' });
+			await page.getByRole('heading', { name: 'Plain' }).waitFor();
+			expect(server.asked.filter((url) => url === path)).toHaveLength(1);
+			expect(server.questions).toEqual([]);
 		}, 'gone');
 	});
 
