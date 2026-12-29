@@ -2572,6 +2572,8 @@ export type SemanticMarkupSlot = SemanticMarkupLocatedSlot &
 				readonly emptyTemplateId?: string;
 				/** Text follows the list, alone or with text in front of the list too. */
 				readonly textBeside?: 'after' | 'around';
+				/** Text stands in front of the list and its `@empty` content. */
+				readonly emptyAfterText?: true;
 		  }
 		| {
 				readonly kind: 'async';
@@ -2858,6 +2860,7 @@ export type RenderDataRepeat = {
 	// Set only when the start is unknown: how many element children of the parent follow the rows.
 	readonly rowEndOffset?: number;
 	readonly textBeside?: 'after' | 'around';
+	readonly emptyAfterText?: true;
 	readonly parentPath?: ReadonlyArray<number>;
 	readonly classWrites?: ReadonlyArray<PublicRenderPlanClassWrite>;
 	readonly eventControls?: ReadonlyArray<PublicRenderPlanEventControl>;
@@ -3798,6 +3801,7 @@ export type SymbolModulesDiagnostic = CompilerDiagnostic & {
 	readonly code:
 		| 'MARKLESS_BRANCH_ARM_RENDERS_IN_BROWSER'
 		| 'MARKLESS_BRANCH_ARM_UPDATE_UNSUPPORTED'
+		| 'MARKLESS_BODY_VALUE_WRITES_STATE'
 		| 'MARKLESS_ELEMENT_UNADDRESSABLE'
 		| 'MARKLESS_MODULE_INSTANCE_DIVERGENT_HANDLERS'
 		| 'MARKLESS_SHARED_METHOD_CROSS_MODULE'

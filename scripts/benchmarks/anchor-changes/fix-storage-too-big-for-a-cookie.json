@@ -1,0 +1,76 @@
+{
+	"changes": [
+		{
+			"surface": "perf-guards",
+			"path": [
+				"loadWeight",
+				"linux-x64",
+				"docs /",
+				"jsGzipBytes"
+			],
+			"delta": 427,
+			"reason": "storage() counts its cookies before it saves, so long text is kept and requests stay under a header limit",
+			"date": "2026-12-28"
+		},
+		{
+			"surface": "perf-guards",
+			"path": [
+				"loadWeight",
+				"linux-x64",
+				"docs /concepts/state",
+				"jsGzipBytes"
+			],
+			"delta": 427,
+			"reason": "storage() counts its cookies before it saves, so long text is kept and requests stay under a header limit",
+			"date": "2026-12-28"
+		},
+		{
+			"surface": "perf-guards",
+			"path": [
+				"loadWeight",
+				"linux-x64",
+				"docs /ui/accordion",
+				"jsGzipBytes"
+			],
+			"delta": 427,
+			"reason": "storage() counts its cookies before it saves, so long text is kept and requests stay under a header limit",
+			"date": "2026-12-28"
+		},
+		{
+			"surface": "perf-guards",
+			"path": [
+				"loadWeight",
+				"linux-x64",
+				"mdx /docs/getting-started",
+				"jsGzipBytes"
+			],
+			"delta": 360,
+			"reason": "storage() counts its cookies before it saves, so long text is kept and requests stay under a header limit",
+			"date": "2026-12-28"
+		},
+		{
+			"surface": "perf-guards",
+			"path": [
+				"loadWeight",
+				"linux-x64",
+				"docs / scroll",
+				"jsGzipBytes"
+			],
+			"delta": 177,
+			"reason": "storage() counts its cookies before it saves, so long text is kept and requests stay under a header limit",
+			"date": "2026-12-28"
+		},
+		{
+			"surface": "perf-guards",
+			"path": [
+				"loadWeight",
+				"linux-x64",
+				"docs /concepts/state scroll",
+				"jsGzipBytes"
+			],
+			"delta": 177,
+			"reason": "storage() counts its cookies before it saves, so long text is kept and requests stay under a header limit",
+			"date": "2026-12-28"
+		}
+	]
+}
