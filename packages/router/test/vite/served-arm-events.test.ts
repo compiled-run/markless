@@ -117,7 +117,7 @@ for (const [way, load] of Object.entries(ways))
 		});
 	});
 
-test('a press on a row of a streamed list runs its handler when it lands before any script', async () => {
+async function openBeforeScripts(path: string) {
 	const page = await browser!.newPage();
 	let release = () => {};
 	const scripts = new Promise<void>((resolve) => (release = resolve));
@@ -125,10 +125,45 @@ test('a press on a row of a streamed list runs its handler when it lands before 
 		await scripts;
 		await route.continue();
 	});
-	await page.goto(`${server!.origin}/async-streamed-list`, { waitUntil: 'commit' });
+	await page.goto(`${server!.origin}${path}`, { waitUntil: 'commit' });
+	return { page, release };
+}
+
+test('a press on a row of a streamed list runs its handler when it lands before any script', async () => {
+	const { page, release } = await openBeforeScripts('/async-streamed-list');
 	await page.click('[data-press]', { noWaitAfter: true });
 	release();
 	await expect.poll(() => page.textContent('[data-presses]')).toBe('1');
+	await page.close();
+});
+
+test.each([
+	['a link', 'held-bob', 'stayed', ''],
+	['an element inside a link', 'inside-bob', 'stayed', ''],
+	['a link in an @if of the row', 'chosen-bob', 'stayed', ''],
+	['a form', 'skip-bob', 'skipped', ''],
+	['a link without a handler', 'free-bob', '', '#free-bob'],
+])(
+	'%s in a row of a streamed list does what its handler says when pressed before any script',
+	async (_what, target, last, hash) => {
+		const { page, release } = await openBeforeScripts('/async-streamed-row-cancels');
+		await page.getByTestId(target).click({ noWaitAfter: true });
+		release();
+		await expect.poll(() => page.textContent('[data-last]')).toBe(last);
+		expect([new URL(page.url()).pathname, new URL(page.url()).hash]).toEqual([
+			'/async-streamed-row-cancels',
+			hash,
+		]);
+		await page.close();
+	},
+);
+
+test('Enter in a field of a streamed row is kept from sending the form before any script', async () => {
+	const { page, release } = await openBeforeScripts('/async-streamed-row-cancels');
+	await page.getByTestId('enter-bob').press('Enter', { noWaitAfter: true });
+	release();
+	await expect.poll(() => page.textContent('[data-last]')).toBe('entered');
+	expect(new URL(page.url()).pathname).toBe('/async-streamed-row-cancels');
 	await page.close();
 });
 
