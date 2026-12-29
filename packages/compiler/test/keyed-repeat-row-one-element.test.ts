@@ -76,6 +76,8 @@ test('a row of several parts names what a live row is patched by, text by its pi
 			?.rowTemplate?.parts;
 	expect(await parts('<><b>{part.text}</b><i>{part.mark}</i><input /></>')).toEqual([0, 1, 2]);
 	expect(await parts('<><b>{part.text}</b><i>{part.mark}</i></>')).toBeUndefined();
+	for (const keeps of ['<canvas />', '<x-mark />', '<i tabindex="0" />', '<i onClick={() => {}} />'])
+		expect(await parts(`<><b>{part.text}</b>${keeps}</>`), keeps).toEqual([0, 1]);
 	expect(await parts('<>{part.text}: {part.mark}<b>x</b> fixed <button>y</button></>')).toEqual([[0, ': ', 1], 3, 5]);
 	expect(await parts('<li>{part.text}<b>{part.mark}</b></li>')).toBeUndefined();
 });
