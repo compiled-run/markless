@@ -528,7 +528,7 @@ function renderArmAppend(
 		...(sharedDefinitions.length ? { sharedDefinitions } : {}),
 		...(sharedSeeds.length ? { sharedSeeds } : {}),
 	});
-	const armEvents = withPoliciesAroundArm(
+	const { armRecords: armEvents, rowMarks } = withPoliciesAroundArm(
 		withPaintedBlockEvents(
 			armRecords,
 			nested,
@@ -558,7 +558,7 @@ function renderArmAppend(
 		: JSON.stringify(arm.boundaryId);
 
 	return (
-		`<template m:arm="${escapeAttribute(arm.boundaryId)}">${withArmEventHostMarks(armEvents, armHtml)}</template>` +
+		`<template m:arm="${escapeAttribute(arm.boundaryId)}">${withArmEventHostMarks(armEvents, armHtml, rowMarks)}</template>` +
 		`<script type="${PROTOCOL_STREAMED_ARM_SCRIPT_TYPE}" data-boundary="${escapeAttribute(arm.boundaryId)}"${nonceAttribute}>${escapeScriptJson(JSON.stringify(armPatch))}</script>` +
 		`<script type="${PROTOCOL_STATE_PATCH_SCRIPT_TYPE}" data-graph-node="${escapeAttribute(arm.graphNodeId)}"${nonceAttribute}>${escapeScriptJson(JSON.stringify(patch))}</script>` +
 		`<script${nonceAttribute}>${escapeInlineScript(inPlaceFormChecksSource(servedArmRecords, sources) + armGlobalRelaySource(servedArmRecords, sources) + armDragDataSource(servedArmRecords, sources) + armFieldCaptureSource(servedArmRecords, sources))}__mArm(${escapeScriptJson(revealArguments)})</script>`
@@ -770,9 +770,10 @@ function armExecutorScript(resumeModuleUrl: string | undefined, nonce: string | 
 				for (let el = e.target; el && !applied && el !== r; el = el.parentElement) {
 					if (!(s.compareDocumentPosition(el) & 4) || !(armEnd.compareDocumentPosition(el) & 2)) continue;
 					for (const entry of (el.getAttribute(${JSON.stringify(PROTOCOL_EVENT_HOST_ATTRIBUTE)}) || '').split(';')) {
-						const [name, ref] = entry.split('!')[0].split(':');
-						const x = name === t && ref && (records.events || [])[ref];
-						if (x && x.syncPolicy && applyPolicy(x.syncPolicy, e, r, self[${JSON.stringify(IN_PLACE_CHECK)}], self[${JSON.stringify(IN_PLACE_NAVIGATION)}])) applied = true;
+						const [head, key] = entry.split('!');
+						const [name, ref] = head.split(':');
+						const policy = name === t && (ref ? ((records.events || [])[ref] || {}).syncPolicy : (records.rowPolicies || {})[key]);
+						if (policy && applyPolicy(policy, e, r, self[${JSON.stringify(IN_PLACE_CHECK)}], self[${JSON.stringify(IN_PLACE_NAVIGATION)}])) applied = true;
 					}
 				}
 				const input = { root: r, event: e, element: e.target, eventRecord: null, propagationStopped: e.cancelBubble, ...(applied ? { syncPolicyAlreadyApplied: true } : {}) };

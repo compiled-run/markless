@@ -153,6 +153,8 @@ test('a hidden field or a button showing state still lets the form clear after a
 	expect(await records('<input type="HIDDEN" name="list" value={draft} />')).toEqual(['reset']);
 	expect(await records('<button name="list" value={draft}>Save to list</button>')).toEqual(['reset']);
 	expect(await records('<input type="submit" name="list" value={draft} />')).toEqual(['reset']);
+	expect(await records('<input type="checkbox" name="list" indeterminate={draft === "x"} />')).toEqual(['reset']);
+	expect(await records('<div scrollTop={draft.length}>notes</div>')).toEqual(['reset']);
 	// A type the markup does not fix, or a field a person edits, still keeps the form as it is.
 	expect(await records('<input type={method} name="list" value={draft} />')).toEqual(['keep']);
 	expect(await records('<input name="list" value={draft} />')).toEqual(['keep']);

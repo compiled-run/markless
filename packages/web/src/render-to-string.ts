@@ -1480,27 +1480,54 @@ function addEnclosingPolicies(
 }
 
 /**
- * A streamed arm's events with what the hosts around them do to the press: the stream boot reads only the arm's own
- * records, up to the first policy it finds.
+ * A streamed arm's events with what the hosts around them do to the press, and the marks of its rows' hosts: the
+ * stream boot reads only the arm's own records, up to the first policy it finds.
  */
 export function withPoliciesAroundArm(
 	armRecords: ProtocolArmRecordSet,
 	output: Pick<SsrRenderOutput, 'html' | 'structure'>,
 	view: ProtocolViewPayload,
 	boundaryId: string,
-): ProtocolArmRecordSet {
-	if (!armRecords.events.length || !cancelsAtPress(view)) return armRecords;
-	const policyTable = createSyncPolicyTable();
+): { readonly armRecords: ProtocolArmRecordSet; readonly rowMarks?: EventHostMarks } {
+	if (!hasSyncPolicies(view)) return { armRecords };
+	const table = createSyncPolicyTable();
+	const policies = new Map<ProtocolEventHostEntry['policy'], ProtocolSyncPolicy>();
+	const policyTable: typeof table = {
+		...table,
+		entry(policy) {
+			const code = table.entry(policy);
+			if (policy && code !== undefined && !policies.has(code)) policies.set(code, policy);
+			return code;
+		},
+	};
 	const anchors = output.structure?.anchors ?? [];
 	const { tree, marks } = eventHostMarks(view, output.html, policyTable, anchors);
 	const boundary = view.asyncBoundaries.find((candidate) => candidate.id === boundaryId);
 	const start = boundary && tree.commentElementIndexes[boundary.startAnchor.index];
 	const arm = anchors.find((anchor) => anchor.kind === 'async' && anchor.id === boundaryId);
-	if (start === undefined || !arm) return armRecords;
+	if (start === undefined || !arm) return { armRecords };
 	const end = start + arm.elementEnd - arm.elementStart;
 	const placed = new Map(armRecords.locators.map((locator) => [locator.hostNodeId, locator.index]));
-	return {
+	const own = new Set(armRecords.events.map((event) => `${placed.get(event.hostNodeId)} ${event.eventName}`));
+	const rowMarks: EventHostMarks = new Map();
+	const rowPolicies: Record<string, ProtocolSyncPolicy> = {};
+	for (const [index, entries] of marks) {
+		if (index < start || index >= end) continue;
+		for (const { name, policy: code } of entries) {
+			const policy = policies.get(code);
+			if (!policy || own.has(`${index - start} ${name}`)) continue;
+			// Named by its boundary, since an arm streamed into this one later lies between the same anchors.
+			const key =
+				code === 'p' || code === 's' || code === 'ps'
+					? code
+					: (`a${boundaryId.replace(/\W+/g, '_')}_${[...policies.keys()].indexOf(code)}` as const);
+			rowPolicies[key] = policy;
+			addEventHostEntry(rowMarks, index - start + 1, { name, policy: key });
+		}
+	}
+	const withPolicies: ProtocolArmRecordSet = {
 		...armRecords,
+		...(rowMarks.size ? { rowPolicies } : {}),
 		events: armRecords.events.map((event) => {
 			const index = placed.get(event.hostNodeId);
 			if (index === undefined || !protocolEventDispatchesMarkless(event)) return event;
@@ -1515,6 +1542,7 @@ export function withPoliciesAroundArm(
 			return syncPolicy === event.syncPolicy ? event : { ...event, syncPolicy };
 		}),
 	};
+	return { armRecords: withPolicies, rowMarks };
 }
 
 /**
@@ -1522,8 +1550,12 @@ export function withPoliciesAroundArm(
  * the arm's first element and each ref indexes the arm's own events, whose
  * records its executor reads policies from.
  */
-export function withArmEventHostMarks(armRecords: ProtocolArmRecordSet, html: string): string {
-	const marks: EventHostMarks = new Map();
+export function withArmEventHostMarks(
+	armRecords: ProtocolArmRecordSet,
+	html: string,
+	rowMarks?: EventHostMarks,
+): string {
+	const marks: EventHostMarks = new Map(rowMarks);
 	const indexes = new Map(
 		armRecords.locators.map((locator) => [locator.hostNodeId, locator.index]),
 	);
