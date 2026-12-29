@@ -698,6 +698,8 @@ export type SemanticGraphBinding = {
 	readonly factoryLocals?: ReadonlyArray<string>;
 	/** Published shared() values only: the page asks its own address for this one after a save. */
 	readonly asksPage?: true;
+	/** The props of its component this computed holds as they are now, by name, for handlers in a component that renders itself. */
+	readonly followsProps?: ReadonlyArray<string>;
 	// A synthetic computed spelling one run of text: inside @try it waits on its async inputs, not on itself.
 	readonly joinsText?: true;
 	// element() only: the declared type argument was written as an array, so this
@@ -1902,6 +1904,8 @@ export type SemanticStateRead = {
 	readonly bindingId?: string;
 	readonly componentName?: string;
 	readonly sourceSpan?: SourceSpan;
+	/** A handler in a component that renders itself reads its prop through this computed, which follows the prop. */
+	readonly followed?: { readonly followedProp: string; readonly graphNodeId: string; readonly path: ReadonlyArray<string> };
 };
 
 export type SemanticTemplateBindingTarget = NonNullable<
@@ -2676,6 +2680,8 @@ export type SemanticMarkupArtifact = {
 	readonly topLevelNodes?: Readonly<Record<string, ReadonlyArray<SemanticTopLevelNode>>>;
 	/** The lists whose element holds more than the list: an element, text or another list; absent when none. */
 	readonly listsBesideNodes?: ReadonlyArray<string>;
+	/** The elements written with a `tabindex`, by host; absent when none. Kept beside the chunks, which ship to the browser. */
+	readonly focusableHosts?: ReadonlyArray<string>;
 };
 
 /** Fixed text, text showing a value, an element, or anything else. */
@@ -2700,9 +2706,10 @@ export type SemanticTextRun = {
 	readonly end: { readonly staticIndex: number; readonly offset: number };
 };
 
-/** A child beside a run of text: an element, a component, or anything whose nodes are not one element. */
+/** A child beside a run of text: an element, an @if or @switch, a component, or anything whose nodes are not one element. */
 export type SemanticTextNeighbor =
 	| 'element'
+	| 'branch'
 	| 'other'
 	| { readonly componentEdgeId: string; readonly childTemplateId: string };
 
@@ -2959,6 +2966,8 @@ export type StateLoweringDiagnostic = CompilerDiagnostic & {
 };
 
 export type LoweredStateRead = {
+	/** The prop `path` starts at in a computed that follows it (`SemanticStateRead.followed`). */
+	readonly followedProp?: string;
 	/** The name this read has in the symbol, when another inlined body already used its own. */
 	readonly inlinedName?: string;
 	readonly source: string;
