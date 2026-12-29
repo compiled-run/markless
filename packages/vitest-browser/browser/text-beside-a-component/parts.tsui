@@ -1,0 +1,14 @@
+import { state } from '@markless/core';
+
+export function Fixed() @{ <>Ada</> }
+export function Name({ name }: { readonly name: string }) @{ <>{name}</> }
+export function Outer() @{ <><Fixed /></> }
+export function Wrap({ children }) @{ <>{children}</> }
+export function Own() @{
+	let count = state(0);
+	<>{count}</>
+}
+export function Tail() @{ <><b>Ada</b> L</> }
+export function Lead() @{ <>L <b>Ada</b></> }
+export function Boxed() @{ <b>Ada</b> }
+export function Either({ on }: { readonly on: boolean }) @{ @if (on) { <>Yes</> } @else { <>No</> } }
