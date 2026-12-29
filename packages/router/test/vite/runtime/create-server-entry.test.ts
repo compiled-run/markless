@@ -1161,7 +1161,7 @@ describe('server entry rendering', () => {
 		errorSpy.mockRestore();
 	});
 
-	it('names the address of a page that failed to render in the log', async () => {
+	it('names the page that failed to render in the log, without the query', async () => {
 		const errorSpy = vi.spyOn(console, 'error').mockImplementation(() => {});
 		const failure = new Error('primary render failed');
 		const entry = createServerEntry({
@@ -1175,10 +1175,10 @@ describe('server entry rendering', () => {
 			routeFileIds: ['/pages/shop/[id].tsui'],
 		});
 
-		await entry.fetch(new Request('http://markless-router.test/shop/7?sort=name'));
+		await entry.fetch(new Request('http://markless-router.test/shop/7?token=secret'));
 
 		expect(errorSpy.mock.calls).toEqual([
-			['[markless-router] page render failed on /shop/7?sort=name:', failure],
+			['[markless-router] page render failed on /shop/7:', failure],
 		]);
 		errorSpy.mockRestore();
 	});
