@@ -5,6 +5,7 @@ function Local() @{ <>Ada</> }
 
 export default function TextBesideAComponent() @{
 	let taps = state(0);
+	const tag = 'p';
 	<main>
 		<button onClick={() => taps++}>tap</button>
 		<p data-text="Ada tapped #"><Local /> tapped {taps}</p>
@@ -27,6 +28,8 @@ export default function TextBesideAComponent() @{
 		<p data-text="Ada #">@try { <><Fixed /> {taps}</> } @catch { <>no</> }</p>
 		<p data-text="# Ada">@try { <>{taps} <Fixed /></> } @catch { <>no</> }</p>
 		<Wrap><p data-text="Ada #"><Fixed /> {taps}</p></Wrap>
+		<{tag} data-text="Ada #"><Fixed /> {taps}</{tag}>
+		<{tag} data-text="# Ada">{taps} <Fixed /></{tag}>
 		<p data-text="# Ada L" data-solid>{taps} <Tail /></p>
 		<p data-text="L Ada #" data-solid><Lead /> {taps}</p>
 		<p data-text="Ada #" data-solid><Boxed /> {taps}</p>
