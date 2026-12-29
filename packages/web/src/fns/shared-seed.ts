@@ -70,7 +70,7 @@ const seedProjectingChild: SharedSeedPass = (context, definition, slot, read, in
 	// projected through it resolve to it, so the question is the composition-aware
 	// one the SSR marker answers — payload ownership alone withholds the token from
 	// a composing child and leaves its parts resolving no instance at all.
-	const base = context.idPrefix + (context.rowSegment ?? '') + rootEdge.symbolPrefix;
+	const base = context.instancePath + (context.rowSegment ?? '') + rootEdge.symbolPrefix;
 	const composedRoot = childrenWidgetRootPath(
 		context.surface,
 		rootEdge.childComponentName,

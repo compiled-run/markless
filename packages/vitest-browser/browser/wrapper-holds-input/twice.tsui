@@ -1,0 +1,6 @@
+import type { Children } from '@markless/core';
+import { Before } from './wrapped.tsui';
+
+export function Twice({ name, children }: { name: string; children: Children }) @{
+	<Before name={name}>{children}</Before>
+}

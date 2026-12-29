@@ -470,6 +470,7 @@ function payloadBehavior(
 		functionSpan: _functionSpan,
 		functionDefinitionSpans: _functionDefinitionSpans,
 		functionParameters: _functionParameters,
+		functionSpellings: _functionSpellings,
 		statements: _statements,
 		cleanupStatements: _cleanupStatements,
 		readSources: _readSources,

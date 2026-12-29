@@ -68,7 +68,8 @@ export type SharedSeedPass = {
 	context: {
 		readonly surface: PrerenderDataSurface;
 		readonly symbolPrefix: string;
-		readonly idPrefix: string;
+		/** Where the component placing the child stands on the page: it names the widgets it places, on every side that draws them. */
+		readonly instancePath: string;
 		readonly loadSymbol: (symbolId: string) => unknown | Promise<unknown>;
 		// The keyed `@for` row this phase seeds for; empty outside a repeat.
 		readonly rowSegment?: string;
