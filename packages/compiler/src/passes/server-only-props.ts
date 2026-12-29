@@ -45,6 +45,8 @@ type BrowserRead = {
 	readonly handedTo?: { readonly component: string; readonly file?: string; readonly edgeId: string; readonly prop?: string };
 	/** The code in that component that reads it, when `span` is that code. */
 	readonly readIn?: string;
+	/** The component's own markup reads it; the text to copy with state(), when it needs nothing but the prop. */
+	readonly ownMarkup?: { readonly copy?: string };
 	/** An async computed asks an API route instead: a copy of the value would still leave its server code in the browser. */
 	readonly asksServer?: true;
 };
@@ -74,7 +76,12 @@ export function checkServerOnlyProps(input: PublicRenderModuleInput): ServerOnly
 		if (!component) return [];
 		const symbols = symbolReads(input, component);
 		const rows = rowReads(input, component);
-		const seeds = payloadSeedReads(input, component, symbols.length > 0 || rows.length > 0);
+		const seeds = payloadSeedReads(
+			input,
+			component,
+			symbols.length > 0 || rows.length > 0,
+			symbols.some((symbol) => symbol.ownMarkup),
+		);
 		const reads = [
 			...symbols.filter((symbol) => !seeds.some((seed) => readsHanded(symbol, seed))),
 			...seeds.map((seed): BrowserRead => {
@@ -88,9 +95,11 @@ export function checkServerOnlyProps(input: PublicRenderModuleInput): ServerOnly
 		const seen = new Set<string>();
 		return reads.flatMap((read) => {
 			const { handedTo } = read;
-			const key = handedTo
-				? `${handedTo.component}:${handedTo.prop}:${read.source}`
-				: (read.symbolId ?? `${read.role}:${read.source}`);
+			const key = read.ownMarkup
+				? `${read.span?.start}:${read.source}`
+				: handedTo
+					? `${handedTo.component}:${handedTo.prop}:${read.source}`
+					: (read.symbolId ?? `${read.role}:${read.source}`);
 			if (seen.has(key)) return [];
 			seen.add(key);
 			return [browserReadDiagnostic(component, read)];
@@ -164,18 +173,27 @@ function symbolReads(
 ): SymbolRead[] {
 	const plans = new Map(input.symbolResolver.symbols.map((symbol) => [symbol.id, symbol]));
 	const semantics = createSymbolSourceSemanticsReader();
+	const branchSites = new Map(input.semanticGraph.branchSites.map((site) => [site.id, site]));
+	const copyable = (source: string) => {
+		const names = [...semantics.read(source).freeNames];
+		return names.length > 0 && names.every((name) => component.taintedNames.has(name)) ? source : undefined;
+	};
 	return input.captureAnalysis.extractedSymbols.flatMap((symbol) => {
 		const plan = plans.get(symbol.symbolId);
-		const read = (span?: SourceSpan, slot?: CaptureSlot): SymbolRead[] => [
-			{
+		const markup = markupRead(input, component, plan);
+		const read = (span?: SourceSpan, slot?: CaptureSlot): SymbolRead[] => {
+			if (markup && (slot?.owner.componentName ?? component.componentName) === component.componentName)
+				return [{ ...markup, symbolId: symbol.symbolId, ownMarkup: { copy: copyable(markup.source) } }];
+			const childSite = plan?.kind === 'branch-update' && branchSites.get(plan.branchSiteId);
+			return [{
 				...(symbol.kind === 'async-computed-runner' && !slotInChild(slot, component) ? { asksServer: true as const } : {}),
 				...(slotInChild(slot, component) ? { inChild: { edgeIds: edgesOf(slot), prop: slot.propName }, inMarkup: !AUTHORED_KINDS.has(symbol.kind) } : {}),
-				role: symbolRole(symbol.kind),
-				source: symbol.source,
-				span: span ?? planSpan(plan),
+				role: childSite ? `the ${branchWord(childSite)} of <${childSite.componentName}>` : symbolRole(symbol.kind),
+				source: childSite ? childSite.testSource : symbol.source,
+				span: childSite ? childSite.keywordSpan : (span ?? planSpan(plan)),
 				symbolId: symbol.symbolId,
-			},
-		];
+			}];
+		};
 		const slots = symbol.captureSlots.filter((candidate) => slotReadsProp(candidate, component));
 		if (slots.length > 0) return slots.flatMap((slot) => read(slot.sourceSpan, slot));
 		if (!ownedBy(symbol, plan, component) || !symbol.source) return [];
@@ -189,6 +207,49 @@ function symbolReads(
 		);
 		return readsDirectly || readsThroughProps ? read() : [];
 	});
+}
+
+const branchWord = ({ kind }: { readonly kind: 'if' | 'switch' }) => (kind === 'if' ? '@if' : '@switch');
+
+/** Where the component's own markup makes this read, in the words of the file: a condition, or a text or attribute. */
+function markupRead(
+	input: PublicRenderModuleInput,
+	component: ServerOnlyComponent,
+	plan: PlannedSymbol | undefined,
+): Pick<BrowserRead, 'role' | 'source' | 'span'> | undefined {
+	if (
+		plan?.kind !== 'branch-update' &&
+		plan?.kind !== 'dom-update' &&
+		plan?.kind !== 'sync-computed-derive'
+	)
+		return undefined;
+	const { branchSites, templateReads } = input.semanticGraph;
+	const isOwn = ({ componentName }: { readonly componentName?: string }) =>
+		componentName === component.componentName;
+	const site = branchSites.filter(isOwn).find((candidate) => {
+		if (plan.kind === 'branch-update') return candidate.id === plan.branchSiteId;
+		if (plan.kind === 'sync-computed-derive')
+			return candidate.testComputedGraphNodeId === plan.graphNodeId;
+		// Arms that differ only in their text are one text with two values.
+		return (
+			'trueValue' in plan.target &&
+			plan.target.trueValue !== undefined &&
+			candidate.testSource === plan.source
+		);
+	});
+	if (site)
+		return {
+			role: `the ${branchWord(site)} of its markup`,
+			source: site.testSource,
+			span: site.keywordSpan,
+		};
+	if (plan.kind === 'branch-update') return undefined;
+	const written = templateReads.filter(isOwn).find((read) =>
+		plan.kind === 'dom-update'
+			? read.hostNodeId === plan.hostNodeId && read.source === plan.source
+			: read.computedGraphNodeId === plan.graphNodeId,
+	);
+	return written && { role: 'its markup', source: written.source, span: written.sourceSpan };
 }
 
 const slotInChild = (slot: CaptureSlot | undefined, component: ServerOnlyComponent): slot is CaptureSlot =>
@@ -223,6 +284,7 @@ function payloadSeedReads(
 	input: PublicRenderModuleInput,
 	component: ServerOnlyComponent,
 	readByCode: boolean,
+	readByMarkup: boolean,
 ): BrowserRead[] {
 	const { propName } = component.declared;
 	// A handler's own read is refused where it is written, so only markup reads count here.
@@ -258,7 +320,7 @@ function payloadSeedReads(
 			},
 		}),
 	);
-	if (!ownMarkup && (handed.length > 0 || readByCode)) return handed;
+	if (readByMarkup || (!ownMarkup && (handed.length > 0 || readByCode))) return handed;
 	const declaration = component.declarations.find(
 		(candidate) => candidate.propPath[0] === propName || candidate.propPath.length === 0,
 	);
@@ -308,7 +370,7 @@ function rowReads(input: PublicRenderModuleInput, component: ServerOnlyComponent
 			return site && reads(site.armIndexSource ?? site.testSource)
 				? [
 						{
-							role: `the ${site.kind === 'if' ? '@if' : '@switch'} of a row the browser builds`,
+							role: `the ${branchWord(site)} of a row the browser builds`,
 							source: site.testSource,
 							span: site.keywordSpan,
 						},
@@ -373,7 +435,7 @@ function browserReadDiagnostic(
 		title: 'A server-only prop is read by browser code',
 		message: handedTo
 			? `<${handedTo.component}>${handedTo.file ? ` in ${handedTo.file}` : ''} reads ${handedTo.prop ? `its prop "${handedTo.prop}"` : 'a prop'} again in the browser, in ${read.readIn ?? 'an @if, @for, @try or computed()'}, and "${component.componentName}" gives it \`${handedTo.prop ? read.source : `{...${read.source}}`}\` from the server-only prop "${propName}" (${description}).`
-			: `"${component.componentName}" reads its server-only prop "${propName}" (${description}) in ${read.role}: \`${read.source}\`. That code runs in the browser after resume.`,
+			: `"${component.componentName}" reads its server-only prop "${propName}" (${description}) in ${read.role}: \`${read.source}\`. ${read.ownMarkup ? 'What markup reads from a prop is sent with the page, so that the browser can update it.' : 'That code runs in the browser after resume.'}`,
 		why: `"${propName}" exists only while "${component.componentName}" renders on the server. Everything browser code reads is serialized into the page's HTML, so this read would send ${description} to the browser, where anyone viewing the page can read it.`,
 		...(read.span ? { primarySpan: read.span } : {}),
 		...(read.symbolId ? { symbolId: read.symbolId } : {}),
@@ -388,7 +450,9 @@ function browserReadDiagnostic(
 					? `Load this through a file in \`api/\`. A route there gets the same visitor's request on the server, \`locals\` included. Then ask it here: \`computed(async () => (await fetch('/api/…')).json())\`.`
 					: handedTo
 						? `Copy the one value in "${component.componentName}", for example \`let ${handedTo.prop} = state(${copied})\`, and give <${handedTo.component}> that copy. Only the copy is sent to the browser.`
-						: `Read "${propName}" in the component body, which runs only on the server, and hand the browser just the plain value it needs, for example \`let value = state(${propName}.someField)\`. The state() copy is serialized, and nothing else of "${propName}" is.`,
+						: read.ownMarkup
+							? `Copy the one value in the component body: \`let value = state(${read.ownMarkup.copy ?? `${propName}.someField`})\`, and read \`value\` in the markup. Only the copy is sent to the browser.`
+							: `Read "${propName}" in the component body, which runs only on the server, and hand the browser just the plain value it needs, for example \`let value = state(${propName}.someField)\`. The state() copy is serialized, and nothing else of "${propName}" is.`,
 			},
 		],
 		docsUrl: `https://markless.dev/errors/${SERVER_ONLY_PROP_BROWSER_READ_CODE}`,
