@@ -70,6 +70,7 @@ import {
 	throwIfBlocked,
 	writeFiles,
 } from '@markless/bundler/rolldown';
+import { marklessToolingOutput } from '@markless/bundler/output-layout';
 import { markFrameworkPlugins } from '@markless/bundler/vite';
 import { DOCUMENT_FILE, PAGE_ENDING_PATTERN, PAGE_FILE } from '../page-files.ts';
 import { anchorTransformPlugin } from './anchor-transform.ts';
@@ -111,6 +112,7 @@ import { updateQueryInPlace } from './query-in-place.ts';
 import { fetchFilesAtIdle } from './runtime/idle-files.ts';
 import { nitroPackagePaths } from './nitro-packages.ts';
 import { endpointMethodsModule } from './nitro-endpoint-methods.ts';
+import { ownRedirectsModule } from './nitro-own-redirects.ts';
 import { responseTypeModule } from './nitro-response-type.ts';
 import { fragmentRequestModule } from './nitro-fragment-requests.ts';
 import {
@@ -537,6 +539,7 @@ function routerConfigPlugin(
 	let productionBuild = false;
 	let pendingClientAssets: MarklessRouterClientAssetsManifest | undefined;
 	let capturedChunkNames = new Map<string, string | undefined>();
+	let factsBeside = '';
 	let clientBuildFact: (file: string) => string | undefined = () => undefined;
 	let handOnClientBuildFact: (file: string, source: string) => void = () => {};
 	const navigationPolyfillIds = new Set<string>();
@@ -617,6 +620,7 @@ function routerConfigPlugin(
 				clientEnvironmentConfig = environment;
 				serverEnvironmentConfig = config.environments.ssr;
 				clientOutDir = resolve(config.root, environment.build.outDir);
+				factsBeside = marklessToolingOutput(clientOutDir, resolve(config.root));
 			}
 			for (const entry of [
 				resumeEntry,
@@ -638,12 +642,14 @@ function routerConfigPlugin(
 						api: {
 							chunkImportMap(): boolean;
 							enableChunkImportMap?(): void;
+							writeBuildFactsBeside?(outDir: string): void;
 							clientBuildFact?(file: string): string | undefined;
 							handOnClientBuildFact?(file: string, source: string): void;
 						};
 				  }
 				| undefined;
 			markless?.api.enableChunkImportMap?.();
+			if (productionBuild) markless?.api.writeBuildFactsBeside?.(factsBeside);
 			clientBuildFact = (file) => markless?.api.clientBuildFact?.(file);
 			handOnClientBuildFact = (file, source) =>
 				markless?.api.handOnClientBuildFact?.(file, source);
@@ -692,6 +698,7 @@ function routerConfigPlugin(
 				clientOutDir,
 				routePreloads.base,
 				clientBuildFact(MARKLESS_ROUTER_CLIENT_ASSETS_MANIFEST),
+				factsBeside,
 			);
 			resumeEntry.fileName = clientAssetFileName(manifest.entries.resume, manifest.base);
 			prerenderWakeEntry.fileName = manifest.entries.prerenderWake
@@ -717,7 +724,7 @@ function routerConfigPlugin(
 			routePreloads.importMap = manifest.importMap;
 			routePreloads.compiledRecords =
 				clientBuildFact(MARKLESS_COMPILED_RECORDS) ??
-				(await textOf(marklessBuildManifestPath(clientOutDir, MARKLESS_COMPILED_RECORDS)));
+				(await textOf(marklessBuildManifestPath(factsBeside, MARKLESS_COMPILED_RECORDS)));
 			// Every component's module holds records; only these routes' pages name any.
 			const naming = routePreloads.compiledRecords
 				? (JSON.parse(routePreloads.compiledRecords) as CompiledRecordsAsset).routes
@@ -916,7 +923,7 @@ function routerConfigPlugin(
 			pendingClientAssets = { ...pendingClientAssets, resumeModules };
 			handOnClientBuildFact(
 				MARKLESS_ROUTER_CLIENT_ASSETS_MANIFEST,
-				await writeClientAssetsManifest(clientOutDir, pendingClientAssets),
+				await writeClientAssetsManifest(clientOutDir, pendingClientAssets, factsBeside),
 			);
 		},
 	};
@@ -996,6 +1003,7 @@ function createNitroConfig(
 			requestContextModule(),
 			endpointMethodsModule(),
 			responseTypeModule(),
+			ownRedirectsModule(),
 			compressedAssetsModule(
 				nitroConfig?.compressPublicAssets !== undefined,
 				compressedAssets,
@@ -1228,6 +1236,7 @@ function virtualModulesPlugin(
 	fragmentEntry: ResumeEntryState = resumeEntryState(),
 ): Plugin {
 	let root = '';
+	let scope = '';
 	let serving = false;
 
 	return {
@@ -1244,6 +1253,7 @@ function virtualModulesPlugin(
 		configResolved(config) {
 			root = config.root;
 			serving = config.command === 'serve';
+			scope = rootScope(root, serving);
 		},
 		resolveId: {
 			filter: {
@@ -1254,7 +1264,7 @@ function virtualModulesPlugin(
 				if (baseId === BROWSER_GLOBAL_ID) return serving ? `\0${id}` : undefined;
 				if (baseId === ROUTER_OPTIONS_ID) {
 					return {
-						id: `\0${baseId}${rootScopeQuery(root, id)}`,
+						id: `\0${baseId}${rootScopeQuery(scope, id)}`,
 						moduleSideEffects: false,
 					};
 				}
@@ -1268,7 +1278,7 @@ function virtualModulesPlugin(
 					baseId === COMPILED_RECORDS_ID ||
 					baseId === DEV_RESUME_MODULES_ID
 				) {
-					return `\0${baseId}${rootScopeQuery(root, id)}`;
+					return `\0${baseId}${rootScopeQuery(scope, id)}`;
 				}
 
 				const entryFile = virtualEntryFiles[baseId as keyof typeof virtualEntryFiles];
@@ -1277,7 +1287,7 @@ function virtualModulesPlugin(
 				}
 				// Pages ship this helper to the client, and it reads nothing from the app root.
 				if (baseId === ROUTE_HREF_ID) return join(VIRTUAL_ENTRY_DIR, entryFile);
-				return `${join(VIRTUAL_ENTRY_DIR, entryFile)}${rootScopeQuery(root, id)}`;
+				return `${join(VIRTUAL_ENTRY_DIR, entryFile)}${rootScopeQuery(scope, id)}`;
 			},
 		},
 		load: {
@@ -1290,10 +1300,10 @@ function virtualModulesPlugin(
 					return browserGlobalInFile(place).then((name) => `export default ${JSON.stringify(name)};`);
 				}
 				if (id.startsWith(`\0${SERVER_ENTRY_ID}`)) {
-					return serverEntrySource(root, options, serving);
+					return serverEntrySource(root, scope, options, serving);
 				}
 				if (id.startsWith(`\0${RESUME_ENTRY_PATH_ID}`)) {
-					return entryPathSource('resumeEntryPath', resumeEntry, RESUME_ENTRY_ID, root);
+					return entryPathSource('resumeEntryPath', resumeEntry, RESUME_ENTRY_ID, scope);
 				}
 				if (id.startsWith(`\0${PRERENDER_WAKE_ENTRY_PATH_ID}`)) {
 					// Unlike the resume entry, there is no dev @id fallback here: a
@@ -1306,7 +1316,7 @@ function virtualModulesPlugin(
 						'prerenderWakeEntryPath',
 						prerenderWakeEntry,
 						PRERENDER_WAKE_ENTRY_ID,
-						root,
+						scope,
 					);
 				}
 				if (id.startsWith(`\0${NAVIGATION_ENTRY_PATH_ID}`)) {
@@ -1314,7 +1324,7 @@ function virtualModulesPlugin(
 						'navigationEntryPath',
 						navigationEntry,
 						NAVIGATION_ENTRY_ID,
-						root,
+						scope,
 					);
 				}
 				if (id.startsWith(`\0${FRAGMENT_ENTRY_PATH_ID}`)) {
@@ -1322,13 +1332,13 @@ function virtualModulesPlugin(
 						'fragmentEntryPath',
 						fragmentEntry,
 						FRAGMENT_ENTRY_ID,
-						root,
+						scope,
 					)}\nexport const fragmentSwapModules = ${JSON.stringify(fragmentEntry.swapModules)};`;
 				}
 				// A built page names its own resume module in its route script; only dev resumes through the table.
 				if (id.startsWith(`\0${DEV_RESUME_MODULES_ID}`)) {
 					return serving
-						? `export * from ${JSON.stringify(scopedVirtualEntryId(RESUME_MODULES_ID, root))};`
+						? `export * from ${JSON.stringify(scopedVirtualEntryId(RESUME_MODULES_ID, scope))};`
 						: 'export const mdxResumeModules = undefined, tsrxResumeModules = undefined;';
 				}
 				if (id.startsWith(`\0${ROUTE_PRELOADS_ID}`)) {
@@ -1585,10 +1595,11 @@ function bundledPageFiles(chunks: readonly OutputChunkLike[], root: string): Map
 
 function serverEntrySource(
 	root: string,
+	scope: string,
 	options: MarklessRouterOptions,
 	serving: boolean,
 ): string {
-	const query = rootScopeQuery(root);
+	const query = rootScopeQuery(scope);
 	return [
 		`import { createServerEntry } from '@markless/router/vite/runtime/create-server-entry';`,
 		`import { resumeEntryPath } from ${JSON.stringify(`${RESUME_ENTRY_PATH_ID}${query}`)};`,
@@ -1683,7 +1694,18 @@ function minifiedFragmentNavigationSource(
 
 const ROOT_SCOPE_PARAM = 'markless-router-root';
 
-// A source map names a router entry by its file; the root-scope query spells this machine's checkout path.
+// A dev page requests router ids from the browser, so serving names a root by digest; a build's ids keep it for its path scrub.
+function rootScope(root: string, serving: boolean): string {
+	if (!serving) return root;
+	let hash = 0x811c9dc5;
+	for (let index = 0; index < root.length; index++) {
+		hash ^= root.charCodeAt(index);
+		hash = Math.imul(hash, 0x01000193);
+	}
+	return (hash >>> 0).toString(36);
+}
+
+// A source map names a router entry by its file, without the root-scope query.
 function withoutRootScope(source: string): string {
 	const { pathname, search } = parsePath(source);
 	return ROOT_SCOPE_PARAM in parseQuery(search) ? pathname : source;

@@ -20,32 +20,42 @@ export function collectRenderPropCallDiagnostics(state: WalkState): SemanticGrap
 	for (const statement of semantic.program.body) {
 		const component = getComponentFunction(statement);
 		if (!component) continue;
-		for (const [bindingId, prop] of propBindings(component.node, semantic)) {
-			for (const reference of semantic.bindings[bindingId]?.references ?? []) {
-				if (reference.isWrite || reference.inTypePosition) continue;
-				const called = calledProp(
-					reference.node,
-					wholeProps(bindingId, component.node, semantic)
-						? EVERY_PROP
-						: prop === EVERY_PROP
-							? reference.name
-							: prop,
-					semantic,
-				);
-				if (!called || !rendersAt(called.call, component.node, state)) continue;
-				diagnostics.push(
-					renderPropCallDiagnostic({
-						componentName: component.name,
-						local: reference.name,
-						prop: called.prop,
-						call: called.call,
-						filename: state.filename,
-					}),
-				);
-			}
+		for (const { local, prop, call } of propCalls(component.node, semantic)) {
+			if (!rendersAt(call, component.node, state)) continue;
+			diagnostics.push(
+				renderPropCallDiagnostic({
+					componentName: component.name,
+					local,
+					prop,
+					call,
+					filename: state.filename,
+				}),
+			);
 		}
 	}
 	return diagnostics;
+}
+
+/** Every call of a prop in a component, with the name it is called through. */
+export function propCalls(
+	component: FunctionNode,
+	semantic: ModuleSemantics,
+): ReadonlyArray<{ readonly local: string; readonly prop: string; readonly call: CallExpression }> {
+	return [...propBindings(component, semantic)].flatMap(([bindingId, prop]) =>
+		(semantic.bindings[bindingId]?.references ?? []).flatMap((reference) => {
+			if (reference.isWrite || reference.inTypePosition) return [];
+			const called = calledProp(
+				reference.node,
+				wholeProps(bindingId, component, semantic)
+					? EVERY_PROP
+					: prop === EVERY_PROP
+						? reference.name
+						: prop,
+				semantic,
+			);
+			return called ? [{ local: reference.name, ...called }] : [];
+		}),
+	);
 }
 
 // `isPicked(ink)` calls the prop a local holds; `props.isPicked(ink)` calls one member of the props object.

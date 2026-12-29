@@ -14,6 +14,14 @@ export function marklessToolingDir(clientOutDir: string): string {
 	return join(dirname(clientOutDir), MARKLESS_TOOLING_DIR);
 }
 
+/**
+ * The output folder whose tooling folder a client output uses: itself, or `.output/public` when it stands in the app
+ * folder, as `dist` does on Netlify, where a folder beside it would be one more among the app's own.
+ */
+export function marklessToolingOutput(clientOutDir: string, appRoot: string): string {
+	return dirname(clientOutDir) === appRoot ? join(appRoot, '.output/public') : clientOutDir;
+}
+
 /** Where build-time hand-off files for a client output live: beside it, never inside the directory a host serves. */
 export function marklessBuildManifestDir(clientOutDir: string): string {
 	return join(marklessToolingDir(clientOutDir), MARKLESS_BUILD_FACTS_DIR);

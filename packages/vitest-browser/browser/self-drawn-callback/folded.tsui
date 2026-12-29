@@ -1,0 +1,18 @@
+import { state } from '@markless/core';
+import { Branch, BranchList, type Leaf } from './branch.tsui';
+
+const seed: Leaf[] = [{ id: 'a', kids: [{ id: 'b', kids: [{ id: 'c' }] }] }, { id: 'd' }];
+
+export default function Folded() @{
+	let leaves = state(seed);
+	let picked = state('');
+	<main>
+		<BranchList leaves={leaves} onChosen={(leaf) => (picked = `list ${leaf.id}`)} />
+		<ul>
+			<Branch leaf={{ id: 'x', kids: [{ id: 'y' }] }} onPick={(leaf) => (picked = `one ${leaf.id}`)} />
+			<Branch leaf={{ id: 'quiet' }} />
+		</ul>
+		<button type="button" data-add onClick={() => (leaves = [...leaves, { id: 'new', kids: [{ id: 'newer' }] }])}>add</button>
+		<output>{picked}</output>
+	</main>
+}
