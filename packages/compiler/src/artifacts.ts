@@ -975,6 +975,8 @@ export type ModuleGraphInterfaceArtifact = {
 			readonly ownIds?: ReadonlyArray<ModuleGraphInterfaceOwnId>;
 			/** The elements a shared() handle names that it puts a made-up id on, whatever its caller hands it. */
 			readonly withoutOwnId?: ReadonlyArray<string>;
+			/** The elements of a widget around it that it, or a child it places, carries or names by a shared() handle. */
+			readonly namesElements?: ReadonlyArray<string>;
 			/** The subtree shared() definitions every rendered instance of this component starts anew. */
 			readonly startsWidgets?: ReadonlyArray<string>;
 			/** This component or one it renders has a `@pending`. */
@@ -4143,6 +4145,8 @@ export type RuntimeDemandMapArtifact = {
 	readonly blockCancels?: true;
 	/** A list of this module draws for its rows a component with a `@for` inside an `@if`, or that renders one with it, so a new row must leave such a list to its `@if`; absent otherwise. */
 	readonly closedRowLists?: true;
+	/** A component of this module starts a widget, so what the app's browser runtime draws by itself must ask which one it stands in; absent otherwise. */
+	readonly widgets?: true;
 	/** A component of this module hands `{...rest}` on into a block or a list row, so the app's browser runtime must keep what its callers stated for the element there; absent otherwise. */
 	readonly lateSpreads?: true;
 	/** Component rows whose list only props decide: `map` holds in place of this one while no caller changes the props `owners` name, which the build checks across every caller. Only the build-time pack planner reads it; absent otherwise. */
