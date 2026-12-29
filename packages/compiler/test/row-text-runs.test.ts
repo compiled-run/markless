@@ -147,3 +147,19 @@ test('text decided by a prop names the prop, so the build checks every caller', 
 		{ componentName: 'Page', props: ['label'], warns: true },
 	]);
 });
+
+test('a plain row with a field ships its text as runs, so the field stays; one without a field ships what it did', async () => {
+	const field = await compile('<li>{item.t}: {mark}<input /></li>');
+	expect(field.template?.html).toBe('<li><!----><input></li>');
+	expect(field.template?.textSlots?.map(({ path, fromEnd }) => ({ path, fromEnd }))).toEqual([
+		{ path: [0, 0], fromEnd: [1] },
+	]);
+	expect(demandedModules(field.compiled)).toContain('web/fns/row-text-runs');
+	const beforeIf = await compile('<li>{item.t}<input />@if (mark) { <b>x</b> }</li>');
+	expect(beforeIf.template?.textSlots).toEqual([{ path: [0, 0], fromEnd: [1], itemPath: ['t'] }]);
+	const inArm = await compile('<li>{item.t}@if (mark) { <textarea></textarea> }</li>');
+	expect(demandedModules(inArm.compiled)).toContain('web/fns/row-text-runs');
+	const plain = await compile('<li>{item.t}<b>x</b></li>');
+	expect(plain.template?.textSlots).toEqual([{ path: [0, 0], itemPath: ['t'] }]);
+	expect(demandedModules(plain.compiled)).not.toContain('web/fns/row-text-runs');
+});

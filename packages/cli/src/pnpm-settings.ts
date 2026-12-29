@@ -17,7 +17,7 @@ function readsPeerSelectors(env: ProgramRuntime['env']): boolean {
 /**
  * The new app's own `pnpm-workspace.yaml`, the only settings file pnpm 12 reads. It also makes
  * the app its own pnpm project, so an install never walks up into an enclosing workspace.
- * The `vite` package is Vite+'s core under that name, whose version satisfies no `vite` peer range.
+ * The `vite` package is Vite+'s core under that name, whose version is Vite+'s own, so no `vite` peer range is checked against it.
  */
 export function pnpmWorkspaceYaml(
 	env: ProgramRuntime['env'],
