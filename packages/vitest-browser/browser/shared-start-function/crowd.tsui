@@ -1,0 +1,17 @@
+import { shared, state } from '@markless/core';
+
+const NAMES = ['ada', 'bo'];
+
+export const crowd = shared(() => {
+	const world = state({
+		folk: [1, 2].map((spot) => ({ spot })),
+		names: NAMES.map((name, at) => `${at}:${name}`),
+	});
+	return {
+		...world,
+		join() {
+			world.folk.push({ spot: 9 });
+			world.names[0] = 'changed';
+		},
+	};
+});
