@@ -10,7 +10,7 @@ import type {
 	SemanticGraphArtifact,
 	SymbolResolverInput,
 } from '../artifacts.ts';
-import { isDomPropertyBindingName } from './semantic-graph/collect-elements.ts';
+import { isDomPropertyBinding } from './dom-properties.ts';
 
 /**
  * Owned by the `protocol-view` pass; the `symbol-resolver` pass reads the same
@@ -182,7 +182,7 @@ function forwardedAttributeUpdate(
 			? { kind: 'class', ...(composesClass ? { leadingClass: spread.leadingClass } : {}) }
 			: prop.name === 'style'
 				? { kind: 'style' }
-				: { kind: isDomPropertyBindingName(prop.name) ? 'property' : 'attribute', name: prop.name };
+				: { kind: isDomPropertyBinding(prop.name, spread.tagName) ? 'property' : 'attribute', name: prop.name };
 	return {
 		hostNodeId,
 		source: prop.source,

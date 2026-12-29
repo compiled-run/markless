@@ -573,6 +573,13 @@ export const guides: Readonly<Record<string, GuideSource>> = {
 		what: 'In Markless, markup is not a value. You cannot store it in a variable, in state, or in an array.',
 		how: 'Keep markup in the component tree. Use `@if` and `@for` for conditional or repeated markup. Move reusable markup into a child component, or pass it as children.',
 	},
+	MARKLESS_ELEMENTS_OUTSIDE_COMPONENT: {
+		summary: 'Elements stand in the file outside every component, so no page shows them.',
+		what: 'A page is made of components. These elements stand on their own at the top of the file and belong to none of them, so the build leaves them out.',
+		how: 'Move them inside the `@{ }` of the component that should show them, or give them a component of their own. If they are left over, remove them.',
+		example: ['export default function Home() @{', '\t<main>', '\t\t<h1>Hello</h1>', '\t</main>', '}'],
+		before: ['<h1>Hello</h1>', '', 'export default function Home() @{', '\t<main />', '}'],
+	},
 	MARKLESS_COMPONENT_ROOT_CONDITIONAL: {
 		summary: 'A component returns markup from more than one place.',
 		what: 'A component needs one root. This one has a second place that returns markup.',
