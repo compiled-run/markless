@@ -116,7 +116,7 @@ test('a composing page hands the projecting child surface and its declared name 
 	);
 	// The seed pass registers the widget instance token from the same answer.
 	expect(source).toMatch(
-		/marklessSsrSeeds\.set\("markless:widget-instance",marklessSsrIdPrefix\+"c0:"\+marklessSsrChildrenWidgetRoot\(\w+,"ChecklistRoot"\)\)/,
+		/marklessSsrSeeds\.set\("markless:widget-instance",\(marklessSsrRenderContext\?\.instancePath\?\?''\)\+"c0:"\+marklessSsrChildrenWidgetRoot\(\w+,"ChecklistRoot"\)\)/,
 	);
 });
 
