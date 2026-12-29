@@ -249,6 +249,7 @@ export type WalkState = {
 	currentKeyedRepeatScopeIds: string[];
 	/** Whether an element binds a name only its property follows, such as `indeterminate`. */
 	bindsElementProperty?: boolean;
+	recordedRowLocals?: Map<number, SemanticRowLocalReads>;
 	/** Source span of each keyed repeat's item declaration, by repeat id. */
 	readonly keyedRepeatItemSpans: Map<string, { readonly start: number; readonly end: number }>;
 	/** The `index` identifier and collection expression of each keyed repeat that declares an index, by repeat id. */
