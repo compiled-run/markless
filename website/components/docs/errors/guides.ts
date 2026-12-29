@@ -426,7 +426,7 @@ export const guides: Readonly<Record<string, GuideSource>> = {
 	},
 	MARKLESS_REPEAT_KEY_DUPLICATE: {
 		summary: 'Two items in an @for list produced the same key.',
-		what: 'Two rows in the list have the same key, so Markless cannot tell them apart.',
+		what: 'Two rows in the list have the same key, so Markless cannot tell them apart. If this happens after the page has loaded, the list keeps the rows it had until every key is unique again. The rest of the page keeps updating.',
 		how: 'Pick a key field that is unique across the whole list, like an id. Then check the data for repeated values.',
 	},
 	MARKLESS_ASYNC_BOUNDARY_REQUIRED: {

@@ -1,0 +1,76 @@
+{
+	"changes": [
+		{
+			"surface": "perf-guards",
+			"path": [
+				"loadWeight",
+				"linux-x64",
+				"docs /",
+				"jsGzipBytes"
+			],
+			"delta": 30,
+			"reason": "On a page the browser draws, attach runs once its element is in the page, where it has a size and a window. The file that runs attach now leaves alone an element an early press already started, and cleans up at once when the page is left meanwhile; the runtime passes that choice on.",
+			"date": "2026-12-29"
+		},
+		{
+			"surface": "perf-guards",
+			"path": [
+				"loadWeight",
+				"linux-x64",
+				"docs /concepts/state",
+				"jsGzipBytes"
+			],
+			"delta": 30,
+			"reason": "On a page the browser draws, attach runs once its element is in the page, where it has a size and a window. The file that runs attach now leaves alone an element an early press already started, and cleans up at once when the page is left meanwhile; the runtime passes that choice on.",
+			"date": "2026-12-29"
+		},
+		{
+			"surface": "perf-guards",
+			"path": [
+				"loadWeight",
+				"linux-x64",
+				"docs /ui/accordion",
+				"jsGzipBytes"
+			],
+			"delta": 2,
+			"reason": "On a page the browser draws, attach runs once its element is in the page, where it has a size and a window. The file that runs attach now leaves alone an element an early press already started, and cleans up at once when the page is left meanwhile; the runtime passes that choice on.",
+			"date": "2026-12-29"
+		},
+		{
+			"surface": "perf-guards",
+			"path": [
+				"loadWeight",
+				"linux-x64",
+				"mdx /docs/getting-started",
+				"jsGzipBytes"
+			],
+			"delta": 2,
+			"reason": "On a page the browser draws, attach runs once its element is in the page, where it has a size and a window. The file that runs attach now leaves alone an element an early press already started, and cleans up at once when the page is left meanwhile; the runtime passes that choice on.",
+			"date": "2026-12-29"
+		},
+		{
+			"surface": "perf-guards",
+			"path": [
+				"loadWeight",
+				"linux-x64",
+				"docs / scroll",
+				"jsGzipBytes"
+			],
+			"delta": 78,
+			"reason": "On a page the browser draws, attach runs once its element is in the page, where it has a size and a window. The file that runs attach now leaves alone an element an early press already started, and cleans up at once when the page is left meanwhile; the runtime passes that choice on.",
+			"date": "2026-12-29"
+		},
+		{
+			"surface": "perf-guards",
+			"path": [
+				"loadWeight",
+				"linux-x64",
+				"docs /concepts/state scroll",
+				"jsGzipBytes"
+			],
+			"delta": 78,
+			"reason": "On a page the browser draws, attach runs once its element is in the page, where it has a size and a window. The file that runs attach now leaves alone an element an early press already started, and cleans up at once when the page is left meanwhile; the runtime passes that choice on.",
+			"date": "2026-12-29"
+		}
+	]
+}
