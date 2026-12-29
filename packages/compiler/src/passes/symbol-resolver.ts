@@ -68,6 +68,7 @@ import {
 import { isUpdateMomentEvent } from '@markless/web/fns/update-moment-names';
 import { asyncKeyInputs, asyncReach } from './paired-async-values.ts';
 import { handlerCatchBoundaryIds, resolveBoundaryRunners } from './public-render/boundary-runner.ts';
+import { testedPropPath } from './semantic-graph/callback-tests.ts';
 import { forwardedSpreadAttributeUpdates } from './spread-forwarding.ts';
 import { withReadsAfterWrite } from './reads-after-write.ts';
 import { leadingName, standsAlone } from '../artifact-helpers/names.ts';
@@ -280,7 +281,6 @@ export function planSymbolResolver(input: SymbolResolverInput): SymbolResolverPl
 				kind: 'callback-prop',
 				componentEdgeId: edge.id,
 				propName: prop.name,
-				...('relays' in prop && prop.relays ? { relays: prop.relays } : {}),
 				...(prop.answersValue ? { answersValue: true as const } : {}),
 				source,
 				sourceSpan: prop.sourceSpan,
@@ -530,7 +530,12 @@ export function branchSiteTestRead(
 		semanticAliasMap(semanticGraph, undefined, site.componentName),
 		site.componentName,
 	);
-	return resolved ? { graphNodeId: resolved.binding.id, path: resolved.path } : null;
+	if (!resolved) return null;
+	const { binding, path } = resolved;
+	return {
+		graphNodeId: binding.id,
+		path: testedPropPath(semanticGraph.callbackTests, site.componentName, binding.id, path),
+	};
 }
 
 /**

@@ -313,17 +313,32 @@ function lowerModuleStorageDeclaration(
 		);
 }
 
+/** The props a component's tests see: a callback prop is a function there exactly when its caller handed one. */
+export function propsWithGivenCallbacks(
+	props: string,
+	callbackTests: ReadonlyArray<string> | undefined,
+): string | undefined {
+	if (!callbackTests?.length) return undefined;
+	const given = callbackTests.map((name) => {
+		const key = JSON.stringify(name);
+		return `${key}: ${props}?.${SSR_CALLBACKS_PROP_NAME}?.[${key}] ? () => ({}) : ${props}?.[${key}]`;
+	});
+	return `{ ...${props}, ${given.join(', ')} }`;
+}
+
 export function destructureProps(
 	propNames: ReadonlyArray<string>,
 	component: FunctionNode,
 	source: string,
 	filename = 'module.tsui',
+	callbackTests: ReadonlyArray<string> = [],
 ): string | null {
 	if (propNames.length === 0) return null;
 	const param = component.params[0];
-	if (param?.type === 'Identifier') return `	const ${param.name} = marklessSsrProps ?? {};`;
+	const props = propsWithGivenCallbacks('marklessSsrProps', callbackTests) ?? 'marklessSsrProps ?? {}';
+	if (param?.type === 'Identifier') return `	const ${param.name} = ${props};`;
 	if (param?.type !== 'ObjectPattern') {
-		return `	const { ${propNames.join(', ')} } = marklessSsrProps ?? {};`;
+		return `	const { ${propNames.join(', ')} } = ${props};`;
 	}
 
 	const bindings = param.properties.flatMap((property) => {
@@ -357,7 +372,7 @@ export function destructureProps(
 			return [`${key.name}: ${local.name}${defaultSource}`];
 		return [`${fallback}${defaultSource}`];
 	});
-	return `	const { ${bindings.join(', ')} } = marklessSsrProps ?? {};`;
+	return `	const { ${bindings.join(', ')} } = ${props};`;
 }
 
 // Page props live in the runtime graph under one cell, `prop:props`, however the

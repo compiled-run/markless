@@ -122,6 +122,7 @@ export type MutableSemanticGraphArtifact = {
 		readonly keywordSpan?: SourceSpan;
 	}>;
 	branchSites: SemanticBranchSite[];
+	callbackTests?: import('../../artifacts.ts').SemanticGraphArtifact['callbackTests'];
 	servedValueReads?: import('../../artifacts.ts').SemanticServedValueRead[];
 	markup: SemanticMarkupArtifact;
 	diagnostics: SemanticGraphDiagnostic[];

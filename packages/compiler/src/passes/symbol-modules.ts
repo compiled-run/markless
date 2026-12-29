@@ -166,6 +166,7 @@ import {
 	letDeclarationNode,
 	literalNode,
 	logicalNode,
+	type GraphReadCallInput,
 	memberChainNode,
 	memberNode,
 	moduleImportNode,
@@ -4620,6 +4621,14 @@ function constantValueNode(value: unknown): Expression | null {
 	return null;
 }
 
+// A test finds a callback prop by its id, and `typeof onPick` asks for a function.
+function graphValueRead(input: GraphReadCallInput): Expression {
+	const read = graphReadCall(input);
+	return input.path[0] === SSR_CALLBACKS_PROP_NAME
+		? logicalNode('&&', read, arrowFunctionNode([], objectNode([])))
+		: read;
+}
+
 function captureSlotReadNode(slot: CaptureSlot): Expression {
 	return (
 		constantCaptureSlotNode(slot) ??
@@ -4636,7 +4645,7 @@ function deriveReadNode(
 		return captureSlotReadNode(slot);
 	}
 
-	return graphReadCall({
+	return graphValueRead({
 		callee: 'context.graph.read',
 		graphNodeId: dependency.graphNodeId,
 		path: dependency.path,
@@ -6043,7 +6052,7 @@ function graphReadValueNode(
 	if (slot) return slotReadNode(slot);
 	if (updaterRead && readsUpdated(graphRead, updaterRead)) return identifierNode(updaterRead.name);
 
-	return graphReadCall({
+	return graphValueRead({
 		callee: 'context.graph.read',
 		graphNodeId: graphRead.graphNodeId,
 		path: graphRead.path,
@@ -6290,7 +6299,7 @@ function graphReadsAndLocalsNode(
 	if (graphRead && input.updaterRead && readsUpdated(graphRead, input.updaterRead))
 		return identifierNode(input.updaterRead.name);
 	if (graphRead) {
-		return graphReadCall({
+		return graphValueRead({
 			callee: 'context.graph.read',
 			graphNodeId: graphRead.graphNodeId,
 			path: graphRead.path,
@@ -6735,7 +6744,6 @@ export function buildEventHandlerEmission(
 					? callNode(identifierNode(LEVEL_CALLS_FN), [
 							stringArrayNode(levelCalls),
 							identifierNode(LEVEL_RUN),
-							...(symbol.kind === 'callback-prop' && symbol.relays ? [literalNode(symbol.relays)] : []),
 						])
 					: undefined,
 				exportName,
@@ -7889,7 +7897,7 @@ function eventReadNode(
 	const updaterRead = rewrite.writeValueInput.updaterRead;
 	if (updaterRead && readsUpdated(read, updaterRead)) return identifierNode(updaterRead.name);
 
-	return graphReadCall({
+	return graphValueRead({
 		callee: 'context.graph.read',
 		graphNodeId: read.graphNodeId,
 		path: read.path,

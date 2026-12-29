@@ -1,4 +1,5 @@
 import type { Node } from '@markless/yuku/yuku';
+import { PROTOCOL_PROPS_GRAPH_NODE_ID } from '@markless/serializer';
 import { rowDrawnBranchIds } from '../row-chunk-plan.ts';
 import { bodyScripts, bodyScriptSource } from '../semantic-graph/body-script.ts';
 import { componentCatchErrorNames } from './boundary-runner.ts';
@@ -9,7 +10,12 @@ import type { ElementOwnId, PublicRenderModuleInput, SemanticMarkupResidue } fro
 import { getIdentifierName, type FunctionNode } from '../../ast/nodes.ts';
 import { patternIdentifiers } from '../../ast/patterns.ts';
 import { codeBlockOf } from '../../ast/tsrx.ts';
-import { splitStaticGraphPath } from '../../artifact-helpers/graph-paths.ts';
+import {
+	graphBindingMap,
+	resolveGraphPath,
+	semanticAliasMap,
+	splitStaticGraphPath,
+} from '../../artifact-helpers/graph-paths.ts';
 import { leadingName, mentionsName, mentionsOf } from '../../artifact-helpers/names.ts';
 import { nodeSourceWithBuildResults } from '../semantic-graph/build-results.ts';
 import {
@@ -23,6 +29,7 @@ import {
 	componentPropNames,
 	emitValueImport,
 	moduleScopeDeclarations,
+	propsWithGivenCallbacks,
 	publicRenderValueImports,
 	sameModuleComponentMap,
 } from './shared.ts';
@@ -768,6 +775,25 @@ export function shadowedRowNameSource(
 }
 
 const CONTEXT = 'marklessResidueContext';
+
+// A props local that is, or holds, a callback prop this component tests; none for any other.
+function testedProps(
+	input: PublicRenderModuleInput,
+	componentName: string,
+	componentAst: FunctionNode | undefined,
+	localName: string,
+): string | undefined {
+	const tests = input.semanticGraph.callbackTests?.[componentName];
+	const props = propsWithGivenCallbacks('marklessProps', tests);
+	if (!props || componentAst?.params[0]?.type === 'Identifier') return props;
+	const path = resolveGraphPath(
+		localName,
+		graphBindingMap(input.semanticGraph, null, componentName),
+		semanticAliasMap(input.semanticGraph, null, componentName),
+	)?.path;
+	return path?.length === 1 && tests!.includes(path[0]!) ? `(${props})[${JSON.stringify(path[0])}]` : undefined;
+}
+
 const initializerResidueCache = new WeakMap<
 	PublicRenderModuleInput,
 	Map<string, Record<string, string>>
@@ -1129,7 +1155,12 @@ export function emitClientResidueReader(
 			lines.push(`const ${propName}=(({${taken.join('')}...rest})=>rest)(${CONTEXT}.read("prop:props")??{});`);
 			continue;
 		}
-		lines.push(`const ${propName}=${CONTEXT}.read(${JSON.stringify(`prop:${propName}`)});`);
+		const given = testedProps(input, componentName, componentAst, propName);
+		lines.push(
+			given
+				? `const ${propName}=((marklessProps)=>(${given}))(${CONTEXT}.read(${JSON.stringify(PROTOCOL_PROPS_GRAPH_NODE_ID)}));`
+				: `const ${propName}=${CONTEXT}.read(${JSON.stringify(`prop:${propName}`)});`,
+		);
 	}
 	lines.push(
 		...sharedInstancePreludeLines(
