@@ -551,3 +551,49 @@ test('a function of the file that has the name of a row and changes a state tell
 		changed: ['state:box.n'],
 	});
 });
+
+// [the handler, functions of the component, out afterwards]
+const ownBesideFile: ReadonlyArray<readonly [string, string, string, unknown]> = [
+	['an unread variable', '() => { const label = 1; out = read(); }', '', 'L'],
+	['a variable', '() => { const label = 1; out = [read(), label]; }', '', ['L', 1]],
+	['a variable of a block', '() => { { let label = 1; label++; } out = read(); }', '', 'L'],
+	[
+		'a parameter of a nested function',
+		'() => { const pair = (label: number) => [label, read()]; out = pair(2); }',
+		'',
+		[2, 'L'],
+	],
+	[
+		'a variable of another function',
+		'() => { out = [two(), read()]; }',
+		'function two() { const label = 2; return label; }',
+		[2, 'L'],
+	],
+	[
+		'a field with the longer spelling',
+		'() => { out = [read(), { label$file: 1, label: 2 }.label$file]; }',
+		'',
+		['L', 1],
+	],
+];
+
+test.each(
+	(['onClick', 'attach'] as const).flatMap((attribute) =>
+		[true, false].flatMap((inRow) =>
+			ownBesideFile.map((shape) => [attribute, inRow, ...shape] as const),
+		),
+	),
+)(
+	'%s, in a row of that name %s: a function reads the constant beside %s with its name',
+	async (attribute, inRow, _, handler, functions, out) => {
+		const button = `<button ${attribute}={${handler}}>x</button>`;
+		const source = `const label = "L";\n${page(
+			`function read() { return label; } ${functions}`,
+			inRow
+				? `<ul>@for (const label of rows; key label.id) { <li>${button}</li> }</ul>`
+				: button,
+		)}`;
+		const kind = attribute === 'attach' ? 'behavior' : 'event-handler';
+		expect(await run(source, kind, { label: { id: 1 } })).toMatchObject({ out });
+	},
+);

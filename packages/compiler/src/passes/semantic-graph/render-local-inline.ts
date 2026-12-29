@@ -152,12 +152,14 @@ export function inlineRenderLocals(
 	const parameters = options.namesApart && isFunctionNode(node) ? node.params.flatMap(patternIdentifiers) : [];
 	const apart: NamesApart | undefined = options.namesApart
 		? {
+				handler: node,
 				keeps: ({ declarations }) => parameters.some(({ start }) => start === declarations[0]!.start),
 				parameterNames: new Set(parameters.map(({ name }) => name)),
 				declared: new Set(),
 				ownNames,
 				stateNames: new Map(),
 				fileNames: new Map(),
+				carriedFileNames: new Set(),
 				places: new Map(),
 			}
 		: undefined;
@@ -174,7 +176,9 @@ export function inlineRenderLocals(
 		forScript: false,
 	});
 	if (apart && 'source' in result && ownNames.size === 0) {
-		const shared = [...apart.declared].filter((name) => result.freeNames.has(name) && readsGraph(name, state));
+		const shared = [...apart.declared].filter(
+			(name) => apart.carriedFileNames.has(name) || (result.freeNames.has(name) && readsGraph(name, state)),
+		);
 		if (shared.length > 0)
 			return inlineRenderLocals(node, state, options, new Map(shared.map((name) => [name, unusedName(`${name}$own`, state)])));
 	}
@@ -201,6 +205,7 @@ export function inlineRenderLocals(
 }
 
 type NamesApart = {
+	readonly handler: Node;
 	/** The handler's own parameters keep their names: the emitted module binds them by name. */
 	readonly keeps: (binding: ModuleBinding) => boolean;
 	readonly parameterNames: ReadonlySet<string>;
@@ -209,6 +214,8 @@ type NamesApart = {
 	readonly ownNames: ReadonlyMap<string, string>;
 	readonly stateNames: Map<string, string>;
 	readonly fileNames: Map<string, string>;
+	/** Names of the file that the functions spliced into the handler read. */
+	readonly carriedFileNames: Set<string>;
 	/** The spelling of each name that got another one, by where the file has it. */
 	readonly places: Map<number, string>;
 };
@@ -366,6 +373,7 @@ function inlineWithin(
 				const declaredAt = declarations[0]?.start ?? -1;
 				const hides = readsHidingName(candidate, state);
 				const renamesRead = scope.kind !== 'module' && !hides && readsGraph(name, state);
+				if (scope.kind === 'module' && apart && node !== apart.handler) apart.carriedFileNames.add(name);
 				if (
 					script.has(symbolId) ||
 					(scope.node.start >= region.start && scope.node.end <= region.end)
@@ -413,6 +421,8 @@ function inlineWithin(
 					apart.fileNames.set(name, spelling);
 					respell(candidate, parent, spelling);
 					freeNames.add(spelling);
+					// The emitted module binds the handler's parameters by name, so one of this name still has to refuse.
+					if (apart.parameterNames.has(name)) freeNames.add(name);
 				} else if (
 					!hides &&
 					repeatItemBindsName(name, state) &&
@@ -530,7 +540,14 @@ function inlineWithin(
 	if (refusal) return refusal;
 	// A spliced definition must not have its names captured by a binding inside this expression.
 	for (const name of splicedNames)
-		if (boundInside.has(name) && !(apart && !apart.parameterNames.has(name) && readsGraph(name, state)))
+		if (
+			boundInside.has(name) &&
+			!(
+				apart &&
+				!apart.parameterNames.has(name) &&
+				(apart.carriedFileNames.has(name) || readsGraph(name, state))
+			)
+		)
 			return { kind: 'render-local', name };
 
 	let text = '';

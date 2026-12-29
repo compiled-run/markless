@@ -6835,9 +6835,15 @@ function withFileNames(
 ): BodyStatement[] {
 	if (!fileNames) return statements;
 	const names = new Map(fileNames.map(({ name, spelling }) => [spelling, name]));
+	// A key or a member written without brackets is no name of the file.
+	const keepsKey = (node: Node, child: Node) =>
+		(node.type === 'MemberExpression' && !node.computed && child === node.property) ||
+		((node.type === 'Property' || node.type === 'MethodDefinition' || node.type === 'PropertyDefinition') &&
+			!node.computed &&
+			child === node.key);
 	const restored = <T extends Node>(node: T): T => {
 		const name = node.type === 'Identifier' ? names.get(node.name) : undefined;
-		return name === undefined ? mapEveryChild(node, restored) : { ...node, name };
+		return name === undefined ? mapEveryChild(node, (child) => (keepsKey(node, child) ? child : restored(child))) : { ...node, name };
 	};
 	return statements.map(restored);
 }

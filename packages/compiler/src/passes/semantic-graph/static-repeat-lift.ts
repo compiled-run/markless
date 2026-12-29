@@ -1,5 +1,5 @@
 import type { JSXForExpression } from '@markless/yuku';
-import type { JSXElement, Node } from '@markless/yuku/yuku';
+import type { Identifier, JSXElement, Node } from '@markless/yuku/yuku';
 import {
 	childNodes,
 	getIdentifierName,
@@ -20,6 +20,7 @@ import {
 	type GraphReadSource,
 } from './composite-reads.ts';
 import { collectGraphDependencies } from './collect-async.ts';
+import { resolvedSymbolAt } from './collect-expressions.ts';
 import {
 	collectDefinitionReads,
 	inlineRenderLocals,
@@ -120,7 +121,7 @@ export function liftStaticCollection(
 ): LiftedCollection {
 	// Writing into a plain array's row has no graph element to land on; the symbol
 	// modules pass already refuses that, naming the row rather than a lifted node.
-	if (writesName(forNode.body, itemName)) return { kind: 'writes-row-item' };
+	if (writesItem(forNode.body, itemName, forNode, state)) return { kind: 'writes-row-item' };
 	const collection = unwrapTypeAssertion(collectionNode);
 	const inlined = inlineRenderLocals(collection, state, { inlineFunctions: namesBodyFunction(collection, state) });
 	if (inlined.kind !== 'inlined')
@@ -193,23 +194,32 @@ const firstRowHandlerName = (body: Node) => rowHostAttribute(body, (name) => /^o
 const rowHostBinds = (body: Node, attribute: 'el' | 'attach') =>
 	rowHostAttribute(body, (name) => name === attribute) !== null;
 
-function writesName(node: Node, name: string): boolean {
+function writesItem(node: Node, name: string, forNode: JSXForExpression, state: WalkState): boolean {
 	const target =
 		node.type === 'AssignmentExpression'
 			? node.left
 			: node.type === 'UpdateExpression'
 				? node.argument
 				: null;
-	if (target && rootName(target) === name) return true;
+	const root = target && rootIdentifier(target);
+	if (root && root.name === name && namesItemOf(forNode, root, state)) return true;
 	if (node.type === 'JSXElement')
 		for (const attribute of node.openingElement.attributes)
-			if (!isSpreadAttribute(attribute) && attribute.value && writesName(attribute.value, name))
+			if (!isSpreadAttribute(attribute) && attribute.value && writesItem(attribute.value, name, forNode, state))
 				return true;
-	return childNodes(node).some((child) => writesName(child, name));
+	return childNodes(node).some((child) => writesItem(child, name, forNode, state));
 }
 
-function rootName(node: Node): string | null {
+// A variable of a handler may have the name of the row's item.
+function namesItemOf({ left }: JSXForExpression, name: Identifier, state: WalkState): boolean {
+	const semantic = state.semantic();
+	const symbolId = resolvedSymbolAt(semantic, name.start);
+	const declared = symbolId === null ? undefined : semantic.bindings[symbolId]!.declarations[0];
+	return !declared || (declared.start >= left.start && declared.end <= left.end);
+}
+
+function rootIdentifier(node: Node): Identifier | null {
 	let current = unwrapTypeAssertion(node);
 	while (current.type === 'MemberExpression') current = unwrapTypeAssertion(current.object);
-	return getIdentifierName(current);
+	return current.type === 'Identifier' ? current : null;
 }
