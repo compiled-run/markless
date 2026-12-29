@@ -41,6 +41,7 @@ export type InternalMarklessRolldownOptions = MarklessRolldownOptions & {
 	nestedRowCollections?: boolean;
 	rowPropValues?: boolean;
 	relayedCallbacks?: boolean;
+	rowHandles?: boolean;
 	rowBehaviors?: boolean;
 	freshSharedSeeds?: boolean;
 	unbuiltRows?: boolean;
