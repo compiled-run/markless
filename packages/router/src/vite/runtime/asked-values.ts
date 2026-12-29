@@ -5,10 +5,9 @@ import { __marklessLocationInHeader } from '../../index.ts';
 const REDIRECTS: ReadonlySet<number> = new Set([301, 302, 303, 307, 308]);
 
 /** The page and the names, still encoded, that a values address holds; undefined for any other address. */
-export function valuesAddress(url: URL): { readonly page: URL; readonly names: string } | undefined {
-	const prefix = `${PAGE_VALUES_PATH_PREFIX}/`;
-	if (!url.pathname.startsWith(prefix)) return undefined;
-	const rest = url.pathname.slice(prefix.length);
+export function valuesAddress(url: URL, prefix = PAGE_VALUES_PATH_PREFIX): { readonly page: URL; readonly names: string } | undefined {
+	if (!url.pathname.startsWith(`${prefix}/`)) return undefined;
+	const rest = url.pathname.slice(prefix.length + 1);
 	const slash = rest.indexOf('/');
 	const page = new URL(url);
 	page.pathname = slash < 0 ? '/' : rest.slice(slash);
@@ -25,11 +24,11 @@ export function askedGraphNodeIds(names: string): ReadonlySet<string> | undefine
 }
 
 /** Whether a page asks for its loaded values, rather than a browser visiting that address. */
-export function asksForValues(request: Request | undefined): boolean {
+export function asksForValues(request: Request | undefined, prefix = PAGE_VALUES_PATH_PREFIX): boolean {
 	return (
 		request?.method === 'GET' &&
 		request.headers.has(PAGE_VALUES_HEADER) &&
-		new URL(request.url).pathname.startsWith(`${PAGE_VALUES_PATH_PREFIX}/`)
+		new URL(request.url).pathname.startsWith(`${prefix}/`)
 	);
 }
 

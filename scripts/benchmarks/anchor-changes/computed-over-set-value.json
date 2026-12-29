@@ -1,0 +1,28 @@
+{
+	"changes": [
+		{
+			"surface": "perf-guards",
+			"path": [
+				"loadWeight",
+				"linux-x64",
+				"docs / scroll",
+				"jsGzipBytes"
+			],
+			"delta": 85,
+			"reason": "The playground, fetched on scroll, carries the compiler's new part that has the server work out a shared computed again from a value a component set; no page loads more at start",
+			"date": "2026-12-29"
+		},
+		{
+			"surface": "perf-guards",
+			"path": [
+				"loadWeight",
+				"linux-x64",
+				"docs /concepts/state scroll",
+				"jsGzipBytes"
+			],
+			"delta": 85,
+			"reason": "The playground, fetched on scroll, carries the compiler's new part that has the server work out a shared computed again from a value a component set; no page loads more at start",
+			"date": "2026-12-29"
+		}
+	]
+}
