@@ -116,15 +116,45 @@ type GeneratedLinkRoutes = MarklessRouterGeneratedRoutes extends {
 /** Every href a `<Link>` takes: a page route or route pattern (either may end in a query), an asset or an external URL. */
 export type LinkHref = GeneratedLinkRoutes['href'];
 
+/** Also takes the address of a page with its params filled in, so that `LinkParams` can say what to write. */
+type WrittenHref = MarklessRouterGeneratedRoutes extends {
+	readonly writtenHref: infer Href extends string;
+}
+	? Href
+	: LinkHref;
+
 // A query after the path leaves the route, and so its params, to the path.
 type LinkPath<Href> = Href extends `${infer Path}?${string}` ? Path : Href;
 
+declare const instead: unique symbol;
+/** No value has this type: the type error of a refused link prints its name and `Text`. */
+interface WriteInstead<Text> {
+	readonly [instead]: Text;
+}
+
+type PatternLinkFor<Href> = MarklessRouterGeneratedRoutes extends {
+	readonly filledHrefs: infer Filled;
+}
+	? {
+			[Pattern in keyof Filled]: Filled[Pattern] extends {
+				readonly href: infer Address;
+				readonly write: infer Text;
+			}
+				? Extract<Href, Address> extends never
+					? never
+					: Text
+				: never;
+		}[keyof Filled]
+	: never;
+
 type LinkParams<Href> = LinkPath<Href> extends keyof GeneratedLinkRoutes['params']
 	? { readonly params: GeneratedLinkRoutes['params'][LinkPath<Href>] }
-	: { readonly params?: never };
+	: [Href] extends [LinkHref]
+		? { readonly params?: never }
+		: { readonly params: WriteInstead<PatternLinkFor<Href>> };
 
 /** The props of a `<Link>` to `Href`: a route pattern takes its params, any other href takes none. */
-export type LinkPropsFor<Href extends LinkHref> = MarklessRouterGeneratedRoutes extends {
+export type LinkPropsFor<Href extends WrittenHref> = MarklessRouterGeneratedRoutes extends {
 	readonly linkHref: unknown;
 }
 	? { readonly href?: Href } & LinkParams<Href> &
@@ -293,7 +323,7 @@ export const Html: (props: HtmlProps) => unknown = Object.assign(
 );
 
 // Generic in its href and with required props: completing a half-typed href then offers every route, not the props union narrowed by that text.
-type LinkComponent = <Href extends LinkHref = LinkHref>(props: LinkPropsFor<Href>) => unknown;
+type LinkComponent = <Href extends WrittenHref = LinkHref>(props: LinkPropsFor<Href>) => unknown;
 
 export const Link: LinkComponent = Object.assign(
 	function Link(props: DefaultLinkProps = {}): unknown {
