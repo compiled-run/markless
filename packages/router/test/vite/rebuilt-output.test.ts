@@ -6,16 +6,16 @@ import { buildFixture } from '../support/fixture-build.ts';
 
 const packagesRoot = resolve(import.meta.dirname, '../../..');
 // Long enough work over a known argument that the build runs it and reports the call.
-const WORK = `export function goneTotal(seed: number) {
+const WORK = `export function departedTotal(seed: number) {
 	let total = 0;
 	for (let step = 0; step < 3_000_000; step++) total = (total + ((step * seed) % 97)) % 1_000_003;
 	return { seed, total };
 }`;
-const GONE = `import { goneTotal } from '../lib/gone-work.ts';
+const DEPARTED = `import { departedTotal } from '../lib/departed-work.ts';
 import Shared from '../lib/shared.tsui';
-export default function Gone() @{
-	const sum = goneTotal(7);
-	<main><h1>gone-heading {sum.total}</h1><Shared label="gone-label" /></main>
+export default function Departed() @{
+	const sum = departedTotal(7);
+	<main><h1>departed-heading {sum.total}</h1><Shared label="departed-label" /></main>
 }`;
 const KEPT = `import Shared from '../lib/shared.tsui';
 export default function Home() @{
@@ -36,10 +36,10 @@ async function app(): Promise<string> {
 	await mkdir(join(root, 'pages'));
 	await mkdir(join(root, 'lib'));
 	await writeFile(join(root, 'package.json'), '{"name":"rebuilt","type":"module"}');
-	await writeFile(join(root, 'lib/gone-work.ts'), WORK);
+	await writeFile(join(root, 'lib/departed-work.ts'), WORK);
 	await writeFile(join(root, 'lib/shared.tsui'), SHARED);
 	await writeFile(join(root, 'pages/index.tsui'), KEPT);
-	await writeFile(join(root, 'pages/gone.tsui'), GONE);
+	await writeFile(join(root, 'pages/departed.tsui'), DEPARTED);
 	return root;
 }
 
@@ -58,7 +58,7 @@ async function output(root: string): Promise<Map<string, string>> {
 }
 
 const naming = (files: ReadonlyMap<string, string>) =>
-	[...files].flatMap(([file, text]) => (`${file} ${text}`.includes('gone') ? [file] : []));
+	[...files].flatMap(([file, text]) => (`${file} ${text}`.includes('departed') ? [file] : []));
 
 const report = async (root: string) =>
 	readFile(join(root, 'markless/build/build-time-setup.json'), 'utf8');
@@ -67,7 +67,7 @@ test('a second build after a page is removed leaves nothing of it', async () => 
 	const root = await app();
 	await buildFixture({ root });
 	expect(naming(await output(root))).not.toEqual([]);
-	await rm(join(root, 'pages/gone.tsui'));
+	await rm(join(root, 'pages/departed.tsui'));
 	await buildFixture({ root });
 	expect(naming(await output(root))).toEqual([]);
 }, 120_000);
@@ -77,7 +77,7 @@ test('a client-only build leaves nothing of a removed page either, though nothin
 	const html = (page: string) =>
 		`<div id="app"></div><script type="module">import { render } from '@markless/core'; import Page from '/pages/${page}.tsui'; render(Page, document.getElementById('app'));</script>`;
 	await writeFile(join(root, 'index.html'), html('index'));
-	await writeFile(join(root, 'gone.html'), html('gone'));
+	await writeFile(join(root, 'departed.html'), html('departed'));
 	await writeFile(
 		join(root, 'vite.config.ts'),
 		`import { readdirSync } from 'node:fs';
@@ -92,10 +92,10 @@ export default { plugins: [markless()], builder, build: { rolldownOptions: { inp
 	await buildFixture(build);
 	const first = await output(root);
 	expect(naming(first)).toContain('markless/build/build-time-setup.json');
-	expect(await report(root)).toContain('goneTotal');
+	expect(await report(root)).toContain('departedTotal');
 
-	await rm(join(root, 'pages/gone.tsui'));
-	await rm(join(root, 'gone.html'));
+	await rm(join(root, 'pages/departed.tsui'));
+	await rm(join(root, 'departed.html'));
 	await buildFixture(build);
 	expect(naming(await output(root))).toEqual([]);
 	expect(await report(root)).toBe('');

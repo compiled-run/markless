@@ -121,6 +121,18 @@ test('a page whose path starts with two slashes asks its own site', async () => 
 	expect(asked).toEqual([`${shop}${PAGE_VALUES_PATH_PREFIX}/computed~3Arows//other.example/orders`]);
 });
 
+test('an app in a folder of its site asks below that folder', async () => {
+	const asked: string[] = [];
+	vi.stubGlobal('__MARKLESS_PAGES_FOLDER__', '/shop');
+	vi.stubGlobal('location', at('/shop/orders'));
+	vi.stubGlobal('fetch', async (url: string) => {
+		asked.push(url);
+		return new Response(null, { status: 404 });
+	});
+	await expect(marklessAskPage(running('computed:rows'), 'computed:rows')).rejects.toThrow('answered 404');
+	expect(asked).toEqual([`${shop}/shop${PAGE_VALUES_PATH_PREFIX}/computed~3Arows/shop/orders`]);
+});
+
 test('the page asks the address its own url names, also while the address bar already names another page', async () => {
 	const asked: Asked[] = [];
 	answering({ 'computed:rows': 1 }, asked);

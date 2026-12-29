@@ -12,10 +12,10 @@ export type RequestFileEvent = Parameters<typeof __marklessCreateHttpContext>[0]
 export const runRequestFile = (handler: RequestFileHandler, event: RequestFileEvent) =>
 	handler(__marklessCreateHttpContext(event));
 
-/** A middleware/ file's default export, as the handler Nitro runs. */
-export function middlewareHandler(handler: RequestFileHandler) {
+/** A middleware/ file's default export, as the handler Nitro runs; `valuesPrefix` when the app answers in a folder of its site. */
+export function middlewareHandler(handler: RequestFileHandler, valuesPrefix?: string) {
 	return defineHandler((event) =>
-		asksForValues(event.req)
+		asksForValues(event.req, valuesPrefix)
 			? Promise.resolve(runRequestFile(handler, event)).then((answer) => answerAskedValues(event.url, answer))
 			: runRequestFile(handler, event),
 	);
