@@ -2,7 +2,7 @@ import { mkdir, mkdtemp, rm, symlink, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { dirname, join, resolve } from 'pathe';
 import { chromium, type Browser, type Page } from '@playwright/test';
-import { afterAll, beforeAll, expect, test } from 'vitest';
+import { afterAll, beforeAll, describe, expect, test } from 'vitest';
 import { launchBrowser } from '../../../../scripts/test-utils/browser.ts';
 import { startBuiltServer, type BuiltServer } from '../../../../scripts/test-utils/built-server.ts';
 import { buildFixture } from '../support/fixture-build.ts';
@@ -226,32 +226,11 @@ export default function Size() @{
 `,
 };
 
-beforeAll(async () => {
-	browser = await launchBrowser(chromium);
-	app = await serve(await build(pages));
-}, 240_000);
-
 afterAll(async () => {
 	for (const server of servers) await server.close();
 	await browser?.close();
 	for (const root of roots) await rm(root, { recursive: true, force: true });
 }, 60_000);
-
-async function visit(path: string, run: (page: Page) => Promise<void>) {
-	const context = await browser.newContext({ baseURL: app.origin });
-	try {
-		const page = await context.newPage();
-		const errors: string[] = [];
-		page.on('pageerror', (error) => errors.push(error.message));
-		const response = await page.goto(path);
-		expect(response?.status()).toBe(200);
-		await page.waitForLoadState('networkidle');
-		await run(page);
-		expect(errors).toEqual([]);
-	} finally {
-		await context.close();
-	}
-}
 
 test('an @if arm can hold a modal (#869)', { timeout: 240_000 }, async () => {
 	expect(
@@ -278,52 +257,6 @@ export default function Page() @{
 	).not.toContain('MARKLESS_BRANCH_ARM_UPDATE_UNSUPPORTED');
 });
 
-test('@empty with live text shows when a filtered list goes from some rows to none (#868)', async () => {
-	await visit('/empty', async (page) => {
-		await page.getByLabel('Search').fill('zzz');
-		await expect.poll(() => page.locator('li').allTextContents()).toEqual(['No match for zzz']);
-	});
-});
-
-test('an @if arm does not run its expressions once its condition turns false (#863)', async () => {
-	await visit('/guarded', async (page) => {
-		await page.getByRole('button', { name: 'Delete' }).click();
-		await expect.poll(() => page.locator('main').textContent()).toBe('Deleted');
-	});
-});
-
-test('a page the router prefetched shows a list derived from a storage() value written after the prefetch (#876)', async () => {
-	const context = await browser.newContext({ baseURL: app.origin });
-	try {
-		const page = await context.newPage();
-		const prefetched = page.waitForResponse((response) =>
-			response.url().includes('/prefetched/reader'),
-		);
-		await page.goto('/prefetched');
-		await prefetched;
-		await page.getByRole('button', { name: 'Add' }).click();
-		await page.getByRole('link', { name: 'Read' }).click();
-		await page.waitForURL('**/prefetched/reader');
-		await expect.poll(() => page.locator('li').allTextContents()).toEqual(['a', 'b']);
-	} finally {
-		await context.close();
-	}
-});
-
-test('a storage() value written in a page shows in a component from another module that reads the same key (#867)', async () => {
-	await visit('/shared', async (page) => {
-		await page.getByRole('button', { name: 'Add' }).click();
-		await expect.poll(() => page.locator('[data-badge]').textContent()).toBe('1');
-	});
-});
-
-test("live text beside an element in a component's children follows its state (#864)", async () => {
-	await visit('/boxed', async (page) => {
-		await page.getByRole('button', { name: 'South' }).click();
-		await expect.poll(() => page.locator('[data-box]').textContent()).toBe('South▾');
-	});
-});
-
 test('a state() can start from a storage() value (#870)', { timeout: 240_000 }, async () => {
 	expect(
 		(await buildError({
@@ -341,12 +274,6 @@ export default function Page() @{
 `,
 		})) ?? '',
 	).not.toContain('MARKLESS_SYMBOL_MODULE_UNRESOLVED_GRAPH_REFERENCE');
-});
-
-test('a page that reads url.searchParams in an attribute renders (#865)', async () => {
-	await visit('/notice?saved=1', async (page) => {
-		await page.getByRole('status').waitFor({ state: 'visible' });
-	});
 });
 
 test(
@@ -372,13 +299,89 @@ export default function Page() @{
 	},
 );
 
-test('<select value> selects its option in the server HTML (#871)', async () => {
-	const context = await browser.newContext({ baseURL: app.origin, javaScriptEnabled: false });
-	try {
-		const page = await context.newPage();
-		await page.goto('/size');
-		expect(await page.getByLabel('Size').inputValue()).toBe('m');
-	} finally {
-		await context.close();
+// Last, so no browser is open while the builds above run.
+describe('one app with a page for each defect', () => {
+	beforeAll(async () => {
+		app = await serve(await build(pages));
+		browser = await launchBrowser(chromium);
+	}, 240_000);
+
+	async function visit(path: string, run: (page: Page) => Promise<void>) {
+		const context = await browser.newContext({ baseURL: app.origin });
+		try {
+			const page = await context.newPage();
+			const errors: string[] = [];
+			page.on('pageerror', (error) => errors.push(error.message));
+			const response = await page.goto(path);
+			expect(response?.status()).toBe(200);
+			await page.waitForLoadState('networkidle');
+			await run(page);
+			expect(errors).toEqual([]);
+		} finally {
+			await context.close();
+		}
 	}
+
+	test('@empty with live text shows when a filtered list goes from some rows to none (#868)', async () => {
+		await visit('/empty', async (page) => {
+			await page.getByLabel('Search').fill('zzz');
+			await expect.poll(() => page.locator('li').allTextContents()).toEqual(['No match for zzz']);
+		});
+	});
+
+	test('an @if arm does not run its expressions once its condition turns false (#863)', async () => {
+		await visit('/guarded', async (page) => {
+			await page.getByRole('button', { name: 'Delete' }).click();
+			await expect.poll(() => page.locator('main').textContent()).toBe('Deleted');
+		});
+	});
+
+	test('a page the router prefetched shows a list derived from a storage() value written after the prefetch (#876)', async () => {
+		const context = await browser.newContext({ baseURL: app.origin });
+		try {
+			const page = await context.newPage();
+			const prefetched = page.waitForResponse((response) =>
+				response.url().includes('/prefetched/reader'),
+			);
+			await page.goto('/prefetched');
+			await prefetched;
+			await page.getByRole('button', { name: 'Add' }).click();
+			await page.getByRole('link', { name: 'Read' }).click();
+			await page.waitForURL('**/prefetched/reader');
+			await expect.poll(() => page.locator('li').allTextContents()).toEqual(['a', 'b']);
+		} finally {
+			await context.close();
+		}
+	});
+
+	test('a storage() value written in a page shows in a component from another module that reads the same key (#867)', async () => {
+		await visit('/shared', async (page) => {
+			await page.getByRole('button', { name: 'Add' }).click();
+			await expect.poll(() => page.locator('[data-badge]').textContent()).toBe('1');
+		});
+	});
+
+	test("live text beside an element in a component's children follows its state (#864)", async () => {
+		await visit('/boxed', async (page) => {
+			await page.getByRole('button', { name: 'South' }).click();
+			await expect.poll(() => page.locator('[data-box]').textContent()).toBe('South▾');
+		});
+	});
+
+	test('a page that reads url.searchParams in an attribute renders (#865)', async () => {
+		await visit('/notice?saved=1', async (page) => {
+			await page.getByRole('status').waitFor({ state: 'visible' });
+		});
+	});
+
+	test('<select value> selects its option in the server HTML (#871)', async () => {
+		const context = await browser.newContext({ baseURL: app.origin, javaScriptEnabled: false });
+		try {
+			const page = await context.newPage();
+			await page.goto('/size');
+			expect(await page.getByLabel('Size').inputValue()).toBe('m');
+		} finally {
+			await context.close();
+		}
+	});
 });
