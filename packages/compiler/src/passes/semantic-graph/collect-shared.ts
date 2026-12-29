@@ -10,7 +10,6 @@ import type {
 	VariableDeclaration,
 } from '@markless/yuku/yuku';
 import { is, unwrap } from '@markless/yuku/yuku/utils';
-import { mentionsName } from '../../artifact-helpers/names.ts';
 import {
 	childNodes,
 	forEachChildNode,
@@ -71,6 +70,7 @@ import { collectGraphDependencies } from './collect-async.ts';
 import { collectComputedBinding, declareComputed, enclosingFunctionLocals } from './collect-state.ts';
 import {
 	factoryLocals,
+	isFixedModuleValue,
 	hidesNamesOf,
 	isConstantValue,
 	localsUsedBy,
@@ -96,7 +96,7 @@ export function collectSharedDefinition(input: {
 	const [factory, options] = input.init.arguments;
 	const scope = sharedScopeFromOptions(options, input.state);
 	const factorySource = factory ? expressionSource(factory, input.state.source) : '';
-	const carried = factoryModuleScopeCarry(input.state, factorySource);
+	const carried = factoryModuleScopeCarry(input.state, factory);
 	const definition: SemanticSharedDefinition = {
 		id: sharedDefinitionId(input.state.moduleId, input.name),
 		name: input.name,
@@ -118,47 +118,43 @@ export function collectSharedDefinition(input: {
  * stripped off, so the definition record carries the part of that scope the copy
  * can still need.
  *
- * Narrowing is by identifier text, which over-reaches into member names and
- * strings. That only costs record bytes: the module that emits the copy narrows
- * again, precisely, against the copied expression's own free names.
+ * The module that emits the copy narrows again, against the copied expression's
+ * own free names.
  */
 function factoryModuleScopeCarry(
 	state: WalkState,
-	factorySource: string,
+	factory: Node | undefined,
 ): {
 	readonly imports: ReadonlyArray<SemanticModuleImport>;
 	readonly declarations: ReadonlyArray<SemanticSharedModuleDeclaration>;
 } {
-	if (factorySource === '') return { imports: [], declarations: [] };
+	if (!factory) return { imports: [], declarations: [] };
 	const candidates = carryableModuleScopeDeclarations(state);
 	if (candidates.length === 0 && state.graph.moduleImports.length === 0)
 		return { imports: [], declarations: [] };
 
-	const declarations = new Set<SemanticSharedModuleDeclaration>();
-	const imports = new Set<SemanticModuleImport>();
-	let text = factorySource;
-	let changed = true;
-	while (changed) {
-		changed = false;
-		for (const declaration of candidates) {
-			if (declarations.has(declaration)) continue;
-			if (!declaration.names.some((name) => mentionsName(text, name))) continue;
+	const { references, rootScope } = state.semantic();
+	const names = new Set<string>();
+	const declarations = new Set<ModuleScopeCandidate>();
+	const read = (within: Node) => {
+		for (const { binding, name, node } of references) {
+			if (binding?.scope !== rootScope || names.has(name) || !startsWithin(node, within)) continue;
+			names.add(name);
+			const declaration = candidates.find((candidate) => candidate.names.includes(name));
+			if (!declaration || declarations.has(declaration)) continue;
 			declarations.add(declaration);
-			text += `\n${declaration.source}`;
-			changed = true;
+			read(declaration.node);
 		}
-		for (const moduleImport of state.graph.moduleImports) {
-			if (imports.has(moduleImport)) continue;
-			if (!mentionsName(text, moduleImport.localName)) continue;
-			imports.add(moduleImport);
-			changed = true;
-		}
-	}
+	};
+	read(factory);
 	// Carried in this file's own order: a constant written out of another one has
 	// to be emitted after it or the copy reads it before it is initialized.
 	return {
-		imports: state.graph.moduleImports.filter((moduleImport) => imports.has(moduleImport)),
-		declarations: candidates.filter((declaration) => declarations.has(declaration)),
+		imports: state.graph.moduleImports.filter(({ localName }) => names.has(localName)),
+		declarations: candidates.flatMap((candidate) => {
+			const { node: _, ...declaration } = candidate;
+			return declarations.has(candidate) ? [declaration] : [];
+		}),
 	};
 }
 
@@ -168,9 +164,7 @@ function factoryModuleScopeCarry(
  * than module code — it ships as payload nodes — so it is not among them, and a
  * copy that names one stays refused.
  */
-function carryableModuleScopeDeclarations(
-	state: WalkState,
-): ReadonlyArray<SemanticSharedModuleDeclaration> {
+function carryableModuleScopeDeclarations(state: WalkState): ReadonlyArray<ModuleScopeCandidate> {
 	const { body } = ownedProgram(state, state.source, state.filename);
 	return body.flatMap((statement) => {
 		if (getComponentFunction(statement)) return [];
@@ -180,7 +174,7 @@ function carryableModuleScopeDeclarations(
 			return [];
 		const names = moduleDeclaredNames(declaration);
 		if (names.length === 0) return [];
-		const stateful = isStatefulModuleDeclaration(declaration);
+		const stateful = isStatefulModuleDeclaration(declaration, state);
 		if (
 			declaration.type === 'VariableDeclaration' &&
 			declaration.declarations.some(
@@ -191,6 +185,7 @@ function carryableModuleScopeDeclarations(
 		return [
 			{
 				names,
+				node: declaration,
 				source: expressionSource(declaration, state.source),
 				...(stateful ? { stateful: true as const } : {}),
 			},
@@ -198,11 +193,15 @@ function carryableModuleScopeDeclarations(
 	});
 }
 
-// A `let`, or a `const` whose value may be an object, can change after the file loads.
-function isStatefulModuleDeclaration(declaration: ModuleDeclaration): boolean {
+// A `let` can change after the file loads, and so can a `const` list or object, unless it is written out and no code of the file changes it or puts it in state.
+function isStatefulModuleDeclaration(declaration: ModuleDeclaration, state: WalkState): boolean {
 	if (declaration.type !== 'VariableDeclaration') return false;
 	if (declaration.kind !== 'const') return true;
-	return declaration.declarations.some(({ init }) => !init || !holdsPrimitiveOrFunction(init));
+	return declaration.declarations.some(
+		(declarator) =>
+			!declarator.init ||
+			(!holdsPrimitiveOrFunction(declarator.init) && !isFixedModuleValue(declarator, declarator.init, state)),
+	);
 }
 
 // By the expression's shape alone: a name read inside it is a primitive's operand, not its value.
@@ -224,6 +223,8 @@ function holdsPrimitiveOrFunction(expression: Expression): boolean {
 			return false;
 	}
 }
+
+type ModuleScopeCandidate = SemanticSharedModuleDeclaration & { readonly node: Node };
 
 type ModuleDeclaration = VariableDeclaration | FunctionDeclaration | ClassDeclaration;
 

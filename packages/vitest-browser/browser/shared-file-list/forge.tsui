@@ -1,0 +1,48 @@
+import { shared, state } from '@markless/core';
+
+const METALS = ['iron', 'gold', 'tin'];
+const PARTS = [
+	{ id: 1, name: 'blade' },
+	{ id: 2, name: 'grip' },
+];
+
+export const forge = shared(() => {
+	const sword = state({ metal: '', part: '', stock: METALS, parts: [] as string[], current: { id: 0, name: '' }, items: [] as { id: number; name: string }[] });
+	return {
+		...sword,
+		choose(at: number) {
+			sword.metal = METALS[at];
+		},
+		take(id: number) {
+			sword.part = PARTS.find((part) => part.id === id)?.name ?? '';
+		},
+		restock() {
+			sword.parts = [...METALS];
+		},
+		pick(at: number) {
+			sword.current = { ...PARTS[at] };
+		},
+		collect() {
+			sword.items = [];
+			for (const part of PARTS) sword.items.push({ ...part });
+		},
+		change() {
+			sword.parts.push('lead');
+			sword.current.name += '!';
+			sword.items[0].name += '!';
+		},
+		add(name: string) {
+			sword.stock.push(name);
+		},
+	};
+});
+
+export function PartList() @{
+	<ul>
+		@for (const part of PARTS; key part.id) {
+			<li>
+				<button data-take={part.id} onClick={() => forge.take(part.id)}>{part.name}</button>
+			</li>
+		}
+	</ul>
+}

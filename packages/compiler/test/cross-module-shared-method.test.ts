@@ -886,3 +886,116 @@ export default function Page({ first }: { readonly first: Note }) @{
 
 	expect(errors(results.at(-1)!)).toEqual([]);
 });
+
+const FORGE = {
+	words: "const choices = ['scales', 'wood', 'crystal'];",
+	things: "const choices = [{ id: 1, name: 'axe', tags: ['a'] }, { id: 2, name: 'bow', tags: ['b'] }];",
+	flat: "const choices = [{ id: 1, name: 'axe' }, { id: 2, name: 'bow' }];",
+};
+
+async function forgeRefusals(input: { module: string; body: string; more?: string }) {
+	const results = await compileTsrxModulesWithInterfaces([
+		{
+			filename: 'src/forge.tsui',
+			importSource: './forge.tsui',
+			source: `
+import { shared, state } from '@markless/core';
+${input.module}
+export const forge = shared(() => {
+	const s = state({ last: '', list: [] as string[], current: null as any });
+	return { ...s, go(n: number) { ${input.body} } };
+});
+${input.more ?? ''}
+`,
+		},
+		{
+			filename: 'src/app.tsui',
+			source: `
+import { forge } from './forge.tsui';
+
+export default function App() @{
+	<button onClick={() => forge.go(1)}>{forge.last}</button>
+}
+`,
+		},
+	]);
+	const app = results.at(-1)!;
+	return {
+		refused: errors(app).filter((item) => item.code === CROSS_MODULE_CODE).map((item) => item.message),
+		others: errors(app).filter((item) => item.code !== CROSS_MODULE_CODE),
+		handler: app.symbolModules.modules.find((item) => item.kind === 'event-handler')?.source ?? '',
+	};
+}
+
+test.each([
+	['one entry', { module: FORGE.words, body: 's.last = choices[0];' }],
+	['a list written `as const`', { module: "const choices = ['a', 'b'] as const;", body: 's.last = choices[n];' }],
+	['an exported list', { module: `export ${FORGE.words}`, body: 's.last = choices[n];' }],
+	['a frozen list', { module: "const choices = Object.freeze(['a', 'b']);", body: 's.last = choices[n];' }],
+	['a random entry', { module: FORGE.words, body: 's.last = choices[Math.floor(Math.random() * choices.length)];' }],
+	['a copy of the list', { module: FORGE.words, body: 's.list = [...choices];' }],
+	['part of the list', { module: FORGE.words, body: 's.list = choices.filter((one) => one !== s.last).slice(0, n);' }],
+	['the number of entries', { module: FORGE.things, body: 's.last = String(choices.length);' }],
+	['every entry in a loop', { module: FORGE.words, body: 'for (const one of choices) s.last += one;' }],
+	['an entry found by a function', { module: FORGE.things, body: "s.last = choices.find((one) => one.id === n)?.name ?? '';" }],
+	['a copy of an entry', { module: FORGE.flat, body: 's.current = { ...choices[n] };' }],
+	['a copy of every entry', { module: FORGE.flat, body: 'for (const one of choices) s.list.push({ ...one } as never);' }],
+	['mapped copies', { module: FORGE.flat, body: 's.current = choices.map((one) => ({ ...one }));' }],
+	['a cell of a grid', { module: "const choices = [['a', 'b'], ['c', 'd']];", body: 's.last = choices[n][0];' }],
+	['a field through a finder of the file', { module: `${FORGE.flat}\nconst find = (id: number) => choices.find((one) => one.id === id);`, body: "s.last = find(n)?.name ?? '';" }],
+	['its names', { module: 'const choices: Record<string, string> = { a: "x" };', body: 's.last = Object.keys(choices)[0];' }],
+	['an object of values', { module: 'const choices: Record<string, string> = { a: "x" };', body: 's.last = choices[s.last] ?? choices.a;' }],
+	['a Set', { module: "const choices = new Set(['a']);", body: "s.last = choices.has(s.last) ? 'yes' : 'no';" }],
+	['a Map', { module: "const choices = new Map([['a', 'b']]);", body: "s.last = choices.get(s.last) ?? '';" }],
+	['a list of other constants', { module: "const first = 'a';\nconst choices = [first, 'b'];", body: 's.last = choices[0];' }],
+	['the list through a function of the file', { module: `${FORGE.words}\nfunction pick(at: number) { return choices[at]; }`, body: 's.last = pick(n);' }],
+	['a list that is also a start value', { module: `${FORGE.words}\nexport const other = shared(() => { const s = state({ all: choices }); return { ...s, add(name: string) { s.all.push(name); } }; });`, body: 's.last = choices[0];' }],
+	[
+		'a list its own file draws',
+		{
+			module: FORGE.things,
+			body: 's.last = String(choices[n].id);',
+			more: `function Row({ item }: { item: { name: string } }) @{ <b>{item.name}</b> }
+export function List() @{
+	const f = forge();
+	<ul>@for (const one of choices; key one.id) { <li title={one.tags[0]}><Row item={one} /><button onClick={() => f.go(one.id)}>{one.name}</button></li> }</ul>
+}`,
+		},
+	],
+])('a method of another file reading %s from a constant of its file compiles', async (_label, input) => {
+	const { refused, others, handler } = await forgeRefusals(input);
+	expect(refused).toEqual([]);
+	expect(others).toEqual([]);
+	expect(handler).toMatch(/const choices\b/);
+});
+
+test.each([
+	['adds to it', { module: FORGE.words, body: "choices.push('x'); s.last = choices[3];" }],
+	['adds to it in another function', { module: FORGE.words, body: 's.last = choices[0];', more: "export function add() { choices.push('z'); }" }],
+	['sorts it', { module: FORGE.words, body: 's.last = choices.sort()[0];' }],
+	['changes an entry', { module: FORGE.things, body: "const one = choices[0]; one.name = 'x'; s.last = one.name;" }],
+	['adds to a Set', { module: 'const choices = new Set<string>();', body: 'choices.add(s.last); s.last = String(choices.size);' }],
+	['makes it with a class of its own named Set', { module: "class Set { size = 0; }\nconst choices = new Set();", body: 's.last = String(choices.size);' }],
+	['makes its entries when the file loads', { module: 'const choices = [Math.random()];', body: 's.last = String(choices[0]);' }],
+	['hands it to code the build cannot read', { module: `import { order } from './order.ts';\n${FORGE.words}`, body: 'order(choices); s.last = choices[0];' }],
+	['puts it in state', { module: FORGE.words, body: 's.list = choices;' }],
+	['puts it in state inside an object', { module: FORGE.words, body: 's.current = { all: choices };' }],
+	['puts it in state through a function', { module: `${FORGE.words}\nfunction put(box: any, all: string[]) { box.list = all; }`, body: 'put(s, choices);' }],
+	['puts what a function gives back in state', { module: `${FORGE.words}\nfunction same(all: string[]) { return all; }`, body: 's.list = same(choices);' }],
+	['puts an entry in state', { module: FORGE.flat, body: 's.current = choices[n];' }],
+	['puts a found entry in state', { module: `${FORGE.flat}\nconst find = (id: number) => choices.find((one) => one.id === id);`, body: 's.current = find(n);' }],
+	['adds every entry to state', { module: FORGE.flat, body: 'for (const one of choices) s.list.push(one as never);' }],
+	['copies the list but not its objects', { module: FORGE.flat, body: 's.current = [...choices];' }],
+	['copies an entry but not the list in it', { module: FORGE.things, body: 's.current = { ...choices[n] };' }],
+	['packs it under a name its entries also have', { module: FORGE.flat, body: 'const box = { name: choices }; s.current = box.name;' }],
+	['packs its entries with a function', { module: `${FORGE.flat}\nfunction pack(one: unknown) { return { a: { b: { one } } }; }`, body: 's.current = choices.map(pack)[0].a.b.one;' }],
+	['collects entries with a rest', { module: FORGE.flat, body: 'const [, ...more] = choices; s.current = more;' }],
+	['gives an entry back', { module: FORGE.flat, body: 'return choices[n];' }],
+	['draws it with a component that changes it', { module: FORGE.words, body: 's.last = choices[0];', more: "function Row({ items }: { items: string[] }) @{ items.push('x'); <b>{items[0]}</b> }\nexport function List() @{ <Row items={choices} /> }" }],
+])('a constant list is refused when its file %s', async (_label, input) => {
+	const { refused, handler } = await forgeRefusals(input);
+	expect(refused.length).toBeGreaterThan(0);
+	expect(refused[0]).toContain('"choices"');
+	expect(refused[0]).toContain('can change');
+	expect(handler).not.toMatch(/const choices\b/);
+});
