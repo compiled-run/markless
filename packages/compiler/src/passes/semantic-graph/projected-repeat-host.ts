@@ -6,6 +6,7 @@ import type {
 	SemanticGraphDiagnostic,
 	SemanticKeyedRepeat,
 } from '../../artifacts.ts';
+import { componentEdgeHostSegment } from '../../component-edge-instance.ts';
 import { isRepeatChunkId } from './collect-markup.ts';
 import { projectedRepeatHoleRepeatedDiagnostic } from './diagnostics.ts';
 import { childProjection, projectionReceiver } from './projection-placement.ts';
@@ -87,9 +88,8 @@ function projectedRepeatPlacement(
 		componentEdges: input.graph.componentEdges,
 		importedModuleInterfaces: input.importedModuleInterfaces,
 	};
-	const receiver = projectionReceiver(placed, owner);
-	if (!receiver) return undefined;
-	const { edge, index: edgeIndex } = receiver;
+	const edge = projectionReceiver(placed, owner);
+	if (!edge) return undefined;
 
 	const projection = childProjection(placed, edge);
 	if (projection?.projectionChunkId && isRepeatChunkId(projection.projectionChunkId))
@@ -101,7 +101,7 @@ function projectedRepeatPlacement(
 	if (!projection?.parentHostNodeId) return undefined;
 	return {
 		kind: 'element',
-		parentHostNodeId: `c${edgeIndex}:${projection.parentHostNodeId}`,
+		parentHostNodeId: componentEdgeHostSegment(edge, placed.componentEdges) + projection.parentHostNodeId,
 		elementsBefore: projection.elementsBeforeProjection,
 		elementsAfter: projection.elementsAfterProjection,
 	};

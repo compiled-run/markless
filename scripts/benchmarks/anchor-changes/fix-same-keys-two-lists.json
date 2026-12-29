@@ -1,0 +1,40 @@
+{
+	"changes": [
+		{
+			"surface": "perf-guards",
+			"path": [
+				"loadWeight",
+				"linux-x64",
+				"docs /",
+				"jsGzipBytes"
+			],
+			"delta": 21,
+			"reason": "A list row added later finds the widget it stands in by the place the build records for the row. Before, it looked by element ids, which number components differently, and found no widget or one further out. Pages that load the code that builds list rows carry it.",
+			"date": "2026-12-29"
+		},
+		{
+			"surface": "perf-guards",
+			"path": [
+				"loadWeight",
+				"linux-x64",
+				"docs /concepts/state",
+				"jsGzipBytes"
+			],
+			"delta": 21,
+			"reason": "A list row added later finds the widget it stands in by the place the build records for the row. Before, it looked by element ids, which number components differently, and found no widget or one further out. Pages that load the code that builds list rows carry it.",
+			"date": "2026-12-29"
+		},
+		{
+			"surface": "perf-guards",
+			"path": [
+				"loadWeight",
+				"linux-x64",
+				"docs /ui/accordion",
+				"jsGzipBytes"
+			],
+			"delta": 21,
+			"reason": "A list row added later finds the widget it stands in by the place the build records for the row. Before, it looked by element ids, which number components differently, and found no widget or one further out. Pages that load the code that builds list rows carry it.",
+			"date": "2026-12-29"
+		}
+	]
+}
