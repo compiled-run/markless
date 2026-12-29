@@ -3269,6 +3269,15 @@ function carriedBehaviorFunction(
 			: []),
 	];
 	if (unloweredSources.some((source) => namesGraphBinding(source, state))) return null;
+	const unclear = called.length > 0 ? nameWithTwoMeanings(inlined.source, [fn, ...called], called, state) : undefined;
+	if (unclear !== undefined) {
+		refuseBehaviorRenderLocal(fn, unclear, state, {
+			message: `\`${unclear}\` means two things in this \`attach\`: a value of the component, which a function it calls uses, and another variable of the same name.`,
+			why: 'The functions an attach function calls travel with it to the browser as one piece of code, where their state and prop reads are found by name.',
+			rewrite: `Rename the other \`${unclear}\`: the row's name, the parameter or the variable inside the function.`,
+		});
+		return null;
+	}
 	for (const definition of called) collectDefinitionReads(definition, state);
 	return {
 		source: inlined.source,
@@ -3277,14 +3286,44 @@ function carriedBehaviorFunction(
 	};
 }
 
-function refuseBehaviorRenderLocal(fn: Node,localName: string, state: WalkState): void {
+// A name of the component that a called function uses, which the attach's row or a variable in the carried code has as well.
+function nameWithTwoMeanings(
+	source: string,
+	functions: ReadonlyArray<Node>,
+	called: ReadonlyArray<Node>,
+	state: WalkState,
+): string | undefined {
+	const used = called.flatMap((definition) => [
+		...(statementFreeNames(expressionSource(definition, state.source)) ?? []),
+	]);
+	const graphNames = componentGraphNames(state);
+	if (!used.some((name) => graphNames.has(name))) return undefined;
+	const free = statementFreeNames(source);
+	const declared = state
+		.semantic()
+		.bindings.filter(
+			({ name, declarations }) =>
+				graphNames.has(name) &&
+				free?.has(name) &&
+				declarations.some((id) => functions.some((fn) => fn.start < id.start && id.end < fn.end)),
+		)
+		.map(({ name }) => name);
+	return [...used.filter((name) => graphNames.has(name) && repeatRowBindsName(name, state)), ...declared][0];
+}
+
+function refuseBehaviorRenderLocal(
+	fn: Node,
+	localName: string,
+	state: WalkState,
+	unroutable?: { readonly message: string; readonly why: string; readonly rewrite: string },
+): void {
 	state.graph.diagnostics.push(
 		handlerReadsRenderLocalDiagnostic({
 			handlerLabel: 'attach',
 			localName,
 			handler: fn,
 			filename: state.filename,
-			unroutable: {
+			unroutable: unroutable ?? {
 				why: 'An attach function runs in the browser from graph reads, props, and module values. A `const` local built only from module values is recomputed in place; any other local has no value the browser can reach.',
 				rewrite: `Declare \`${localName}\` inside the attach function when only this element uses it, or make it state when the page shows it: \`const ${localName} = state(...)\`.`,
 			},
@@ -3316,12 +3355,15 @@ function namesModuleScopeDeclaration(node: Node | undefined, state: WalkState): 
 function namesGraphBinding(source: string, state: WalkState): boolean {
 	const free = statementFreeNames(source);
 	if (!free) return true;
-	const names = new Set([
+	const names = componentGraphNames(state);
+	return [...free].some((name) => names.has(name));
+}
+
+const componentGraphNames = (state: WalkState): ReadonlySet<string> =>
+	new Set([
 		...graphBindingMap(state.graph, null, state.currentComponentName).keys(),
 		...semanticAliasMap(state.graph, null, state.currentComponentName).keys(),
 	]);
-	return [...free].some((name) => names.has(name));
-}
 
 function localFunctionDeclarationSource(
 	node: Node | undefined,

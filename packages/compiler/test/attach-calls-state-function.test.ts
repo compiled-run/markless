@@ -93,3 +93,34 @@ test('a body function that uses state is refused as a factory, also when onClick
 		suggestions: [{ message: expect.stringContaining('attach={(element) => setup(element)}') }],
 	});
 });
+
+test.each([
+	[
+		'a parameter',
+		'let other = state(0); function tick(seconds: number) { seconds++; other = seconds; }',
+		'<i attach={() => { seconds++; tick(10); }} />',
+	],
+	[
+		'a variable of the function',
+		'let other = state(0); function tick() { let seconds = 0; seconds++; other = seconds; }',
+		'<i attach={() => { seconds++; tick(); }} />',
+	],
+	[
+		'the row',
+		TICK,
+		'@for (const seconds of [1, 2]; key seconds) { <i attach={() => tick()} /> }',
+	],
+])(
+	'a name of the component that %s has as well is refused, not mixed up',
+	async (_name, body, markup) => {
+		const source = page(body, '() => {}').replace('<i attach={() => {}} />', markup);
+		const { errors } = await compile(source);
+		expect(errors[0]!.message).toContain('`seconds` means two things in this `attach`');
+		expect(errors[0]!.suggestions![0]!.message).toContain('Rename the other `seconds`');
+	},
+);
+
+test('a parameter named like a state that nothing here uses is left alone', async () => {
+	const body = 'let other = state(0); function tick(other: number) { seconds = other; }';
+	expect(await secondsAfter(page(body, '() => tick(7)'))).toBe(7);
+});
