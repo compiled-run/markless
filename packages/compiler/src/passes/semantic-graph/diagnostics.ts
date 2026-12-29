@@ -1383,6 +1383,39 @@ export function templateAsValueDiagnostic(input: {
 	};
 }
 
+/** The same mistake at the top of a file, where the elements never reach a page. */
+export function markupOutsideComponentDiagnostic(input: {
+	readonly name?: string;
+	/** The constant is the elements and nothing else, so a component can take its place. */
+	readonly whole: boolean;
+	readonly elements: string;
+	readonly node: SourceNode;
+	readonly filename: string;
+}): SemanticGraphDiagnostic {
+	const name = input.name && input.name[0]!.toUpperCase() + input.name.slice(1);
+	const component = input.whole && name && /^[A-Z]/.test(name) ? name : 'Part';
+	const written = `\`function ${component}() @{ ${input.elements} }\``;
+	return {
+		code: 'MARKLESS_TEMPLATE_AS_VALUE',
+		severity: 'error',
+		phase: 'semantic-graph',
+		title: 'A template is not a value',
+		message: `${component === 'Part' ? 'Put these elements in a component of their own' : `Make \`${input.name}\` a component`}: ${written}, and show it with \`<${component} />\`. ${input.name ? `\`${input.name}\`` : 'This code'} is outside every component, and only a component can hold elements.`,
+		why: 'Markless turns the elements of a component into page structure when it builds. They are not values, so a constant, a list or an object at the top of a file cannot hold them.',
+		primarySpan: sourceSpan(input.node, input.filename),
+		passId: 'tsrx-semantic-graph',
+		artifactKeys: ['semanticGraph'],
+		source: input.elements,
+		suggestions: [
+			{
+				message:
+					'To choose between several, write a component for each and pick one with `@if` or `@switch` where it is shown.',
+			},
+		],
+		docsUrl: 'https://markless.dev/errors/MARKLESS_TEMPLATE_AS_VALUE',
+	};
+}
+
 export function stateWriteInTemplateDiagnostic(input: {
 	readonly source: string;
 	readonly target: string;
