@@ -959,7 +959,7 @@ function isScalarWriteOnlyEventSymbol(
 	symbol: Extract<PlannedSymbol, { readonly kind: 'event-handler' }>,
 	localNames: ReadonlySet<string> = new Set(),
 ): boolean {
-	if ((symbol.writes ?? []).length !== 1) return false;
+	if (symbol.fieldFollows || (symbol.writes ?? []).length !== 1) return false;
 	if (
 		(symbol.moduleImports ?? []).length > 0 ||
 		(symbol.elementHandleCalls ?? []).length > 0 ||
@@ -1280,7 +1280,7 @@ function payloadDemandRecords(
 				...(record.rowTemplate?.branchSlots ? ROW_BRANCH_MINT : []),
 				...(rowsWriteTextRuns(record) ? ROW_TEXT_RUNS : []),
 				...(emptyArmShowsValues(record) ? EMPTY_ARM_SLOTS : []),
-				...(record.textBeside || record.emptyArm?.afterText ? TEXT_BESIDE_ROWS : []),
+				...(record.textBeside || record.rowStartSteps !== undefined || record.emptyArm?.afterText ? TEXT_BESIDE_ROWS : []),
 				...(record.enclosingRow ? NESTED_REPEATS : []),
 				...(nestsPartRows(record, view.keyedRepeats ?? []) ? NESTED_PART_ROWS : []),
 				...(drawsRowArms(record) ? ROW_ARM_MINT : []),

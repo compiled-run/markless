@@ -142,6 +142,13 @@ for (const mode of ['build', 'dev'] as const)
 
 				beforeAll(async () => {
 					browser = await launchBrowser(type);
+					// The dev server compiles the page at its first visit and its press at the first press, which takes seconds.
+					if (mode === 'dev')
+						await visit(async (_context, page) => {
+							await open(page, '/note');
+							await set(page, 'note', 'first visit');
+							await page.getByText('first visit').waitFor();
+						});
 				}, 60_000);
 				afterAll(async () => {
 					await browser?.close();
