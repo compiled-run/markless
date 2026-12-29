@@ -794,7 +794,7 @@ async function evaluatePrerenderDataSurface(
 	let sharedSeeds = marklessRosterPositionSeeds();
 	if (typeof __MARKLESS_WIDGETS__ === 'undefined' || __MARKLESS_WIDGETS__) {
 		sharedSeeds =
-			(arm && graph && (await surface.components[rootName]?.standsIn?.())?.armStandsIn(surface, rootName, arm.drawnAt, graph, sharedSeeds)) ||
+			(arm && graph && (await surface.components[rootName]?.standsIn?.())?.armStandsIn(surface, rootName, graph, sharedSeeds)) ||
 			sharedSeeds;
 	}
 	const rendered = await evaluatePrerenderDataComponent({
@@ -1689,6 +1689,7 @@ export function evaluatePrerenderDataComponent(input: {
 								sharedSeedPass()?.(
 									{
 										...input,
+										instancePath: (input.arm && input.graph ? onPage(input.graph, '') : '') + input.symbolPrefix,
 										// Seeds load by compile-time symbol id; the row reaches them as identity.
 										symbolPrefix: marklessRowFreeSymbolId(
 											input.symbolPrefix,

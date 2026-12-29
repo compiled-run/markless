@@ -1,0 +1,28 @@
+import { state } from '@markless/core';
+import { Help, Input, Label, Root } from './field.tsui';
+import { Twice } from './twice.tsui';
+import { After, Before, Boxed, HoldsHelp, HoldsLabel, HoldsOwn } from './wrapped.tsui';
+
+/** A component above the page in its file: the build counts places through the file, the draw through one component. */
+function Alone() @{
+	<Root name="alone"><Label>Label</Label><Input /><Help>Help</Help></Root>
+}
+
+export default function Page() @{
+	let open = state(false);
+	const rows = state<string[]>(['first']);
+	<main>
+		<button type="button" onClick={() => { open = true; rows.push('second'); }}>open</button>
+		<Alone />
+		<Before name="before"><Label>Label</Label><Help>Help</Help></Before>
+		<After name="after"><Label>Label</Label><Help>Help</Help></After>
+		<Boxed name="boxed"><Label>Label</Label><Help>Help</Help></Boxed>
+		<HoldsLabel name="holds-label"><Input /><Help>Help</Help></HoldsLabel>
+		<HoldsHelp name="holds-help"><Label>Label</Label><Input /></HoldsHelp>
+		<HoldsOwn name="holds-own"><Label>Label</Label><Help>Help</Help></HoldsOwn>
+		<Twice name="twice"><Label>Label</Label><Help>Help</Help></Twice>
+		<Before name="late-label"><i>Label</i>@if (open) { <Label>Label</Label> }<Help>Help</Help></Before>
+		<div>@if (open) { <Before name="opened"><Label>Label</Label><Help>Help</Help></Before> }</div>
+		@for (const row of rows; key row) { <Before name={row}><Label>Label</Label><Help>Help</Help></Before> }
+	</main>
+}
