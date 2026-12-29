@@ -1,7 +1,7 @@
 import type { JSXForExpression } from '@markless/yuku';
 import type { JSXAttributeItem, Node } from '@markless/yuku/yuku';
 import { is } from '@markless/yuku/yuku/utils';
-import { childNodes, getIdentifierName, isFunctionNode } from '../../ast/nodes.ts';
+import { childNodes, getIdentifierName, isFunctionNode, walkNode } from '../../ast/nodes.ts';
 import { isSpreadAttribute, unwrapExpressionContainer } from '../../ast/tsrx.ts';
 import {
 	graphBindingMap,
@@ -12,9 +12,11 @@ import {
 import { repeatRowBindsName } from './collect-repeat.ts';
 import { resolveSharedInstanceGraphPath } from './collect-shared.ts';
 import { collectGraphDependencies } from './collect-async.ts';
+import { resolvedSymbolAt } from './collect-expressions.ts';
 import { pureCompositeReadSources } from './composite-reads.ts';
 import { inlineRenderLocals, keepsFirstValue } from './render-local-inline.ts';
 import { repeatItemPattern } from './repeat-item-binding.ts';
+import { parameterDefaults } from './row-local-reads.ts';
 import type { WalkState } from './types.ts';
 
 export type ReactiveRowRead = {
@@ -61,11 +63,29 @@ function classifyFunctionReads(nodes: ReadonlyArray<Node>, scan: Scan): void {
 	for (const node of nodes) {
 		const inlined = inlineRenderLocals(node, scan.state, { inlineFunctions: true, leaveRowItems: true });
 		const definitions = inlined.kind === 'inlined' ? inlined.definitions : [];
-		if (definitions.some((definition) => keepsFirstValue(definition, scan.state))) continue;
+		const called = calledDefinitions([node, ...definitions], scan.state);
+		if (definitions.some((definition) => !called.has(definition) && keepsFirstValue(definition, scan.state))) continue;
 		for (const definition of definitions.filter(isFunctionNode))
-			for (const { source } of collectGraphDependencies(definition, scan.state))
-				classifyRowRead(source, new Set(), scan);
+			for (const read of [definition, ...parameterDefaults(definition)])
+				for (const { source } of collectGraphDependencies(read, scan.state))
+					classifyRowRead(source, new Set(), scan);
 	}
+}
+
+// What a called name is declared as: `make()` in `const read = make()` hands back a function, which reads when it is called.
+function calledDefinitions(nodes: ReadonlyArray<Node>, state: WalkState): ReadonlySet<Node> {
+	const semantic = state.semantic();
+	const called = new Set<Node>();
+	for (const node of nodes)
+		walkNode(node, (candidate) => {
+			if (candidate.type !== 'CallExpression' || candidate.callee.type !== 'Identifier') return;
+			const symbol = resolvedSymbolAt(semantic, candidate.callee.start);
+			for (const name of symbol === null ? [] : semantic.bindings[symbol]!.declarations) {
+				const declarator = semantic.parentOf(name);
+				if (declarator?.type === 'VariableDeclarator' && declarator.init) called.add(declarator.init);
+			}
+		});
+	return called;
 }
 
 /** The first read a `@for` collection makes, itself or through a function of the component, that a later write can move. */

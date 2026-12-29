@@ -573,7 +573,7 @@ export function sharedInstanceBodyLines(
 	componentName: string,
 	text: string,
 	readSource: (graphNodeId: string, path: ReadonlyArray<string>) => string,
-): ReadonlyArray<{ readonly name: string; readonly line: string }> {
+): ReadonlyArray<{ readonly name: string; readonly line: string; readonly graphNodeId?: string }> {
 	const none: ReadonlySet<string> = new Set();
 	return [
 		...sharedInstanceReads(semanticGraph, componentName, text, none).map(({ localName, members }) => ({
@@ -587,6 +587,7 @@ export function sharedInstanceBodyLines(
 		})),
 		...sharedPathNames(semanticGraph, componentName, text, none).map(({ name, graphNodeId, path }) => ({
 			name,
+			graphNodeId,
 			line: `const ${name} = ${readSource(graphNodeId, path)};`,
 		})),
 	];

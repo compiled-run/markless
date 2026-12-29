@@ -475,7 +475,7 @@ export function componentSeedCellIndexes(
 			componentName,
 			authoredResidueSources(chunks).join('\n'),
 		),
-		...rowFunctionSharedNodeIds(input, componentName),
+		...withDerivedReads(input, rowFunctionSharedNodeIds(input, componentName)),
 	]);
 	return input.protocolState.cells.flatMap((cell, index) =>
 		owned.seedCellIndexes.includes(index) ||

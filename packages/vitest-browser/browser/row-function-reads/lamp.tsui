@@ -5,3 +5,9 @@ export const lamp = shared(() => {
 	const label = computed(() => (on ? 'lit' : 'dark'));
 	return { on, label };
 });
+
+export const lantern = shared(() => {
+	let on = state(true);
+	const label = computed(() => (on ? 'lit' : 'dark'));
+	return { on, label };
+});

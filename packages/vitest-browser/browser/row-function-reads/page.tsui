@@ -1,5 +1,6 @@
 import { shared, state } from '@markless/core';
-import { lamp } from './lamp.tsui';
+import { LabelOnly } from './label-only.tsui';
+import { lamp, lantern } from './lamp.tsui';
 
 export const box = shared(() => {
 	const lid = state({ open: true });
@@ -78,7 +79,45 @@ function Imported() @{
 	</div>
 }
 
+function Label() @{
+	const { label } = lamp();
+	function read(spot: number) {
+		return `${label.toUpperCase()} ${spot}`;
+	}
+	<ul data-label>@for (const spot of spots; key spot) { <li>{read(spot)}</li> }</ul>
+}
+
+function LabelNear() @{
+	const near = lamp();
+	function read(spot: number) {
+		return `${near.label} ${spot}`;
+	}
+	<ul data-label-near>@for (const spot of spots; key spot) { <li>{read(spot)}</li> }</ul>
+}
+
+function Made() @{
+	let mine = state({ open: true });
+	const make = () => (spot: number) => `${String(mine.open)} ${spot}`;
+	const read = make();
+	<div>
+		<ul data-made>@for (const spot of spots; key spot) { <li>{read(spot)}</li> }</ul>
+		<button data-press-made onClick={() => { mine.open = !mine.open; }}>made</button>
+	</div>
+}
+
+function Defaulted() @{
+	let mine = state({ open: true });
+	function read(spot: number, now = mine.open) {
+		return `${String(now)} ${spot}`;
+	}
+	<div>
+		<ul data-defaulted>@for (const spot of spots; key spot) { <li>{read(spot)}</li> }</ul>
+		<button data-press-defaulted onClick={() => { mine.open = !mine.open; }}>defaulted</button>
+	</div>
+}
+
 export default function RowFunctionReads() @{
+	const light = lantern();
 	<main>
 		<Own />
 		<Named />
@@ -87,6 +126,12 @@ export default function RowFunctionReads() @{
 		<Nested />
 		<Moving />
 		<Imported />
+		<Label />
+		<LabelNear />
+		<LabelOnly />
+		<Made />
+		<Defaulted />
+		<button data-press-label-only onClick={() => { light.on = !light.on; }}>lantern</button>
 		<button data-press-box onClick={() => { box.open = !box.open; }}>box</button>
 	</main>
 }

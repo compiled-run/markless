@@ -49,6 +49,13 @@ function componentBindingMap(
 	return bindings;
 }
 
+export type BodySharedComputed = {
+	readonly graphNodeIds: ReadonlyArray<string>;
+	readonly lines: ReadonlyArray<string>;
+	/** A `computed()` in the body reads one, so all derive above it and not with the render lines. */
+	readonly readByComputed: boolean;
+};
+
 export function renderBodyLines(
 	input: PublicRenderModuleInput,
 	rootInfo: PublicRenderRoot,
@@ -56,7 +63,7 @@ export function renderBodyLines(
 	stateValuesName: string,
 	statePayloadName: string,
 	rootLines: ReadonlyArray<string>,
-	bodySharedComputedLines: ReadonlyArray<string> = [],
+	sharedComputed?: BodySharedComputed,
 ): string[] {
 	const stateBindings = componentBindingMap(input, 'state', rootInfo.componentName);
 	const body = codeBlockOf(rootInfo.component);
@@ -99,6 +106,7 @@ export function renderBodyLines(
 	);
 	const derived: { readonly binding: GraphBinding; readonly value: string }[] = [];
 	let emittedRoot = false;
+	const bodySharedComputedLines = sharedComputed?.readByComputed ? sharedComputed.lines : [];
 	let derivedSharedComputed = bodySharedComputedLines.length === 0;
 	const rootStatements = childNodes(body).filter((statement) =>
 		isRootStatement(rootInfo.component, rootInfo.root, statement),
@@ -224,8 +232,19 @@ export function renderBodyLines(
 		(graphNodeId, path) =>
 			`marklessSsrReadPublicPath(${stateValuesName}.get(${JSON.stringify(graphNodeId)}), ${JSON.stringify(path)})`,
 	).filter(({ name }) => !taken.has(name));
-	for (const { at, names } of [...dropped].reverse())
-		lines.splice(at, 0, ...shared.flatMap(({ name, line }) => (names.includes(name) ? [line] : [])));
+	const readsComputed = new Set(
+		shared.flatMap(({ name, graphNodeId }) =>
+			graphNodeId !== undefined && sharedComputed?.graphNodeIds.includes(graphNodeId) ? [name] : [],
+		),
+	);
+	const firstComputedRead = dropped.find(({ names }) => names.some((name) => readsComputed.has(name)));
+	for (const place of [...dropped].reverse())
+		lines.splice(
+			place.at,
+			0,
+			...(place === firstComputedRead ? (sharedComputed?.lines ?? []) : []),
+			...shared.flatMap(({ name, line }) => (place.names.includes(name) ? [line] : [])),
+		);
 	const declared = new Set(dropped.flatMap(({ names }) => names));
 	// A definition read under its own name has no declaration in the body.
 	lines.splice(
