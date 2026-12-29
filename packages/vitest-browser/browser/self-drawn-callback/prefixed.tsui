@@ -1,0 +1,25 @@
+import { state } from '@markless/core';
+import { Branch, NamedList, type Leaf } from './branch.tsui';
+
+const leaves: Leaf[] = [{ id: 'a', kids: [{ id: 'b' }] }];
+
+function Titled({ title, group, onChosen }: { title: string; group: string; onChosen: (text: string) => void }) @{
+	<ul>
+		@for (const leaf of leaves; key leaf.id) {
+			<Branch leaf={leaf} onPick={(picked) => onChosen(`${title} ${group} ${picked.id}`)} />
+		}
+	</ul>
+}
+
+// The callback a wrapper hands to a tree reads the wrapper's own props.
+export default function Prefixed() @{
+	const title = state('one');
+	let picked = state('');
+	<main>
+		<Titled title={title} group="here" onChosen={(text) => (picked = text)} />
+		<ol>
+			<NamedList leaves={[{ id: 'x', kids: [{ id: 'y' }] }]} name={title} kind="there" onChosen={(text) => (picked = text)} />
+		</ol>
+		<output>{picked}</output>
+	</main>
+}

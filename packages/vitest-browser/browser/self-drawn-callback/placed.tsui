@@ -1,0 +1,10 @@
+import Folded from './folded.tsui';
+import Prefixed from './prefixed.tsui';
+
+// The pages again, each one component deeper.
+export default function Placed() @{
+	<div>
+		<div data-page="folded"><Folded /></div>
+		<div data-page="prefixed"><Prefixed /></div>
+	</div>
+}

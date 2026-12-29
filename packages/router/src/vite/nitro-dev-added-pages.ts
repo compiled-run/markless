@@ -4,36 +4,45 @@ import { extname, join, normalize, relative } from 'pathe';
 import { parseURL, withoutBase } from 'ufo';
 import { isPageModuleFile, normalizeRequestPathname } from '../route-manifest.ts';
 import { FRAGMENT_PATH_PREFIX } from './fragment-navigation.ts';
-import { onlyRoute } from './nitro-dev-page-hint.ts';
 
-/** A system reports a new file seconds late, or never, so a request for a page not known yet looks in `pages` first. */
+/** A system reports a new or deleted file seconds late, or never, so a request for a page looks in `pages` first. */
 export function devAddedPagesPlugin(): Plugin {
 	let fileAdded: ((file: string) => Promise<void>) | undefined;
+	let fileRemoved: ((file: string) => Promise<void>) | undefined;
 	return {
 		name: 'markless-router:dev-added-pages',
 		apply: 'serve',
 		configResolved(config) {
-			for (const plugin of config.plugins) fileAdded ??= plugin.api?.devFileAdded;
+			for (const plugin of config.plugins) {
+				fileAdded ??= plugin.api?.devFileAdded;
+				fileRemoved ??= plugin.api?.devFileRemoved;
+			}
 		},
 		async configureServer({ config, middlewares, watcher }) {
-			// Each page the server knows, by file, with the address it answers at.
-			const known = new Map<string, string | undefined>();
-			const learn = (file: string) => known.set(file, onlyRoute(file)?.pathname);
+			// The page files the server knows.
+			const known = new Set<string>();
 			const pages = async () =>
 				(await listFiles(join(config.root, 'pages')))
 					.map((file) => join('pages', file))
 					.filter(isPageModuleFile);
-			const lookForAdded = async () => {
-				for (const file of await pages()) {
+			const lookForChanges = async () => {
+				// A page reported while the listing is made may be missing from it.
+				const before = [...known];
+				const listed = new Set(await pages());
+				for (const file of listed) {
 					if (known.has(file)) continue;
-					learn(file);
+					known.add(file);
 					await fileAdded?.(join(config.root, file));
 				}
+				for (const file of before) {
+					if (listed.has(file) || !known.delete(file)) continue;
+					await fileRemoved?.(join(config.root, file));
+				}
 			};
-			for (const file of await pages()) learn(file);
+			for (const file of await pages()) known.add(file);
 			const fromRoot = (path: string) => relative(config.root, normalize(path));
 			watcher.on('add', (path) => {
-				if (isPageModuleFile(fromRoot(path))) learn(fromRoot(path));
+				if (isPageModuleFile(fromRoot(path))) known.add(fromRoot(path));
 			});
 			watcher.on('unlink', (path) => known.delete(fromRoot(path)));
 
@@ -44,9 +53,8 @@ export function devAddedPagesPlugin(): Plugin {
 				);
 				const page = req.headers.accept?.includes('text/html') || !extname(pathname);
 				if (req.method !== 'GET' || !page || /^\/(?:@|__)/.test(pathname)) return next();
-				if ([...known.values()].includes(pathname)) return next();
 				looked = looked
-					.then(lookForAdded)
+					.then(lookForChanges)
 					.catch((error) => config.logger.error(String(error), { timestamp: true }));
 				void looked.then(() => next());
 			});

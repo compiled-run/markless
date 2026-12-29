@@ -282,6 +282,13 @@ test('a streamed arm serves its row records as templates and the names its boot 
 	expect({ ...decoded, eventNames: undefined }).toEqual({ ...records, eventNames: undefined });
 });
 
+test('a streamed arm keeps the names its rows bring beside its own', () => {
+	const view = rowView(Array.from({ length: 30 }, (_, row) => chainPath([row])));
+	const eventNames = ['click', 'keydown'];
+	const served = encodeStreamedArmRecords({ ...view, eventNames });
+	expect(served.eventNames).toEqual(eventNames);
+});
+
 test('a streamed arm whose event carries a sync policy keeps its events plain for the boot', () => {
 	const view = rowView(Array.from({ length: 30 }, (_, row) => chainPath([row])));
 	const events = view.events.map((event, at) =>

@@ -1,0 +1,87 @@
+import { state } from '@markless/core';
+
+type Leaf = { id: string; kids: Leaf[] };
+const LEAF: Leaf = { id: 'a', kids: [{ id: 'b', kids: [{ id: 'c', kids: [] }] }] };
+
+// The prop is the handler itself.
+function Direct({ leaf, onPick }: { leaf: Leaf; onPick: () => void }) @{
+	<div>
+		<button type="button" data-press={leaf.id} onClick={onPick}>{leaf.id}</button>
+		@for (const kid of leaf.kids; key kid.id) {
+			<Direct leaf={kid} onPick={onPick} />
+		}
+	</div>
+}
+
+// The handler uses what the callback answers.
+function Asks({ leaf, onBefore, onPick }: { leaf: Leaf; onBefore: (id: string) => boolean; onPick: (id: string) => void }) @{
+	<div>
+		<button
+			type="button"
+			data-press={leaf.id}
+			onClick={() => {
+				if (onBefore(leaf.id) === false) return;
+				onPick(leaf.id);
+			}}
+		>
+			{leaf.id}
+		</button>
+		@for (const kid of leaf.kids; key kid.id) {
+			<Asks leaf={kid} onBefore={onBefore} onPick={onPick} />
+		}
+	</div>
+}
+
+// The handler does something else when no callback was handed down.
+function Maybe({ leaf, onPick, onNone }: { leaf: Leaf; onPick?: (id: string) => void; onNone: (id: string) => void }) @{
+	<div>
+		<button
+			type="button"
+			data-press={leaf.id}
+			onClick={() => {
+				if (onPick) onPick(leaf.id);
+				else onNone(leaf.id);
+			}}
+		>
+			{leaf.id}
+		</button>
+		@for (const kid of leaf.kids; key kid.id) {
+			<Maybe leaf={kid} onPick={onPick} onNone={onNone} />
+		}
+	</div>
+}
+
+// The tree stands in a row of a component that itself stands in a row.
+function Shelf({ name, onNone, onChosen }: { name: string; onNone: (text: string) => void; onChosen: (text: string) => void }) @{
+	const choose = (id: string) => onChosen(`${name} ${id}`);
+	<div>
+		@for (const leaf of [LEAF]; key leaf.id) {
+			<div>
+				<section data-in={`${name} none`}>
+					<Maybe leaf={leaf} onNone={(id) => onNone(`${name} none ${id}`)} />
+				</section>
+				<section data-in={name}>
+					<Maybe leaf={leaf} onPick={(id) => choose(id)} onNone={onNone} />
+				</section>
+			</div>
+		}
+	</div>
+}
+
+export default function Answers() @{
+	let said = state('');
+	<main>
+		<section data-in="direct">
+			<Direct leaf={LEAF} onPick={() => (said = 'direct')} />
+		</section>
+		<section data-in="asks">
+			<Asks leaf={LEAF} onBefore={(id) => { said = `refused ${id}`; return id !== 'b'; }} onPick={(id) => (said = `asks ${id}`)} />
+		</section>
+		<Shelf name="one" onNone={(text) => (said = text)} onChosen={(text) => (said = text)} />
+		@for (const name of ['two', 'three']; key name) {
+			<Shelf name={name} onNone={(text) => (said = text)} onChosen={(text) => (said = text)} />
+		}
+		<button type="button" data-clear onClick={() => (said = '')}>clear</button>
+		<output>{said}</output>
+	</main>
+}

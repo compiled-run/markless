@@ -1,0 +1,66 @@
+# Markless accepts every Vite its peer range names, while its own checks run on one. This makes a starter from the packed
+# packages on the lowest Vite of the range and on the newest one npm has, builds it, opens it and presses its buttons.
+#
+# A new Vite release can turn this red with no change here, so nothing waits for it: it runs nightly and on each release
+# commit (release.yml starts it and the GitHub Release links the result), never on a pull request or in the merge queue.
+# For a branch: `gh workflow run vite-range.yml --ref <branch> -f ref=<branch>`.
+name: Vite range
+# The release cut finds the run it dispatched by this title.
+run-name: Vite range on ${{ inputs.ref || 'main' }}${{ inputs.gate && format(' ({0} gate)', inputs.gate) || '' }}
+
+on:
+    schedule:
+        - cron: '23 5 * * *'
+    workflow_dispatch:
+        inputs:
+            ref:
+                description: 'Markless commit, branch or tag to check'
+                required: true
+                type: string
+                default: main
+            gate:
+                description: 'release when the release cut started this run'
+                required: false
+                type: string
+                default: ''
+
+permissions:
+    contents: read
+
+env:
+    NPM_CONFIG_AUDIT: 'false'
+    NPM_CONFIG_FUND: 'false'
+
+jobs:
+    starter:
+        name: starter on the lowest and the newest Vite
+        if: github.repository == 'compiled-run/markless'
+        runs-on: ubuntu-26.04
+        timeout-minutes: 20
+        steps:
+            - uses: actions/checkout@v4
+              with:
+                  ref: ${{ inputs.ref || github.sha }}
+                  persist-credentials: false
+
+            - uses: pnpm/action-setup@v4
+              with:
+                  version: 10.33.2
+
+            - uses: actions/setup-node@v4
+              with:
+                  node-version: 24
+                  cache: pnpm
+
+            - name: Install Markless dependencies
+              run: pnpm install --frozen-lockfile
+
+            - name: Install Chromium
+              run: |
+                  scripts/ci/playwright-packages.sh install chromium
+                  pnpm --dir packages/vitest-browser exec playwright install chromium
+
+            - name: Build, open and press a starter on both
+              env:
+                  MARKLESS_VITE_RANGE: '1'
+              run: pnpm exec vp test run packages/cli/test/starter-vite-range.test.ts --project node

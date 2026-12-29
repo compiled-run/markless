@@ -3,6 +3,7 @@ import type { ProtocolStatePayload } from '@markless/serializer';
 import type { ProtocolStatePayloadInput, SemanticSharedReturnProperty } from '../artifacts.ts';
 import { asyncReach, componentEdgeReads, pairedAsyncValues } from './paired-async-values.ts';
 import { sharedCallbackSlotGraphNodeId } from './semantic-graph/collect-shared.ts';
+import { composesItself } from '../component-edge-instance.ts';
 import { componentPropReads } from './symbol-modules.ts';
 import { planSymbolResolver } from './symbol-resolver.ts';
 
@@ -29,6 +30,16 @@ export function createProtocolStatePayloadFromArena(
 			boundary.gateGraphNodeId ? [boundary.gateGraphNodeId] : [],
 		),
 	);
+	const inSelfComposed = new Set(
+		input.semanticGraph.graphBindings.flatMap((binding) =>
+			binding.kind === 'computed' &&
+			!binding.async &&
+			binding.componentName &&
+			composesItself(binding.componentName, input.semanticGraph.componentEdges)
+				? [binding.id]
+				: [],
+		),
+	);
 	const computed = input.payloadArena.state.computed.map((computed) => ({
 		graphNodeId: computed.graphNodeId,
 		name: computed.name,
@@ -42,6 +53,9 @@ export function createProtocolStatePayloadFromArena(
 						graphNodeId: dependency.graphNodeId,
 						path: dependency.path,
 						...(dependency.writtenByControl ? { writtenByControl: true as const } : {}),
+						...(inSelfComposed.has(computed.graphNodeId) && dependency.graphNodeId.startsWith('prop:')
+							? { reads: { graphNodeId: dependency.graphNodeId, path: dependency.path } }
+							: {}),
 					})),
 				}
 			: {}),

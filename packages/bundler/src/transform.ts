@@ -80,6 +80,7 @@ import {
 	prerenderWakeVirtualModuleId,
 	resumeVirtualModuleId,
 	rewriteSymbolModuleExport,
+	symbolModuleExportAt,
 	scopedSymbolExportName,
 	payloadAsyncPlanes,
 	settleVirtualModuleId,
@@ -481,7 +482,7 @@ export async function transformTsrxModuleWithPrerenderWakeClosure(
 		const { written } = module;
 		if (!written) return { source };
 		const map = () => {
-			const renamedAt = module.source.indexOf(`function ${module.exportName}`);
+			const renamedAt = symbolModuleExportAt(module.source, module.exportName);
 			const origins = printedOrigins(module.source, written).map((origin) =>
 				origin.from > renamedAt
 					? movedOrigin(origin, renamed.length - module.source.length)

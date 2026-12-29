@@ -266,6 +266,11 @@ policy = "p" | "s" | "ps" | index
   that needs one. A host in a streamed arm takes its policy from the arm's own
   record instead, which its executor has already parsed.
 
+A streamed arm's executor listens for the names of that arm's `events`. Names
+that only its rows bring, or that `events` sent as templates would hide, travel
+beside them as `eventNames`, so a press on a streamed row reaches the runtime
+from the moment the row is on the page.
+
 The inline boot listens for the baked event names. On an event it walks from
 the target to the container, applies the first policy it meets, and forwards
 the first entry with a `ref` for that event name, passing the element it was
