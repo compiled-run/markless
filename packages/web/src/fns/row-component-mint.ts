@@ -1448,14 +1448,7 @@ function ownerRecordsInPageSpace<R extends { readonly state: ProtocolStatePayloa
 	});
 	const derive = <T extends Partial<Pick<(typeof state.computed)[number], 'dependencies' | 'deriveSymbolId'>>>(record: T): T => ({
 		...record,
-		...(record.dependencies && {
-			dependencies: record.dependencies.map((read) => {
-				const routed = route(read);
-				return routed.reads && own(routed.reads.graphNodeId)
-					? { ...routed, reads: { ...routed.reads, graphNodeId: ownerSymbolPrefix + routed.reads.graphNodeId } }
-					: routed;
-			}),
-		}),
+		...(record.dependencies && { dependencies: record.dependencies.map(route) }),
 		...(record.deriveSymbolId && { deriveSymbolId: symbol(record.deriveSymbolId) }),
 	});
 	return {

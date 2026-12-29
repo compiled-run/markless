@@ -12,7 +12,7 @@ import { browserBuiltArmSiteIds } from '../symbol-modules.ts';
 import { componentDeriveGraphNodeIds, computedDependencyEdges } from './derive-set.ts';
 import { guardPropReads } from './guard-prop-reads.ts';
 import { PROJECTION_PROP_NAME } from './shared-seed-pass.ts';
-import { componentPropCellId } from './shared.ts';
+import { componentPropCellId, SSR_CALLBACKS_PROP_NAME } from './shared.ts';
 import { childStaticRowProps, edgeStaticProps, staticRowRepeats } from './static-rows.ts';
 
 /**
@@ -28,8 +28,7 @@ import { childStaticRowProps, edgeStaticProps, staticRowRepeats } from './static
  * `staticRowDerives` names the derive keys only rows of such repeats read, with the
  * collections that all have to be fixed before one is left out. `restWithout` is a
  * spread of the whole object: every prop but the names it lists is carried as a
- * derive key is. `callbackKeys` names the callback props a component that renders
- * itself calls, carried as the ids of the handlers behind them.
+ * derive key is.
  * An arm or derive key is dropped when the composer routes it to its own node,
  * which then carries it.
  */
@@ -43,7 +42,6 @@ export type SsrPropCellSeed = {
 	readonly staticRowKeys?: ReadonlyArray<string>;
 	readonly staticRowDerives?: Readonly<Record<string, ReadonlyArray<string>>>;
 	readonly restWithout?: ReadonlyArray<string>;
-	readonly callbackKeys?: ReadonlyArray<string>;
 };
 
 type PropRead = {
@@ -664,10 +662,10 @@ export function ssrPropCellSeedsForCell(
 		componentName,
 		symbolReads,
 	);
-	const callbackKeys = levelCallbackKeys(input, componentName);
+	const callsItsLevel = callsLevelCallback(input, componentName);
 	return [
 		...new Set([
-			...(callbackKeys.length > 0 ? [PROTOCOL_PROPS_GRAPH_NODE_ID] : []),
+			...(callsItsLevel ? [PROTOCOL_PROPS_GRAPH_NODE_ID] : []),
 			...armKeysByCell.keys(),
 			...deriveKeysByCell.keys(),
 			...restByCell.keys(),
@@ -675,9 +673,8 @@ export function ssrPropCellSeedsForCell(
 			...staticRowKeysByCell.keys(),
 		]),
 	].flatMap((graphNodeId): SsrPropCellSeed[] => {
-		const armKeys = armKeysByCell.has(graphNodeId)
-			? (armKeysByCell.get(graphNodeId) ?? null)
-			: new Set<string>();
+		const arm = armKeysByCell.get(graphNodeId);
+		const armKeys = arm === null ? null : new Set(arm);
 		const rowKeys = [...(rowKeysByCell.get(graphNodeId) ?? [])];
 		const staticRowKeys = [...(staticRowKeysByCell.get(graphNodeId) ?? [])];
 		// A row key is carried whatever its value, which already covers a derive read of it.
@@ -687,10 +684,10 @@ export function ssrPropCellSeedsForCell(
 		const deriveKeys = derivePaths.map(([key]) => key);
 		const restWithout = restByCell.get(graphNodeId);
 		if (armKeys === null) return [{ graphNodeId, keys: null }];
-		const given = graphNodeId === PROTOCOL_PROPS_GRAPH_NODE_ID ? callbackKeys : [];
+		// A level finds the callbacks it was given by the ids its composer handed it.
+		if (callsItsLevel && graphNodeId === PROTOCOL_PROPS_GRAPH_NODE_ID) armKeys.add(SSR_CALLBACKS_PROP_NAME);
 		if (
 			!restWithout &&
-			given.length === 0 &&
 			armKeys.size === 0 &&
 			deriveKeys.length === 0 &&
 			rowKeys.length === 0 &&
@@ -714,20 +711,16 @@ export function ssrPropCellSeedsForCell(
 				...(rowKeys.length > 0 ? { rowKeys } : {}),
 				...(staticRowKeys.length > 0 ? { staticRowKeys } : {}),
 				...(restWithout ? { restWithout } : {}),
-				...(given.length > 0 ? { callbackKeys: given } : {}),
 				...(staticDerives.length > 0 ? { staticRowDerives: Object.fromEntries(staticDerives) } : {}),
 			},
 		];
 	});
 }
 
-function levelCallbackKeys(input: PublicRenderModuleInput, componentName: string): string[] {
-	const names = input.captureAnalysis.extractedSymbols.flatMap((symbol) =>
-		symbol.captureSlots.flatMap((slot) =>
-			slot.levelCallback && slot.propName && slot.owner.componentName === componentName ? [slot.propName] : [],
-		),
+function callsLevelCallback(input: PublicRenderModuleInput, componentName: string): boolean {
+	return input.captureAnalysis.extractedSymbols.some((symbol) =>
+		symbol.captureSlots.some((slot) => slot.levelCallback && slot.owner.componentName === componentName),
 	);
-	return [...new Set(names)];
 }
 
 function propCellKeys(

@@ -1004,7 +1004,6 @@ export function marklessSsrSeedPropCells(
 		readonly derivePaths?: Readonly<Record<string, ReadonlyArray<ReadonlyArray<string>>>>;
 		readonly rowKeys?: ReadonlyArray<string>;
 		readonly restWithout?: ReadonlyArray<string>;
-		readonly callbackKeys?: ReadonlyArray<string>;
 	}>,
 	renderContext?: Pick<SsrRenderContext, 'prerenderSettle'>,
 ) {
@@ -1028,11 +1027,6 @@ export function marklessSsrSeedPropCells(
 			)
 				derived.set(key, value);
 		}
-		const given = (cell.callbackKeys ?? []).flatMap((key) => {
-			const symbolId = marklessSsrCallbackSymbol(props, [key]);
-			return symbolId ? [[key, symbolId]] : [];
-		});
-		if (given.length > 0) derived.set(MARKLESS_SSR_CALLBACKS_PROP, Object.fromEntries(given));
 		const valueOf = (key: string) => (derived.has(key) ? derived.get(key) : props?.[key]);
 		const present = [
 			...(cell.keys ?? []).filter((key) => props?.[key] !== undefined),

@@ -14,7 +14,7 @@ type LevelContext = Omit<ResumeSymbolContext, 'graph'> & {
 		readonly marklessQualifyGraphNodeId?: (graphNodeId: string) => string;
 	};
 	readonly levelCalls?: Promise<void>[];
-	readonly levelRowKeys?: ReadonlyArray<string>;
+	readonly levelRows?: string;
 };
 type LevelRoute = { readonly kind: 'callback-route'; readonly name: string };
 type Relaying = NonNullable<ResumeSymbol['marklessCalls']> & { readonly relays?: string };
@@ -78,12 +78,8 @@ function levelTarget(
 	const level = levelOf(context.graph);
 	const id = callbackId(context.graph!, level, name);
 	if (!id) return undefined;
-	const rows = /^(?:r:[^:]*:)*/.exec(level.slice(marklessComposerInstancePath(level).length))![0];
-	const levelRowKeys = rows
-		.split(':')
-		.filter((_, index) => index % 2)
-		.map(decodeURIComponent);
-	return [id, { ...context, graph: pageOf(context), levelRowKeys }];
+	const levelRows = /^(?:r:[^:]*:)*/.exec(level.slice(marklessComposerInstancePath(level).length))![0];
+	return [id, { ...context, graph: pageOf(context), levelRows }];
 }
 
 // A level that hands on a callback it was not given hands on none.

@@ -135,7 +135,7 @@ export function marklessWriterRowGraph(graph: WriterGraph, edges: number): objec
 	);
 }
 
-export type RowLocalRoute = {
+type RowLocalRoute = {
 	readonly rowPiece?: number;
 	readonly rows?: ReadonlyArray<{
 		readonly rowIndex: number;
@@ -171,17 +171,8 @@ export function marklessRowLocal(
 				(graph.marklessPageGraph ?? graph) as RuntimeGraph,
 				(graph.marklessInstancePath ?? '').replace(/(r:[^:]*:)+$/, ''),
 			);
-	return marklessItemByKeys(lists, route.rows ?? [], keys);
-}
-
-/** The item these rows' keys name: the outermost row's from the graph, each inner row's from the item around it. */
-export function marklessItemByKeys(
-	lists: Pick<RuntimeGraph, 'read'>,
-	rows: NonNullable<RowLocalRoute['rows']>,
-	keys: ReadonlyArray<string> | undefined,
-): unknown {
 	let item: unknown;
-	for (const step of rows) {
+	for (const step of route.rows ?? []) {
 		const key = keys?.[step.rowIndex];
 		if (key === undefined) return undefined;
 		const collection = step.graphNodeId

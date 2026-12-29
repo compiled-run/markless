@@ -269,12 +269,9 @@ export function marklessQualifyChildState(
 		graphNodeId: marklessComposedGraphNodeId(computed.graphNodeId, instancePath),
 		...(computed.dependencies && {
 			dependencies: computed.dependencies.map((dependency) => ({
+				...dependency,
 				...(marklessCsrRemapChildGraph(dependency, graphProps, instancePath) || {
-					...dependency,
 					graphNodeId: marklessComposedGraphNodeId(dependency.graphNodeId, instancePath),
-				}),
-				...(dependency.reads && {
-					reads: { ...dependency.reads, graphNodeId: instancePath + dependency.reads.graphNodeId },
 				}),
 			})),
 		}),
