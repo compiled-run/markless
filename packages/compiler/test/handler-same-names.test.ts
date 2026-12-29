@@ -28,6 +28,7 @@ async function run(
 	source: string,
 	kind: 'event-handler' | 'behavior' | 'callback-prop',
 	locals: Values,
+	more: Values = {},
 ): Promise<Values> {
 	const compiled = await compileTsrxModule({
 		filename: 'src/Page.tsui',
@@ -55,6 +56,7 @@ async function run(
 		)}`
 	)) as Record<string, unknown>;
 	const values: Values = {
+		...more,
 		'state:count': 5,
 		'state:out': 0,
 		'state:box': { n: 1 },
@@ -595,5 +597,24 @@ test.each(
 		)}`;
 		const kind = attribute === 'attach' ? 'behavior' : 'event-handler';
 		expect(await run(source, kind, { label: { id: 1 } })).toMatchObject({ out });
+	},
+);
+
+test.each([
+	['a constant of the file', 'const label = "L";', '', 'L'],
+	['a state', '', 'let label = state(5);', 5],
+])(
+	'a function that calls itself by a name of its own runs beside %s of that name',
+	async (_, file, body, read) => {
+		const values = await run(
+			`${file}\n${page(
+				`${body} const down = function label(n: number): number { return n > 0 ? label(n - 1) : 7; }; function read() { return label; }`,
+				'<button onClick={() => { out = [down(2), read()]; }}>x</button>',
+			)}`,
+			'event-handler',
+			{},
+			{ 'state:label': 5 },
+		);
+		expect(values).toMatchObject({ out: [7, read] });
 	},
 );

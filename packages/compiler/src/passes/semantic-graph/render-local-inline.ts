@@ -347,7 +347,7 @@ function inlineWithin(
 	};
 	const visit = (candidate: Node, parent: Node | null): void => {
 		if (refusal) return;
-		if (apart && 'id' in candidate && candidate.id && candidate !== node) {
+		if (apart && 'id' in candidate && candidate.id && candidate !== apart.handler) {
 			ancestors.push(candidate);
 			visitDeclared(candidate.id, candidate);
 			ancestors.pop();
