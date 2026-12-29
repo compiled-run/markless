@@ -335,11 +335,15 @@ export default function Home() {
 		);
 
 		expect(await lowered('<a href="/teas">Go</a>')).toBe('<a href="/teas">Go</a>');
-		// These stay components, which add the folder when they render.
-		for (const component of ['<Link href="/teas" {...rest}>Go</Link>', '<Link href="/teas" children="Go" />'])
-			expect(await lowered(component)).toBe(component);
+		// These stay components, and the build may render them before any server runs.
+		expect(await lowered('<Link href="/teas" {...rest}>Go</Link>')).toBe(
+			'<Link href="/shop/teas" {...rest}>Go</Link>',
+		);
+		expect(await lowered('<Link href="/teas" children="Go" />')).toBe(
+			'<Link href="/shop/teas" children="Go" />',
+		);
 		const tsx = `import { Link } from '@markless/router';\nexport default () => <Link href="/teas">Go</Link>;`;
-		expect(await handler.call({}, tsx, '/project/menu.tsx')).toBeUndefined();
+		expect((await handler.call({}, tsx, '/project/menu.tsx')).code).toContain('<Link href="/shop/teas">Go</Link>');
 	});
 
 	it('leaves every address as written when the app is served from the root', async () => {

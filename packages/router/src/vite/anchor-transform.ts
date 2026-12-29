@@ -129,10 +129,7 @@ export function anchorTransformPlugin(
 					// The compiler reads the file next and reports the mistake with its code, line and fix.
 					if (!program) return;
 					try {
-						transformed = transformAnchorSource(code, program, routePatterns, {
-							folder,
-							lowersLinks: isMarklessModule(id),
-						});
+						transformed = transformAnchorSource(code, program, routePatterns, folder);
 					} catch (error) {
 						if (error instanceof LinkRefusal) await reportLink(error, code, id);
 						throw error;
@@ -266,23 +263,14 @@ function isTransformCandidateCode(code: string) {
 	);
 }
 
-/** A Link the build writes as an <a>; one that spreads its props or is given children as one renders itself. */
-function lowersToAnchor({ attributes }: JSXOpeningElement) {
-	return !attributes.some(
-		(attribute) =>
-			attribute.type === 'JSXSpreadAttribute' || jsxName(attribute.name) === 'children',
-	);
-}
-
 /**
  * Lowers route-pattern links to addresses, and puts them and every `Link` in the folder the app is served in.
- * A `Link` that stays a component adds the folder itself when it renders.
  */
 export function transformAnchorSource(
 	code: string,
 	program: Program,
 	routePatterns: RoutePatternMap,
-	{ folder = '', lowersLinks = false } = {},
+	folder = '',
 ) {
 	const edits: Edit[] = [];
 	let needsHrefHelper = false;
@@ -293,7 +281,6 @@ export function transformAnchorSource(
 		JSXOpeningElement(opening) {
 			const name = jsxName(opening.name);
 			if (name !== 'a' && (!name || !linkNames.has(name))) return;
-			const inFolder = name === 'a' || (lowersLinks && lowersToAnchor(opening)) ? folder : '';
 
 			const href = findJsxAttribute(opening, 'href');
 			const written = is.StringLiteral(href?.value) ? href.value.value : undefined;
@@ -302,8 +289,7 @@ export function transformAnchorSource(
 			const hrefValue = queryAt === -1 ? written : written!.slice(0, queryAt);
 			const query = queryAt === -1 ? '' : written!.slice(queryAt);
 			if (!href || !hrefValue || !isRoutePatternHref(hrefValue)) {
-				const edit =
-					href && inFolder && name !== 'a' ? folderEdit(code, href, inFolder) : undefined;
+				const edit = href && folder && name !== 'a' ? folderEdit(code, href, folder) : undefined;
 				if (!edit) return;
 				edits.push(edit);
 				needsFolderHelper ||= edit.text.includes(FOLDER_HELPER);
@@ -342,13 +328,13 @@ export function transformAnchorSource(
 			if (staticParams) {
 				edits.push({
 					...rangeOf(href),
-					text: `href=${JSON.stringify(inFolder + __marklessRouteHref(hrefValue, staticParams) + query)}`,
+					text: `href=${JSON.stringify(folder + __marklessRouteHref(hrefValue, staticParams) + query)}`,
 				});
 			} else {
 				needsHrefHelper = true;
 				edits.push({
 					...rangeOf(href),
-					text: `href={${inFolder ? `${JSON.stringify(inFolder)} + ` : ''}__marklessRouteHref(${JSON.stringify(hrefValue)}, ${slice(
+					text: `href={${folder ? `${JSON.stringify(folder)} + ` : ''}__marklessRouteHref(${JSON.stringify(hrefValue)}, ${slice(
 						code,
 						paramsExpression,
 					)})${query ? ` + ${JSON.stringify(query)}` : ''}}`,

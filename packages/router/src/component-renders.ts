@@ -2,7 +2,6 @@ import {
 	createExternalDelegateStructureTokens,
 	createExternalDelegateView,
 } from '@markless/web/fns/external-delegate';
-import { __marklessFolderHref } from './folder-href.ts';
 import type { LinkProps } from './index.ts';
 import {
 	LINK_ATTRIBUTE,
@@ -13,9 +12,6 @@ import {
 	type PrefetchLinkChoice,
 } from './link-attributes.ts';
 import { HTML_ATTRIBUTES_SLOT } from './route-dom.ts';
-
-// Set by the build to the folder the app is served in, '' at the site's root.
-declare const __MARKLESS_PAGES_FOLDER__: string | undefined;
 
 // How Html and Link render; attached to the components at runtime, kept out of their public types.
 export const htmlRender = {
@@ -97,7 +93,7 @@ function linkAnchorAttributes(props: LinkProps): Array<readonly [string, string]
 		if (attributeValue !== undefined) attributes.set(name, attributeValue);
 	}
 
-	attributes.set('href', typeof props.href === 'string' ? hrefInFolder(props.href) : '#');
+	attributes.set('href', typeof props.href === 'string' ? props.href : '#');
 	attributes.set(LINK_ATTRIBUTE, '');
 	if (props.replace) attributes.set(REPLACE_ATTRIBUTE, '');
 	if (props.prefetch === false) attributes.set(PREFETCH_ATTRIBUTE, 'none');
@@ -105,13 +101,6 @@ function linkAnchorAttributes(props: LinkProps): Array<readonly [string, string]
 		attributes.set(PREFETCH_ATTRIBUTE, props.prefetch as PrefetchLinkChoice);
 	if (props.scroll === false) attributes.set(SCROLL_ATTRIBUTE, 'manual');
 	return [...attributes];
-}
-
-// Written so that the build of an app served from the root leaves only `href`.
-function hrefInFolder(href: string): string {
-	return typeof __MARKLESS_PAGES_FOLDER__ === 'undefined' || __MARKLESS_PAGES_FOLDER__ === ''
-		? href
-		: __marklessFolderHref(__MARKLESS_PAGES_FOLDER__, href);
 }
 
 function isLinkInternalProp(name: string): boolean {
