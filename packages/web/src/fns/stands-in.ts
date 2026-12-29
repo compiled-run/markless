@@ -126,17 +126,23 @@ export function armStandsIn(
 
 /** The same for a list row. */
 export function rowStandsIn(
-	{ surface, ownerComponentName, rowChunkId, symbolPrefix = '', enclosingWidgetRoots }: RepeatRowComponentInput,
+	{ surface, ownerComponentName, rowChunkId, componentEdgeId, symbolPrefix = '', enclosingWidgetRoots }: RepeatRowComponentInput,
 	hostPrefix: string,
 	rowSegment: string,
 	read: PrerenderRead,
 	readDecision: (source: string | undefined, context: undefined) => unknown,
 ) {
+	// A row that is one component names its placement, which stands in the row's own chunk.
+	const chunkId =
+		rowChunkId ??
+		surface.renderData.chunks.find((chunk) =>
+			chunk.slots.some((slot) => slot.kind === 'child-component' && slot.componentEdgeId === componentEdgeId),
+		)?.id;
 	return enclosingWidgetRoots?.size
 		? handedDown({
 				surface,
 				componentName: ownerComponentName,
-				...(rowChunkId && { chunkId: rowChunkId }),
+				...(chunkId && { chunkId }),
 				path: symbolPrefix + rowSegment,
 				hostPath: hostPrefix + rowSegment,
 				roots: enclosingWidgetRoots,

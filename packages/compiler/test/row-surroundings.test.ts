@@ -65,6 +65,8 @@ test.each([
 		`<Root><div>${ROWS} { <section><Card>@if (row.bad) { <Help>Bad</Help> }</Card><ul>@for (const part of row.parts; key part) { <li>{part}</li> }</ul></section> }</div></Root>`,
 		[[false, 'Root'], [true, 'Card', 'Root'], [true, 'Card', 'Root']],
 	],
+	['a row that is one part, beside one with an id of its author\'s', `<Root><Help id="mine">One</Help><ul>${ROWS} { <li><Help>{row.id}</Help></li> }</ul></Root>`, [[false, 'Root']]],
+	['a row that is one part, where no id is given', `<Root><Help>One</Help><ul>${ROWS} { <li><Help>{row.id}</Help></li> }</ul></Root>`, []],
 	['a card alone around a row', `<Card><ul>${ROWS} { <li><Card>{row.id}</Card><Card>{row.id}</Card></li> }</ul></Card>`, []],
 	['a card alone around a block', `${ROWS} { <section><Card>{row.id}</Card><Card>@if (row.bad) { <Card>Bad</Card> }</Card></section> }`, []],
 	['no component around a row', `<ul>${ROWS} { <li><Card>{row.id}</Card><Card>{row.id}</Card></li> }</ul>`, []],

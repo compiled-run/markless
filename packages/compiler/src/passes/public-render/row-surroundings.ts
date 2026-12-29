@@ -52,6 +52,13 @@ export function rowSurroundings(input: {
 	};
 	for (const repeat of input.keyedRepeats ?? []) {
 		const rowChunkId = repeat.rowComponent?.rowChunkId;
+		if (!rowChunkId && givesOwnIds) {
+			// A row that is one component is drawn from its placement, and needs to know no more than whose ids are around it.
+			const holder = input.chunks.find((chunk) =>
+				chunk.slots.some((slot) => slot.kind === 'child-component' && slot.componentEdgeId === repeat.rowComponent?.componentEdgeId),
+			);
+			if (holder) note(holder.id);
+		}
 		if (!rowChunkId || !input.chunks.some((chunk) => chunk.id === authored(rowChunkId))) continue;
 		note(rowChunkId);
 		for (const branch of (repeat.rowTemplate?.branchSlots ?? []) as ReadonlyArray<DrawnRowArms>)

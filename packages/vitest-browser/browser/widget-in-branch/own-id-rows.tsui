@@ -3,16 +3,20 @@ import { Input, Label, Root } from './field.tsui';
 
 /** The field stands beside the list that names it, and its author gave it an id. */
 export default function OwnIdRows() @{
-	const rows = state([{ id: 'a', bad: false, parts: ['one'] }]);
+	const ones = state([{ id: 'one-0' }]);
+	const twos = state([{ id: 'two-0' }]);
+	const rows = state([{ id: 'row-0', bad: false, parts: ['one'] }]);
 	const turn = () => {
+		ones.push({ id: `one-${ones.length}` });
+		twos.push({ id: `two-${twos.length}` });
 		rows.push({ id: `row-${rows.length}`, bad: false, parts: ['one', 'two'] });
 		for (const row of rows) row.bad = !row.bad;
 	};
 
 	<main>
 		<button type="button" data-turn onClick={turn}>Turn</button>
-		<Root name="single"><Input id="single-in" /><ul>@for (const row of rows; key row.id) { <li><Label>{row.id}</Label></li> }</ul></Root>
-		<Root name="several"><Input id="several-in" /><ul>@for (const row of rows; key row.id) { <li><b>{row.id}</b><Label>One</Label><Label>Two</Label></li> }</ul></Root>
+		<Root name="single"><Input id="single-in" /><ul>@for (const row of ones; key row.id) { <li><Label>{row.id}</Label></li> }</ul></Root>
+		<Root name="several"><Input id="several-in" /><ul>@for (const row of twos; key row.id) { <li><b>{row.id}</b><Label>One</Label><Label>Two</Label></li> }</ul></Root>
 		<Root name="listed">
 			<Input id="listed-in" />
 			<div>
