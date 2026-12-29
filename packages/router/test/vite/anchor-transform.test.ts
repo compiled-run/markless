@@ -307,6 +307,51 @@ export default function Home() {
 		expect(result?.code).not.toContain('params=');
 	});
 
+	it('puts every Link and every link with params in the folder the app is served in', async () => {
+		const plugin = anchorTransformPlugin(discoverPageFiles, throwIfBlocked);
+		const { handler } = plugin.transform as { handler: Function };
+		(plugin.configResolved as Function)({ root: project, nitro: { baseURL: '/shop/' } });
+		const lowered = async (link: string, file = 'menu.tsui') => {
+			const source = `import { Link } from '@markless/router';\nexport default function Menu({ page, rest }) @{\n\t${link}\n}`;
+			const result = await handler.call({}, source, `/project/${file}`);
+			return (result?.code ?? source).split('\n')[2].trim();
+		};
+		const link = (href: string) => `<a data-markless-router-link href=${href}>Go</a>`;
+
+		expect(await lowered('<Link href="/teas">Go</Link>')).toBe(link('"/shop/teas"'));
+		expect(await lowered('<Link href="/">Go</Link>')).toBe(link('"/shop/"'));
+		expect(await lowered("<Link href={'/teas?a=1&b=2'}>Go</Link>")).toBe(link("{'/shop/teas?a=1&b=2'}"));
+		expect(await lowered('<Link href={page.href}>Go</Link>')).toBe(
+			link('{__marklessFolderHref("/shop", (page.href))}'),
+		);
+		for (const elsewhere of ['https://example.com/teas', '//example.com', '#top', '?sort=name', 'next'])
+			expect(await lowered(`<Link href="${elsewhere}">Go</Link>`)).toBe(link(`"${elsewhere}"`));
+
+		const params = 'href="/blog/[slug]?full" params={{ slug: "tea" }}';
+		expect(await lowered(`<Link ${params}>Go</Link>`)).toBe(link('"/shop/blog/tea?full"'));
+		expect(await lowered(`<a ${params}>Go</a>`)).toBe('<a href="/shop/blog/tea?full">Go</a>');
+		expect(await lowered('<a href="/blog/[slug]" params={page}>Go</a>')).toBe(
+			'<a href={"/shop" + __marklessRouteHref("/blog/[slug]", page)}>Go</a>',
+		);
+
+		expect(await lowered('<a href="/teas">Go</a>')).toBe('<a href="/teas">Go</a>');
+		// These stay components, which add the folder when they render.
+		for (const component of ['<Link href="/teas" {...rest}>Go</Link>', '<Link href="/teas" children="Go" />'])
+			expect(await lowered(component)).toBe(component);
+		const tsx = `import { Link } from '@markless/router';\nexport default () => <Link href="/teas">Go</Link>;`;
+		expect(await handler.call({}, tsx, '/project/menu.tsx')).toBeUndefined();
+	});
+
+	it('leaves every address as written when the app is served from the root', async () => {
+		const plugin = anchorTransformPlugin(discoverPageFiles, throwIfBlocked);
+		const { handler } = plugin.transform as { handler: Function };
+		(plugin.configResolved as Function)({ root: project, nitro: { baseURL: '/' } });
+		const source = `import { Link } from '@markless/router';\nexport default function Menu({ page }) @{\n\t<p><Link href="/teas">A</Link><Link href={page.href}>B</Link></p>\n}`;
+		const { code } = await handler.call({}, source, '/project/menu.tsui');
+		expect(code).toContain('href="/teas"');
+		expect(code).toContain('href={page.href}');
+	});
+
 	it('does not rewrite static Links or unrelated Link components', () => {
 		const source = `import { Link } from "@markless/router";
 import { Link as DesignLink } from "./design";

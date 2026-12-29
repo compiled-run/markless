@@ -1,4 +1,4 @@
-import { afterEach, expect, test } from 'vitest';
+import { afterEach, expect, test, vi } from 'vitest';
 import { PROTOCOL_EVENT_ACTION_KIND } from '@markless/web/fns/external-delegate';
 import { createInlineResumerSource } from '../../web/src/inline/resumer.ts';
 import { linkRender } from '../src/component-renders.ts';
@@ -104,6 +104,22 @@ test('Link prefixes its SSR structure token for parent composition', () => {
 	expect(output.structureTokens).toEqual([
 		{ kind: 'element', hostNodeId: 'c0:router:link', tagName: 'a' },
 	]);
+});
+
+test('a Link that renders itself adds the folder the app is served in', () => {
+	const href = (written: string) => /href="([^"]*)"/.exec(linkRender.renderSsr({ href: written }).html)?.[1];
+	expect(href('/teas')).toBe('/teas');
+	vi.stubGlobal('__MARKLESS_PAGES_FOLDER__', '/shop');
+	try {
+		expect(['/teas', '/', 'https://example.com/teas', '#top'].map(href)).toEqual([
+			'/shop/teas',
+			'/shop/',
+			'https://example.com/teas',
+			'#top',
+		]);
+	} finally {
+		vi.unstubAllGlobals();
+	}
 });
 
 class FakeElement {

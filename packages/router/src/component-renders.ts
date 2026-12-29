@@ -12,6 +12,10 @@ import {
 	type PrefetchLinkChoice,
 } from './link-attributes.ts';
 import { HTML_ATTRIBUTES_SLOT } from './route-dom.ts';
+import { __marklessFolderHref } from './vite/entries/route-href.ts';
+
+// Set by the build to the folder the app is served in, '' at the site's root.
+declare const __MARKLESS_PAGES_FOLDER__: string | undefined;
 
 // How Html and Link render; attached to the components at runtime, kept out of their public types.
 export const htmlRender = {
@@ -93,7 +97,8 @@ function linkAnchorAttributes(props: LinkProps): Array<readonly [string, string]
 		if (attributeValue !== undefined) attributes.set(name, attributeValue);
 	}
 
-	attributes.set('href', typeof props.href === 'string' ? props.href : '#');
+	const folder = typeof __MARKLESS_PAGES_FOLDER__ === 'undefined' ? '' : __MARKLESS_PAGES_FOLDER__;
+	attributes.set('href', typeof props.href === 'string' ? __marklessFolderHref(folder, props.href) : '#');
 	attributes.set(LINK_ATTRIBUTE, '');
 	if (props.replace) attributes.set(REPLACE_ATTRIBUTE, '');
 	if (props.prefetch === false) attributes.set(PREFETCH_ATTRIBUTE, 'none');
