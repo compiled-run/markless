@@ -2,6 +2,7 @@ import {
 	ASYNC_BOUNDARY_ARM,
 	ASYNC_PROTOCOL_VERSION,
 	PROTOCOL_PROP_GRAPH_NODE_PREFIX,
+	PROTOCOL_VISIBLE_EVENT_NAME,
 	type ProtocolRowTemplateSlotValue,
 	type ProtocolSubmitEventFacts,
 	type ProtocolViewPayload,
@@ -129,6 +130,14 @@ export function createProtocolViewPayload(
 		),
 	);
 	const rowWrittenHostIds = wholeTextHostIds(input, keyedRepeats);
+	// Each row reports its own first sight; the page record would name one row and run it without that row's item.
+	const rowVisibleSymbolIds = new Set(
+		keyedRepeats.flatMap((repeat) =>
+			repeat.rowEvents.flatMap((event) =>
+				event.eventName === PROTOCOL_VISIBLE_EVENT_NAME ? event.symbolIds : [],
+			),
+		),
+	);
 	return withAddressedLocators({
 		version: ASYNC_PROTOCOL_VERSION,
 		...optionalAsyncRunnerRegistry(input, asyncRunnerSymbols),
@@ -147,7 +156,8 @@ export function createProtocolViewPayload(
 					syncPolicy: event.syncPolicy,
 					symbolIds: eventSymbols.get(`${event.hostNodeId}:${event.eventName}`) ?? [],
 					...submitEventFacts(input, event),
-				})),
+				}))
+				.filter((event) => !event.symbolIds.some((symbolId) => rowVisibleSymbolIds.has(symbolId))),
 			forwarded.events,
 		),
 		domUpdates: [

@@ -468,6 +468,7 @@ function payloadBehavior(
 		componentName: _componentName,
 		constantInputs,
 		functionSpan: _functionSpan,
+		functionDefinitionSpans: _functionDefinitionSpans,
 		functionParameters: _functionParameters,
 		statements: _statements,
 		cleanupStatements: _cleanupStatements,
