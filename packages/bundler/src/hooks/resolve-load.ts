@@ -27,6 +27,7 @@ import {
 	RUNTIME_FUNCTIONS_PREFIX,
 	TSRX_SOURCE_FILE,
 	normalizeVirtualId,
+	pathname,
 	resolveVirtualId,
 	resolverVirtualModuleSourceFile,
 	sharedReachedRenderDataRequest,
@@ -284,24 +285,32 @@ async function virtualModuleForLoad(
 }
 
 export async function recoverImportedChildMetadata(
-	ctx: MarklessHookContext,
+	ctx: Pick<MarklessHookContext, 'internalOptions' | 'state'>,
 	child: ImportedChild,
 	currentEnvironment: MarklessEnvironment,
 ) {
-	const { internalOptions } = ctx;
+	const { devServer } = ctx.internalOptions;
 	const { moduleMetadata, recoveringChildMetadata } = ctx.state;
-	if (
-		!TSRX_SOURCE_FILE.test(child.source) ||
-		moduleMetadata.captureMetadataForSource(child.source) !== undefined ||
-		recoveringChildMetadata.has(child.source)
-	) {
-		return;
+	const { source } = child;
+	const missing = () => moduleMetadata.captureMetadataForSource(source) === undefined;
+	if (!TSRX_SOURCE_FILE.test(source) || !missing()) return;
+	const parent = pathname(child.parent);
+	const key = `${currentEnvironment}\0${source}`;
+	let recovery = recoveringChildMetadata.get(key);
+	// The running compile waits for this parent, so it cannot finish first.
+	if (recovery && moduleMetadata.waitsOn(currentEnvironment, source, parent)) return;
+	if (!recovery) {
+		recovery = (async () => {
+			let drops: number;
+			do {
+				drops = moduleMetadata.captureMetadataDrops(source);
+				devServer?.invalidateModule?.(source, currentEnvironment);
+				await devServer?.transformRequest(source, currentEnvironment);
+				// A save during the compile drops what it recorded.
+			} while (missing() && moduleMetadata.captureMetadataDrops(source) !== drops);
+		})().finally(() => recoveringChildMetadata.delete(key));
+		recoveringChildMetadata.set(key, recovery);
 	}
-	recoveringChildMetadata.add(child.source);
-	try {
-		internalOptions.devServer?.invalidateModule?.(child.source, currentEnvironment);
-		await internalOptions.devServer?.transformRequest(child.source, currentEnvironment);
-	} finally {
-		recoveringChildMetadata.delete(child.source);
-	}
+	const running = recovery;
+	await moduleMetadata.whileWaiting(currentEnvironment, parent, source, () => running);
 }
