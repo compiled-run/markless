@@ -164,14 +164,14 @@
 		"suite": {
 			"files": 0.049,
 			"everyFile": 0.083,
-			"anchored": "e9f8e33ecaca",
+			"anchored": "86b984e3c5d6",
 			"window": 10,
-			"readings": 143
+			"readings": 118
 		}
 	},
 	"anchors": {
-		"calibrationS": 1.239,
-		"cpuS": 3893.9,
+		"calibrationS": 1.205,
+		"cpuS": 3985.3,
 		"peakRssMb": 3440,
 		"models": {
 			"factors": {
@@ -205,43 +205,43 @@
 		"suite": "091cc8c3d825",
 		"shards": {
 			"1/4": {
-				"cpuS": 1009.6,
-				"peakRssMb": 3427,
-				"suite": 1052.9,
-				"typical": 1009.8
+				"cpuS": 1028.5,
+				"peakRssMb": 3273,
+				"suite": 1065.6,
+				"typical": 1032.2
 			},
 			"2/4": {
-				"cpuS": 1035.2,
-				"peakRssMb": 3440,
-				"suite": 1016.5,
-				"typical": 1027.4
+				"cpuS": 988,
+				"peakRssMb": 3114,
+				"suite": 1045.8,
+				"typical": 1018.1
 			},
 			"3/4": {
-				"cpuS": 931.7,
-				"peakRssMb": 3211,
-				"suite": 926.7,
-				"typical": 943.3
+				"cpuS": 906.5,
+				"peakRssMb": 3455,
+				"suite": 885.5,
+				"typical": 904.8
 			},
 			"4/4": {
-				"cpuS": 917.4,
-				"peakRssMb": 3171,
-				"suite": 913.7,
-				"typical": 921.8
+				"cpuS": 1062.3,
+				"peakRssMb": 3143,
+				"suite": 1040.4,
+				"typical": 1078
 			}
 		},
 		"runs": [
-			"52170308015",
-			"52168087616",
-			"52167204338",
-			"52166761114",
-			"52165114310",
-			"52164284905",
-			"52162494414",
-			"52161539433",
-			"52160278017",
-			"52159825652"
+			"52456051476",
+			"52454219702",
+			"52451235270",
+			"52448263950",
+			"52447347147",
+			"52446653209",
+			"52446574877",
+			"52445656261",
+			"52443078084",
+			"52442924493"
 		],
-		"sha": "05981d98f9a0561f221a4f4b0a1d4cd326930ee2"
+		"sha": "e78716e52f3e5af9d8096dd8b83879b46cd7e66c"
 	},
 	"history": [
 		{
@@ -4083,6 +4083,81 @@
 				"51926715334"
 			],
 			"reason": "both bands stay; they are only read against the anchors above. The 35 runs that set 4.9% read the same with the old and the new anchors (mean +0.78% and +0.77%, standard deviation 1.41 and 1.42 points), because the anchors only weigh the four shards. For the second reading, landed-margin over the 183 landed four-shard runs since 2026-12-25 gives at most +5.9% with these anchors (+7.1% with the old ones), inside 8.3%; landed runs leave out what the check turned away, so 8.3% is not narrowed to that"
+		},
+		{
+			"date": "2026-12-29",
+			"change": "anchors",
+			"from": {
+				"cpuS": 3893.9,
+				"peakRssMb": 3440
+			},
+			"to": {
+				"cpuS": 3985.3,
+				"peakRssMb": 3440
+			},
+			"runs": [
+				"52456051476",
+				"52454219702",
+				"52451235270",
+				"52448263950",
+				"52447347147",
+				"52446653209",
+				"52446574877",
+				"52445656261",
+				"52443078084",
+				"52442924493"
+			],
+			"reason": "main's CPU by the shards' own test files, the median of its last 10 landed merge-queue runs, reads 4,071.2 CPU-s, 13.5 under the ceiling of 4,084.7 (anchor 3,893.9 plus the margin), so the next few pull requests with tests would make every run fail for something it did not do. What grew is new tests for new fixes. The records hold CPU per shard, not per file, so files are given in seconds of test file time at one speed (the quick fifth of the runs, which leaves out most waiting for the build slot): new and grown test files add 372 s. Over the 126 landed runs since 2026-12-27 17:00Z one such second costs 0.38 CPU-s (standard error 0.04), so about 141 of the 177 CPU-s; the other 36 cannot be put on a pull request, one run alone swings by about 50. By the pull request that brought them, and what each pins: #2346 +53 a storage() value too big for a cookie is lost; #2241 +41 a lazily loaded stylesheet is missing when its content shows (plain Vite and router builds); #2300 +24 a number field changes the number while it is corrected; #2294 +21 a drag carries no data on the dev server; #2341 +20 a cancelled press inside a link or form leaves the page while it loads; #2243 +18 the first drag on a served page carries no data; #2240 +17 one slow start stops loading ahead for good; #2269 +13 a row loses its field when a component copies its item; #2373 +12 a text answer loses its content type on some hosts; #2357 +12 an error on a saved value does not name its key; #2318 +11 a config file with builder: {} builds another app; #2347 +10 a shared computed loses its value when a @try part arrives later; #2324 +10 a dialog does not take the focus; #2317 +9 a press while the page loads is lost; #2367 +9 a page built ahead misses the events of a later @try part; #2371 +8 a server env read in the browser shows nothing; #2314 +7 a build deletes files it still needs; #2372 +7 a static build has no 404 page; #2250 +7 a page sends parts of a value nothing reads; smaller ones +63 net. The largest of these files repeat no build. The shard anchors move with the division: #2349 took one line out of unit-times.json, which moved 198 files to other shards. The memory anchor stays 3,440 MB: these runs' shards peak at 3,455 MB at most, and taking that would only raise the ceiling of 3,711.8 MB."
+		},
+		{
+			"date": "2026-12-29",
+			"change": "suite margin",
+			"from": {
+				"files": 0.049,
+				"everyFile": 0.083
+			},
+			"to": {
+				"files": 0.049,
+				"everyFile": 0.083
+			},
+			"runs": [
+				"51900867174",
+				"51900881061",
+				"51901914510",
+				"51902349059",
+				"51903160570",
+				"51903721318",
+				"51903754945",
+				"51904558590",
+				"51904701333",
+				"51904884747",
+				"51904957948",
+				"51905731331",
+				"51905829516",
+				"51906145534",
+				"51906147165",
+				"51906180681",
+				"51907693596",
+				"51907695565",
+				"51907730535",
+				"51915656985",
+				"51917398284",
+				"51918632942",
+				"51919833981",
+				"51919956255",
+				"51921232394",
+				"51921242746",
+				"51921287777",
+				"51921341396",
+				"51921442055",
+				"51923473605",
+				"51923510153",
+				"51923717774",
+				"51924411550",
+				"51926706757",
+				"51926715334"
+			],
+			"reason": "both bands stay; they are only read against the anchors above. The 35 runs that set 4.9% spread the same with the old and the new anchors (standard deviation 1.33 and 1.31 points), because the anchors only weigh the four shards. landed-margin over the 148 landed four-shard runs since 2026-12-27 17:00Z gives at most +3.4% and +5.6% in 118 readings with these anchors (+3.5% and +6.1% with the old ones), inside both bands; landed runs leave out what the check turned away, so neither band is narrowed to that"
 		}
 	],
 	"models": {
