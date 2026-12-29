@@ -559,6 +559,8 @@ export type SemanticComponentPropBinding =
 			readonly syncPolicy?: SemanticSyncPolicy;
 			/** The properties of the event's form field this callback reads or writes. */
 			readonly fieldReads?: ReadonlyArray<FieldProperty>;
+			/** As on an event record. */
+			readonly refill?: boolean;
 	  }
 	// An element() handle written into an IDREF attribute on a CHILD COMPONENT
 	// tag. The value that crosses the edge is the id minted for the referenced
@@ -1638,6 +1640,8 @@ export type SemanticEvent = {
 	readonly inPlaceSubmit?: 'reset' | 'keep' | 'navigate';
 	/** The properties of the event's form field this handler reads or writes. */
 	readonly fieldReads?: ReadonlyArray<FieldProperty>;
+	/** Whether the handler may run for what a browser put back in a field; absent when the build cannot tell. */
+	readonly refill?: boolean;
 	/** This handler may write a state that field shows after its own run or only at times, so whose write it paints has to be noted. */
 	readonly notesFieldWrites?: true;
 	/** This handler writes states its own field shows, though perhaps not as typed: once it has, the field shows them again. */
