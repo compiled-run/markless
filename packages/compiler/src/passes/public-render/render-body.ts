@@ -6,7 +6,7 @@ import type {
 	SemanticElementRosterPosition,
 } from '../../artifacts.ts';
 import { leadingName, namesIn } from '../../artifact-helpers/names.ts';
-import { childNodes, getIdentifierName, type FunctionNode } from '../../ast/nodes.ts';
+import { childNodes, getIdentifierName, walkNode, type FunctionNode } from '../../ast/nodes.ts';
 import { patternIdentifiers } from '../../ast/patterns.ts';
 import { expressionSource } from '../../ast/source.ts';
 import { authoredPlace, definitionPlace } from './authored-place.ts';
@@ -25,7 +25,7 @@ import {
 } from '../semantic-graph/collect-shared.ts';
 import { sharedInstanceValuesMapSource } from './shared-seed-pass.ts';
 import { splitStaticGraphPath } from '../../artifact-helpers/graph-paths.ts';
-import { sharedInstancePreludeLines } from './residue-reader.ts';
+import { sharedInstanceBodyLines, sharedInstancePreludeLines } from './residue-reader.ts';
 import type { PublicRenderRoot } from './types.ts';
 import { isRootStatement } from './template.ts';
 
@@ -49,6 +49,13 @@ function componentBindingMap(
 	return bindings;
 }
 
+export type BodySharedComputed = {
+	readonly graphNodeIds: ReadonlyArray<string>;
+	readonly lines: ReadonlyArray<string>;
+	/** A `computed()` in the body reads one, so all derive above it and not with the render lines. */
+	readonly readByComputed: boolean;
+};
+
 export function renderBodyLines(
 	input: PublicRenderModuleInput,
 	rootInfo: PublicRenderRoot,
@@ -56,7 +63,7 @@ export function renderBodyLines(
 	stateValuesName: string,
 	statePayloadName: string,
 	rootLines: ReadonlyArray<string>,
-	bodySharedComputedLines: ReadonlyArray<string> = [],
+	sharedComputed?: BodySharedComputed,
 ): string[] {
 	const stateBindings = componentBindingMap(input, 'state', rootInfo.componentName);
 	const body = codeBlockOf(rootInfo.component);
@@ -92,11 +99,14 @@ export function renderBodyLines(
 	const computedBindings = componentBindingMap(input, 'computed', rootInfo.componentName);
 	const sharedInstanceNames = sharedInstanceLocalNames(input.semanticGraph, rootInfo.componentName);
 	const lines: string[] = [...moduleStorageLines];
+	const carried: Node[] = [];
+	const dropped: Array<{ readonly at: number; readonly names: ReadonlyArray<string> }> = [];
 	const stateChanges = (input.semanticGraph.bodyStateChanges ?? []).filter(
 		({ componentName }) => componentName === rootInfo.componentName,
 	);
 	const derived: { readonly binding: GraphBinding; readonly value: string }[] = [];
 	let emittedRoot = false;
+	const bodySharedComputedLines = sharedComputed?.readByComputed ? sharedComputed.lines : [];
 	let derivedSharedComputed = bodySharedComputedLines.length === 0;
 	const rootStatements = childNodes(body).filter((statement) =>
 		isRootStatement(rootInfo.component, rootInfo.root, statement),
@@ -168,16 +178,18 @@ export function renderBodyLines(
 			continue;
 		}
 		if (isLoweredFrameworkDeclaration(statement)) continue;
-		if (isSharedInstanceDeclaration(statement, sharedInstanceNames)) continue;
 		if (
+			isSharedInstanceDeclaration(statement, sharedInstanceNames) ||
 			isSharedInstancePathAliasDeclaration(
 				statement,
 				input.semanticGraph.aliases ?? [],
 				sharedInstanceNames,
 				rootInfo.componentName,
 			)
-		)
+		) {
+			dropped.push({ at: lines.length, names: boundNames(statement) });
 			continue;
+		}
 
 		const seedLine = sharedStateSeedLine(
 			statement,
@@ -195,7 +207,8 @@ export function renderBodyLines(
 		if (isSharedInstanceAssignment(statement, input, sharedInstanceNames)) continue;
 
 		const source = expressionSource(statement, input.source.source);
-		if (source)
+		if (source) {
+			carried.push(statement);
 			lines.push(
 				stripAuthoredStatements(source, {
 					filename: input.source.filename,
@@ -203,6 +216,7 @@ export function renderBodyLines(
 					...authoredPlace(input, statement.start),
 				}),
 			);
+		}
 		const change = stateChanges.find(({ start }) => start === statement.start);
 		if (change) lines.push(...derivedAgainLines(derived, change.graphNodeIds));
 	}
@@ -210,7 +224,50 @@ export function renderBodyLines(
 		if (!derivedSharedComputed) lines.push(...bodySharedComputedLines);
 		lines.push(...rootLines);
 	}
+	const taken = new Set([...calledNames(carried), ...carried.flatMap(boundNames)]);
+	const shared = sharedInstanceBodyLines(
+		input.semanticGraph,
+		rootInfo.componentName,
+		carried.map((statement) => expressionSource(statement, input.source.source)).join('\n'),
+		(graphNodeId, path) =>
+			`marklessSsrReadPublicPath(${stateValuesName}.get(${JSON.stringify(graphNodeId)}), ${JSON.stringify(path)})`,
+	).filter(({ name }) => !taken.has(name));
+	const readsComputed = new Set(
+		shared.flatMap(({ name, graphNodeId }) =>
+			graphNodeId !== undefined && sharedComputed?.graphNodeIds.includes(graphNodeId) ? [name] : [],
+		),
+	);
+	const firstComputedRead = dropped.find(({ names }) => names.some((name) => readsComputed.has(name)));
+	for (const place of [...dropped].reverse())
+		lines.splice(
+			place.at,
+			0,
+			...(place === firstComputedRead ? (sharedComputed?.lines ?? []) : []),
+			...shared.flatMap(({ name, line }) => (place.names.includes(name) ? [line] : [])),
+		);
+	const declared = new Set(dropped.flatMap(({ names }) => names));
+	// A definition read under its own name has no declaration in the body.
+	lines.splice(
+		moduleStorageLines.length,
+		0,
+		...shared.flatMap(({ name, line }) => (declared.has(name) ? [] : [line])),
+	);
 	return indentLines(lines);
+}
+
+function boundNames(statement: Node): string[] {
+	return statement.type === 'VariableDeclaration'
+		? statement.declarations.flatMap(({ id }) => patternIdentifiers(id).map(({ name }) => name))
+		: [];
+}
+
+function calledNames(statements: ReadonlyArray<Node>): ReadonlySet<string> {
+	const names = new Set<string>();
+	for (const statement of statements)
+		walkNode(statement, (node) => {
+			if (node.type === 'CallExpression' && node.callee.type === 'Identifier') names.add(node.callee.name);
+		});
+	return names;
 }
 
 // `s.disabled = disabled` in a component body seeds the widget's shared

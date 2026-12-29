@@ -22,7 +22,7 @@ import {
 	emitClientResidueReaderPrelude,
 	type ClientResidueScope,
 } from './residue-reader.ts';
-import { resumeReadGraphNodeIds } from './derive-set.ts';
+import { resumeReadGraphNodeIds, rowFunctionSharedNodeIds } from './derive-set.ts';
 import {
 	adoptedWidgetDefinitionIds,
 	componentBoundElementHandles,
@@ -211,6 +211,7 @@ export function collectPublicRenderComponentDefinitions(
 		const usedGraphNodeIds = new Set([
 			...chunkGraphNodeIds(chunks),
 			...branchDecisionGraphNodeIds(chunks, input.renderData.branches),
+			...rowFunctionSharedNodeIds(input, componentName),
 			...edges.flatMap((edge) =>
 				edge.props.flatMap((prop) =>
 					'graphNodeId' in prop && typeof prop.graphNodeId === 'string'
