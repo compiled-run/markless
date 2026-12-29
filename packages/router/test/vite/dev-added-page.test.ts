@@ -97,6 +97,20 @@ test('a page the watcher has not reported opens at the first request, by address
 	}
 });
 
+test('a page whose deletion the watcher has not reported answers 404 from the next request, and opens once made again', async () => {
+	const pages = { 'unwatched.tsui': component('Unwatched'), 'unwatched-text.mdx': '# Unwatched\n' };
+	for (const [file, source] of Object.entries(pages)) {
+		const path = `/${file.replace(/\.\w+$/, '')}`;
+		await writeFile(join(root, 'pages', file), source);
+		expect(await status(path), dev.output()).toBe(200);
+		await rm(join(root, 'pages', file));
+		expect(await status(path), dev.output()).toBe(404);
+		await writeFile(join(root, 'pages', file), source);
+		expect(await status(path), dev.output()).toBe(200);
+	}
+	expect(await status('/')).toBe(200);
+});
+
 test.each([
 	['an endpoint', 'api/leaving.ts', '/api/leaving'],
 	['a page', 'pages/leaving.tsui', '/leaving'],

@@ -1,0 +1,29 @@
+import { state } from '@markless/core';
+
+type Row = { readonly id: number; readonly name: string };
+
+export function Page() @{
+	let current = state(1);
+	let rows = state<ReadonlyArray<Row>>([{ id: 1, name: 'an' }, { id: 2, name: 'bo' }]);
+	<main>
+		<output>{current}</output>
+		<button data-rename onClick={() => { rows = rows.map((row) => ({ ...row, name: row.name + '!' })); }}>rename</button>
+		<button data-mark onClick={() => { rows = rows.map((row) => ({ ...row, name: row.name + '-' })); }}>mark</button>
+		<button data-clear onClick={() => { rows = rows.map((row) => ({ ...row, name: '' })); }}>clear</button>
+		<button data-add onClick={() => { rows = [{ id: 3, name: 'cat' }, ...rows]; }}>add</button>
+		<section data-at="before">@for (const row of rows; key row.id) { <label>{row.name}<input /></label> }</section>
+		<section data-at="pieces">@for (const row of rows; key row.id) { <label>{row.name}: {row.id === current ? 'on' : 'off'}<input />.</label> }</section>
+		<section data-at="after">@for (const row of rows; key row.id) { <div><button onClick={() => { current = row.id; }}>Pick</button><input />{row.id === current ? 'on' : ''}</div> }</section>
+		<section data-at="own-element">@for (const row of rows; key row.id) { <div class={row.name}><b>{row.name} is {row.id === current ? 'on' : 'off'}</b><input /></div> }</section>
+		<section data-at="with-if">@for (const row of rows; key row.id) { <div>{row.name}, <input />@if (row.id === current) { <i>{row.name}</i> }</div> }</section>
+		<section data-at="after-if">@for (const row of rows; key row.id) { <div>@if (row.id === current) { <><i>x</i><i>y</i></> }{row.name}<p>{row.name}<input /></p></div> }</section>
+		<section data-at="parts">@for (const row of rows; key row.id) { <><p>{row.name} <input /></p><hr /></> }</section>
+		<section data-at="textarea">@for (const row of rows; key row.id) { <p><textarea></textarea>{row.name}</p> }</section>
+		<section data-at="inner-list">@for (const row of rows; key row.id) { <div>{row.name}<input /><ul>@for (const letter of row.name.split(''); key letter) { <li>{letter}</li> }</ul></div> }</section>
+		<section data-at="canvas">@for (const row of rows; key row.id) { <p><canvas data-keep></canvas>{row.name}</p> }</section>
+		<section data-at="custom-element">@for (const row of rows; key row.id) { <p><x-mark data-keep></x-mark>{row.name}</p> }</section>
+		<section data-at="attach">@for (const row of rows; key row.id) { <p><i data-keep attach={(node: HTMLElement) => { node.dataset.own = 'set'; }}></i>{row.name}</p> }</section>
+		<section data-at="tabindex">@for (const row of rows; key row.id) { <p><i data-keep tabindex="0"></i>{row.name}</p> }</section>
+		<section data-at="parts-tabindex">@for (const row of rows; key row.id) { <><i data-keep tabindex="0"></i><b>{row.name}</b></> }</section>
+	</main>
+}

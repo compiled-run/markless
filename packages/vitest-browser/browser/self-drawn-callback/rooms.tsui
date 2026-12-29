@@ -1,0 +1,12 @@
+import { state } from '@markless/core';
+import { Room } from './room.tsui';
+export default function Rooms() @{
+	let said = state('');
+	<main>
+		<Room name="one" onSaid={(text) => (said = text)} />
+		@for (const name of ['two', 'three']; key name) {
+			<Room name={name} onSaid={(text) => (said = `${name}: ${text}`)} />
+		}
+		<output>{said}</output>
+	</main>
+}

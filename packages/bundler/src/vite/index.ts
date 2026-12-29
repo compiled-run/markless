@@ -109,6 +109,7 @@ import { constantSlicesPlugin } from '../constant-slices.ts';
 import { createModuleSources, type ModuleSources } from '../module-sources.ts';
 import { buildTextLoader } from './text-loader.ts';
 import { noPreloadHelper } from './no-preload-helper.ts';
+import { supportedVite } from './supported-vite.ts';
 import {
 	buildClientInChildProcess,
 	readableBuildFailure,
@@ -430,6 +431,7 @@ export function markless(options: MarklessViteOptions = {}): Plugin[] {
 				hmrOptions.pageForUrl = pageForUrl;
 			},
 			devFileAdded: hmr.fileAdded,
+			devFileRemoved: hmr.fileRemoved,
 			registerBundleGraphAdder: (adder: BundleGraphAdder) => bundleGraphAdders.add(adder),
 			registerDevInjection: (injection: GlobalInjections) => devTags.register(injection),
 			registerPreloadGraphEntries: (adder: PreloadGraphEntriesAdder) =>
@@ -775,6 +777,7 @@ export function markless(options: MarklessViteOptions = {}): Plugin[] {
 	let writtenStylesheets: ChunkStylesheets = new Map();
 	return markFrameworkPlugins([
 		marklessPlugin,
+		supportedVite(),
 		sources.plugin,
 		appPluginTimingsPlugin(),
 		noPreloadHelper(),
@@ -1165,6 +1168,8 @@ type MarklessVitePluginApi = {
 	) => void;
 	/** Handles a file the watcher has not reported, or not yet, as added; done once the next request sees it. */
 	devFileAdded: (file: string) => Promise<void>;
+	/** The same for a file that is gone. */
+	devFileRemoved: (file: string) => Promise<void>;
 	registerBundleGraphAdder?: (adder: BundleGraphAdder) => void;
 	registerDevInjection?: (injection: GlobalInjections) => void;
 	registerPreloadGraphEntries?: (adder: PreloadGraphEntriesAdder) => void;
