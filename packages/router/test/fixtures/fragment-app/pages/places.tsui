@@ -3,12 +3,12 @@ import Nav from '../src/nav.tsui';
 export default function Places() @{
 	<main data-page="places">
 		<title>Places page</title>
-		<input data-first />
+		<input data-stop="first" aria-label="First" />
 		<Nav />
 		<div style="height: 2000px"></div>
 		<h2 id="part">Part</h2>
-		<input data-in-part />
+		<input data-stop="in-part" aria-label="In part" />
 		<div style="height: 2000px"></div>
-		<input data-last />
+		<input data-stop="last" aria-label="Last" />
 	</main>
 }

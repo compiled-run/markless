@@ -104,7 +104,7 @@ async function seed(part: PrerenderDataDefinition) {
 		{
 			surface: surface(part),
 			symbolPrefix: '',
-			idPrefix: '',
+			instancePath: '',
 			loadSymbol(symbolId: string) {
 				loadedIds.push(symbolId);
 				return symbolFor(symbolId);
