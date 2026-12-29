@@ -327,6 +327,11 @@ export default function Home() {
 		for (const elsewhere of ['https://example.com/teas', '//example.com', '#top', '?sort=name', 'next'])
 			expect(await lowered(`<Link href="${elsewhere}">Go</Link>`)).toBe(link(`"${elsewhere}"`));
 
+		const both = `import { Link } from '@markless/router';\nexport default function Menu({ page }) @{\n\t<p><Link href={page.href}>A</Link><a href="/blog/[slug]" params={page}>B</a></p>\n}`;
+		expect((await handler.call({}, both, '/project/both.tsui')).code).toContain(
+			'import { __marklessFolderHref, __marklessRouteHref } from "virtual:markless-router/route-href";',
+		);
+
 		const params = 'href="/blog/[slug]?full" params={{ slug: "tea" }}';
 		expect(await lowered(`<Link ${params}>Go</Link>`)).toBe(link('"/shop/blog/tea?full"'));
 		expect(await lowered(`<a ${params}>Go</a>`)).toBe('<a href="/shop/blog/tea?full">Go</a>');

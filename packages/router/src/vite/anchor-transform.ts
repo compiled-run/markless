@@ -19,8 +19,7 @@ import { jsxName, parseSource } from './tsrx-ast.ts';
 import type { RouteManifestRoute } from '../route-manifest.ts';
 import { buildRouteManifestFromFileIds } from '../route-manifest.ts';
 import type { Plugin } from 'vite';
-import { __marklessFolderHref } from '../folder-href.ts';
-import { __marklessRouteHref } from './entries/route-href.ts';
+import { __marklessFolderHref, __marklessRouteHref } from './entries/route-href.ts';
 import {
 	LINK_ATTRIBUTE,
 	PREFETCH_ATTRIBUTE,
@@ -30,6 +29,7 @@ import {
 } from '../link-attributes.ts';
 
 const ROUTE_HREF_HELPER_ID = 'virtual:markless-router/route-href';
+const ROUTE_HREF_HELPER = '__marklessRouteHref';
 const PREFETCH_HELPER = '__marklessPrefetchAttribute';
 const FOLDER_HELPER = '__marklessFolderHref';
 const JSX_FILE_FILTER = new RegExp(`\\.(?:[jt]sx|${MARKLESS_SOURCE_ENDING_PATTERN})(?:$|\\?)`);
@@ -348,7 +348,8 @@ export function transformAnchorSource(
 		return code;
 	}
 
-	return `${needsFolderHelper ? `import { ${FOLDER_HELPER} } from "@markless/router";` : ''}${needsHrefHelper ? helperImport() : ''}${applyEdits(code, edits)}`;
+	const helpers = [...(needsFolderHelper ? [FOLDER_HELPER] : []), ...(needsHrefHelper ? [ROUTE_HREF_HELPER] : [])];
+	return `${helpers.length > 0 ? helperImport(helpers) : ''}${applyEdits(code, edits)}`;
 }
 
 function folderEdit(code: string, href: JSXAttribute, folder: string): Edit | undefined {
@@ -479,9 +480,9 @@ function objectLiteralKeys(expression: ObjectExpression) {
 	});
 }
 
-function helperImport() {
+function helperImport(helpers: readonly string[]) {
 	// No line break, so every line the build reports in this file is the line written.
-	return `import { __marklessRouteHref } from "${ROUTE_HREF_HELPER_ID}";`;
+	return `import { ${helpers.join(', ')} } from "${ROUTE_HREF_HELPER_ID}";`;
 }
 
 function missingParamsMessage(pattern: string, routeParams: readonly RouteParam[]) {

@@ -28,7 +28,6 @@ export type {
 	RequestFileParseResult,
 	RequestFileRoute,
 } from './request-files.ts';
-export { __marklessFolderHref } from './folder-href.ts';
 export { navigate } from './navigate.ts';
 export type { NavigateOptions } from './navigate.ts';
 export {
