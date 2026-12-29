@@ -1,51 +1,40 @@
-import { execFile } from 'node:child_process';
 import { createServer } from 'node:http';
 import type { AddressInfo } from 'node:net';
-import { readFile, rm } from 'node:fs/promises';
-import { promisify } from 'node:util';
+import { readFile } from 'node:fs/promises';
 import { type Page } from '@playwright/test';
 import { resolve } from 'pathe';
-import { afterAll, expect, test } from 'vitest';
+import { expect, test } from 'vitest';
 import { launchBrowser } from '../../../scripts/test-utils/browser.ts';
+import { prerenderPages } from './helpers/prerender-pages.ts';
 
 // Content an @if mounts after a prerendered page resumed: a component with state
 // of its own, and computed text the page never rendered because the arm was
 // closed. Each has to mount and keep updating the way it does on an SSR page.
 
-const exec = promisify(execFile);
-const fixture = resolve(import.meta.dirname, '../fixtures/vite-prerender-multi-child');
-const buildScript = resolve(import.meta.dirname, 'helpers/build-packing-fixture.ts');
-const outRoots: string[] = [];
-afterAll(() => Promise.all(outRoots.map((path) => rm(path, { force: true, recursive: true }))));
-
-// Two tests may open one page: it is built once for each environment.
-const built = new Map<string, Promise<string>>();
-function buildPage(page: string, env: Record<string, string>): Promise<string> {
-	const key = JSON.stringify([page, env]);
-	if (!built.has(key)) built.set(key, runBuild(page, env, String(built.size)));
-	return built.get(key)!;
-}
-
-async function runBuild(page: string, env: Record<string, string>, folder: string): Promise<string> {
-	const dist = resolve(fixture, 'node_modules/.markless-arm-children', `${page.replace(/\W/g, '-')}-${folder}`);
-	outRoots.push(dist);
-	await exec(process.execPath, [buildScript, 'vite-prerender-multi-child', dist, '0'], {
-		cwd: fixture,
-		env: { ...process.env, ...env, MARKLESS_FIXTURE_PAGE: page },
-	});
-	return dist;
-}
+const dist = prerenderPages('.markless-arm-children', [
+	{ page: 'arm-children/SettleTwoPlainChild.tsui', wake: true },
+	{ page: 'arm-children/AddComponentRow.tsui', wake: true },
+	{ page: 'arm-children/SameModuleChild.tsui' },
+	{ page: 'arm-children/SettledSameModuleChild.tsui' },
+	{ page: 'arm-children/RefetchBesideChild.tsui' },
+	{ page: 'arm-children/ListInArmChild.tsui' },
+	{ page: 'arm-children/TemplateHole.tsui' },
+	{ page: 'arm-children/NamedComputed.tsui' },
+	{ page: 'arm-children/TwoHoleText.tsui' },
+	{ page: 'arm-children/TextBesideComponent.tsui' },
+	{ page: 'arm-children/ArmTextWithChild.tsui' },
+	{ page: 'arm-children/ChildTwoHoleText.tsui' },
+]);
 
 async function withBuiltPage(
 	page: string,
-	env: Record<string, string>,
 	run: (tab: Page) => Promise<void>,
 ): Promise<void> {
-	const dist = await buildPage(page, env);
+	const root = await dist(page);
 	const server = createServer(async (request, response) => {
 		const path = new URL(request.url ?? '/', 'http://fixture.local').pathname;
 		try {
-			const body = await readFile(resolve(dist, `.${path === '/' ? '/index.html' : path}`));
+			const body = await readFile(resolve(root, `.${path === '/' ? '/index.html' : path}`));
 			response.setHeader(
 				'Content-Type',
 				path.endsWith('.js') ? 'text/javascript' : 'text/html;charset=utf-8',
@@ -91,19 +80,19 @@ async function mountTapRemount(tab: Page): Promise<void> {
 }
 
 const statefulChildPages = [
-	{ page: 'arm-children/SameModuleChild.tsui', env: {} },
-	{ page: 'arm-children/SettledSameModuleChild.tsui', env: {} },
-	{ page: 'arm-children/SettleTwoPlainChild.tsui', env: { MARKLESS_PRERENDER_WAKE: '1' } },
-] as const;
+	'arm-children/SameModuleChild.tsui',
+	'arm-children/SettledSameModuleChild.tsui',
+	'arm-children/SettleTwoPlainChild.tsui',
+];
 
-for (const { page, env } of statefulChildPages) {
+for (const page of statefulChildPages) {
 	test(`${page}: a same-module component with its own state mounts and updates after resume`, async () => {
-		await withBuiltPage(page, env, mountTapRemount);
+		await withBuiltPage(page, mountTapRemount);
 	}, 120_000);
 }
 
 test('a component row added to a list on a page woken from prerender records renders and keeps its own state', async () => {
-	await withBuiltPage('arm-children/AddComponentRow.tsui', { MARKLESS_PRERENDER_WAKE: '1' }, async (tab) => {
+	await withBuiltPage('arm-children/AddComponentRow.tsui', async (tab) => {
 		const tracks = tab.locator('[data-track]');
 		await tab.locator('[data-add]').click();
 		await expect.poll(() => tracks.allTextContents()).toEqual(['intro 0', 'verse 0', 'chorus2 0']);
@@ -145,7 +134,7 @@ const refetchPages = [
 
 for (const { page, again } of refetchPages) {
 	test(`${page}: an element an arm commit replaced keeps no binding`, async () => {
-		await withBuiltPage(page, {}, async (tab) => {
+		await withBuiltPage(page, async (tab) => {
 			const chip = tab.locator('[data-chip]');
 			const retainedDetached = await trackReplacedElements(tab);
 			await tab.locator('[data-open]').click();
@@ -164,7 +153,7 @@ for (const { page, again } of refetchPages) {
 }
 
 test('arm-children/ListInArmChild.tsui: a list method call in a child an arm opens acts on the child\'s own list', async () => {
-	await withBuiltPage('arm-children/ListInArmChild.tsui', {}, async (tab) => {
+	await withBuiltPage('arm-children/ListInArmChild.tsui', async (tab) => {
 		const chip = tab.locator('[data-chip]');
 		const open = tab.locator('[data-open]');
 		await open.click();
@@ -184,7 +173,7 @@ test('arm-children/ListInArmChild.tsui: a list method call in a child an arm ope
 
 for (const page of ['arm-children/TemplateHole.tsui', 'arm-children/NamedComputed.tsui']) {
 	test(`${page}: computed text in an arm closed at render shows its value on first open`, async () => {
-		await withBuiltPage(page, {}, async (tab) => {
+		await withBuiltPage(page, async (tab) => {
 			const chip = tab.locator('[data-chip]');
 			await tab.locator('[data-open]').click();
 			await expect.poll(() => chip.textContent()).toBe('chip 0');
@@ -201,7 +190,7 @@ const armTextPages = [
 
 for (const { page, text } of armTextPages) {
 	test(`${page}: page text inside an arm opened after resume keeps updating`, async () => {
-		await withBuiltPage(page, {}, async (tab) => {
+		await withBuiltPage(page, async (tab) => {
 			const logged: string[] = [];
 			tab.on('console', (message) => {
 				if (message.type() === 'error' || message.type() === 'warning') logged.push(message.text());
@@ -219,7 +208,7 @@ for (const { page, text } of armTextPages) {
 }
 
 test('arm-children/ArmTextWithChild.tsui: page text and component text in one arm both update', async () => {
-	await withBuiltPage('arm-children/ArmTextWithChild.tsui', {}, async (tab) => {
+	await withBuiltPage('arm-children/ArmTextWithChild.tsui', async (tab) => {
 		const logged: string[] = [];
 		tab.on('console', (message) => {
 			if (message.type() === 'error' || message.type() === 'warning') logged.push(message.text());
@@ -248,7 +237,7 @@ test('arm-children/ArmTextWithChild.tsui: page text and component text in one ar
 }, 120_000);
 
 test('arm-children/ChildTwoHoleText.tsui: a component text with two holes updates after its arm opens', async () => {
-	await withBuiltPage('arm-children/ChildTwoHoleText.tsui', {}, async (tab) => {
+	await withBuiltPage('arm-children/ChildTwoHoleText.tsui', async (tab) => {
 		const logged: string[] = [];
 		tab.on('console', (message) => {
 			if (message.type() === 'error' || message.type() === 'warning') logged.push(message.text());

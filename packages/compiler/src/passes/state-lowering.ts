@@ -149,6 +149,16 @@ export function lowerStateAccess(input: StateLoweringInput): StateLoweringArtifa
 			continue;
 		}
 
+		if (read.followed) {
+			reads.push({
+				source: read.source,
+				sourceSpan: read.sourceSpan,
+				componentName: read.componentName,
+				...read.followed,
+			});
+			continue;
+		}
+
 		reads.push({
 			source: read.source,
 			...(read.sourceSpan ? { sourceSpan: read.sourceSpan } : {}),

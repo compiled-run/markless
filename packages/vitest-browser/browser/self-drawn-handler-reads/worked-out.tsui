@@ -1,0 +1,32 @@
+import { computed, state } from '@markless/core';
+type Leaf = { id: string; kids?: Leaf[] };
+const LEAVES: Leaf[] = [{ id: 'a', kids: [{ id: 'b', kids: [{ id: 'c' }] }] }];
+function Tree({ leaf, count, onSay }: { leaf: Leaf; count: number; onSay: (text: string) => void }) @{
+	let open = state(false);
+	const twice = computed(() => count * 2);
+	<li>
+		<button type="button" data-say={leaf.id} onClick={() => onSay(`${leaf.id} ${twice}`)}>{count}</button>
+		<i data-twice={leaf.id}>{twice}</i>
+		<button type="button" data-open={leaf.id} onClick={() => (open = !open)}>open</button>
+		@if (open) {
+			<ul>
+				@for (const kid of leaf.kids ?? []; key kid.id) {
+					<Tree leaf={kid} count={count} onSay={(text) => onSay(text)} />
+				}
+			</ul>
+		}
+	</li>
+}
+export default function WorkedOut() @{
+	let count = state(1);
+	let said = state('');
+	<main>
+		<button type="button" data-add onClick={() => count++}>add</button>
+		<ul>
+			@for (const leaf of LEAVES; key leaf.id) {
+				<Tree leaf={leaf} count={count} onSay={(text) => (said = text)} />
+			}
+		</ul>
+		<output>{said}</output>
+	</main>
+}
