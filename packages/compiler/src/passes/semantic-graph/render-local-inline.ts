@@ -157,6 +157,7 @@ export function inlineRenderLocals(
 				declared: new Set(),
 				ownNames,
 				stateNames: new Map(),
+				fileNames: new Map(),
 				places: new Map(),
 			}
 		: undefined;
@@ -186,16 +187,12 @@ export function inlineRenderLocals(
 				definitions,
 				names,
 				...catches,
-				...(apart && apart.stateNames.size + ownNames.size > 0
+				...(apart && apart.stateNames.size + apart.fileNames.size + ownNames.size > 0
 					? {
 							spellings: [
-								...[...apart.stateNames].map(([name, spelling]) => ({ name, spelling, at: placesOf(apart, spelling) })),
-								...[...ownNames].map(([name, spelling]) => ({
-									name,
-									spelling,
-									own: true as const,
-									at: placesOf(apart, spelling),
-								})),
+								...spellingsOf(apart, apart.stateNames, 'state'),
+								...spellingsOf(apart, apart.fileNames, 'file'),
+								...spellingsOf(apart, ownNames, 'handler'),
 							],
 						}
 					: {}),
@@ -211,12 +208,18 @@ type NamesApart = {
 	readonly declared: Set<string>;
 	readonly ownNames: ReadonlyMap<string, string>;
 	readonly stateNames: Map<string, string>;
+	readonly fileNames: Map<string, string>;
 	/** The spelling of each name that got another one, by where the file has it. */
 	readonly places: Map<number, string>;
 };
 
-const placesOf = ({ places }: NamesApart, spelling: string): number[] =>
-	[...places].flatMap(([start, given]) => (given === spelling ? [start] : []));
+const spellingsOf = ({ places }: NamesApart, names: ReadonlyMap<string, string>, of: HandlerSpelling['of']): HandlerSpelling[] =>
+	[...names].map(([name, spelling]) => ({
+		name,
+		spelling,
+		of,
+		at: [...places].flatMap(([start, given]) => (given === spelling ? [start] : [])),
+	}));
 
 // The props object is found by its own name, so it keeps it.
 const namesWholeProps = (name: string, state: WalkState): boolean => {
@@ -405,10 +408,15 @@ function inlineWithin(
 					apart.stateNames.set(name, spelling);
 					respell(candidate, parent, spelling);
 					freeNames.add(spelling);
+				} else if (apart && scope.kind === 'module' && repeatItemBindsName(name, state)) {
+					const spelling = apart.fileNames.get(name) ?? unusedName(`${name}$file`, state);
+					apart.fileNames.set(name, spelling);
+					respell(candidate, parent, spelling);
+					freeNames.add(spelling);
 				} else if (
 					!hides &&
 					repeatItemBindsName(name, state) &&
-					(!apart || scope.kind === 'module' || classifyLocal(symbolId, name, state).kind === 'row-binding')
+					(!apart || classifyLocal(symbolId, name, state).kind === 'row-binding')
 				) {
 					if (options.leaveRowItems) freeNames.add(name);
 					else refusal = { kind: 'row-item', name };

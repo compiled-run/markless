@@ -172,7 +172,8 @@ export function planSymbolResolver(input: SymbolResolverInput): SymbolResolverPl
 			semanticsReader,
 		);
 		const source = inlined.source;
-		const moduleImports = referencedModuleImports(input.semanticGraph.moduleImports, source);
+		const fileNames = fileNamesOf(event.handlerSpellings);
+		const moduleImports = referencedModuleImports(input.semanticGraph.moduleImports, source, fileNames);
 		const crossModuleInline = crossModuleInlineMark(
 			inlined.foreignBodies,
 			input.semanticGraph.moduleImports,
@@ -207,6 +208,7 @@ export function planSymbolResolver(input: SymbolResolverInput): SymbolResolverPl
 			source,
 			sourceSpan,
 			parameters: event.handlerParameters,
+			...(fileNames ? { fileNames } : {}),
 			...(moduleImports.length > 0 ? { moduleImports } : {}),
 			...(crossModuleInline ? { crossModuleInline } : {}),
 			...respelledCallbacks(inlined.renames, input.semanticGraph.sharedCallbackInvocations, semanticsReader),
@@ -251,9 +253,11 @@ export function planSymbolResolver(input: SymbolResolverInput): SymbolResolverPl
 				semanticsReader,
 			);
 			const source = inlined.source;
+			const fileNames = fileNamesOf(prop.spellings);
 			const moduleImports = referencedModuleImports(
 				input.semanticGraph.moduleImports,
 				source,
+				fileNames,
 			);
 			const crossModuleInline = crossModuleInlineMark(
 				inlined.foreignBodies,
@@ -294,6 +298,7 @@ export function planSymbolResolver(input: SymbolResolverInput): SymbolResolverPl
 				source,
 				sourceSpan: prop.sourceSpan,
 				parameters: prop.parameters ?? [],
+				...(fileNames ? { fileNames } : {}),
 				...(moduleImports.length > 0 ? { moduleImports } : {}),
 				...(crossModuleInline ? { crossModuleInline } : {}),
 			...respelledCallbacks(inlined.renames, input.semanticGraph.sharedCallbackInvocations, semanticsReader),
@@ -967,9 +972,9 @@ function handlerRenames(
 	return spans.flatMap((span) => {
 		if (!span) return [];
 		const here = spellings.filter(({ at }) => at.some((start) => start >= span.start && start < span.end));
-		const spelled = (own: boolean) =>
-			new Map(here.filter((item) => (item.own ?? false) === own).map(({ name, spelling }) => [name, spelling]));
-		return [{ span, names: spelled(false), ownNames: spelled(true), spellings: here }];
+		const spelled = (of: HandlerSpelling['of']) =>
+			new Map(here.filter((item) => item.of === of).map(({ name, spelling }) => [name, spelling]));
+		return [{ span, names: spelled('state'), ownNames: spelled('handler'), spellings: here }];
 	});
 }
 
@@ -1447,7 +1452,8 @@ function behaviorGraphAccess(
 	// An inline attach in a @for row may read the row's names, which only this emission lowers to the runtime's locals.
 	const inRow = (authored.keyedRepeatScopeIds?.length ?? 0) > 0;
 	if (!changed && !inRow && reads.length === 0 && writes.length === 0 && catchResets.length === 0) return {};
-	const moduleImports = referencedModuleImports(input.semanticGraph.moduleImports, source);
+	const fileNames = fileNamesOf(authored.functionSpellings);
+	const moduleImports = referencedModuleImports(input.semanticGraph.moduleImports, source, fileNames);
 	const crossModuleInline = crossModuleInlineMark(inlined.foreignBodies, input.semanticGraph.moduleImports);
 	const elementHandleReads = handleReadsOf(reads);
 	return {
@@ -1455,6 +1461,7 @@ function behaviorGraphAccess(
 			sourceSpan,
 			parameters: authored.functionParameters ?? [],
 			...(changed ? { source } : {}),
+			...(fileNames ? { fileNames } : {}),
 			...(moduleImports.length > 0 ? { moduleImports } : {}),
 			...(crossModuleInline ? { crossModuleInline } : {}),
 			...respelledCallbacks(inlined.renames, input.semanticGraph.sharedCallbackInvocations, semanticsReader),
@@ -1694,11 +1701,20 @@ function escapeRegExp(value: string): string {
 function referencedModuleImports(
 	imports: ReadonlyArray<SemanticModuleImport>,
 	source: string,
+	fileNames: ReadonlyArray<HandlerSpelling> = [],
 ): ReadonlyArray<SemanticModuleImport> {
 	if (!source || imports.length === 0) return [];
 
 	const searchableSource = sourceWithoutStringOrCommentText(source);
-	return imports.filter((item) => sourceReferencesIdentifier(searchableSource, item.localName));
+	return imports.filter(
+		({ localName }) =>
+			fileNames.some(({ name }) => name === localName) || sourceReferencesIdentifier(searchableSource, localName),
+	);
+}
+
+function fileNamesOf(spellings: ReadonlyArray<HandlerSpelling> = []): ReadonlyArray<HandlerSpelling> | undefined {
+	const names = spellings.filter((spelling) => spelling.of === 'file');
+	return names.length > 0 ? names : undefined;
 }
 
 function sourceReferencesIdentifier(source: string, name: string): boolean {

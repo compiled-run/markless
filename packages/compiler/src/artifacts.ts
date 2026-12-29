@@ -1603,11 +1603,11 @@ export type SemanticSyncPolicy =
 			readonly branches: ReadonlyArray<SemanticSyncPolicyBranch>;
 	  };
 
-/** Another name a handler's source gives a state, or a variable of the handler (`own`), because both have the same one. */
+/** Another name a handler's source gives a state, a variable of the handler or a value of the file, because something else there has its name. */
 export type HandlerSpelling = {
 	readonly name: string;
 	readonly spelling: string;
-	readonly own?: true;
+	readonly of: 'state' | 'handler' | 'file';
 	/** Where the file has the names that got this spelling. */
 	readonly at: ReadonlyArray<number>;
 };
@@ -3376,6 +3376,7 @@ export type PlannedSymbol =
 			readonly crossModuleInline?: PlannedSymbolCrossModuleInline;
 			readonly respelledCallbacks?: ReadonlyArray<RespelledCallback>;
 			readonly inlinedFactoryLocals?: ReadonlyArray<string>;
+			readonly fileNames?: ReadonlyArray<HandlerSpelling>;
 			readonly order: number;
 			readonly reads?: ReadonlyArray<LoweredStateRead>;
 			readonly writes?: ReadonlyArray<LoweredStateWrite>;
@@ -3434,6 +3435,7 @@ export type PlannedSymbol =
 			readonly crossModuleInline?: PlannedSymbolCrossModuleInline;
 			readonly respelledCallbacks?: ReadonlyArray<RespelledCallback>;
 			readonly inlinedFactoryLocals?: ReadonlyArray<string>;
+			readonly fileNames?: ReadonlyArray<HandlerSpelling>;
 			readonly reads?: ReadonlyArray<LoweredStateRead>;
 			readonly writes?: ReadonlyArray<LoweredStateWrite>;
 			readonly elementHandleReads?: ReadonlyArray<LoweredElementHandleRead>;
@@ -3492,6 +3494,7 @@ export type PlannedSymbol =
 				readonly crossModuleInline?: PlannedSymbolCrossModuleInline;
 				readonly respelledCallbacks?: ReadonlyArray<RespelledCallback>;
 				readonly inlinedFactoryLocals?: ReadonlyArray<string>;
+				readonly fileNames?: ReadonlyArray<HandlerSpelling>;
 				readonly reads: ReadonlyArray<LoweredStateRead>;
 				readonly writes: ReadonlyArray<LoweredStateWrite>;
 				readonly elementHandleReads?: ReadonlyArray<LoweredElementHandleRead>;
