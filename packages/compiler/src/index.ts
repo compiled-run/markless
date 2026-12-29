@@ -110,6 +110,7 @@ export {
 	planLinkedModuleChildren,
 	renderDataReachImportSources,
 	renderDataReachKey,
+	republishedClaimSources,
 	uniqueLinkedModuleChildren,
 } from './passes/link/module-link.ts';
 export {
