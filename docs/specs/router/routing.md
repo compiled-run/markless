@@ -322,6 +322,12 @@ Rules:
   so a browser asks again and gets a 304 until a deploy changes the page. A
   `cache-control` from a route rule is kept. On a host that serves the files
   itself, its own rules apply.
+- A static build (Nitro's `static` preset and the presets built on it) writes
+  `pages/404.tsui` to `404.html`, the file a static host sends for an address
+  it has no file for; a `404.html` in the app's public folder is kept instead.
+  The build then names each page it wrote no file for, with the reason: nothing
+  links to it, it answered with an error status, or it answered without a page,
+  as a redirect does.
 - In the dev server, a request whose URL matches a key of Vite's
   `server.proxy` goes to that proxy before the router or Nitro sees it,
   matched as Vite matches it: a key starting with `^` is a regular expression,

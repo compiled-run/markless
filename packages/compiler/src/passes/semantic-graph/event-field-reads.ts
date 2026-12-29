@@ -6,6 +6,7 @@ import {
 } from '@markless/web/fns/field-properties';
 import type { Node } from '@markless/yuku/yuku';
 import { isFunctionNode, staticKey, unwrapTypeAssertion, type FunctionNode } from '../../ast/nodes.ts';
+import { sameReference } from './collect-expressions.ts';
 import { bindingDeclaredAt, usedAs, type ModuleBinding, type ModuleSemantics } from './shared-ast.ts';
 import type { WalkState } from './types.ts';
 
@@ -216,10 +217,9 @@ export function writesFieldAsTyped(semantic: ModuleSemantics, target: number): b
 	if (parent?.type !== 'AssignmentExpression' || parent.left !== node || parent.operator !== '=') return false;
 	const isFieldProperty = ({ key, computed }: { readonly key: Node; readonly computed: boolean }) =>
 		(FIELD_PROPERTIES as ReadonlyArray<string>).includes(staticKey(key, computed) ?? '');
-	const text = (part: Node) => semantic.source.slice(part.start, part.end);
 	// A toggle always changes its state, so the page paints it.
 	const flipped = unwrapTypeAssertion(parent.right);
-	if (flipped?.type === 'UnaryExpression' && flipped.operator === '!' && text(flipped.argument) === text(parent.left)) return true;
+	if (flipped?.type === 'UnaryExpression' && flipped.operator === '!' && sameReference(flipped.argument, parent.left, semantic)) return true;
 	const asTyped = (value: Node | null | undefined): boolean => {
 		const read = unwrapTypeAssertion(value);
 		if (read?.type === 'ChainExpression') return asTyped(read.expression);
@@ -243,6 +243,29 @@ export function writesFieldAsTyped(semantic: ModuleSemantics, target: number): b
 		);
 	};
 	return asTyped(parent.right);
+}
+
+/** Whether the assignment whose target starts at `target` stores the value `shown` compares that state with, as a radio button's does. */
+export function writesWhatIsCompared(semantic: ModuleSemantics, target: number, shown: Span): boolean {
+	const assignmentTo = (node: Node | undefined): Node | undefined => {
+		const parent = (node && semantic.parentOf(node)) ?? undefined;
+		return parent?.type === 'MemberExpression' && parent.object === node ? assignmentTo(parent) : parent;
+	};
+	const sameChoice = (left: Node, right: Node) =>
+		left.type === 'Literal' && right.type === 'Literal' ? left.value === right.value : sameReference(left, right, semantic);
+	const written = assignmentTo(semantic.references.find((reference) => reference.node.start === target)?.node);
+	if (written?.type !== 'AssignmentExpression' || written.operator !== '=') return false;
+	return referencesWithin(semantic, shown).some(({ node }) => {
+		const compared = assignmentTo(node);
+		return (
+			compared?.type === 'BinaryExpression' &&
+			compared.operator === '===' &&
+			compared.start === shown.start &&
+			compared.end === shown.end &&
+			sameReference(compared.left, written.left, semantic) &&
+			sameChoice(compared.right, written.right)
+		);
+	});
 }
 
 // The function a name stands for: declared once in this file and never given another value.

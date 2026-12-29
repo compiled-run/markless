@@ -1,0 +1,75 @@
+{
+	"changes": [
+		{
+			"surface": "perf-guards",
+			"path": [
+				"loadWeight",
+				"linux-x64",
+				"docs /",
+				"jsGzipBytes"
+			],
+			"delta": -593,
+			"reason": "Code only the server runs left the file docs pages share, so they load less; the playground, fetched on scroll, carries the compiler's new part for shared values and offers that code as a file of its own",
+			"date": "2026-12-29"
+		},
+		{
+			"surface": "perf-guards",
+			"path": [
+				"loadWeight",
+				"linux-x64",
+				"docs /concepts/state",
+				"jsGzipBytes"
+			],
+			"delta": -593,
+			"reason": "Code only the server runs left the file docs pages share, so they load less; the playground, fetched on scroll, carries the compiler's new part for shared values and offers that code as a file of its own",
+			"date": "2026-12-29"
+		},
+		{
+			"surface": "perf-guards",
+			"path": [
+				"loadWeight",
+				"linux-x64",
+				"docs /ui/accordion",
+				"jsGzipBytes"
+			],
+			"delta": -593,
+			"reason": "Code only the server runs left the file docs pages share, so they load less; the playground, fetched on scroll, carries the compiler's new part for shared values and offers that code as a file of its own",
+			"date": "2026-12-29"
+		},
+		{
+			"surface": "perf-guards",
+			"path": [
+				"loadWeight",
+				"linux-x64",
+				"docs / scroll",
+				"jsGzipBytes"
+			],
+			"delta": 327,
+			"reason": "Code only the server runs left the file docs pages share, so they load less; the playground, fetched on scroll, carries the compiler's new part for shared values and offers that code as a file of its own",
+			"date": "2026-12-29"
+		},
+		{
+			"surface": "perf-guards",
+			"path": [
+				"loadWeight",
+				"linux-x64",
+				"docs /concepts/state scroll",
+				"jsGzipBytes"
+			],
+			"delta": 327,
+			"reason": "Code only the server runs left the file docs pages share, so they load less; the playground, fetched on scroll, carries the compiler's new part for shared values and offers that code as a file of its own",
+			"date": "2026-12-29"
+		},
+		{
+			"surface": "build-scale",
+			"path": [
+				"budgets",
+				"clientModules",
+				"value"
+			],
+			"delta": -1,
+			"reason": "state-serialize.ts no longer reaches the browser: only ssr.ts brought it there, and the code in it that used it moved to ssr-compose.ts, which only the server loads",
+			"date": "2026-12-29"
+		}
+	]
+}

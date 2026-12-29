@@ -1,0 +1,26 @@
+export interface AnsweredCard {
+	readonly id: string;
+	readonly note: string;
+	readonly bars: readonly string[];
+}
+
+interface Props {
+	readonly card: AnsweredCard;
+	readonly open: string;
+	readonly onOpen: (bar: string) => void;
+}
+
+function Note({ note }: { readonly note: string }) @{
+	<i>{note}</i>
+}
+
+export default function Card({ card, open, onOpen }: Props) @{
+	<div>
+		<p>{card.id}@if (card.note !== '') { <Note note={card.note} /> }</p>
+		<p>
+			@for (const bar of card.bars; key bar) {
+				<button data-bar={card.id + bar} aria-pressed={open === card.id + bar ? 'true' : 'false'} onClick={() => onOpen(card.id + bar)}>{bar}</button>
+			}
+		</p>
+	</div>
+}

@@ -598,6 +598,8 @@ function assertOptionalKeyedRepeats(record: Record<string, unknown>): void {
 				'markless/view',
 				`Invalid ${context}: expected textBeside after or around when present.`,
 			);
+		if (repeat.rowStartSteps !== undefined)
+			assertNonNegativeIntegerField(repeat, 'rowStartSteps', context);
 		if (repeat.rowRange !== undefined && repeat.rowRange !== true)
 			throw invalidPayloadShapeError(
 				'markless/view',
@@ -1086,6 +1088,11 @@ function assertOptionalComputedDependencies(
 		assertRecordShape(dependency, dependencyContext);
 		assertStringField(dependency, 'graphNodeId', dependencyContext);
 		assertStringArrayField(dependency, 'path', dependencyContext);
+		if (dependency.reads === undefined) continue;
+		const readsContext = `${dependencyContext}.reads`;
+		assertRecordShape(dependency.reads, readsContext);
+		assertStringField(dependency.reads, 'graphNodeId', readsContext);
+		assertStringArrayField(dependency.reads, 'path', readsContext);
 	}
 }
 

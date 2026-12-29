@@ -1161,7 +1161,7 @@ function rowIndexedBy({ object, property }: MemberExpression, state: WalkState):
 }
 
 // Same binding at the root and the same static member names after it.
-function sameReference(left: Node, right: Node, semantic: ModuleSemantics): boolean {
+export function sameReference(left: Node, right: Node, semantic: ModuleSemantics): boolean {
 	if (left.type === 'Identifier' && right.type === 'Identifier') {
 		const symbol = resolvedSymbolAt(semantic, left.start);
 		return symbol !== null && symbol === resolvedSymbolAt(semantic, right.start);

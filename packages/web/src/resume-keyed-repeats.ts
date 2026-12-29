@@ -310,7 +310,8 @@ export function wireKeyedRepeats(
 		input.storeContainerSubscription(() => shown.get(repeat.id) === onScreen && shown.delete(repeat.id));
 		if (!repeat.collectionGraphNodeId || repeat.fixed) continue;
 		const apply = (mint: RowMint | undefined): void => {
-			if (hidden()) return;
+			// Row code can arrive after a swap kept the parent for the next page.
+			if (hidden() || shown.get(repeat.id) !== onScreen) return;
 			const graph = mint?.shownRowGraph?.(input.graph, repeat, rowSlotReads(repeat)) ?? input.graph;
 			if (!graph) return;
 			applyKeyedRepeatRowOrder(
