@@ -41,6 +41,14 @@ test('SSR: an element in a list row shows what only its property follows', async
 
 const press = (root: ParentNode, name: string) => root.querySelector<HTMLElement>(`[data-${name}]`)!.click();
 
+async function pressParts(root: ParentNode) {
+	const shown = () => [...root.querySelectorAll('em')].map((log, at) => [log.scrollTop, root.querySelectorAll('audio')[at]!.playbackRate]);
+	press(root, 'move');
+	await expect.poll(shown, { timeout: 5000 }).toEqual([[30, 2]]);
+	press(root, 'part');
+	await expect.poll(shown, { timeout: 5000 }).toEqual([[30, 2], [20, 0.5]]);
+}
+
 async function pressLate(root: ParentNode) {
 	press(root, 'scroll');
 	await expect.poll(() => [...root.querySelectorAll('i')].map((log) => log.scrollTop), { timeout: 5000 }).toEqual([0, 40]);
@@ -57,4 +65,12 @@ test('CSR: a new row starts at its scroll position, and a stream that ends leave
 
 test('SSR: a new row starts at its scroll position, and a stream that ends leaves its video', async () => {
 	await pressLate((await renderSSR(Late)).container);
+});
+
+test('CSR: a component that is the whole row reaches a property whose name has a capital', async () => {
+	await pressParts((await render(Late)).container);
+});
+
+test('SSR: a component that is the whole row reaches a property whose name has a capital', async () => {
+	await pressParts((await renderSSR(Late)).container);
 });

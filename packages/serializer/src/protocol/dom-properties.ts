@@ -28,5 +28,13 @@ export function isElementProperty(name: string, tagName: string): name is Elemen
 	return isPropertyOnly(name) && PROPERTY_ONLY[name].has(tagName.toLowerCase());
 }
 
+const ELEMENT_PROPERTIES = [...Object.keys(PROPERTY_ONLY), 'scrollTop', 'scrollLeft'];
+
+/** The property an attribute's name stands for, in the property's spelling: HTML lowercases the names it parses. */
+export function elementPropertyOf(name: string, tagName: string): ElementPropertyName | undefined {
+	const property = ELEMENT_PROPERTIES.find((known) => known.toLowerCase() === name.toLowerCase());
+	return property && isElementProperty(property, tagName) ? property : undefined;
+}
+
 const isPropertyOnly = (name: string): name is keyof typeof PROPERTY_ONLY =>
 	Object.hasOwn(PROPERTY_ONLY, name);

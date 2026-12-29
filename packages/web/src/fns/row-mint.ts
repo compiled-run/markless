@@ -3,7 +3,7 @@ import type { ProtocolRowTemplateSlotValue } from '@markless/serializer';
 import type { RuntimeGraph } from '@markless/runtime';
 import { marklessAttributeValue, marklessWriteAttribute } from '../dom-attribute.ts';
 import {
-	isElementProperty,
+	elementPropertyOf,
 	type ElementPropertyName,
 } from '../../../serializer/src/protocol/dom-properties.ts';
 import { pageNodes } from '../resume-anchor-census.ts';
@@ -352,19 +352,20 @@ function writeElementProperty(
 	text: string | null,
 ): void {
 	const element: PropertyElement = node;
-	if (!isElementProperty(name, element.tagName ?? '')) return;
-	const shown = element[name];
-	if (typeof shown === 'boolean') Object.assign(element, { [name]: text !== null });
+	const property = elementPropertyOf(name, element.tagName ?? '');
+	if (!property) return;
+	const shown = element[property];
+	if (typeof shown === 'boolean') Object.assign(element, { [property]: text !== null });
 	// A row compared by its markup has only the text of an object.
 	else if (
 		value == null
-			? name === 'srcObject'
+			? property === 'srcObject'
 			: typeof value !== 'string' || typeof shown !== 'object'
 	) {
-		const set = () => void Object.assign(element, { [name]: value });
+		const set = () => void Object.assign(element, { [property]: value });
 		set();
 		// A new row is filled before it is in the page, where nothing can scroll yet.
-		if ((name === 'scrollTop' || name === 'scrollLeft') && !element.isConnected)
+		if ((property === 'scrollTop' || property === 'scrollLeft') && !element.isConnected)
 			queueMicrotask(set);
 	}
 }
