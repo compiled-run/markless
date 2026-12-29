@@ -40,6 +40,7 @@ function publicationKey(environment: MarklessEnvironment, source: string): strin
 export class ModuleMetadataRegistry {
 	readonly #captureManifestsBySource = new Map<string, CaptureManifest>();
 	readonly #provisionalCaptureSources = new Set<string>();
+	readonly #captureMetadataDrops = new Map<string, number>();
 	readonly #symbolClaimsByEmittedModule = new Map<string, MarklessTransformManifest>();
 	// Owners by resolver, each with its position in the map above: a per-source read scanned every owner in the build.
 	readonly #claimOwnersByResolver = new Map<string, Set<string>>();
@@ -163,7 +164,13 @@ export class ModuleMetadataRegistry {
 		return this.#captureManifestsBySource.get(source)?.captureMetadata;
 	}
 
+	/** How often an edit dropped the source's capture metadata. */
+	captureMetadataDrops(source: string): number {
+		return this.#captureMetadataDrops.get(source) ?? 0;
+	}
+
 	deleteCaptureMetadata(source: string): void {
+		this.#captureMetadataDrops.set(source, this.captureMetadataDrops(source) + 1);
 		this.#captureManifestsBySource.delete(source);
 		this.#provisionalCaptureSources.delete(source);
 	}
