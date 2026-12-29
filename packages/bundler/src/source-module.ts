@@ -164,13 +164,17 @@ export function rewriteSymbolModuleExport(
 	fromExportName: string,
 	toExportName: string,
 ) {
-	// Handlers with await bodies emit `export async function` — rename both forms.
-	return source
-		.replace(`export function ${fromExportName}`, `export function ${toExportName}`)
-		.replace(
-			`export async function ${fromExportName}`,
-			`export async function ${toExportName}`,
-		);
+	const at = symbolModuleExportAt(source, fromExportName);
+	return at < 0 ? source : source.slice(0, at) + toExportName + source.slice(at + fromExportName.length);
+}
+
+/** Where a symbol module writes the name it exports, or -1. */
+export function symbolModuleExportAt(source: string, exportName: string): number {
+	for (const form of ['export function ', 'export async function ', 'export const ']) {
+		const at = source.indexOf(form + exportName);
+		if (at >= 0) return at + form.length;
+	}
+	return -1;
 }
 
 export function payloadModule(payload: {

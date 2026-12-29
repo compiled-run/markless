@@ -947,6 +947,16 @@ test('rewriteSymbolModuleExport renames async handler exports too', () => {
 	).toBe('export async function symbol_0_abc(context) {}');
 });
 
+test('rewriteSymbolModuleExport renames an exported constant', () => {
+	expect(
+		rewriteSymbolModuleExport(
+			'function run(context) {}\nexport const symbol_0 = calls([], run);',
+			'symbol_0',
+			'symbol_0_abc',
+		),
+	).toBe('function run(context) {}\nexport const symbol_0_abc = calls([], run);');
+});
+
 test('symbolVirtualModuleSourceFile reads back the source file symbolVirtualModuleId baked in', () => {
 	const filename = '/workspace/app/pages/r/[repo]/index.tsui';
 	const id = symbolVirtualModuleId(filename, 'symbol:4');

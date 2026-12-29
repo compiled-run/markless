@@ -1,6 +1,8 @@
 import type { PackageManager } from './index.ts';
 
-const SETUP = 'node -e "import(\'@markless/oxc/compat\').then((oxc) => oxc.setupCompatibility())"';
+// npm may put every package at the workspace root, and the setup stops when the app has no `node_modules` of its own.
+const SETUP =
+	'node -e "require(\'node:fs\').mkdirSync(\'node_modules\', { recursive: true }); import(\'@markless/oxc/compat\').then((oxc) => oxc.setupCompatibility())"';
 
 // `vp` finds only the linter and formatter installed beside it, at the workspace root, so these run the app's own.
 const OWN_LINT = 'node scripts/oxc.mjs oxlint';

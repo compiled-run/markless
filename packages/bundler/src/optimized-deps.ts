@@ -120,6 +120,7 @@ export async function prepareInstalledPackages(config: UserConfig): Promise<void
 type PackageManifest = {
 	readonly version?: string;
 	readonly dependencies?: Record<string, string>;
+	readonly peerDependencies?: Record<string, string>;
 	readonly devDependencies?: Record<string, string>;
 	readonly publishConfig?: {
 		readonly marklessShipsSource?: unknown;

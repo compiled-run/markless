@@ -109,6 +109,7 @@ import { constantSlicesPlugin } from '../constant-slices.ts';
 import { createModuleSources, type ModuleSources } from '../module-sources.ts';
 import { buildTextLoader } from './text-loader.ts';
 import { noPreloadHelper } from './no-preload-helper.ts';
+import { supportedVite } from './supported-vite.ts';
 import {
 	buildClientInChildProcess,
 	readableBuildFailure,
@@ -775,6 +776,7 @@ export function markless(options: MarklessViteOptions = {}): Plugin[] {
 	let writtenStylesheets: ChunkStylesheets = new Map();
 	return markFrameworkPlugins([
 		marklessPlugin,
+		supportedVite(),
 		sources.plugin,
 		appPluginTimingsPlugin(),
 		noPreloadHelper(),

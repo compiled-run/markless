@@ -20,6 +20,7 @@ import {
 	componentSeedCellIndexes,
 	computedDependencyEdges,
 	payloadServedComputedGraphNodeIds,
+	servedDeriveGraphNodeIds,
 	servedIfDurableGraphNodeIds,
 	foreignSharedComputedScope,
 	orderComputedDerives,
@@ -113,7 +114,7 @@ import {
 	sharedInstancePreludeLines,
 } from './residue-reader.ts';
 import { createResidueDependencyReader, residueReferences } from './residue-dependencies.ts';
-import { collectSsrPropEvents } from './component-wiring.ts';
+import { collectSsrPropEvents, composerCallbackNames } from './component-wiring.ts';
 import { boundSymbolsForEdge, componentEdgeGraphRoutes } from './component-wiring.ts';
 import { collectOwnIds } from '../semantic-graph/own-ids.ts';
 import type { ComponentEdge, PublicRenderRoot } from './types.ts';
@@ -358,7 +359,7 @@ export function emitPublicSsrRenderModule(
 	const hostLocators = staticHostLocators(input);
 	const propEvents = collectSsrPropEvents(
 		rootInfo.root,
-		rootInfo.propNames,
+		composerCallbackNames(rootInfo.propNames, rootInfo.componentName, input.semanticGraph.componentEdges),
 		input.source.source,
 		hostLocators,
 		input.semanticGraph.events.filter((event) =>
@@ -556,13 +557,15 @@ export function emitPublicSsrRenderModule(
 					'marklessSsrChildInstancePath',
 					'marklessSsrWidgetBoundary',
 					// Keep the emitted SSR helper distinct from authored bindings.
-					'marklessSsrComposeState',
 					'marklessSsrRemapGraphOutput',
-					'marklessSsrSeedPropCells',
 					'marklessSsrComposeView',
 					'marklessSsrHandedDown',
 					'marklessSsrPrefixAnchorHtml',
 				],
+			},
+			{
+				module: 'ssr-compose',
+				names: ['marklessSetByComponent', 'marklessSsrComposeState', 'marklessSsrSeedPropCells'],
 			},
 			{ module: 'ssr-served', names: ['marklessSsrServedSnapshots'] },
 			stateRuntimeImports,
@@ -1622,12 +1625,13 @@ function emitSsrDataLines(
 	// record, and a handler's first read after a resume has nowhere else to answer
 	// from.
 	const servedComputedGraphNodeIds = payloadServedComputedGraphNodeIds(input, componentName);
+	const servedDeriveIds = servedDeriveGraphNodeIds(input, componentName);
 	const allSharedComputedLines = orderComputedDerives(
 		input.protocolState.computed.flatMap((computed) =>
 			sharedComputedSources.has(computed.graphNodeId) &&
 			!asyncSettledGraphNodeIds.has(computed.graphNodeId) &&
 			(componentGraphNodeIds.has(computed.graphNodeId) ||
-				servedComputedGraphNodeIds.has(computed.graphNodeId))
+				servedDeriveIds.has(computed.graphNodeId))
 				? [computed.graphNodeId]
 				: [],
 		),
