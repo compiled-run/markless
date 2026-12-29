@@ -11,6 +11,7 @@ import type {
 // shape both a sync computed and a shared seed's follow record have. A seed also
 // says which read each of its routes answers, because its symbol reads the props
 // its component was rendered with and the live value moved to the parent's node.
+// A computed's read keeps the id its own file spells, so it is matched by its end.
 type ResumeSyncComputedRecord = {
 	readonly graphNodeId: string;
 	readonly deriveSymbolId: string;
@@ -208,7 +209,8 @@ function seedSourceGraph(graph: RuntimeGraph, record: ResumeSyncComputedRecord, 
 	const read: RuntimeGraph['read'] = (graphNodeId, path = []) => {
 		const route = routes.find(
 			(candidate) =>
-				candidate.reads?.graphNodeId === graphNodeId &&
+				candidate.reads &&
+				graphNodeId.endsWith(candidate.reads.graphNodeId) &&
 				candidate.reads.path.join(' ') === path.join(' '),
 		);
 		return route ? graph.read(route.graphNodeId, route.path) : graph.read(graphNodeId, path);

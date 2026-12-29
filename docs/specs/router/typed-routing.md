@@ -24,6 +24,8 @@ MarklessRouterRoutePattern;
 MarklessRouterRouteParams;
 MarklessRouterLinkProps;
 MarklessRouterLinkHref;
+MarklessRouterWrittenHref;
+MarklessRouterFilledHrefs;
 ```
 
 Dynamic routes use file-route pattern syntax:
@@ -33,6 +35,10 @@ Dynamic routes use file-route pattern syntax:
 	{post.title}
 </Link>
 ```
+
+A link to `/blog/hello` or `/blog/${slug}` is refused: the pattern with `params` encodes the
+value. `MarklessRouterFilledHrefs` holds that address and the link to write for each dynamic
+page, so the type error names the pattern and its params.
 
 Catch-all routes accept a string, number, or readonly segment array:
 

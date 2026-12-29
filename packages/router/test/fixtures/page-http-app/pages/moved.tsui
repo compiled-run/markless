@@ -1,0 +1,8 @@
+import type { PageProps } from '@markless/router';
+
+export default function Moved({ http }: PageProps) @{
+	http.response.status = 303;
+	http.response.headers.set('location', new URL('/orders/7', http.url).href);
+
+	<main>Moved</main>
+}

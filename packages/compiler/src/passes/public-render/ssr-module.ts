@@ -115,7 +115,7 @@ import {
 	sharedInstancePreludeLines,
 } from './residue-reader.ts';
 import { createResidueDependencyReader, residueReferences } from './residue-dependencies.ts';
-import { collectSsrPropEvents } from './component-wiring.ts';
+import { collectSsrPropEvents, composerCallbackNames } from './component-wiring.ts';
 import { boundSymbolsForEdge, componentEdgeGraphRoutes } from './component-wiring.ts';
 import { collectOwnIds } from '../semantic-graph/own-ids.ts';
 import type { ComponentEdge, PublicRenderRoot } from './types.ts';
@@ -360,7 +360,7 @@ export function emitPublicSsrRenderModule(
 	const hostLocators = staticHostLocators(input);
 	const propEvents = collectSsrPropEvents(
 		rootInfo.root,
-		rootInfo.propNames,
+		composerCallbackNames(rootInfo.propNames, rootInfo.componentName, input.semanticGraph.componentEdges),
 		input.source.source,
 		hostLocators,
 		input.semanticGraph.events.filter((event) =>
@@ -1605,6 +1605,10 @@ function emitSsrDataLines(
 		)
 			return [];
 		if (binding.kind === 'computed') derivedComputedIds.push(binding.id);
+		if (binding.followsProps) {
+			const props = binding.followsProps.map((name) => `${JSON.stringify(name)}:marklessSsrProps?.[${JSON.stringify(name)}]`);
+			return [`marklessSsrRenderStateValues.set(${JSON.stringify(binding.id)},{${props.join(',')}});`];
+		}
 		// Resume never runs the body again, so the served cell has to hold what the body left there.
 		if (binding.componentName === componentName && setInBody.has(binding.id))
 			return [`marklessStateValue(marklessSsrRenderStateValues,marklessSsrPayloadState,${JSON.stringify(binding.id)},${binding.name});`];

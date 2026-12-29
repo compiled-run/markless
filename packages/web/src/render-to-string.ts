@@ -1068,7 +1068,7 @@ const eventNamesOf = ({ events, rowEvents }: ArmEvents): ReadonlyArray<string> =
 	...events.filter(protocolEventDispatchesMarkless).map((event) => event.eventName),
 	...rowEvents.map((event) => event.eventName),
 ];
-const armEventNames = (armRecords: Parameters<typeof armEvents>[0]) =>
+export const armEventNames = (armRecords: Parameters<typeof armEvents>[0]) =>
 	eventNamesOf(armEvents(armRecords));
 const branchEventNames = (branch: Parameters<typeof branchEvents>[0]) =>
 	eventNamesOf(branchEvents(branch));

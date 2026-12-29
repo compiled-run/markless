@@ -100,6 +100,57 @@ test('a typed link to a page of the app may carry a query, and an unknown path i
 	expect(messages(typeDiagnostics(['/test.ts'], STRICT_OPTIONS, sources))).toEqual([]);
 });
 
+test('an address with its params filled in is refused with the link to write instead', () => {
+	const manifest = buildRouteManifestFromFileIds([
+		'/pages/index.tsui',
+		'/pages/jobs/[id].tsui',
+		'/pages/shop/[kind]/[item].tsui',
+	]);
+	const router = join(import.meta.dirname, '../src');
+	const routes = join(router, 'filled-routes.d.ts');
+	const links = {
+		'`/jobs/${id}`': "href='/jobs/[id]' params={{ id }}",
+		'"/jobs/4"': "href='/jobs/[id]' params={{ id }}",
+		'`/jobs/${id}?tab=notes`': "href='/jobs/[id]' params={{ id }}",
+		'`/shop/${id}/${id}`': "href='/shop/[kind]/[item]' params={{ kind, item }}",
+		'id === "4" ? "/" : `/jobs/${id}`': "href='/jobs/[id]' params={{ id }}",
+		'"/missing"': 'MarklessRouterWrittenHref',
+	};
+	const files = Object.keys(links).map((href, index) => ({
+		name: join(router, `filled-link-${index}.ts`),
+		code: `import { Link } from './index.ts';\nimport type {} from './filled-routes.d.ts';\ndeclare const id: string;\nLink({ href: ${href} });`,
+	}));
+	const accepted = {
+		name: join(router, 'filled-accepted.ts'),
+		code: [
+			"import { Link, type LinkHref, type LinkPropsFor } from './index.ts';",
+			"import type {} from './filled-routes.d.ts';",
+			'Link({ href: "/" }); Link({ href: "/?a=1" }); Link({ href: "/jobs/plan.pdf" }); Link({ href: "https://example.com" });',
+			'Link({ href: "/jobs/[id]", params: { id: 4 } }); Link({ href: "/jobs/[id]?tab=notes", params: { id: 4 } });',
+			'export const wrapped = <Href extends LinkHref>(props: LinkPropsFor<Href>) => Link(props);',
+		].join('\n'),
+	};
+	const sources = new Map([
+		[
+			routes,
+			createRouteTypesDeclaration(manifest).replace('declare module "@markless/router"', 'declare module "./index.ts"'),
+		],
+		...[...files, accepted].map(({ name, code }) => [name, code] as const),
+	]);
+	const diagnostics = typeDiagnostics(
+		[routes, accepted.name, ...files.map(({ name }) => name)],
+		{ ...STRICT_OPTIONS, allowImportingTsExtensions: true },
+		sources,
+	);
+	const errorsIn = (name: string) => messages(diagnostics.filter(({ fileName }) => fileName === name));
+
+	expect(errorsIn(routes)).toEqual([]);
+	expect(errorsIn(accepted.name)).toEqual([]);
+	expect(files.map(({ name }) => errorsIn(name))).toEqual(
+		Object.values(links).map((text) => [expect.stringContaining(text)]),
+	);
+});
+
 test('writing route types adds only routes.d.ts under .output, and no file beside the app', async () => {
 	const root = await mkdtemp(join(tmpdir(), 'markless-route-types-'));
 	try {
