@@ -84,7 +84,7 @@ import {
 } from '../../artifact-helpers/graph-paths.ts';
 import { collectAttachDefaultStart, isProjectedChildren } from './attach-start.ts';
 import { collectComponentEdge, receivedHandlerRelay } from './collect-components.ts';
-import { moduleHandlerCall, namedHandler } from './named-handler.ts';
+import { moduleHandlerCall, namedHandler, sharedMethodCall } from './named-handler.ts';
 import {
 	detachedContentMode,
 	isDeclarativeShadowRoot,
@@ -1933,10 +1933,11 @@ function collectAttribute(
 							}
 						: eventHandlerExpression(entry, state);
 			const factoryCall = named?.kind === 'factory' ? entry : undefined;
+			const methodCall = entry && !named ? sharedMethodCall(entry, 1, state) : null;
 			const moduleCall =
 				named?.kind === 'function' && named.moduleName
 					? moduleHandlerCall(named.moduleName, 1)
-					: undefined;
+					: methodCall;
 			const syncPolicy = extractSyncPolicy(handler?.node, state);
 			const hasSyncPolicyCandidate = handler
 				? hasSyncEventPolicyCandidate(handler.node) ||
@@ -2016,7 +2017,7 @@ function collectAttribute(
 				...(handler && isFunctionNode(handler.node) && handler.node.async === true
 					? { handlerIsAsync: true as const }
 					: {}),
-				...(handler && !relayed && handlerMayReturnPromise(handler.node)
+				...(handler && !relayed && (methodCall || handlerMayReturnPromise(handler.node))
 					? {
 							handlerReturnsPromise: true as const,
 							...(state.currentCatchBoundaryId
@@ -2024,7 +2025,7 @@ function collectAttribute(
 								: {}),
 						}
 					: {}),
-				...(handler && (relayed || !isFunctionNode(handler.node))
+				...(handler && !methodCall && (relayed || !isFunctionNode(handler.node))
 					? {
 							handlerMayReject: true as const,
 							...(state.currentCatchBoundaryId
@@ -3127,6 +3128,15 @@ function behaviorSourceParts(
 	const behaviorSource = expressionSource(node, state.source);
 
 	if (node.type !== 'CallExpression') {
+		const method = sharedMethodCall(node, 1, state);
+		if (method)
+			return {
+				source: behaviorSource,
+				functionSource: method.source,
+				inputSources: [],
+				functionSpan: sourceSpan(node, state.filename),
+				functionParameters: method.parameters,
+			};
 		const local = carriableLocalFunction(node, state);
 		const fn = local ?? (isFunctionExpressionNode(node) ? node : undefined);
 		// Only an inline behavior lowers its own reads; a named one carries like a factory.

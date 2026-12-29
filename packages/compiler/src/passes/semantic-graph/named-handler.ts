@@ -1,7 +1,8 @@
 import type { Expression, Identifier, Node } from '@markless/yuku/yuku';
-import { isFunctionNode, unwrapTypeAssertion, type FunctionNode } from '../../ast/nodes.ts';
+import { isFunctionNode, memberKey, unwrapTypeAssertion, type FunctionNode } from '../../ast/nodes.ts';
 import { expressionSource } from '../../ast/source.ts';
 import { resolvedSymbolAt } from './collect-expressions.ts';
+import { callsSharedInstanceMethod } from './collect-shared.ts';
 import { bindingDeclaredAt, declaredValue, type ModuleSemantics } from './shared-ast.ts';
 import {
 	firstDetachedSyncPolicyReference,
@@ -30,6 +31,27 @@ export function moduleHandlerCall(
 ): { readonly source: string; readonly parameters: string[] } {
 	const parameters = Array.from({ length: handed }, (_, at) => `marklessArg${at}`);
 	return { source: `(${parameters.join(', ')}) => ${moduleName}(${parameters.join(', ')})`, parameters };
+}
+
+/** The same for a method of a shared state named without a call, `onClick={cart.clear}`, also through a `const`; null for any other expression. */
+export function sharedMethodCall(
+	node: Node,
+	handed: number,
+	state: WalkState,
+	seen = new Set<number>(),
+): ReturnType<typeof moduleHandlerCall> | null {
+	const named = unwrapTypeAssertion(node);
+	if (named.type === 'Identifier') {
+		const local = bodyLocal(named, state);
+		if (!local?.init || local.writes > 1 || seen.has(local.start)) return null;
+		return sharedMethodCall(local.init, handed, state, seen.add(local.start));
+	}
+	if (named.type !== 'MemberExpression') return null;
+	const receiver = unwrapTypeAssertion(named.object);
+	const method = memberKey(named);
+	return receiver.type === 'Identifier' && method !== null && callsSharedInstanceMethod(receiver, method, state)
+		? moduleHandlerCall(`${receiver.name}.${method}`, handed)
+		: null;
 }
 
 function resolveNamed(

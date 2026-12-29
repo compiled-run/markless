@@ -79,7 +79,7 @@ import {
 import type { SemanticGraphWalk, WalkState } from './types.ts';
 import { isIdrefAttribute } from './idref-attributes.ts';
 import { propsRestSignature } from './spread-event-guard.ts';
-import { moduleHandlerCall, namedHandler } from './named-handler.ts';
+import { moduleHandlerCall, namedHandler, sharedMethodCall } from './named-handler.ts';
 import { eventFieldReadsField } from './event-field-reads.ts';
 import { refillField } from './page-only-handlers.ts';
 import { handlerMayReturnPromise } from './handler-returns-promise.ts';
@@ -514,6 +514,23 @@ function componentPropBindings(
 				parameters: [relayed.parameter],
 				relays: relayed.propName,
 				sourceSpan: span,
+			});
+			continue;
+		}
+
+		// The child's element hands a method given this way the event alone.
+		const method =
+			expression && isEventAttribute(name) && childSpreadsProp(name, link, state, childComponentName)
+				? sharedMethodCall(expression, 1, state)
+				: null;
+		if (method) {
+			props.push({
+				name,
+				...method,
+				kind: 'callback',
+				sourceSpan: span,
+				returnsPromise: true,
+				...(state.currentCatchBoundaryId ? { catchBoundaryId: state.currentCatchBoundaryId } : {}),
 			});
 			continue;
 		}

@@ -1,0 +1,24 @@
+import { shared, state } from '@markless/core';
+
+const menu = shared(() => {
+	const box = state({ open: false, from: '' });
+	return {
+		...box,
+		toggle() { box.open = !box.open; },
+		note(event: Event) { box.from = event.type; },
+	};
+});
+
+function Button(props: { 'data-child': boolean; onClick: (event: Event) => void }) @{
+	<button {...props}>child</button>
+}
+
+export default function Page() @{
+	const held = menu();
+	<main>
+		<p data-shown>{held.open ? 'open' : 'closed'}</p>
+		<p data-from>{held.from}</p>
+		<button data-own onClick={held.toggle}>own</button>
+		<Button data-child onClick={held.note} />
+	</main>
+}
