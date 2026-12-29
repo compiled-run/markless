@@ -2454,6 +2454,8 @@ export function repeatKeyRequiredDiagnostic(input: {
 	readonly node: SourceNode;
 	readonly itemName: string;
 	readonly collectionSource: string;
+	/** The list is not state, such as a constant of the file. */
+	readonly plain: boolean;
 	readonly filename: string;
 }): SemanticGraphDiagnostic {
 	return {
@@ -2461,7 +2463,9 @@ export function repeatKeyRequiredDiagnostic(input: {
 		severity: 'error',
 		phase: 'semantic-graph',
 		title: 'This @for needs a key',
-		message: `@for (const ${input.itemName} of ${input.collectionSource}) repeats reactive state without a key. When ${input.collectionSource} changes, the rows of this list have no identity to update, reorder, or resume by.`,
+		message: !input.plain
+			? `@for (const ${input.itemName} of ${input.collectionSource}) repeats reactive state without a key. When ${input.collectionSource} changes, the rows of this list have no identity to update, reorder, or resume by.`
+			: `@for (const ${input.itemName} of ${input.collectionSource}) has no key. Every @for needs one, also over a list that is not state.`,
 		why: 'A keyed loop item keeps its state, events, and DOM attached to the same logical item across reorder, insert, and delete; without a key there is no stable identity root.',
 		primarySpan: sourceSpan(input.node, input.filename),
 		passId: 'tsrx-semantic-graph',
