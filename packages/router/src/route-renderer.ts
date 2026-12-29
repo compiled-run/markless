@@ -43,7 +43,7 @@ async function renderRouteUpdate(document: Document, update: RouteUpdate): Promi
 		const outgoing = state[CURRENT_ROUTE_CONTAINER] as
 			| { readonly root?: Element; readonly runtime?: { readonly dispose?: () => void } }
 			| undefined;
-		const container = await render(
+		await render(
 			{
 				renderData: artifact.renderData,
 				loadSymbol: artifact.loadSymbol as never,
@@ -58,14 +58,14 @@ async function renderRouteUpdate(document: Document, update: RouteUpdate): Promi
 					});
 					if (commit === false) return false;
 					outgoing?.runtime?.dispose?.();
+					// The page is shown before render() returns, and the next navigation may start in between.
+					state[CURRENT_ROUTE_CONTAINER] = incoming;
 					return true;
 				},
 			},
 		);
-		if (!update.signal?.aborted) {
-			state[CURRENT_ROUTE_CONTAINER] = container;
+		if (!update.signal?.aborted)
 			document.dispatchEvent(new CustomEvent(MARKLESS_ROUTER_RENDERED_EVENT));
-		}
 	} finally {
 		update.onRendered?.();
 	}
