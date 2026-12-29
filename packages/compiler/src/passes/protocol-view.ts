@@ -71,6 +71,7 @@ import { rowBoundNames } from './semantic-graph/repeat-item-binding.ts';
 import { handlerCatchBoundaryIds } from './public-render/boundary-runner.ts';
 import { mentionsName } from '../artifact-helpers/names.ts';
 import { showsAsyncChain } from './paired-async-values.ts';
+import { slotsInWriteOrder } from './select-value-order.ts';
 import { componentEdgeInstanceSegment, placedBoundSymbolIds } from '../component-edge-instance.ts';
 
 function renderDataOf(input: ProtocolViewPayloadInput): RenderDataArtifact {
@@ -1150,7 +1151,7 @@ function mintableEmptyArm(
 	if (!chunk) return {};
 	const textSlots: Array<NonNullable<MintableEmptyArm['textSlots']>[number]> = [];
 	const attributeSlots: Array<NonNullable<MintableEmptyArm['attributeSlots']>[number]> = [];
-	for (const slot of chunk.slots) {
+	for (const slot of slotsInWriteOrder(chunk)) {
 		const value = mintableSlotValue(slot);
 		if (!value || !('graphNodeId' in value)) return {};
 		if (slot.kind === 'text') textSlots.push({ path: slot.coordinate.path, ...value });
@@ -1295,7 +1296,7 @@ function mintableRowTemplate(
 		return run;
 	};
 	let holdsServedOnlyRows = false;
-	for (const slot of chunk.slots) {
+	for (const slot of slotsInWriteOrder(chunk)) {
 		if (slot === wrappedComponentSlot) continue;
 		if (slot.kind === 'repeat' && nestedRepeatMints(input, render, slot.repeatId)) continue;
 		if (servedOnlyRows(slot)) {
@@ -1420,7 +1421,7 @@ function rowBranchSlot(
 		if (chunk.hosts.some((host) => unwired.has(host.hostNodeId))) return null;
 		const textSlots: Array<RowTemplateTextSlot> = [];
 		const attributeSlots: Array<RowTemplateAttributeSlot> = [];
-		for (const armSlot of chunk.slots) {
+		for (const armSlot of slotsInWriteOrder(chunk)) {
 			if (armSlot.kind === 'repeat' && nestedRepeatMints(input, render, armSlot.repeatId, chunkId))
 				continue;
 			if (armSlot.kind !== 'text' && armSlot.kind !== 'attribute') return null;

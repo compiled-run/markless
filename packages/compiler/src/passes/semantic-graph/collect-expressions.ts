@@ -433,6 +433,7 @@ export function collectCollectionCall(node: CallExpression, state: WalkState): v
 	if (!method || !isMutatingCollectionMethod(method)) return;
 
 	const target = unwrapChainExpression(callee.object);
+	if (namesWholeModule(target, state)) return;
 	if (callsSharedInstanceMethod(unwrapPassedValue(target), method, state)) return;
 	if (isFreshValue(target, state)) return;
 	if (diagnoseBannedWriteSite(node, target, state)) return;
@@ -653,6 +654,7 @@ function collectReadsIn(node: Node, state: WalkState, region: ReadRegion): void 
 			if (
 				method &&
 				((isMutatingCollectionMethod(method) &&
+					!namesWholeModule(callee.object, state) &&
 					!callsSharedInstanceMethod(
 						unwrapChainExpression(callee.object),
 						method,
@@ -1276,6 +1278,15 @@ function isFreshValue(node: Node | undefined, state: WalkState): boolean {
 
 function isGlobalReference(identifier: Identifier, state: WalkState): boolean {
 	return resolvedSymbolAt(state.semantic(), identifier.start) === null;
+}
+
+/** `till` of `import * as till`: what is called on it is a function the module exports, whatever its name. */
+function namesWholeModule(node: Node, state: WalkState): boolean {
+	const name = unwrapPassedValue(node);
+	if (name.type !== 'Identifier') return false;
+	const semantic = state.semantic();
+	const symbolId = resolvedSymbolAt(semantic, name.start);
+	return symbolId !== null && semantic.bindings[symbolId]?.import?.kind === 'namespace';
 }
 
 export function isMutatingCollectionMethod(name: string): boolean {
