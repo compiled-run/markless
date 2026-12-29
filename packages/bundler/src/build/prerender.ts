@@ -9,7 +9,6 @@ import {
 	type SsrRenderable,
 	type SsrRenderOutput,
 } from '../../../web/src/render-to-string.ts';
-import { evaluateBuiltPageClosure } from '../../../web/src/prerender/evaluator.ts';
 import { prepareSsrResumeRecords } from '../../../web/src/prerender/records.ts';
 import type { ProtocolStatePayload, ProtocolViewPayload } from '@markless/serializer';
 
@@ -25,7 +24,7 @@ export async function deriveBuiltPrerenderRecords(input: {
 	readonly serverPlugin: Plugin;
 }): Promise<BuiltPrerenderRecords> {
 	return withBuiltPrerenderPage(input, async (page) => {
-		const output = await evaluateBuiltPageClosure(page);
+		const output = await renderSsrOutput(page, undefined, { prerender: true });
 		const boundarySites = Object.fromEntries(
 			(output.structure?.anchors ?? []).flatMap((anchor) =>
 				anchor.kind === 'async' && anchor.site && anchor.site !== anchor.id
@@ -49,7 +48,7 @@ export async function emitPrerenderedPage(input: {
 	readonly prerenderWakeModuleUrl?: string;
 }): Promise<void> {
 	const page = await withBuiltPrerenderPage(input, async (built) => {
-		const output = await evaluateBuiltPageClosure(built);
+		const output = await renderSsrOutput(built, undefined, { prerender: true });
 		const emission = await deriveArmFillPlan(built, {
 			state: output.state,
 			bound: artifactSettleBound(built),
@@ -79,8 +78,10 @@ export function pageInHtml(
 	placeholder: string,
 	page: { readonly head?: string; readonly container: string },
 ): string {
-	const withHead = page.head ? html.replace('</head>', () => `${page.head}</head>`) : html;
-	return withHead.replace(placeholder, () => page.container);
+	const head = page.head ?? '';
+	// The tag may be left out of an index.html: what belongs in the head then goes right before the page.
+	if (!html.includes('</head>')) return html.replace(placeholder, () => head + page.container);
+	return html.replace('</head>', () => `${head}</head>`).replace(placeholder, () => page.container);
 }
 
 // ---------------------------------------------------------------------------
