@@ -1,0 +1,13 @@
+{
+	"changes": [
+		{
+			"surface": "resume-closure",
+			"path": [
+				"largestClosure"
+			],
+			"delta": 11,
+			"reason": "A keyed row whose text stands beside a field, a link or an @if is now updated in place, so the lookup of an element in the page also hands out the steps it counted, and the on-demand row module uses them to find the text.",
+			"date": "2026-12-29"
+		}
+	]
+}

@@ -1,8 +1,16 @@
+import { execFileSync } from 'node:child_process';
 import { existsSync, readFileSync } from 'node:fs';
 import { dirname, isAbsolute, join, normalize, relative, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { minifySync, transformSync } from 'rolldown/utils';
 import { expect, test } from 'vitest';
+import {
+	formatChange,
+	mergeBaseRef,
+	readAnchorsWithChanges,
+	recordChange,
+} from '../../../scripts/benchmarks/anchor-ledger.mjs';
+import { BUDGETS } from '../../../scripts/benchmarks/perf-guards/config.mjs';
 
 const repoRoot = resolve(dirname(fileURLToPath(import.meta.url)), '../../..');
 const entry = join(repoRoot, 'packages/web/src/event-only-resume.ts');
@@ -20,10 +28,20 @@ const resumeOnDemandEntries = [
 ] as const;
 // Counted after types are stripped and each file is minified, so comments, types, formatting and the
 // length of local names are free, and every line of code counts, also one behind a build flag.
-// The largest closure sets it: resume-keyed-repeats.ts, 14,517 on 2026-12-28, plus 5. Until then the limit
-// was 40,005 characters of source; what each earlier raise bought is in this file's git history.
-// Raise it only for code a page needs, by what the test measured.
-const minifiedLimit = 14_522;
+// The limit is the largest closure as recorded: resume-closure-anchors.json plus every change file in
+// scripts/benchmarks/anchor-changes, and the growth a runtime module may have without a record.
+const ACCEPT_COMMAND =
+	'MARKLESS_ACCEPT_RESUME_CLOSURE=1 MARKLESS_ACCEPT_REASON="<one line>" pnpm exec vp test run --project node packages/web/test/event-only-resume-closure.test.ts';
+const measuredEntries = [
+	entry,
+	payloadEntry,
+	resumeEntry,
+	resumeRuntimeEntry,
+	...resumeOnDemandEntries,
+] as const;
+if (process.env.MARKLESS_ACCEPT_RESUME_CLOSURE === '1') recordClosureGrowth();
+const recordedLength = (readAnchorsWithChanges('resume-closure') as ClosureAnchors).largestClosure;
+const minifiedLimit = recordedLength + BUDGETS.runtimeModuleGrowthBytes;
 
 const forbiddenClosureFiles = [
 	'packages/web/src/resume.ts',
@@ -50,7 +68,7 @@ test('event-only resume keeps its static source import closure lean', () => {
 	for (const forbidden of forbiddenClosureFiles) {
 		expect(relativeClosure).not.toContain(forbidden);
 	}
-	expect(closure.minifiedLength).toBeLessThanOrEqual(minifiedLimit);
+	expectWithinRecordedLength(entry);
 });
 
 test('payload resume keeps its static source import closure lean', () => {
@@ -59,7 +77,7 @@ test('payload resume keeps its static source import closure lean', () => {
 
 	expect(relativeClosure).not.toContain('packages/serializer/src/protocol/validation.ts');
 	expect(relativeClosure).not.toContain('packages/serializer/src/value/value.ts');
-	expect(closure.minifiedLength).toBeLessThanOrEqual(minifiedLimit);
+	expectWithinRecordedLength(payloadEntry);
 });
 
 test('render-csr keeps full resume apply helpers out of its static import closure', () => {
@@ -105,8 +123,7 @@ test('the element-handle qualifier slot stands in its own module', () => {
 
 test('resume core and on-demand runtime modules keep static source closures lean', () => {
 	for (const entry of [resumeEntry, resumeRuntimeEntry, ...resumeOnDemandEntries]) {
-		const closure = collectStaticImportClosure(entry);
-		expect(closure.minifiedLength).toBeLessThanOrEqual(minifiedLimit);
+		expectWithinRecordedLength(entry);
 	}
 });
 
@@ -125,7 +142,48 @@ test('every arm-record fold and prefix is compile-time exhaustive', () => {
 	expect(existsSync(join(repoRoot, 'packages/web/src/resume-csr-coordinate.ts'))).toBe(false);
 });
 
-function collectStaticImportClosure(startFile: string) {
+type ClosureAnchors = { readonly largestClosure: number };
+type ReadSource = (file: string) => string;
+
+function expectWithinRecordedLength(startFile: string) {
+	const { minifiedLength } = collectStaticImportClosure(startFile);
+	expect(
+		minifiedLength,
+		`${toRepoPath(startFile)} pulls in ${minifiedLength} characters of minified code, ${minifiedLength - recordedLength} over the recorded ${recordedLength} (allowed without a record: ${BUDGETS.runtimeModuleGrowthBytes}). If a page needs this code, record it with ${ACCEPT_COMMAND}`,
+	).toBeLessThanOrEqual(minifiedLimit);
+}
+
+/** Writes this branch's change file: the largest closure of this tree minus that of the commit it left main at. */
+function recordClosureGrowth() {
+	const base = mergeBaseRef();
+	const readAtBase: ReadSource = (file) =>
+		execFileSync('git', ['show', `${base}:${toRepoPath(file)}`], {
+			cwd: repoRoot,
+			encoding: 'utf8',
+		});
+	const anchoredTo = (read: ReadSource) => (anchors: object) => ({
+		...anchors,
+		largestClosure: Math.max(
+			...measuredEntries.map((file) => collectStaticImportClosure(file, read).minifiedLength),
+		),
+	});
+	const { file, changes } = recordChange(
+		'resume-closure',
+		{ head: anchoredTo(readFromDisk), base: anchoredTo(readAtBase), covers: () => true },
+		{ reason: process.env.MARKLESS_ACCEPT_REASON ?? '' },
+	);
+	console.error(
+		changes.length > 0
+			? `[resume-closure] recorded in ${file}: ${changes.map((entry) => formatChange(entry)).join('; ')}`
+			: '[resume-closure] same size as the merge-base; nothing recorded',
+	);
+}
+
+function readFromDisk(file: string): string {
+	return readFileSync(file, 'utf8');
+}
+
+function collectStaticImportClosure(startFile: string, read: ReadSource = readFromDisk) {
 	const seen = new Set<string>();
 	const pending = [startFile];
 
@@ -133,32 +191,26 @@ function collectStaticImportClosure(startFile: string) {
 		if (seen.has(file)) continue;
 		seen.add(file);
 
-		const source = readFileSync(file, 'utf8');
-		for (const specifier of staticRuntimeImportSpecifiers(source)) {
-			const resolved = resolveImportSpecifier(file, specifier);
+		for (const specifier of staticRuntimeImportSpecifiers(read(file))) {
+			const resolved = resolveImportSpecifier(file, specifier, read);
 			if (resolved && !seen.has(resolved)) pending.push(resolved);
 		}
 	}
 
 	let minifiedLength = 0;
-	for (const file of seen) minifiedLength += minifiedSource(file).length;
+	for (const file of seen) minifiedLength += minifiedSource(file, read(file)).length;
 
 	return { files: [...seen], minifiedLength };
 }
 
-const minifiedByFile = new Map<string, string>();
-
-function minifiedSource(file: string): string {
-	const known = minifiedByFile.get(file);
-	if (known !== undefined) return known;
-	const stripped = transformSync(file, readFileSync(file, 'utf8'));
+function minifiedSource(file: string, source: string): string {
+	const stripped = transformSync(file, source);
 	const minified = minifySync(file.replace(/\.ts$/, '.js'), stripped.code, {
 		module: true,
 		compress: true,
 		mangle: { toplevel: true },
 	});
 	expect([...stripped.errors, ...minified.errors], file).toEqual([]);
-	minifiedByFile.set(file, minified.code);
 	return minified.code;
 }
 
@@ -192,22 +244,26 @@ function hasRuntimeImport(statement: string): boolean {
 		.some((binding) => binding !== '' && !binding.startsWith('type '));
 }
 
-function resolveImportSpecifier(importer: string, specifier: string): string | undefined {
+function resolveImportSpecifier(
+	importer: string,
+	specifier: string,
+	read: ReadSource,
+): string | undefined {
 	if (specifier.startsWith('.')) {
 		return resolveExistingSourceFile(resolve(dirname(importer), specifier));
 	}
 
 	if (specifier.startsWith('@markless/')) {
-		return resolveWorkspaceExport(specifier);
+		return resolveWorkspaceExport(specifier, read);
 	}
 
 	return undefined;
 }
 
-function resolveWorkspaceExport(specifier: string): string | undefined {
+function resolveWorkspaceExport(specifier: string, read: ReadSource): string | undefined {
 	const [, packageName, ...subpathParts] = specifier.split('/');
 	const packageRoot = join(repoRoot, 'packages', packageName!);
-	const packageJson = JSON.parse(readFileSync(join(packageRoot, 'package.json'), 'utf8')) as {
+	const packageJson = JSON.parse(read(join(packageRoot, 'package.json'))) as {
 		readonly exports?: Record<string, string>;
 	};
 	const subpath = subpathParts.length === 0 ? '.' : `./${subpathParts.join('/')}`;

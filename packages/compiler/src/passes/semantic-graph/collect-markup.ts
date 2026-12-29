@@ -1665,6 +1665,9 @@ function emitNodes(
 		beforePrevious = previous;
 		previous = node;
 		childIndex += emitNode(node, [...prefix, childIndex], builder, context, repeat);
+		const list = builder.slots.at(-1);
+		if (node.type === 'JSXForExpression' && list?.kind === 'repeat' && list.emptyTemplateId && beforePrevious && isTextChild(beforePrevious))
+			builder.slots[builder.slots.length - 1] = { ...list, emptyAfterText: true };
 	}
 	return childIndex - startIndex;
 }
