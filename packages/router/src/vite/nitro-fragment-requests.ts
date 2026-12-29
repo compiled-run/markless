@@ -1,3 +1,4 @@
+import { joinURL } from 'ufo';
 import {
 	PAGE_VALUES_HEADER,
 	PAGE_VALUES_PATH_PREFIX,
@@ -10,6 +11,7 @@ interface FragmentRequestNitro {
 	readonly options: {
 		readonly virtual: Record<string, string>;
 		readonly preset?: string;
+		readonly baseURL?: string;
 		plugins: string[];
 		routeRules?: Record<string, { isr?: unknown; cache?: unknown; swr?: unknown }>;
 	};
@@ -20,7 +22,7 @@ export function fragmentRequestModule() {
 	return {
 		name: 'markless-router:fragment-requests',
 		setup(nitro: FragmentRequestNitro) {
-			nitro.options.virtual[PLUGIN_ID] = fragmentRequestsPluginSource();
+			nitro.options.virtual[PLUGIN_ID] = fragmentRequestsPluginSource(nitro.options.baseURL);
 			nitro.options.plugins.push(PLUGIN_ID);
 			// Vercel matches the address as sent, and its cached functions receive neither the header nor the cookies.
 			const rules = nitro.options.routeRules;
@@ -34,9 +36,9 @@ export function fragmentRequestModule() {
 	};
 }
 
-function fragmentRequestsPluginSource(): string {
+function fragmentRequestsPluginSource(baseURL = '/'): string {
 	return [
-		`const prefix = ${JSON.stringify(`${FRAGMENT_PATH_PREFIX}/`)};`,
+		`const prefix = ${JSON.stringify(`${joinURL(baseURL, FRAGMENT_PATH_PREFIX)}/`)};`,
 		`const marker = ${JSON.stringify(FRAGMENT_RESPONSE_HEADER)};`,
 		`const valuesPrefix = ${JSON.stringify(`${PAGE_VALUES_PATH_PREFIX}/`)};`,
 		`const asked = ${JSON.stringify(PAGE_VALUES_HEADER)};`,

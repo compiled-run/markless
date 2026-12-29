@@ -1,0 +1,101 @@
+import { mkdir, mkdtemp, rm, symlink, writeFile } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
+import { chromium } from '@playwright/test';
+import { dirname, join, resolve } from 'pathe';
+import { afterAll, beforeAll, expect, test, vi } from 'vitest';
+import { launchBrowser } from '../../../../scripts/test-utils/browser.ts';
+import { startBuiltServer, type BuiltServer } from '../../../../scripts/test-utils/built-server.ts';
+import { buildFixture } from '../support/fixture-build.ts';
+
+// An app whose `base` and `nitro.baseURL` are a folder of the site answers its pages, endpoints and files in that folder.
+const packagesRoot = resolve(import.meta.dirname, '../../..');
+const files: Record<string, string> = {
+	'package.json': '{ "type": "module" }\n',
+	'pages/index.tsui': `export default function Home() @{
+	<main>
+		<h1>Home</h1>
+		<a href="/shop/teas/green">Green</a>
+	</main>
+}
+`,
+	'pages/teas/[name].tsui': `import { state } from '@markless/core';
+import type { PageProps } from '@markless/router';
+
+export default function Tea({ params, url }: PageProps) @{
+	let cups = state(0);
+	<main>
+		<h1>{params.name} at {url.pathname}</h1>
+		<button type="button" onClick={() => cups++}>{cups} cups</button>
+		<a href="/shop/">Home</a>
+	</main>
+}
+`,
+	'pages/404.tsui': 'export default function Missing() @{\n\t<h1>Nothing here</h1>\n}\n',
+	'api/users/[id].get.ts':
+		"import { defineHandler } from 'nitro';\n\nexport default defineHandler((event) => ({ id: event.context.params?.id }));\n",
+};
+let root = '';
+let server: BuiltServer | undefined;
+
+beforeAll(async () => {
+	root = await mkdtemp(join(tmpdir(), 'markless-base-url-'));
+	for (const [path, source] of Object.entries(files)) {
+		await mkdir(dirname(join(root, path)), { recursive: true });
+		await writeFile(join(root, path), source);
+	}
+	await mkdir(join(root, 'node_modules/@markless'), { recursive: true });
+	for (const pkg of ['core', 'router'])
+		await symlink(join(packagesRoot, pkg), join(root, 'node_modules/@markless', pkg), 'dir');
+	await symlink(join(packagesRoot, 'router/node_modules/nitro'), join(root, 'node_modules/nitro'), 'dir');
+	vi.stubEnv('NODE_ENV', 'production');
+	await buildFixture({ root, base: '/shop/', nitro: { baseURL: '/shop/' } });
+	vi.unstubAllEnvs();
+	server = await startBuiltServer(join(root, '.output/server/index.mjs'), {
+		env: { PATH: process.env.PATH, HOST: '127.0.0.1' },
+	});
+}, 300_000);
+
+afterAll(async () => {
+	await server?.close();
+	if (root) await rm(root, { recursive: true, force: true });
+}, 60_000);
+
+const answer = async (path: string) => {
+	const response = await fetch(server!.origin + path, { redirect: 'manual' });
+	const [, heading] = /<h1[^>]*>(.*?)<\/h1>/.exec(await response.text()) ?? [];
+	return [response.status, heading?.replace(/<!--.*?-->/g, '')];
+};
+
+test('pages, their 404 page and endpoints answer under the base', async () => {
+	expect(await answer('/shop')).toEqual([200, 'Home']);
+	expect(await answer('/shop/')).toEqual([200, 'Home']);
+	expect(await answer('/shop/teas/green')).toEqual([200, 'green at /shop/teas/green']);
+	expect(await answer('/shop/teas')).toEqual([404, 'Nothing here']);
+	expect(await answer('/shop/api/missing')).toEqual([404, undefined]);
+	expect(await (await fetch(`${server!.origin}/shop/api/users/7`)).json()).toEqual({ id: '7' });
+});
+
+test('a link to a page under the base opens it in place, and the page works', async () => {
+	const browser = await launchBrowser(chromium);
+	try {
+		const page = await browser.newPage();
+		const outside: string[] = [];
+		page.on('request', (request) => {
+			const { pathname } = new URL(request.url());
+			if (!pathname.startsWith('/shop')) outside.push(pathname);
+		});
+		await page.goto(`${server!.origin}/shop/`);
+		await page.evaluate(() => Object.assign(window, { sameDocument: true }));
+		await page.getByRole('link', { name: 'Green' }).click();
+		await page.getByRole('heading', { name: 'green at /shop/teas/green' }).waitFor();
+		await page.getByRole('button').click();
+		await page.getByRole('button', { name: '1 cups' }).waitFor();
+		await page.getByRole('link', { name: 'Home' }).click();
+		await page.getByRole('heading', { name: 'Home' }).waitFor();
+		expect(await page.evaluate(() => 'sameDocument' in window)).toBe(true);
+		// A host that gives the app only its folder answers nothing else.
+		expect(outside.filter((path) => path !== '/favicon.ico')).toEqual([]);
+	} finally {
+		await browser.close();
+	}
+}, 60_000);

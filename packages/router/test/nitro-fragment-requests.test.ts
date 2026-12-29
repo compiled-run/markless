@@ -6,8 +6,9 @@ type Rules = Record<string, { isr?: unknown; cache?: unknown }>;
 type Event = { url: URL; req: Request & { ip?: string; runtime?: unknown }; res: { headers: Headers } };
 type Hook = (...input: never[]) => void;
 
-async function setUp(preset?: string, routeRules?: Rules) {
+async function setUp(preset?: string, routeRules?: Rules, baseURL?: string) {
 	const options = {
+		baseURL,
 		virtual: {} as Record<string, string>,
 		preset,
 		routeRules,
@@ -105,4 +106,16 @@ test('on Vercel, values addresses stay out of a cached route that covers them', 
 	expect(
 		(await setUp('node-server', { '/**': { isr: true } })).options.routeRules,
 	).not.toHaveProperty([rule]);
+});
+
+test("under a base, a fragment request and its redirect stay in the app's folder", async () => {
+	const { run } = await setUp(undefined, undefined, '/shop/');
+	const event = eventOf(new Request('https://site.example/shop/_markless/fragment/shop/orders?page=2'));
+	run('request', event);
+	expect(event.url.href).toBe('https://site.example/shop/orders?page=2');
+	const response = new Response(null, { status: 303, headers: { location: '/shop/sign-in' } });
+	run('response', response, event);
+	expect(response.headers.get('location')).toBe(
+		'https://site.example/shop/_markless/fragment/shop/sign-in',
+	);
 });
