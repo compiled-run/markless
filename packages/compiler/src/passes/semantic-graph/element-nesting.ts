@@ -21,7 +21,7 @@ import {
 import { brokenNesting, OTHER_CONTENT, OUTER_KINDS, UNKNOWN_ELEMENT } from '../../html-nesting.ts';
 import { importedEdgeComponent } from '../link/component-target.ts';
 import { componentMarkupRoot } from '../public-render/component-markup-root.ts';
-import { isProjectedChildren } from './attach-start.ts';
+import { isProjectedChildren } from '../../ast/projected-children.ts';
 import { brokenNestingDiagnostic } from './element-nesting-diagnostic.ts';
 
 export type NestedElement = {

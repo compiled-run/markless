@@ -4,11 +4,11 @@ import {
 	sharedDefinitionId,
 	sharedDefinitionIdOf,
 } from '../semantic-graph/collect-shared.ts';
+import { PROJECTION_PROP_NAME } from '../../ast/projected-children.ts';
 import { projectionTextContent } from './projection-text.ts';
 import { MARKLESS_WIDGET_INSTANCE_KEY } from './residue-reader.ts';
 
-/** The prop a projection is written as, whichever way the consumer spells it. */
-export const PROJECTION_PROP_NAME = 'children' as const;
+export { PROJECTION_PROP_NAME };
 
 /** Whether a read is the component's own `{children}`, whole. */
 export function readsProjectedChildren(read: {

@@ -1,0 +1,64 @@
+{
+	"changes": [
+		{
+			"surface": "perf-guards",
+			"path": [
+				"loadWeight",
+				"linux-x64",
+				"docs /",
+				"jsGzipBytes"
+			],
+			"delta": 55,
+			"reason": "#2418: a handle on row elements also holds the rows of a list whose parent is inside an @if or @try. Only sites that bind such a handle load the code, and the docs site does. Both from CI: run 52484801056 and main's run 52481806214.",
+			"date": "2026-12-29"
+		},
+		{
+			"surface": "perf-guards",
+			"path": [
+				"loadWeight",
+				"linux-x64",
+				"docs / scroll",
+				"jsGzipBytes"
+			],
+			"delta": 7,
+			"reason": "#2418: a handle on row elements also holds the rows of a list whose parent is inside an @if or @try. Only sites that bind such a handle load the code, and the docs site does. Both from CI: run 52484801056 and main's run 52481806214.",
+			"date": "2026-12-29"
+		},
+		{
+			"surface": "perf-guards",
+			"path": [
+				"loadWeight",
+				"linux-x64",
+				"docs /concepts/state",
+				"jsGzipBytes"
+			],
+			"delta": 55,
+			"reason": "#2418: a handle on row elements also holds the rows of a list whose parent is inside an @if or @try. Only sites that bind such a handle load the code, and the docs site does. Both from CI: run 52484801056 and main's run 52481806214.",
+			"date": "2026-12-29"
+		},
+		{
+			"surface": "perf-guards",
+			"path": [
+				"loadWeight",
+				"linux-x64",
+				"docs /concepts/state scroll",
+				"jsGzipBytes"
+			],
+			"delta": 7,
+			"reason": "#2418: a handle on row elements also holds the rows of a list whose parent is inside an @if or @try. Only sites that bind such a handle load the code, and the docs site does. Both from CI: run 52484801056 and main's run 52481806214.",
+			"date": "2026-12-29"
+		},
+		{
+			"surface": "perf-guards",
+			"path": [
+				"loadWeight",
+				"linux-x64",
+				"docs /ui/accordion",
+				"jsGzipBytes"
+			],
+			"delta": 55,
+			"reason": "#2418: a handle on row elements also holds the rows of a list whose parent is inside an @if or @try. Only sites that bind such a handle load the code, and the docs site does. Both from CI: run 52484801056 and main's run 52481806214.",
+			"date": "2026-12-29"
+		}
+	]
+}

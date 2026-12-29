@@ -78,7 +78,8 @@ import {
 	semanticAliasMap,
 	templateReadPath,
 } from '../../artifact-helpers/graph-paths.ts';
-import { collectAttachDefaultStart, isProjectedChildren } from './attach-start.ts';
+import { isProjectedChildren } from '../../ast/projected-children.ts';
+import { collectAttachDefaultStart } from './attach-start.ts';
 import { collectComponentEdge, receivedHandlerRelay } from './collect-components.ts';
 import { moduleHandlerCall, namedHandler } from './named-handler.ts';
 import {
@@ -358,7 +359,9 @@ export function collectTemplateExpression(expression: Node | undefined, state: W
 		!!state.currentProjectionScope &&
 		!state.currentProjectionScope.hostNodeId &&
 		!(state.currentArmScope && !state.currentArmScope.hostNodeId);
-	if (!state.currentHostNodeId && !childrenOfRoot) return;
+	// Text straight in a block at the root of a component is drawn again with the block, which its own comments place.
+	const inRootArm = !!state.currentArmScope && !state.currentArmScope.hostNodeId;
+	if (!state.currentHostNodeId && !childrenOfRoot && !inRootArm) return;
 	if (readsShadowingRowItem(expression, state)) {
 		collectRowLocalReads(expression, state);
 		return;
