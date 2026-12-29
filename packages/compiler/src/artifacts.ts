@@ -1359,6 +1359,8 @@ export type SemanticRowLocalReads = {
 	readonly reads: ReadonlyArray<SemanticGraphDependency>;
 	/** Set when a local in the chain has no definition to follow; the row value is refused. */
 	readonly unfollowed?: true;
+	/** Declared in a row's own body, so it has no meaning outside that row. */
+	readonly inRow?: true;
 };
 
 export type SemanticGraphDependency = {
@@ -3681,6 +3683,8 @@ export type CaptureSlotRoute =
 			readonly rowValue?: true;
 			// The expression reads the keyed row, maybe with page state: the row keeps it current in the props of the component it is handed to.
 			readonly heldByRow?: true;
+			/** The `@for` whose row the expression reads together with state. */
+			readonly rowStateRepeatId?: string;
 			/** How a handler gets this value instead. */
 			readonly handlerRoute?: Extract<CaptureSlotRoute, { readonly kind: 'callback-route' }>;
 			// The expression reads nothing the browser can change: the child's own props hold the value it rendered with.

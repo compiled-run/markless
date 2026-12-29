@@ -352,3 +352,90 @@ export default function Invoice({ http }: { http: { request: Request } }) @{
 `;
 	expect((await serverOnlyDiagnostics(page)).diagnostics).toEqual([]);
 });
+
+const HEADER = `
+function Header({ user }: { user?: string }) @{
+	<nav>@if (user) { <a href="/account">{user}</a> } @else { <a href="/login">Sign in</a> }</nav>
+}`;
+
+test.each([
+	['a local', 'const user = http.locals.user;', 'user', 'http.someField'],
+	['the prop itself', '', 'http.locals.user', 'http.locals.user'],
+])('a value handed to a component that reads it again gives one error, at %s it is handed as', async (_, setup, given, copied) => {
+	const source = `${HEADER}
+export default function Page({ http }: any) @{
+	${setup}
+	<main><Header user={${given}} /></main>
+}
+`;
+	const { diagnostics } = await serverOnlyDiagnostics(source);
+
+	expect(diagnostics).toHaveLength(1);
+	expect(diagnostics[0]!.message).toContain('<Header>');
+	expect(diagnostics[0]!.message).toContain('"user"');
+	expect(diagnostics[0]!.suggestions?.[0]?.message).toContain(`let user = state(${copied})`);
+	expect(diagnostics[0]!.primarySpan!.start).toBeGreaterThan(source.indexOf('<Header'));
+});
+
+test('code of the component that reads the value is where the one error points', async () => {
+	const source = `import { computed } from '@markless/core';
+function List({ at }: { at: string }) @{
+	const items = computed(async () => (await fetch(new URL('/items', at))).text());
+	<section>@try { <p>{items}</p> } @pending { <p>Loading</p> }</section>
+}
+export default function Page({ http }: any) @{
+	<main><List at={http.request.url} /></main>
+}
+`;
+	const { diagnostics } = await serverOnlyDiagnostics(source);
+
+	expect(diagnostics).toHaveLength(1);
+	expect(diagnostics[0]!.primarySpan!.start).toBe(source.indexOf('at))'));
+	expect(diagnostics[0]!.suggestions?.[0]?.message).toContain('let at = state(http.request.url)');
+});
+
+test('two values handed to one component give an error each, at its own read', async () => {
+	const source = `import { computed } from '@markless/core';
+function Two({ at, by }: { at: string; by: string }) @{
+	const items = computed(async () => (await fetch(at)).status + by);
+	<section>@try { <p>{items}</p> } @pending { <p>Loading</p> }</section>
+}
+export default function Page({ http }: any) @{
+	<main><Two at={http.request.url} by={http.request.method} /></main>
+}
+`;
+	const { diagnostics } = await serverOnlyDiagnostics(source);
+
+	expect(diagnostics.map(({ primarySpan }) => primarySpan!.start).sort()).toEqual([
+		source.indexOf('at)).status'),
+		source.indexOf('by);'),
+	]);
+});
+
+test('a spread is told to hand over each value by name', async () => {
+	const { diagnostics } = await serverOnlyDiagnostics(`${HEADER}
+export default function Page({ http }: any) @{
+	<main><Header {...http.locals} /></main>
+}
+`);
+
+	expect(diagnostics).toHaveLength(1);
+	expect(diagnostics[0]!.message).toContain('{...http.locals}');
+	expect(diagnostics[0]!.suggestions?.[0]?.message).toContain('state(http.locals.someField)');
+});
+
+test('an async computed is sent to an API route, and nothing else is advised', async () => {
+	const { diagnostics } = await serverOnlyDiagnostics(`
+import { computed } from '@markless/core';
+import { ordersOf } from './orders.ts';
+export default function Page({ http }: any) @{
+	const orders = computed(async () => ordersOf(http.locals.user));
+	<main>@try { <p>{orders.length}</p> } @pending { <p>Loading</p> }</main>
+}
+`);
+
+	expect(diagnostics).toHaveLength(1);
+	const advice = diagnostics[0]!.suggestions!.map(({ message }) => message).join(' ');
+	expect(advice).toContain('`api/`');
+	expect(advice).not.toContain('state(');
+});
