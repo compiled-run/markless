@@ -832,16 +832,26 @@ function nodesBetween(parent: Node, after: Node | undefined, before: Node | null
 const scriptsIn = (element: Element): Element[] =>
 	element.localName === 'script' ? [element] : [...element.querySelectorAll('script')];
 
+const isElement = (node: Node): node is Element => node.nodeType === 1;
+
 const isMedia = (element: Element): boolean =>
 	element.localName === 'video' || element.localName === 'audio';
 
 // A media element loads where it is made and again where it is moved to, so what holds one is copied into the live page, never moved.
 function adoptArriving<T extends ChildNode>(d: Document, node: T): T {
-	const element = node as unknown as Element;
-	return node.nodeType === 1 && (isMedia(element) || element.querySelector('video, audio'))
-		? d.importNode(node, true)
-		: d.adoptNode(node);
+	if (!isElement(node)) return d.adoptNode(node);
+	const arrived =
+		isMedia(node) || node.querySelector('video, audio') ? d.importNode(node, true) : d.adoptNode(node);
+	for (const field of [arrived, ...arrived.querySelectorAll('[autofocus]')])
+		if (field.hasAttribute('autofocus')) {
+			field.removeAttribute('autofocus');
+			autofocused.push(field);
+		}
+	return arrived;
 }
+
+// Without the attribute while they are inserted: WebKit would focus such a field at its next frame too, wherever the visitor has moved by then.
+const autofocused: Element[] = [];
 
 const serverHostAttributes = new WeakMap<Document, Set<string>>();
 
@@ -1683,6 +1693,7 @@ export async function navigate(
 			if (scope.contains(field)) edits.push({ field, box: boxOf(scope, field), choice: choiceOf(field) });
 		for (const [parent, cursor, stop, nodes, page] of ranges)
 			morphRange(d, parent, cursor, stop, nodes, fresh, page);
+		for (const field of autofocused.splice(0)) field.setAttribute('autofocus', '');
 		edited = undefined;
 		// Resetting its neighbours, or new options, may have moved a choice the swap left alone.
 		for (const { field, choice } of edits) if (field.isConnected) choose(field, choice);
@@ -1841,7 +1852,7 @@ export function reread(d: Document): void {
 
 function hashTarget(d: Document, url: URL): Element | null {
 	try {
-		return d.getElementById(decodeURIComponent(url.hash.slice(1)));
+		return url.hash ? d.getElementById(decodeURIComponent(url.hash.slice(1))) : null;
 	} catch {
 		return null;
 	}

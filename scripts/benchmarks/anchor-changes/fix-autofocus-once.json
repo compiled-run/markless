@@ -1,0 +1,98 @@
+{
+	"changes": [
+		{
+			"surface": "perf-guards",
+			"path": [
+				"loadWeight",
+				"linux-x64",
+				"bench /",
+				"jsGzipBytes"
+			],
+			"delta": 66,
+			"reason": "after a navigation in place the browser no longer takes the focus back to an autofocus field in Safari: arriving fields are inserted without the attribute and get it back at once; the pages load this file while idle because their links navigate in place",
+			"date": "2026-12-29"
+		},
+		{
+			"surface": "perf-guards",
+			"path": [
+				"loadWeight",
+				"linux-x64",
+				"bench /records",
+				"jsGzipBytes"
+			],
+			"delta": 66,
+			"reason": "after a navigation in place the browser no longer takes the focus back to an autofocus field in Safari: arriving fields are inserted without the attribute and get it back at once; the pages load this file while idle because their links navigate in place",
+			"date": "2026-12-29"
+		},
+		{
+			"surface": "perf-guards",
+			"path": [
+				"loadWeight",
+				"linux-x64",
+				"bench /settings",
+				"jsGzipBytes"
+			],
+			"delta": 66,
+			"reason": "after a navigation in place the browser no longer takes the focus back to an autofocus field in Safari: arriving fields are inserted without the attribute and get it back at once; the pages load this file while idle because their links navigate in place",
+			"date": "2026-12-29"
+		},
+		{
+			"surface": "perf-guards",
+			"path": [
+				"loadWeight",
+				"linux-x64",
+				"docs /",
+				"jsGzipBytes"
+			],
+			"delta": 68,
+			"reason": "after a navigation in place the browser no longer takes the focus back to an autofocus field in Safari: arriving fields are inserted without the attribute and get it back at once; the pages load this file while idle because their links navigate in place",
+			"date": "2026-12-29"
+		},
+		{
+			"surface": "perf-guards",
+			"path": [
+				"loadWeight",
+				"linux-x64",
+				"docs /concepts/state",
+				"jsGzipBytes"
+			],
+			"delta": 68,
+			"reason": "after a navigation in place the browser no longer takes the focus back to an autofocus field in Safari: arriving fields are inserted without the attribute and get it back at once; the pages load this file while idle because their links navigate in place",
+			"date": "2026-12-29"
+		},
+		{
+			"surface": "perf-guards",
+			"path": [
+				"loadWeight",
+				"linux-x64",
+				"docs /ui/accordion",
+				"jsGzipBytes"
+			],
+			"delta": 68,
+			"reason": "after a navigation in place the browser no longer takes the focus back to an autofocus field in Safari: arriving fields are inserted without the attribute and get it back at once; the pages load this file while idle because their links navigate in place",
+			"date": "2026-12-29"
+		},
+		{
+			"surface": "perf-guards",
+			"path": [
+				"loadWeight",
+				"linux-x64",
+				"mdx /docs/getting-started",
+				"jsGzipBytes"
+			],
+			"delta": 68,
+			"reason": "after a navigation in place the browser no longer takes the focus back to an autofocus field in Safari: arriving fields are inserted without the attribute and get it back at once; the pages load this file while idle because their links navigate in place",
+			"date": "2026-12-29"
+		},
+		{
+			"surface": "perf-guards",
+			"path": [
+				"runtimeModules",
+				"router/vite/entries/fragment-entry"
+			],
+			"delta": 393,
+			"reason": "after a navigation in place the browser no longer takes the focus back to an autofocus field in Safari: arriving fields are inserted without the attribute and get it back at once; the pages load this file while idle because their links navigate in place",
+			"date": "2026-12-29"
+		}
+	]
+}
