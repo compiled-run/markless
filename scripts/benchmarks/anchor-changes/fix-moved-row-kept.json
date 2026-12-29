@@ -1,0 +1,13 @@
+{
+	"changes": [
+		{
+			"surface": "resume-closure",
+			"path": [
+				"largestClosure"
+			],
+			"delta": 25,
+			"reason": "a row taken out and put back in one handler keeps its element: the list lets go of a removed row only after the handler's writes",
+			"date": "2026-12-29"
+		}
+	]
+}

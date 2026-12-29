@@ -1,0 +1,13 @@
+import { state } from '@markless/core';
+
+export default function Racers() @{
+	let racers = state([{ id: 1, name: 'A' }, { id: 2, name: 'B' }, { id: 3, name: 'C' }]);
+	<main>
+		<button data-add onClick={() => racers.unshift({ id: 10, name: 'N' })}>add</button>
+		<button data-reverse onClick={() => racers.reverse()}>reverse</button>
+		<button data-new onClick={() => (racers = [...racers].reverse())}>new</button>
+		<ul>
+			@for (const racer of racers; index at; key racer.id) { <li><input />{at + 1}. {racer.name}</li> }
+		</ul>
+	</main>
+}

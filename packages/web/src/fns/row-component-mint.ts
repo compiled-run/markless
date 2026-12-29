@@ -32,6 +32,7 @@ import type { NestedRecord } from './nested-repeats.ts';
 import type { SsrDataRow } from '../ssr-data/renderer.ts';
 import {
 	focusPath,
+	letGoRows,
 	mintRow as mintTemplateRow,
 	mintRowNodes,
 	nodeAtPath,
@@ -174,6 +175,7 @@ export type RowComponentMintApi = {
 	/** Only on a page with a list that text follows, or that stands between two @ifs of a row. */
 	readonly firstRowPlace?: ReturnType<typeof import('./text-beside-rows.ts').marklessTextBesideRows>['firstRowPlace'];
 	readonly focusPath: typeof focusPath;
+	readonly letGoRows: typeof letGoRows;
 	readonly refocus: typeof refocus;
 	readonly patchRow: typeof patchRow;
 	readonly shownRowGraph: typeof shownRowGraph;
@@ -325,6 +327,8 @@ export function marklessRowComponentMint(
 		renderEmptyArm,
 		servedEmptyArm,
 		focusPath,
+		letGoRows: (repeat, live, values, drop) =>
+			letGoRows(repeat, live, values, drop, (rows) => mint.releaseRows(rows, new Set())),
 		patchRow,
 		refocus,
 		shownRowGraph,

@@ -377,6 +377,26 @@ function focusAt(row: ResumeDomElement, path: ReadonlyArray<number>): boolean {
 	return (node as { readonly focus?: () => void } | undefined)?.focus !== undefined;
 }
 
+/** Past a handler's writes: a row its list took out and whose item did not come back is forgotten, so its key builds a fresh one. */
+export function letGoRows(
+	repeat: ResumeKeyedRepeatRecord,
+	rowRootsByKey: Map<unknown, ResumeRowRoot>,
+	values: Map<unknown, unknown>,
+	drop: (rowKeys: ReadonlyArray<unknown>) => void,
+	release?: (rows: ReadonlyArray<ResumeRowRoot>) => void,
+): void {
+	// Nothing builds this row anew, so it stays for its item to come back to.
+	if (!(repeat.rowTemplate ?? repeat.rowComponent)) return;
+	const left = [...rowRootsByKey].filter(([, row]) => (row as { readonly __marklessRowParent?: unknown }).__marklessRowParent);
+	if (left.length === 0) return;
+	drop(left.map(([rowKey]) => rowKey));
+	release?.(left.map(([, row]) => row));
+	for (const [rowKey] of left) {
+		rowRootsByKey.delete(rowKey);
+		values.delete(rowKey);
+	}
+}
+
 // A slot value when the repeat runtime handed none; a write to what it reads rebuilds the row.
 // While the collection refreshes, its rows read the inputs it was fetched with as the rows on screen show them; false holds them.
 export function shownRowGraph(
