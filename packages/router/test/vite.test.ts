@@ -456,11 +456,17 @@ test('scopes router virtual entry modules by resolved Vite root', () => {
 	const second = resolve?.('virtual:markless-router/server-entry');
 	const queried = resolve?.('virtual:markless-router/resume-entry?worker');
 
-	expect(first).toContain('markless-router-root=%2Fproject%2Ffirst');
-	expect(second).toContain('markless-router-root=%2Fproject%2Fsecond');
+	const scope = (id: string | undefined) => new URLSearchParams(id!.slice(id!.indexOf('?'))).get('markless-router-root');
+	expect(scope(first)).toBeTruthy();
+	expect(scope(first)).not.toBe(scope(second));
+	expect(scope(queried)).toBe(scope(second));
 	expect(queried).toContain('worker');
-	expect(queried).toContain('markless-router-root=%2Fproject%2Fsecond');
 	expect(first).not.toBe(second);
+	// A dev page asks for these ids from the browser, so they never name a folder of the machine.
+	for (const id of [first, second, queried]) {
+		expect(id).not.toContain('project');
+		expect(id).not.toContain('%2F');
+	}
 });
 
 test('resolves the client route-href helper to one root-free module', () => {

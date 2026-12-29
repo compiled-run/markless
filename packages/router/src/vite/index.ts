@@ -1674,7 +1674,17 @@ function minifiedFragmentNavigationSource(
 
 const ROOT_SCOPE_PARAM = 'markless-router-root';
 
-// A source map names a router entry by its file; the root-scope query spells this machine's checkout path.
+// Keeps each Vite root's router modules apart without naming the root: a dev page requests these ids from the browser.
+function rootScope(root: string): string {
+	let hash = 0x811c9dc5;
+	for (let index = 0; index < root.length; index++) {
+		hash ^= root.charCodeAt(index);
+		hash = Math.imul(hash, 0x01000193);
+	}
+	return (hash >>> 0).toString(36);
+}
+
+// A source map names a router entry by its file, without the root-scope query.
 function withoutRootScope(source: string): string {
 	const { pathname, search } = parsePath(source);
 	return ROOT_SCOPE_PARAM in parseQuery(search) ? pathname : source;
@@ -1684,7 +1694,7 @@ function rootScopeQuery(root: string, id = ''): string {
 	const parsed = parsePath(id);
 	const query = stringifyQuery({
 		...parseQuery(parsed.search),
-		[ROOT_SCOPE_PARAM]: root || '.',
+		[ROOT_SCOPE_PARAM]: rootScope(root || '.'),
 	});
 	// `lang.ts` last: Rolldown's module-type detection reads the query tail,
 	// and a bare `.ts?<query>` from a linked package otherwise fails with
