@@ -954,6 +954,10 @@ export type ModuleGraphInterfaceArtifact = {
 			readonly addressSteps?: ModuleGraphInterfaceElementCount;
 			// Absent on an interface built before this field existed, which reads as 'unknown'.
 			readonly constructReach?: ModuleGraphInterfaceConstructReach;
+			/** What the component renders first is or may be text, which would run into text written before it. */
+			readonly startsWithText?: true;
+			/** What the component renders last is or may be text, which text written after it would run into. */
+			readonly endsWithText?: true;
 			/** This component or one it renders holds a form field, or else an `@if` or `@switch`, which a row that draws it keeps while the rest changes. */
 			readonly rowHolds?: 'field' | 'branches';
 			/** A @try stands at the component's top level, outside every element it renders. */

@@ -1,0 +1,40 @@
+import { state } from '@markless/core';
+import { Boxed, Either, Fixed, Lead, Name, Outer, Own, Tail, Wrap } from './parts.tsui';
+
+function Local() @{ <>Ada</> }
+
+export default function TextBesideAComponent() @{
+	let taps = state(0);
+	const tag = 'p';
+	<main>
+		<button onClick={() => taps++}>tap</button>
+		<p data-text="Ada tapped #"><Local /> tapped {taps}</p>
+		<p data-text="# taps Ada">{taps} taps <Local /></p>
+		<p data-text="Ada tapped #"><Fixed /> tapped {taps}</p>
+		<p data-text="# taps Ada">{taps} taps <Fixed /></p>
+		<p data-text="Ada x#x Ada"><Fixed /> x{taps}x <Fixed /></p>
+		<p data-text="Bob #"><Name name="Bob" /> {taps}</p>
+		<p data-text="# Bob">{taps} <Name name="Bob" /></p>
+		<p data-text="Ada #"><Outer /> {taps}</p>
+		<p data-text="# Ada">{taps} <Outer /></p>
+		<p data-text="Ada #"><Wrap>Ada</Wrap> {taps}</p>
+		<p data-text="# Ada">{taps} <Wrap>Ada</Wrap></p>
+		<p data-text="0 #"><Own /> {taps}</p>
+		<p data-text="# 0">{taps} <Own /></p>
+		<p data-text="Ada L #"><Tail /> {taps}</p>
+		<p data-text="# L Ada">{taps} <Lead /></p>
+		<p data-text="AdaAda # AdaAda"><Boxed /><Fixed /> {taps} <Fixed /><Boxed /></p>
+		<p data-text="bAda # Adab">@if (taps < 9) { <b>b</b> }<Fixed /> {taps} <Fixed />@if (taps < 9) { <b>b</b> }</p>
+		<p data-text="Ada #">@try { <><Fixed /> {taps}</> } @catch { <>no</> }</p>
+		<p data-text="# Ada">@try { <>{taps} <Fixed /></> } @catch { <>no</> }</p>
+		<Wrap><p data-text="Ada #"><Fixed /> {taps}</p></Wrap>
+		<{tag} data-text="Ada #"><Fixed /> {taps}</{tag}>
+		<{tag} data-text="# Ada">{taps} <Fixed /></{tag}>
+		<p data-text="# Ada L" data-solid>{taps} <Tail /></p>
+		<p data-text="L Ada #" data-solid><Lead /> {taps}</p>
+		<p data-text="Ada #" data-solid><Boxed /> {taps}</p>
+		<p data-text="# Ada" data-solid>{taps} <Boxed /></p>
+		<p data-text="Yes #" data-solid><Either on={true} /> {taps}</p>
+		<p data-text="Ada and more" data-solid><Fixed /> and more</p>
+	</main>
+}

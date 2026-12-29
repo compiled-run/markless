@@ -92,6 +92,7 @@ import {
 	refuseDynamicDetachedContent,
 } from './detached-content.ts';
 import { constantPropValue } from './constant-props.ts';
+import { placedTextEdges, type TextEdges } from './text-edges.ts';
 import { overlayLiteralValue } from './overlay-attribute.ts';
 import {
 	collectCompositeTemplateExpression,
@@ -997,7 +998,7 @@ export function placeAsyncArmText(boundary: Node, arm: Node, state: WalkState): 
 	const body = arm.body.map(tsrxNode).filter((child) => !isIgnorableJsxTextNode(child));
 	const fragment = body.length === 1 ? body[0] : undefined;
 	if (fragment?.type !== 'JSXFragment') return;
-	const children = renderedChildren(fragment);
+	let children = renderedChildren(fragment);
 	// A row writes its own runs of text.
 	if (state.currentKeyedRepeatScopeIds.length === 0) {
 		for (const run of textRuns(children.map(hostChildShape)).reverse()) {
@@ -1009,6 +1010,7 @@ export function placeAsyncArmText(boundary: Node, arm: Node, state: WalkState): 
 			const mark = `t:${shortHash(`${state.graph.moduleId}:${boundary.start}:${text.join('')}`)}`;
 			children.splice(run.start, 0, textSeparator(parts[0]!, mark));
 		}
+		children = separateComponentText(children, state);
 		placedChildren.set(fragment, children);
 	}
 	const shapes = children.map(hostChildShape);
@@ -1123,6 +1125,8 @@ function textSeparator({ start, end }: Node, mark?: string): Node {
 }
 
 const placedChildren = new WeakMap<Node, Node[]>();
+// A file's compiles share its tree, and a later one can know more of the components it imports.
+const placedFor = new WeakMap<Node, WalkState>();
 
 /** What a fragment renders: its children, with the comments that name the texts of a @try part. The parsed tree is shared, so they never go into it. */
 export const fragmentChildren = (fragment: JSXFragment): ReadonlyArray<Node> => placedChildren.get(fragment) ?? fragment.children;
@@ -1130,7 +1134,7 @@ export const fragmentChildren = (fragment: JSXFragment): ReadonlyArray<Node> => 
 /** An element's or component's children, with a comment wherever text would run into `{children}` or could not be found again. */
 export function hostChildren(host: JSXElement, state?: WalkState): Node[] {
 	const placed = placedChildren.get(host);
-	if (placed) return placed;
+	if (placed && (!state || placedFor.get(host) === state)) return placed;
 	const children = host.children.flatMap(withoutFragments);
 	// The parser reads a comment in a <title> as text, and all its text is one node.
 	if (!state || isRawTextHost(host)) return children;
@@ -1143,8 +1147,10 @@ export function hostChildren(host: JSXElement, state?: WalkState): Node[] {
 			!isComponentNode(host))
 			? separated
 			: markUnplacedText(separated, isHostNode(host), state.graph.moduleId);
-	placedChildren.set(host, marked);
-	return marked;
+	const placedApart = separateComponentText(marked, state);
+	placedChildren.set(host, placedApart);
+	placedFor.set(host, state);
+	return placedApart;
 }
 
 // A fragment adds no node of its own, so what it holds stands straight in the element around it.
@@ -1208,6 +1214,30 @@ function readsOnlyProps(children: ReadonlyArray<Node>, state: WalkState): string
 		),
 	);
 	return names.every((name) => name !== undefined) ? [...new Set(names)] : null;
+}
+
+// The browser reads text that touches a component's own text as one node with it, and a write would take both.
+function separateComponentText(children: Node[], state: WalkState): Node[] {
+	// A row writes its own runs of text.
+	if (state.currentKeyedRepeatScopeIds.length > 0) return children;
+	const changes = (part: Node) =>
+		projectsChildren(part) || (isTemplateExpressionChild(part) && collectGraphDependencies(part, state).length > 0);
+	const apart = new Set<Node>();
+	for (const { start, end } of textRuns(children.map(runShape))) {
+		if (!children.slice(start, end).some(changes)) continue;
+		if (componentEdges(children[start - 1], state)?.end) apart.add(children[start]!);
+		if (componentEdges(children[end], state)?.start) apart.add(children[end]!);
+	}
+	return apart.size > 0
+		? children.flatMap((child) => (apart.has(child) ? [textSeparator(child), child] : [child]))
+		: children;
+}
+
+function componentEdges(child: Node | undefined, state: WalkState): TextEdges | undefined {
+	const element = child?.type === 'ExpressionStatement' ? child.expression : child;
+	return element?.type === 'JSXElement' && isComponentNode(element)
+		? placedTextEdges(element, getElementTagName(element)!, state)
+		: undefined;
 }
 
 // What the body worked out once cannot be spelled again in the browser, so text that changes beside it gets a node of its own.
