@@ -36,6 +36,7 @@ test.each([
 	['tr', 'template'],
 	['template', 'tbody'],
 	['script', 'table'],
+	['constructor', 'div'],
 ])('a browser keeps <%s> in: %s', (tag, outers) => {
 	expect(brokenNesting(tag, outers.split(' '))).toBeUndefined();
 });

@@ -113,6 +113,17 @@ test('what a component puts around its children is known', async () => {
 	).toEqual([]);
 });
 
+test('the rows a component draws are known: they break wherever there is a row', async () => {
+	const rows =
+		'function Rows({ rows }) @{\n\t@for (const row of rows; key row.id) { <tr><td>{row.id}</td></tr> }\n}\n';
+	expect(await messages(page('<table><Rows rows={[{ id: 1 }]} /></table>', rows))).toEqual([
+		expect.stringContaining('This `<Rows>` draws a `<tr>`'),
+	]);
+	expect(
+		await messages(page('<table><tbody><Rows rows={[{ id: 1 }]} /></tbody></table>', rows)),
+	).toEqual([]);
+});
+
 test.each([
 	['<a href="/"><div><a href="/b">b</a></div></a>', 'puts the inner one beside it'],
 	['<button><button>b</button></button>', 'puts the inner one beside it'],
@@ -148,6 +159,7 @@ test.each([
 		'<table><input type={kind} /><tbody><tr><td>a</td></tr></tbody></table>',
 		"const kind = 'hidden';\n",
 	],
+	['a tag named like a member of every object', '<div><constructor /></div>', ''],
 	['links in a drawing', '<svg><a><a></a></a></svg>', ''],
 ])('%s gives no warning', async (_, markup, before) => {
 	expect(await messages(page(markup, before))).toEqual([]);

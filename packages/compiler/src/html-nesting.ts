@@ -37,17 +37,17 @@ const FORM = names('form');
 const TEMPLATE = names('template');
 
 /** The elements a part of a table stands directly in. */
-const TABLE_PARTS: Readonly<Record<string, ReadonlySet<string>>> = {
-	caption: names('table'),
-	colgroup: names('table'),
-	thead: names('table'),
-	tbody: names('table'),
-	tfoot: names('table'),
-	tr: names('tbody thead tfoot'),
-	td: names('tr'),
-	th: names('tr'),
-	col: names('colgroup'),
-};
+const TABLE_PARTS: ReadonlyMap<string, ReadonlySet<string>> = new Map([
+	['caption', names('table')],
+	['colgroup', names('table')],
+	['thead', names('table')],
+	['tbody', names('table')],
+	['tfoot', names('table')],
+	['tr', names('tbody thead tfoot')],
+	['td', names('tr')],
+	['th', names('tr')],
+	['col', names('colgroup')],
+]);
 
 /** These hold parts of a table only; anything else in them ends up in front of the table. */
 const TABLE_FRAME = names('table thead tbody tfoot tr colgroup');
@@ -103,7 +103,7 @@ export function brokenNesting(
 
 function directRule(tag: string, parent: string): BrokenNesting['rule'] | undefined {
 	if (parent === UNKNOWN_ELEMENT) return undefined;
-	const holders = TABLE_PARTS[tag];
+	const holders = TABLE_PARTS.get(tag);
 	if (holders) return holders.has(parent) || parent === 'template' ? undefined : 'table-part';
 	if (TABLE_FRAME.has(parent)) return ALLOWED_IN_TABLE_FRAME.has(tag) ? undefined : 'in-table';
 	return HEADINGS.has(tag) && HEADINGS.has(parent) ? 'heading' : undefined;
@@ -114,7 +114,7 @@ export function impliedBetween(part: string, parent: string): string | undefined
 	if (part === 'tr') return parent === 'table' ? 'tbody' : undefined;
 	if (part === 'col') return parent === 'table' ? 'colgroup' : undefined;
 	if (part === 'td' || part === 'th')
-		return parent === 'table' || TABLE_PARTS.tr!.has(parent) ? 'tr' : undefined;
+		return parent === 'table' || TABLE_PARTS.get('tr')?.has(parent) ? 'tr' : undefined;
 	return undefined;
 }
 
