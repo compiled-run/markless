@@ -34,6 +34,8 @@ export function createRouteTypesDeclaration(
 		'',
 		createRouteParamsInterface(routes),
 		'',
+		createFilledHrefsInterface(routes),
+		'',
 		createUnion('MarklessRouterExternalHref', [
 			'`http://${string}`',
 			'`https://${string}`',
@@ -76,6 +78,22 @@ function createRouteParamsInterface(routes: readonly RouteManifestRoute[]): stri
 			...route.params.map((param) => `\t\treadonly ${param.name}: ${paramType(param.kind)};`),
 			'\t};',
 		]),
+		'}',
+	].join('\n');
+}
+
+/** Each dynamic page's address with its params filled in, and the link to write instead. */
+function createFilledHrefsInterface(routes: readonly RouteManifestRoute[]): string {
+	return [
+		'export interface MarklessRouterFilledHrefs {',
+		...routes
+			.filter((route) => route.params.length > 0)
+			.flatMap(({ pathname, pattern, params }) => [
+				`\t${stringLiteral(pattern)}: {`,
+				`\t\treadonly href: ${templateLiteralHref(pathname)};`,
+				`\t\treadonly write: ${stringLiteral(`href='${pattern}' params={{ ${params.map(({ name }) => name).join(', ')} }}`)};`,
+				'\t};',
+			]),
 		'}',
 	].join('\n');
 }
@@ -149,11 +167,17 @@ function createLinkTypes(): string {
 		'\t| MarklessRouterRoutePattern',
 		'\t| `${MarklessRouterRoutePattern}?${string}`;',
 		'',
+		'export type MarklessRouterWrittenHref =',
+		'\t| MarklessRouterLinkHref',
+		"\t| MarklessRouterFilledHrefs[keyof MarklessRouterFilledHrefs]['href'];",
+		'',
 		'declare module "@markless/router" {',
 		'\tinterface MarklessRouterGeneratedRoutes {',
 		'\t\treadonly link: MarklessRouterLinkProps;',
 		'\t\treadonly linkHref: MarklessRouterLinkHref;',
 		'\t\treadonly routeParams: MarklessRouterRouteParams;',
+		'\t\treadonly writtenHref: MarklessRouterWrittenHref;',
+		'\t\treadonly filledHrefs: MarklessRouterFilledHrefs;',
 		'\t}',
 		'}',
 	].join('\n');
