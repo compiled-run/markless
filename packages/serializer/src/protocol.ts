@@ -417,6 +417,8 @@ export type ProtocolArmRecordSet = {
 	>;
 	/** Served beside `events` sent as templates: the names the stream boot listens for. */
 	readonly eventNames?: ReadonlyArray<string>;
+	/** What a streamed arm's rows do to an event at the press, by the policy their `m:on` entry names. */
+	readonly rowPolicies?: Readonly<Record<string, ProtocolSyncPolicy>>;
 };
 
 // A streamed arm carries its served-arm discriminator beside the record set,
