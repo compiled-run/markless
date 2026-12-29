@@ -1,5 +1,6 @@
 import { htmlRender, linkRender } from './component-renders.ts';
-import { PREFETCH_LINK_CHOICES, type PrefetchLinkChoice } from './link-attributes.ts';
+import type { PrefetchLinkChoice } from './link-attributes.ts';
+export { prefetchAttributeValue as __marklessPrefetchAttribute } from './link-attributes.ts';
 import { IN_PLACE_LOCATION_HEADER, IN_PLACE_REQUEST_HEADER } from '@markless/web/fns/in-place-headers';
 import { rememberRequestLocals } from './request-locals.ts';
 
@@ -331,9 +332,3 @@ export const Link: LinkComponent = Object.assign(
 	},
 	linkRender,
 );
-
-/** What a link's `prefetch` value lowers to: 'none' for false, a link choice as is, nothing otherwise. */
-export function __marklessPrefetchAttribute(value: unknown): string | undefined {
-	if (value === false) return 'none';
-	return PREFETCH_LINK_CHOICES.includes(value as PrefetchLinkChoice) ? (value as string) : undefined;
-}

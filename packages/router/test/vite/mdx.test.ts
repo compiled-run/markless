@@ -440,6 +440,44 @@ Hidden **copy** and <kbd data-key={"c"}>Ctrl</kbd>.
 		expect(code).toContain(`"children": "<div class=\\"tip\\" tabindex=\\"0\\">Tip</div>"`);
 	});
 
+	it.each([
+		['prefetch={false}', ' data-markless-router-prefetch=\\"none\\"'],
+		['prefetch="intent"', ' data-markless-router-prefetch=\\"intent\\"'],
+		['prefetch="viewport"', ' data-markless-router-prefetch=\\"viewport\\"'],
+		['prefetch', ''],
+		['prefetch={true}', ''],
+	])('lowers %s on a link the way a .tsui file does', async (written, attribute) => {
+		const code = await transformMdxRoute(
+			`Leave with <a href="/logout" target="_top" ${written}>Log out</a> now.`,
+			'/project/pages/account.mdx',
+		);
+		const opening = /<a [^>]*>/.exec(code)?.[0] ?? '';
+		expect(opening).toContain('href=\\"/logout\\"');
+		expect(opening).toContain('target=\\"_top\\"');
+		expect(opening.match(/ [\w-]*prefetch[^ >]*/g)?.join('') ?? '').toBe(attribute);
+	});
+
+	it('hands prefetch={false} to a component as the prop and as the attribute its <a> needs', async () => {
+		const code = await transformMdxRoute(
+			`import SignOut from '../components/sign-out.tsui';
+
+<SignOut href="/logout" prefetch={false} />
+`,
+			'/project/pages/account.mdx',
+		);
+		expect(code).toContain('"prefetch": false');
+		expect(code).toContain('"data-markless-router-prefetch": "none"');
+	});
+
+	it('says to write the finished address when a link has params', async () => {
+		await expect(
+			transformMdxRoute(
+				`<a href="/tags/[tag]" params={{ tag: 'green' }}>Green</a>`,
+				'/project/pages/tags.mdx',
+			),
+		).rejects.toThrow('write the finished address in `href` on `<a>`');
+	});
+
 	it('still rejects an imported component nested inside a lowercase tag', async () => {
 		await expect(
 			transformMdxRoute(

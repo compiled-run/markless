@@ -25,7 +25,7 @@ async function app(misplacedPage: boolean) {
 	return root;
 }
 
-test('prefetch={false} on an anchor and on a component that forwards to one reaches the anchor', async () => {
+test('prefetch={false} on an anchor and on a component that forwards to one reaches the anchor, in .tsui and .mdx', async () => {
 	const root = await app(false);
 	await buildFixture({ root });
 	const server = await startBuiltServer(join(root, '.output/server/index.mjs'), {
@@ -39,6 +39,12 @@ test('prefetch={false} on an anchor and on a component that forwards to one reac
 	);
 	expect(html).toMatch(/<a [^>]*data-markless-router-prefetch="viewport"[^>]*data-dynamic[^>]*>Dynamic<\/a>/);
 	expect(html).not.toMatch(/\sprefetch=/);
+
+	const words = await (await fetch(new URL('/words', server.origin))).text();
+	const none = 'data-markless-router-prefetch="none"';
+	expect(/<a [^>]*>Words<\/a>/.exec(words)?.[0]).toContain(none);
+	expect(/<a [^>]*>From a component<\/a>/.exec(words)?.[0]).toContain(none);
+	expect(/<a [^>]*>go on<\/a>/.exec(words)?.[0]).not.toContain('prefetch');
 }, 180_000);
 
 test('prefetch={false} on a component that spreads onto a button fails the build', async () => {
