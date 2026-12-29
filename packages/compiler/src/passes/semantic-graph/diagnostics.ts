@@ -1110,6 +1110,8 @@ export function asyncBodyStatementReadDiagnostic(
 		readonly source: string;
 		readonly sourceSpan: SourceSpan;
 		readonly serverOnlyPropName?: string;
+		readonly names?: ReadonlyArray<string>;
+		readonly init?: string;
 	},
 	binding: SemanticGraphBinding,
 ): SemanticGraphDiagnostic {
@@ -1129,7 +1131,10 @@ export function asyncBodyStatementReadDiagnostic(
 		artifactKeys: ['semanticGraph'],
 		suggestions: [
 			{
-				message: `Move what depends on "${binding.name}" into the markup inside @try, or into a computed() that reads it.`,
+				message:
+					read.init
+						? `Write \`const ${read.names![0]} = computed(() => ${read.init.startsWith('{') ? `(${read.init})` : read.init});\` and read "${read.names![0]}" inside @try.`
+						: `Move what depends on "${binding.name}" into the markup inside @try, or into a computed() that reads it.`,
 			},
 		],
 		docsUrl: 'https://markless.dev/errors/MARKLESS_ASYNC_BOUNDARY_REQUIRED',
