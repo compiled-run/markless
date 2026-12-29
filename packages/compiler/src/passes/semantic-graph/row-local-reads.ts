@@ -178,7 +178,7 @@ function definitionOf(name: Node, semantic: ModuleSemantics): Node | 'row' | nul
 }
 
 // A parameter's default value runs with the call, so its reads are the helper's too.
-function parameterDefaults(value: Node): ReadonlyArray<Node> {
+export function parameterDefaults(value: Node): ReadonlyArray<Node> {
 	if (!isFunctionNode(value)) return [];
 	const defaults: Node[] = [];
 	const visit = (pattern: Node | null): void => {
