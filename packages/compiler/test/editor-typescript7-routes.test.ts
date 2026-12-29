@@ -97,7 +97,7 @@ test('TypeScript 7.1 still checks a .tsui <Link> href against its params', () =>
 		join(project, 'pages/checks.tsui'),
 		`import { Link } from '@markless/router';
 
-export default function Checks() @{
+export default function Checks({ job }: { job: string }) @{
 	<>
 		<Link href="/jobs/[id]" params={{ id: 1 }}>job</Link>
 		<Link href="/">home</Link>
@@ -110,6 +110,7 @@ export default function Checks() @{
 		<Link href="/jobs/[id]?tab=quotes" params={{ id: 1 }}>job with a query</Link>
 		<Link href="/nowhere?q=lift">unknown route with a query</Link>
 		<Link href="/jobs/[id]?tab=quotes">missing params with a query</Link>
+		<Link href={\`/jobs/\${job}\`}>params filled in</Link>
 	</>
 }
 `,
@@ -130,5 +131,7 @@ export default function Checks() @{
 		'11 TS2322',
 		'14 TS2322',
 		'15 TS2322',
+		'16 TS2322',
 	]);
+	expect(run.stdout).toContain("href='/jobs/[id]' params={{ id }}");
 }, 30_000);

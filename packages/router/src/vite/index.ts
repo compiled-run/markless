@@ -70,6 +70,7 @@ import {
 	throwIfBlocked,
 	writeFiles,
 } from '@markless/bundler/rolldown';
+import { marklessToolingOutput } from '@markless/bundler/output-layout';
 import { markFrameworkPlugins } from '@markless/bundler/vite';
 import { DOCUMENT_FILE, PAGE_ENDING_PATTERN, PAGE_FILE } from '../page-files.ts';
 import { anchorTransformPlugin } from './anchor-transform.ts';
@@ -111,6 +112,7 @@ import { updateQueryInPlace } from './query-in-place.ts';
 import { fetchFilesAtIdle } from './runtime/idle-files.ts';
 import { nitroPackagePaths } from './nitro-packages.ts';
 import { endpointMethodsModule } from './nitro-endpoint-methods.ts';
+import { ownRedirectsModule } from './nitro-own-redirects.ts';
 import { responseTypeModule } from './nitro-response-type.ts';
 import { fragmentRequestModule } from './nitro-fragment-requests.ts';
 import {
@@ -537,6 +539,7 @@ function routerConfigPlugin(
 	let productionBuild = false;
 	let pendingClientAssets: MarklessRouterClientAssetsManifest | undefined;
 	let capturedChunkNames = new Map<string, string | undefined>();
+	let factsBeside = '';
 	let clientBuildFact: (file: string) => string | undefined = () => undefined;
 	let handOnClientBuildFact: (file: string, source: string) => void = () => {};
 	const navigationPolyfillIds = new Set<string>();
@@ -617,6 +620,7 @@ function routerConfigPlugin(
 				clientEnvironmentConfig = environment;
 				serverEnvironmentConfig = config.environments.ssr;
 				clientOutDir = resolve(config.root, environment.build.outDir);
+				factsBeside = marklessToolingOutput(clientOutDir, resolve(config.root));
 			}
 			for (const entry of [
 				resumeEntry,
@@ -638,12 +642,14 @@ function routerConfigPlugin(
 						api: {
 							chunkImportMap(): boolean;
 							enableChunkImportMap?(): void;
+							writeBuildFactsBeside?(outDir: string): void;
 							clientBuildFact?(file: string): string | undefined;
 							handOnClientBuildFact?(file: string, source: string): void;
 						};
 				  }
 				| undefined;
 			markless?.api.enableChunkImportMap?.();
+			if (productionBuild) markless?.api.writeBuildFactsBeside?.(factsBeside);
 			clientBuildFact = (file) => markless?.api.clientBuildFact?.(file);
 			handOnClientBuildFact = (file, source) =>
 				markless?.api.handOnClientBuildFact?.(file, source);
@@ -692,6 +698,7 @@ function routerConfigPlugin(
 				clientOutDir,
 				routePreloads.base,
 				clientBuildFact(MARKLESS_ROUTER_CLIENT_ASSETS_MANIFEST),
+				factsBeside,
 			);
 			resumeEntry.fileName = clientAssetFileName(manifest.entries.resume, manifest.base);
 			prerenderWakeEntry.fileName = manifest.entries.prerenderWake
@@ -717,7 +724,7 @@ function routerConfigPlugin(
 			routePreloads.importMap = manifest.importMap;
 			routePreloads.compiledRecords =
 				clientBuildFact(MARKLESS_COMPILED_RECORDS) ??
-				(await textOf(marklessBuildManifestPath(clientOutDir, MARKLESS_COMPILED_RECORDS)));
+				(await textOf(marklessBuildManifestPath(factsBeside, MARKLESS_COMPILED_RECORDS)));
 			// Every component's module holds records; only these routes' pages name any.
 			const naming = routePreloads.compiledRecords
 				? (JSON.parse(routePreloads.compiledRecords) as CompiledRecordsAsset).routes
@@ -916,7 +923,7 @@ function routerConfigPlugin(
 			pendingClientAssets = { ...pendingClientAssets, resumeModules };
 			handOnClientBuildFact(
 				MARKLESS_ROUTER_CLIENT_ASSETS_MANIFEST,
-				await writeClientAssetsManifest(clientOutDir, pendingClientAssets),
+				await writeClientAssetsManifest(clientOutDir, pendingClientAssets, factsBeside),
 			);
 		},
 	};
@@ -996,6 +1003,7 @@ function createNitroConfig(
 			requestContextModule(),
 			endpointMethodsModule(),
 			responseTypeModule(),
+			ownRedirectsModule(),
 			compressedAssetsModule(
 				nitroConfig?.compressPublicAssets !== undefined,
 				compressedAssets,
