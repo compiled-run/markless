@@ -250,6 +250,7 @@ describe('renderMdxChild with async compiled artifacts', () => {
 		expect(html).toBe('<p>dark</p>');
 		expect(seen[0]?.streaming).toBeUndefined();
 		expect(seen[0]?.elementIdScope).toBe('m0:');
+		expect(seen[0]?.idPrefix).toBe('m0:');
 	});
 });
 

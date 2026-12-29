@@ -362,11 +362,13 @@ export async function renderMdxChild(
 	// spelled the way the counts it minted name them.
 	// The island's segment leads its minted element() ids: every island composes
 	// from its own root, and the page's client surface spells them under it too.
+	// As the prefix it leads the comments around the island's blocks, which its records name in page space.
 	const storageValue = (pageRenderContext as Record<string, unknown> | undefined)?.[
 		STORAGE_RENDER_CONTEXT_READER
 	];
 	const renderContext = marklessSsrRosterPositionContext({
 		elementIdScope: child.hostPrefix,
+		idPrefix: child.hostPrefix,
 		...(storageValue ? { [STORAGE_RENDER_CONTEXT_READER]: storageValue } : {}),
 	});
 	const rendered = await renderWithMdxChildren(component, props, child, renderContext);
@@ -927,7 +929,6 @@ const MDX_NESTED_RECORD_KEYS = [
 	'asyncReads',
 	'inputGraphReads',
 	'composedGraphProps',
-	'idrefSites',
 	'locators',
 	'events',
 	'domUpdates',

@@ -1,0 +1,20 @@
+import TryArm from './try-arm.tsui';
+import Presses from './presses.tsui';
+import { computed } from '@markless/core';
+
+// A component's own @if inside this component's @try, beside a @try of its own.
+export default function TryArmHost() @{
+	const title = computed(async () => await Promise.resolve('Hosted'));
+
+	<article>
+		@try {
+			<div>
+				<h3>{title}</h3>
+				<Presses />
+			</div>
+		} @pending {
+			<em>Waiting</em>
+		}
+		<TryArm />
+	</article>
+}
