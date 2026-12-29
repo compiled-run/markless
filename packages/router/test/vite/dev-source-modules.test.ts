@@ -24,7 +24,7 @@ async function devSourceModuleHandler(root: string): Promise<MiddlewareHandler> 
 		root,
 		configFile: false,
 		logLevel: 'silent',
-		server: { middlewareMode: true, ws: false },
+		server: { middlewareMode: true, watch: null, ws: false },
 	});
 	onTestFinished(close);
 	const plugins = router().flat() as Array<{

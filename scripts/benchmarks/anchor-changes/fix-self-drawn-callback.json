@@ -66,7 +66,7 @@
 				"docs /",
 				"jsGzipBytes"
 			],
-			"delta": 55,
+			"delta": 24,
 			"reason": "the code that composes and resumes records keeps and matches the prop name that only a component that renders itself writes",
 			"date": "2026-12-29"
 		},
@@ -78,7 +78,7 @@
 				"docs /concepts/state",
 				"jsGzipBytes"
 			],
-			"delta": 55,
+			"delta": 24,
 			"reason": "the code that composes and resumes records keeps and matches the prop name that only a component that renders itself writes",
 			"date": "2026-12-29"
 		},
@@ -90,7 +90,7 @@
 				"docs /ui/accordion",
 				"jsGzipBytes"
 			],
-			"delta": 55,
+			"delta": 24,
 			"reason": "the code that composes and resumes records keeps and matches the prop name that only a component that renders itself writes",
 			"date": "2026-12-29"
 		},
@@ -114,7 +114,7 @@
 				"docs / scroll",
 				"jsGzipBytes"
 			],
-			"delta": 1530,
+			"delta": 1550,
 			"reason": "the playground's compiler learned to follow props and callbacks through every level of a component that renders itself",
 			"date": "2026-12-29"
 		},
@@ -126,7 +126,7 @@
 				"docs /concepts/state scroll",
 				"jsGzipBytes"
 			],
-			"delta": 1530,
+			"delta": 1550,
 			"reason": "the playground's compiler learned to follow props and callbacks through every level of a component that renders itself",
 			"date": "2026-12-29"
 		}

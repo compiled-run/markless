@@ -990,7 +990,7 @@ export const guides: Readonly<Record<string, GuideSource>> = {
 	},
 	MARKLESS_SERVER_ONLY_PROP_BROWSER_READ: {
 		summary: "Code that runs in the browser reads a page's http prop.",
-		what: "A page's `http` prop holds the request, with its cookies and headers. It exists only while the page renders on the server. Here an event handler, an `attach`, a `computed()` the browser re-runs, or markup the browser rebuilds reads it. Whatever browser code reads is written into the page's HTML, so this would send the visitor's cookies and headers along with the page.",
+		what: "A page's `http` prop holds the request, with its cookies and headers. It exists only while the page renders on the server. Here an event handler, an `attach`, a `computed()` the browser re-runs, or the page's own markup reads it, for example in an `@if`. Whatever browser code and markup read is written into the page's HTML, so this would send the visitor's cookies and headers along with the page.",
 		how: 'Read `http` in the page body, which runs only on the server. If the browser needs one value from it, copy that value into `state()` there. This is also the way when you hand the value to a component that reads it in an `@if`: give the component the copy. An async `computed()` that loads data with it belongs in a file in `api/` instead: the route gets the same request on the server, with `locals`, and the `computed()` asks it with `fetch`.',
 		example: [
 			'export default function Search({ http }: PageProps) @{',

@@ -31,14 +31,23 @@ export async function resumeContainerEvent(input: {
 		) {
 			throw error;
 		}
-		// Firefox also fails every file still loading once the visitor leaves by a link or a form, and a reload would cancel that: there the server says whether the file is gone.
-		const url = /error loading .*: (\S+)$/.exec(failure)?.[1];
+		// Firefox and WebKit also fail every file still loading once the visitor leaves by a link or a form, and a reload would cancel that. There the browser's record of files tells: a file the server answered 404 is in it, one dropped on leaving has status 0 (Firefox) or no entry (WebKit).
+		// WebKit gives no status, so there the server is asked about every script; no answer counts as still there. A full record (250 files) has no entry of a failed file, and the page stays as it is.
 		if (
-			url &&
-			(await fetch(url, { method: 'HEAD', cache: 'no-store' }).then(
-				(answer) => answer.ok,
-				() => true,
-			))
+			/error loading|script failed/.test(failure) &&
+			!(
+				await Promise.all(
+					(performance.getEntriesByType('resource') as PerformanceResourceTiming[]).map(
+						({ name, responseStatus = 400 }) =>
+							!name.endsWith('.js') ||
+							responseStatus < 400 ||
+							fetch(name, { method: 'HEAD', cache: 'no-store' }).then(
+								(answer) => answer.ok,
+								() => true,
+							),
+					),
+				)
+			).includes(false)
 		)
 			throw error;
 		sessionStorage.mlChunkReload = failure;

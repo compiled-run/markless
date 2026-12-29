@@ -10,7 +10,11 @@ import {
 } from '../src/build/build-manifests.ts';
 import { MARKLESS_ASSETS, MARKLESS_EXECUTION_SIZES } from '../src/build/chunking.ts';
 import { MARKLESS_IMPORT_MAP_ASSET } from '../src/build/content-hash-names.ts';
-import { marklessBuildManifestDir, marklessToolingDir } from '../src/output-layout.ts';
+import {
+	marklessBuildManifestDir,
+	marklessToolingDir,
+	marklessToolingOutput,
+} from '../src/output-layout.ts';
 
 let root: string | undefined;
 afterEach(async () => {
@@ -22,6 +26,10 @@ test('build facts for .output/public land in .output/markless/build', () => {
 	expect(marklessToolingDir('/app/.output/public')).toBe('/app/.output/markless');
 	expect(marklessBuildManifestDir('/app/.output/public')).toBe('/app/.output/markless/build');
 	expect(marklessBuildManifestDir('/app/dist')).toBe('/app/markless/build');
+	const kept = (outDir: string) => marklessToolingDir(marklessToolingOutput(outDir, '/app'));
+	expect(kept('/app/dist')).toBe('/app/.output/markless');
+	expect(kept('/app/.output/public')).toBe('/app/.output/markless');
+	expect(kept('/app/.vercel/output/static')).toBe('/app/.vercel/output/markless');
 });
 
 test('facts leave the bundle in memory and are written beside the client output', async () => {

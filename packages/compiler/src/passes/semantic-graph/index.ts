@@ -68,6 +68,7 @@ import { collectElementRosterPositions } from './roster-position.ts';
 import { reachedSpreadHosts } from './spread-hosts.ts';
 import { moduleRelayedProps, relayCancelDiagnostics } from './relayed-props.ts';
 import { callbackProps } from './level-callbacks.ts';
+import { followPropsInLevelHandlers } from './level-prop-reads.ts';
 import {
 	callbackPropsFields,
 	callbackSlotPropsField,
@@ -153,7 +154,7 @@ import { collectBodyStateChanges, inlineNestedTemplateLocals, reportShownChanges
 import { readsHidingName } from './row-body-names.ts';
 import { collectComponentsWithoutBlock } from './component-without-block.ts';
 import { collectDirectEvalDiagnostics } from './direct-eval.ts';
-import { collectMarkupInCode, holdsMarkup } from './markup-in-code.ts';
+import { collectMarkupInCode, collectMarkupOutsideComponents, holdsMarkup } from './markup-in-code.ts';
 import { collectRenderPropCallDiagnostics } from './render-prop-calls.ts';
 import { parameterPropertyDiagnostics } from './parameter-properties.ts';
 import { mintAsyncBoundaryGates, mintGatesForInnerWaits, resolveBoundaryRunners } from '../public-render/boundary-runner.ts';
@@ -252,6 +253,8 @@ export function buildSemanticGraphSync(input: SemanticGraphInput): SemanticGraph
 		);
 	}
 	graph.moduleGraphInterface = collectModuleGraphInterface({ statements, state });
+	const outside = collectMarkupOutsideComponents({ program, source: state.source, filename: input.filename });
+	if (outside.length > 0) graph.markupOutsideComponents = outside;
 
 	for (const statement of statements) {
 		collectModuleScopeGraphCreation(statement, state);
@@ -340,6 +343,7 @@ export function buildSemanticGraphSync(input: SemanticGraphInput): SemanticGraph
 		sharedCallbackBindings: graph.sharedCallbackBindings,
 		importedModuleInterfaces: state.importedModuleInterfaces,
 	});
+	followPropsInLevelHandlers(state, callbacks);
 	collectImplicitFamilyScopeDiagnostics(state);
 	collectComputedWriteDiagnostics(state);
 	markUnshownBrowserWrites(state);
