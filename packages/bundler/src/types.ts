@@ -338,6 +338,8 @@ export type MarklessRolldownPluginApi = {
 	enableChunkImportMap: () => void;
 	/** A plugin whose documents carry every stylesheet their pages' code can load: a dynamic import then waits for none. */
 	deliverStylesheetsInDocuments: () => void;
+	/** A host plugin names the output folder whose tooling folder takes the build facts, when it is not the client output. */
+	writeBuildFactsBeside: (outDir: string) => void;
 	/** A host plugin names, per root-relative module id, the props browser code must never read. */
 	declareServerOnlyProps: (
 		resolve: (moduleId: string) => SemanticGraphInput['serverOnlyProps'],

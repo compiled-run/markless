@@ -28,6 +28,7 @@ export type InternalMarklessRolldownOptions = MarklessRolldownOptions & {
 	chunkImportMap?: boolean;
 	// The host's documents carry every stylesheet their pages' code can load.
 	documentStylesheets?: boolean;
+	buildFactsBeside?: string;
 	serverOnlyProps?: (moduleId: string) => SemanticGraphInput['serverOnlyProps'];
 	pageAddressProps?: (moduleId: string) => SemanticGraphInput['pageAddressProps'];
 	elementOnlyAttributes?: SemanticGraphInput['elementOnlyAttributes'];
