@@ -4126,6 +4126,8 @@ export type RuntimeDemandMapArtifact = {
 	readonly rowPropValues?: true;
 	/** A component of this module hands on a callback it may not have received to one that tells the difference; absent otherwise. */
 	readonly relayedCallbacks?: true;
+	/** An element in a `@for` row of this module has `el`, so the app's browser runtime must also find the rows of a list an arm shows; absent otherwise. */
+	readonly rowHandles?: true;
 	/** An element in a `@for` row of this module has `attach`, so the app's browser runtime must run row behaviors; absent otherwise. */
 	readonly rowBehaviors?: true;
 	/** An `@if`, `@switch` or `@try` arm of this module that the browser renders holds a component that seeds a `shared()` instance, so the parts rendered with it must read that seed; absent otherwise. */

@@ -7,6 +7,7 @@ import {
 	builtOnce,
 	cancelling,
 	closedLists,
+	heldRows,
 	lateRest,
 	mixedRows,
 	notedPanel,
@@ -36,6 +37,7 @@ const unbuildableApp = decidedAndTold(unbuildable, ['unbuiltRows']);
 const followedPanelApp = decidedAndTold(notedPanel('Tally', 'open'), ['armWidgets', 'widgets']);
 const cancellingApp = decidedAndTold(cancelling, ['blockCancels']);
 const pickedRowApp = decidedAndTold(pickedRow, ['rowPropValues']);
+const heldRowsApp = decidedAndTold(heldRows, ['rowHandles']);
 const relayedCallbackApp = decidedAndTold(relayedCallback, ['relayedCallbacks']);
 const closedListsApp = decidedAndTold(closedLists, ['closedRowLists']);
 const lateRestApp = decidedAndTold(lateRest, ['lateSpreads']);
@@ -49,6 +51,7 @@ test.each([
 	['attach on an element in a @for row', attachedApp],
 	['a list that cannot build a new row', unbuildableApp],
 	['a row component handed a value of page state and the row', pickedRowApp],
+	['an element handle on the rows of a @for', heldRowsApp],
 	['a received callback handed on to a component that tests it', relayedCallbackApp],
 	['a handler that cancels in an @if', cancellingApp],
 	['a list row whose component holds a list in an @if', closedListsApp],

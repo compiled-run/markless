@@ -187,6 +187,12 @@ export function createMarklessRolldownPlugin(input: {
 		return false;
 	}
 
+	// Some compiled module of this build binds an element handle in a @for row.
+	function rowHandles() {
+		for (const map of runtimeDemandMaps()) if (map?.rowHandles) return true;
+		return false;
+	}
+
 	// Some compiled module of this build has attach on an element in a @for row.
 	function rowBehaviors() {
 		for (const manifest of state.moduleMetadata.symbolClaimManifests())
@@ -338,6 +344,7 @@ export function createMarklessRolldownPlugin(input: {
 			nestedRowCollections,
 			rowPropValues,
 			relayedCallbacks,
+			rowHandles,
 			rowBehaviors,
 			freshSharedSeeds,
 			unbuiltRows,
