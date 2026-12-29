@@ -20,8 +20,8 @@ export type PageValues = {
 	}>;
 };
 
-/** The path that asks the page at `pathname` for the named values. `~` stands for `%`, which some proxies decode in a path. */
-export function pageValuesPath(graphNodeIds: Iterable<string>, pathname: string): string {
+/** The path that asks the page at `pathname`, in the site's folder `folder`, for the named values. `~` stands for `%`, which some proxies decode in a path. */
+export function pageValuesPath(graphNodeIds: Iterable<string>, pathname: string, folder = ''): string {
 	const names = [...graphNodeIds].map((id) => encodeURIComponent(id).replace(/~/g, '%7E').replace(/%/g, '~'));
-	return `${PAGE_VALUES_PATH_PREFIX}/${names.join(',')}${pathname}`;
+	return `${folder}${PAGE_VALUES_PATH_PREFIX}/${names.join(',')}${pathname}`;
 }

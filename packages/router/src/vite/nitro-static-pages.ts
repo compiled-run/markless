@@ -3,6 +3,7 @@ import { joinURL, parseURL } from 'ufo';
 import { listFiles, readTextFiles } from '@markless/bundler/rolldown';
 import {
 	buildRouteManifestFromFileIds,
+	manifestUnderBase,
 	matchRouteManifest,
 	type RouteManifest,
 } from '../route-manifest.ts';
@@ -47,8 +48,9 @@ export function staticPagesModule(root: string, mode: 'path' | 'hash' = 'path') 
 		async setup({ options, logger, hooks }: StaticPagesNitro) {
 			if (!options.static || options.preset === 'nitro-prerender') return;
 			const files = await listFiles(join(root, 'pages')).catch(() => []);
-			const manifest = buildRouteManifestFromFileIds(
-				files.map((file) => join('pages', file)),
+			const manifest = manifestUnderBase(
+				buildRouteManifestFromFileIds(files.map((file) => join('pages', file))),
+				options.baseURL,
 			);
 			const { notFound } = manifest.statusPages;
 			const failures = new Map<string, string>();
