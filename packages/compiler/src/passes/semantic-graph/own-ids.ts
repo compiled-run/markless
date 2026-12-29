@@ -8,6 +8,7 @@ import type {
 import { PROTOCOL_PROP_GRAPH_NODE_PREFIX } from '@markless/serializer';
 import { importedEdgeComponent } from '../link/component-target.ts';
 import { elementOwnIds } from '../public-render/residue-reader.ts';
+import { nestedChunkIds } from '../public-render/row-surroundings.ts';
 import { childrenProjectionChain, enclosingProjectingEdgeIds } from '../public-render/shared-seed-pass.ts';
 import { subtreeRootComponents } from './collect-shared.ts';
 
@@ -33,6 +34,10 @@ export type OwnIdFacts = {
 	readonly ofEdge: (edge: SemanticComponentEdge) => ReadonlyArray<OwnId>;
 	/** The elements a component puts a made-up id on, whatever its caller hands it. */
 	readonly withoutOwnId: (componentName: string) => ReadonlyArray<string>;
+	/** The elements of a widget around the component that it, or a child it places, carries or names. */
+	readonly namesElements: (componentName: string) => ReadonlyArray<string>;
+	/** The blocks and lists of the component, which the browser can draw by themselves, that hold a part of a widget that starts outside them. */
+	readonly partsDrawnLater: (componentName: string) => ReadonlyArray<string>;
 	/** Pairs of placements of one element, each in another branch, that do not give it the same id. */
 	readonly disagreements: ReadonlyArray<OwnIdDisagreement>;
 	/** What a placement's id is read from, where that can change and the element is drawn again without what names it. */
@@ -41,6 +46,8 @@ export type OwnIdFacts = {
 	readonly hidesOwnId: (edge: SemanticComponentEdge) => boolean;
 	/** The widget families every rendered instance of the component starts. */
 	readonly startedBy: (componentName: string) => ReadonlyArray<string>;
+	/** The widget families one placement starts, for what is written into it. */
+	readonly startedByEdge: (edge: SemanticComponentEdge) => ReadonlyArray<string>;
 };
 
 export type OwnIdDisagreement = {
@@ -132,6 +139,57 @@ export function collectOwnIds(graph: Graph, importedModuleInterfaces: ImportedIn
 		];
 	}
 
+	const namedBy = (edge: SemanticComponentEdge): ReadonlyArray<string> =>
+		edge.importSource ? (imported(edge)?.namesElements ?? []) : namesElements(edge.childComponentName);
+	const named = new Map<string, Set<string>>();
+	function namesElements(componentName: string): ReadonlyArray<string> {
+		if (named.size === 0) {
+			for (const name of [...chunks.map((chunk) => chunk.componentName), ...graph.componentEdges.map((edge) => edge.parentComponentName)]) named.set(name, new Set());
+			for (const chunk of chunks) for (const handle of sharedHandlesOf(chunk)) named.get(chunk.componentName)!.add(handle);
+			// Until nothing is added, so components that place each other all pass on the whole of it.
+			for (let grew = true; grew; ) {
+				grew = false;
+				for (const edge of graph.componentEdges) {
+					const known = named.get(edge.parentComponentName)!;
+					for (const handle of namedBy(edge)) {
+						if (known.has(handle) || !reachesCaller(edge, handle)) continue;
+						known.add(handle);
+						grew = true;
+					}
+				}
+			}
+		}
+		return [...(named.get(componentName) ?? [])];
+	}
+
+	const heldBy = new Map(
+		chunks.flatMap((chunk) =>
+			chunk.slots.flatMap((slot) => nestedChunkIds(slot).map((id) => [id, { chunkId: chunk.id, drawnBy: drawnBy(slot) }] as const)),
+		),
+	);
+	/** The blocks and lists around this chunk that the browser can draw by themselves. */
+	function drawnAlone(chunkId: string | undefined): ReadonlyArray<string> {
+		const found: string[] = [];
+		for (let held = heldBy.get(chunkId!); held; held = heldBy.get(held.chunkId)) if (held.drawnBy !== undefined) found.push(held.drawnBy);
+		return found;
+	}
+	const chunkOf = (edge: SemanticComponentEdge): string | undefined =>
+		chunks.find((chunk) => chunk.slots.some((slot) => slot.kind === 'child-component' && slot.componentEdgeId === edge.id))?.id;
+	const partsDrawnLater = perComponent((componentName): string[] => [
+		...new Set([
+			...chunks.flatMap((chunk) => (chunk.componentName === componentName && sharedHandlesOf(chunk).length > 0 ? drawnAlone(chunk.id) : [])),
+			...graph.componentEdges.flatMap((edge) =>
+				edge.parentComponentName === componentName
+					? namedBy(edge).flatMap((handle) => {
+							const widget = widgetOf(edge, handle);
+							const beside = widget ? drawnAlone(chunkOf(widget)) : [];
+							return drawnAlone(chunkOf(edge)).filter((id) => !beside.includes(id));
+						})
+					: [],
+			),
+		]),
+	]);
+
 	const inBranches = graph.componentEdges.filter((edge) => edge.branchArms?.length);
 	const disagreementsOf = new Map<SemanticComponentEdge, OwnIdDisagreement[]>();
 	/** What names the element is written once for every branch, so an id only some branches give it cannot be used. */
@@ -198,7 +256,10 @@ export function collectOwnIds(graph: Graph, importedModuleInterfaces: ImportedIn
 	return {
 		ofComponent,
 		startedBy,
+		startedByEdge,
 		withoutOwnId,
+		namesElements,
+		partsDrawnLater,
 		changingId: (edge) =>
 			givenIds(edge)
 				.filter((id) => !disagrees(edge, id[0]))
@@ -222,6 +283,29 @@ export function collectOwnIds(graph: Graph, importedModuleInterfaces: ImportedIn
 				),
 			),
 	};
+}
+
+/** The block or list a slot draws by itself. */
+function drawnBy(slot: Graph['markup']['chunks'][number]['slots'][number]): string | undefined {
+	if (slot.kind === 'branch') return slot.branchSiteId;
+	if (slot.kind === 'repeat') return slot.repeatId;
+	return slot.kind === 'async' ? slot.boundaryId : undefined;
+}
+
+/** Every shared() element this chunk's own markup carries or names. */
+function sharedHandlesOf(chunk: Graph['markup']['chunks'][number]): ReadonlyArray<string> {
+	return chunk.slots
+		.flatMap((slot) =>
+			slot.kind === 'attribute' ? [slot.residue] : slot.kind === 'dynamic-host' ? slot.attributeSlots.map(({ residue }) => residue) : [],
+		)
+		.flatMap((residue) =>
+			residue.kind === 'element-handle-id'
+				? [residue.handleGraphNodeId]
+				: residue.kind === 'element-handle-id-list'
+					? residue.handleGraphNodeIds
+					: [],
+		)
+		.filter((handle) => handle.startsWith('shared:'));
 }
 
 /** One answer per component; one that places itself answers nothing for the inner copy. */
