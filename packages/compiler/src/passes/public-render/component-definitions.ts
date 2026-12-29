@@ -41,6 +41,8 @@ import {
 	projectsElementsIntoRows,
 	spreadsInRows,
 	spreadsAttributes,
+	drawsSelectOptions,
+	placesInSelect,
 	sameModuleComponentMap,
 	staticHostLocators,
 } from './shared.ts';
@@ -415,6 +417,8 @@ export function collectPublicRenderComponentDefinitions(
 				...(edges.some((edge) => edge.props.some((prop) => prop.kind === 'spread')) ? { spreadsProps: true } : {}),
 				// A build-time gate: only a module that spreads attributes hands the renderer the camelCase name table.
 				...(spreadsAttributes(input.renderData.chunks) ? { spreadsAttributes: true } : {}),
+				// A build-time gate: only such a component is handed the code that matches options to a select elsewhere.
+				...(drawsSelectOptions(chunks) || placesInSelect(input, componentName) ? { drawsSelectOptions: true } : {}),
 				...rootPropEvents(componentName),
 				// This component carries these families' cells so a page that renders
 				// no designated root still has them, but composes as a part of the

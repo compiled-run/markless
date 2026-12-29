@@ -284,7 +284,7 @@ function liveContent(
 	let holdsNestedList = false;
 	for (const slot of slotsInWriteOrder(chunk)) {
 		if (slot.kind === 'text' || slot.kind === 'attribute') {
-			if (slot.kind === 'attribute' && slot.selectedOption) continue;
+			if (slot.kind === 'attribute' && (slot.selectedOption || slot.optionValue)) continue;
 			const value =
 				mintableSlotValue(slot) ??
 				expressionSlotValue(

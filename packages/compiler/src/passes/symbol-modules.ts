@@ -2205,6 +2205,7 @@ function renderChunkParts(
 		for (const slot of chunk.slots.filter(
 			(candidate) => candidate.staticIndex === staticIndex,
 		)) {
+			if (slot.kind === 'attribute' && slot.optionValue) continue;
 			if (slot.kind === 'attribute' && slot.selectedOption) {
 				const selected = selectedOptionPart(slot.selectedOption, scope, asyncComputedNodeIds);
 				if (!selected || (child?.imported && selected.selected.some((operand) => 'read' in operand)))
@@ -2294,6 +2295,7 @@ function renderChunkParts(
 					for (const rowSlot of row.slots.filter(
 						(candidate) => candidate.staticIndex === rowIndex,
 					)) {
+						if (rowSlot.kind === 'attribute' && rowSlot.optionValue) continue;
 						if (rowSlot.kind === 'attribute' && rowSlot.selectedOption) {
 							const selected = selectedOptionPart(
 								rowSlot.selectedOption,

@@ -94,6 +94,7 @@ export type PrerenderRenderData = SsrRenderData & {
 export type PrerenderDataDefinition = {
 	readonly name: string;
 	readonly attributeName?: (name: string) => string;
+	readonly selectOptions?: RenderSsrDataInput['selectOptions'];
 	readonly state: ProtocolStatePayload;
 	readonly view: import('@markless/serializer').ProtocolViewPayload;
 	readonly rootChunkId: string;
@@ -1587,6 +1588,7 @@ export function evaluatePrerenderDataComponent(input: {
 					renderSsrData({
 						renderData,
 						attributeName: definition.attributeName,
+						selectOptions: definition.selectOptions,
 						idPrefix: input.idPrefix,
 						projectionSegment: definition.rowHosts?.segment,
 						rowSegment: marklessRowPath,
@@ -1883,38 +1885,41 @@ export function evaluatePrerenderDataComponent(input: {
 						},
 					}),
 					(rendered) => {
-						const view = structuredClone(definition.view) as SsrComposableView;
-						input.placeBranches?.(view as never);
-						const composition = (definition.rowHosts?.compose ?? marklessSsrComposeView)(
-							rendered.structure,
-							view,
-							children,
-							asyncSnapshots,
-							input.idPrefix,
-						);
-						const output = {
-							html: rendered.html,
-							state: marklessSsrAttachSnapshots(
-								marklessComposeState(state, children),
+						const compose = () => {
+							const view = structuredClone(definition.view) as SsrComposableView;
+							input.placeBranches?.(view as never);
+							const composition = (definition.rowHosts?.compose ?? marklessSsrComposeView)(
+								rendered.structure,
+								view,
+								children,
 								asyncSnapshots,
-							),
-							view: {
-								...composition.view,
-								branches: marklessSsrMergeBranches(
-									composition.view.branches,
-									branches,
+								input.idPrefix,
+							);
+							const output = {
+								html: rendered.html,
+								state: marklessSsrAttachSnapshots(
+									marklessComposeState(state, children),
+									asyncSnapshots,
 								),
-							},
-							structure: rendered.structure,
-							structureTokens: rendered.structureTokens,
-							elementCount: composition.elementCount,
-							propEvents: definition.propEvents ?? [],
-							externalSymbolIds: composition.externalSymbolIds,
-							m(graphProps: ComposeGraphProps, instancePath?: string) {
-								marklessSsrRemapGraphOutput(output, graphProps, instancePath);
-							},
+								view: {
+									...composition.view,
+									branches: marklessSsrMergeBranches(
+										composition.view.branches,
+										branches,
+									),
+								},
+								structure: rendered.structure,
+								structureTokens: rendered.structureTokens,
+								elementCount: composition.elementCount,
+								propEvents: definition.propEvents ?? [],
+								externalSymbolIds: composition.externalSymbolIds,
+								m(graphProps: ComposeGraphProps, instancePath?: string) {
+									marklessSsrRemapGraphOutput(output, graphProps, instancePath);
+								},
+							};
+							return output;
 						};
-						return output;
+						return marklessThen(definition.selectOptions?.settle(input.props), compose);
 					},
 				);
 			},

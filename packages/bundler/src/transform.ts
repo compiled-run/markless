@@ -1602,6 +1602,7 @@ async function prerenderDataModuleSource(
 	const componentEntries: Array<{ name: string; data: string; functions: string[] }> = [];
 	const rowHostImports = new Set<keyof typeof ROW_HOST_MODULES>();
 	let namesAttributes = false;
+	let matchesOptions = false;
 	let routesSpreads = false;
 	let filesRowSpreads = false;
 	let filesOwnIds = false;
@@ -1618,6 +1619,7 @@ async function prerenderDataModuleSource(
 			projectsIntoRows,
 			passesRowValues,
 			spreadsAttributes,
+			drawsSelectOptions,
 			spreadsProps,
 			spreadsInRows,
 			partsDrawnLater,
@@ -1626,6 +1628,7 @@ async function prerenderDataModuleSource(
 			readonly projectsIntoRows?: boolean;
 			readonly passesRowValues?: boolean;
 			readonly spreadsAttributes?: boolean;
+			readonly drawsSelectOptions?: boolean;
 			readonly spreadsProps?: boolean;
 			readonly spreadsInRows?: boolean;
 			readonly partsDrawnLater?: ReadonlyArray<string>;
@@ -1711,6 +1714,7 @@ async function prerenderDataModuleSource(
 			: projectsIntoRows && 'marklessRowHosts';
 		if (rowHosts) rowHostImports.add(rowHosts);
 		if (spreadsAttributes) namesAttributes = true;
+		if (drawsSelectOptions) matchesOptions = true;
 		if (spreadsProps) routesSpreads = true;
 		if (spreadsInRows) filesRowSpreads = true;
 		const givesOwnIds = record.edges?.some((edge) => edge.ownIds) === true;
@@ -1724,6 +1728,7 @@ async function prerenderDataModuleSource(
 			...(reader ? [`readResidue:${reader}`] : []),
 			...(rowHosts ? [`rowHosts:${rowHosts}`] : []),
 			...(spreadsAttributes ? ['attributeName:marklessAttributeName'] : []),
+			...(drawsSelectOptions ? ['selectOptions:marklessSelectOptions'] : []),
 			...(spreadsProps ? ['spreadRoutes:marklessSpreadRoutes'] : []),
 			...(spreadsInRows ? ['rowSpreads:marklessRowSpreads'] : []),
 			...(givesOwnIds ? ['fileOwnIds:marklessFileOwnIds'] : []),
@@ -1794,6 +1799,7 @@ async function prerenderDataModuleSource(
 		...(namesAttributes
 			? ["import { marklessAttributeName } from '@markless/web/fns/attribute-name';"]
 			: []),
+		...(matchesOptions ? ["import { marklessSelectOptions } from '@markless/web/fns/select-options';"] : []),
 		...(filesRowSpreads ? ["import { marklessRowSpreads } from '@markless/web/fns/row-spreads';"] : []),
 		...(filesOwnIds ? ["import { marklessFileOwnIds } from '@markless/web/fns/own-ids';"] : []),
 		...(findsRoots ? ["import { marklessRootsWithin } from '@markless/web/fns/roots-within';"] : []),

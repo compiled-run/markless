@@ -984,6 +984,8 @@ export type ModuleGraphInterfaceArtifact = {
 			readonly idleRecords?: true;
 			/** This component or one it renders handles a field's `input` or `change`. */
 			readonly editRecords?: true;
+			/** It puts its `{children}` in a select with a value, itself or through one it hands them to. */
+			readonly childrenInSelect?: true;
 			/** This component or one it renders carries an `overlay` mark. */
 			readonly overlayRecords?: true;
 			/** The ids it puts on elements a shared() handle names, in its own markup or through a child it places. */
@@ -2599,6 +2601,7 @@ export type SemanticMarkupSlot = SemanticMarkupLocatedSlot &
 				readonly kind: 'text';
 				readonly residue: SemanticMarkupResidue;
 				readonly raw?: boolean;
+				readonly selectValue?: SelectedOptionOperands[number];
 				/** In a `<style>`, whose text a browser reads as written. */
 				readonly inStyle?: boolean;
 				/** The interpolation as a tree, for native builds only (`nativeFacts`). */
@@ -2616,6 +2619,8 @@ export type SemanticMarkupSlot = SemanticMarkupLocatedSlot &
 				// An option's `selected`, true when its select's value names it: read once as the
 				// option is drawn, since a later change writes `select.value` itself.
 				readonly selectedOption?: SelectedOptionOperands;
+				/** On an option written outside its select: what names it, the first of these that is there. */
+				readonly optionValue?: ReadonlyArray<SelectedOptionOperands[number] & { readonly raw?: true }>;
 				/** That comparison as a tree, for native builds only (`nativeFacts`). */
 				readonly nativeExpression?: SemanticExpression;
 				readonly directClassMatch?: {
@@ -2647,6 +2652,10 @@ export type SemanticMarkupSlot = SemanticMarkupLocatedSlot &
 				readonly childComponentName: string;
 				readonly childTemplateId: string;
 				readonly projectionChunkId?: string;
+				/** The value of the `<select>` this stands in, which the options it brings are matched against. */
+				readonly selectValue?: SelectedOptionOperands[number];
+				/** The child puts its children in a select, so they are drawn where it places them. */
+				readonly drawnInPlace?: true;
 		  }
 		| {
 				readonly kind: 'branch';

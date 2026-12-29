@@ -186,3 +186,57 @@ test('an @if that opens writes the mark on the options, and only a page with suc
 	expect(listed).toContain('{ "selected": [{ "read": { "graphNodeId": "state:size", "path": [] } }, { "itemPath": [] }] }');
 	expect(await pageUpdates('<select><option value="s">Small</option></select>')).not.toContain('elected');
 });
+
+const placed = (chunk: { readonly slots: ReadonlyArray<SemanticMarkupSlot> }) =>
+	chunk.slots.flatMap((slot) => ('selectValue' in slot && slot.selectValue ? [slot.selectValue] : []));
+const optionValues = (chunk: { readonly slots: ReadonlyArray<SemanticMarkupSlot> }) =>
+	chunk.slots.flatMap((slot) => (slot.kind === 'attribute' && slot.optionValue ? [slot.optionValue] : []));
+const size = { kind: 'graph-read', graphNodeId: 'state:size', path: [] };
+
+test('an option written outside a select has a slot for its mark, one in a select or a datalist does not', async () => {
+	const given = (await chunks('<Menu><option value="s">Small</option><option>{size}</option></Menu>')).find(
+		({ kind }) => kind === 'component-projection',
+	)!;
+	expect(optionValues(given)).toEqual([[{ literal: 's' }], [size]]);
+	for (const tag of ['select', 'datalist'])
+		expect(
+			optionValues(await template(`<${tag}><option value="s">Small</option><option>{size}</option></${tag}>`)),
+		).toEqual([]);
+});
+
+test('a component in a select is told its value, one beside it is not', async () => {
+	const chunk = await template('<Beside /><select value={size}><Choice /></select><select><Choice /></select>');
+	expect(placed(chunk)).toEqual([size]);
+	expect(placed(await template('<select value="m"><Choice /></select>'))).toEqual([{ literal: 'm' }]);
+});
+
+test('children are drawn where a component puts them only when that is one select and they are read nowhere else', async () => {
+	const drawnInPlace = async (body: string) => {
+		const { semanticGraph } = await compileTsrxModule({
+			filename: 'src/Menu.tsui',
+			source: `
+function Pick({ children, value }) @{
+	<div>${body}</div>
+}
+function Outer({ children }) @{
+	<p><Pick value="s">{children}</Pick></p>
+}
+export default function Page() @{
+	<main><Outer><option>s</option></Outer></main>
+}
+`,
+			symbols: [],
+		});
+		return semanticGraph.markup.chunks.flatMap(({ slots }) =>
+			slots.flatMap((slot) => (slot.kind === 'child-component' && slot.drawnInPlace ? [slot.childComponentName] : [])),
+		);
+	};
+	const select = '<select value={value}>{children}</select>';
+	expect(await drawnInPlace(select)).toEqual(['Pick', 'Outer']);
+	expect(await drawnInPlace(`@if (children) { <b>some</b> } ${select}`)).toEqual(['Pick', 'Outer']);
+	expect(await drawnInPlace(`@if (value) { ${select} } @else { <select multiple>{children}</select> }`)).toEqual(['Pick', 'Outer']);
+	expect(await drawnInPlace(`${select}${select}`)).toEqual([]);
+	expect(await drawnInPlace(`<b title={children}>x</b>${select}`)).toEqual([]);
+	expect(await drawnInPlace('<select>{children}</select>')).toEqual([]);
+	expect(await drawnInPlace('<ul>{children}</ul>')).toEqual([]);
+});

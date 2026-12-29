@@ -1,0 +1,33 @@
+import { state } from '@markless/core';
+import { Choice, Filled, Picker } from './choice.tsui';
+
+function Own({ label }: { label: string }) @{
+	<option>{label}</option>
+}
+
+export default function SelectOptionsFromComponent() @{
+	const name = state('Ann');
+	let open = state(true);
+	const people = state([{ id: 1, name: 'Ann' }]);
+
+	<main>
+		<button type="button" data-toggle onClick={() => (open = !open)}>toggle</button>
+		<select data-name="own" value={name}><option>Zoe</option><Own label={name} /></select>
+		<select data-name="file" value={name}><option>Zoe</option><Choice label={name} /></select>
+		<select data-name="list" value={name}><option>Zoe</option>@for (const person of people; key person.id) { <Choice label={person.name} /> }</select>
+		<select data-name="block" value={name}><option>Zoe</option>@if (open) { <option>{name}</option> }</select>
+		<select data-name="blockPart" value={name}><option>Zoe</option>@if (open) { <Choice label={name} /> }</select>
+		<Picker name="wrapped" value={name}><option>{name}</option></Picker>
+		<Picker name="wrappedPart" value={name}><Choice label={name} /></Picker>
+		<Filled name="filled" value={name} />
+		@if (open) { <select data-name="arm" value={name}><option>Zoe</option><Choice label={name} /></select> }
+		<ul>
+			@for (const person of people; key person.id) {
+				<li><select data-name="row" value={person.name}><option>Zoe</option><Choice label={person.name} /></select>
+					<Filled name="rowFilled" value={person.name} />
+					<Picker name="rowWrapped" value={person.name}><Choice label={person.name} /></Picker>
+				</li>
+			}
+		</ul>
+	</main>
+}

@@ -86,6 +86,8 @@ import {
 	projectsElementsIntoRows,
 	rendersTryInRows,
 	spreadsAttributes,
+	drawsSelectOptions,
+	placesInSelect,
 	moduleScopeDeclarations,
 	sharedPageNodes,
 } from './shared.ts';
@@ -523,6 +525,7 @@ export function emitPublicSsrRenderModule(
 		...emitCatalogHelperImports(helperReferenceSource, [
 			{ module: 'ssr-data', names: ['renderSsrData'] },
 			{ module: 'attribute-name', names: ['marklessAttributeName'] },
+			{ module: 'select-options', names: ['marklessSelectOptions', 'marklessSelectSeeds'] },
 			{
 				module: 'row-qualified-view',
 				names: ['marklessSsrRowQualifiedView', 'marklessRowProjectionSegment'],
@@ -1275,6 +1278,7 @@ function emitSsrDataLines(
 			? `marklessSsrWidgetPlaces(marklessSsrRenderContext,[${places.reverse().join(',')}])`
 			: 'marklessSsrRenderContext';
 	};
+	const selectOptions = drawsSelectOptions(chunks) || placesInSelect(input, componentName);
 	const childCases = edges.flatMap((edge) => {
 		const component = referenceByName.get(edgeReferenceKey(edge));
 		if (!component) return [];
@@ -1490,12 +1494,13 @@ function emitSsrDataLines(
 					// composes around its own children: that one renders inside this
 					// render from props this body already computed, so it stays on the
 					// instance it was composed in.
-					projectedEdgeIds.has(edge.id) ||
-					rowProjectedEdgeIds.has(edge.id) ||
-					instanceOnlyEdgeIds.has(edge.id) ||
-					(projectionChunkId !== undefined && !childrenRootEdgeIds.includes(edge.id))
-						? ',sharedSeeds:marklessSsrDataContext.sharedSeeds'
-						: ''
+					childSeedsField(
+						projectedEdgeIds.has(edge.id) ||
+							rowProjectedEdgeIds.has(edge.id) ||
+							instanceOnlyEdgeIds.has(edge.id) ||
+							(projectionChunkId !== undefined && !childrenRootEdgeIds.includes(edge.id)),
+						selectOptions,
+					)
 				}});if(!marklessSsrChildOutput)throw new Error('MARKLESS_SSR_DATA_CHILD_RENDER_MISSING: <${edge.childComponentName} /> has nothing to show. The file it comes from exports no component with an @{ ... } body.');${refusal}marklessSsrChildren.push({...marklessSsrPlacedChild,output:marklessSsrChildOutput,callbackProps:marklessSsrChildProps.__marklessSsrCallbacks??{}});return marklessSsrChildOutput;}`,
 		];
 	});
@@ -1784,8 +1789,8 @@ function emitSsrDataLines(
 		// A component placed inside a widget root renders that widget's parts from
 		// its own template, and their seed pass reads this context, not the values map.
 		`const marklessSsrRendered=await renderSsrData({renderData:{...marklessRenderData,root:{componentName:${JSON.stringify(componentName)},templateId:${JSON.stringify(`template:${componentName}`)}}},idPrefix:marklessSsrIdPrefix,${
-			childCases.length > 0 ? 'sharedSeeds:marklessSsrRenderContext?.sharedSeeds,' : ''
-		}${projectsElementsIntoRows(chunks, input.protocolView) ? 'projectionSegment:marklessRowProjectionSegment,' : ''}${rendersTryInRows(chunks) ? 'rowSegment:marklessSsrRowSegment,' : ''}${spreadsAttributes(input.renderData.chunks) ? 'attributeName:marklessAttributeName,' : ''}read:marklessSsrReadData,selectBranchArm:(marklessSsrDataSlot,marklessSsrDataContext)=>{${localLines.join('')}switch(marklessSsrDataSlot.branchSiteId){${branchCases.join('')}default:throw new Error('MARKLESS_SSR_DATA_BRANCH_MISSING: '+marklessSsrDataSlot.branchSiteId);}},${
+			childCases.length > 0 || selectOptions ? 'sharedSeeds:marklessSsrRenderContext?.sharedSeeds,' : ''
+		}${projectsElementsIntoRows(chunks, input.protocolView) ? 'projectionSegment:marklessRowProjectionSegment,' : ''}${rendersTryInRows(chunks) ? 'rowSegment:marklessSsrRowSegment,' : ''}${spreadsAttributes(input.renderData.chunks) ? 'attributeName:marklessAttributeName,' : ''}${selectOptions ? 'selectOptions:marklessSelectOptions,' : ''}read:marklessSsrReadData,selectBranchArm:(marklessSsrDataSlot,marklessSsrDataContext)=>{${localLines.join('')}switch(marklessSsrDataSlot.branchSiteId){${branchCases.join('')}default:throw new Error('MARKLESS_SSR_DATA_BRANCH_MISSING: '+marklessSsrDataSlot.branchSiteId);}},${
 			repeatCases.length > 0
 				? `repeatItems:(marklessSsrDataSlot,marklessSsrDataContext)=>{${localLines.join('')}switch(marklessSsrDataSlot.repeatId){${repeatCases.join('')}default:throw new Error('MARKLESS_SSR_DATA_REPEAT_MISSING: '+marklessSsrDataSlot.repeatId);}},`
 				: ''
@@ -1793,9 +1798,15 @@ function emitSsrDataLines(
 			seedCases.length > 0
 				? `seedChild:async(marklessSsrDataSlot,marklessSsrDataContext)=>{const marklessSsrSeeds=new Map(marklessSsrDataContext.sharedSeeds??[]);${localLines.join('')}switch(marklessSsrDataSlot.componentEdgeId){${seedCases.join('')}}return marklessSsrSeeds;},`
 				: ''
-		}renderChild:async(marklessSsrDataSlot,marklessSsrDataContext)=>{${localLines.join('')}switch(marklessSsrDataSlot.componentEdgeId){${childCases.join('')}default:throw new Error('MARKLESS_SSR_DATA_CHILD_MISSING: '+marklessSsrDataSlot.componentEdgeId);}}});`,
+		}renderChild:async(marklessSsrDataSlot,marklessSsrDataContext)=>{${localLines.join('')}switch(marklessSsrDataSlot.componentEdgeId){${childCases.join('')}default:throw new Error('MARKLESS_SSR_DATA_CHILD_MISSING: '+marklessSsrDataSlot.componentEdgeId);}}});${placesInSelect(input, componentName) ? 'await marklessSelectOptions.settle(marklessSsrProps);' : ''}`,
 		],
 	};
+}
+
+function childSeedsField(ownInstance: boolean, selectOptions: boolean): string {
+	const own = 'marklessSsrDataContext.sharedSeeds';
+	if (selectOptions) return `,sharedSeeds:marklessSelectSeeds(${ownInstance ? own : 'marklessSsrRenderContext?.sharedSeeds'},${own})`;
+	return ownInstance ? `,sharedSeeds:${own}` : '';
 }
 
 // A <title> shows a comment as text, so the children it holds come without the ones in front of their texts.
