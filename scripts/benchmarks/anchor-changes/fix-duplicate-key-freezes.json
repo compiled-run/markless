@@ -1,0 +1,88 @@
+{
+	"changes": [
+		{
+			"surface": "perf-guards",
+			"path": [
+				"loadWeight",
+				"linux-x64",
+				"bench /",
+				"jsGzipBytes"
+			],
+			"delta": 10,
+			"reason": "When one part of an update fails, as a list with a duplicate key does, the changes of the other parts still reach the page and later updates go on; before, the page stopped following its state. The state code, which every page with state loads, carries this.",
+			"date": "2026-12-29"
+		},
+		{
+			"surface": "perf-guards",
+			"path": [
+				"loadWeight",
+				"linux-x64",
+				"bench /records",
+				"jsGzipBytes"
+			],
+			"delta": 10,
+			"reason": "When one part of an update fails, as a list with a duplicate key does, the changes of the other parts still reach the page and later updates go on; before, the page stopped following its state. The state code, which every page with state loads, carries this.",
+			"date": "2026-12-29"
+		},
+		{
+			"surface": "perf-guards",
+			"path": [
+				"loadWeight",
+				"linux-x64",
+				"bench /settings",
+				"jsGzipBytes"
+			],
+			"delta": 10,
+			"reason": "When one part of an update fails, as a list with a duplicate key does, the changes of the other parts still reach the page and later updates go on; before, the page stopped following its state. The state code, which every page with state loads, carries this.",
+			"date": "2026-12-29"
+		},
+		{
+			"surface": "perf-guards",
+			"path": [
+				"loadWeight",
+				"linux-x64",
+				"docs /",
+				"jsGzipBytes"
+			],
+			"delta": 2,
+			"reason": "When one part of an update fails, as a list with a duplicate key does, the changes of the other parts still reach the page and later updates go on; before, the page stopped following its state. The state code, which every page with state loads, carries this.",
+			"date": "2026-12-29"
+		},
+		{
+			"surface": "perf-guards",
+			"path": [
+				"loadWeight",
+				"linux-x64",
+				"docs /concepts/state",
+				"jsGzipBytes"
+			],
+			"delta": 2,
+			"reason": "When one part of an update fails, as a list with a duplicate key does, the changes of the other parts still reach the page and later updates go on; before, the page stopped following its state. The state code, which every page with state loads, carries this.",
+			"date": "2026-12-29"
+		},
+		{
+			"surface": "perf-guards",
+			"path": [
+				"loadWeight",
+				"linux-x64",
+				"docs /ui/accordion",
+				"jsGzipBytes"
+			],
+			"delta": 2,
+			"reason": "When one part of an update fails, as a list with a duplicate key does, the changes of the other parts still reach the page and later updates go on; before, the page stopped following its state. The state code, which every page with state loads, carries this.",
+			"date": "2026-12-29"
+		},
+		{
+			"surface": "perf-guards",
+			"path": [
+				"loadWeight",
+				"linux-x64",
+				"mdx /docs/getting-started",
+				"jsGzipBytes"
+			],
+			"delta": 6,
+			"reason": "When one part of an update fails, as a list with a duplicate key does, the changes of the other parts still reach the page and later updates go on; before, the page stopped following its state. The state code, which every page with state loads, carries this.",
+			"date": "2026-12-29"
+		}
+	]
+}
