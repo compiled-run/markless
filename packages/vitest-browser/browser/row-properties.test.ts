@@ -1,5 +1,6 @@
 import { afterEach, expect, test } from 'vitest';
 import { cleanup, render, renderSSR } from '../src/index.ts';
+import Late from './row-properties/late.tsui';
 import Page from './row-properties/page.tsui';
 
 afterEach(cleanup);
@@ -36,4 +37,24 @@ test('CSR: an element in a list row shows what only its property follows', async
 
 test('SSR: an element in a list row shows what only its property follows', async () => {
 	await pressEach((await renderSSR(Page)).container);
+});
+
+const press = (root: ParentNode, name: string) => root.querySelector<HTMLElement>(`[data-${name}]`)!.click();
+
+async function pressLate(root: ParentNode) {
+	press(root, 'scroll');
+	await expect.poll(() => [...root.querySelectorAll('i')].map((log) => log.scrollTop), { timeout: 5000 }).toEqual([0, 40]);
+	const video = root.querySelector('video')!;
+	press(root, 'join');
+	await expect.poll(() => video.srcObject instanceof MediaStream, { timeout: 5000 }).toBe(true);
+	press(root, 'leave');
+	await expect.poll(() => video.srcObject, { timeout: 5000 }).toBe(null);
+}
+
+test('CSR: a new row starts at its scroll position, and a stream that ends leaves its video', async () => {
+	await pressLate((await render(Late)).container);
+});
+
+test('SSR: a new row starts at its scroll position, and a stream that ends leaves its video', async () => {
+	await pressLate((await renderSSR(Late)).container);
 });

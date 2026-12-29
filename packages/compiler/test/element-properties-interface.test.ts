@@ -6,6 +6,7 @@ import { compileTsrxModule } from '../src/index.ts';
 test.each([
 	['<input type="checkbox" indeterminate={on} />', true],
 	['<ul>@for (const id of [1, 2]; key id) { <li><audio muted={on} /></li> }</ul>', true],
+	['<ul>@for (const on of [true, false]; key on) { <li><input type="checkbox" indeterminate={on} /></li> }</ul>', true],
 	['<input type="checkbox" checked={on} />', undefined],
 	['<my-box indeterminate={on} />', undefined],
 	['<input type="checkbox" indeterminate />', undefined],

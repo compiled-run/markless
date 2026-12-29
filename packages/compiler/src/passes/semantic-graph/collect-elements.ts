@@ -16,6 +16,7 @@ import {
 	PROTOCOL_PROPS_GRAPH_NODE_ID,
 	PROTOCOL_VISIBLE_EVENT_NAME,
 	isDomPropertyBinding,
+	isElementProperty,
 } from '@markless/serializer';
 import { PROTOCOL_PASSIVE_GLOBAL_EVENT_TYPES } from '@markless/serializer/protocol-global-events';
 import {
@@ -2221,6 +2222,7 @@ function collectAttribute(
 	}
 
 	if (expressionValue && expressionValue.type !== 'Literal') {
+		if (isElementProperty(attributeName, ownerTagName ?? '')) state.bindsElementProperty = true;
 		if (readsShadowingRowItem(expressionValue, state)) {
 			collectRowLocalReads(expressionValue, state);
 			walk(expressionValue, state);

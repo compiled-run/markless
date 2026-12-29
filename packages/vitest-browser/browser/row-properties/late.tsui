@@ -1,0 +1,13 @@
+import { state } from '@markless/core';
+
+export default function Late() @{
+	let logs = state([{ id: 1, top: 0 }]);
+	let calls = state<{ id: number; stream: MediaStream | null }[]>([{ id: 1, stream: null }]);
+	<main>
+		@for (const log of logs; key log.id) { <p><i style="display: block; height: 20px; overflow: auto" scrollTop={log.top}><u style="display: block; height: 200px">{log.id}</u></i></p> }
+		<button data-scroll onClick={() => { logs.push({ id: 2, top: 40 }); }}>scroll</button>
+		@for (const call of calls; key call.id) { <p><video srcObject={call.stream} /></p> }
+		<button data-join onClick={() => { calls[0].stream = new MediaStream(); }}>join</button>
+		<button data-leave onClick={() => { calls[0].stream = null; }}>leave</button>
+	</main>
+}
