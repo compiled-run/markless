@@ -21,6 +21,7 @@ import {
 import { readRoot } from './collect-expressions.ts';
 import { readsShadowingRowItem } from './collect-repeat.ts';
 import { elseIfLink, ifChainOf } from './if-chain.ts';
+import { collectRowLocalReads } from './row-local-reads.ts';
 import { bodyLocalTest, bodyScopedSource, inlineNestedTemplateLocals, nestedLocalTest } from './render-local-inline.ts';
 import { propTestOf, startTestOf } from './prop-test.ts';
 import {
@@ -214,6 +215,7 @@ export function collectBranchSite(
 			state,
 		);
 		const ifTest = branchTest(test, state);
+		collectRowLocalReads(test, state, 'condition');
 		const propTested = ifTest.testReadsRowItem ? undefined : test;
 		const ifPropTest = propTestOf(propTested, state);
 		const presenceTest = ifTest.testReadsRowItem ? undefined : presenceTestOf(test);
@@ -247,6 +249,7 @@ export function collectBranchSite(
 	const switchTest = literalArmTests
 		? branchTest(discriminant, state)
 		: switchArmIndexTest(node, state);
+	for (const read of [discriminant, ...cases.flatMap(({ test }) => test ?? [])]) collectRowLocalReads(read, state, 'condition');
 	const propTested = switchTest.testReadsRowItem || !literalArmTests ? undefined : discriminant;
 	const switchPropTest = propTestOf(propTested, state);
 	state.graph.branchSites.push({
@@ -282,6 +285,7 @@ function collectIfChainSite(node: JSXIfExpression, state: WalkState): void {
 			`@if (${expressionSource(test, state.source)})`,
 			state,
 		);
+	for (const test of chain.tests) collectRowLocalReads(test, state, 'condition');
 	const sources = chain.tests.map((test) => expressionSource(test, state.source));
 	const indexOf = (sourceOf: TestSourceReader) =>
 		chain.tests
