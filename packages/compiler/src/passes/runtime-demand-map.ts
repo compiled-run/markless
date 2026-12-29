@@ -959,7 +959,7 @@ function isScalarWriteOnlyEventSymbol(
 	symbol: Extract<PlannedSymbol, { readonly kind: 'event-handler' }>,
 	localNames: ReadonlySet<string> = new Set(),
 ): boolean {
-	if ((symbol.writes ?? []).length !== 1) return false;
+	if (symbol.fieldFollows || (symbol.writes ?? []).length !== 1) return false;
 	if (
 		(symbol.moduleImports ?? []).length > 0 ||
 		(symbol.elementHandleCalls ?? []).length > 0 ||
