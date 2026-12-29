@@ -19,7 +19,8 @@ import { jsxName, parseSource } from './tsrx-ast.ts';
 import type { RouteManifestRoute } from '../route-manifest.ts';
 import { buildRouteManifestFromFileIds } from '../route-manifest.ts';
 import type { Plugin } from 'vite';
-import { __marklessFolderHref, __marklessRouteHref } from './entries/route-href.ts';
+import { __marklessFolderHref } from '../folder-href.ts';
+import { __marklessRouteHref } from './entries/route-href.ts';
 import {
 	LINK_ATTRIBUTE,
 	PREFETCH_ATTRIBUTE,
@@ -30,6 +31,7 @@ import {
 
 const ROUTE_HREF_HELPER_ID = 'virtual:markless-router/route-href';
 const PREFETCH_HELPER = '__marklessPrefetchAttribute';
+const FOLDER_HELPER = '__marklessFolderHref';
 const JSX_FILE_FILTER = new RegExp(`\\.(?:[jt]sx|${MARKLESS_SOURCE_ENDING_PATTERN})(?:$|\\?)`);
 const isMarklessModule = (id: string) =>
 	MARKLESS_SOURCE_ENDINGS.some((ending) => id.includes(ending));
@@ -283,7 +285,8 @@ export function transformAnchorSource(
 	{ folder = '', lowersLinks = false } = {},
 ) {
 	const edits: Edit[] = [];
-	const helpers = new Set<string>();
+	let needsHrefHelper = false;
+	let needsFolderHelper = false;
 	const linkNames = marklessRouterLinkImportNames(program);
 
 	walk(program, {
@@ -299,7 +302,11 @@ export function transformAnchorSource(
 			const hrefValue = queryAt === -1 ? written : written!.slice(0, queryAt);
 			const query = queryAt === -1 ? '' : written!.slice(queryAt);
 			if (!href || !hrefValue || !isRoutePatternHref(hrefValue)) {
-				if (href && inFolder && name !== 'a') edits.push(...folderEdit(code, href, inFolder, helpers));
+				const edit =
+					href && inFolder && name !== 'a' ? folderEdit(code, href, inFolder) : undefined;
+				if (!edit) return;
+				edits.push(edit);
+				needsFolderHelper ||= edit.text.includes(FOLDER_HELPER);
 				return;
 			}
 
@@ -338,7 +345,7 @@ export function transformAnchorSource(
 					text: `href=${JSON.stringify(inFolder + __marklessRouteHref(hrefValue, staticParams) + query)}`,
 				});
 			} else {
-				helpers.add('__marklessRouteHref');
+				needsHrefHelper = true;
 				edits.push({
 					...rangeOf(href),
 					text: `href={${inFolder ? `${JSON.stringify(inFolder)} + ` : ''}__marklessRouteHref(${JSON.stringify(hrefValue)}, ${slice(
@@ -355,24 +362,21 @@ export function transformAnchorSource(
 		return code;
 	}
 
-	return `${helpers.size > 0 ? helperImport(helpers) : ''}${applyEdits(code, edits)}`;
+	return `${needsFolderHelper ? `import { ${FOLDER_HELPER} } from "@markless/router";` : ''}${needsHrefHelper ? helperImport() : ''}${applyEdits(code, edits)}`;
 }
 
-function folderEdit(code: string, href: JSXAttribute, folder: string, helpers: Set<string>): Edit[] {
+function folderEdit(code: string, href: JSXAttribute, folder: string): Edit | undefined {
 	const value = href.value && (jsxExpression(href.value) ?? href.value);
-	if (!value) return [];
+	if (!value) return undefined;
 	if (is.StringLiteral(value)) {
-		if (__marklessFolderHref(folder, value.value) === value.value) return [];
+		if (__marklessFolderHref(folder, value.value) === value.value) return undefined;
 		const afterQuote = value.start + 1;
-		return [{ start: afterQuote, end: afterQuote, text: folder }];
+		return { start: afterQuote, end: afterQuote, text: folder };
 	}
-	helpers.add('__marklessFolderHref');
-	return [
-		{
-			...rangeOf(href),
-			text: `href={__marklessFolderHref(${JSON.stringify(folder)}, (${slice(code, value)}))}`,
-		},
-	];
+	return {
+		...rangeOf(href),
+		text: `href={${FOLDER_HELPER}(${JSON.stringify(folder)}, (${slice(code, value)}))}`,
+	};
 }
 
 function staticObjectValue(expression: Expression): Readonly<Record<string, unknown>> | undefined {
@@ -489,9 +493,9 @@ function objectLiteralKeys(expression: ObjectExpression) {
 	});
 }
 
-function helperImport(helpers: ReadonlySet<string>) {
+function helperImport() {
 	// No line break, so every line the build reports in this file is the line written.
-	return `import { ${[...helpers].join(', ')} } from "${ROUTE_HREF_HELPER_ID}";`;
+	return `import { __marklessRouteHref } from "${ROUTE_HREF_HELPER_ID}";`;
 }
 
 function missingParamsMessage(pattern: string, routeParams: readonly RouteParam[]) {

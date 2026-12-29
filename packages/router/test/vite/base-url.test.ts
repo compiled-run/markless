@@ -18,6 +18,7 @@ export default function Home() @{
 	<main>
 		<h1>Home</h1>
 		<Link href="/teas/white">White</Link>
+		<Link href="/teas/red" children="Red" />
 		<Teas teas={['black', 'mint']} />
 		<a href="/shop/teas/green">Green</a>
 	</main>
@@ -26,7 +27,6 @@ export default function Home() @{
 	'components/teas.tsui': `import { Link } from '@markless/router';
 
 export function Teas({ teas }: { readonly teas: readonly string[] }) @{
-	const spread = { class: 'spread' };
 	<nav>
 		@for (const tea of teas; key tea) {
 			<p>
@@ -34,7 +34,6 @@ export function Teas({ teas }: { readonly teas: readonly string[] }) @{
 				<a href="/teas/[name]" params={{ name: tea }}>Params {tea}</a>
 			</p>
 		}
-		<Link href="/teas/red" {...spread}>Red</Link>
 	</nav>
 }
 `,
