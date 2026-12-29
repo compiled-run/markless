@@ -735,7 +735,7 @@ test('an app inside a workspace sets up the .tsui linter itself, because only th
 	const manifest = JSON.parse(
 		await readFile(join(root, 'packages/app/package.json'), 'utf-8'),
 	) as { scripts: Record<string, string>; overrides: Record<string, string> };
-	expect(manifest.scripts.postinstall).toContain('setupCompatibility()');
+	expect(manifest.scripts.postinstall).toMatch(/mkdirSync\('node_modules'.*setupCompatibility\(\)/);
 	expect(manifest.overrides).toEqual({ vite: VITE });
 	// `vp` there finds only the workspace's own linter and formatter, which skip .tsui.
 	expect(manifest.scripts).toMatchObject({

@@ -1,0 +1,44 @@
+import { state } from '@markless/core';
+
+export type Leaf = { id: string; kids?: Leaf[] };
+
+// Hands the callback on as it is, and draws its children only once opened.
+export function Branch({ leaf, onPick }: { leaf: Leaf; onPick?: (leaf: Leaf) => void }) @{
+	let open = state(false);
+	<li>
+		<button type="button" data-open={leaf.id} onClick={() => (open = !open)}>open</button>
+		<button
+			type="button"
+			data-pick={leaf.id}
+			onClick={() => {
+				if (onPick) onPick(leaf);
+			}}
+		>
+			{leaf.id}
+		</button>
+		@if (open) {
+			<ul>
+				@for (const kid of leaf.kids ?? []; key kid.id) {
+					<Branch leaf={kid} onPick={onPick} />
+				}
+			</ul>
+		}
+	</li>
+}
+
+export function NamedList({ leaves, name, kind, onChosen }: { leaves: Leaf[]; name: string; kind: string; onChosen: (text: string) => void }) @{
+	<ul>
+		@for (const leaf of leaves; key leaf.id) {
+			<Branch leaf={leaf} onPick={(picked) => onChosen(`${name} ${kind} ${picked.id}`)} />
+		}
+	</ul>
+}
+
+// Passes its own callback on to a component that renders itself.
+export function BranchList({ leaves, onChosen }: { leaves: Leaf[]; onChosen: (leaf: Leaf) => void }) @{
+	<ul>
+		@for (const leaf of leaves; key leaf.id) {
+			<Branch leaf={leaf} onPick={onChosen} />
+		}
+	</ul>
+}

@@ -378,7 +378,7 @@ function demandMapOf(
 	const renderRuntimeModuleIds = runtimeModuleIdsFromSources([
 		input.publicRenderModule.moduleSource,
 		input.publicRenderModule.ssrModuleSource,
-	]);
+	]).filter((id) => id !== SERVER_COMPOSE);
 	const heldSubmits = new Set(
 		(input.events ?? [])
 			.filter((event) => event.eventName === 'submit' && (event.handlerReturnsPromise || event.handlerMayReject))
@@ -1185,6 +1185,9 @@ function runtimeModuleIdsForSymbol(
 	if (!module) return [];
 	return runtimeModuleIdsFromSources([module.source]);
 }
+
+// Only the server puts a page's state together this way, so no browser record needs it.
+const SERVER_COMPOSE = 'web/fns/ssr-compose';
 
 function runtimeModuleIdsFromSources(sources: ReadonlyArray<string>): ReadonlyArray<string> {
 	return unique(

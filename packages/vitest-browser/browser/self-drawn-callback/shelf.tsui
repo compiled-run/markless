@@ -1,0 +1,16 @@
+import { Tree, type Leaf } from './tree.tsui';
+const LEAF: Leaf = { id: 'a', kids: [{ id: 'b', kids: [{ id: 'c', kids: [] }] }] };
+// Its callbacks call its prop through helpers.
+export function Shelf({ tag, onChosen }: { tag: string; onChosen: (text: string) => void }) @{
+	const choose = (id: string) => onChosen(`${tag} ${id}`);
+	function declared(id: string) {
+		onChosen(`${tag} ${id}`);
+	}
+	<div>
+		<section data-tree="helper"><Tree leaf={LEAF} onPick={(id) => choose(id)} /></section>
+		<section data-tree="declared"><Tree leaf={LEAF} onPick={(id) => declared(id)} /></section>
+		@for (const row of ['r']; key row) {
+			<section data-tree="row"><Tree leaf={LEAF} onPick={(id) => choose(id)} /></section>
+		}
+	</div>
+}

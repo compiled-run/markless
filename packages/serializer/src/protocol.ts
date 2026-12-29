@@ -207,6 +207,11 @@ export type ProtocolStatePayload = {
 			readonly path: ReadonlyArray<string>;
 			// Text only: the element showing it writes this state from its own handler, so it reads as written while the rest stays matched.
 			readonly writtenByControl?: true;
+			// Only in a component that renders itself, whose symbols no edge binds: the read of its own prop this dependency answers.
+			readonly reads?: {
+				readonly graphNodeId: string;
+				readonly path: ReadonlyArray<string>;
+			};
 		}>;
 		readonly snapshot?:
 			| {
