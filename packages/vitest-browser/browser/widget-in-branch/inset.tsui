@@ -1,0 +1,24 @@
+import { state } from '@markless/core';
+import { Help, Input, Label, Root } from './field.tsui';
+
+/** Starts a widget of its own, and draws later parts of it and of the one it stands in. */
+export default function Inset({ name }: { name: string }) @{
+	let open = state(false);
+	const rows = state<Array<{ id: string }>>([]);
+	const turn = () => {
+		open = !open;
+		if (open) rows.push({ id: 'row' });
+		else rows.pop();
+	};
+
+	<div>
+		<button type="button" data-turn onClick={turn}>Turn</button>
+		<Root name={name}>
+			<Label>Inset</Label>
+			<Input />
+			@if (open) { <Help>Inset help</Help> }
+		</Root>
+		@if (open) { <Help>Outer help</Help> }
+		<ul>@for (const row of rows; key row.id) { <li data-row><Label>{row.id}</Label></li> }</ul>
+	</div>
+}

@@ -167,6 +167,7 @@ type InternalMarklessRolldownOptions = MarklessRolldownOptions & {
 	armWidgets?: boolean;
 	blockCancels?: boolean;
 	closedRowLists?: boolean;
+	widgets?: boolean;
 	lateSpreads?: boolean;
 	elementProperties?: boolean;
 	changingProps?: ReadonlyMap<string, ChangingProps>;
@@ -189,6 +190,8 @@ const LATE_CANCEL_REBUILD_WARNING =
 	'MARKLESS_BLOCK_CANCELS_REBUILD_UNAVAILABLE: a handler here cancels an event from inside an @if, a @try or a list row. In a page the browser draws itself, a press that comes right after the block opens is cancelled too late, unless a second client build adds the runtime that cancels it in time, and this build ran without the builder that runs it. Build with `vite build` (or createBuilder().buildApp()).';
 const CLOSED_LIST_REBUILD_WARNING =
 	'MARKLESS_CLOSED_ROW_LISTS_REBUILD_UNAVAILABLE: a @for here draws its rows with a component that has another @for inside an @if. The build goes on, but where that @if also holds a component, a row added on the page while the @if is closed shows up with buttons and inputs that do nothing. A second client build adds the runtime that prevents this, and this build ran without the builder that runs it. Build with `vite build` (or createBuilder().buildApp()).';
+const WIDGETS_REBUILD_WARNING =
+	'MARKLESS_WIDGETS_REBUILD_UNAVAILABLE: a component here shares its state with the parts written into it. The build goes on, but a part that an @if, a @switch or a new list row draws later may not find the component it belongs to, and then does not appear. A second client build adds the runtime that finds it, and this build ran without the builder that runs it. Build with `vite build` (or createBuilder().buildApp()).';
 const LATE_SPREAD_REBUILD_WARNING =
 	'MARKLESS_LATE_SPREADS_REBUILD_UNAVAILABLE: a component here hands its rest props on to a component inside an @if, a @try or a list row. The build goes on, but handlers a caller passes that way do nothing once that block opens in the browser. A second client build adds the runtime that connects them, and this build ran without the builder that runs it. Build with `vite build` (or createBuilder().buildApp()).';
 const ELEMENT_PROPERTY_REBUILD_WARNING =
@@ -347,6 +350,7 @@ export function markless(options: MarklessViteOptions = {}): Plugin[] {
 		armWidgets: basePlugin.api.armWidgets(true),
 		blockCancels: basePlugin.api.blockCancels(),
 		closedRowLists: basePlugin.api.closedRowLists(),
+		widgets: basePlugin.api.widgets(),
 		lateSpreads: basePlugin.api.lateSpreads(),
 		elementProperties: basePlugin.api.elementProperties(),
 	});
@@ -551,6 +555,8 @@ export function markless(options: MarklessViteOptions = {}): Plugin[] {
 				this.warn(ELEMENT_PROPERTY_REBUILD_WARNING);
 			if (rebuildMissing && !rolldownOptions.unbuiltRows && basePlugin.api.unbuiltRows())
 				this.warn(ROW_SKIP_REBUILD_WARNING);
+			if (rebuildMissing && !rolldownOptions.widgets && basePlugin.api.widgets())
+				this.warn(WIDGETS_REBUILD_WARNING);
 		},
 		configResolved(resolvedConfig) {
 			if (options.experimentalNativePacking !== undefined)

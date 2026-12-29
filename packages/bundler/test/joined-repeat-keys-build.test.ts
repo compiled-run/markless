@@ -30,10 +30,10 @@ const decidedAndTold = (source: string, parts: readonly RuntimePart[]) =>
 	});
 const joinedKeysApp = decidedAndTold(joined, ['joinedRepeatKeys']);
 const boardApp = decidedAndTold(board, ['nestedRowCollections']);
-const seededApp = decidedAndTold(seeded, ['freshSharedSeeds']);
+const seededApp = decidedAndTold(seeded, ['freshSharedSeeds', 'widgets']);
 const attachedApp = decidedAndTold(attached, ['rowBehaviors']);
 const unbuildableApp = decidedAndTold(unbuildable, ['unbuiltRows']);
-const followedPanelApp = decidedAndTold(notedPanel('Tally', 'open'), ['armWidgets']);
+const followedPanelApp = decidedAndTold(notedPanel('Tally', 'open'), ['armWidgets', 'widgets']);
 const cancellingApp = decidedAndTold(cancelling, ['blockCancels']);
 const pickedRowApp = decidedAndTold(pickedRow, ['rowPropValues']);
 const relayedCallbackApp = decidedAndTold(relayedCallback, ['relayedCallbacks']);

@@ -660,6 +660,9 @@ export function buildSemanticGraphSync(input: SemanticGraphInput): SemanticGraph
 						...(ownIds.withoutOwnId(component.name).length > 0
 							? { withoutOwnId: ownIds.withoutOwnId(component.name) }
 							: {}),
+						...(ownIds.namesElements(component.name).length > 0
+							? { namesElements: ownIds.namesElements(component.name) }
+							: {}),
 						...(ownIds.startedBy(component.name).length > 0
 							? { startsWidgets: ownIds.startedBy(component.name) }
 							: {}),

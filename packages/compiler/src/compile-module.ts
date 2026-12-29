@@ -667,6 +667,9 @@ function defaultRunnableCompilerPasses(): ReadonlyArray<RunnableCompilerPassDefi
 						closedRowLists:
 							(inputs.semanticGraph as SemanticGraphArtifact).moduleGraphInterface
 								.closedRowLists === true,
+						startsWidgets: (
+							inputs.semanticGraph as SemanticGraphArtifact
+						).moduleGraphInterface.render.components.some((component) => component.startsWidgets),
 						lateSpreads:
 							(inputs.semanticGraph as SemanticGraphArtifact).moduleGraphInterface.lateSpreads === true,
 						elementProperties:

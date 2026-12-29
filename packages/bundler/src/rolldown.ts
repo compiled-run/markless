@@ -232,6 +232,12 @@ export function createMarklessRolldownPlugin(input: {
 		return false;
 	}
 
+	// Some compiled module of this build has a component that starts a widget.
+	function widgets() {
+		for (const map of runtimeDemandMaps()) if (map?.widgets) return true;
+		return false;
+	}
+
 	// Some component of this build hands its rest props on into a block or a list row.
 	function lateSpreads() {
 		for (const map of runtimeDemandMaps()) if (map?.lateSpreads) return true;
@@ -338,6 +344,7 @@ export function createMarklessRolldownPlugin(input: {
 			armWidgets,
 			blockCancels,
 			closedRowLists,
+			widgets,
 			lateSpreads,
 			elementProperties,
 			changingProps,
