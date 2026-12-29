@@ -114,7 +114,7 @@ import {
 	sharedInstancePreludeLines,
 } from './residue-reader.ts';
 import { createResidueDependencyReader, residueReferences } from './residue-dependencies.ts';
-import { collectSsrPropEvents } from './component-wiring.ts';
+import { collectSsrPropEvents, composerCallbackNames } from './component-wiring.ts';
 import { boundSymbolsForEdge, componentEdgeGraphRoutes } from './component-wiring.ts';
 import { collectOwnIds } from '../semantic-graph/own-ids.ts';
 import type { ComponentEdge, PublicRenderRoot } from './types.ts';
@@ -359,7 +359,7 @@ export function emitPublicSsrRenderModule(
 	const hostLocators = staticHostLocators(input);
 	const propEvents = collectSsrPropEvents(
 		rootInfo.root,
-		rootInfo.propNames,
+		composerCallbackNames(rootInfo.propNames, rootInfo.componentName, input.semanticGraph.componentEdges),
 		input.source.source,
 		hostLocators,
 		input.semanticGraph.events.filter((event) =>
