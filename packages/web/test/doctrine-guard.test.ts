@@ -22,6 +22,8 @@ const RUNTIME_MOUNT_SCAN_ALLOWLIST: Readonly<Record<string, string>> = {
 		'Lean scalar payload decoding accepts innerHTML only as a legacy script-text fallback.',
 	'packages/web/src/event-resume.ts :: const text = script?.textContent ?? script?.text ?? script?.innerHTML;':
 		'Event payload decoding accepts innerHTML only as a legacy script-text fallback.',
+	'packages/web/src/fns/text-beside-rows.ts :: marks = nodes.filter((node) => node.nodeType === 8 && (node as { data?: string }).data === PROTOCOL_ROWS_START_COMMENT);':
+		"A row's list no count can place is found behind its own compiler-emitted comment, among its known parent's children.",
 	'packages/web/src/fns/marked-text.ts :: if (node.nodeType !== 8 || node.data !== mark) return [];':
 		"A text beside parts of varying length is found behind its own compiler-emitted comment, among one known element's children.",
 	'packages/web/src/fns/row-component-mint.ts :: if (node.nodeType === 8 && !isUncountedComment(node as ResumeDomComment))':

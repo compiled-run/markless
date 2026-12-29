@@ -1,0 +1,112 @@
+{
+	"changes": [
+		{
+			"surface": "perf-guards",
+			"path": [
+				"loadWeight",
+				"linux-x64",
+				"bench /",
+				"jsGzipBytes"
+			],
+			"delta": 1,
+			"reason": "A list after a component or another block in a row is found by a comment right before its rows, and a row drawn again because its @if changed fills its lists again; both failed without a word. The shared code for list rows and inner lists carries this.",
+			"date": "2026-12-29"
+		},
+		{
+			"surface": "perf-guards",
+			"path": [
+				"loadWeight",
+				"linux-x64",
+				"bench /records",
+				"jsGzipBytes"
+			],
+			"delta": 1,
+			"reason": "A list after a component or another block in a row is found by a comment right before its rows, and a row drawn again because its @if changed fills its lists again; both failed without a word. The shared code for list rows and inner lists carries this.",
+			"date": "2026-12-29"
+		},
+		{
+			"surface": "perf-guards",
+			"path": [
+				"loadWeight",
+				"linux-x64",
+				"bench /settings",
+				"jsGzipBytes"
+			],
+			"delta": 1,
+			"reason": "A list after a component or another block in a row is found by a comment right before its rows, and a row drawn again because its @if changed fills its lists again; both failed without a word. The shared code for list rows and inner lists carries this.",
+			"date": "2026-12-29"
+		},
+		{
+			"surface": "perf-guards",
+			"path": [
+				"loadWeight",
+				"linux-x64",
+				"docs /",
+				"jsGzipBytes"
+			],
+			"delta": 19,
+			"reason": "A list after a component or another block in a row is found by a comment right before its rows, and a row drawn again because its @if changed fills its lists again; both failed without a word. The shared code for list rows and inner lists carries this.",
+			"date": "2026-12-29"
+		},
+		{
+			"surface": "perf-guards",
+			"path": [
+				"loadWeight",
+				"linux-x64",
+				"docs /concepts/state",
+				"jsGzipBytes"
+			],
+			"delta": 10,
+			"reason": "A list after a component or another block in a row is found by a comment right before its rows, and a row drawn again because its @if changed fills its lists again; both failed without a word. The shared code for list rows and inner lists carries this.",
+			"date": "2026-12-29"
+		},
+		{
+			"surface": "perf-guards",
+			"path": [
+				"loadWeight",
+				"linux-x64",
+				"docs /ui/accordion",
+				"jsGzipBytes"
+			],
+			"delta": 10,
+			"reason": "A list after a component or another block in a row is found by a comment right before its rows, and a row drawn again because its @if changed fills its lists again; both failed without a word. The shared code for list rows and inner lists carries this.",
+			"date": "2026-12-29"
+		},
+		{
+			"surface": "perf-guards",
+			"path": [
+				"loadWeight",
+				"linux-x64",
+				"mdx /docs/getting-started",
+				"jsGzipBytes"
+			],
+			"delta": 2,
+			"reason": "A list after a component or another block in a row is found by a comment right before its rows, and a row drawn again because its @if changed fills its lists again; both failed without a word. The shared code for list rows and inner lists carries this.",
+			"date": "2026-12-29"
+		},
+		{
+			"surface": "perf-guards",
+			"path": [
+				"loadWeight",
+				"linux-x64",
+				"docs / scroll",
+				"jsGzipBytes"
+			],
+			"delta": 177,
+			"reason": "A list after a component or another block in a row is found by a comment right before its rows, and a row drawn again because its @if changed fills its lists again; both failed without a word. The shared code for list rows and inner lists carries this.",
+			"date": "2026-12-29"
+		},
+		{
+			"surface": "perf-guards",
+			"path": [
+				"loadWeight",
+				"linux-x64",
+				"docs /concepts/state scroll",
+				"jsGzipBytes"
+			],
+			"delta": 177,
+			"reason": "A list after a component or another block in a row is found by a comment right before its rows, and a row drawn again because its @if changed fills its lists again; both failed without a word. The shared code for list rows and inner lists carries this.",
+			"date": "2026-12-29"
+		}
+	]
+}

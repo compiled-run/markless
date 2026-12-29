@@ -12,6 +12,7 @@ import {
 	page,
 	picks,
 	pickedRow,
+	relayedCallback,
 	shipsWhatItWasTold,
 	unbuildable,
 } from './helpers/runtime-part-apps.ts';
@@ -34,6 +35,7 @@ const unbuildableApp = decidedAndTold(unbuildable, ['unbuiltRows']);
 const followedPanelApp = decidedAndTold(notedPanel('Tally', 'open'), ['armWidgets']);
 const cancellingApp = decidedAndTold(cancelling, ['blockCancels']);
 const pickedRowApp = decidedAndTold(pickedRow, ['rowPropValues']);
+const relayedCallbackApp = decidedAndTold(relayedCallback, ['relayedCallbacks']);
 const closedListsApp = decidedAndTold(closedLists, ['closedRowLists']);
 const lateRestApp = decidedAndTold(lateRest, ['lateSpreads']);
 const unbuildableUntold = builtOnce(async () => build(unbuildable, { root: (await unbuildableApp()).decided.root, told: [] }));
@@ -45,6 +47,7 @@ test.each([
 	['attach on an element in a @for row', attachedApp],
 	['a list that cannot build a new row', unbuildableApp],
 	['a row component handed a value of page state and the row', pickedRowApp],
+	['a received callback handed on to a component that tests it', relayedCallbackApp],
 	['a handler that cancels in an @if', cancellingApp],
 	['a list row whose component holds a list in an @if', closedListsApp],
 	['a rest of props handed on to a part an @if draws', lateRestApp],

@@ -130,7 +130,13 @@ export function emitSameModuleSsrComponents(
 			']);',
 			localName ? `const ${localName} = { renderSsr: ${functionName} };` : null,
 			`async function ${functionName}(marklessSsrProps = {}, marklessSsrRenderContext) {`,
-			destructureProps(rootInfo.propNames, rootInfo.component, input.source.source, input.source.filename),
+			destructureProps(
+				rootInfo.propNames,
+				rootInfo.component,
+				input.source.source,
+				input.source.filename,
+				input.semanticGraph.callbackTests?.[rootInfo.componentName],
+			),
 			...sharedSeedPassLines(
 				componentSharedSeeds(input, componentName),
 				valuesName,
