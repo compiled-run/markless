@@ -87,6 +87,12 @@ const JOB_POLICY = {
 			},
 		]),
 	),
+	'page-sizes.yml': {
+		measure: {
+			mode: 'ci-only',
+			reason: 'measures the pages on the Linux runner the recorded sizes come from; run `node scripts/benchmarks/perf-guards/cli.mjs measure` for numbers of this machine',
+		},
+	},
 	'screen-reader.yml': {
 		virtual: { mode: 'full', needsBrowser: true },
 		nvda: { mode: 'ci-only', reason: 'needs a Windows runner with NVDA installed' },
