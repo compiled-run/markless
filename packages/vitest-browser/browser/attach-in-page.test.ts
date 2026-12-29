@@ -3,6 +3,7 @@ import { afterEach, expect, onTestFinished, test } from 'vitest';
 import { cleanup, render, renderSSR } from '../src/index.ts';
 import Fixed from './attach-in-page/fixed.tsui';
 import OneRoot from './attach-in-page/one-root.tsui';
+import PressedEarly from './attach-in-page/pressed-early.tsui';
 import Rows from './attach-in-page/rows.tsui';
 import RowsBesideTry from './attach-in-page/rows-beside-try.tsui';
 import TwoRoots from './attach-in-page/two-roots.tsui';
@@ -59,6 +60,23 @@ for (const [shape, Page] of Object.entries({ OneRoot, Fixed, TwoRoots, Rows, Row
 	test(`attach on a page the router held back gets an element that is in the page: ${shape}`, async () => {
 		await expectInPage((await heldPage(Page, true)).target);
 	});
+
+test('attach runs once when its element is pressed the moment the page is shown', async () => {
+	const target = document.createElement('div');
+	document.body.append(target);
+	const shown = new MutationObserver(() => target.querySelector('button')?.click());
+	shown.observe(target, { childList: true });
+	const page = await mountPage(PressedEarly as never, { target });
+	onTestFinished(() => {
+		shown.disconnect();
+		(page.runtime as { dispose?(): void }).dispose?.();
+		target.remove();
+	});
+	await expect.poll(() => target.querySelector('button')!.textContent, { timeout: 5000 }).toBe('yes');
+	expect(target.querySelector('i')!.hasAttribute('data-ready')).toBe(true);
+	expect(target.querySelector('button')!.getAttribute('data-runs')).toBe('1');
+	expect(target.querySelector('output')!.textContent).toBe('yes');
+});
 
 test('attach never runs on a page that was called off before it was shown', async () => {
 	const { page, target } = await heldPage(Fixed, false);

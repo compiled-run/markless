@@ -305,7 +305,7 @@ export async function renderCsrRuntime(input: {
 	if (disposed) for (const release of cleanup.splice(0).reverse()) release();
 	else {
 		for (const hostNodeId of new Set(graphBehaviors.map((behavior) => behavior.hostNodeId)))
-			await (await demandRuntime()).activateBehaviors(hostNodeId);
+			await (await demandRuntime()).activateBehaviors(hostNodeId, { again: false });
 		if (
 			(typeof __MARKLESS_ROW_BEHAVIORS__ === 'undefined' || __MARKLESS_ROW_BEHAVIORS__) &&
 			view.keyedRepeats?.some((repeat) => repeat.rowBehaviors)

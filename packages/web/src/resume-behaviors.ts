@@ -120,9 +120,10 @@ export function createBehaviorRuntime(input: {
 	}
 	async function activateBehaviors(
 		hostNodeId: string,
-		options: { readonly flush?: boolean } = {},
+		options: { readonly flush?: boolean; readonly again?: boolean } = {},
 	): Promise<void> {
 		if (input.disposedHosts.has(hostNodeId)) return;
+		if (options.again === false && activeBehaviorHosts.has(hostNodeId)) return;
 		const element = connectedElement(input.root, input.elementsByHostId.get(hostNodeId));
 		if (!element) return;
 		const records = behaviorRecordsByHostId.get(hostNodeId) ?? [];
