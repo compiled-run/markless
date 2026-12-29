@@ -71,14 +71,21 @@ export function marklessSsrServeAgain(
 	ifDurable: ReadonlyArray<string>,
 	workOut: (values: Map<string, unknown>) => void,
 ): void {
-	const again = (record: ComputedRecord, set: ReadonlyMap<string, unknown>) => {
+	const workedOut = new WeakMap<ReadonlyMap<string, unknown>, ReadonlyMap<string, unknown>>();
+	const valuesAfter = (set: ReadonlyMap<string, unknown>) => {
+		const known = workedOut.get(set);
+		if (known) return known;
 		const next = new Map([...values, ...set]);
 		workOut(next);
+		workedOut.set(set, next);
+		return next;
+	};
+	const again = (record: ComputedRecord, set: ReadonlyMap<string, unknown>) => {
 		const { value: _before, ...unserved } = record as ComputedRecord & {
 			readonly value?: unknown;
 		};
 		const served = { computed: [unserved] };
-		marklessSsrServeComputed(served, next, [record.graphNodeId], ifDurable);
+		marklessSsrServeComputed(served, valuesAfter(set), [record.graphNodeId], ifDurable);
 		return served.computed[0]!;
 	};
 	state.computed = state.computed?.map((record) =>

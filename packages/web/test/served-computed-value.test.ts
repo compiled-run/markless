@@ -204,3 +204,33 @@ test('a served computed follows the value another component set', () => {
 test('a served computed that can no longer be sent keeps no old value', () => {
 	expect(totalAfterSet(({ base }) => (base === 7 ? () => base : base))).not.toHaveProperty('value');
 });
+
+test('several served computeds are worked out once from the value another component set', () => {
+	const stateId = 'shared:spike/state:s';
+	const ids = ['shared:spike/computed:total', 'shared:spike/computed:half', 'shared:spike/computed:twice'];
+	let runs = 0;
+	const workOut = (values: Map<string, unknown>) => {
+		runs++;
+		const { base } = values.get(stateId) as { base: number };
+		ids.forEach((id, index) => values.set(id, base + index));
+	};
+	const cells = () => [{ graphNodeId: stateId, name: 's', valueKind: 'object' }];
+	const reader = {
+		...createProtocolStatePayload({ cells: [] }),
+		cells: cells(),
+		computed: ids.map((graphNodeId) => ({ ...computedRecord, graphNodeId })),
+	};
+	marklessSsrServeAgain(reader as never, new Map([[stateId, { base: 2 }]]), ids, ids, workOut);
+	const setter = { ...createProtocolStatePayload({ cells: [] }), cells: cells() };
+	marklessSetByComponent(setter, stateId, { base: 7 });
+	const composed = marklessSsrComposeState(createProtocolStatePayload({ cells: [] }), [
+		{ hostPrefix: 'c0:', symbolPrefix: 'c0:', graphProps: [], output: { state: reader } as never },
+		{ hostPrefix: 'c1:', symbolPrefix: 'c1:', graphProps: [], output: { state: setter } as never },
+	]) as unknown as { computed: ReadonlyArray<{ value?: unknown }> };
+	expect(composed.computed.map((record) => JSON.stringify(record.value))).toEqual([
+		expect.stringContaining('7'),
+		expect.stringContaining('8'),
+		expect.stringContaining('9'),
+	]);
+	expect(runs).toBe(1);
+});
