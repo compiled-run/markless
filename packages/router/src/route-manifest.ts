@@ -76,6 +76,19 @@ export function buildRouteManifestFromFileIds(fileIds: readonly string[]): Route
 	};
 }
 
+/** The same pages at their addresses in a site that gives the app only the folder `base`. */
+export function manifestUnderBase(manifest: RouteManifest, base: string): RouteManifest {
+	const folder = withoutTrailingSlash(withLeadingSlash(base));
+	if (folder === '/') return manifest;
+	return {
+		...manifest,
+		routes: manifest.routes.map((route) => ({
+			...route,
+			pathname: route.pathname === '/' ? folder : folder + route.pathname,
+		})),
+	};
+}
+
 export function normalizeRequestPathname(pathname: string): string {
 	const normalizedPathname = withoutTrailingSlash(withLeadingSlash(pathname));
 	return normalizedPathname === '' ? '/' : normalizedPathname;

@@ -94,11 +94,16 @@ async function startBun(entry: string) {
 }
 
 describe.each(HOSTS)('%s', (preset, publicDir, entry) => {
+	let folder: string;
 	let root: string;
 	let server: { readonly origin: string; close(): Promise<void> };
 
 	beforeAll(async () => {
-		root = await mkdtemp(join(tmpdir(), 'markless-endpoint-text-'));
+		folder = await mkdtemp(join(tmpdir(), 'markless-endpoint-text-'));
+		// The app is reached through a link, as any folder in macOS's own temporary folder is.
+		root = join(folder, 'link');
+		await mkdir(join(folder, 'app'));
+		await symlink(join(folder, 'app'), root, 'dir');
 		for (const [file, source] of Object.entries(FILES)) {
 			await mkdir(dirname(join(root, file)), { recursive: true });
 			await writeFile(join(root, file), source);
@@ -140,7 +145,7 @@ describe.each(HOSTS)('%s', (preset, publicDir, entry) => {
 	}, 240_000);
 	afterAll(async () => {
 		await server?.close();
-		if (root) await rm(root, { recursive: true, force: true });
+		if (folder) await rm(folder, { recursive: true, force: true });
 	});
 
 	test('an answer has the type of its body, and a type the endpoint names is kept', async () => {

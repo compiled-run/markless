@@ -52,6 +52,17 @@ test.each([
 	expect([...askedGraphNodeIds(names)!]).toEqual(ids);
 });
 
+test('under a base only an address below its folder asks for values', () => {
+	const prefix = '/shop/_markless/values';
+	const headers = { [PAGE_VALUES_HEADER]: '1' };
+	const below = new URL(page.origin + pageValuesPath(['computed:rows'], '/shop/orders', '/shop'));
+	expect(valuesAddress(below, prefix)!.page.pathname).toBe('/shop/orders');
+	expect(asksForValues(new Request(below, { headers }), prefix)).toBe(true);
+	const outside = asking(['computed:rows'], page);
+	expect(valuesAddress(outside, prefix)).toBeUndefined();
+	expect(asksForValues(new Request(outside, { headers }), prefix)).toBe(false);
+});
+
 test('a page address, and a fragment address, are not values addresses, and a malformed name is refused', () => {
 	expect(valuesAddress(page)).toBeUndefined();
 	expect(valuesAddress(new URL('https://shop.example/_markless/fragment/orders'))).toBeUndefined();
