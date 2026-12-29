@@ -389,6 +389,7 @@ function repeatRecord(
 		...(typeof rowEndOffset === 'number' ? { rowEndOffset } : {}),
 		...(slot?.textBeside ? { textBeside: slot.textBeside } : {}),
 		...(typeof rowStartSteps === 'number' ? { rowStartSteps } : {}),
+		...(slot?.emptyAfterText ? { emptyAfterText: true as const } : {}),
 		...(parent ? { parentPath: relativePath(parent.coordinate.path) } : {}),
 		...(classWrites.length > 0 ? { classWrites } : {}),
 		...(eventControls.length > 0 ? { eventControls } : {}),

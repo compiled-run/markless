@@ -1158,6 +1158,7 @@ function mintableEmptyArm(
 		? {
 				emptyArm: {
 					html,
+					...(render.emptyAfterText ? { afterText: true as const } : {}),
 					...(textSlots.length > 0 ? { textSlots } : {}),
 					...(attributeSlots.length > 0 ? { attributeSlots } : {}),
 				},

@@ -2572,6 +2572,8 @@ export type SemanticMarkupSlot = SemanticMarkupLocatedSlot &
 				readonly emptyTemplateId?: string;
 				/** Text follows the list, alone or with text in front of the list too. */
 				readonly textBeside?: 'after' | 'around';
+				/** Text stands in front of the list and its `@empty` content. */
+				readonly emptyAfterText?: true;
 		  }
 		| {
 				readonly kind: 'async';
@@ -2860,6 +2862,7 @@ export type RenderDataRepeat = {
 	readonly textBeside?: 'after' | 'around';
 	// Set only for a list inside a row with both of those unknown: the elements and @if or @try blocks before its rows.
 	readonly rowStartSteps?: number;
+	readonly emptyAfterText?: true;
 	readonly parentPath?: ReadonlyArray<number>;
 	readonly classWrites?: ReadonlyArray<PublicRenderPlanClassWrite>;
 	readonly eventControls?: ReadonlyArray<PublicRenderPlanEventControl>;
