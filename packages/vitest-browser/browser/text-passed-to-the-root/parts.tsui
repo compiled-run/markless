@@ -1,0 +1,9 @@
+export function Bare({ children }) @{ <>{children}</> }
+export function BareProps(props) @{ <>{props.children}</> }
+export function AfterElement({ children }) @{ <><i>i</i>{children}</> }
+export function PassedOn({ children }) @{ <Bare>{children}</Bare> }
+export function PassedOnBold({ children }) @{ <Bare><b>{children}</b></Bare> }
+export function InIf({ children }) @{ <>@if (true) { <>{children}</> }</> }
+export function Bold({ children }) @{ <b>{children}</b> }
+export function CallsBare({ n }: { readonly n: number }) @{ <Bare>{n}</Bare> }
+export function CallsBareBeside({ n }: { readonly n: number }) @{ <><Bare>{n}</Bare><i>i</i></> }

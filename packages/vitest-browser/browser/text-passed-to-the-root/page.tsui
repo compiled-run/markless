@@ -1,0 +1,35 @@
+import { computed, state } from '@markless/core';
+import { AfterElement, Bare, BareProps, Bold, CallsBare, CallsBareBeside, InIf, PassedOn, PassedOnBold } from './parts.tsui';
+
+function Local({ children }) @{ <>{children}</> }
+
+export default function TextPassedToTheRoot() @{
+	let taps = state(0);
+	const twice = computed(() => taps * 2);
+	<main>
+		<button onClick={() => taps++}>tap</button>
+		<p data-text="#"><Local>{taps}</Local></p>
+		<p data-text="#"><Bare>{taps}</Bare></p>
+		<p data-text="#, 1#"><Bare>{taps}</Bare>, <Bare>{10 + taps}</Bare></p>
+		<p data-text="#"><BareProps>{taps}</BareProps></p>
+		<p data-text="n # x"><Bare>n {taps} x</Bare></p>
+		<p data-text="# and *"><Bare>{taps} and {twice}</Bare></p>
+		<p data-text="*"><Bare>{twice}</Bare></p>
+		<p data-text="#"><Bare><>{taps}</></Bare></p>
+		<p data-text="a#b">a<Bare>{taps}</Bare>b</p>
+		<p data-text="i#"><AfterElement>{taps}</AfterElement></p>
+		<p data-text="#"><PassedOn>{taps}</PassedOn></p>
+		<p data-text="#"><Bare><Local>{taps}</Local></Bare></p>
+		<p data-text="k#"><Bare><Bold>k</Bold>{taps}</Bare></p>
+		<p data-text="kept#"><Bare><input />kept<b>{taps}</b></Bare></p>
+		<p data-text="#">@if (taps < 9) { <Bare>{taps}</Bare> }</p>
+		<p data-text="#">@for (const row of [1]; key row) { <b><Bare>{taps}</Bare></b> }</p>
+		<p data-text="#"><CallsBare n={taps} /></p>
+		<p data-text="#i"><CallsBareBeside n={taps} /></p>
+		<p data-text="#"><InIf>{taps}</InIf></p>
+		<p data-text="#" data-plain><Bold>{taps}</Bold></p>
+		<p data-text="#" data-plain><PassedOnBold>{taps}</PassedOnBold></p>
+		<p data-text="n#" data-plain><Bare><b>n</b>{taps}</Bare></p>
+		<p data-text="fixed" data-plain><Bare>fixed</Bare></p>
+	</main>
+}

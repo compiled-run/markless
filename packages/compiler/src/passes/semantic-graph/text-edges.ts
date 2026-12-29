@@ -1,4 +1,5 @@
-import type { Node } from '@markless/yuku/yuku';
+import { walk, type Node } from '@markless/yuku/yuku';
+import { isProjectedChildren } from '../../ast/projected-children.ts';
 import {
 	getDynamicTagExpression,
 	getElementTagName,
@@ -57,6 +58,51 @@ export function placedTextEdges(element: ElementNode, tagName: string, state: Wa
 	return component
 		? { start: component.startsWithText === true, end: component.endsWithText === true, empty: false }
 		: UNKNOWN;
+}
+
+const bareChildrenOf = new WeakMap<WalkState, Map<string, boolean>>();
+
+/** Whether a component of this module shows its `{children}` once and with nothing of its own around them. */
+export function showsBareChildren(name: string, state: WalkState): boolean {
+	let known = bareChildrenOf.get(state);
+	if (!known) bareChildrenOf.set(state, (known = new Map()));
+	const found = known.get(name);
+	if (found !== undefined) return found;
+	known.set(name, false);
+	const block = moduleComponents(state.semantic().program).find((component) => component.name === name)?.block;
+	const bare = !!block?.render && childrenReads(block) === 1 && holdsBareChildren(block.render, state);
+	known.set(name, bare);
+	return bare;
+}
+
+/** As {@link showsBareChildren}, for the component an element places. */
+export function placedShowsBareChildren(element: ElementNode, tagName: string, state: WalkState): boolean {
+	const { childComponentName, importSource } = resolveImportedChildComponent(tagTarget(element, tagName, state), state);
+	if (!importSource.importSource) return !tagNamesValue(element, state) && showsBareChildren(childComponentName, state);
+	return (
+		state.importedModuleInterfaces[importSource.importSource]?.render.components.find(
+			(candidate) => candidate.componentName === childComponentName,
+		)?.bareChildren === true
+	);
+}
+
+function childrenReads(node: Node): number {
+	let reads = 0;
+	walk(node, {
+		Identifier: (identifier) => {
+			if (isProjectedChildren(identifier)) reads++;
+		},
+	});
+	return reads;
+}
+
+function holdsBareChildren(node: Node, state: WalkState): boolean {
+	if (node.type === 'JSXExpressionContainer') return isProjectedChildren(node.expression);
+	if (node.type === 'JSXFragment') return node.children.some((child) => holdsBareChildren(child, state));
+	if (node.type !== 'JSXElement') return false;
+	const tagName = getElementTagName(node);
+	if (getDynamicTagExpression(node) || !tagName || isHostTagName(tagName)) return false;
+	return node.children.some((child) => holdsBareChildren(child, state)) && placedShowsBareChildren(node, tagName, state);
 }
 
 function nodeTextEdges(node: Node, state: WalkState): TextEdges {

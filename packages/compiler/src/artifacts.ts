@@ -943,6 +943,8 @@ export type ModuleGraphInterfaceArtifact = {
 			readonly startsWithText?: true;
 			/** What the component renders last is or may be text, which text written after it would run into. */
 			readonly endsWithText?: true;
+			/** It shows its `{children}` once, with no element or block of its own around them. */
+			readonly bareChildren?: true;
 			/** This component or one it renders holds a form field, or else an `@if` or `@switch`, which a row that draws it keeps while the rest changes. */
 			readonly rowHolds?: 'field' | 'branches';
 			/** A @try stands at the component's top level, outside every element it renders. */

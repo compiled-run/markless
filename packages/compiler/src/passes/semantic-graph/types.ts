@@ -205,6 +205,15 @@ export type WalkState = {
 	readonly deviceTarget: DeviceTargetFacts | null;
 	/** `{expr}` containers whose value the target's constants decide, as the text they render. */
 	readonly foldedTexts: Map<Node, string>;
+	/** Values that share one text: the first carries the joined text's computed, the rest null, and they ship nothing. */
+	readonly joinedTexts: Map<
+		Node,
+		{
+			readonly graphNodeId: string;
+			readonly source: string;
+			readonly armHoles: NonNullable<SemanticTemplateRead['armHoles']>;
+		} | null
+	>;
 	/** `<textarea>{text}</textarea>` elements whose own handler writes what the text shows, so the text is their value. */
 	readonly valueTextareas: Set<Node>;
 	/** Props the host provides only while rendering on the server, by component export. */
@@ -449,6 +458,7 @@ export function createWalkState(input: {
 		foldedIfs: new Map(),
 		deviceTarget: input.deviceTargetFacts ?? null,
 		foldedTexts: new Map(),
+		joinedTexts: new Map(),
 		valueTextareas: new Set(),
 		hostIds: new WeakMap<object, string>(),
 		relayCancelRefusals: [],

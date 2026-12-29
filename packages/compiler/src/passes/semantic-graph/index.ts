@@ -104,7 +104,7 @@ import {
 import { blockCancelFacts } from './block-cancels.ts';
 import { closedRowListFacts } from './closed-row-lists.ts';
 import { childrenAlwaysFacts } from './children-always.ts';
-import { componentTextEdges } from './text-edges.ts';
+import { componentTextEdges, showsBareChildren } from './text-edges.ts';
 import {
 	collectAssignment,
 	collectCollectionCall,
@@ -653,6 +653,7 @@ export function buildSemanticGraphSync(input: SemanticGraphInput): SemanticGraph
 						...(rejectingHandlers.has(component.name) ? { rejectingHandlers: true as const } : {}),
 						...(componentTextEdges(component.name, state).start ? { startsWithText: true as const } : {}),
 						...(componentTextEdges(component.name, state).end ? { endsWithText: true as const } : {}),
+						...(showsBareChildren(component.name, state) ? { bareChildren: true as const } : {}),
 						...(idleComponents.has(component.name) ? { idleRecords: true as const } : {}),
 						...(editComponents.has(component.name) ? { editRecords: true as const } : {}),
 						...(overlayComponents.has(component.name) ? { overlayRecords: true as const } : {}),

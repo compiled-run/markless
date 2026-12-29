@@ -33,10 +33,7 @@ function placeIn(fragment: JSXFragment, names: ReadonlySet<string>): void {
 	const children: Node[] = [];
 	let run: Node[] = [];
 	const close = () => {
-		const first = run.findIndex((child) => isChangingText(child, names));
-		const last = run.findLastIndex((child) => isChangingText(child, names));
-		if (first < 0) children.push(...run);
-		else children.push(...run.slice(0, first), alwaysShown(run.slice(first, last + 1)), ...run.slice(last + 1));
+		children.push(...placeTextRun(run, (child) => isChangingText(child, names)));
 		run = [];
 	};
 	for (const child of fragment.children) {
@@ -75,7 +72,7 @@ function readsAny(expression: Node, names: ReadonlySet<string>): boolean {
 	return found;
 }
 
-function holdsMarkup(expression: Node): boolean {
+export function holdsMarkup(expression: Node): boolean {
 	let found = false;
 	const seen = () => {
 		found = true;
@@ -89,7 +86,14 @@ const placed = new WeakSet<Node>();
 /** Whether a node is the block this step put around text, and so text to whoever asks what the author wrote. */
 export const isPlacedText = (node: Node): boolean => placed.has(node);
 
-function alwaysShown(children: Node[]): JSXIfExpression {
+/** A run of text with what changes in it in one block that always shows, for the comments a block is found by. */
+export function placeTextRun(run: readonly Node[], changes: (child: Node) => boolean): readonly Node[] {
+	const first = run.findIndex(changes);
+	const last = run.findLastIndex(changes);
+	return first < 0 ? run : [...run.slice(0, first), alwaysShown(run.slice(first, last + 1)), ...run.slice(last + 1)];
+}
+
+function alwaysShown(children: readonly Node[]): JSXIfExpression {
 	const { start } = children[0]!;
 	const { end } = children[children.length - 1]!;
 	const block: JSXIfExpression = {

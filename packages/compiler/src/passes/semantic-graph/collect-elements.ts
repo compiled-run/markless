@@ -79,6 +79,7 @@ import {
 	templateReadPath,
 } from '../../artifact-helpers/graph-paths.ts';
 import { isProjectedChildren } from '../../ast/projected-children.ts';
+import { holdsMarkup, placeTextRun } from '../../ast/root-text.ts';
 import { collectAttachDefaultStart } from './attach-start.ts';
 import { collectComponentEdge, receivedHandlerRelay } from './collect-components.ts';
 import { moduleHandlerCall, namedHandler } from './named-handler.ts';
@@ -89,7 +90,7 @@ import {
 	refuseDynamicDetachedContent,
 } from './detached-content.ts';
 import { constantPropValue } from './constant-props.ts';
-import { placedTextEdges, type TextEdges } from './text-edges.ts';
+import { placedShowsBareChildren, placedTextEdges, type TextEdges } from './text-edges.ts';
 import { overlayLiteralValue } from './overlay-attribute.ts';
 import {
 	collectCompositeTemplateExpression,
@@ -310,7 +311,8 @@ export function collectElement(node: JSXElement, state: WalkState, walk: Semanti
 	}
 	const firstRead = state.graph.templateReads.length;
 	const detached = isHostElement && tagName ? detachedContentMode(tagName) : null;
-	for (const child of node.children.flatMap(withoutFragments)) {
+	const blocks = componentEdgeId ? passedTextBlocks(node, state) : null;
+	for (const child of blocks ?? node.children.flatMap(withoutFragments)) {
 		if (detached && isDetachedChild(detached, child)) {
 			refuseDynamicDetachedContent(child, tagName!, state);
 			continue;
@@ -367,7 +369,7 @@ export function collectTemplateExpression(expression: Node | undefined, state: W
 		collectRowLocalReads(expression, state);
 		return;
 	}
-	const joined = joinedTextExpressions.get(expression);
+	const joined = state.joinedTexts.get(expression);
 	if (joined === null) return;
 	const composite = joined ?? liftTemplateExpression(expression, state);
 
@@ -464,16 +466,6 @@ function templateReadSource(
 	const path = composite ? null : memberReadPath(expression);
 	return path && path !== authored ? { source: authored, pathSource: path } : { source: authored };
 }
-
-// The first interpolation carries the joined text's computed; the rest carry null and ship nothing.
-const joinedTextExpressions = new WeakMap<
-	Node,
-	{
-		readonly graphNodeId: string;
-		readonly source: string;
-		readonly armHoles: NonNullable<SemanticTemplateRead['armHoles']>;
-	} | null
->();
 
 /**
  * The text inside a textarea is its first value, and nothing follows it once someone types. A textarea whose own handler
@@ -616,7 +608,7 @@ function hostTextBesideElement(firstRead: number, state: WalkState): void {
 // Text-only children render as one text node the child writes with its `{children}`
 // update, so the edge hands the child that text's live value.
 function routeProjectedText(node: JSXElement, edgeId: string, state: WalkState): void {
-	if (state.currentKeyedRepeatScopeIds.length > 0) return;
+	if (state.currentKeyedRepeatScopeIds.length > 0 || passedTextBlocks(node, state)) return;
 	const children = node.children.flatMap(withoutFragments);
 	const values = children.filter(isTemplateExpressionChild);
 	if (values.length === 0) return;
@@ -812,8 +804,8 @@ function joinTextParts(
 					: [];
 			})
 		: [];
-	joinedTextExpressions.set(first!, { graphNodeId: composite.graphNodeId, source, armHoles });
-	for (const value of rest) joinedTextExpressions.set(value, null);
+	state.joinedTexts.set(first!, { graphNodeId: composite.graphNodeId, source, armHoles });
+	for (const value of rest) state.joinedTexts.set(value, null);
 	return { source, graphNodeId: composite.graphNodeId, graphBindingKind: 'computed', path: [] };
 }
 
@@ -1053,7 +1045,7 @@ function textNodeTarget(
 	if (!hole || !isTemplateExpressionChild(hole)) return { kind: 'text' };
 	const { expression } = hole;
 	// The joined derive already spells the run's static text.
-	if (run.holes > 1 && !joinedTextExpressions.has(expression)) return { kind: 'text' };
+	if (run.holes > 1 && !state.joinedTexts.has(expression)) return { kind: 'text' };
 	const target = {
 		kind: 'text' as const,
 		...(run.holes > 1
@@ -1138,6 +1130,13 @@ export function hostChildren(host: JSXElement, state?: WalkState): Node[] {
 	const children = host.children.flatMap(withoutFragments);
 	// The parser reads a comment in a <title> as text, and all its text is one node.
 	if (!state || isRawTextHost(host)) return children;
+	const blocks = isComponentNode(host) ? placePassedText(host, children, state) : null;
+	if (blocks) {
+		placedChildren.set(host, blocks);
+		placedFor.set(host, state);
+		passedText.add(blocks);
+		return blocks;
+	}
 	const separated = separateFixedText(separateProjectedText(children), state);
 	// A row writes its own runs of text, and an arm draws its whole range again.
 	const marked =
@@ -1231,6 +1230,33 @@ function separateComponentText(children: Node[], state: WalkState): Node[] {
 	return apart.size > 0
 		? children.flatMap((child) => (apart.has(child) ? [textSeparator(child), child] : [child]))
 		: children;
+}
+
+const passedText = new WeakSet<ReadonlyArray<Node>>();
+
+/** The children of a component with its live text in blocks; null where the component's own element, or one beside it, places the text. */
+function passedTextBlocks(node: JSXElement, state: WalkState): Node[] | null {
+	const children = hostChildren(node, state);
+	return passedText.has(children) ? children : null;
+}
+
+function placePassedText(host: JSXElement, children: Node[], state: WalkState): Node[] | null {
+	// A row draws the text of its components again itself.
+	if (state.currentKeyedRepeatScopeIds.length > 0) return null;
+	const shapes = children.map(runShape);
+	const changes = (part: Node) => isTemplateExpressionChild(part) && collectGraphDependencies(part, state).length > 0;
+	const loose = textRuns(shapes).filter((run) => {
+		const parts = children.slice(run.start, run.end);
+		return (
+			!elementBeside(children, shapes, run) &&
+			!parts.some((part) => projectsChildren(part) || holdsMarkup(part)) &&
+			parts.some(changes)
+		);
+	});
+	if (loose.length === 0 || !placedShowsBareChildren(host, getElementTagName(host)!, state)) return null;
+	const placed = [...children];
+	for (const { start, end } of loose.reverse()) placed.splice(start, end - start, ...placeTextRun(children.slice(start, end), changes));
+	return placed;
 }
 
 function componentEdges(child: Node | undefined, state: WalkState): TextEdges | undefined {
