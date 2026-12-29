@@ -2,6 +2,7 @@ import { markupNodes, type MarkupParent } from '../markup-nodes.ts';
 import type { ProtocolRowTemplateSlotValue } from '@markless/serializer';
 import type { RuntimeGraph } from '@markless/runtime';
 import { marklessAttributeValue, marklessWriteAttribute } from '../dom-attribute.ts';
+import { writeElementProperty } from './element-properties.ts';
 import { pageNodes } from '../resume-anchor-census.ts';
 import type {
 	ResumeDomElement,
@@ -9,6 +10,8 @@ import type {
 	ResumeKeyedRepeatRecord,
 	ResumeRowRoot,
 } from '../resume-types.ts';
+
+declare const __MARKLESS_ELEMENT_PROPERTIES__: boolean;
 
 /**
  * The nodes a resumed client BUILDS for a keyed repeat, and nothing else.
@@ -330,6 +333,8 @@ export function writeAttribute(
 	);
 	if ((name === 'checked' || name === 'selected' || name === 'value') && name in element)
 		element[name] = name === 'value' ? (text ?? '') : text !== null;
+	if (typeof __MARKLESS_ELEMENT_PROPERTIES__ === 'undefined' || __MARKLESS_ELEMENT_PROPERTIES__)
+		writeElementProperty(element, name, value, text);
 }
 
 /** Where focus sits inside a row about to be rebuilt, as element indexes under the row root. */

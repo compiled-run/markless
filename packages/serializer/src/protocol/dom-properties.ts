@@ -1,5 +1,5 @@
 const MEDIA = new Set(['audio', 'video']);
-const PROPERTY_ONLY: Readonly<Record<string, ReadonlySet<string>>> = {
+const PROPERTY_ONLY = {
 	indeterminate: new Set(['input']),
 	muted: MEDIA,
 	volume: MEDIA,
@@ -9,6 +9,9 @@ const PROPERTY_ONLY: Readonly<Record<string, ReadonlySet<string>>> = {
 	srcObject: MEDIA,
 };
 
+/** A name an element follows only as its property. */
+export type ElementPropertyName = keyof typeof PROPERTY_ONLY | 'scrollTop' | 'scrollLeft';
+
 /** A name whose attribute only sets where a form field starts: what it shows later is its property. */
 export function isFieldProperty(name: string): boolean {
 	return name === 'value' || name === 'checked' || name === 'selected';
@@ -16,7 +19,14 @@ export function isFieldProperty(name: string): boolean {
 
 /** Whether a later write must reach the element's property. A custom element reads its own attributes, so the tag decides too. */
 export function isDomPropertyBinding(name: string, tagName: string): boolean {
-	if (isFieldProperty(name)) return true;
-	if (name === 'scrollTop' || name === 'scrollLeft') return !!tagName && tagName !== '*' && !tagName.includes('-');
-	return Object.hasOwn(PROPERTY_ONLY, name) && PROPERTY_ONLY[name]!.has(tagName.toLowerCase());
+	return isFieldProperty(name) || isElementProperty(name, tagName);
 }
+
+export function isElementProperty(name: string, tagName: string): name is ElementPropertyName {
+	if (name === 'scrollTop' || name === 'scrollLeft')
+		return !!tagName && tagName !== '*' && !tagName.includes('-');
+	return isPropertyOnly(name) && PROPERTY_ONLY[name].has(tagName.toLowerCase());
+}
+
+const isPropertyOnly = (name: string): name is keyof typeof PROPERTY_ONLY =>
+	Object.hasOwn(PROPERTY_ONLY, name);

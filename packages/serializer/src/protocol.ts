@@ -32,6 +32,7 @@ export {
 	protocolRowSegment,
 } from './protocol/constants.ts';
 export { PROTOCOL_CONTAINER_HOST_NODE_ID, PROTOCOL_ROWS_START_COMMENT } from './protocol/page-markers.ts';
+export { isDomPropertyBinding, isFieldProperty } from './protocol/dom-properties.ts';
 // The comment in front of a text: it keeps `{children}` and the text beside it two text nodes, and one with a name finds its text again.
 export const protocolTextMark = (mark = ''): string => `<!--${mark}-->`;
 export {

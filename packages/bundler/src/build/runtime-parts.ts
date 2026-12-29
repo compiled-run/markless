@@ -11,6 +11,7 @@ export const RUNTIME_PARTS = {
 	blockCancels: '__MARKLESS_BLOCK_CANCELS__',
 	closedRowLists: '__MARKLESS_CLOSED_ROW_LISTS__',
 	lateSpreads: '__MARKLESS_LATE_SPREADS__',
+	elementProperties: '__MARKLESS_ELEMENT_PROPERTIES__',
 } as const;
 
 export type RuntimePart = keyof typeof RUNTIME_PARTS;

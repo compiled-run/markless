@@ -292,6 +292,8 @@ type RuntimeDemandInput = {
 	readonly closedRowLists?: boolean;
 	/** A component of this module hands `{...rest}` on into a block or a list row (the analyzer's `lateSpreads`). */
 	readonly lateSpreads?: boolean;
+	/** An element of this module binds a name only its property follows (the analyzer's `elementProperties`). */
+	readonly elementProperties?: boolean;
 	/** A @try of this module or one it imports holds a @try without a `@pending`. */
 	readonly blockingTry?: boolean;
 	/** Whether the handler that starts at this source offset can send a request. */
@@ -517,6 +519,7 @@ function demandMapOf(
 		...(input.blockCancels ? { blockCancels: true as const } : {}),
 		...(input.closedRowLists ? { closedRowLists: true as const } : {}),
 		...(input.lateSpreads ? { lateSpreads: true as const } : {}),
+		...(input.elementProperties ? { elementProperties: true as const } : {}),
 		recordKinds: recordKindPhases({ scalarEvents, scalarRows }),
 		symbols,
 		payloadRecords,

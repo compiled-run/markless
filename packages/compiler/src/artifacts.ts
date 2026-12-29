@@ -892,6 +892,8 @@ export type ModuleGraphInterfaceArtifact = {
 	readonly closedRowLists?: true;
 	/** This module or one it renders hands props to an element that can appear after its component does. */
 	readonly lateSpreads?: true;
+	/** An element of this module binds a name only its property follows, such as `indeterminate`; a form field's own three do not count. */
+	readonly elementProperties?: true;
 	/** A component of this module resolves a shared() instance that outlives the page, itself or through a component it renders. */
 	readonly liveShared?: true;
 	/** A page of this module can hold a shared() definition: of this module, or of one it renders a component of. */
@@ -4108,6 +4110,8 @@ export type RuntimeDemandMapArtifact = {
 	readonly closedRowLists?: true;
 	/** A component of this module hands `{...rest}` on into a block or a list row, so the app's browser runtime must keep what its callers stated for the element there; absent otherwise. */
 	readonly lateSpreads?: true;
+	/** An element of this module binds a name only its property follows, such as `indeterminate`, so the app's browser runtime must set it in list rows too; absent otherwise. */
+	readonly elementProperties?: true;
 	/** Component rows whose list only props decide: `map` holds in place of this one while no caller changes the props `owners` name, which the build checks across every caller. Only the build-time pack planner reads it; absent otherwise. */
 	readonly propDecidedRows?: {
 		readonly owners: ReadonlyArray<{ readonly componentName: string; readonly props: ReadonlyArray<string> }>;

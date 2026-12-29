@@ -3,6 +3,7 @@ import { collectBodyTimers } from './body-timers.ts';
 import { collectIgnoredPageTitles } from './page-titles.ts';
 import { collectStorageLookups } from './storage-lookup.ts';
 import { collectServedValueReads, componentPropReadsOf, propReadsField } from './served-value-reads.ts';
+import { isFieldProperty } from '@markless/serializer';
 import { parseModule } from '../../js-ast.ts';
 import type { FunctionDeclaration, Node, Program, ProgramStatement } from '@markless/yuku/yuku';
 import type { JSXCodeBlock } from '@markless/yuku';
@@ -563,6 +564,9 @@ export function buildSemanticGraphSync(input: SemanticGraphInput): SemanticGraph
 		...(closedRowLists.inRow ? { closedRowLists: true as const } : {}),
 		...(graph.components.some((component) => spreadHosts(component.name).some((host) => host.late))
 			? { lateSpreads: true as const }
+			: {}),
+		...(graph.templateReads.some(({ target }) => target.kind === 'property' && !isFieldProperty(target.name))
+			? { elementProperties: true as const }
 			: {}),
 		...(liveSharedComponents.size > 0 ? { liveShared: true as const } : {}),
 		...(sharedRecordComponents.size > 0 ? { holdsShared: true as const } : {}),

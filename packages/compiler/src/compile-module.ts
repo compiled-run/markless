@@ -669,6 +669,8 @@ function defaultRunnableCompilerPasses(): ReadonlyArray<RunnableCompilerPassDefi
 								.closedRowLists === true,
 						lateSpreads:
 							(inputs.semanticGraph as SemanticGraphArtifact).moduleGraphInterface.lateSpreads === true,
+						elementProperties:
+							(inputs.semanticGraph as SemanticGraphArtifact).moduleGraphInterface.elementProperties === true,
 						blockingTry:
 							(inputs.semanticGraph as SemanticGraphArtifact).moduleGraphInterface
 								.asyncPlanes?.blocking === true,
