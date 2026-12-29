@@ -1,0 +1,28 @@
+{
+	"changes": [
+		{
+			"surface": "perf-guards",
+			"path": [
+				"loadWeight",
+				"linux-x64",
+				"docs / scroll",
+				"jsGzipBytes"
+			],
+			"delta": 1587,
+			"reason": "the playground's compiler tells a callback prop that was given from one that was not (#2397)",
+			"date": "2026-12-29"
+		},
+		{
+			"surface": "perf-guards",
+			"path": [
+				"loadWeight",
+				"linux-x64",
+				"docs /concepts/state scroll",
+				"jsGzipBytes"
+			],
+			"delta": 1587,
+			"reason": "the playground's compiler tells a callback prop that was given from one that was not (#2397)",
+			"date": "2026-12-29"
+		}
+	]
+}
