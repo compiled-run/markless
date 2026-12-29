@@ -137,13 +137,27 @@ async function renderCsr(
 				: await (
 						await import('./render-canonical.ts')
 					).renderCanonicalClientOutput(component, options.target);
-	const startCsrRuntime = async (runtimeOutput: CsrRenderOutput) => {
+	const startCsrRuntime = async (
+		runtimeOutput: CsrRenderOutput,
+		root?: ResumeDomElement,
+	): Promise<CsrRenderSettlement> => {
+		let mounted = true;
 		const container = await (
 			await import('./render-csr.ts')
-		).renderCsrRuntime({ output: runtimeOutput, options });
+		).renderCsrRuntime({
+			output: runtimeOutput,
+			options,
+			async mount(incoming) {
+				if (!root) return true;
+				mounted = (await options.beforeMount?.(incoming)) !== false;
+				if (mounted) mountRoot(options.target, root);
+				return mounted;
+			},
+		});
+		if (!mounted) return { container: disposeCancelledMount(container), selfWake: false };
 		if ('wakeAtIdle' in component)
 			component.wakeAtIdle?.(container.root, () => (container.runtime as ResumeRuntime).start());
-		return container;
+		return csrRenderSettlement(container, runtimeOutput.view);
 	};
 	if (output.view && hasKeyedRepeats(output.view)) {
 		const repeats = await import('./repeat-runtime.ts');
@@ -191,23 +205,13 @@ async function renderCsr(
 		);
 		if (holder) {
 			mountRoot(holder as RenderTarget, output.root);
-			const container = await startCsrRuntime(mounted);
-			if ((await options.beforeMount!(container)) === false) {
-				return { container: disposeCancelledMount(container), selfWake: false };
-			}
-			mountRoot(options.target, holder);
-			return csrRenderSettlement(container, mounted.view);
+			return startCsrRuntime(mounted, holder);
 		}
 		mountRoot(options.target, output.root);
-		return csrRenderSettlement(await startCsrRuntime(mounted), mounted.view);
+		return startCsrRuntime(mounted);
 	}
 
-	const container = await startCsrRuntime(output);
-	if ((await options.beforeMount?.(container)) === false) {
-		return { container: disposeCancelledMount(container), selfWake: false };
-	}
-	mountRoot(options.target, output.root);
-	return csrRenderSettlement(container, output.view);
+	return startCsrRuntime(output, output.root);
 }
 
 function csrRenderSettlement(

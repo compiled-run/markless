@@ -1,0 +1,11 @@
+import { state } from '@markless/core';
+
+export default function PressedEarly() @{
+	let started = state('no');
+	let pressed = state('no');
+	<main>
+		<i attach={(host) => { host.setAttribute('data-ready', ''); }}>first</i>
+		<button attach={(host) => { started = 'yes'; host.setAttribute('data-runs', String(Number(host.getAttribute('data-runs')) + 1)); }} onClick={() => { pressed = 'yes'; }}>{pressed}</button>
+		<output>{started}</output>
+	</main>
+}
