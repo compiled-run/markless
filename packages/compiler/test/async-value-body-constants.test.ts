@@ -76,6 +76,18 @@ test.each([
 		'<p class="big">x</p>',
 	],
 	[
+		'a test in a list row',
+		'const entry = loaded.entry;',
+		'<ul>@for (const item of entry.list; key item) { <li>@if (item === "x" && entry.size > 2) { <b>{item}</b> }</li> }</ul>',
+		'<ul><li><b>x</b></li><li></li></ul>',
+	],
+	[
+		'a test in a list row, with no constant',
+		'',
+		'<ul>@for (const item of loaded.entry.list; key item) { <li>@if (item === "x" && loaded.entry.size > 2) { <b>{item}</b> }</li> }</ul>',
+		'<ul><li><b>x</b></li><li></li></ul>',
+	],
+	[
 		'a class test, written in the @try',
 		'',
 		'const entry = loaded.entry; <p class={entry.size > 2 ? "big" : "small"}>x</p>',

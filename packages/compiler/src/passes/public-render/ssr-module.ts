@@ -859,16 +859,16 @@ function outerRowNameAliasLines(
 	);
 }
 
-// An authored residue that reads an async value, or a computed over one, runs once its @try has settled the value into the map.
+// An authored residue, test or list that reads an async value, or a computed over one, runs once its @try has settled the value into the map.
 function asyncValueLocalLines(
 	input: PublicRenderModuleInput,
 	componentName: string,
-	residueSources: ReadonlyArray<string>,
+	sources: ReadonlyArray<string>,
 	taken: ReadonlyArray<string>,
 ): string[] {
-	if (residueSources.length === 0) return [];
+	if (sources.length === 0) return [];
 	const readDependencies = createResidueDependencyReader();
-	const read = residueSources.map((source) => readDependencies(source, 'expression'));
+	const read = sources.map((source) => readDependencies(source, 'expression'));
 	const values = input.semanticGraph.graphBindings.flatMap((binding) =>
 		binding.kind === 'computed' &&
 		(binding.async === true || binding.asyncCapable === true) &&
@@ -949,9 +949,10 @@ function emitSsrDataLines(
 	// the compiler could not reduce to one graph read is authored in the same
 	// scope and may spell shared instances the markup never mentions. Same union
 	// the client reader takes, so one component scope is spelled one way.
-	const preludeText = [
+	const evaluatedSources = [
 		...new Set([...residueSources, ...renderDecisionSources(input, componentName)]),
-	].join('\n');
+	];
+	const preludeText = evaluatedSources.join('\n');
 	// A row variable named like the rejection takes the name, as the client residue reader already decides.
 	const errorNames = componentCatchErrorNames(input.semanticGraph, componentName).filter(
 		(name) => !rowNames.some((binding) => binding.name === name),
@@ -959,7 +960,7 @@ function emitSsrDataLines(
 	const localLines = [
 		...repeatLocalLines(input, componentName, repeats, rowNames),
 		...errorNames.map((name) => `const ${name}=marklessSsrDataContext.asyncError;`),
-		...asyncValueLocalLines(input, componentName, residueSources, [
+		...asyncValueLocalLines(input, componentName, evaluatedSources, [
 			...rowNames.map((binding) => binding.name),
 			...errorNames,
 		]),
