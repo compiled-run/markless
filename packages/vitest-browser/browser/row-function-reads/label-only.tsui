@@ -1,0 +1,11 @@
+import { lantern } from './lamp.tsui';
+
+const spots = [1, 2];
+
+export function LabelOnly() @{
+	const far = lantern();
+	function read(spot: number) {
+		return `${far.label} ${spot}`;
+	}
+	<ul data-label-only>@for (const spot of spots; key spot) { <li>{read(spot)}</li> }</ul>
+}
