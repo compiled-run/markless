@@ -579,6 +579,7 @@ export function buildSemanticGraphSync(input: SemanticGraphInput): SemanticGraph
 		...(graph.components.some((component) => spreadHosts(component.name).some((host) => host.late))
 			? { lateSpreads: true as const }
 			: {}),
+		...(state.bindsElementProperty ? { elementProperties: true as const } : {}),
 		...(liveSharedComponents.size > 0 ? { liveShared: true as const } : {}),
 		...(sharedRecordComponents.size > 0 ? { holdsShared: true as const } : {}),
 		render: {

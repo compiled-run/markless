@@ -100,6 +100,17 @@ export function App() @{
 }
 `;
 
+export const mixedRows = `import { state } from '@markless/core';
+
+export function App() @{
+	let tasks = state([{ id: 1, some: false }]);
+	<main>
+		<button onClick={() => (tasks[0].some = true)}>some</button>
+		<ul>@for (const task of tasks; key task.id) { <li><input type="checkbox" indeterminate={task.some} /></li> }</ul>
+	</main>
+}
+`;
+
 export const page = (key: string) => `import { state } from '@markless/core';
 
 export function App() @{

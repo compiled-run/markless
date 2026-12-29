@@ -170,6 +170,7 @@ type InternalMarklessRolldownOptions = MarklessRolldownOptions & {
 	closedRowLists?: boolean;
 	widgets?: boolean;
 	lateSpreads?: boolean;
+	elementProperties?: boolean;
 	changingProps?: ReadonlyMap<string, ChangingProps>;
 	joinedKeysRebuild?: boolean;
 	graphChunkEmitted?: (id: string) => void;
@@ -194,6 +195,8 @@ const WIDGETS_REBUILD_WARNING =
 	'MARKLESS_WIDGETS_REBUILD_UNAVAILABLE: a component here shares its state with the parts written into it. The build goes on, but a part that an @if, a @switch or a new list row draws later may not find the component it belongs to, and then does not appear. A second client build adds the runtime that finds it, and this build ran without the builder that runs it. Build with `vite build` (or createBuilder().buildApp()).';
 const LATE_SPREAD_REBUILD_WARNING =
 	'MARKLESS_LATE_SPREADS_REBUILD_UNAVAILABLE: a component here hands its rest props on to a component inside an @if, a @try or a list row. The build goes on, but handlers a caller passes that way do nothing once that block opens in the browser. A second client build adds the runtime that connects them, and this build ran without the builder that runs it. Build with `vite build` (or createBuilder().buildApp()).';
+const ELEMENT_PROPERTY_REBUILD_WARNING =
+	'MARKLESS_ELEMENT_PROPERTIES_REBUILD_UNAVAILABLE: an element here binds a name only its property follows, such as indeterminate or muted. The build goes on, but such an element in a list row does not show a later change. A second client build adds the runtime that sets it, and this build ran without the builder that runs it. Build with `vite build` (or createBuilder().buildApp()).';
 const MARKLESS_SKIP_DUPLICATE_BUILDS = Symbol('markless-skip-duplicate-builds');
 
 export function markless(options: MarklessViteOptions = {}): Plugin[] {
@@ -351,6 +354,7 @@ export function markless(options: MarklessViteOptions = {}): Plugin[] {
 		closedRowLists: basePlugin.api.closedRowLists(),
 		widgets: basePlugin.api.widgets(),
 		lateSpreads: basePlugin.api.lateSpreads(),
+		elementProperties: basePlugin.api.elementProperties(),
 	});
 	const lateParts = lateRuntimeParts(
 		neededRuntimeParts,
@@ -549,6 +553,8 @@ export function markless(options: MarklessViteOptions = {}): Plugin[] {
 				this.warn(CLOSED_LIST_REBUILD_WARNING);
 			if (rebuildMissing && !rolldownOptions.lateSpreads && basePlugin.api.lateSpreads())
 				this.warn(LATE_SPREAD_REBUILD_WARNING);
+			if (rebuildMissing && !rolldownOptions.elementProperties && basePlugin.api.elementProperties())
+				this.warn(ELEMENT_PROPERTY_REBUILD_WARNING);
 			if (rebuildMissing && !rolldownOptions.unbuiltRows && basePlugin.api.unbuiltRows())
 				this.warn(ROW_SKIP_REBUILD_WARNING);
 			if (rebuildMissing && !rolldownOptions.widgets && basePlugin.api.widgets())

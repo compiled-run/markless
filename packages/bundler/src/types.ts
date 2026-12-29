@@ -383,6 +383,7 @@ export type MarklessRolldownPluginApi = {
 	closedRowLists: () => boolean;
 	widgets: () => boolean;
 	lateSpreads: () => boolean;
+	elementProperties: () => boolean;
 	changingProps: () => ReadonlyMap<string, ChangingProps>;
 	runtimeDemandSources: () => Iterable<{
 		readonly source: string;
