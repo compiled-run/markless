@@ -4,6 +4,7 @@ import { tmpdir } from 'node:os';
 import { dirname, join } from 'pathe';
 import {
 	build,
+	createLogger,
 	createServer,
 	optimizeDeps,
 	resolveConfig,
@@ -17,6 +18,7 @@ import {
 	isNodeBuiltinSpecifier,
 	isEnvFileIn,
 	nodeGlobalUses,
+	SERVER_ENV_READ_PATH,
 	SERVER_IN_BROWSER_ERROR,
 	serverEnvReads,
 	serverInBrowserMessage,
@@ -656,11 +658,12 @@ describe('a browser build that keeps server code or a server env read', () => {
 });
 
 describe('the dev server', () => {
-	async function devServer(root: string) {
+	async function devServer(root: string, printed: string[] = []) {
+		const logger = createLogger('silent');
 		const server = await createServer({
 			root,
 			configFile: false,
-			logLevel: 'silent',
+			customLogger: { ...logger, error: (message) => void printed.push(message) },
 			server: { host: '127.0.0.1', port: 0, ws: false, watch: null },
 			optimizeDeps: { noDiscovery: true, include: [] },
 			plugins: [browserNodeGuard()],
@@ -691,29 +694,48 @@ describe('the dev server', () => {
 		}
 	});
 
-	test('a server env read throws the boundary error when browser code performs it, and not before', async () => {
+	test('a server env read throws when browser code performs it, not before, and its report prints the chain', async () => {
 		const root = await app({
 			'main.ts': "import { key, ssrKey } from './key.ts';\nconsole.log(ssrKey(), key());",
 			'key.ts': [
 				'export const key = () => process.env.API_KEY;',
 				'export const ssrKey = () => (import.meta.env.SSR ? process.env.API_KEY : undefined);',
+				"const fetch = () => { throw new Error('the module fetch, not the browser one'); };",
+				'export const own = fetch;',
 			].join('\n'),
 		});
-		const { server } = await devServer(root);
+		const printed: string[] = [];
+		const { server, origin } = await devServer(root, printed);
 		const client = server.environments.client!;
 		await client.transformRequest('/main.ts');
 		const transformed = await client.transformRequest('/key.ts');
-		const envImport = /from "([^"]*markless-server-env[^"]*)"/.exec(transformed!.code)?.[1];
-		expect(envImport, transformed!.code).toBeDefined();
-		const envModule = await client.transformRequest(envImport!);
-		const exports = (await import(
-			`data:text/javascript,${encodeURIComponent(envModule!.code)}`
-		)) as Record<string, unknown>;
-		const reads = Object.values(exports).filter((value) => typeof value === 'function');
-		expect(reads).toHaveLength(1);
-		expect(() => (reads[0] as () => unknown)()).toThrow(
-			['  main.ts', '  → key.ts', '      reads process.env.API_KEY'].join('\n'),
-		);
+		expect(transformed!.code).not.toContain(root);
+		const key = (await import(`data:text/javascript,${encodeURIComponent(transformed!.code)}`)) as {
+			key: () => unknown;
+			ssrKey: () => unknown;
+		};
+		expect(key.ssrKey()).toBeUndefined();
+		expect(printed).toEqual([]);
+		const browserFetch = globalThis.fetch;
+		const reported: string[] = [];
+		globalThis.fetch = (async (url: string) => {
+			reported.push(url);
+			return new Response(null, { status: 204 });
+		}) as typeof fetch;
+		try {
+			expect(() => key.key()).toThrow(SERVER_IN_BROWSER_ERROR);
+		} finally {
+			globalThis.fetch = browserFetch;
+		}
+		expect(reported).toEqual([`${SERVER_ENV_READ_PATH}?from=key.ts&name=API_KEY`]);
+
+		const report = await fetch(`${origin}${SERVER_ENV_READ_PATH}?from=key.ts&name=API_KEY`);
+		expect(report.status).toBe(204);
+		expect(await report.text()).toBe('');
+		expect(printed.join('\n')).toContain(['  main.ts', '  → key.ts', '      reads process.env.API_KEY'].join('\n'));
+		expect(printed.join('\n')).not.toContain(root);
+		expect((await fetch(`${origin}${SERVER_ENV_READ_PATH}?from=other.ts&name=API_KEY`)).status).toBe(404);
+		expect((await fetch(`${origin}//`)).status).not.toBe(500);
 	});
 });
 
