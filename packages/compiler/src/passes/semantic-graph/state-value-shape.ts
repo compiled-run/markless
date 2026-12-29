@@ -5,8 +5,8 @@ import type { ModuleSemantics } from './shared-ast.ts';
 
 type Scope = ReturnType<ModuleSemantics['scopeOf']>;
 
-/** A step down a state value: one element of an array, or one named property. */
-export type ValueStep = { readonly element: true } | { readonly property: string };
+/** A step down a state value: one element of an array (any of them without `at`), or one named property. */
+export type ValueStep = { readonly element: true; readonly at?: number } | { readonly property: string };
 
 /** What sits at a path inside a state's value, read from its starting value or its declared type. */
 export type ValueShape = 'array' | 'keyed' | 'unknown';
@@ -65,6 +65,7 @@ function valueShape(
 		if (node.type !== 'ArrayExpression') return 'unknown';
 		const elements = asNodes(node.elements);
 		if (elements.some((element) => element.type === 'SpreadElement')) return 'unknown';
+		if (step.at !== undefined) return valueShape(node.elements[step.at] ?? undefined, rest, semantic);
 		return agree(elements.map((element) => valueShape(element, rest, semantic)));
 	}
 	if (node.type !== 'ObjectExpression') return 'unknown';

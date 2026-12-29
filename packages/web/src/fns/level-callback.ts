@@ -2,11 +2,7 @@ import type { RuntimeGraph } from '@markless/runtime';
 import type { ResumeSymbol, ResumeSymbolContext } from '../resume-types.ts';
 import { marklessCallsBack, marklessTrackCallback } from './callback-calls.ts';
 import { MARKLESS_SSR_CALLBACKS_PROP } from './callbacks-prop.ts';
-import {
-	marklessComposerInstancePath,
-	marklessInstancePath,
-	marklessInstanceScopedGraph,
-} from './instance-scope.ts';
+import { marklessComposerInstancePath, marklessInstancePath } from './instance-scope.ts';
 
 type LevelContext = Omit<ResumeSymbolContext, 'graph'> & {
 	readonly graph?: RuntimeGraph & {
@@ -18,15 +14,13 @@ type LevelContext = Omit<ResumeSymbolContext, 'graph'> & {
 	readonly levelRows?: string;
 };
 type LevelRoute = { readonly kind: 'callback-route'; readonly name: string };
-type Relaying = NonNullable<ResumeSymbol['marklessCalls']> & { readonly relays?: string };
 
-/** A symbol of a component that renders itself, whose level's callbacks load before it starts. One that only hands a callback on names it in `relays`. */
+/** A symbol of a component that renders itself, whose level's callbacks load before it starts. */
 export function marklessLevelCalls(
 	names: ReadonlyArray<string>,
 	run: ResumeSymbol,
-	relays?: string,
 ): ResumeSymbol {
-	const symbol = marklessCallsBack(
+	return marklessCallsBack(
 		{
 			captureSlots: names.map((name) => ({
 				route: { kind: 'callback-route', name } satisfies LevelRoute,
@@ -38,13 +32,6 @@ export function marklessLevelCalls(
 		}),
 		(context, { pending }) => run({ ...context, levelCalls: pending } as LevelContext),
 	);
-	const calls = symbol.marklessCalls!;
-	return Object.assign(symbol, {
-		marklessCalls: Object.assign<typeof calls, { relays?: string }>(
-			(...prepare) => calls(...prepare),
-			{ relays },
-		),
-	});
 }
 
 /** The callback this level of a component that renders itself was given, as a function; undefined when it was given none. */
@@ -53,7 +40,7 @@ export function marklessLevelCallback(
 	name: string,
 ): ((...args: unknown[]) => unknown) | undefined {
 	const target = levelTarget(context, name);
-	if (!target || !given(context, name)) return undefined;
+	if (!target) return undefined;
 	const [id, to] = target;
 	return (...args) =>
 		marklessTrackCallback(context.levelCalls ?? [], context.invokeSymbol!(id, { ...to, args }));
@@ -85,17 +72,4 @@ function levelTarget(
 	if (!id) return undefined;
 	const levelRows = /^(?:r:[^:]*:)*/.exec(level.slice(marklessComposerInstancePath(level).length))![0];
 	return [id, { ...context, graph: pageOf(context), levelRows }];
-}
-
-// A level that hands on a callback it was not given hands on none.
-function given(context: LevelContext, name: string): boolean {
-	let graph: LevelContext['graph'] = context.graph!;
-	for (let prop: string | undefined = name; prop !== undefined; ) {
-		const level: string = levelOf(graph);
-		const id = callbackId(graph!, level, prop);
-		if (!id) return false;
-		prop = (context.readyCallbacks?.get(id)?.marklessCalls as Relaying | undefined)?.relays;
-		graph = marklessInstanceScopedGraph(pageOf(context), marklessComposerInstancePath(level));
-	}
-	return true;
 }

@@ -270,6 +270,7 @@ const virtualEntryFiles = {
 	[SERVER_ENTRY_ID]: 'server-entry.ts',
 	[ROUTE_HREF_ID]: 'route-href.ts',
 } as const;
+const CLIENT_ENTRY_FILE = /\/entries\/client-entry\.ts(?:\?|$)/;
 
 // Loads Nitro's typing of `nitro` in the app's Vite config: the type build drops an import that names nothing.
 export type { NitroPluginConfig } from 'nitro/vite';
@@ -540,6 +541,7 @@ function routerConfigPlugin(
 	let pendingClientAssets: MarklessRouterClientAssetsManifest | undefined;
 	let capturedChunkNames = new Map<string, string | undefined>();
 	let factsBeside = '';
+	let appFolder = '';
 	let clientBuildFact: (file: string) => string | undefined = () => undefined;
 	let handOnClientBuildFact: (file: string, source: string) => void = () => {};
 	const navigationPolyfillIds = new Set<string>();
@@ -589,6 +591,8 @@ function routerConfigPlugin(
 
 			const serverWatch = withWatchIgnores(config.server?.watch);
 
+			// As Nitro takes it: its output folders keep this path, while Vite follows the links in its own root.
+			appFolder = resolve(config.nitro?.rootDir ?? config.root ?? '.');
 			// Replaced in place: Vite deep-merges a returned config and concatenates its arrays, so the app's handlers would run twice.
 			config.nitro = createNitroConfig(
 				config.nitro,
@@ -620,7 +624,7 @@ function routerConfigPlugin(
 				clientEnvironmentConfig = environment;
 				serverEnvironmentConfig = config.environments.ssr;
 				clientOutDir = resolve(config.root, environment.build.outDir);
-				factsBeside = marklessToolingOutput(clientOutDir, resolve(config.root));
+				factsBeside = marklessToolingOutput(clientOutDir, appFolder);
 			}
 			for (const entry of [
 				resumeEntry,
@@ -1352,6 +1356,15 @@ function virtualModulesPlugin(
 				if (id.startsWith(`\0${ROUTER_OPTIONS_ID}`)) {
 					return routerOptionsSource(options, root, (file) => this?.addWatchFile?.(file));
 				}
+			},
+		},
+		// In dev the names in `define` are globals that Vite's client script sets, and a page's own script can load
+		// the router before it. An import runs ahead of the module's code, and at the end it moves no line.
+		transform: {
+			filter: { id: CLIENT_ENTRY_FILE },
+			handler(code) {
+				if (!serving || this.environment.config.consumer !== 'client') return;
+				return { code: `${code}\nimport '/@vite/env';\n`, map: null };
 			},
 		},
 	};

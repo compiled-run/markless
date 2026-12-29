@@ -12,8 +12,7 @@ import type {
 import { resolveBoundaryRunners } from '../public-render/boundary-runner.ts';
 import { rowRangeRefusal } from '../row-range.ts';
 import { behaviorsOfRows, rowInputPaths } from '../row-behavior-inputs.ts';
-import { rowsDecidedBy } from '../../artifact-helpers/prop-deciders.ts';
-import { innerRowStartSteps, repeatRowSiblingElements } from './row-position.ts';
+import { repeatRowSiblingElements } from './row-position.ts';
 
 // The link-stage half of this pass: what an emitted render-data module carries
 // once it exists as a module a consuming app can link.
@@ -310,14 +309,6 @@ function repeatRecord(
 	const rowStartOffset = repeatRowStartOffset(chunks, repeat);
 	const rowEndOffset =
 		rowStartOffset === 'unknown' ? repeatRowEndOffset(chunks, repeat) : undefined;
-	const rowStartSteps =
-		repeat.enclosingRepeatId &&
-		rowStartOffset === 'unknown' &&
-		rowEndOffset === 'unknown' &&
-		!slot?.emptyTemplateId &&
-		rowsDecidedBy(repeat, semanticGraph)?.length !== 0
-			? innerRowStartSteps(chunks, repeat.id)
-			: undefined;
 	const rowRange =
 		repeat.rowRange &&
 		repeat.collectionGraphNodeId !== undefined &&
@@ -388,7 +379,7 @@ function repeatRecord(
 		...(rowStartOffset === 0 ? {} : { rowStartOffset }),
 		...(typeof rowEndOffset === 'number' ? { rowEndOffset } : {}),
 		...(slot?.textBeside ? { textBeside: slot.textBeside } : {}),
-		...(typeof rowStartSteps === 'number' ? { rowStartSteps } : {}),
+		...(slot?.rowStartMark !== undefined ? { rowStartMark: slot.rowStartMark } : {}),
 		...(slot?.emptyAfterText ? { emptyAfterText: true as const } : {}),
 		...(parent ? { parentPath: relativePath(parent.coordinate.path) } : {}),
 		...(classWrites.length > 0 ? { classWrites } : {}),
