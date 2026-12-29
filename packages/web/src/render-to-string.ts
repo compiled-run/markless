@@ -107,6 +107,7 @@ import {
 	globalEventNames,
 } from './inline/global-relay.ts';
 import { createInlineDragDataSource } from './inline/drag-data.ts';
+import { createInlineLateCaptureSource } from './inline/late-capture.ts';
 import { CONTAINER_REASK_PROPERTY } from './resume-return-reask.ts';
 import {
 	servedElementAt,
@@ -423,7 +424,7 @@ export async function assembleSsrContainer(
 					overlayPrimer,
 					deferredTriggerSource(view) +
 						createInlineGlobalRelaySource(browserEventNames(view), artifactSources?.globalRelay) +
-						dragDataSource(browserEventNames(view), artifactSources) +
+						dragSources(browserEventNames(view), artifactSources) +
 						storageWakeSource(state, selectedResumeModuleUrl, artifactSources?.wakes, selfWake ? false : storageWake) +
 						sharedWakeSource(state) +
 						returnWakeSource(view, selectedResumeModuleUrl, artifactSources?.wakes) +
@@ -603,7 +604,7 @@ export async function assemblePrerenderPageParts(
 							eventNames,
 							artifactInlineResumerSources(component)?.globalRelay,
 						) +
-						dragDataSource(eventNames, artifactInlineResumerSources(component)) +
+						dragSources(eventNames, artifactInlineResumerSources(component)) +
 						storageWakeSource(state, resumeModuleUrl, wakes, !selfWake) +
 						sharedWakeSource(state) +
 						returnWakeSource(view, resumeModuleUrl, wakes) +
@@ -1081,17 +1082,19 @@ export function armGlobalRelaySource(
 	return createInlineGlobalRelaySource(armEventNames(armRecords), sources?.globalRelay);
 }
 
-const dragDataSource = (
+const dragSources = (
 	eventNames: ReadonlyArray<string>,
 	sources: InlineResumerSourceVariants | undefined,
-) => createInlineDragDataSource(eventNames, sources?.dragData, sources?.wakes?.moduleLoader);
+) =>
+	createInlineDragDataSource(eventNames, sources?.dragData, sources?.wakes?.moduleLoader) +
+	createInlineLateCaptureSource(eventNames, sources?.lateCapture);
 
 // A streamed arm can bring the page's first drag.
-export function armDragDataSource(
+export function armDragSources(
 	armRecords: ProtocolArmRecordSet,
 	sources: InlineResumerSourceVariants | undefined,
 ): string {
-	return dragDataSource(armEventNames(armRecords), sources);
+	return dragSources(armEventNames(armRecords), sources);
 }
 
 // A streamed arm can bring the page's first handler that reads its field.

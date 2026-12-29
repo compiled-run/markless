@@ -21,6 +21,7 @@ import { authoredEarlyCaptureSource, authoredEarlyPolicySource } from '../../web
 import { authoredFieldCaptureSource } from '../../web/src/inline/field-capture.ts';
 import { authoredGlobalRelaySource } from '../../web/src/inline/global-relay.ts';
 import { inPlaceNavigation } from '../../web/src/inline/in-place-navigation.ts';
+import { authoredLateCaptureSource } from '../../web/src/inline/late-capture.ts';
 import { marklessStoragePaint } from '../../web/src/inline/storage-paint.ts';
 import { inPlaceSubmission } from '../../web/src/inline/sync-policy-core.ts';
 import type { MarklessExecutionLogMode } from './types.ts';
@@ -73,6 +74,7 @@ async function compileInlineResumerSourceVariants(options: {
 		...shared,
 		globalRelay,
 		dragData: compileExpressionSource('markless-drag-data.js', authoredDragDataSource()),
+		lateCapture: compileExpressionSource('markless-late-capture.js', authoredLateCaptureSource()),
 		earlyCapture: compileExpressionSource('markless-early-capture.js', authoredEarlyCaptureSource()),
 		earlyPolicy: compileExpressionSource('markless-early-policy.js', authoredEarlyPolicySource()),
 		fieldCapture: compileExpressionSource('markless-field-capture.js', authoredFieldCaptureSource()),
