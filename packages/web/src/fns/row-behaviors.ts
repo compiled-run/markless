@@ -35,16 +35,22 @@ export type RowBehaviorsHost = {
 	readonly loadSymbol: ResumeRuntimeInput['loadSymbol'];
 	readonly getElementHandle: ElementHandleRegistry['get'];
 };
-export type RowBehaviorsRoot = { __marklessRowBehaviorsHost?: RowBehaviorsHost; __marklessRowsBuilt?: true };
+export type RowBehaviorsRoot = {
+	__marklessRowBehaviorsHost?: RowBehaviorsHost;
+	__marklessRowsBuilt?: true;
+	/** Settles once a page the browser drew is in the document; the router may hold it back after its runtime started. */
+	__marklessMounted?: Promise<void>;
+};
 /** Repeats wired by a runtime that drew their rows itself, as an arm it shows. */
 export type BuiltRowRepeats = { __marklessBuiltRowRepeats?: WeakSet<object> };
 
 const wirings = new WeakMap<ResumeKeyedRepeatRecord, ReturnType<typeof wireRepeat>>();
 
-function hostOf(element: ResumeDomElement | undefined): { host: RowBehaviorsHost; built: boolean } | undefined {
+function hostOf(element: ResumeDomElement | undefined): { host: RowBehaviorsHost; built: boolean; mounted?: Promise<void> } | undefined {
 	for (let at: ResumeDomElement | null | undefined = element; at; at = at.parentElement) {
 		const root = at as RowBehaviorsRoot;
-		if (root.__marklessRowBehaviorsHost) return { host: root.__marklessRowBehaviorsHost, built: root.__marklessRowsBuilt === true };
+		if (root.__marklessRowBehaviorsHost)
+			return { host: root.__marklessRowBehaviorsHost, built: root.__marklessRowsBuilt === true, mounted: root.__marklessMounted };
 	}
 	return undefined;
 }
@@ -56,7 +62,7 @@ function wiringOf(wire: Wire, repeat: ResumeKeyedRepeatRecord) {
 	if (!found) return undefined;
 	const built =
 		wire.built === true || found.built || (globalThis as BuiltRowRepeats).__marklessBuiltRowRepeats?.has(repeat) === true;
-	wiring = wireRepeat(wire, repeat, found.host, built);
+	wiring = wireRepeat(wire, repeat, found.host, built, found.mounted);
 	wirings.set(repeat, wiring);
 	return wiring;
 }
@@ -96,7 +102,7 @@ export function startAround(element: ResumeDomElement): Promise<unknown> | undef
 // The event dispatch calls this once the module is here, before a row event's handlers run.
 (globalThis as { __marklessStartRowBehaviorsAround?: typeof startAround }).__marklessStartRowBehaviorsAround = startAround;
 
-function wireRepeat(wire: Wire, repeat: ResumeKeyedRepeatRecord, host: RowBehaviorsHost, allBuilt: boolean) {
+function wireRepeat(wire: Wire, repeat: ResumeKeyedRepeatRecord, host: RowBehaviorsHost, allBuilt: boolean, mounted?: Promise<void>) {
 	const behaviors = repeat.rowBehaviors ?? [];
 	const rows = new Map<RowRoot, Row>();
 	let isSealed = false;
@@ -106,6 +112,8 @@ function wireRepeat(wire: Wire, repeat: ResumeKeyedRepeatRecord, host: RowBehavi
 	function start(row: Row, index: number): Promise<void> {
 		const run = row.runs[index]!;
 		return (run.started ??= (async () => {
+			if (mounted) await mounted;
+			if (run.gone) return;
 			const behavior = behaviors[index]!;
 			run.inputs = inputsOf(behavior, row);
 			const symbol = await host.loadSymbol(behavior.symbolId);

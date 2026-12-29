@@ -503,7 +503,8 @@ export type ResumeDispatchOptions = {
 export type ResumeRuntime = {
 	readonly start: () => Promise<void>;
 	readonly dispatch: (event: ResumeDomEvent, options?: ResumeDispatchOptions) => Promise<void>;
-	readonly activateBehaviors: (hostNodeId: string) => Promise<void>;
+	/** `again: false` leaves a host alone whose behaviors an event already started. */
+	readonly activateBehaviors: (hostNodeId: string, options?: { readonly again?: boolean }) => Promise<void>;
 	readonly getElement: (hostNodeId: string) => ResumeDomElement | undefined;
 	readonly getAsyncBoundary: (boundaryId: string) => ResumeAsyncBoundaryRecord | undefined;
 	readonly getBranch: (branchId: string) => ResumeBranchRecord | undefined;
