@@ -1,9 +1,24 @@
-import { pageNodes } from '../resume-anchor-census.ts';
+import { elementsOf, pageNodes } from '../resume-anchor-census.ts';
+import { renderEmptyArm, servedEmptyArm } from './row-mint.ts';
 import type { ResumeDomElement, ResumeDomNode, ResumeKeyedRepeatRecord } from '../resume-types.ts';
 
 /** Keeps a list that text follows in its place once it has no rows; only a page with such a list loads this. */
 export function marklessTextBesideRows() {
-	return { firstRowPlace };
+	return { servedEmptyArm: servedBesideText, firstRowPlace };
+}
+
+/** Text around the list shares its parent, so `@empty` content with an element is found by that element. */
+function servedBesideText(parent: ResumeDomElement, repeat: ResumeKeyedRepeatRecord): ReadonlyArray<ResumeDomNode> {
+	const shape = renderEmptyArm(parent, repeat),
+		lead = shape.findIndex((node) => node.nodeType === 1),
+		nodes = pageNodes(parent),
+		elements = elementsOf(nodes),
+		own = elements[
+			repeat.rowEndOffset === undefined
+				? (repeat.rowStartOffset ?? 0)
+				: elements.length - repeat.rowEndOffset - elementsOf(shape).length
+		];
+	return servedEmptyArm(parent, repeat, lead >= 0 && own ? nodes.indexOf(own) - lead : undefined);
 }
 
 /** What follows the list. Asked while its rows are on the page, but after the comments of those that leave are gone. Between two texts, a list that no row stays in gets the mark that a list served empty has. */

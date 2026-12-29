@@ -70,6 +70,8 @@ beforeAll(async () => {
 			markless() as never,
 		],
 	});
+	// The first page loads the compiler and the framework, which takes seconds on a busy machine.
+	await render('/plain.tsui', true);
 }, 30_000);
 
 afterAll(async () => {

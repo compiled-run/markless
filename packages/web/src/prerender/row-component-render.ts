@@ -380,6 +380,13 @@ function renderRowComponentEdge(
 	const readRow = (residue: SsrDataResidue, context: SsrDataReadContext) => {
 		if (residue.kind === 'repeat-item') return readPath(context.repeatItem, residue.path);
 		if (residue.kind === 'graph-read') return read(residue.graphNodeId, residue.path);
+		if (
+			(typeof __MARKLESS_ROW_PROP_VALUES__ === 'undefined' || __MARKLESS_ROW_PROP_VALUES__) &&
+			residue.kind === 'authored-expression' &&
+			input.propValues?.has(residue.source) &&
+			context.repeatItem === input.item
+		)
+			return input.propValues.get(residue.source);
 		if (definition.readResidue)
 			return definition.readResidue(residue, {
 				repeatItem: context.repeatItem,

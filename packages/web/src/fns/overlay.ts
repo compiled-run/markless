@@ -33,7 +33,7 @@
  * what the author asked for.
  *
  * What it deliberately does not do. It never closes anything, and it moves
- * focus only to keep it inside a modal (below). It does READ focus - `document.activeElement` at the moment an element
+ * focus only for a modal (below). It does READ focus - `document.activeElement` at the moment an element
  * enlists is left on that element, because only this module is present at that
  * moment and a family restoring focus later cannot go back and look. Reading is
  * not moving: what to do with it is the family's. `dismiss` is a report, not an
@@ -45,15 +45,14 @@
  * locks the page's scroll, and gives both back when it leaves the stack. Out of
  * reach includes the keyboard: a live region behind it stays announceable, so
  * focus that Tab carries out of the modal is sent back to where it came from.
+ * However it was opened, a modal that shows while focus is outside it gets the
+ * focus, on the element that names it or else on itself, and one that leaves
+ * the stack with nothing focused gives it back to where it was. Both wait a
+ * task, so a family or a page that places focus itself has done so by then.
  *
- * An enlisted element must still be attached when it hides. An element removed
- * from the document while it is on the stack leaves its background marks behind,
- * so families hide their surface rather than unmounting it. Teardown makes that
- * violation inevitable anyway - a navigation or a test unwind detaches whatever
- * was open - so the stack drops a detached entry the moment it would receive a
- * dismissal, and says so with a dev-build console.error naming the element.
- * Pruning is the repair, not the rule: without it the corpse is topmost and
- * every gesture aimed at the live surface underneath it disappears.
+ * An enlisted element that leaves the document, with the list row or the `@if` it
+ * stands in, leaves the stack too and gives back what it took from the page. Only
+ * while something is enlisted does this module watch for that.
  *
  * A dismissal that finds nothing live to report to is not spent. It is left
  * primed for the next installation, the same way the resumer leaves the Escape
@@ -68,6 +67,7 @@ import type {
 	OverlayPrimedDismissalHost,
 } from '../overlay-handoff.ts';
 import type * as Protocol from '../overlay-protocol.ts';
+import type { CONTAINER_HANDLING_PROPERTY, HandlingRoot } from '../event-current-target.ts';
 
 /** The DOM spelling the compiler lowers the `overlay` mark to. */
 const OVERLAY_SELECTOR = '[overlay]' satisfies `[${typeof Protocol.OVERLAY_ATTRIBUTE}]`;
@@ -131,6 +131,7 @@ const authoredMarks: Record<BackgroundAttribute, WeakSet<Element>> = {
 };
 
 let listeningDocument: Document | undefined;
+let removals: MutationObserver | undefined;
 let scrollLocks = 0;
 let releaseScroll: (() => void) | undefined;
 
@@ -166,7 +167,7 @@ export function installOverlayBehavior(root: Element | Document): (() => void) |
 			const wasShown = record.oldValue === null;
 			const isShown = !element.hidden;
 			if (wasShown === isShown) continue;
-			if (isShown) enlist(element, true);
+			if (isShown) enlist(element, true, root);
 			else release(element);
 		}
 	});
@@ -182,7 +183,7 @@ export function installOverlayBehavior(root: Element | Document): (() => void) |
 	// that set, and currently shown is open BECAUSE its binding says so, which is
 	// enlistment. An element outside the set looks identical in the DOM and is
 	// left alone - that is the inline shape, and it stays free.
-	for (const element of hiddenBoundSurfaces(root)) enlist(element, false);
+	for (const element of hiddenBoundSurfaces(root)) enlist(element, false, root);
 
 	// The Escape that woke this page arrived before there was anything to report
 	// it to. Reporting it now, to whatever the enlistment above left topmost, is
@@ -195,7 +196,7 @@ export function installOverlayBehavior(root: Element | Document): (() => void) |
 		// Anything this root enlisted has to leave the stack with it, or the
 		// document-wide marks it took outlive the page that took them.
 		for (const entry of [...stack].reverse())
-			if (root === entry.element || root.contains?.(entry.element)) release(entry.element);
+			if (root === entry.element || root.contains?.(entry.element)) release(entry.element, true);
 	};
 }
 
@@ -248,8 +249,8 @@ function liveTop(accept: (entry: OverlayEntry) => boolean = () => true): Overlay
 	for (let index = stack.length - 1; index >= 0; index -= 1) {
 		const entry = stack[index];
 		if (!entry) continue;
+		// A gesture can come before the watcher has seen the removal.
 		if (!entry.element.isConnected) {
-			reportDetachedEntry(entry.element);
 			release(entry.element);
 			continue;
 		}
@@ -261,15 +262,7 @@ function liveTop(accept: (entry: OverlayEntry) => boolean = () => true): Overlay
 const isHint = (entry: OverlayEntry): boolean => entry.hint;
 const isSurface = (entry: OverlayEntry): boolean => !entry.hint;
 
-function reportDetachedEntry(element: HTMLElement): void {
-	if (!import.meta.env?.DEV) return;
-	console.error(
-		'markless: an overlay element was removed from the document while it was still enlisted, so it was dropped from the overlay stack. An enlisted element must still be attached when it hides - hide the surface instead of unmounting it.',
-		element,
-	);
-}
-
-function enlist(element: HTMLElement, becameShown: boolean): void {
+function enlist(element: HTMLElement, becameShown: boolean, root: Element | Document): void {
 	if (findEntry(element)) return;
 	// Read at enlistment: a root rendered in the browser is observed while still in its template's document.
 	const owner = element.ownerDocument;
@@ -287,7 +280,9 @@ function enlist(element: HTMLElement, becameShown: boolean): void {
 	// Read before anything below marks the background: marking makes the subtree
 	// the focused element sits in inert, which blurs it, so asking afterwards
 	// answers the body on exactly the pages a family needs this for.
-	const active = owner.activeElement;
+	const focused = owner.activeElement;
+	// Safari focuses no button that is pressed, so there the pressed control stands in.
+	const active = modal && (!focused || focused === owner.body) ? (pressedControl(root) ?? focused) : focused;
 	if (active) (element as OverlayFocusOriginHost).__marklessOverlayFocusOrigin = active;
 
 	// Modality is derived, never configured: the family authored `aria-modal` and
@@ -300,11 +295,12 @@ function enlist(element: HTMLElement, becameShown: boolean): void {
 	if (modal) {
 		entry.undo.push(hideBackground(element));
 		entry.undo.push(lockScroll(owner));
+		setTimeout(focusInto, 0, entry);
 	}
 	listen(owner);
 }
 
-function release(element: HTMLElement): void {
+function release(element: HTMLElement, leaving = false): void {
 	const entry = findEntry(element);
 	if (!entry) return;
 	const index = stack.indexOf(entry);
@@ -312,6 +308,48 @@ function release(element: HTMLElement): void {
 	for (const undo of entry.undo.reverse()) undo();
 	entry.undo.length = 0;
 	if (stack.length === 0) stopListening();
+	if (entry.modal && !leaving) setTimeout(focusBack, 0, element);
+}
+
+/** The control a person pressed in the event this root is handling. */
+function pressedControl(root: Element | Document): Element | undefined {
+	const handling = (root as HandlingRoot)['__mH' satisfies typeof CONTAINER_HANDLING_PROPERTY];
+	for (const event of [...(handling?.keys() ?? [])].reverse())
+		for (let at = (event as Event).target as HTMLElement | null; at; at = at.parentElement)
+			if (at.tabIndex >= 0) return at;
+	return undefined;
+}
+
+function focusInto(entry: OverlayEntry): void {
+	const index = stack.indexOf(entry);
+	if (index < 0) return;
+	const { element } = entry;
+	const active = element.ownerDocument.activeElement;
+	// A surface stacked above is part of the modal, and one that is modal itself takes the focus instead.
+	if (stack.slice(index).some((above) => above.element.contains(active) || (above !== entry && above.modal))) return;
+	const surface = modalSurface(element);
+	const title = element.ownerDocument.getElementById(surface?.getAttribute('aria-labelledby') ?? '');
+	for (const target of [element.contains(title) && title, surface]) {
+		if (target) focus(target);
+		if (element.contains(element.ownerDocument.activeElement)) return;
+	}
+}
+
+function focusBack(element: HTMLElement): void {
+	const { activeElement, body } = element.ownerDocument;
+	const origin = (element as OverlayFocusOriginHost).__marklessOverlayFocusOrigin;
+	// Whoever closed it may have placed focus, or shown it again.
+	if (findEntry(element) || !origin || (activeElement && activeElement !== body && !element.contains(activeElement))) return;
+	focus(origin);
+}
+
+// The plain call: a handle's own `focus` belongs to the handler that is running.
+function focus(target: Element): void {
+	HTMLElement.prototype.focus.call(target);
+}
+
+function modalSurface(element: HTMLElement): HTMLElement | null {
+	return element.matches(MODAL_SELECTOR) ? element : element.querySelector<HTMLElement>(MODAL_SELECTOR);
 }
 
 function findEntry(element: HTMLElement): OverlayEntry | undefined {
@@ -442,7 +480,7 @@ function lockScroll(owner: Document): () => void {
 	};
 }
 
-/* Document listeners, added only while something is enlisted */
+/* Document listeners and the watch for removals, there only while something is enlisted */
 
 function listen(owner: Document): void {
 	if (listeningDocument === owner) return;
@@ -450,6 +488,8 @@ function listen(owner: Document): void {
 	owner.addEventListener('keydown', onKeyDown, true);
 	owner.addEventListener('pointerdown', onPointerDown, true);
 	owner.addEventListener('focusin', onFocusIn, true);
+	removals = new MutationObserver(releaseRemoved);
+	removals.observe(owner, { childList: true, subtree: true });
 	listeningDocument = owner;
 }
 
@@ -458,7 +498,12 @@ function stopListening(): void {
 	listeningDocument.removeEventListener('keydown', onKeyDown, true);
 	listeningDocument.removeEventListener('pointerdown', onPointerDown, true);
 	listeningDocument.removeEventListener('focusin', onFocusIn, true);
-	listeningDocument = undefined;
+	removals?.disconnect();
+	listeningDocument = removals = undefined;
+}
+
+function releaseRemoved(): void {
+	for (const { element } of [...stack].reverse()) if (!element.isConnected) release(element);
 }
 
 function onFocusIn(event: FocusEvent): void {
@@ -478,9 +523,7 @@ function onFocusIn(event: FocusEvent): void {
 	const back =
 		from instanceof HTMLElement && modal.element.contains(from)
 			? from
-			: modal.element.matches(MODAL_SELECTOR)
-				? modal.element
-				: modal.element.querySelector<HTMLElement>(MODAL_SELECTOR);
+			: modalSurface(modal.element);
 	back?.focus();
 }
 

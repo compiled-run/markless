@@ -7,6 +7,7 @@ import {
 	builtOnce,
 	cancelling,
 	closedLists,
+	lateRest,
 	notedPanel,
 	page,
 	picks,
@@ -34,6 +35,7 @@ const followedPanelApp = decidedAndTold(notedPanel('Tally', 'open'), ['armWidget
 const cancellingApp = decidedAndTold(cancelling, ['blockCancels']);
 const pickedRowApp = decidedAndTold(pickedRow, ['rowPropValues']);
 const closedListsApp = decidedAndTold(closedLists, ['closedRowLists']);
+const lateRestApp = decidedAndTold(lateRest, ['lateSpreads']);
 const unbuildableUntold = builtOnce(async () => build(unbuildable, { root: (await unbuildableApp()).decided.root, told: [] }));
 
 test.each([
@@ -45,6 +47,7 @@ test.each([
 	['a row component handed a value of page state and the row', pickedRowApp],
 	['a handler that cancels in an @if', cancellingApp],
 	['a list row whose component holds a list in an @if', closedListsApp],
+	['a rest of props handed on to a part an @if draws', lateRestApp],
 	['an @if holding a component with shared() state, whose owner is handed a value it follows', followedPanelApp],
 ])('an app with %s builds its client once, with the runtime part for it and no other', async (_shape, app) => {
 	const pair = await app();

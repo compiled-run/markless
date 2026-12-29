@@ -12,6 +12,7 @@ import {
 import { marklessSettled, marklessThen, type Awaitable } from '../ssr-data/awaitable.ts';
 
 declare const __MARKLESS_ROW_BEHAVIORS__: boolean;
+declare const __MARKLESS_LATE_SPREADS__: boolean;
 declare const __MARKLESS_ROW_PROP_VALUES__: boolean;
 import type {
 	ComposedArmRecordQualifier,
@@ -1113,6 +1114,10 @@ type BehaviorReads = {
 	readonly symbolId?: string;
 };
 
+function composedLateSpreads({ events, domUpdates = [], elementHandles }: ResumeArmRecordSet): ResumeArmRecordSet['lateSpreads'] {
+	return { events, domUpdates, elementHandles };
+}
+
 // Composed child-owned boundaries load their update symbol through the
 // instance prefix riding boundary.id (c0:boundary:1 -> prefix "c0:"). The
 // arm-render module mints records in the child module's own id space, so
@@ -1139,6 +1144,7 @@ function composedBoundaryArmRecords(
 		keyedRepeats: true,
 		branches: true,
 		asyncBoundaries: true,
+		lateSpreads: true,
 	} satisfies Record<keyof ResumeArmRecordSet, true>;
 	void exhaustive;
 	const prefixes = composedBoundaryPrefixes(boundary, symbolPrefix);
@@ -1238,6 +1244,18 @@ function composedBoundaryArmRecords(
 			),
 		};
 	return {
+		...((typeof __MARKLESS_LATE_SPREADS__ === 'undefined' || __MARKLESS_LATE_SPREADS__) &&
+			set.lateSpreads && {
+				lateSpreads: composedLateSpreads(
+					composedBoundaryArmRecords(
+						boundary,
+						{ locators: [], behaviors: [], ...set.lateSpreads },
+						graph,
+						symbolPrefix,
+						moduleRootPath,
+					),
+				),
+			}),
 		locators: set.locators.map(prefixHost),
 		events: set.events.map((event) => ({
 			...prefixHost(event),

@@ -1,0 +1,154 @@
+{
+	"changes": [
+		{
+			"surface": "fixture-runtime",
+			"path": [
+				"modules",
+				"@fixtures/vite-csr",
+				"web/resume-keyed-repeats"
+			],
+			"delta": -17,
+			"reason": "a list written straight in an @if keeps its rows in place beside other content and components: this file, which only lists standing in a block load, counts what stands around the rows and finds where new ones go",
+			"date": "2026-12-28"
+		},
+		{
+			"surface": "fixture-runtime",
+			"path": [
+				"modules",
+				"@fixtures/vite-csr",
+				"web/resume-repeat-branch-arm"
+			],
+			"delta": 1250,
+			"reason": "a list written straight in an @if keeps its rows in place beside other content and components: this file, which only lists standing in a block load, counts what stands around the rows and finds where new ones go",
+			"date": "2026-12-28"
+		},
+		{
+			"surface": "fixture-runtime",
+			"path": [
+				"modules",
+				"@fixtures/vite-plus",
+				"web/resume-keyed-repeats"
+			],
+			"delta": -17,
+			"reason": "a list written straight in an @if keeps its rows in place beside other content and components: this file, which only lists standing in a block load, counts what stands around the rows and finds where new ones go",
+			"date": "2026-12-28"
+		},
+		{
+			"surface": "fixture-runtime",
+			"path": [
+				"modules",
+				"@fixtures/vite-plus",
+				"web/resume-repeat-branch-arm"
+			],
+			"delta": 1250,
+			"reason": "a list written straight in an @if keeps its rows in place beside other content and components: this file, which only lists standing in a block load, counts what stands around the rows and finds where new ones go",
+			"date": "2026-12-28"
+		},
+		{
+			"surface": "perf-guards",
+			"path": [
+				"runtimeModules",
+				"web/resume-repeat-branch-arm"
+			],
+			"delta": 1250,
+			"reason": "a list written straight in an @if keeps its rows in place beside other content and components: this module, which only lists standing in a block load, counts what stands around the rows and finds where new ones go",
+			"date": "2026-12-28"
+		},
+		{
+			"surface": "perf-guards",
+			"path": [
+				"loadWeight",
+				"linux-x64",
+				"bench /",
+				"jsGzipBytes"
+			],
+			"delta": -7,
+			"reason": "a list written straight in an @if keeps its rows in place beside other content and components: this module, which only lists standing in a block load, counts what stands around the rows and finds where new ones go",
+			"date": "2026-12-28"
+		},
+		{
+			"surface": "perf-guards",
+			"path": [
+				"loadWeight",
+				"linux-x64",
+				"bench /records",
+				"jsGzipBytes"
+			],
+			"delta": -7,
+			"reason": "a list written straight in an @if keeps its rows in place beside other content and components: this module, which only lists standing in a block load, counts what stands around the rows and finds where new ones go",
+			"date": "2026-12-28"
+		},
+		{
+			"surface": "perf-guards",
+			"path": [
+				"loadWeight",
+				"linux-x64",
+				"bench /settings",
+				"jsGzipBytes"
+			],
+			"delta": -7,
+			"reason": "a list written straight in an @if keeps its rows in place beside other content and components: this module, which only lists standing in a block load, counts what stands around the rows and finds where new ones go",
+			"date": "2026-12-28"
+		},
+		{
+			"surface": "perf-guards",
+			"path": [
+				"loadWeight",
+				"linux-x64",
+				"docs /",
+				"jsGzipBytes"
+			],
+			"delta": 3,
+			"reason": "a list written straight in an @if keeps its rows in place beside other content and components: this module, which only lists standing in a block load, counts what stands around the rows and finds where new ones go",
+			"date": "2026-12-28"
+		},
+		{
+			"surface": "perf-guards",
+			"path": [
+				"loadWeight",
+				"linux-x64",
+				"docs /concepts/state",
+				"jsGzipBytes"
+			],
+			"delta": 3,
+			"reason": "a list written straight in an @if keeps its rows in place beside other content and components: this module, which only lists standing in a block load, counts what stands around the rows and finds where new ones go",
+			"date": "2026-12-28"
+		},
+		{
+			"surface": "perf-guards",
+			"path": [
+				"loadWeight",
+				"linux-x64",
+				"docs /ui/accordion",
+				"jsGzipBytes"
+			],
+			"delta": 3,
+			"reason": "a list written straight in an @if keeps its rows in place beside other content and components: this module, which only lists standing in a block load, counts what stands around the rows and finds where new ones go",
+			"date": "2026-12-28"
+		},
+		{
+			"surface": "perf-guards",
+			"path": [
+				"loadWeight",
+				"linux-x64",
+				"docs / scroll",
+				"jsGzipBytes"
+			],
+			"delta": 349,
+			"reason": "a list written straight in an @if keeps its rows in place beside other content and components: this module, which only lists standing in a block load, counts what stands around the rows and finds where new ones go",
+			"date": "2026-12-28"
+		},
+		{
+			"surface": "perf-guards",
+			"path": [
+				"loadWeight",
+				"linux-x64",
+				"docs /concepts/state scroll",
+				"jsGzipBytes"
+			],
+			"delta": 349,
+			"reason": "a list written straight in an @if keeps its rows in place beside other content and components: this module, which only lists standing in a block load, counts what stands around the rows and finds where new ones go",
+			"date": "2026-12-28"
+		}
+	]
+}

@@ -198,7 +198,6 @@
 		"packages/router/test/vite/fragment-head-merge.test.ts",
 		"packages/router/test/vite/fragment-media.test.ts",
 		"packages/router/test/vite/fragment-navigation-edges.test.ts",
-		"packages/router/test/vite/fragment-navigation-webkit.test.ts",
 		"packages/router/test/vite/fragment-navigation.test.ts",
 		"packages/router/test/vite/fragment-redirect.test.ts",
 		"packages/router/test/vite/fragment-scripts.test.ts",
@@ -273,6 +272,7 @@
 		"packages/router/test/vite/same-address.test.ts",
 		"packages/router/test/vite/same-path-transition.test.ts",
 		"packages/router/test/vite/save-after-deploy.test.ts",
+		"packages/router/test/vite/saved-value-errors.test.ts",
 		"packages/router/test/vite/select-value-ssr.test.ts",
 		"packages/router/test/vite/served-answer-kept.test.ts",
 		"packages/router/test/vite/served-arm-events.test.ts",
@@ -303,6 +303,7 @@
 		"packages/router/test/vite/storage-in-shared.test.ts",
 		"packages/router/test/vite/storage-key-across-modules.test.ts",
 		"packages/router/test/vite/storage-key-sibling-modules.test.ts",
+		"packages/router/test/vite/storage-long-values.test.ts",
 		"packages/router/test/vite/storage-tabs.test.ts",
 		"packages/router/test/vite/stream-arm-adopted.test.ts",
 		"packages/router/test/vite/stream-settle-failure.test.ts",
@@ -665,8 +666,8 @@
 			},
 			{
 				"test": "packages/vitest-browser/test/ssr-module-cache-rerun.test.ts",
-				"peakMb": 1400,
-				"run": "44705540466",
+				"peakMb": 1154,
+				"run": "52390417600",
 				"why": "runs a vitest browser project through execFile, outside the build slot"
 			}
 		]

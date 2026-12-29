@@ -17,6 +17,7 @@ import {
 	shipsWhatItWasTold,
 	cancelling,
 	closedLists,
+	lateRest,
 	unbuildable,
 	withoutRowSkip,
 	writeApp,
@@ -195,6 +196,11 @@ test('a build that cannot run its client again warns about a list row whose comp
 test('a build that cannot run its client again warns about a component that shares state with what is written into it, and about no other app', async () => {
 	expect(await warningsOfOneBuild(picks('<p>shown</p>'))).toContain('MARKLESS_WIDGETS_REBUILD_UNAVAILABLE');
 	expect(await unbuildableWarnings()).not.toContain('MARKLESS_WIDGETS_REBUILD_UNAVAILABLE');
+});
+
+test('a build that cannot run its client again warns about a rest of props handed on to a part drawn later, and about no other app', async () => {
+	expect(await warningsOfOneBuild(lateRest)).toContain('MARKLESS_LATE_SPREADS_REBUILD_UNAVAILABLE');
+	expect(await unbuildableWarnings()).not.toContain('MARKLESS_LATE_SPREADS_REBUILD_UNAVAILABLE');
 });
 
 test('an @if a prop decides builds the client once although a caller changes the prop, and a build without the builder refuses it', async () => {

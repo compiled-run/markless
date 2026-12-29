@@ -5,11 +5,12 @@ import { chromium, firefox, webkit, type Browser, type Page } from '@playwright/
 import { afterAll, beforeAll, describe, vi } from 'vitest';
 import { launchBrowser } from '../../../../scripts/test-utils/browser.ts';
 import { startBuiltServer, type BuiltServer } from '../../../../scripts/test-utils/built-server.ts';
+import { dialogFocus } from './found-defects/dialog-focus.ts';
 import { libraryFields } from './found-defects/typing/library-fields.ts';
 import { numberFields } from './found-defects/typing/number-fields.ts';
 import { buildProduction, visitPage, writeSharedApp } from './found-defects/write-shared-app.ts';
 
-// Real keys in form fields of a production build, in each browser engine: they differ in what a field's `value` says and where a write leaves the caret.
+// Real keys and presses in a production build, in each browser engine: they differ in what a field's `value` says, where a write leaves the caret and what a press focuses.
 
 vi.setConfig({ testTimeout: 60_000 });
 
@@ -17,7 +18,7 @@ let root: string;
 let app: BuiltServer;
 
 beforeAll(async () => {
-	root = await writeSharedApp('markless-typing-into-fields-', [libraryFields, numberFields]);
+	root = await writeSharedApp('markless-typing-into-fields-', [libraryFields, numberFields, dialogFocus]);
 	await buildProduction(root);
 	app = await startBuiltServer(join(root, '.output/server/index.mjs'), {
 		env: { PATH: process.env.PATH, HOST: '127.0.0.1' },
@@ -48,4 +49,5 @@ describe.each([
 	};
 	libraryFields.tests(served);
 	numberFields.tests(served);
+	dialogFocus.tests(served);
 });

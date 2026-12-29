@@ -149,8 +149,8 @@ const POSTURE_CONDITIONAL_ALLOWLIST: Readonly<Record<string, string>> = {
 		'Same reason for shared() instances that outlive the page: a CSR mount builds its graph without a resume module, so the binding module is named by client output or the mount never binds to the document instance.',
 	"packages/bundler/src/source-module.ts :: input.environment === 'client' && input.holdsShared === true ? emitSharedPlaneInstall() : null,":
 		'Same reason for the shared() half of the graph: a CSR mount builds its graph without a resume module, so client output installs it or a graph with a definition is refused.',
-	"packages/bundler/src/source-module.ts :: input.environment === 'client' && input.hasIdleEvents === true && !symbolsOnly":
-		'Same reason for onIdle: a CSR mount has no resume module and no inline trigger, so the app module with an idle record hands the mount its idle wake or the handlers never run.',
+	"packages/bundler/src/source-module.ts :: return input.environment === 'client' && input.rootWakesAtIdle === true && !symbolsOnly;":
+		'Same reason for onIdle: a CSR mount has no resume module and no inline trigger, so the component that draws one carries its idle start or the handlers never run.',
 	"packages/bundler/src/source-module.ts :: input.environment === 'client' && (input.globalEventNames?.length ?? 0) > 0":
 		'Same reason for onDocument*/onWindow*: a page the browser renders has no inline relay, so the app module whose elements own such a record starts the relay for its names or they never listen.',
 	"packages/bundler/src/source-module.ts :: input.environment === 'client' && input.fieldReads ? emitFieldCaptureInstall(input.fieldReads) : null,":

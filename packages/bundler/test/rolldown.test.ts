@@ -138,6 +138,7 @@ describe('TSUI Rolldown plugin structure', () => {
 					__MARKLESS_BLOCK_CANCELS__: 'true',
 					__MARKLESS_CLOSED_ROW_LISTS__: 'true',
 					__MARKLESS_WIDGETS__: 'true',
+					__MARKLESS_LATE_SPREADS__: 'true',
 				},
 			},
 		};
@@ -164,6 +165,7 @@ describe('TSUI Rolldown plugin structure', () => {
 					__MARKLESS_BLOCK_CANCELS__: 'false',
 					__MARKLESS_CLOSED_ROW_LISTS__: 'false',
 					__MARKLESS_WIDGETS__: 'false',
+					__MARKLESS_LATE_SPREADS__: 'false',
 				},
 			},
 		});

@@ -10,6 +10,7 @@ import type {
 	ViteBuilder,
 	ViteDevServer,
 } from 'vite';
+import { bundledFile } from '../bundled-file.ts';
 import { isCSSRequest } from 'vite';
 import type { OutputOptions } from 'rolldown';
 import { resolve } from 'pathe';
@@ -110,6 +111,7 @@ import { buildTextLoader } from './text-loader.ts';
 import { noPreloadHelper } from './no-preload-helper.ts';
 import {
 	buildClientInChildProcess,
+	readableBuildFailure,
 	clientBuildRequest,
 	clientConfigDiffersMessage,
 } from './separate-client-build.ts';
@@ -142,6 +144,8 @@ export interface MarklessViteOptions extends MarklessRolldownOptions {
 
 type MarklessOutputOptions = OutputOptions | OutputOptions[] | undefined;
 type InternalMarklessRolldownOptions = MarklessRolldownOptions & {
+	lastSavedText?: (file: string) => string | undefined;
+	readSavedText?: (file: string) => Promise<string | undefined>;
 	chunkImportMap?: boolean;
 	documentStylesheets?: boolean;
 	emitResumeModules?: boolean;
@@ -162,6 +166,7 @@ type InternalMarklessRolldownOptions = MarklessRolldownOptions & {
 	blockCancels?: boolean;
 	closedRowLists?: boolean;
 	widgets?: boolean;
+	lateSpreads?: boolean;
 	changingProps?: ReadonlyMap<string, ChangingProps>;
 	joinedKeysRebuild?: boolean;
 	graphChunkEmitted?: (id: string) => void;
@@ -184,6 +189,8 @@ const CLOSED_LIST_REBUILD_WARNING =
 	'MARKLESS_CLOSED_ROW_LISTS_REBUILD_UNAVAILABLE: a @for here draws its rows with a component that has another @for inside an @if. The build goes on, but where that @if also holds a component, a row added on the page while the @if is closed shows up with buttons and inputs that do nothing. A second client build adds the runtime that prevents this, and this build ran without the builder that runs it. Build with `vite build` (or createBuilder().buildApp()).';
 const WIDGETS_REBUILD_WARNING =
 	'MARKLESS_WIDGETS_REBUILD_UNAVAILABLE: a component here shares its state with the parts written into it. The build goes on, but a part that an @if, a @switch or a new list row draws later may not find the component it belongs to, and then does not appear. A second client build adds the runtime that finds it, and this build ran without the builder that runs it. Build with `vite build` (or createBuilder().buildApp()).';
+const LATE_SPREAD_REBUILD_WARNING =
+	'MARKLESS_LATE_SPREADS_REBUILD_UNAVAILABLE: a component here hands its rest props on to a component inside an @if, a @try or a list row. The build goes on, but handlers a caller passes that way do nothing once that block opens in the browser. A second client build adds the runtime that connects them, and this build ran without the builder that runs it. Build with `vite build` (or createBuilder().buildApp()).';
 const MARKLESS_SKIP_DUPLICATE_BUILDS = Symbol('markless-skip-duplicate-builds');
 
 export function markless(options: MarklessViteOptions = {}): Plugin[] {
@@ -196,6 +203,11 @@ export function markless(options: MarklessViteOptions = {}): Plugin[] {
 		...rest,
 		packing: nativePackingEnabled(options),
 		chunkImportMap: options.experimentalNativePacking === true,
+		lastSavedText(file) {
+			const accepted = acceptedTsrxSources.get(file);
+			return accepted?.timestamp === undefined ? undefined : accepted.sources[0];
+		},
+		readSavedText: (file) => bundledFile(file, 'text'),
 	};
 	const sources = createModuleSources(buildTextLoader);
 	rolldownOptions.sources = sources;
@@ -333,6 +345,7 @@ export function markless(options: MarklessViteOptions = {}): Plugin[] {
 		blockCancels: basePlugin.api.blockCancels(),
 		closedRowLists: basePlugin.api.closedRowLists(),
 		widgets: basePlugin.api.widgets(),
+		lateSpreads: basePlugin.api.lateSpreads(),
 	});
 	const lateParts = lateRuntimeParts(
 		neededRuntimeParts,
@@ -528,6 +541,8 @@ export function markless(options: MarklessViteOptions = {}): Plugin[] {
 				this.warn(LATE_CANCEL_REBUILD_WARNING);
 			if (rebuildMissing && !rolldownOptions.closedRowLists && basePlugin.api.closedRowLists())
 				this.warn(CLOSED_LIST_REBUILD_WARNING);
+			if (rebuildMissing && !rolldownOptions.lateSpreads && basePlugin.api.lateSpreads())
+				this.warn(LATE_SPREAD_REBUILD_WARNING);
 			if (rebuildMissing && !rolldownOptions.unbuiltRows && basePlugin.api.unbuiltRows())
 				this.warn(ROW_SKIP_REBUILD_WARNING);
 			if (rebuildMissing && !rolldownOptions.widgets && basePlugin.api.widgets())
@@ -629,7 +644,7 @@ export function markless(options: MarklessViteOptions = {}): Plugin[] {
 				} catch (error) {
 					// A failed build still has compile results landing in the store; resolving first races whoever removes it.
 					await flushCompileCache().catch(() => {});
-					throw error;
+					throw readableBuildFailure(error);
 				}
 				await flushCompileCache();
 				if (prerender && prerenderEntry) {
