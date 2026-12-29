@@ -94,6 +94,8 @@ const RUNTIME_MOUNT_SCAN_ALLOWLIST: Readonly<Record<string, string>> = {
 		'The document and window relay finds the owners of its record name by the owner attribute the compiler wrote on them, the same native attribute query the deferred-trigger helper makes.',
 	[`packages/web/src/fns/field-follows.ts :: for (const other of (field.getRootNode() as ParentNode).querySelectorAll<HTMLInputElement>('input[type="radio"]'))`]:
 		'A refused radio button gives the mark back to the button of its own group that had it, and only the live inputs say which share its name and form; it looks for no component.',
+	"packages/web/src/inline/refilled-fields.ts :: for (const field of root.querySelectorAll<Field>('input,textarea,select')) {":
+		'A page loaded again reads which form fields the browser filled in, which only the live fields say; it looks for no component.',
 	'packages/web/src/inline/resumer.ts :: for (const element of input.root.querySelectorAll(':
 		'Debug builds only: the inline debug registration finds event hosts by their m:on attribute to record them for explainInteraction.',
 	'packages/web/src/inline/resumer.ts :: const walker = document.createTreeWalker(root, 129);':

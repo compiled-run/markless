@@ -70,6 +70,7 @@ function eachSource(
 		// Only a whole document serves these.
 		earlyCapture: sources.earlyCapture,
 		earlyPolicy: sources.earlyPolicy,
+		refilledFields: sources.refilledFields,
 		fieldCapture: optional(sources.fieldCapture),
 		inPlaceCheck: optional(sources.inPlaceCheck),
 		inPlaceNavigation: optional(sources.inPlaceNavigation),

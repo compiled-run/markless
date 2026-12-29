@@ -806,8 +806,17 @@ function engineSuite(name: string, browserType: BrowserType): void {
 			};
 			for (const path of ['/places', '/places#part', '/asks']) {
 				const loaded = await open(browser, path);
+				// A browser may fire load before it focuses the field or scrolls to the fragment.
+				await loaded.page.waitForFunction(
+					([field, fragment]) =>
+						document.activeElement!.matches(field!) &&
+						(!fragment || Math.abs(document.querySelector(fragment)!.getBoundingClientRect().top) < 1),
+					[path === '/asks' ? '[data-asked]' : 'body', new URL(path, origin).hash],
+				);
 				const y = await loaded.page.evaluate(() => window.scrollY);
+				// The pages have text fields: on a Mac, Tab skips buttons in WebKit unless the system setting for it is on.
 				const expected = await tabbed(loaded.page);
+				expect(expected, path).toMatch(/^<input/);
 				await loaded.page.close();
 
 				const { page, errors } = await open(browser);

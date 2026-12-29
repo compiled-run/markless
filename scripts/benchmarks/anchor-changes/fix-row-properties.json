@@ -1,0 +1,15 @@
+{
+	"changes": [
+		{
+			"surface": "build-scale",
+			"path": [
+				"budgets",
+				"clientModules",
+				"value"
+			],
+			"delta": 1,
+			"reason": "The list of names only an element's property follows (serializer/protocol/dom-properties) is its own module, read by the compiler and by the code that fills list rows, so both use one list; an app that binds no such name ships none of it.",
+			"date": "2026-12-29"
+		}
+	]
+}

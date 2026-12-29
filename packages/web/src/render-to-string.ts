@@ -92,6 +92,12 @@ import {
 	EARLY_CAPTURE_PROPERTY,
 } from './inline/early-events.ts';
 import {
+	createInlineRefilledFieldsSource,
+	PUTS_BACK_ATTRIBUTE,
+	putsRefillBack,
+	type Refill,
+} from './inline/refilled-fields.ts';
+import {
 	escapeInlineScript,
 	heldScriptTexts,
 	holdingScript,
@@ -429,7 +435,9 @@ export async function assembleSsrContainer(
 						sharedWakeSource(state) +
 						returnWakeSource(view, selectedResumeModuleUrl, artifactSources?.wakes) +
 						inPlaceFormChecksSource(view, artifactSources) +
-						(capturesInHead ? '' : fieldCapture),
+						(capturesInHead ? '' : fieldCapture) +
+						// A page swapped in is new to the browser, which refills nothing in it.
+						(options.arrives ? '' : createInlineRefilledFieldsSource(browserEvents(view), artifactSources?.refilledFields)),
 					artifactSources?.defer,
 					artifactSources?.wakes,
 					inlineScript,
@@ -438,7 +446,7 @@ export async function assembleSsrContainer(
 	const policyTable = createSyncPolicyTable();
 	const resumes = !!resumerFor(true);
 	const markedHtml = resumes
-		? withEventHostMarks(view, output.html, policyTable, output.structure?.anchors)
+		? withEventHostMarks(view, output.html, policyTable, output.structure?.anchors, !options.arrives)
 		: output.html;
 	const storageSeeds = artifactStorageSeeds(component);
 	const painted =
@@ -473,6 +481,7 @@ export async function assembleSsrContainer(
 							rendered.html,
 							policyTable,
 							rendered.structure?.anchors,
+							!options.arrives,
 						);
 						const scripts = renderPayloadScripts(
 							{ state: records.state, view: served },
@@ -611,6 +620,12 @@ export async function assemblePrerenderPageParts(
 						createInlineFieldCaptureSource(
 							browserEvents(listened),
 							artifactInlineResumerSources(component)?.fieldCapture,
+						) +
+						createInlineRefilledFieldsSource(
+							browserEvents(listened),
+							artifactInlineResumerSources(component)?.refilledFields,
+							// The browser fills a pending block in without marks.
+							!selfWake,
 						),
 					artifactInlineResumerSources(component)?.defer,
 					wakes,
@@ -1035,7 +1050,7 @@ function hasUnsettledAsyncBoundaryRunner(
 	return false;
 }
 
-type ArmEvent = Pick<ProtocolEventRecord, 'eventName' | 'action' | 'syncPolicy'> & FieldReads & GestureEvent;
+type ArmEvent = Pick<ProtocolEventRecord, 'eventName' | 'action' | 'syncPolicy'> & FieldReads & GestureEvent & Refill;
 type ArmEvents = { readonly events: ArmEvent[]; readonly rowEvents: ArmEvent[] };
 
 // Every event an arm can paint: its own, its rows', and those of each @if and @try block inside it.
@@ -1248,6 +1263,22 @@ function addEventHostEntry(marks: EventHostMarks, index: number, entry: Protocol
 	};
 }
 
+type MarkedEvent = Refill & { readonly eventName: string };
+
+function notePutBack(marks: EventHostMarks, index: number, event: MarkedEvent) {
+	if (putsRefillBack(event)) addEventHostEntry(marks, index, { name: PUTS_BACK_ATTRIBUTE });
+}
+
+function addRecordMarks(
+	marks: EventHostMarks,
+	index: number,
+	event: MarkedEvent,
+	policy: ProtocolEventHostEntry['policy'],
+) {
+	notePutBack(marks, index, event);
+	if (policy !== undefined) addEventHostEntry(marks, index, { name: event.eventName, policy });
+}
+
 type ServedRepeat = Pick<
 	NonNullable<ProtocolViewPayload['keyedRepeats']>[number],
 	'id' | 'parentHostNodeId' | 'rowStartOffset' | 'rowEndOffset' | 'rowEvents' | 'rowTemplate'
@@ -1267,10 +1298,12 @@ function addRowPolicyMarks(
 ) {
 	const cancelling = repeat.rowEvents.flatMap((event) => {
 		const policy = policyTable.entry(event.syncPolicy);
-		return policy === undefined ? [] : [{ ...event, policy }];
+		return policy === undefined && !putsRefillBack(event) ? [] : [{ ...event, policy }];
 	});
-	for (const { arm, hostPath, eventName, policy } of cancelling) {
+	for (const event of cancelling) {
+		const { arm, hostPath } = event;
 		const branch = arm && repeat.rowTemplate?.branchSlots?.[arm.slot];
+		if (arm && !branch) notePutBack(marks, parent, event);
 		if (!branch) continue;
 		// The render left one anchor per row, with the arm that row shows.
 		const id = repeat.id.slice(0, repeat.id.lastIndexOf('repeat:')) + branch.branchId;
@@ -1278,20 +1311,20 @@ function addRowPolicyMarks(
 			if (anchor.id !== id || anchor.arm !== arm.arm) continue;
 			const painted = servedElementTree(anchor.html);
 			const host = servedElementAt(painted, painted.addressSteps[0], hostPath);
-			if (host !== undefined)
-				addEventHostEntry(marks, anchor.elementStart + host, { name: eventName, policy });
+			if (host !== undefined) addRecordMarks(marks, anchor.elementStart + host, event, event.policy);
 		}
 	}
 	const events = cancelling.filter((event) => !event.arm);
-	if (repeat.rowEndOffset === undefined || !events.length) return;
+	// Rows that cannot be told from what stands beside them are marked as one.
+	if (repeat.rowEndOffset === undefined) return events.forEach((event) => notePutBack(marks, parent, event));
+	if (!events.length) return;
 	const rows = servedChildren(tree, parent);
 	for (const row of rows.slice(repeat.rowStartOffset ?? 0, rows.length - repeat.rowEndOffset))
 		for (const event of events) {
 			const host = event.hostPath.length
 				? servedElementAt(tree, tree.addressSteps[row], event.hostPath)
 				: row;
-			if (host !== undefined)
-				addEventHostEntry(marks, host, { name: event.eventName, policy: event.policy });
+			if (host !== undefined) addRecordMarks(marks, host, event, event.policy);
 		}
 }
 
@@ -1319,22 +1352,31 @@ function addPaintedArmPolicyMarks(
 	for (const event of set.events) {
 		const policy = policyTable.entry(event.syncPolicy);
 		const host = servedElementAt(tree, steps, event.hostPath);
-		if (policy !== undefined && host !== undefined)
-			addEventHostEntry(marks, host, { name: event.eventName, policy });
+		if (host !== undefined) addRecordMarks(marks, host, event, policy);
 	}
 }
 
-function writeEventHostMarks(html: string, nameEnds: ReadonlyArray<number>, marks: EventHostMarks) {
-	return marks.size
-		? withElementAttributes(
-				html,
-				nameEnds,
-				PROTOCOL_EVENT_HOST_ATTRIBUTE,
-				new Map(
-					[...marks].map(([index, entries]) => [index, formatEventHostEntries(entries)]),
-				),
-			)
-		: html;
+function writeEventHostMarks(
+	html: string,
+	nameEnds: ReadonlyArray<number>,
+	marks: EventHostMarks,
+	refills = false,
+) {
+	const attributes = new Map<number, { readonly names: string; readonly heard: string }>();
+	for (const [index, entries] of marks) {
+		const heard = formatEventHostEntries(entries.filter((entry) => entry.name !== PUTS_BACK_ATTRIBUTE));
+		const names = [
+			...(refills && entries.some((entry) => entry.name === PUTS_BACK_ATTRIBUTE) ? [PUTS_BACK_ATTRIBUTE] : []),
+			...(heard ? [PROTOCOL_EVENT_HOST_ATTRIBUTE] : []),
+		].join(' ');
+		if (names) attributes.set(index, { names, heard });
+	}
+	return withElementAttributes(
+		html,
+		nameEnds,
+		(index) => attributes.get(index)!.names,
+		new Map([...attributes].map(([index, { heard }]) => [index, heard])),
+	);
 }
 
 /**
@@ -1350,9 +1392,10 @@ export function withEventHostMarks(
 	html: string,
 	policyTable: ReturnType<typeof createSyncPolicyTable>,
 	anchors: ServedAnchors = [],
+	refills = true,
 ): string {
 	const { tree, marks } = eventHostMarks(view, html, policyTable, anchors);
-	return writeEventHostMarks(html, tree.nameEnds, marks);
+	return writeEventHostMarks(html, tree.nameEnds, marks, refills);
 }
 
 type HostView = Parameters<typeof withEventHostMarks>[0];
@@ -1374,6 +1417,7 @@ function eventHostMarks(
 		const dispatches = protocolEventDispatchesMarkless(event);
 		// A deferred trigger no listener raises is claimed by its ref alone, so a delegated one is not written.
 		if (!dispatches && DEFERRED_EVENT_NAMES.includes(event.eventName)) return;
+		notePutBack(marks, index, event);
 		const policy = policyTable.entry(event.syncPolicy);
 		// A GET form's policy follows it as a link and leaves nothing to dispatch, so its submit wakes no runtime.
 		addEventHostEntry(marks, index, {
@@ -1405,8 +1449,7 @@ function eventHostMarks(
 		for (const event of set.events ?? []) {
 			const policy = policyTable.entry(event.syncPolicy);
 			const index = arm.get(event.hostNodeId);
-			if (policy === undefined || index === undefined) continue;
-			addEventHostEntry(marks, offset + index, { name: event.eventName, policy });
+			if (index !== undefined) addRecordMarks(marks, offset + index, event, policy);
 		}
 		for (const repeat of set.keyedRepeats ?? []) {
 			const index = arm.get(repeat.parentHostNodeId);
@@ -1429,11 +1472,8 @@ function eventHostMarks(
 			for (const event of set.events) {
 				const policy = policyTable.entry(event.syncPolicy);
 				const index = arm.get(event.hostNodeId);
-				if (policy !== undefined && index !== undefined)
-					addEventHostEntry(marks, offset + branchStart - armStart + index, {
-						name: event.eventName,
-						policy,
-					});
+				if (index !== undefined)
+					addRecordMarks(marks, offset + branchStart - armStart + index, event, policy);
 			}
 		}
 		for (const branch of paintedArmBranches(boundary.armRecords)) {
@@ -1447,11 +1487,8 @@ function eventHostMarks(
 			for (const event of set.events) {
 				const policy = policyTable.entry(event.syncPolicy);
 				const host = servedElementAt(painted, painted.addressSteps[0], event.hostPath);
-				if (policy !== undefined && host !== undefined)
-					addEventHostEntry(marks, offset + anchor.elementStart - armStart + host - 1, {
-						name: event.eventName,
-						policy,
-					});
+				if (host !== undefined)
+					addRecordMarks(marks, offset + anchor.elementStart - armStart + host - 1, event, policy);
 			}
 		}
 	}
@@ -1494,7 +1531,7 @@ export function withPoliciesAroundArm(
 	view: ProtocolViewPayload,
 	boundaryId: string,
 ): { readonly armRecords: ProtocolArmRecordSet; readonly rowMarks?: EventHostMarks } {
-	if (!hasSyncPolicies(view)) return { armRecords };
+	if (!hasSyncPolicies(view) && !browserEvents(view).some(putsRefillBack)) return { armRecords };
 	const table = createSyncPolicyTable();
 	const policies = new Map<ProtocolEventHostEntry['policy'], ProtocolSyncPolicy>();
 	const policyTable: typeof table = {
@@ -1519,6 +1556,7 @@ export function withPoliciesAroundArm(
 	for (const [index, entries] of marks) {
 		if (index < start || index >= end) continue;
 		for (const { name, policy: code } of entries) {
+			if (name === PUTS_BACK_ATTRIBUTE) addEventHostEntry(rowMarks, index - start + 1, { name });
 			const policy = policies.get(code);
 			if (!policy || own.has(`${index - start} ${name}`)) continue;
 			// Named by its boundary, since an arm streamed into this one later lies between the same anchors.
@@ -1532,7 +1570,7 @@ export function withPoliciesAroundArm(
 	}
 	const withPolicies: ProtocolArmRecordSet = {
 		...armRecords,
-		...(rowMarks.size ? { rowPolicies } : {}),
+		...(Object.keys(rowPolicies).length ? { rowPolicies } : {}),
 		events: armRecords.events.map((event) => {
 			const index = placed.get(event.hostNodeId);
 			if (index === undefined || !protocolEventDispatchesMarkless(event)) return event;
@@ -1559,6 +1597,7 @@ export function withArmEventHostMarks(
 	armRecords: ProtocolArmRecordSet,
 	html: string,
 	rowMarks?: EventHostMarks,
+	refills = false,
 ): string {
 	const marks: EventHostMarks = new Map(rowMarks);
 	const indexes = new Map(
@@ -1572,7 +1611,7 @@ export function withArmEventHostMarks(
 			ref: protocolEventDispatchesMarkless(event) ? ref : PROTOCOL_EVENT_HOST_DELEGATED_REF,
 		});
 	});
-	return writeEventHostMarks(html, servedElementTree(html).nameEnds, marks);
+	return writeEventHostMarks(html, servedElementTree(html).nameEnds, marks, refills);
 }
 
 // The served encoding with the state's cells left a plain list, which a prerendered page's head script edits.

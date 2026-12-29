@@ -1,8 +1,8 @@
 export default function Asks() @{
 	<main data-page="asks">
 		<title>Asks page</title>
-		<button type="button" data-first>First</button>
+		<input data-first />
 		<input data-asked autofocus />
-		<button type="button" data-after>After</button>
+		<input data-after />
 	</main>
 }
