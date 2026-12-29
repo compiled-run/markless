@@ -40,7 +40,6 @@ import {
 	marklessWidgetHandleId,
 	marklessRowPath,
 } from './instance-scope.ts';
-import { MARKLESS_SSR_CALLBACKS_PROP } from './callbacks-prop.ts';
 import { marklessSerializeGraphValue } from './state-serialize.ts';
 import type { SsrDataStructure } from '../ssr-data/renderer.ts';
 
@@ -187,7 +186,8 @@ type SsrChildComponent = {
 	/** SSR entry per exported component, for a module that serves more than one. */
 	readonly renderSsrComponents?: Readonly<Record<string, SsrChildComponent>>;
 };
-export { MARKLESS_SSR_CALLBACKS_PROP };
+/** The prop a component edge hands its child the ids of its callback symbols under. */
+export const MARKLESS_SSR_CALLBACKS_PROP = '__marklessSsrCallbacks';
 type SsrChildProps = Readonly<Record<string, unknown>> & {
 	readonly __marklessSsrCallbacks?: Readonly<Record<string, string>>;
 };

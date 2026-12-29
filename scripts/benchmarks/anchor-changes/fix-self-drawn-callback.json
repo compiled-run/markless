@@ -8,7 +8,7 @@
 				"web/fns/composition"
 			],
 			"delta": 9,
-			"reason": "a computed value in a component that renders itself names the prop it reads, and every composed child's record carries that name to its place on the page",
+			"reason": "the code that composes and resumes records keeps and matches the prop name that only a component that renders itself writes",
 			"date": "2026-12-28"
 		},
 		{
@@ -19,7 +19,7 @@
 				"web/fns/composition"
 			],
 			"delta": 9,
-			"reason": "a computed value in a component that renders itself names the prop it reads, and every composed child's record carries that name to its place on the page",
+			"reason": "the code that composes and resumes records keeps and matches the prop name that only a component that renders itself writes",
 			"date": "2026-12-28"
 		},
 		{
@@ -31,7 +31,7 @@
 				"jsGzipBytes"
 			],
 			"delta": 11,
-			"reason": "a composed child's record names the prop its computed value reads, and the shared page code carries that name to its place",
+			"reason": "the code that composes and resumes records keeps and matches the prop name that only a component that renders itself writes",
 			"date": "2026-12-29"
 		},
 		{
@@ -43,7 +43,7 @@
 				"jsGzipBytes"
 			],
 			"delta": 11,
-			"reason": "a composed child's record names the prop its computed value reads, and the shared page code carries that name to its place",
+			"reason": "the code that composes and resumes records keeps and matches the prop name that only a component that renders itself writes",
 			"date": "2026-12-29"
 		},
 		{
@@ -55,7 +55,7 @@
 				"jsGzipBytes"
 			],
 			"delta": 11,
-			"reason": "a composed child's record names the prop its computed value reads, and the shared page code carries that name to its place",
+			"reason": "the code that composes and resumes records keeps and matches the prop name that only a component that renders itself writes",
 			"date": "2026-12-29"
 		},
 		{
@@ -67,7 +67,7 @@
 				"jsGzipBytes"
 			],
 			"delta": 55,
-			"reason": "a composed child's record names the prop its computed value reads, and the shared page code carries that name to its place",
+			"reason": "the code that composes and resumes records keeps and matches the prop name that only a component that renders itself writes",
 			"date": "2026-12-29"
 		},
 		{
@@ -79,7 +79,7 @@
 				"jsGzipBytes"
 			],
 			"delta": 55,
-			"reason": "a composed child's record names the prop its computed value reads, and the shared page code carries that name to its place",
+			"reason": "the code that composes and resumes records keeps and matches the prop name that only a component that renders itself writes",
 			"date": "2026-12-29"
 		},
 		{
@@ -91,7 +91,7 @@
 				"jsGzipBytes"
 			],
 			"delta": 55,
-			"reason": "a composed child's record names the prop its computed value reads, and the shared page code carries that name to its place",
+			"reason": "the code that composes and resumes records keeps and matches the prop name that only a component that renders itself writes",
 			"date": "2026-12-29"
 		},
 		{
@@ -103,7 +103,7 @@
 				"jsGzipBytes"
 			],
 			"delta": 4,
-			"reason": "a composed child's record names the prop its computed value reads, and the shared page code carries that name to its place",
+			"reason": "the code that composes and resumes records keeps and matches the prop name that only a component that renders itself writes",
 			"date": "2026-12-29"
 		},
 		{
