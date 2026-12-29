@@ -15,6 +15,8 @@ import {
 	PROTOCOL_PROP_GRAPH_NODE_PREFIX,
 	PROTOCOL_PROPS_GRAPH_NODE_ID,
 	PROTOCOL_VISIBLE_EVENT_NAME,
+	isDomPropertyBinding,
+	isElementProperty,
 } from '@markless/serializer';
 import { PROTOCOL_PASSIVE_GLOBAL_EVENT_TYPES } from '@markless/serializer/protocol-global-events';
 import {
@@ -36,6 +38,7 @@ import {
 	staticKey,
 } from '../../ast/nodes.ts';
 import { eventFieldReadsField, reachedFunctionSpans } from './event-field-reads.ts';
+import { refillField } from './page-only-handlers.ts';
 import { textareaHole } from './collect-markup.ts';
 import { splitStaticGraphPath } from '../../artifact-helpers/graph-paths.ts';
 import { handlerMayReturnPromise } from './handler-returns-promise.ts';
@@ -176,7 +179,6 @@ import {
 } from './render-local-inline.ts';
 import { collectGraphDependencies } from './collect-async.ts';
 import { statementFreeNames } from '../capture-semantics.ts';
-import { isDomPropertyBinding } from '../dom-properties.ts';
 import { readsShadowingRowItem, repeatRowBindsName } from './collect-repeat.ts';
 import {
 	createStyleConstResolver,
@@ -2039,6 +2041,7 @@ function collectAttribute(
 				hasSyncPolicyCandidate,
 				syncPolicy,
 				...eventFieldReadsField(handler?.node,normalizeEventName(attributeName), ownerTagName ?? undefined, state),
+				...refillField(relayed || factoryCall ? undefined : handler?.node, normalizeEventName(attributeName), hostNodeId, state),
 				...(NATIVE_FACTS
 					? handlerStatementsField(handler && !factoryCall ? handler.node : undefined, state)
 					: {}),
@@ -2221,6 +2224,7 @@ function collectAttribute(
 	}
 
 	if (expressionValue && expressionValue.type !== 'Literal') {
+		if (isElementProperty(attributeName, ownerTagName ?? '')) state.bindsElementProperty = true;
 		if (readsShadowingRowItem(expressionValue, state)) {
 			collectRowLocalReads(expressionValue, state);
 			walk(expressionValue, state);
@@ -3137,6 +3141,9 @@ function behaviorSourceParts(
 			...(span ? { functionSpan: span, functionParameters: handlerParameterNames(fn!) } : {}),
 			...(NATIVE_FACTS && span ? behaviorStatementsField(fn, state) : {}),
 			...(carried ? { carriesBodyFunctions: true as const } : {}),
+			...(carried && carried.definitionSpans.length > 0
+				? { functionDefinitionSpans: carried.definitionSpans }
+				: {}),
 			...(carried && carried.catchResets.length > 0 ? { catchResets: carried.catchResets } : {}),
 		};
 	}
@@ -3222,7 +3229,7 @@ function behaviorRowItemInputs(
 }
 
 // A behavior runs as a browser symbol with no component body, so the body functions it calls travel inside it, as a handler's do.
-// Graph reads are lowered only in the behavior's own span, so a factory or a spliced definition that reads the graph stays the capture pass's to refuse.
+// Graph reads are lowered in an inline behavior and the functions it calls; a factory, or any other spliced definition, that reads the graph stays the capture pass's to refuse.
 function carriedBehaviorFunction(
 	fn: FunctionNode,
 	state: WalkState,
@@ -3230,6 +3237,7 @@ function carriedBehaviorFunction(
 ): {
 	readonly source: string;
 	readonly catchResets: ReadonlyArray<{ readonly name: string; readonly boundaryId: string }>;
+	readonly definitionSpans: ReadonlyArray<SourceSpan>;
 } | null {
 	if (state.currentSharedDefinitionId) return null;
 	const inlined = inlineRenderLocals(fn, state, {
@@ -3244,7 +3252,10 @@ function carriedBehaviorFunction(
 	}
 	// A reset binds only through a lowered span, which a factory does not have.
 	if (!ownReadsLower && inlined.catchResets.size > 0) return null;
-	const unlowered = ownReadsLower ? inlined.definitions : [fn, ...inlined.definitions];
+	const called = ownReadsLower ? inlined.definitions.filter(isFunctionNode) : [];
+	const unlowered = ownReadsLower
+		? inlined.definitions.filter((definition) => !isFunctionNode(definition))
+		: [fn, ...inlined.definitions];
 	if (unlowered.some((definition) => collectGraphDependencies(definition, state).length > 0)) {
 		const derived = [...new Set(inlined.definitions)].findIndex(
 			(definition) =>
@@ -3262,20 +3273,61 @@ function carriedBehaviorFunction(
 			: []),
 	];
 	if (unloweredSources.some((source) => namesGraphBinding(source, state))) return null;
+	const unclear = called.length > 0 ? nameWithTwoMeanings(inlined.source, [fn, ...called], called, state) : undefined;
+	if (unclear !== undefined) {
+		refuseBehaviorRenderLocal(fn, unclear, state, {
+			message: `\`${unclear}\` means two things in this \`attach\`: a value of the component, which a function it calls uses, and another variable of the same name.`,
+			why: 'The functions an attach function calls travel with it to the browser as one piece of code, where their state and prop reads are found by name.',
+			rewrite: `Rename the other \`${unclear}\`: the row's name, the parameter or the variable inside the function.`,
+		});
+		return null;
+	}
+	for (const definition of called) collectDefinitionReads(definition, state);
 	return {
 		source: inlined.source,
+		definitionSpans: called.map((definition) => sourceSpan(definition, state.filename)),
 		catchResets: [...inlined.catchResets].map(([name, boundaryId]) => ({ name, boundaryId })),
 	};
 }
 
-function refuseBehaviorRenderLocal(fn: Node,localName: string, state: WalkState): void {
+// A name of the component that a called function uses, which the attach's row or a variable in the carried code has as well.
+function nameWithTwoMeanings(
+	source: string,
+	functions: ReadonlyArray<Node>,
+	called: ReadonlyArray<Node>,
+	state: WalkState,
+): string | undefined {
+	const used = called.flatMap((definition) => [
+		...(statementFreeNames(expressionSource(definition, state.source)) ?? []),
+	]);
+	const graphNames = componentGraphNames(state);
+	if (!used.some((name) => graphNames.has(name))) return undefined;
+	const free = statementFreeNames(source);
+	const declared = state
+		.semantic()
+		.bindings.filter(
+			({ name, declarations }) =>
+				graphNames.has(name) &&
+				free?.has(name) &&
+				declarations.some((id) => functions.some((fn) => fn.start < id.start && id.end < fn.end)),
+		)
+		.map(({ name }) => name);
+	return [...used.filter((name) => graphNames.has(name) && repeatRowBindsName(name, state)), ...declared][0];
+}
+
+function refuseBehaviorRenderLocal(
+	fn: Node,
+	localName: string,
+	state: WalkState,
+	unroutable?: { readonly message: string; readonly why: string; readonly rewrite: string },
+): void {
 	state.graph.diagnostics.push(
 		handlerReadsRenderLocalDiagnostic({
 			handlerLabel: 'attach',
 			localName,
 			handler: fn,
 			filename: state.filename,
-			unroutable: {
+			unroutable: unroutable ?? {
 				why: 'An attach function runs in the browser from graph reads, props, and module values. A `const` local built only from module values is recomputed in place; any other local has no value the browser can reach.',
 				rewrite: `Declare \`${localName}\` inside the attach function when only this element uses it, or make it state when the page shows it: \`const ${localName} = state(...)\`.`,
 			},
@@ -3307,12 +3359,15 @@ function namesModuleScopeDeclaration(node: Node | undefined, state: WalkState): 
 function namesGraphBinding(source: string, state: WalkState): boolean {
 	const free = statementFreeNames(source);
 	if (!free) return true;
-	const names = new Set([
+	const names = componentGraphNames(state);
+	return [...free].some((name) => names.has(name));
+}
+
+const componentGraphNames = (state: WalkState): ReadonlySet<string> =>
+	new Set([
 		...graphBindingMap(state.graph, null, state.currentComponentName).keys(),
 		...semanticAliasMap(state.graph, null, state.currentComponentName).keys(),
 	]);
-	return [...free].some((name) => names.has(name));
-}
 
 function localFunctionDeclarationSource(
 	node: Node | undefined,

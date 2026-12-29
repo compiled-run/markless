@@ -799,6 +799,49 @@ function engineSuite(name: string, browserType: BrowserType): void {
 			await page.close();
 		});
 
+		test('the next Tab after a navigation goes where it goes after a full load, with no focus or scroll in between', async () => {
+			const tabbed = async (page: Page) => {
+				await page.keyboard.press('Tab');
+				return page.evaluate(() => document.activeElement!.outerHTML);
+			};
+			for (const path of ['/places', '/places#part', '/asks']) {
+				const loaded = await open(browser, path);
+				// A browser may fire load before it focuses the field or scrolls to the fragment.
+				await loaded.page.waitForFunction(
+					([field, fragment]) =>
+						document.activeElement!.matches(field!) &&
+						(!fragment || Math.abs(document.querySelector(fragment)!.getBoundingClientRect().top) < 1),
+					[path === '/asks' ? '[data-asked]' : 'body', new URL(path, origin).hash],
+				);
+				const y = await loaded.page.evaluate(() => window.scrollY);
+				const expected = await tabbed(loaded.page);
+				await loaded.page.close();
+
+				const { page, errors } = await open(browser);
+				await page.evaluate((href) => {
+					const link = document.createElement('a');
+					link.href = href;
+					link.dataset.placeLink = '';
+					link.textContent = 'Go';
+					document.querySelector('[data-bottom-link]')!.after(link);
+					const focused: string[] = ((window as { __focused?: string[] }).__focused = []);
+					document.addEventListener('marklessrouterrendered', () =>
+						focused.push(document.activeElement!.localName),
+					);
+				}, path);
+				await page.locator('[data-place-link]').focus();
+				await page.keyboard.press('Enter');
+				await landedOn(page, path.slice(1).split('#')[0]!);
+				await expect
+					.poll(() => page.evaluate(() => (window as { __focused?: string[] }).__focused))
+					.toEqual([path === '/asks' ? 'input' : 'body']);
+				expect(await page.evaluate(() => window.scrollY)).toBe(y);
+				expect(await tabbed(page), path).toBe(expected);
+				expect(errors).toEqual([]);
+				await page.close();
+			}
+		});
+
 		test('back and forward restore the page and its scroll position', async () => {
 			const { page, errors } = await open(browser);
 			await page.evaluate(() => window.scrollTo(0, 1500));

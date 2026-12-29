@@ -74,6 +74,7 @@ import type {
 declare const __MARKLESS_CLOSED_ROW_LISTS__: boolean;
 declare const __MARKLESS_LATE_SPREADS__: boolean;
 declare const __MARKLESS_JOINED_KEYS__: boolean;
+declare const __MARKLESS_WIDGETS__: boolean;
 declare const __MARKLESS_ROW_PROP_VALUES__: boolean;
 const rowProps = typeof __MARKLESS_ROW_PROP_VALUES__ === 'undefined' || __MARKLESS_ROW_PROP_VALUES__;
 
@@ -561,7 +562,7 @@ export function settledSymbol(load: (symbolId: string) => unknown): (symbolId: s
 }
 
 type EvaluatorModule = typeof import('../prerender/row-component-render.ts');
-type InstanceScopeModule = typeof import('./instance-scope.ts');
+export type InstanceScopeModule = typeof import('./instance-scope.ts');
 // Held once loaded: a settled dynamic import still yields the statement a row
 // built at the write does not have.
 let evaluatorModule: EvaluatorModule | undefined;
@@ -644,7 +645,7 @@ function rowPlaceOf({ repeat, outer }: ComponentRowInput) {
 	return rowOuter && { repeatId: authoredId ?? repeat.id, repeatOuter: (outer as SsrDataRow) ?? rowOuter() };
 }
 
-type ComponentRowInput = {
+export type ComponentRowInput = {
 	readonly surface: PrerenderDataSurface;
 	readonly parent: ResumeDomElement;
 	readonly repeat: ResumeKeyedRepeatRecord;
@@ -765,6 +766,11 @@ export function renderComponentRow(input: ComponentRowInput): Awaitable<Rendered
 					rowPath: (input.repeat as NestedRecord).rowPath,
 				}),
 				hostPrefix = ownerIdPrefix(owner.surface, rowComponent.componentName, input.repeat);
+			const roots =
+				((typeof __MARKLESS_WIDGETS__ === 'undefined' || __MARKLESS_WIDGETS__) &&
+					instanceScopeModule &&
+					owner.surface.components[rowComponent.componentName]?.rootsWithin?.(input, ownerPrefix + rowSegment, instanceScopeModule)) ||
+				input.enclosing.roots;
 			return marklessThen(
 				oneRowRenderAtATime(() =>
 					withOwnerComputeds(input.graph, input.registration.runtimeInput.state?.computed ?? [], deriveUnsent(input), (graphRead) => {
@@ -797,7 +803,7 @@ export function renderComponentRow(input: ComponentRowInput): Awaitable<Rendered
 							? { elementIdScope: input.surface.elementIdScope }
 							: {}),
 						symbolPrefix: owner.symbolPrefix,
-						enclosingWidgetRoots: input.enclosing.roots,
+						enclosingWidgetRoots: roots,
 						enclosingInstancePath: rowInstancePath,
 						});
 					}),

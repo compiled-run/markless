@@ -40,6 +40,7 @@ function publicationKey(environment: MarklessEnvironment, source: string): strin
 export class ModuleMetadataRegistry {
 	readonly #captureManifestsBySource = new Map<string, CaptureManifest>();
 	readonly #provisionalCaptureSources = new Set<string>();
+	readonly #captureMetadataDrops = new Map<string, number>();
 	readonly #symbolClaimsByEmittedModule = new Map<string, MarklessTransformManifest>();
 	// Owners by resolver, each with its position in the map above: a per-source read scanned every owner in the build.
 	readonly #claimOwnersByResolver = new Map<string, Set<string>>();
@@ -163,7 +164,13 @@ export class ModuleMetadataRegistry {
 		return this.#captureManifestsBySource.get(source)?.captureMetadata;
 	}
 
+	/** How often an edit dropped the source's capture metadata. */
+	captureMetadataDrops(source: string): number {
+		return this.#captureMetadataDrops.get(source) ?? 0;
+	}
+
 	deleteCaptureMetadata(source: string): void {
+		this.#captureMetadataDrops.set(source, this.captureMetadataDrops(source) + 1);
 		this.#captureManifestsBySource.delete(source);
 		this.#provisionalCaptureSources.delete(source);
 	}
@@ -294,6 +301,27 @@ export class ModuleMetadataRegistry {
 		publication.active -= 1;
 		publication.activeModules.delete(emittedModule);
 		if (failure !== undefined) publication.failed.set(emittedModule, failure);
+		ModuleMetadataRegistry.#changed(publication);
+	}
+
+	/** True for a variant importers wait for while no compile of it runs. */
+	nothingCompiles(environment: MarklessEnvironment, source: string, emittedModule: string): boolean {
+		const publication = this.#sourceClaimPublications.get(publicationKey(environment, source));
+		return (
+			!!publication?.pending.has(emittedModule) && !publication.activeModules.has(emittedModule)
+		);
+	}
+
+	/** An expected variant nothing will compile: whoever waits for it gets the error instead. */
+	refuseSourceSymbolClaims(
+		environment: MarklessEnvironment,
+		source: string,
+		emittedModule: string,
+		failure: unknown,
+	): void {
+		const publication = this.#sourceClaimPublications.get(publicationKey(environment, source));
+		if (!publication || !this.nothingCompiles(environment, source, emittedModule)) return;
+		publication.failed.set(emittedModule, failure);
 		ModuleMetadataRegistry.#changed(publication);
 	}
 

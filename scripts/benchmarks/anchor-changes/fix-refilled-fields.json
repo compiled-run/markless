@@ -1,0 +1,112 @@
+{
+	"changes": [
+		{
+			"surface": "perf-guards",
+			"path": [
+				"loadWeight",
+				"linux-x64",
+				"docs /",
+				"executedChars"
+			],
+			"delta": 275,
+			"reason": "The search field hears typing: the page carries the small script that hands on what a browser filled in again, and its event records say which handlers may run for that.",
+			"date": "2026-12-29"
+		},
+		{
+			"surface": "perf-guards",
+			"path": [
+				"loadWeight",
+				"linux-x64",
+				"docs /",
+				"jsGzipBytes"
+			],
+			"delta": 39,
+			"reason": "The search field hears typing: the page carries the small script that hands on what a browser filled in again, and its event records say which handlers may run for that.",
+			"date": "2026-12-29"
+		},
+		{
+			"surface": "perf-guards",
+			"path": [
+				"loadWeight",
+				"linux-x64",
+				"docs /concepts/state",
+				"executedChars"
+			],
+			"delta": 275,
+			"reason": "The search field hears typing: the page carries the small script that hands on what a browser filled in again, and its event records say which handlers may run for that.",
+			"date": "2026-12-29"
+		},
+		{
+			"surface": "perf-guards",
+			"path": [
+				"loadWeight",
+				"linux-x64",
+				"docs /concepts/state",
+				"jsGzipBytes"
+			],
+			"delta": 15,
+			"reason": "The search field hears typing: the page carries the small script that hands on what a browser filled in again, and its event records say which handlers may run for that.",
+			"date": "2026-12-29"
+		},
+		{
+			"surface": "perf-guards",
+			"path": [
+				"loadWeight",
+				"linux-x64",
+				"docs /ui/accordion",
+				"executedChars"
+			],
+			"delta": 275,
+			"reason": "The search field hears typing: the page carries the small script that hands on what a browser filled in again, and its event records say which handlers may run for that.",
+			"date": "2026-12-29"
+		},
+		{
+			"surface": "perf-guards",
+			"path": [
+				"loadWeight",
+				"linux-x64",
+				"docs /ui/accordion",
+				"jsGzipBytes"
+			],
+			"delta": 10,
+			"reason": "The search field hears typing: the page carries the small script that hands on what a browser filled in again, and its event records say which handlers may run for that.",
+			"date": "2026-12-29"
+		},
+		{
+			"surface": "perf-guards",
+			"path": [
+				"loadWeight",
+				"linux-x64",
+				"bench /",
+				"jsGzipBytes"
+			],
+			"delta": 19,
+			"reason": "Fields here hear typing: the page's event records say which handlers may run for what a browser filled in again after Back or a reload.",
+			"date": "2026-12-29"
+		},
+		{
+			"surface": "perf-guards",
+			"path": [
+				"loadWeight",
+				"linux-x64",
+				"bench /records",
+				"jsGzipBytes"
+			],
+			"delta": 19,
+			"reason": "Fields here hear typing: the page's event records say which handlers may run for what a browser filled in again after Back or a reload.",
+			"date": "2026-12-29"
+		},
+		{
+			"surface": "perf-guards",
+			"path": [
+				"loadWeight",
+				"linux-x64",
+				"bench /settings",
+				"jsGzipBytes"
+			],
+			"delta": 19,
+			"reason": "Fields here hear typing: the page's event records say which handlers may run for what a browser filled in again after Back or a reload.",
+			"date": "2026-12-29"
+		}
+	]
+}

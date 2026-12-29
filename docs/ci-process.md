@@ -441,6 +441,7 @@ What changed, and the rule going forward:
 - `prepare-playwright` looks the browser cache up instead of restoring it, and skips the pnpm store cache.
 - No lane needs `prepare-playwright`: it fills the caches beside the lanes, and on a miss (a Playwright bump; for the system packages also a new runner image version) each lane installs its own copy and restores the newest older system-package entry. Waiting on it cost a merge group a second runner queue, 12 minutes on 2026-10-27.
 - `cache-cleanup.yml` deletes a pull request's caches when it closes, and a daily sweep deletes caches of closed pull requests and deleted branches and every main tool cache but the newest per key. Dry run against 2026-10-23: 232 of 722 entries, 6.6 of 10.6 GB.
+- Firefox is in no cache. One `unit` shard downloads it after its tests and runs only `packages/router/test/vite/typing-into-fields.test.ts` in it: typing differs between engines. This happens on pull requests only: the download comes from outside, and in the merge queue a failed one would stop every pull request in line. The other tests that use Firefox where it is installed still skip it in CI.
 - A new cache step needs a reason it pays for itself: what one restore costs, how many jobs restore it per run, and what it saves over downloading. A cache restored by a large matrix is the first suspect.
 
 ### Playwright's system packages and apt's sources
@@ -455,9 +456,19 @@ Why: on 2026-12-10, 4 of the 206 install steps whose logs could be read failed i
 
 ### Checkouts that crawl
 
-`ci.yml` sets `GIT_HTTP_LOW_SPEED_LIMIT` and `GIT_HTTP_LOW_SPEED_TIME`: git ends a transfer that stays under 1 MB/s for 30 s. `actions/checkout` then connects again, up to three times in all, and the workflow's own `git fetch` commands once.
+`ci.yml` sets `GIT_HTTP_LOW_SPEED_LIMIT` and `GIT_HTTP_LOW_SPEED_TIME`: git ends a transfer that stays under 1 MB/s for 30 s. `actions/checkout` then connects again, up to three times in all. If all three fail, a second checkout step runs with three more; `scripts/ci/check-workflow.mjs` fails when a job's checkout has no such step. No test runs again for this.
 
 Why: a checkout downloads about 160 MB, normally in 6 s. On 2026-12-25, 9 of 3,179 took 295 to 597 s and none lay between 27 and 295, so a slow one is a bad connection, not a slow runner. With about 20 checkouts per run that is one run in twenty. In run 51799955306 the fetch took 685 s, and `unit (4/4)` hit its 20-minute limit during tests that needed 8.
+
+Why a second round: from the limit's merge (2026-12-25, 22:27Z) to 2026-12-29, 06:00Z, in 1,850 runs:
+
+| Try of a checkout | Made | Too slow |
+| --- | --- | --- |
+| First | about 44,700 | 137 (0.3%) |
+| Second | 137 | 35 (26%) |
+| Third | 35 | 11 (31%) |
+
+Those 11 failed their jobs, 6 of them in the merge queue. A slow machine stays slow for a while, but each new try has about a 70% chance. A longer wait did not help: the next try was slow again 19 times in 65 after 10 to 13 s and 14 in 66 after 17 to 20 s. Fetching less with the action's `filter` or `sparse-checkout` would be worse: the files then arrive in its `git checkout`, which it never tries again. The benchmark's download of js-framework-benchmark had one try and failed 6 times; it now has two.
 
 ### Runner queues and `needs:` layers
 

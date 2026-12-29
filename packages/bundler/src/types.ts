@@ -368,6 +368,7 @@ export type MarklessRolldownPluginApi = {
 	nestedRowCollections: () => boolean;
 	rowPropValues: () => boolean;
 	relayedCallbacks: () => boolean;
+	rowHandles: () => boolean;
 	rowBehaviors: () => boolean;
 	freshSharedSeeds: (linksNext?: boolean) => boolean;
 	/** The `index.html` the last client build wrote. */
@@ -380,7 +381,9 @@ export type MarklessRolldownPluginApi = {
 	armWidgets: (linksNext?: boolean) => boolean;
 	blockCancels: () => boolean;
 	closedRowLists: () => boolean;
+	widgets: () => boolean;
 	lateSpreads: () => boolean;
+	elementProperties: () => boolean;
 	changingProps: () => ReadonlyMap<string, ChangingProps>;
 	runtimeDemandSources: () => Iterable<{
 		readonly source: string;

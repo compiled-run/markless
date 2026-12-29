@@ -144,7 +144,8 @@ function interfaceHashOf(value: ModuleGraphInterfaceArtifact | undefined): strin
  * left out, so an edit inside a child's own markup keeps reusing the parent the
  * way it always has. A parent that inlined that markup into an `@if` flip picks
  * the new markup up when it next compiles. The first-use reach is planner-only
- * build data, so it is left out for the same reason.
+ * build data, so it is left out for the same reason, and so are the lines a
+ * nesting warning names.
  */
 function hashedInterface(value: ModuleGraphInterfaceArtifact | undefined): unknown {
 	if (!value) return null;
@@ -153,7 +154,7 @@ function hashedInterface(value: ModuleGraphInterfaceArtifact | undefined): unkno
 		render: {
 			...value.render,
 			components: value.render.components.map(
-				({ armMaterial: _armMaterial, firstUseReach: _firstUseReach, ...rest }) => rest,
+				({ armMaterial: _armMaterial, firstUseReach: _firstUseReach, nestingPlaces: _nestingPlaces, ...rest }) => rest,
 			),
 		},
 	};
@@ -296,7 +297,7 @@ function linkedBranchEscalationSymbols(
 							drawsRows: candidate.drawsRows === true,
 							outside: outsideArm(input, candidate.branchSiteId),
 							emptyArms: candidate.emptyArms ?? [],
-							decidedByProps: candidate.decidedByProps === true,
+							placesArm: candidate.decidedByProps === true || candidate.holdsFlips === true,
 							forwarded: candidate.decidedByProps ? forwardingHandlers(input) : {},
 							takesOwnerFilePath,
 							exportName,
@@ -376,7 +377,7 @@ function linkedRenderDataBranchSymbolSource(input: {
 	readonly drawsRows: boolean;
 	readonly outside: OutsideArm | undefined;
 	readonly emptyArms: ReadonlyArray<number>;
-	readonly decidedByProps: boolean;
+	readonly placesArm: boolean;
 	readonly forwarded: ForwardingHandlers;
 	readonly takesOwnerFilePath: boolean;
 	readonly exportName: string;
@@ -392,7 +393,7 @@ function linkedRenderDataBranchSymbolSource(input: {
 		...(input.showsKeptAsync
 			? ["import { marklessAskAgainWhenShown } from '@markless/web/fns/ask-when-shown';"]
 			: []),
-		...(input.decidedByProps
+		...(input.placesArm
 			? ["import { marklessPlacedBranchArm } from '@markless/web/fns/placed-branch';"]
 			: []),
 		...(input.drawsRows ? ["import { marklessNoteDrawnRows } from '@markless/web/fns/drawn-rows';"] : []),
@@ -405,8 +406,8 @@ function linkedRenderDataBranchSymbolSource(input: {
 					`\tif (${JSON.stringify(input.emptyArms)}.includes(context.arm)) return { arm: context.arm, html: '', resolved: true };`,
 				]
 			: []),
-		`\t${input.decidedByProps ? 'let' : 'const'} rendered = await renderPrerenderBranch(${input.outside ? ARM_ALONE_DATA : 'marklessPrerenderData'}, ${JSON.stringify(input.branchSiteId)}, context.graph, marklessLoadLinkedSymbol, context.composedBranchId, context.element${ownerFilePathArgument(input)});`,
-		...(input.decidedByProps ? [`\trendered = marklessPlacedBranchArm(rendered, context.graph, ${JSON.stringify(input.forwarded)});`] : []),
+		`\t${input.placesArm ? 'let' : 'const'} rendered = await renderPrerenderBranch(${input.outside ? ARM_ALONE_DATA : 'marklessPrerenderData'}, ${JSON.stringify(input.branchSiteId)}, context.graph, marklessLoadLinkedSymbol, context.composedBranchId, context.element${ownerFilePathArgument(input)});`,
+		...(input.placesArm ? [`\trendered = marklessPlacedBranchArm(rendered, context.graph, ${JSON.stringify(input.forwarded)});`] : []),
 		...(input.rootsWidgets ? branchWidgetFiling : []),
 		// `resolved` marks the render authoritative: an arm that legitimately shows
 		// nothing must not be mistaken for a module that found no parts.

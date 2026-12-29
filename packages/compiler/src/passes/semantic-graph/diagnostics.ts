@@ -242,14 +242,14 @@ export function handlerReadsRenderLocalDiagnostic(input: {
 	readonly handler: SourceNode;
 	readonly filename: string;
 	// A handler named by the local itself, with the reason its function cannot be rebuilt.
-	readonly unroutable?: { readonly why: string; readonly rewrite: string };
+	readonly unroutable?: { readonly message?: string; readonly why: string; readonly rewrite: string };
 	/** `let count = state(0)` when the handler's variable is one that changes. */
 	readonly asState?: string | null;
 }): SemanticGraphDiagnostic {
 	return semanticGraphDiagnostic({
 		code: 'MARKLESS_HANDLER_READS_RENDER_LOCAL',
 		title: 'A handler reads a component-body local the browser cannot recompute',
-		message: `The \`${input.handlerLabel}\` handler reads \`${input.localName}\`, a local of the component body. The body runs only during the initial render, so the browser copy of this handler would name a variable that does not exist there.`,
+		message: input.unroutable?.message ?? `The \`${input.handlerLabel}\` handler reads \`${input.localName}\`, a local of the component body. The body runs only during the initial render, so the browser copy of this handler would name a variable that does not exist there.`,
 		why:
 			input.unroutable?.why ??
 			'A handler runs in the browser from graph reads, props, and module values. A `const` local built only from those is recomputed in place; any other local has no value the browser can reach.',
@@ -1110,6 +1110,8 @@ export function asyncBodyStatementReadDiagnostic(
 		readonly source: string;
 		readonly sourceSpan: SourceSpan;
 		readonly serverOnlyPropName?: string;
+		readonly names?: ReadonlyArray<string>;
+		readonly init?: string;
 	},
 	binding: SemanticGraphBinding,
 ): SemanticGraphDiagnostic {
@@ -1129,7 +1131,10 @@ export function asyncBodyStatementReadDiagnostic(
 		artifactKeys: ['semanticGraph'],
 		suggestions: [
 			{
-				message: `Move what depends on "${binding.name}" into the markup inside @try, or into a computed() that reads it.`,
+				message:
+					read.init
+						? `Write \`const ${read.names![0]} = computed(() => ${read.init.startsWith('{') ? `(${read.init})` : read.init});\` and read "${read.names![0]}" inside @try.`
+						: `Move what depends on "${binding.name}" into the markup inside @try, or into a computed() that reads it.`,
 			},
 		],
 		docsUrl: 'https://markless.dev/errors/MARKLESS_ASYNC_BOUNDARY_REQUIRED',

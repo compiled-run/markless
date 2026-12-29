@@ -303,6 +303,7 @@ export function planSymbolResolver(input: SymbolResolverInput): SymbolResolverPl
 				...(catchRunnerGraphNodeId ? { catchRunnerGraphNodeId } : {}),
 				// The field a callback hears of is another file's, so what it shows is unknown.
 				...(prop.fieldReads ? { seesFieldAtEvent: true as const, notesFieldWrites: true as const } : {}),
+				...(prop.handsBack ? { handsBack: prop.handsBack } : {}),
 			});
 		}
 	}
@@ -1371,7 +1372,7 @@ function behaviorGraphAccess(
 	// An inline attach function carries no runtime shared instance either, so a method it calls is inlined as a handler's is.
 	const inlined = inlineSharedMethodCalls(authored.functionSource, input.semanticGraph, semanticsReader);
 	const source = inlined.source;
-	const spans = [sourceSpan, ...inlined.spans];
+	const spans = [sourceSpan, ...inlined.spans, ...(authored.functionDefinitionSpans ?? [])];
 	const named = <T extends LoweredStateRead | LoweredStateWrite>(records: ReadonlyArray<T> | undefined) =>
 		withInlinedNames(records, inlined.renames, semanticsReader);
 	const reads = eventReads(named(input.stateLowering?.reads), spans, source, semanticsReader);

@@ -240,6 +240,34 @@ test('a text field the layout keeps shows what the server rendered for the next 
 	await page.close();
 });
 
+test('a link the layout keeps gives up its focus, and the next Tab goes to the first thing on the page; Back leaves it alone', async () => {
+	const { page, errors } = await open('/alpha');
+	const focused = () =>
+		page.evaluate(() => {
+			const element = document.activeElement as HTMLElement;
+			return element.dataset.top ?? element.dataset.side ?? element.localName;
+		});
+	const landed = (title: string) =>
+		page.waitForFunction(
+			(title) => document.querySelector('[data-title]')?.textContent === title,
+			title,
+		);
+	await page.keyboard.press('Tab');
+	expect(await focused()).toBe('alpha');
+	await page.locator('[data-side="3"]').focus();
+	await page.keyboard.press('Enter');
+	await landed('Beta');
+	await expect.poll(focused).toBe('body');
+	await page.keyboard.press('Tab');
+	expect(await focused()).toBe('alpha');
+	await page.locator('[data-side="5"]').focus();
+	await page.goBack();
+	await landed('Alpha');
+	expect(await focused()).toBe('5');
+	expect(errors).toEqual([]);
+	await page.close();
+});
+
 // A content element both pages render at the same place, with a class and colour of its own and a colour transition:
 // the swap must show the leaving colour or the arriving one, never a frame in between (a badge morphing, a panel flashing).
 test('a content element whose class changes across a navigation never animates between the two pages', async () => {

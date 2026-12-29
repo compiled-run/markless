@@ -81,6 +81,7 @@ import { isIdrefAttribute } from './idref-attributes.ts';
 import { propsRestSignature } from './spread-event-guard.ts';
 import { moduleHandlerCall, namedHandler } from './named-handler.ts';
 import { eventFieldReadsField } from './event-field-reads.ts';
+import { refillField } from './page-only-handlers.ts';
 import { handlerMayReturnPromise } from './handler-returns-promise.ts';
 import {
 	bodyLocalReads,
@@ -476,6 +477,7 @@ function componentPropBindings(
 					undefined,
 					state,
 				),
+				...(isEventAttribute(name) ? refillField(factoryCall ? undefined : callback, normalizeEventName(name), null, state) : {}),
 				...(handlerMayReturnPromise(callback)
 					? {
 							returnsPromise: true as const,
@@ -753,7 +755,7 @@ function rowFollowing(
 	const read = [expression, ...definitions];
 	if (rowItemRead(expression, state) || !read.some((node) => readsRowItem(node, state))) return undefined;
 	if (read.some((node) => holdsFunctionValue(node) || holdsMarkupOrWrite(node))) return undefined;
-	for (const node of read) collectRowLocalReads(node, state, false);
+	for (const node of read) collectRowLocalReads(node, state, 'component-prop');
 	return { repeatId, ...(readsState ? { readsState: true } : {}) };
 }
 

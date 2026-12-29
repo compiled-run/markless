@@ -775,6 +775,8 @@ test('the interface entry grows only the fields this component needs', async () 
 		'elementCount',
 		'exportName',
 		'inputs',
+		'nesting',
+		'nestingPlaces',
 		'propReads',
 		'propSpends',
 		'rootChunkId',
