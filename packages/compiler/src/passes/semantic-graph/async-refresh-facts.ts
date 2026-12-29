@@ -6,6 +6,7 @@ import type {
 	SemanticTemplateRead,
 	SourceSpan,
 	SemanticComponentEdge,
+	PropCopy,
 } from '../../artifacts.ts';
 import {
 	graphBindingMap,
@@ -18,7 +19,7 @@ import {
 import { asyncKeyInputs, asyncReach } from '../paired-async-values.ts';
 import { TEMPLATE_EXPRESSION_GRAPH_NODE_PREFIX } from '../public-render/boundary-runner.ts';
 import { asyncInputBesideValueDiagnostic, managedAriaBusyDiagnostic } from './diagnostics.ts';
-import { FIELD_TAGS, FOCUSED_FIELD_EVENTS, callbackFunction, reachedFunctionSpans, writesArgument, writesEachRun, writesFieldAsTyped, writesInRun, writesNumber, writesWhatIsCompared } from './event-field-reads.ts';
+import { FIELD_TAGS, FOCUSED_FIELD_EVENTS, callbackFunction, reachedFunctionSpans, writesArgument, writesArgumentInItem, writesEachRun, writesFieldAsTyped, writesInRun, writesNumber, writesWhatIsCompared } from './event-field-reads.ts';
 import { resolveSharedInstanceGraphPath, type SharedInstanceGraph } from './collect-shared.ts';
 import { spreadHostsField } from './spread-hosts.ts';
 import type { ModuleSemantics } from './shared-ast.ts';
@@ -487,6 +488,7 @@ const FOLLOWED_EVENTS: ReadonlySet<string> = new Set(['input', 'change']);
 export function markFieldFollows(
 	graph: Omit<RefreshGraph, 'events'> & Pick<MutableSemanticGraphArtifact, 'events' | 'componentEdges'>,
 	semantic: () => ModuleSemantics,
+	copiesOf: (edge: SemanticComponentEdge) => ReadonlyArray<PropCopy>,
 ): void {
 	const called = graph.componentEdges.some(({ props }) => props.some(({ kind }) => kind === 'callback'));
 	if (!called && !graph.events.some(({ eventName }) => FOLLOWED_EVENTS.has(eventName))) return;
@@ -518,10 +520,27 @@ export function markFieldFollows(
 	};
 	const handedTo = ({ props }: SemanticComponentEdge): ReadonlyArray<ShownPart> =>
 		props.flatMap((prop) => (prop.kind === 'graph-reference' ? statesBehind(prop.graphNodeId, prop.path) : []));
+	// A prop that reads a row's item changes with a write to the list, or to that item.
+	const handedInRow = ({ props }: SemanticComponentEdge) =>
+		props.flatMap((prop) => {
+			if (prop.kind !== 'opaque' || !(prop.rowRead || prop.readsRow) || !prop.sourceSpan) return [];
+			const { sourceSpan, rowRead } = prop;
+			const { references } = semantic();
+			return graph.keyedRepeats.flatMap((repeat) => {
+				const list = repeat.collectionGraphNodeId;
+				const named = rowRead
+					? rowRead.repeatId === repeat.id
+					: references.some(({ node, binding }) => node.start >= sourceSpan.start && node.end <= sourceSpan.end && binding?.name === repeat.itemName);
+				if (!list || !named) return [];
+				return [{ prop: prop.name, repeat, parts: [...statesBehind(list, repeat.collectionPath), { node: list, path: rowRead?.path ?? [] }] }];
+			});
+		});
 	graph.componentEdges = graph.componentEdges.map((edge) => {
-		const handed = handedTo(edge);
+		const inRow = called ? handedInRow(edge) : [];
+		const handed = [...handedTo(edge), ...inRow.flatMap(({ parts }) => parts)];
 		if (handed.length === 0) return edge;
 		const computeds = edge.props.flatMap((prop) => (prop.kind === 'graph-reference' && bindingsById.get(prop.graphNodeId)?.kind === 'computed' ? [[prop.graphNodeId, ...prop.path]] : []));
+		const lists = inRow.flatMap(({ repeat }) => (bindingsById.get(repeat.collectionGraphNodeId!)?.kind === 'computed' ? [[repeat.collectionGraphNodeId!, ...repeat.collectionPath]] : []));
 		return {
 			...edge,
 			props: edge.props.map((prop) => {
@@ -530,9 +549,25 @@ export function markFieldFollows(
 				const written = writesWithin(prop.sourceSpan).filter(
 					({ node, path, at }) => isShown(handed, node, path) && (!callback || writesInRun(semantic(), at, callback)),
 				);
-				const shown = computeds.filter(([computed = '']) => written.some(({ node, path }) => isShown(statesBehind(computed, []), node, path)));
-				if (shown.length === 0 && written.every(({ at }) => writesArgument(semantic(), at, callback))) return prop;
-				return { ...prop, handsBack: { states: [...new Set(written.map(({ node }) => node))], computeds: shown } };
+				const shown = [...computeds, ...lists].filter(([computed = '']) => written.some(({ node, path }) => isShown(statesBehind(computed, []), node, path)));
+				const asItIs = ({ at }: { readonly at: number }) => writesArgument(semantic(), at, callback) || (inRow.length > 0 && writesArgumentInItem(semantic(), at, callback));
+				if (shown.every((computed) => lists.includes(computed)) && written.every(asItIs)) return prop;
+				const rows = inRow.filter(({ parts }) => written.some(({ node, path }) => isShown(parts, node, path)));
+				const props = [...new Set(rows.map(({ prop }) => prop))];
+				return {
+					...prop,
+					handsBack: {
+						states: [...new Set(written.map(({ node }) => node))],
+						computeds: shown,
+						...(rows[0] && {
+							row: {
+								itemName: rows[0].repeat.itemName,
+								props,
+								copies: copiesOf(edge).flatMap(({ prop: from, field }) => (from === undefined || props.includes(from) ? [field] : [])),
+							},
+						}),
+					},
+				};
 			}),
 		};
 	});

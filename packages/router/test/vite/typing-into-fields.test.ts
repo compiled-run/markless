@@ -11,6 +11,7 @@ import { numberFields } from './found-defects/typing/number-fields.ts';
 import { refilledFields } from './found-defects/typing/refilled-fields.ts';
 import { refusedCallbacks } from './found-defects/typing/refused-callbacks.ts';
 import { refusedChoices } from './found-defects/typing/refused-choices.ts';
+import { refusedInRows } from './found-defects/typing/refused-in-rows.ts';
 import { buildProduction, visitPage, writeSharedApp } from './found-defects/write-shared-app.ts';
 
 // Real keys and presses in a production build, in each browser engine: they differ in what a field's `value` says, where a write leaves the caret and what a press focuses.
@@ -21,7 +22,7 @@ let root: string;
 let app: BuiltServer;
 
 beforeAll(async () => {
-	root = await writeSharedApp('markless-typing-into-fields-', [libraryFields, numberFields, dialogFocus, refusedChoices, refusedCallbacks, refilledFields]);
+	root = await writeSharedApp('markless-typing-into-fields-', [libraryFields, numberFields, dialogFocus, refusedChoices, refusedCallbacks, refusedInRows, refilledFields]);
 	await buildProduction(root);
 	app = await startBuiltServer(join(root, '.output/server/index.mjs'), {
 		env: { PATH: process.env.PATH, HOST: '127.0.0.1' },
@@ -55,5 +56,6 @@ describe.each([
 	dialogFocus.tests(served);
 	refusedChoices.tests(served);
 	refusedCallbacks.tests(served);
+	refusedInRows.tests(served);
 	refilledFields.tests(served);
 });

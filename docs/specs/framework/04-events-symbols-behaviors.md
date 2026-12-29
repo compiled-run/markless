@@ -779,6 +779,13 @@ text; in a marked callback such a write changes the state and announces nothing 
 part it is handed as it was. A callback that writes nothing leaves the component's copy. Validated by `packages/web/test/hands-back.test.ts` and
 `packages/router/test/vite/typing-into-fields.test.ts`.
 
+In a `@for` row the component is handed values of the row's item, and a refused edit leaves the item as it was, so the row
+would not be looked at. A marked callback there names the handed props that read the item and the `shared()` fields they fill
+(`handsBack.row`; a component's interface lists its fields as `propCopies`). When it writes the list, the row's next pass writes
+those fields again, and a form field that shows such a prop itself. Everything else the component keeps stays. Only
+such a callback loads `@markless/web/fns/row-hands-back`; one that puts its argument into the item as it is does not. Validated by
+`packages/web/test/row-hands-back.test.ts` and `packages/router/test/vite/typing-into-fields.test.ts`.
+
 Choosing a radio button unchecks the one before it without an event, and that
 one's handler still finds it checked.
 

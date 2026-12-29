@@ -303,7 +303,16 @@ export function planSymbolResolver(input: SymbolResolverInput): SymbolResolverPl
 				...(catchRunnerGraphNodeId ? { catchRunnerGraphNodeId } : {}),
 				// The field a callback hears of is another file's, so what it shows is unknown.
 				...(prop.fieldReads ? { seesFieldAtEvent: true as const, notesFieldWrites: true as const } : {}),
-				...(prop.handsBack ? { handsBack: prop.handsBack } : {}),
+				...(prop.handsBack
+					? {
+							handsBack: {
+								...prop.handsBack,
+								...(prop.handsBack.row && {
+									row: { ...prop.handsBack.row, instance: componentEdgeInstanceSegment(edge, input.semanticGraph.componentEdges) },
+								}),
+							},
+						}
+					: {}),
 			});
 		}
 	}

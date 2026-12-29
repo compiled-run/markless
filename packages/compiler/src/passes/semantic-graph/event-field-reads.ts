@@ -266,6 +266,48 @@ export function writesArgument(semantic: ModuleSemantics, target: number, callba
 	return !!declared && callback?.params[0] === declared && !binding.references.some(({ isWrite }) => isWrite);
 }
 
+/** Whether the assignment at `target` puts the first argument of `callback` just as it is into an item of the list it writes: `list = list.map((one) => (… ? { ...one, text } : one))`. */
+export function writesArgumentInItem(semantic: ModuleSemantics, target: number, callback: FunctionNode | undefined): boolean {
+	const list = semantic.references.find((reference) => reference.node.start === target);
+	const written = list && usedAs(semantic, list.node).parent;
+	const argument = callback?.params[0] && bindingDeclaredAt(semantic, callback.params[0].start);
+	if (written?.type !== 'AssignmentExpression' || written.operator !== '=' || !argument || argument.references.some(({ isWrite }) => isWrite)) return false;
+	const holds = (value: Node): boolean => {
+		const parent = semantic.parentOf(value);
+		if (!parent) return false;
+		if (parent === written) return true;
+		if (parent.type === 'ConditionalExpression') return parent.test !== value && holds(parent);
+		if (parent.type === 'CallExpression') {
+			const { callee } = parent;
+			const on = callee.type === 'MemberExpression' ? unwrapTypeAssertion(callee.object) : undefined;
+			return callee !== value && on?.type === 'Identifier' && semantic.referenceOf(on)?.binding === list?.binding && holds(parent);
+		}
+		return HOLDS_VALUE.has(parent.type) && holds(parent);
+	};
+	const stored = referencesWithin(semantic, written.right).filter(({ binding }) => binding === argument);
+	return (
+		stored.length > 0 &&
+		stored.every(({ node }) => {
+			const { value, parent } = usedAs(semantic, node);
+			return parent?.type === 'Property' && parent.value === value && holds(parent);
+		})
+	);
+}
+
+// What stands between a value and the assignment that stores it, when nothing on the way changes it.
+const HOLDS_VALUE: ReadonlySet<Node['type']> = new Set<Node['type']>([
+	'ArrayExpression',
+	'ArrowFunctionExpression',
+	'BlockStatement',
+	'ObjectExpression',
+	'ParenthesizedExpression',
+	'Property',
+	'ReturnStatement',
+	'SpreadElement',
+	'TSAsExpression',
+	'TSSatisfiesExpression',
+]);
+
 /** Whether `callback` makes the write at `target` before it returns: not in a function it only hands on, nor in an async one. */
 export function writesInRun(semantic: ModuleSemantics, target: number, callback: FunctionNode): boolean {
 	const seen = new Set<Node>();

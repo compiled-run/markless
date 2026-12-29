@@ -477,7 +477,23 @@ export type SemanticComponentPropDeclaration = {
 };
 
 /** What a callback prop hands back to its component: the states it writes, and the computeds over them that it is handed, each with the path handed. */
-export type HandsBack = { readonly states: ReadonlyArray<string>; readonly computeds: ReadonlyArray<ReadonlyArray<string>> };
+export type HandsBack = {
+	readonly states: ReadonlyArray<string>;
+	readonly computeds: ReadonlyArray<ReadonlyArray<string>>;
+	/** What it hands back of an enclosing `@for` row's item. */
+	readonly row?: HandedRow;
+};
+
+/** The row's name for its item, the child's instance under that row, the props it is handed from the item, and the shared() fields it copies them to. */
+export type HandedRow = {
+	readonly itemName: string;
+	readonly instance?: string;
+	readonly props: ReadonlyArray<string>;
+	readonly copies: ReadonlyArray<ReadonlyArray<string>>;
+};
+
+/** A shared() field a component fills from one of its props, itself or through a component it renders; no `prop` when it reads them all. */
+export type PropCopy = { readonly prop?: string; readonly field: ReadonlyArray<string> };
 
 export type SemanticComponentPropBinding =
 	| {
@@ -1027,6 +1043,7 @@ export type ModuleGraphInterfaceArtifact = {
 			readonly widgets?: true;
 			/** This component or one it renders writes a shared() instance's first value while it renders. */
 			readonly sharedSeeds?: true;
+			readonly propCopies?: ReadonlyArray<PropCopy>;
 			/** Subtree definitions from a file with no component of their own that this component roots for its file. */
 			readonly importerRootedWidgets?: ReadonlyArray<string>;
 			readonly seedsFromProps?: ReadonlyArray<ModuleGraphInterfaceSeedFromProp>;
