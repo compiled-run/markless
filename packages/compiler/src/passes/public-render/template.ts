@@ -2,6 +2,7 @@ import type { JSXForExpression, TemplateOutput } from '@markless/yuku';
 import type { JSXChild, JSXElement, JSXFragment, Node, NodeType, Program } from '@markless/yuku/yuku';
 import { is } from '@markless/yuku/yuku/utils';
 import { fragmentAround } from '../../ast/fragment.ts';
+import { isPlacedText } from '../../ast/root-text.ts';
 import { childNodes, type FunctionNode } from '../../ast/nodes.ts';
 import { componentExportNames } from '../../ast/component-exports.ts';
 import {
@@ -147,6 +148,7 @@ export function supportedFragmentRoot(fragment: JSXFragment): JSXFragment | null
 			child.type === 'JSXElement'
 				? !getDynamicTagExpression(child)
 				: child.type !== 'JSXFragment' &&
+					!isPlacedText(child) &&
 					(is.oneOf(child, TEMPLATE_NODES) || isConstantTextNode(child)),
 		);
 	return supported ? fragment : null;
@@ -157,7 +159,7 @@ export function describeUnsupportedFragmentContent(fragment: JSXFragment): strin
 	const children = shownChildren(fragment);
 	if (children.length === 0) return null;
 	for (const child of children) {
-		if (child.type === 'JSXExpressionContainer')
+		if (child.type === 'JSXExpressionContainer' || isPlacedText(child))
 			return 'a {expression} that can change, placed directly inside the fragment';
 		if (child.type === 'JSXElement' && getDynamicTagExpression(child))
 			return 'a dynamic <{...}> element placed directly inside the fragment';

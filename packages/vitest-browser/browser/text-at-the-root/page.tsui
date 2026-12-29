@@ -1,0 +1,30 @@
+import { state } from '@markless/core';
+import { Around, BesideElement, Doubled, Failed, Fixed, InIf, InTry, Late, Nested, Outer, Own, Sizes, Text, Waited, Words } from './parts.tsui';
+
+function Local({ n }: { readonly n: number }) @{ <>{n}</> }
+
+export default function TextAtTheRoot() @{
+	let taps = state(0);
+	<main>
+		<button data-tap onClick={() => taps++}>tap</button>
+		<p data-text="#"><Local n={taps} /></p>
+		<p data-text="#"><Text n={taps} /></p>
+		<p data-text="#, 1#"><Text n={taps} />, <Text n={10 + taps} /></p>
+		<p data-text="# of + taps"><Words n={taps} /></p>
+		<p data-text="#!#"><BesideElement n={taps} /></p>
+		<p data-text="#"><Nested n={taps} /></p>
+		<p data-text="#"><InIf n={taps} /></p>
+		<p data-text="*"><Doubled n={taps} /></p>
+		<p data-text="2 -1,#"><Sizes list={[-1, taps]} /></p>
+		<p data-text="#"><Outer n={taps} /></p>
+		<p data-text="#kept#"><Around n={taps}><input />kept</Around></p>
+		<p data-text="?"><Late n={taps} /></p>
+		<p data-text="#">@if (taps < 9) { <b><Text n={taps} /></b> }</p>
+		<p data-text="#">@for (const row of [1]; key row) { <b><Text n={taps} /></b> }</p>
+		<p data-text="#"><InTry n={taps} /></p>
+		<p data-text="# #"><Waited n={taps} /></p>
+		<p data-text="no # #"><Failed n={taps} /></p>
+		<p data-text="word" data-plain><Fixed /></p>
+		<p id="own"><Own /></p>
+	</main>
+}

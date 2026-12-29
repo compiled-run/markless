@@ -1,4 +1,4 @@
-import { isProjectedChildren } from './attach-start.ts';
+import { isProjectedChildren } from '../../ast/projected-children.ts';
 import { PROTOCOL_GLOBAL_EVENT_OWNER_ATTRIBUTE } from '@markless/serializer/protocol-global-events';
 import { PROTOCOL_PROP_GRAPH_NODE_PREFIX, PROTOCOL_ROWS_START_COMMENT, protocolTextMark } from '@markless/serializer';
 import {

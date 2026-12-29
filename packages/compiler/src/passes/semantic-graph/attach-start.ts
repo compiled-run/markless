@@ -8,7 +8,6 @@ import {
 	unwrapExpressionContainer,
 	type ElementNode,
 } from '../../ast/tsrx.ts';
-import { PROJECTION_PROP_NAME } from '../public-render/shared-seed-pass.ts';
 import type { WalkState } from './types.ts';
 
 // A spread on the host may carry onVisible or onIdle, so it keeps the start its spread gives.
@@ -34,9 +33,4 @@ export function collectAttachDefaultStart(node: ElementNode, hostNodeId: string,
 		handlerParameters: [],
 		hasSyncPolicyCandidate: false,
 	});
-}
-
-export function isProjectedChildren(value: Node | undefined): boolean {
-	const read = value?.type === 'MemberExpression' ? value.property : value;
-	return getIdentifierName(read) === PROJECTION_PROP_NAME;
 }
