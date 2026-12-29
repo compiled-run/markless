@@ -1,5 +1,5 @@
 import { spawn, spawnSync, type ChildProcess } from 'node:child_process';
-import { cp, mkdir, mkdtemp, readFile, rm, symlink, writeFile } from 'node:fs/promises';
+import { cp, mkdir, mkdtemp, readdir, readFile, rm, symlink, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { dirname, join, resolve } from 'pathe';
 import { chromium, webkit } from '@playwright/test';
@@ -159,6 +159,11 @@ describe.each(HOSTS)('%s', (preset, publicDir, entry) => {
 			expect(config).not.toContain('text/plain');
 		},
 	);
+
+	test.runIf(preset === 'netlify')('the build leaves no folder of its own in the app', async () => {
+		expect(await readdir(root)).not.toContain('markless');
+		expect(await readdir(join(root, '.output/markless/build'))).toContain('compiled-records.json');
+	});
 
 	for (const type of [chromium, webkit])
 		test(`${type.name()}: a refused form shows the endpoint's own words, and a text answer opens as a page`, async () => {
