@@ -700,6 +700,8 @@ describe('the dev server', () => {
 			'key.ts': [
 				'export const key = () => process.env.API_KEY;',
 				'export const ssrKey = () => (import.meta.env.SSR ? process.env.API_KEY : undefined);',
+				"const fetch = () => { throw new Error('the module fetch, not the browser one'); };",
+				'export const own = fetch;',
 			].join('\n'),
 		});
 		const printed: string[] = [];
@@ -714,7 +716,18 @@ describe('the dev server', () => {
 		};
 		expect(key.ssrKey()).toBeUndefined();
 		expect(printed).toEqual([]);
-		expect(() => key.key()).toThrow(SERVER_IN_BROWSER_ERROR);
+		const browserFetch = globalThis.fetch;
+		const reported: string[] = [];
+		globalThis.fetch = (async (url: string) => {
+			reported.push(url);
+			return new Response(null, { status: 204 });
+		}) as typeof fetch;
+		try {
+			expect(() => key.key()).toThrow(SERVER_IN_BROWSER_ERROR);
+		} finally {
+			globalThis.fetch = browserFetch;
+		}
+		expect(reported).toEqual([`${SERVER_ENV_READ_PATH}?from=key.ts&name=API_KEY`]);
 
 		const report = await fetch(`${origin}${SERVER_ENV_READ_PATH}?from=key.ts&name=API_KEY`);
 		expect(report.status).toBe(204);

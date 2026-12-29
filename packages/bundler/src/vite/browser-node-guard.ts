@@ -327,13 +327,13 @@ function importValues(
 /** Where a dev page reports an env read its browser performs; the dev server shows the refusal on the page and in the terminal. */
 export const SERVER_ENV_READ_PATH = '/_markless/server-in-browser';
 
-// Dev loads whole modules, so a read reports itself only when the browser performs it; it names the file from the app's folder.
+// Dev loads whole modules, so a read reports itself when performed: hoisted for import cycles, through the browser's own fetch.
 function reportEnvReads(output: RolldownMagicString, sites: readonly ServerEnvRead[], from: string, reportUrl: string) {
 	for (const site of sites) output.overwrite(site.start, site.end, `${SERVER_ENV_LOCAL}(${JSON.stringify(site.name)})`);
 	const report = `${reportUrl}?${new URLSearchParams({ from })}&name=`;
 	const thrown = `${SERVER_IN_BROWSER_ERROR}: ${from} reads a server env value in the browser. The page and the terminal show why.`;
 	output.prepend(
-		`const ${SERVER_ENV_LOCAL} = (name) => { fetch(${JSON.stringify(report)} + encodeURIComponent(name)).catch(() => {}); throw new Error(${JSON.stringify(thrown)}); };\n`,
+		`function ${SERVER_ENV_LOCAL}(name) { globalThis.fetch(${JSON.stringify(report)} + encodeURIComponent(name)).catch(() => {}); throw new Error(${JSON.stringify(thrown)}); }\n`,
 	);
 }
 
