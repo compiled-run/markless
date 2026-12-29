@@ -13,6 +13,7 @@ for (const [drawn, draw] of [
 
 		expect(text('text')).toBe('7');
 		expect(container.querySelector('[data-text]')!.getAttribute('title')).toBe('undefined');
+		expect(text('early')).toBe('undefined');
 		expect(text('prop')).toBe('7');
 		expect(rows()).toEqual(['8', '9']);
 		container.querySelector<HTMLButtonElement>('[data-add]')!.click();

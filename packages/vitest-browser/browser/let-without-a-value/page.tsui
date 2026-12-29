@@ -5,9 +5,12 @@ function Badge({ value }: { value: number }) @{ <b>{value}</b> }
 export default function Page() @{
 	let rows = state([1, 2]);
 	let limit: number | undefined;
+	const early = typeof late;
+	var late: number | undefined;
 	<main>
 		<button data-add onClick={() => { rows = [...rows, rows.length + 1]; }}>Add</button>
 		<p data-text title={String(limit)}>{limit ?? 7}</p>
+		<p data-early>{early}</p>
 		<p data-prop><Badge value={limit ?? 7} /></p>
 		<ul>@for (const row of rows; key row) {
 			const shown = (limit ?? 7) + row;

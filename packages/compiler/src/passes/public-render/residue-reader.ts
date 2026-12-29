@@ -958,6 +958,8 @@ function componentResidueLocals(
 	]);
 	const authored = (node: Node) =>
 		nodeSourceWithBuildResults(node, input.source.source, input.semanticGraph.buildResultCalls);
+	// Declared first: a `var` can be read above its own line.
+	const valueless = new Set<string>();
 	const declared = body.flatMap(
 		(statement) => {
 			if (statement.type === 'FunctionDeclaration') {
@@ -975,10 +977,12 @@ function componentResidueLocals(
 			return statement.declarations.flatMap(({ id, init }) => {
 				const isChanged = statement.kind !== 'const' && isReassigned(id);
 				// Its statements cannot run here: the first value stands in, and the build has warned of it.
-				if ((isChanged || !init) && id.type === 'Identifier')
-					return scripted.has(id.name) || graphNames.has(id.name) || sharedNames.has(id.name)
-						? []
-						: [{ name: id.name, source: init ? authored(init) : 'undefined' }];
+				if ((isChanged || !init) && id.type === 'Identifier') {
+					if (scripted.has(id.name) || graphNames.has(id.name) || sharedNames.has(id.name)) return [];
+					if (init) return [{ name: id.name, source: authored(init) }];
+					valueless.add(id.name);
+					return [];
+				}
 				if (!init || isChanged) return [];
 				const name = getIdentifierName(id);
 				if (name)
@@ -1008,6 +1012,9 @@ function componentResidueLocals(
 		},
 	);
 	const candidates = [
+		...[...valueless]
+			.filter((name) => !declared.some((local) => local.name === name))
+			.map((name) => ({ name, source: 'undefined' })),
 		...declared.filter(({ name }) => !scripted.has(name)),
 		...fromScripts,
 	];
