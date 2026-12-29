@@ -79,10 +79,16 @@ function edgeBaseOf(compiled: Compiled, componentName: string): number {
 	return Math.min(...owned.map((edge) => Number(edge.id.slice('component-edge:'.length))));
 }
 
+/** The lines a nesting warning names follow where the component is declared; which elements they are for does not. */
+function withoutLines(key: string, value: unknown): unknown {
+	if (key !== 'nestingPlaces') return value;
+	return JSON.parse(JSON.stringify(value, (_key, part) => (typeof part === 'number' ? '#' : part)));
+}
+
 /** Everything this compile says about one component's projection, normalised. */
 function projectionFacts(compiled: Compiled, componentName: string): Record<string, string> {
 	const base = edgeBaseOf(compiled, componentName);
-	const shape = (value: unknown) => normalise(JSON.stringify(value ?? null), componentName, base);
+	const shape = (value: unknown) => normalise(JSON.stringify(value ?? null, withoutLines), componentName, base);
 
 	const ssr = compiled.publicRenderModule.ssrModuleSource ?? '';
 	const start = ssr.indexOf(`async function marklessRenderSsr${componentName}(`);

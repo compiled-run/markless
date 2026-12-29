@@ -2,6 +2,7 @@ import { expect, test } from 'vitest';
 import {
 	assertNoEndpointConflicts,
 	buildRouteManifestFromFileIds,
+	manifestUnderBase,
 	matchRouteManifest,
 	type RouteManifest,
 } from '../src/route-manifest.ts';
@@ -210,4 +211,15 @@ test('orders routes without a locale collator, which costs the first client navi
 	} finally {
 		String.prototype.localeCompare = localeCompare;
 	}
+});
+
+test('under a base every page answers below its folder, and nowhere else', () => {
+	const pages = buildRouteManifestFromFileIds(['pages/index.tsui', 'pages/teas/[name].tsui']);
+	const manifest = manifestUnderBase(pages, '/shop/');
+	for (const home of ['/shop', '/shop/'])
+		expect(matchRouteManifest(home, manifest)?.route.file).toBe('pages/index.tsui');
+	expect(matchRouteManifest('/shop/teas/green', manifest)?.params).toEqual({ name: 'green' });
+	expect(matchRouteManifest('/teas/green', manifest)).toBeUndefined();
+	expect(matchRouteManifest('/shopping', manifest)).toBeUndefined();
+	expect(manifestUnderBase(pages, '/')).toBe(pages);
 });
