@@ -485,7 +485,7 @@ function writesItsText(host: JSXElement, hostNodeId: string, state: WalkState): 
 	const within = (at: number, span: { readonly start: number; readonly end: number }) => at >= span.start && at < span.end;
 	const written = state.graph.stateWrites.flatMap(({ target, targetSpan }) => {
 		if (!targetSpan || !spans.some((span) => within(targetSpan.start, span))) return [];
-		const binding = semantic.references.find(({ node }) => node.start === targetSpan.start)?.binding;
+		const binding = semantic.references.find(({ node }) => within(node.start, targetSpan))?.binding;
 		return binding ? [{ binding, path: splitStaticGraphPath(target).slice(1) }] : [];
 	});
 	return semantic.references.some(({ node, binding }) => {

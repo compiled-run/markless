@@ -198,7 +198,10 @@ export function lowerStateAccess(input: StateLoweringInput): StateLoweringArtifa
 				sharedDefinitionId,
 			);
 			if (through.kind === 'write') writes.push(through.write);
-			else if (through.kind === 'diagnostic') diagnostics.push(through.diagnostic);
+			else if (through.kind === 'diagnostic')
+				diagnostics.push(
+					write.through.warns ? { ...through.diagnostic, severity: 'warning' } : through.diagnostic,
+				);
 			continue;
 		}
 
@@ -335,7 +338,7 @@ export function lowerStateAccess(input: StateLoweringInput): StateLoweringArtifa
 		}
 
 		writes.push({
-			source: write.target,
+			source: write.authoredTarget ?? write.target,
 			sourceSpan: write.targetSpan,
 			graphNodeId: resolved.binding.id,
 			path: resolved.path,
@@ -351,6 +354,7 @@ export function lowerStateAccess(input: StateLoweringInput): StateLoweringArtifa
 		});
 	}
 
+	warnOfRefusedCastWrites(diagnostics, input.semanticGraph);
 	diagnostics.push(...escapedDefaultedPropDiagnostics(input));
 
 	return {
@@ -442,7 +446,7 @@ function lowerWriteThrough(
 	return {
 		kind: 'write',
 		write: {
-			source: write.target,
+			source: write.authoredTarget ?? write.target,
 			sourceSpan: write.targetSpan,
 			graphNodeId: resolved.binding.id,
 			path: through.kind === 'path' ? [...resolved.path, ...through.path] : resolved.path,
@@ -485,6 +489,7 @@ function untrackedLocalWriteDiagnostic(
 		flattened: `"${local}" comes out of a flat() copy of "${through.source}", and a flat() copy no longer says which inner array each state object came from`,
 		'nested-element': `"${local}" holds an element of an element (\`${through.source}\`) reached through a value with no loop or const name of its own, so Markless cannot find the enclosing element again when the write runs`,
 		'nested-unknown': `"${local}" holds an element of \`${through.source}\`, and neither the state's starting value nor its type says \`${through.source}\` is an array, so Markless cannot tell where the element sits`,
+		'object-member': `"${local}" holds a value listed by Object.values() or Object.entries() of "${through.source}", and the list no longer says under which key each value sits`,
 		'enclosing-rebound': `"${local}" holds an element of \`${through.source}\`, and the write finds that array again through "${through.enclosingLocal}", but "${through.enclosingLocal}" is assigned again or names a different variable where the write runs`,
 		reassigned: `"${local}" holds state but is assigned again later, so the write cannot tell which value it changes`,
 		conditional: `"${local}" holds state chosen by a condition (\`${through.source}\`), so the write cannot tell which state it changes`,
@@ -500,6 +505,7 @@ function untrackedLocalWriteDiagnostic(
 		'nested-element':
 			'Name each enclosing element with its own const or loop variable, for example `for (const row of rows) for (const item of row.items) item.field = value;`.',
 		'nested-unknown': `Write the state's starting value out in the component, or give state() a type argument that says \`${through.source}\` is an array, for example \`state<Row[]>(...)\` with \`type Row = { items: Item[] }\`.`,
+		'object-member': `Write under a key the code names, for example \`${through.source}.first.field = value\`, or keep the values in an array and loop over that.`,
 		'enclosing-rebound': `Declare "${through.enclosingLocal}" with const and give any other variable inside the loop a different name, so "${through.enclosingLocal}" still holds its element when \`${write.target}\` is written.`,
 		reassigned: `Declare "${local}" with const, or write through the state path directly.`,
 		conditional: 'Write through each state path in its own branch.',
@@ -578,7 +584,7 @@ function lowerRowItemWrite(
 	return {
 		kind: 'write',
 		write: {
-			source: write.target,
+			source: write.authoredTarget ?? write.target,
 			sourceSpan: write.targetSpan,
 			graphNodeId: binding.id,
 			path: collection.path,
@@ -903,6 +909,23 @@ function stateElementHandleWriteDiagnostic(
 		],
 		docsUrl: 'https://markless.dev/errors/MARKLESS_STATE_ELEMENT_HANDLE_UNSERIALIZABLE',
 	};
+}
+
+// A write through a cast that cannot be lowered warns; the same write spelled without the cast is refused.
+function warnOfRefusedCastWrites(diagnostics: StateLoweringDiagnostic[], graph: SemanticGraphArtifact): void {
+	const casts = new Map(
+		graph.stateWrites.flatMap((write) =>
+			write.authoredTarget && write.targetSpan && !write.through ? [[write.targetSpan, write] as const] : [],
+		),
+	);
+	diagnostics.forEach((diagnostic, index) => {
+		const write = diagnostic.severity === 'error' && diagnostic.primarySpan && casts.get(diagnostic.primarySpan);
+		if (!write) return;
+		const authored = { ...write, target: write.authoredTarget! };
+		// What the spelling itself already refuses stays refused.
+		if (moduleScopeWriteTarget(authored, graph) || staleLocalWriteTarget(authored, graph)) return;
+		diagnostics[index] = unresolvedWriteDiagnostic(authored, graph.filename);
+	});
 }
 
 function unresolvedWriteDiagnostic(
@@ -1303,8 +1326,9 @@ function elementHandlePropertyWrite(
 	if (write.writeScope !== 'handler' || !write.targetSpan) return null;
 	if (write.operation !== 'assign' && write.operation !== 'update') return null;
 	const tail = `.${resolved.path.join('.')}`;
-	if (!write.target.endsWith(tail)) return null;
-	const source = write.target.slice(0, -tail.length);
+	const authored = write.authoredTarget ?? write.target;
+	if (!authored.endsWith(tail)) return null;
+	const source = authored.slice(0, -tail.length);
 	return {
 		source,
 		sourceSpan: { ...write.targetSpan, end: write.targetSpan.start + source.length },

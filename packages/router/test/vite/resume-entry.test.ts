@@ -1,6 +1,6 @@
 import { readFileSync } from 'node:fs';
 import { transformSync } from 'rolldown/utils';
-import { afterEach, expect, test, vi } from 'vitest';
+import { afterEach, describe, expect, test, vi } from 'vitest';
 
 type Input = { root: ParentNode; value?: unknown; event?: unknown };
 type RouteModule = { resumeContainerEvent(input: Input): unknown };
@@ -124,6 +124,22 @@ function stubPage() {
 	return reload;
 }
 
+/** A page whose browser recorded `files`, each with a status it tells or not, and a server that answers with `served`. */
+function stubFiles(files: Record<string, number>, tellsStatus: boolean, served = files) {
+	vi.stubGlobal('performance', {
+		getEntriesByType: () =>
+			Object.entries({ ...files, '/other/picture.png': 404 }).map(([path, status]) => ({
+				name: `https://app.example${path}`,
+				...(tellsStatus && { responseStatus: status }),
+			})),
+	});
+	const ask = vi.fn(async (url: string, _init: unknown) => ({
+		ok: (served[new URL(url).pathname] ?? 404) < 400,
+	}));
+	vi.stubGlobal('fetch', ask);
+	return () => ask.mock.calls.map(([url]) => new URL(url).pathname).sort();
+}
+
 test('a click whose route chunk a deploy removed loads the page again once per failing chunk', async () => {
 	const reload = stubPage();
 	const gone = new TypeError('Failed to fetch dynamically imported module: /build/chunk-a.js');
@@ -142,26 +158,84 @@ test('a click whose route chunk a deploy removed loads the page again once per f
 
 	const webkitGone = new TypeError('Importing a module script failed.');
 	load.mockRejectedValue(webkitGone);
+	stubFiles({ '/build/chunk-a.js': 404 }, false);
 	await expect(resume({ root: page, event: { type: 'click' } })).resolves.toBeUndefined();
 	expect(reload).toHaveBeenCalledTimes(2);
 });
 
-// Firefox words it so, for a file a deploy removed and for one it dropped because the visitor is leaving.
+const NAMED = 'error loading dynamically imported module: https://app.example/build/chunk-a.js';
+const NAMELESS = 'Importing a module script failed.';
+const FILES = { '/build/chunk-a.js': 200, '/build/chunk-b.js': 200, '/build/chunk-c.js': 304 };
+
+// Firefox and WebKit word a file a deploy removed and one dropped because the visitor is leaving alike, and WebKit names no file.
+describe.each([
+	['Firefox', NAMED],
+	['WebKit', NAMELESS],
+])('in %s a click whose code fails', (_browser, message) => {
+	const failed = new TypeError(message);
+	const page = root('pages/left.tsui', ['/build/chunk-a.js', '$mlLeft']).element;
+	const press = { root: page, event: { type: 'click' } };
+	const handlerFails = async () => ({
+		$mlLeft: () => ({ resumeContainerEvent: () => Promise.reject(failed) }),
+	});
+
+	test.each([
+		['the page file', '/build/chunk-a.js', true],
+		['the page file', '/build/chunk-a.js', false],
+		['a file only a handler loads', '/build/chunk-c.js', true],
+		['a file only a handler loads', '/build/chunk-c.js', false],
+	])('loads the page again once when %s is gone (%s, the record tells the status: %s)', async (_which, file, told) => {
+		const reload = stubPage();
+		const asked = stubFiles({ ...FILES, [file]: 404 }, told);
+		const resume = entry(undefined, undefined, handlerFails);
+		await resume(press);
+		expect(reload).toHaveBeenCalledTimes(1);
+		expect(asked()).toEqual(told ? [file] : Object.keys(FILES));
+		await expect(resume(press)).rejects.toBe(failed);
+		expect(reload).toHaveBeenCalledTimes(1);
+	});
+
+	test.each([true, false])('keeps the page when the server still has every file (the record tells the status: %s)', async (told) => {
+		const reload = stubPage();
+		const asked = stubFiles(FILES, told);
+		await expect(entry(undefined, undefined, handlerFails)(press)).rejects.toBe(failed);
+		expect(reload).not.toHaveBeenCalled();
+		expect(asked()).toEqual(told ? [] : Object.keys(FILES));
+	});
+
+	test('asks for a file the server failed to send', async () => {
+		const reload = stubPage();
+		const asked = stubFiles({ ...FILES, '/build/chunk-c.js': 503 }, true);
+		await entry(undefined, undefined, handlerFails)(press);
+		expect(asked()).toEqual(['/build/chunk-c.js']);
+		expect(reload).toHaveBeenCalledTimes(1);
+	});
+
+	test('keeps the page when nothing can be asked for', async () => {
+		const reload = stubPage();
+		stubFiles(FILES, false);
+		vi.stubGlobal('fetch', () => Promise.reject(new Error('offline')));
+		await expect(entry(undefined, undefined, handlerFails)(press)).rejects.toBe(failed);
+		expect(reload).not.toHaveBeenCalled();
+	});
+});
+
+// The page file is gone from the server, but the browser's record does not say so: it dropped the file before any answer because the visitor is leaving, or the record is full.
 test.each([
-	['is gone', () => Promise.resolve({ ok: false }), 1],
-	['is still served', () => Promise.resolve({ ok: true }), 0],
-	['cannot be asked for', () => Promise.reject(new Error('offline')), 0],
-])('in Firefox a click whose chunk %s reloads only when the server no longer has it', async (_, answer, reloads) => {
+	['Firefox records it with status 0', NAMED, { ...FILES, '/build/chunk-a.js': 0 }, true, []],
+	['Firefox has no entry of it, its record being full', NAMED, { '/build/chunk-b.js': 200 }, true, []],
+	['WebKit has no entry of it', NAMELESS, { '/build/chunk-b.js': 200 }, false, ['/build/chunk-b.js']],
+])('a click whose failed file is not recorded as answered keeps the page: %s', async (_how, message, record, told, questions) => {
 	const reload = stubPage();
-	const ask = vi.fn(answer);
-	vi.stubGlobal('fetch', ask);
-	const failed = new TypeError('error loading dynamically imported module: https://app.example/build/chunk-a.js');
-	const resume = entry({ '/pages/left.mdx': vi.fn<Loader>().mockRejectedValue(failed) });
-	const pressed = resume({ root: root('pages/left.mdx').element, event: { type: 'click' } });
-	if (reloads) await pressed;
-	else await expect(pressed).rejects.toBe(failed);
-	expect(ask).toHaveBeenCalledWith('https://app.example/build/chunk-a.js', { method: 'HEAD', cache: 'no-store' });
-	expect(reload).toHaveBeenCalledTimes(reloads);
+	const asked = stubFiles(record, told, { ...FILES, '/build/chunk-a.js': 404 });
+	const failed = new TypeError(message);
+	const pressed = entry(undefined, undefined, () => Promise.reject(failed))({
+		root: root('pages/left.tsui', ['/build/chunk-a.js', '$mlLeft']).element,
+		event: { type: 'click' },
+	});
+	await expect(pressed).rejects.toBe(failed);
+	expect(reload).not.toHaveBeenCalled();
+	expect(asked()).toEqual(questions);
 });
 
 test('a handler error or a handler chunk failure is judged the same way as the route chunk', async () => {
