@@ -38,6 +38,7 @@ type EventWiring = ReturnType<(typeof import('./resume-events.ts'))['createEvent
 
 // False when no component of the app hands its rest props on into a block or a list row.
 declare const __MARKLESS_LATE_SPREADS__: boolean;
+declare const __MARKLESS_DEV_ENABLED__: boolean;
 
 export function createResumeRuntime(
 	input: ResumeRuntimeInput,
@@ -503,6 +504,15 @@ export function createResumeRuntime(
 		}
 		return ids;
 	}
+	async function warnOfSavedKeys(error: unknown): Promise<void> {
+		try {
+			// A starting value nobody changed is never written there.
+			const keys = (input.state?.storage ?? [])
+				.map((record) => record.key)
+				.filter((key) => localStorage.getItem(key) !== null);
+			if (keys.length > 0) console.warn((await import('./saved-value-hint.ts')).savedValueHint(error, keys));
+		} catch {}
+	}
 	async function start(): Promise<void> {
 		if (hasStorageCells && !storagePlane)
 			storagePlane = (await (globalThis as StoragePlaneHost).__marklessStoragePlane!()).createStoragePlane({
@@ -545,7 +555,12 @@ export function createResumeRuntime(
 		// Each storage cell's first read commits its saved value; only now is every computed, branch and list subscribed to follow it.
 		if (storagePlane) {
 			for (const record of input.state!.storage!) input.graph.read(record.graphNodeId);
-			await input.graph.flush();
+			if (typeof __MARKLESS_DEV_ENABLED__ === 'undefined' || __MARKLESS_DEV_ENABLED__)
+				await input.graph.flush().catch(async (error: unknown) => {
+					await warnOfSavedKeys(error);
+					throw error;
+				});
+			else await input.graph.flush();
 		}
 		// After the journal listener exists, or what a served arm's attach writes never reaches the page.
 		for (const hostNodeId of servedBehaviors) await behaviorRuntime?.activateBehaviors(hostNodeId);

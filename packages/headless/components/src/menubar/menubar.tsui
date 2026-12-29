@@ -126,6 +126,11 @@ function MenubarBar({ children, onFocusin, onKeydown, onPointerover, ...rest }: 
 		onFocusin={(event) => {
 			const items = orderedRoster(bar.itemEls, bar.barEl);
 			const landed = event.target;
+			// This code can arrive after the reader has already moved on. Focus is then theirs: the bar stays the tab stop.
+			if (landed === bar.barEl && !bar.barEl.matches(':focus')) {
+				onFocusin?.(event);
+				return;
+			}
 			bar.entered = true;
 			if (landed === bar.barEl) {
 				// The bar was the tab stop. It never keeps focus: it hands it to the

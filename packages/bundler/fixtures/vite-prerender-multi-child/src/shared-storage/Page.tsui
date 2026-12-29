@@ -1,0 +1,8 @@
+import { cart } from './cart.tsui';
+
+export function App() @{
+	<main data-multi-child>
+		<b data-count>{cart.count}</b>
+		<button type="button" data-add onClick={() => cart.add('mug')}>Add</button>
+	</main>
+}
