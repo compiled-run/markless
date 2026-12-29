@@ -825,6 +825,11 @@ function assertOptionalEmptyArm(record: Record<string, unknown>, context: string
 	if (arm === undefined) return;
 	assertRecordShape(arm, context);
 	assertStringField(arm, 'html', context);
+	if (arm.afterText !== undefined && arm.afterText !== true)
+		throw invalidPayloadShapeError(
+			contextPayloadType(context),
+			`Invalid ${context}: expected afterText true when present.`,
+		);
 	assertOptionalEmptyArmSlots(arm.textSlots, `${context}.textSlots`);
 	assertOptionalEmptyArmSlots(arm.attributeSlots, `${context}.attributeSlots`, true);
 }
