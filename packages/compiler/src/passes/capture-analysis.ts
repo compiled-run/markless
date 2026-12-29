@@ -10,6 +10,7 @@ import type {
 	RowLocalStep,
 	SemanticComponentEdge,
 	SemanticGraphArtifact,
+	SemanticKeyedRepeat,
 	SemanticComponentPropDeclaration,
 	SemanticGraphBinding,
 	SemanticLocalBinding,
@@ -59,6 +60,7 @@ import {
 import { sharedCallbackSlotGraphNodeId } from './semantic-graph/collect-shared.ts';
 import { createSourceMemo } from './semantic-graph/shared-ast.ts';
 import { rowItemProp } from './public-render/component-wiring.ts';
+import { rowValueAdvice } from './row-value-advice.ts';
 import { PROJECTION_PROP_NAME, readsProjectedChildren } from './public-render/shared-seed-pass.ts';
 import { isIdentifierName } from '@markless/yuku/yuku/utils';
 import { leadingName } from '../artifact-helpers/names.ts';
@@ -176,7 +178,7 @@ export function analyzeCaptures(input: CaptureAnalysisInput): CaptureAnalysisArt
 	);
 	const reportedAwaits = new Set<object>();
 	const diagnostics = [
-		...extractedSymbols.flatMap((symbol) => opaqueSlotDiagnostics(symbol, input)),
+		...withoutRepeatedRowState(extractedSymbols.flatMap((symbol) => opaqueSlotDiagnostics(symbol, input))),
 		...localSymbols.flatMap((symbol, index) =>
 			unreducedPropReadDiagnostics(
 				symbol,
@@ -1683,6 +1685,7 @@ function resolvePropCaptureRoute(
 		...(prop.sourceSpan ? { sourceSpan: prop.sourceSpan } : {}),
 		...(readsOnlyRowLocals(prop.source, edge, input) ? { rowValue: true as const } : {}),
 		...(rowItemProp(prop) ? { heldByRow: true as const } : {}),
+		...(prop.kind === 'opaque' && prop.rowFollows?.readsState ? { rowStateRepeatId: prop.rowFollows.repeatId } : {}),
 		...(prop.kind === 'opaque' && prop.fixedValue ? { fixedValue: true as const } : {}),
 		...('unroutableHandler' in prop && prop.unroutableHandler
 			? { unroutableHandler: prop.unroutableHandler }
@@ -2012,7 +2015,8 @@ function opaqueSlotDiagnostics(
 	return symbol.captureSlots.flatMap((slot) =>
 		slot.routes.flatMap((route) => {
 			if (route.kind !== 'unsupported-opaque') return [];
-			const componentName = slot.owner.componentName ?? 'unknown component';
+			const edge = input.semanticGraph.componentEdges.find(({ id }) => id === route.componentEdgeId);
+			const componentName = slot.owner.componentName ?? edge?.childComponentName ?? 'unknown component';
 			const propName = slot.propName ?? 'unknown prop';
 			const routeKey = `${route.componentEdgeId}:${propName}`;
 			if (reportedRoutes.has(routeKey)) return [];
@@ -2022,10 +2026,23 @@ function opaqueSlotDiagnostics(
 			const absentAction = callsAbsent ? 'calls' : absentUse?.kind === 'member' ? 'reads into' : 'uses';
 			const absentSource = absentUse?.source ?? propName;
 			const absentAt = absentUse?.at ? ` (${absentUse.at.filename}:${absentUse.at.line}:${absentUse.at.column})` : '';
-			const edgeSpan = input.semanticGraph.componentEdges.find(
-				(edge) => edge.id === route.componentEdgeId,
-			)?.sourceSpan;
-			const primarySpan = route.sourceSpan ?? (route.absentProp ? edgeSpan : undefined);
+			const primarySpan = route.sourceSpan ?? (route.absentProp ? edge?.sourceSpan : undefined);
+			const repeat =
+				route.rowStateRepeatId === undefined
+					? undefined
+					: input.semanticGraph.keyedRepeats.find(({ id }) => id === route.rowStateRepeatId);
+			if (repeat)
+				return [
+					rowStateDiagnostic({
+						route,
+						repeat,
+						graph: input.semanticGraph,
+						componentName,
+						propName,
+						symbolId: symbol.symbolId,
+						primarySpan,
+					}),
+				];
 			return [
 				{
 					code: CAPTURE_OPAQUE_PROP_CODE,
@@ -2068,6 +2085,52 @@ function opaqueSlotDiagnostics(
 			];
 		}),
 	);
+}
+
+// Several symbols of the child can read the one value a row hands over.
+function withoutRepeatedRowState(
+	diagnostics: ReadonlyArray<CaptureAnalysisDiagnostic>,
+): ReadonlyArray<CaptureAnalysisDiagnostic> {
+	const seen = new Set<string>();
+	return diagnostics.filter(({ message, componentEdgeId, propName }) => {
+		const key = `${componentEdgeId}:${propName}:${message}`;
+		return !seen.has(key) && seen.add(key);
+	});
+}
+
+function rowStateDiagnostic(input: {
+	readonly route: Extract<CaptureSlotRoute, { readonly kind: 'unsupported-opaque' }>;
+	readonly repeat: SemanticKeyedRepeat;
+	readonly graph: SemanticGraphArtifact;
+	readonly componentName: string;
+	readonly propName: string;
+	readonly symbolId: string;
+	readonly primarySpan: SourceSpan | undefined;
+}): CaptureAnalysisDiagnostic {
+	const { route, repeat, graph, componentName, propName, symbolId, primarySpan } = input;
+	const item = repeat.itemPattern ?? repeat.itemName;
+	return {
+		code: CAPTURE_OPAQUE_PROP_CODE,
+		severity: 'error',
+		phase: CAPTURE_ANALYSIS_PHASE,
+		title: 'A row hands on state it looks up with its own item',
+		message: `This row gives <${componentName}> \`${route.expression}\` as "${propName}", which reads state with a value of the row's own item \`${item}\`. The browser cannot update that value for one row.`,
+		why: 'Each piece of the page is tied to the exact state it shows, or to its row in the list. Which part of the state this value reads is different in every row, so it is tied to neither.',
+		...(primarySpan ? { primarySpan } : {}),
+		passId: CAPTURE_ANALYSIS_PASS_ID,
+		artifactKeys: ['semanticGraph', 'symbolResolver', 'captureAnalysis'],
+		symbolId,
+		componentEdgeId: route.componentEdgeId,
+		componentName,
+		propName,
+		source: route.expression,
+		suggestions: [
+			{
+				message: rowValueAdvice(repeat, graph, { source: route.expression, name: propName }),
+			},
+		],
+		docsUrl: 'https://markless.dev/errors/MARKLESS_CAPTURE_OPAQUE_PROP',
+	};
 }
 
 /**

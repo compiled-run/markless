@@ -905,13 +905,31 @@ export const guides: Readonly<Record<string, GuideSource>> = {
 	},
 	MARKLESS_CAPTURE_OPAQUE_PROP: {
 		summary: 'An event handler uses a prop whose value the browser cannot get back.',
-		what: 'An event handler runs in the browser after the page loads, so every prop it uses needs a value the build can hand it there: state, a constant, or a callback the parent passed. A received callback works anywhere, even straight on an element: `<button onClick={onPress}>` runs the callback this instance was given, with the event, and runs nothing if it was given none. The build stops when the prop is something else, like the result of a function call or a `let`, or when a handler calls a prop the parent never passes without `?.`.',
-		how: 'Pass a callback, a literal, or plain constant data, or hold the value in `state()` in the parent. For a callback the parent may leave out, call it as `onPress?.()`.',
+		what: 'An event handler runs in the browser after the page loads, so every prop it uses needs a value the build can hand it there: state, a constant, or a callback the parent passed. A received callback works anywhere, even straight on an element: `<button onClick={onPress}>` runs the callback this instance was given, with the event, and runs nothing if it was given none. The build stops when the prop is something else, like the result of a function call or a `let`, or when a handler calls a prop the parent never passes without `?.`. It also stops when a row of an `@for` passes state it looks up with its own item, like `errors[field.name]`: the browser cannot update that value for one row.',
+		how: 'Pass a callback, a literal, or plain constant data, or hold the value in `state()` in the parent. For a callback the parent may leave out, call it as `onPress?.()`. For a value a row looks up, make a list that already holds it with `computed()`, such as `fields.map((field) => ({ ...field, error: errors[field.name] }))`, and loop over that list.',
 		example: [
 			'function Key({ onPress }: { readonly onPress?: (event: MouseEvent) => void }) @{',
 			'\t<button onClick={onPress}>Go</button>',
 			'}',
 		],
+	},
+	MARKLESS_STATE_DYNAMIC_PATH_READ: {
+		summary: 'Markup looks up state with a name that is known only when the page runs.',
+		what: 'Each piece of the page is tied to the exact state it shows. With `errors[field.name]` in a row of an `@for`, which part of `errors` that is differs in every row.',
+		how: 'Work the values out in a `computed()` first. For a list, make a list that already holds them and loop over that.',
+		example: [
+			'const rows = computed(() => fields.map((field) => ({ ...field, error: errors[field.name] })));',
+			'',
+			'@for (const row of rows; key row.name) {',
+			'\t<p>{row.error}</p>',
+			'}',
+		],
+	},
+	MARKLESS_SHARED_METHOD_IN_MARKUP: {
+		summary: 'A component body or its markup calls a method of a shared() value.',
+		what: 'The body and markup describe what the page shows. A method that changes the shared value, like `cart.clear()`, belongs to a moment in the browser instead. A method that only gives back a value is not followed by the page, so what it shows would stay old.',
+		how: 'Call a method that changes something from an event handler. To run it when the page opens, put `attach` on an element. For a value to show, write a `get` in the `shared()` or a `computed()`.',
+		example: ['<main attach={() => cart.clear()}>', '\t<h1>Thank you for your order</h1>', '</main>'],
 	},
 	MARKLESS_CHILDREN_OPAQUE: {
 		summary: 'Code maps, counts, indexes, or changes children.',
@@ -942,7 +960,7 @@ export const guides: Readonly<Record<string, GuideSource>> = {
 	MARKLESS_SERVER_ONLY_PROP_BROWSER_READ: {
 		summary: "Code that runs in the browser reads a page's http prop.",
 		what: "A page's `http` prop holds the request, with its cookies and headers. It exists only while the page renders on the server. Here an event handler, an `attach`, a `computed()` the browser re-runs, or markup the browser rebuilds reads it. Whatever browser code reads is written into the page's HTML, so this would send the visitor's cookies and headers along with the page.",
-		how: 'Read `http` in the page body, which runs only on the server. If the browser needs one value from it, copy that value into `state()` there.',
+		how: 'Read `http` in the page body, which runs only on the server. If the browser needs one value from it, copy that value into `state()` there. This is also the way when you hand the value to a component that reads it in an `@if`: give the component the copy. An async `computed()` that loads data with it belongs in a file in `api/` instead: the route gets the same request on the server, with `locals`, and the `computed()` asks it with `fetch`.',
 		example: [
 			'export default function Search({ http }: PageProps) @{',
 			"\tlet query = state(http.url.searchParams.get('q') ?? '');",

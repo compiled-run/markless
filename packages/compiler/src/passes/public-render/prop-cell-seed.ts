@@ -314,6 +314,39 @@ function edgeForwardedReads(
 	});
 }
 
+/** What reads a prop of this component again in the browser: its own redrawn markup, or components it hands the prop to. */
+export function propReadBackBy(
+	input: PublicRenderModuleInput,
+	componentName: string,
+	propName: string,
+): {
+	readonly ownMarkup: boolean;
+	readonly children: ReadonlyArray<{
+		readonly edge: PublicRenderModuleInput['semanticGraph']['componentEdges'][number];
+		readonly prop: PublicRenderModuleInput['semanticGraph']['componentEdges'][number]['props'][number];
+	}>;
+} {
+	const derived = moduleDerivedProps(input);
+	const readsIt = (read: PropRead) => propKey(read) === propName;
+	return {
+		ownMarkup: [
+			...armRebuildPropReads(input, componentName),
+			...rowSlotPropReads(input, componentName),
+			...drawnRowPropReads(input, componentName),
+			...openedArmPropReads(input, componentName),
+			...collectionPropReads(input, componentName),
+			...guardPropReads(input, componentName),
+		].some(readsIt),
+		children: input.semanticGraph.componentEdges.flatMap((edge) =>
+			edge.parentComponentName === componentName
+				? edge.props.flatMap((prop) =>
+						edgeForwardedReads(input, { ...edge, props: [prop] }, derived).some(readsIt) ? [{ edge, prop }] : [],
+					)
+				: [],
+		),
+	};
+}
+
 function pathsReadBack(child: DerivedProps, name: string): ReadonlyArray<ReadonlyArray<string>> | undefined {
 	return child.paths.get(name) ?? (child.restWithout && !child.restWithout.includes(name) ? [[]] : undefined);
 }

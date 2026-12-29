@@ -165,7 +165,11 @@ test.each([
 	['writes a state its field does not show', '<input value={text} onInput={(event) => { last = event.target.value.trim(); }} />', '', undefined],
 	['writes nothing', '<input value={text} onInput={(event) => log(event.target.value)} />', '', undefined],
 	['answers a key', `<input value={text} onKeyDown={() => { text = ''; }} />`, '', undefined],
-	['belongs to a select', `<select value={text} onChange={(event) => { text = event.target.value.trim(); }}><option>a</option></select>`, '', undefined],
+	['refuses a choice', `<select value={text} onChange={(event) => { if (event.target.value !== 'a') text = 'b'; }}><option>a</option></select>`, '', ['text']],
+	['copies a choice', `<select value={text} onChange={(event) => { text = event.target.value; }}><option>a</option></select>`, '', undefined],
+	['writes without a look at its field', `<input value={text} onInput={() => { text = 'a'; }} />`, '', ['text']],
+	['chooses its radio button', `<input type="radio" value={last} checked={text === last} onChange={() => { text = last; }} />`, '', undefined],
+	['chooses its radio button by a literal', `<input type="radio" checked={text === 'a'} onChange={() => { text = "a"; }} />`, '', undefined],
 ])('a field shows its state again after a handler that may store something else: one that %s', async (_, markup, setup, states) => {
 	const { protocolView, symbolModules } = await compile(markup, setup);
 	const follows = (protocolView.events as ReadonlyArray<{ fieldFollows?: { graphNodeIds: ReadonlyArray<string> } }>)
@@ -174,6 +178,15 @@ test.each([
 	expect(modules.includes('field-follows')).toBe(states !== undefined);
 	for (const state of states ?? []) expect(modules).toContain(`marklessFieldFollows(context, \\"value\\", [\\"state:${state}\\"])`);
 	expect(follows).toEqual([]);
+});
+
+test.each([
+	['a checkbox its handler keeps off', '<input type="checkbox" checked={on} onChange={() => { on = false; }} />', 'let on = state(false);', 'on'],
+	['a checkbox its handler never unchecks', `<input type="checkbox" checked={text === 'a'} onChange={() => { text = 'a'; }} />`, '', 'text'],
+	['a radio button whose handler chooses another', `<input type="radio" checked={text === 'b'} onChange={() => { text = 'a'; }} />`, '', 'text'],
+])('%s shows its state again, though the handler never looks at it', async (_, markup, setup, shown) => {
+	const { symbolModules } = await compile(markup, setup);
+	expect(JSON.stringify(symbolModules)).toContain(`marklessFieldFollows(context, \\"checked\\", [\\"state:${shown}\\"])`);
 });
 
 test('only a handler that reads its field is compiled to run with it as it was', async () => {

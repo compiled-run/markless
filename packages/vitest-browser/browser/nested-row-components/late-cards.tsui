@@ -1,0 +1,28 @@
+import { computed, state } from '@markless/core';
+import Card from './late-card.tsui';
+
+const GROUPS = [
+	{ name: 'one', cards: [{ id: 'a', bars: ['1', '2'] }, { id: 'b', bars: ['1'] }] },
+	{ name: 'two', cards: [{ id: 'c', bars: ['1'] }] },
+];
+
+export default function LateCardsPage() @{
+	let isShown = state(false);
+	let open = state('');
+	const groups = computed(() => (isShown ? GROUPS : []));
+
+	<main>
+		<button data-show onClick={() => (isShown = true)}>show</button>
+		<output>{open}</output>
+		<div>
+			@for (const group of groups; key group.name) {
+				<section>
+					<h2>{group.name}</h2>
+					@for (const card of group.cards; key card.id) {
+						<Card card={card} open={open} onOpen={(bar) => (open = bar)} />
+					}
+				</section>
+			}
+		</div>
+	</main>
+}

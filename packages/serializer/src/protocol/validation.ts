@@ -598,6 +598,8 @@ function assertOptionalKeyedRepeats(record: Record<string, unknown>): void {
 				'markless/view',
 				`Invalid ${context}: expected textBeside after or around when present.`,
 			);
+		if (repeat.rowStartSteps !== undefined)
+			assertNonNegativeIntegerField(repeat, 'rowStartSteps', context);
 		if (repeat.rowRange !== undefined && repeat.rowRange !== true)
 			throw invalidPayloadShapeError(
 				'markless/view',

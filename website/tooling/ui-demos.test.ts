@@ -22,7 +22,7 @@ it("adding a demo invalidates its family module in every dev environment's graph
 		root,
 		configFile: false,
 		logLevel: 'silent',
-		server: { middlewareMode: true, ws: false },
+		server: { middlewareMode: true, ws: false, watch: null },
 		plugins: [uiDemos()],
 	});
 	const environments = [server.environments.client, server.environments.ssr];

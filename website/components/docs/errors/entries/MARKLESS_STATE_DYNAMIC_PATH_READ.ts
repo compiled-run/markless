@@ -8,17 +8,254 @@ export const entry: ErrorEntry = {
 	packageName: '@markless/compiler',
 	stage: 'compile',
 	severity: 'error',
-	description: 'Cannot read from a dynamic graph path: a Markless build error.',
+	description: 'Markup looks up state with a name that is known only when the page runs.',
 	printed: [
+		'MARKLESS_STATE_DYNAMIC_PATH_READ: This row shows `<source>`, which looks up state with a name that differs in every row. The browser cannot update that value for one row.',
+		'Each piece of the page is tied to the exact state it shows, or to its row in the list. Which part of the state this value reads is known only when the row is drawn, so it is tied to neither.',
 		'MARKLESS_STATE_DYNAMIC_PATH_READ: Cannot read "<source>" because graph read paths must be statically resolvable.',
 		'The resumable state graph records path-level subscriptions in the payload. A dynamic property expression cannot be represented as a stable graph subscription by the current compiler pass.',
-		'Use a statically named property path, a literal array index, or model the dynamic lookup as a computed() with explicit compiler support.',
 		'https://markless.dev/errors/MARKLESS_STATE_DYNAMIC_PATH_READ',
 	],
 	structured: true,
-	why: 'The resumable state graph records path-level subscriptions in the payload. A dynamic property expression cannot be represented as a stable graph subscription by the current compiler pass.',
-	suggestion:
-		'Use a statically named property path, a literal array index, or model the dynamic lookup as a computed() with explicit compiler support.',
+	why: 'Each piece of the page is tied to the exact state it shows, or to its row in the list. Which part of the state this value reads is known only when the row is drawn, so it is tied to neither.',
+	guide: {
+		summary: 'Markup looks up state with a name that is known only when the page runs.',
+		what: [
+			{
+				id: 's0',
+				text: 'Each piece of the page is tied to the exact state it shows. With ',
+			},
+			{
+				id: 's1',
+				text: 'errors[field.name]',
+				code: true,
+			},
+			{
+				id: 's2',
+				text: ' in a row of an ',
+			},
+			{
+				id: 's3',
+				text: '@for',
+				code: true,
+			},
+			{
+				id: 's4',
+				text: ', which part of ',
+			},
+			{
+				id: 's5',
+				text: 'errors',
+				code: true,
+			},
+			{
+				id: 's6',
+				text: ' that is differs in every row.',
+			},
+		],
+		how: [
+			{
+				id: 's0',
+				text: 'Work the values out in a ',
+			},
+			{
+				id: 's1',
+				text: 'computed()',
+				code: true,
+			},
+			{
+				id: 's2',
+				text: ' first. For a list, make a list that already holds them and loop over that.',
+			},
+		],
+		example: [
+			{
+				id: 'l0',
+				runs: [
+					{
+						id: 'r0',
+						text: 'const',
+						style: 'color:#d73a49;--shiki-dark:var(--syntax-kw)',
+					},
+					{
+						id: 'r1',
+						text: ' ',
+						style: 'color:var(--ink);--shiki-dark:var(--ink)',
+					},
+					{
+						id: 'r2',
+						text: 'rows',
+						style: 'color:#005cc5;--shiki-dark:var(--syntax-num)',
+					},
+					{
+						id: 'r3',
+						text: ' ',
+						style: 'color:var(--ink);--shiki-dark:var(--ink)',
+					},
+					{
+						id: 'r4',
+						text: '=',
+						style: 'color:#d73a49;--shiki-dark:var(--syntax-kw)',
+					},
+					{
+						id: 'r5',
+						text: ' ',
+						style: 'color:var(--ink);--shiki-dark:var(--ink)',
+					},
+					{
+						id: 'r6',
+						text: 'computed',
+						style: 'color:#6f42c1;--shiki-dark:var(--syntax-fn)',
+					},
+					{
+						id: 'r7',
+						text: '(() ',
+						style: 'color:var(--ink);--shiki-dark:var(--ink)',
+					},
+					{
+						id: 'r8',
+						text: '=>',
+						style: 'color:#d73a49;--shiki-dark:var(--syntax-kw)',
+					},
+					{
+						id: 'r9',
+						text: ' fields.',
+						style: 'color:var(--ink);--shiki-dark:var(--ink)',
+					},
+					{
+						id: 'r10',
+						text: 'map',
+						style: 'color:#6f42c1;--shiki-dark:var(--syntax-fn)',
+					},
+					{
+						id: 'r11',
+						text: '((',
+						style: 'color:var(--ink);--shiki-dark:var(--ink)',
+					},
+					{
+						id: 'r12',
+						text: 'field',
+						style: 'color:#e36209;--shiki-dark:var(--syntax-var)',
+					},
+					{
+						id: 'r13',
+						text: ') ',
+						style: 'color:var(--ink);--shiki-dark:var(--ink)',
+					},
+					{
+						id: 'r14',
+						text: '=>',
+						style: 'color:#d73a49;--shiki-dark:var(--syntax-kw)',
+					},
+					{
+						id: 'r15',
+						text: ' ({ ',
+						style: 'color:var(--ink);--shiki-dark:var(--ink)',
+					},
+					{
+						id: 'r16',
+						text: '...',
+						style: 'color:#d73a49;--shiki-dark:var(--syntax-kw)',
+					},
+					{
+						id: 'r17',
+						text: 'field, error: errors[field.name] })));',
+						style: 'color:var(--ink);--shiki-dark:var(--ink)',
+					},
+				],
+			},
+			{
+				id: 'l1',
+				runs: [],
+			},
+			{
+				id: 'l2',
+				runs: [
+					{
+						id: 'r0',
+						text: '@for',
+						style: 'color:#d73a49;--shiki-dark:var(--syntax-kw)',
+					},
+					{
+						id: 'r1',
+						text: ' (',
+						style: 'color:var(--ink);--shiki-dark:var(--ink)',
+					},
+					{
+						id: 'r2',
+						text: 'const',
+						style: 'color:#d73a49;--shiki-dark:var(--syntax-kw)',
+					},
+					{
+						id: 'r3',
+						text: ' row ',
+						style: 'color:var(--ink);--shiki-dark:var(--ink)',
+					},
+					{
+						id: 'r4',
+						text: 'of',
+						style: 'color:#d73a49;--shiki-dark:var(--syntax-kw)',
+					},
+					{
+						id: 'r5',
+						text: ' rows; ',
+						style: 'color:var(--ink);--shiki-dark:var(--ink)',
+					},
+					{
+						id: 'r6',
+						text: 'key',
+						style: 'color:#d73a49;--shiki-dark:var(--syntax-kw)',
+					},
+					{
+						id: 'r7',
+						text: ' row.name) {',
+						style: 'color:var(--ink);--shiki-dark:var(--ink)',
+					},
+				],
+			},
+			{
+				id: 'l3',
+				runs: [
+					{
+						id: 'r0',
+						text: '\t<',
+						style: 'color:var(--ink);--shiki-dark:var(--ink)',
+					},
+					{
+						id: 'r1',
+						text: 'p',
+						style: 'color:#22863a;--shiki-dark:var(--syntax-tag)',
+					},
+					{
+						id: 'r2',
+						text: '>{row.error}</',
+						style: 'color:var(--ink);--shiki-dark:var(--ink)',
+					},
+					{
+						id: 'r3',
+						text: 'p',
+						style: 'color:#22863a;--shiki-dark:var(--syntax-tag)',
+					},
+					{
+						id: 'r4',
+						text: '>',
+						style: 'color:var(--ink);--shiki-dark:var(--ink)',
+					},
+				],
+			},
+			{
+				id: 'l4',
+				runs: [
+					{
+						id: 'r0',
+						text: '}',
+						style: 'color:var(--ink);--shiki-dark:var(--ink)',
+					},
+				],
+			},
+		],
+		before: [],
+	},
 	sources: [
 		{
 			id: 'f0',

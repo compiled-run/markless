@@ -1,7 +1,7 @@
 import { access, readFile } from 'node:fs/promises';
 import { pathToFileURL } from 'node:url';
 import { resolve } from 'pathe';
-import { describe, expect, test } from 'vitest';
+import { beforeAll, describe, expect, test } from 'vitest';
 
 const root = resolve(import.meta.dirname, '../../..');
 const frameworkPackages = [
@@ -25,6 +25,16 @@ const retiredPackageManifests = [
 	'packages/adapter-desktop-macos/package.json',
 	'packages/typescript-plugin/package.json',
 ] as const;
+
+const benchmarkConfigUrl = pathToFileURL(
+	resolve(root, 'demos/js-framework-benchmark/frameworks/keyed/markless/vite.config.ts'),
+).href;
+
+// That config loads Vite and the compiler, which takes seconds on a busy machine.
+beforeAll(async () => {
+	process.env.MARKLESS_REPO_ROOT = root;
+	await import(benchmarkConfigUrl);
+}, 30_000);
 
 describe('package metadata', () => {
 	test('bundler publishes the development error surface from dist', async () => {
@@ -270,15 +280,7 @@ describe('package metadata', () => {
 	});
 
 	test('JSFB fixture resolves Markless subpaths through generated aliases, never a package root', async () => {
-		process.env.MARKLESS_REPO_ROOT = root;
-		const config = (await import(
-			pathToFileURL(
-				resolve(
-					root,
-					'demos/js-framework-benchmark/frameworks/keyed/markless/vite.config.ts',
-				),
-			).href
-		)) as {
+		const config = (await import(benchmarkConfigUrl)) as {
 			readonly default: {
 				readonly plugins: readonly unknown[];
 				readonly resolve: { readonly alias: readonly { readonly find: unknown }[] };

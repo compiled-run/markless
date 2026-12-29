@@ -1,0 +1,17 @@
+import { state } from '@markless/core';
+import Card from './late-card.tsui';
+
+export default function CardsPage() @{
+	let cards = state([{ id: 'a', bars: ['1', '2'] }, { id: 'b', bars: ['1'] }]);
+	let open = state('');
+
+	<main>
+		<button data-more onClick={() => (cards[0].bars = ['1', '2', '3'])}>more</button>
+		<output>{open}</output>
+		<div>
+			@for (const card of cards; key card.id) {
+				<Card card={card} open={open} onOpen={(bar) => (open = bar)} />
+			}
+		</div>
+	</main>
+}

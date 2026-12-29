@@ -111,6 +111,7 @@ import { updateQueryInPlace } from './query-in-place.ts';
 import { fetchFilesAtIdle } from './runtime/idle-files.ts';
 import { nitroPackagePaths } from './nitro-packages.ts';
 import { endpointMethodsModule } from './nitro-endpoint-methods.ts';
+import { responseTypeModule } from './nitro-response-type.ts';
 import { fragmentRequestModule } from './nitro-fragment-requests.ts';
 import {
 	PAGE_FETCH_ID,
@@ -138,6 +139,7 @@ import {
 	prerenderedFilesModule,
 } from './nitro-prerender.ts';
 import { publicHtmlCacheModule } from './nitro-public-html-cache.ts';
+import { staticPagesModule } from './nitro-static-pages.ts';
 import { missingBuildFilesModule } from './nitro-missing-build-files.ts';
 import {
 	PAGE_SERVER_HANDLERS_ID,
@@ -324,6 +326,7 @@ export function router(options: MarklessRouterOptions = {}): PluginOption[] {
 			pageServerHandlers,
 			cloudflare,
 			pageFetch,
+			options.mode,
 		),
 		pageServerHandlerChunksPlugin(pageServerHandlers),
 		pageFetchPlugin(pageFetch),
@@ -525,6 +528,7 @@ function routerConfigPlugin(
 	pageServerHandlers: PageServerHandlersState = pageServerHandlersState(),
 	cloudflare: CloudflareState = cloudflareState(),
 	pageFetch: PageFetchState = pageFetchState(),
+	mode: MarklessRouterOptions['mode'] = 'path',
 ): Plugin {
 	let clientOutDir = '';
 	let clientEnvironmentName = '';
@@ -592,6 +596,7 @@ function routerConfigPlugin(
 				pageServerHandlers,
 				cloudflare,
 				pageFetch,
+				mode,
 			);
 			if (config.server?.watch !== null)
 				config.server = { ...config.server, watch: serverWatch };
@@ -952,6 +957,7 @@ function createNitroConfig(
 	pageServerHandlers: PageServerHandlersState = pageServerHandlersState(),
 	cloudflare: CloudflareState = cloudflareState(),
 	pageFetch: PageFetchState = pageFetchState(),
+	mode: MarklessRouterOptions['mode'] = 'path',
 ): NonNullable<UserConfig['nitro']> {
 	const scanDirs = Array.isArray(nitroConfig?.scanDirs)
 		? nitroConfig.scanDirs.filter((dir): dir is string => typeof dir === 'string')
@@ -989,6 +995,7 @@ function createNitroConfig(
 			fragmentRequestModule(),
 			requestContextModule(),
 			endpointMethodsModule(),
+			responseTypeModule(),
 			compressedAssetsModule(
 				nitroConfig?.compressPublicAssets !== undefined,
 				compressedAssets,
@@ -1006,6 +1013,7 @@ function createNitroConfig(
 				? [
 						missingBuildFilesModule(),
 						prerenderedFilesModule([MARKLESS_BUILD_PREFIX, LINK_BRIDGE_DIR]),
+						staticPagesModule(root, mode),
 					]
 				: [devServerModulesModule()]),
 		],

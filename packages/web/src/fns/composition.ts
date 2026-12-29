@@ -990,31 +990,31 @@ function composedRowTemplate(
 ): ComposeRowTemplate | undefined {
 	let dropped: string | null | undefined;
 	const remap = <S extends RowTemplateSlot>(slot: S): S => {
-		// An unpassed or constant prop never moves, so the value the child's own prop cell serves stands.
-		const route = (read: ComposeGraphRead, own: ComposeGraphRead[]) => {
+		// An unpassed or constant prop never moves, so the value the child's own prop cell serves stands; one that holds the row's item follows it there.
+		const route = (read: ComposeGraphRead, stands?: true): ComposeGraphRead | undefined => {
 			const mapped = marklessCsrRemapChildGraph(read, graphProps, instancePath);
-			if (mapped) return [{ graphNodeId: mapped.graphNodeId, path: mapped.path }];
+			if (mapped) return mapped;
 			const name = marklessCompositionPropName(read.graphNodeId, read.path);
-			const kind = graphProps?.find((prop) => prop.name === name)?.kind;
-			if (kind === 'opaque' || kind === 'projection') dropped = name;
-			return own;
+			const prop = graphProps?.find((each) => each.name === name);
+			if (!prop?.rowItem) {
+				if (prop?.kind === 'opaque' || prop?.kind === 'projection') dropped = name;
+				if (!stands) return;
+			}
+			return { ...read, graphNodeId: marklessComposedGraphNodeId(read.graphNodeId, instancePath) };
 		};
-		if ('source' in slot)
-			return slot.reads
-				? {
-						...slot,
-						reads: slot.reads.flatMap((read) => {
-							const mapped = route(read, []);
-							const name = marklessCompositionPropName(read.graphNodeId, read.path);
-							if (mapped[0] && name != null && !routes?.has(name)) routes?.set(name, mapped[0]);
-							return mapped;
-						}),
-					}
-				: slot;
+		if ('source' in slot && slot.reads)
+			return {
+				...slot,
+				reads: slot.reads.flatMap((read) => {
+					const name = marklessCompositionPropName(read.graphNodeId, read.path);
+					// The row's reader adds the member it reads to the prop's own route.
+					const prop = route({ ...read, path: read.path.slice(0, +(read.graphNodeId === 'prop:props')) });
+					if (prop && name != null) routes?.set(name, prop);
+					return route(read) ?? [];
+				}),
+			};
 		if (!('graphNodeId' in slot)) return slot;
-		const [read] = route({ graphNodeId: slot.graphNodeId, path: slot.graphPath }, [
-			{ graphNodeId: marklessComposedGraphNodeId(slot.graphNodeId, instancePath), path: slot.graphPath },
-		]);
+		const read = route({ graphNodeId: slot.graphNodeId, path: slot.graphPath }, true);
 		return { ...slot, graphNodeId: read!.graphNodeId, graphPath: read!.path };
 	};
 	const remapSlots = <T extends Pick<ComposeRowTemplate, 'textSlots' | 'attributeSlots'>>(

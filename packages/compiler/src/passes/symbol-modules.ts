@@ -6966,10 +6966,10 @@ function wrappedHandlerFunctionNode(
 	symbol: EventHandlerSymbol,
 ): FunctionDeclaration {
 	const submitsOnce = symbol.kind === 'event-handler' && symbol.submitsOnce;
-	if (!symbol.seesFieldAtEvent && !submitsOnce)
+	const follows = symbol.kind === 'event-handler' ? symbol.fieldFollows : undefined;
+	if (!symbol.seesFieldAtEvent && !submitsOnce && !follows)
 		return eventHandlerFunctionNode(name, isAsync, statements, symbol);
 	const context = identifierNode('context');
-	const follows = symbol.kind === 'event-handler' ? symbol.fieldFollows : undefined;
 	const followed = follows
 		? callNode(identifierNode(FIELD_FOLLOWS_FN), [
 				context,
@@ -6999,7 +6999,7 @@ function wrappedHandlerFunctionNode(
 				context,
 				atEvent ? b.ArrowFunctionExpression({ params: [context], body: atEvent }) : handler,
 			])
-		: atEvent!;
+		: (atEvent ?? callNode(handler, [typed]));
 	return functionDeclarationNode(name, ['context'], [returnStatementNode(call)]);
 }
 
@@ -8898,7 +8898,7 @@ function eventHandlerScalarLeafStatements(
 	projection: EventHandlerProjection | null,
 ): Statement[] | null {
 	const { symbol } = input;
-	if (symbol.kind !== 'event-handler') return null;
+	if (symbol.kind !== 'event-handler' || symbol.fieldFollows) return null;
 
 	const writes = symbol.writes ?? [];
 	if (writes.length !== 1) return null;

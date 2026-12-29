@@ -167,6 +167,16 @@ test.each([
 	expect(page.errors).toEqual(['MARKLESS_SHARED_METHOD_IN_MARKUP']);
 });
 
+test.each([
+	['in markup', '{a.go()}', ''],
+	['in an attribute', '<i class={a.go()}>x</i>', ''],
+])('a method that changes state, called %s, is sent to attach or a handler', async (_, shown) => {
+	const page = await compilePage('let count = state(1); return { count, go() { count = 0; } };', shown);
+	expect(page.errors).toEqual(['MARKLESS_SHARED_METHOD_IN_MARKUP']);
+	expect(page.refused[0]!.suggestions?.[0]?.message).toContain('`attach={() => a.go()}`');
+	expect(JSON.stringify(page.refused[0])).not.toContain('getter');
+});
+
 test('a method called in a handler written in an attribute is fine', async () => {
 	const page = await compilePage(
 		'let count = state(1); return { count, isPast(n: number) { return count > n; }, go() { count++; } };',

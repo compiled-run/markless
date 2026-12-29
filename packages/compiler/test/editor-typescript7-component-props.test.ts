@@ -168,6 +168,8 @@ beforeAll(async () => {
 	server = await TypeScript7LanguageServer.start(project);
 	for (const [file, text] of Object.entries(texts))
 		if (file.endsWith('.tsui')) server.show(join(project, file), text);
+	// The first answer waits until the server has read the whole project.
+	await server.hoverText(...at('panelElement'));
 }, 60_000);
 
 afterAll(async () => {
