@@ -806,6 +806,13 @@ function engineSuite(name: string, browserType: BrowserType): void {
 			};
 			for (const path of ['/places', '/places#part', '/asks']) {
 				const loaded = await open(browser, path);
+				// A browser may fire load before it focuses the field or scrolls to the fragment.
+				await loaded.page.waitForFunction(
+					([field, fragment]) =>
+						document.activeElement!.matches(field!) &&
+						(!fragment || Math.abs(document.querySelector(fragment)!.getBoundingClientRect().top) < 1),
+					[path === '/asks' ? '[data-asked]' : 'body', new URL(path, origin).hash],
+				);
 				const y = await loaded.page.evaluate(() => window.scrollY);
 				const expected = await tabbed(loaded.page);
 				await loaded.page.close();

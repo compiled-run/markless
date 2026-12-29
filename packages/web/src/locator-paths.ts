@@ -184,7 +184,7 @@ export function servedElementAt(
 export function withElementAttributes(
 	html: string,
 	nameEnds: ReadonlyArray<number>,
-	attribute: string,
+	attribute: string | ((index: number) => string),
 	values: ReadonlyMap<number, string>,
 ): string {
 	let out = '';
@@ -192,7 +192,8 @@ export function withElementAttributes(
 	for (const index of [...values.keys()].sort((left, right) => left - right)) {
 		const at = nameEnds[index];
 		if (!index || at === undefined) continue;
-		out += `${html.slice(cursor, at)} ${attribute}="${values.get(index)!.replace(/&/g, '&amp;').replace(/"/g, '&quot;')}"`;
+		const name = typeof attribute === 'string' ? attribute : attribute(index);
+		out += `${html.slice(cursor, at)} ${name}="${values.get(index)!.replace(/&/g, '&amp;').replace(/"/g, '&quot;')}"`;
 		cursor = at;
 	}
 	return out + html.slice(cursor);

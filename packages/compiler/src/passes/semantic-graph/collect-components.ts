@@ -81,6 +81,7 @@ import { isIdrefAttribute } from './idref-attributes.ts';
 import { propsRestSignature } from './spread-event-guard.ts';
 import { moduleHandlerCall, namedHandler } from './named-handler.ts';
 import { eventFieldReadsField } from './event-field-reads.ts';
+import { refillField } from './page-only-handlers.ts';
 import { handlerMayReturnPromise } from './handler-returns-promise.ts';
 import {
 	bodyLocalReads,
@@ -477,6 +478,7 @@ function componentPropBindings(
 					undefined,
 					state,
 				),
+				...(isEventAttribute(name) ? refillField(factoryCall ? undefined : callback, normalizeEventName(name), null, state) : {}),
 				...(handlerMayReturnPromise(callback)
 					? {
 							returnsPromise: true as const,

@@ -15,6 +15,8 @@ import {
 	PROTOCOL_PROP_GRAPH_NODE_PREFIX,
 	PROTOCOL_PROPS_GRAPH_NODE_ID,
 	PROTOCOL_VISIBLE_EVENT_NAME,
+	isDomPropertyBinding,
+	isElementProperty,
 } from '@markless/serializer';
 import { PROTOCOL_PASSIVE_GLOBAL_EVENT_TYPES } from '@markless/serializer/protocol-global-events';
 import {
@@ -36,6 +38,7 @@ import {
 	staticKey,
 } from '../../ast/nodes.ts';
 import { eventFieldReadsField, reachedFunctionSpans } from './event-field-reads.ts';
+import { refillField } from './page-only-handlers.ts';
 import { textareaHole } from './collect-markup.ts';
 import { splitStaticGraphPath } from '../../artifact-helpers/graph-paths.ts';
 import { handlerMayReturnPromise } from './handler-returns-promise.ts';
@@ -177,7 +180,6 @@ import {
 } from './render-local-inline.ts';
 import { collectGraphDependencies } from './collect-async.ts';
 import { statementFreeNames } from '../capture-semantics.ts';
-import { isDomPropertyBinding } from '../dom-properties.ts';
 import { readsShadowingRowItem, repeatRowBindsName } from './collect-repeat.ts';
 import {
 	createStyleConstResolver,
@@ -2041,6 +2043,7 @@ function collectAttribute(
 				hasSyncPolicyCandidate,
 				syncPolicy,
 				...eventFieldReadsField(handler?.node,normalizeEventName(attributeName), ownerTagName ?? undefined, state),
+				...refillField(relayed || factoryCall ? undefined : handler?.node, normalizeEventName(attributeName), hostNodeId, state),
 				...(NATIVE_FACTS
 					? handlerStatementsField(handler && !factoryCall ? handler.node : undefined, state)
 					: {}),
@@ -2223,6 +2226,7 @@ function collectAttribute(
 	}
 
 	if (expressionValue && expressionValue.type !== 'Literal') {
+		if (isElementProperty(attributeName, ownerTagName ?? '')) state.bindsElementProperty = true;
 		if (readsShadowingRowItem(expressionValue, state)) {
 			collectRowLocalReads(expressionValue, state);
 			walk(expressionValue, state);
