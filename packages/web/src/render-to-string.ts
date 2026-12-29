@@ -14,6 +14,7 @@ import {
 	type ProtocolViewPayload,
 	type StorageSeedMetadata,
 } from '@markless/serializer';
+import { savedValueHint } from './saved-value-hint.ts';
 import {
 	payloadScriptTexts,
 	type ProtocolStorageLookup,
@@ -188,6 +189,8 @@ export type RenderToStringOptions = {
 	// Build-computed settled-arm templates plus their fill plan. Inert markup:
 	// it sits after the rendered page so no page element or comment index moves.
 	readonly armEmission?: string;
+	/** The records of the parts `armEmission` fills in: the page listens for their events before it holds them. */
+	readonly armBoundaries?: ProtocolViewPayload['asyncBoundaries'];
 	/** Rendered ahead of time at this path: every spot a saved storage() value shows is filled in before the first frame. */
 	readonly storagePaint?: { readonly page: string };
 	/** The page is swapped into a loaded document: it needs no early event capture, and refers to the scripts that document holds. */
@@ -240,7 +243,30 @@ export async function renderToString(
 export function storageRenderContext(cookie: string | null | undefined): {
 	readonly [STORAGE_RENDER_CONTEXT_READER]?: (key: string) => string | undefined;
 } {
-	return cookie ? { [STORAGE_RENDER_CONTEXT_READER]: createStorageCookieReader(cookie) } : {};
+	if (!cookie) return {};
+	const saved = createStorageCookieReader(cookie);
+	const keys = new Set<string>();
+	const read = (key: string) => {
+		const value = saved(key);
+		if (value !== undefined) keys.add(key);
+		return value;
+	};
+	savedKeysRead.set(read, keys);
+	return { [STORAGE_RENDER_CONTEXT_READER]: read };
+}
+
+// Per request, by its reader: the storage() keys whose saved value a render took.
+const savedKeysRead = new WeakMap<object, Set<string>>();
+
+function logSavedKeysRead(error: unknown, renderContext: unknown): void {
+	const read = (renderContext as { readonly [STORAGE_RENDER_CONTEXT_READER]?: object } | undefined)?.[
+		STORAGE_RENDER_CONTEXT_READER
+	];
+	const keys = read && savedKeysRead.get(read);
+	if (!keys?.size) return;
+	console.error(savedValueHint(error, keys));
+	// A request that renders again after a failure says it once.
+	savedKeysRead.delete(read!);
 }
 
 // A rebuilt value the serializer refuses is compared as absent: the request left it out too, or serves its own.
@@ -542,7 +568,10 @@ export async function assemblePrerenderPageParts(
 			: options.modulePreloads;
 	const modulePreloads =
 		optionPreloads ?? (browserTriggers ? artifactModulePreloads(component) : undefined);
-	const eventNames = browserEventNames(view);
+	const listened = options.armBoundaries
+		? { ...view, asyncBoundaries: [...view.asyncBoundaries, ...options.armBoundaries] }
+		: view;
+	const eventNames = browserEventNames(listened);
 	const selfWake = hasUnsettledAsyncBoundaryRunner(view, state);
 	const boot = artifactPrerenderBoot(component);
 	const wakes = artifactInlineResumerSources(component)?.wakes;
@@ -569,7 +598,7 @@ export async function assemblePrerenderPageParts(
 					// body; only the authored fallback appends it separately.
 					!boot,
 					false,
-					deferredTriggerSource(view) +
+					deferredTriggerSource(listened) +
 						createInlineGlobalRelaySource(
 							eventNames,
 							artifactInlineResumerSources(component)?.globalRelay,
@@ -579,7 +608,7 @@ export async function assemblePrerenderPageParts(
 						sharedWakeSource(state) +
 						returnWakeSource(view, resumeModuleUrl, wakes) +
 						createInlineFieldCaptureSource(
-							browserEvents(view),
+							browserEvents(listened),
 							artifactInlineResumerSources(component)?.fieldCapture,
 						),
 					artifactInlineResumerSources(component)?.defer,
@@ -624,7 +653,10 @@ export async function renderSsrOutput(
 	props: unknown,
 	renderContext: unknown,
 ): Promise<SsrRenderOutput> {
-	const output = await renderSsrOutputWithLookups(component, props, renderContext);
+	const output = await renderSsrOutputWithLookups(component, props, renderContext).catch((error: unknown) => {
+		logSavedKeysRead(error, renderContext);
+		throw error;
+	});
 	const looked = (
 		output.state?.computed as ReadonlyArray<LookedComputed> | undefined
 	)?.filter((computed) => computed.storageLookup);

@@ -17,6 +17,7 @@ const APP_FILES: Record<string, string | Buffer> = {
 	'pages/build/live.tsui': page('Live'),
 	'media/level.glb': Buffer.alloc(6000),
 	'public/build/notes.txt': 'notes',
+	'public/terms.html': '<!doctype html><title>Terms</title>',
 	'public/build/app.js': 'globalThis.app = 1;\n',
 	'public/build/chunk-loader.js': 'globalThis.loader = 1;\n',
 	// Ten letters after the dash, as long as the hash of a file the build names.
@@ -139,7 +140,7 @@ function vercelAnswer(routes: readonly VercelRoute[], address: string, brotli: b
 	return { cache, endedBy: 'files' };
 }
 
-describe("only the build's own files are kept for a year", () => {
+describe("only the build's own files are kept for a year, and HTML files are asked for again", () => {
 	test('on a Node server', async () => {
 		const root = await builtApp({});
 		const server = await startBuiltServer(join(root, '.output/server/index.mjs'), {
@@ -156,6 +157,23 @@ describe("only the build's own files are kept for a year", () => {
 		const again = await fetch(server.origin + chunk!, { headers: { 'if-none-match': etag } });
 		expect(again.status).toBe(304);
 		expect(again.headers.get('cache-control')).toContain('immutable');
+		for (const address of [
+			'/build/plans',
+			'/build/plans/',
+			'/_markless/fragment/build/plans',
+			'/terms.html',
+		]) {
+			const first = await fetch(server.origin + address);
+			expect(first.status, address).toBe(200);
+			expect(first.headers.get('cache-control'), address).toBe('no-cache');
+			const unchanged = await fetch(server.origin + address, {
+				headers: { 'if-none-match': first.headers.get('etag')! },
+			});
+			expect(unchanged.status, address).toBe(304);
+			expect(unchanged.headers.get('cache-control'), address).toBe('no-cache');
+		}
+		for (const address of ['/build/live', '/build/notes.txt'])
+			expect((await fetch(server.origin + address)).headers.get('cache-control')).toBeNull();
 		const gone = await fetch(`${server.origin}/build/chunk-GONE1234.js`);
 		expect(gone.status).toBe(404);
 		expect(gone.headers.get('cache-control') ?? '').not.toContain('immutable');
@@ -171,7 +189,8 @@ describe("only the build's own files are kept for a year", () => {
 		});
 		servers.push(server);
 		const [chunk] = await ownAddresses(join(root, '.output/public'));
-		expect((await fetch(server.origin + chunk!)).headers.get('cache-control')).toBe(own);
+		for (const address of [chunk!, '/build/plans'])
+			expect((await fetch(server.origin + address)).headers.get('cache-control')).toBe(own);
 	}, 120_000);
 
 	test('on Vercel', async () => {
