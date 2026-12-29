@@ -1,3 +1,4 @@
+import { existsSync } from 'node:fs';
 import { cp, mkdir, mkdtemp, rm, symlink, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'pathe';
@@ -38,6 +39,14 @@ export default function Page() @{
 
 const KNOB = /^down (far )+up@3\d\d end $/;
 
+// A press, and moves on another element: a hover, not a drag.
+const HOVER = `export default function Hover() @{
+	<main>
+		<button type="button" onPointerDown={() => console.log('down')} onPointerUp={() => console.log('up')}>Press</button>
+		<div onPointerMove={() => console.log('move')}>Hover</div>
+	</main>
+}`;
+
 let root = '';
 let server: BuiltServer | undefined;
 
@@ -46,6 +55,7 @@ beforeAll(async () => {
 	await cp(resolve(import.meta.dirname, '../fixtures/drag-app/document.tsui'), join(root, 'document.tsui'));
 	await mkdir(join(root, 'pages'));
 	await writeFile(join(root, 'pages/index.tsui'), PAGE);
+	await writeFile(join(root, 'pages/hover.tsui'), HOVER);
 	await mkdir(join(root, 'node_modules/@markless'), { recursive: true });
 	for (const pkg of ['core', 'router'])
 		await symlink(join(packagesRoot, pkg), join(root, 'node_modules/@markless', pkg), 'dir');
@@ -61,9 +71,15 @@ afterAll(async () => {
 	if (root) await rm(root, { recursive: true, force: true });
 });
 
+test('only a page with a drag carries the script', async () => {
+	const html = async (path: string) => (await fetch(server!.origin + path)).text();
+	expect(await html('/')).toContain('setPointerCapture');
+	expect(await html('/hover')).not.toContain('setPointerCapture');
+});
+
 describe.each([
 	['chromium', chromium],
-	['firefox', firefox],
+	...(existsSync(firefox.executablePath()) ? [['firefox', firefox] as const] : []),
 	['webkit', webkit],
 ] as const)('a gesture that ends before its code is here, in %s', (_name, type) => {
 	let browser: Browser | undefined;

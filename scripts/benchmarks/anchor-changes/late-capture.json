@@ -1,0 +1,28 @@
+{
+	"changes": [
+		{
+			"surface": "perf-guards",
+			"path": [
+				"loadWeight",
+				"linux-x64",
+				"docs / scroll",
+				"jsGzipBytes"
+			],
+			"delta": 1128,
+			"reason": "once scrolled to the playground, its compile worker holds the page script that gives a drag that ended before its code loaded its moves and its release, and the rule for which pages get it; what every measured page downloads before scrolling is unchanged",
+			"date": "2026-12-29"
+		},
+		{
+			"surface": "perf-guards",
+			"path": [
+				"loadWeight",
+				"linux-x64",
+				"docs /concepts/state scroll",
+				"jsGzipBytes"
+			],
+			"delta": 1128,
+			"reason": "once scrolled to the playground, its compile worker holds the page script that gives a drag that ended before its code loaded its moves and its release, and the rule for which pages get it; what every measured page downloads before scrolling is unchanged",
+			"date": "2026-12-29"
+		}
+	]
+}

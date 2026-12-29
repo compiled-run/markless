@@ -5,18 +5,33 @@ export function authoredLateCaptureSource(): string {
 	return keepGesture.toString();
 }
 
+/** An event record as far as it says which element listens for what: a row's element is named by its place. */
+export type GestureEvent = {
+	readonly eventName: string;
+	readonly hostNodeId?: string;
+	readonly hostPath?: unknown;
+	readonly arm?: unknown;
+};
+
 /**
- * The call a served page appends after its boot, only when its records name `pointerdown` and what follows it.
- * A press waits for its handler's code, and a quick drag is over by then: capturing a lifted pointer does nothing for a
- * mouse and throws for a finger, and what happened outside the pressed element reached nobody. This gives it to the
- * element that asks for the capture. A press that slides off and asks for nothing still gets no release.
+ * The call a served page appends after its boot, only when it has a drag: a press, and one element that hears both the
+ * moves and the release, as an element that captures the pointer must. A press waits for its handler's code, and a quick
+ * drag is over by then: capturing a lifted pointer does nothing for a mouse and throws for a finger, and what happened
+ * outside the pressed element reached nobody. This gives it to the element that asks for the capture. A press that
+ * slides off and asks for nothing still gets no release.
  */
 export function createInlineLateCaptureSource(
-	eventNames: ReadonlyArray<string>,
+	events: ReadonlyArray<GestureEvent>,
 	lateCapture = authoredLateCaptureSource(),
 ): string {
-	return eventNames.includes('pointerdown') &&
-		eventNames.some((name) => name === 'pointermove' || name === 'pointerup')
+	const hosts = (...names: string[]) =>
+		new Set(
+			events
+				.filter((event) => names.includes(event.eventName))
+				.map((event) => event.hostNodeId ?? JSON.stringify([event.hostPath, event.arm])),
+		);
+	const released = hosts('pointerup', 'pointercancel');
+	return hosts('pointerdown').size > 0 && [...hosts('pointermove')].some((host) => released.has(host))
 		? `;(${lateCapture})();`
 		: '';
 }
