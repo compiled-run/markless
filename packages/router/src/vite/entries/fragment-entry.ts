@@ -1415,6 +1415,7 @@ export async function navigate(
 	if (devStaleCode && (d as unknown as Record<string, (() => boolean) | undefined>)[devStaleCode]?.())
 		return fallback(url.href);
 	const started = w.performance.now();
+	const pressed = d.activeElement;
 	const same = mode !== 'traverse' && pageKey(url) === state.shown;
 	const ahead = __MARKLESS_ROUTER_LINK_INTENT__ && state.prefetches.get(pageKey(url));
 	const restored =
@@ -1755,12 +1756,19 @@ export async function navigate(
 	const autofocus = region.querySelector('[autofocus]') as HTMLElement | null;
 	if (autofocus && !edits.some(({ box }) => box.element === held)) autofocus.focus();
 	else focusBack();
+	const target = mode === 'traverse' ? null : hashTarget(d, url);
 	if (restore === 'reset') {
-		const target = url.hash ? d.getElementById(decodeURIComponent(url.hash.slice(1))) : null;
 		if (target) target.scrollIntoView({ behavior: 'instant' });
 		else w.scrollTo({ top: 0, left: 0, behavior: 'instant' });
 	} else if (restore !== 'manual')
 		w.scrollTo({ top: restore.y, left: restore.x, behavior: 'instant' });
+	const focus = d.activeElement;
+	if (
+		mode !== 'traverse' &&
+		!samePath &&
+		(!focus || focus === d.body || (focus === pressed && !focus.matches(TYPED_IN)))
+	)
+		startTabAt(d, target);
 	if (state.shown !== leaving.key) announcePage(d, leaving.name);
 	d.dispatchEvent(new CustomEvent(state.config.renderedEvent));
 	state.rescan();
@@ -1828,6 +1836,31 @@ export function reread(d: Document): void {
 			.then((module) => root.isConnected && module.resumeContainerEvent({ root, event: 0 }))
 			.catch(reportAsync);
 	}
+}
+
+const TYPED_IN = 'input,textarea,select,[contenteditable]';
+
+function hashTarget(d: Document, url: URL): Element | null {
+	try {
+		return d.getElementById(decodeURIComponent(url.hash.slice(1)));
+	} catch {
+		return null;
+	}
+}
+
+/**
+ * The next Tab starts at `place`, or at the top, as after a full load. Focus does not stay there: a screen reader
+ * would read the place out beside the page's name. Only focusing something moves the start in every browser.
+ */
+function startTabAt(d: Document, place: Element | null): void {
+	const mark = d.createElement('span');
+	mark.tabIndex = -1;
+	// Out of the flow, so the page around it keeps its layout.
+	mark.style.position = 'fixed';
+	if (place && place !== d.body && d.body.contains(place)) place.before(mark);
+	else d.body.prepend(mark);
+	mark.focus({ preventScroll: true });
+	mark.remove();
 }
 
 // Tells screen readers which page a swap landed on, as Next.js's route announcer does.
