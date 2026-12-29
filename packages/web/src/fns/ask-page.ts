@@ -8,6 +8,8 @@ import { IN_PLACE_LOCATION_HEADER } from './in-place-headers.ts';
 import { PAGE_BUILD_ATTRIBUTE, PAGE_VALUES_HEADER, pageValuesPath, type PageValues } from './page-values-protocol.ts';
 
 declare const __MARKLESS_DEV_ENABLED__: boolean;
+// The folder of the site the app answers in, such as `/shop`; the router's build sets it, empty for a whole site.
+declare const __MARKLESS_PAGES_FOLDER__: string | undefined;
 
 type AskContext = {
 	readonly graph?: {
@@ -114,7 +116,7 @@ async function askPage(
 		const address = pageKey(url);
 		if (asked.has(address)) throw new Error(`Markless: ${own} redirects back to itself when asked for its loaded values`);
 		asked.add(address);
-		const response = await fetch(location.origin + pageValuesPath([...runs.keys(), ...waiting], url.pathname) + url.search, {
+		const response = await fetch(location.origin + pageValuesPath([...runs.keys(), ...waiting], url.pathname, typeof __MARKLESS_PAGES_FOLDER__ === 'undefined' ? '' : __MARKLESS_PAGES_FOLDER__) + url.search, {
 			headers: { [PAGE_VALUES_HEADER]: '1' },
 			cache: 'no-store',
 			// Followed by fetch, the ask would reach the page the redirect names, which answers with its own values.

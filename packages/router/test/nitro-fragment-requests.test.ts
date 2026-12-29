@@ -108,6 +108,23 @@ test('on Vercel, values addresses stay out of a cached route that covers them', 
 	).not.toHaveProperty([rule]);
 });
 
+test('under a base, a values request below the folder is guarded as its page, and another folder\'s is not', async () => {
+	const { run } = await setUp(undefined, undefined, '/shop/');
+	const headers = { [PAGE_VALUES_HEADER]: '1' };
+	const ask = (folder: string) =>
+		eventOf(new Request(`https://site.example${pageValuesPath(['computed:rows'], '/shop/orders', folder)}`, { headers }));
+	const below = ask('/shop');
+	run('request', below);
+	expect(below.url.pathname).toBe('/shop/orders');
+	expect(below.req.headers.has('range')).toBe(true);
+	const response = new Response(null, { headers: { 'cache-control': 'max-age=60' } });
+	run('response', response, below);
+	expect(response.headers.get('cache-control')).toBe('no-store');
+	const outside = ask('');
+	run('request', outside);
+	expect(outside.url.pathname).toContain('/_markless/values/');
+});
+
 test("under a base, a fragment request and its redirect stay in the app's folder", async () => {
 	const { run } = await setUp(undefined, undefined, '/shop/');
 	const event = eventOf(new Request('https://site.example/shop/_markless/fragment/shop/orders?page=2'));

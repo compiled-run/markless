@@ -72,7 +72,7 @@ import {
 } from '@markless/bundler/dev-error';
 import { __marklessDebugBootstrapSource } from '../../../../web/src/debug-channel.ts';
 import { renderPageValues } from '../../../../web/src/render-page-values.ts';
-import { PAGE_BUILD_ATTRIBUTE, type PageValues } from '@markless/web/fns/page-values-protocol';
+import { PAGE_BUILD_ATTRIBUTE, PAGE_VALUES_PATH_PREFIX, type PageValues } from '@markless/web/fns/page-values-protocol';
 import { HELD_REFERENCES, HELD_TEXTS_ATTRIBUTE, HELD_TEXTS_HEADER } from '@markless/web/held-script';
 import { appendModulePreloads, listenForLinkIntent } from '../link-intent.ts';
 import {
@@ -325,6 +325,7 @@ export function createServerEntry(options: ServerEntryOptions) {
 	assertCurrentRouteAssets(options);
 	const pagesBase = options.pagesBase ?? '/';
 	const fragmentPrefix = joinURL(pagesBase, FRAGMENT_PATH_PREFIX);
+	const valuesPrefix = joinURL(pagesBase, PAGE_VALUES_PATH_PREFIX);
 	const isEndpointPathname = (pathname: string) =>
 		isNitroApiPathname(withoutBase(pathname, pagesBase));
 	const fragmentBridge = fragmentBridgeFor(options, manifest);
@@ -382,8 +383,8 @@ export function createServerEntry(options: ServerEntryOptions) {
 		const requestUrl = new URL(request.url);
 		const fragmentUrl = fragmentNavigation ? fragmentPageUrl(requestUrl, fragmentPrefix) : undefined;
 		const fragment = fragmentUrl !== undefined;
-		const values = valuesAddress(requestUrl);
-		if (values && !asksForValues(request)) return visitPage(values.page);
+		const values = valuesAddress(requestUrl, valuesPrefix);
+		if (values && !asksForValues(request, valuesPrefix)) return visitPage(values.page);
 		const url = values?.page ?? fragmentUrl ?? requestUrl;
 		if (requestFailed(request)) return renderErrorPage(url, fragment, request);
 		// A page such as `[slug].tsui` would answer for the file itself.
@@ -558,7 +559,7 @@ export function createServerEntry(options: ServerEntryOptions) {
 			status,
 		};
 		const loads = watchLoads(url);
-		const values = valuesAddress(new URL(request.url));
+		const values = valuesAddress(new URL(request.url), valuesPrefix);
 		if (values) {
 			const renderSsr = pageModule.default?.renderSsr ?? pageModule.marklessRenderSsr;
 			const graphNodeIds = askedGraphNodeIds(values.names);

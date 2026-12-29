@@ -40,7 +40,7 @@ function fragmentRequestsPluginSource(baseURL = '/'): string {
 	return [
 		`const prefix = ${JSON.stringify(`${joinURL(baseURL, FRAGMENT_PATH_PREFIX)}/`)};`,
 		`const marker = ${JSON.stringify(FRAGMENT_RESPONSE_HEADER)};`,
-		`const valuesPrefix = ${JSON.stringify(`${PAGE_VALUES_PATH_PREFIX}/`)};`,
+		`const valuesPrefix = ${JSON.stringify(`${joinURL(baseURL, PAGE_VALUES_PATH_PREFIX)}/`)};`,
 		`const asked = ${JSON.stringify(PAGE_VALUES_HEADER)};`,
 		'const fragments = new WeakSet();',
 		'const values = new WeakSet();',

@@ -31,6 +31,40 @@ export default function Tea({ params, url }: PageProps) @{
 }
 `,
 	'pages/404.tsui': 'export default function Missing() @{\n\t<h1>Nothing here</h1>\n}\n',
+	'document.tsui': `import type { Children } from '@markless/core';
+import { Html } from '@markless/router';
+
+export default function Document({ children }: { readonly children?: Children }) @{
+	<Html>
+		<head>
+			<meta charset="utf-8" />
+		</head>
+		<body>{children}</body>
+	</Html>
+}
+`,
+	'server/shelf.ts': `import { hostname } from 'node:os';
+
+export async function shelf(search: string) {
+	return { sort: new URLSearchParams(search).get('sort') ?? 'title', kept: hostname() !== '' };
+}
+`,
+	'pages/shelf.tsui': `import { computed } from '@markless/core';
+import { navigate, type PageProps } from '@markless/router';
+import { shelf } from '../server/shelf.ts';
+
+export default function Shelf({ url }: PageProps) @{
+	const page = computed(async () => shelf(url.search));
+	@try {
+		<main>
+			<p data-sort>{page.sort}</p>
+			<button type="button" onClick={() => void navigate('/shop/shelf?sort=author')}>By author</button>
+		</main>
+	} @pending {
+		<p>loading</p>
+	}
+}
+`,
 	'api/users/[id].get.ts':
 		"import { defineHandler } from 'nitro';\n\nexport default defineHandler((event) => ({ id: event.context.params?.id }));\n",
 };
@@ -95,6 +129,25 @@ test('a link to a page under the base opens it in place, and the page works', as
 		expect(await page.evaluate(() => 'sameDocument' in window)).toBe(true);
 		// A host that gives the app only its folder answers nothing else.
 		expect(outside.filter((path) => path !== '/favicon.ico')).toEqual([]);
+	} finally {
+		await browser.close();
+	}
+}, 60_000);
+
+test('a page asks for its loaded values below the base', async () => {
+	const browser = await launchBrowser(chromium);
+	try {
+		const page = await browser.newPage();
+		const asked: string[] = [];
+		page.on('request', (request) => {
+			const { pathname } = new URL(request.url());
+			if (pathname.includes('/_markless/values/')) asked.push(pathname);
+		});
+		await page.goto(`${server!.origin}/shop/shelf`);
+		await page.getByRole('button', { name: 'By author' }).click();
+		await expect.poll(() => page.locator('[data-sort]').textContent()).toBe('author');
+		expect(asked).toHaveLength(1);
+		expect(asked[0]).toMatch(/^\/shop\/_markless\/values\/[^/]+\/shop\/shelf$/);
 	} finally {
 		await browser.close();
 	}

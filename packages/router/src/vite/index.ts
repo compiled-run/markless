@@ -18,6 +18,7 @@ import {
 	parseQuery,
 	parseURL,
 	stringifyQuery,
+	withLeadingSlash,
 	withoutLeadingSlash,
 	withTrailingSlash,
 } from 'ufo';
@@ -602,6 +603,10 @@ function routerConfigPlugin(
 				pageFetch,
 				mode,
 			);
+			config.define = {
+				...config.define,
+				__MARKLESS_PAGES_FOLDER__: JSON.stringify(config.nitro.baseURL!.slice(0, -1)),
+			};
 			if (config.server?.watch !== null)
 				config.server = { ...config.server, watch: serverWatch };
 		},
@@ -979,7 +984,9 @@ function createNitroConfig(
 		apiDir: nitroConfig?.apiDir ?? 'api',
 		devServer: nitroConfig?.devServer,
 		// Vite's `base` names where browser files load from; pages answer at the addresses their files name.
-		baseURL: nitroConfig?.baseURL ?? (loadEnv('', false, 'NITRO_').NITRO_APP_BASE_URL || '/'),
+		baseURL: withLeadingSlash(
+			withTrailingSlash(nitroConfig?.baseURL ?? (loadEnv('', false, 'NITRO_').NITRO_APP_BASE_URL || '/')),
+		),
 		publicAssets: [
 			// In dev Nitro answers 404 for every address under these that its folders lack, which hides the app's own files there.
 			...(isBuild
