@@ -189,9 +189,12 @@ export function planServerModuleReach(input: ServerModuleReachInput): ServerModu
 		const scope =
 			scopeAt(module, span?.start ?? ('graphNodeId' in symbol ? writtenAt.get(symbol.graphNodeId) : undefined)) ??
 			module.rootScope;
+		const fileNames =
+			symbol.kind === 'event-handler' || symbol.kind === 'callback-prop' ? (symbol.fileNames ?? []) : [];
 		const importSources = serverSourcesOf(
 			[...semantics.read(source).freeNames].flatMap((name) => {
-				const binding = scope.lookup(name);
+				const ofFile = fileNames.find(({ spelling }) => spelling === name);
+				const binding = ofFile ? module.rootScope.lookup(ofFile.name) : scope.lookup(name);
 				return binding?.scope === module.rootScope ? [binding] : [];
 			}),
 		);
@@ -220,7 +223,7 @@ export function planServerModuleReach(input: ServerModuleReachInput): ServerModu
 				what:
 					symbol.kind === 'sync-computed-derive' && readsOf(symbol.graphNodeId).length === 0
 						? `the markup value \`${shortSource(symbol.source)}\``
-						: describeSymbol(symbol),
+						: describeSymbol(symbol, fileNames.length > 0 && span ? input.source.slice(span.start, span.end) : undefined),
 				runsWhen: refusal ? `${runsWhen}, and ${refusal}` : runsWhen,
 				importSources: [...importSources],
 			});
@@ -317,9 +320,9 @@ function shortSource(source: string): string {
 	return source.length > 80 ? `${source.slice(0, 77)}...` : source;
 }
 
-function describeSymbol(symbol: PlannedSymbol): string {
+function describeSymbol(symbol: PlannedSymbol, written?: string): string {
 	const shown = shortSource(
-		'source' in symbol && typeof symbol.source === 'string' ? symbol.source : '',
+		written ?? ('source' in symbol && typeof symbol.source === 'string' ? symbol.source : ''),
 	);
 	if (symbol.kind === 'sync-computed-derive')
 		return `the computed "${symbol.name}" (\`${shown}\`)`;
