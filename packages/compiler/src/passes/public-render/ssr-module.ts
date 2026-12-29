@@ -120,7 +120,7 @@ import { collectSsrPropEvents, composerCallbackNames } from './component-wiring.
 import { boundSymbolsForEdge, componentEdgeGraphRoutes } from './component-wiring.ts';
 import { collectOwnIds } from '../semantic-graph/own-ids.ts';
 import type { ComponentEdge, PublicRenderRoot } from './types.ts';
-import { asyncComputedGraphNodeIds } from '../../artifact-helpers/graph-paths.ts';
+import { asyncComputedGraphNodeIds, asyncPartNamed } from '../../artifact-helpers/graph-paths.ts';
 
 const ssrPathRead = (graphNodeId: string, path: ReadonlyArray<string>): string =>
 	`marklessSsrReadPublicPath(marklessSsrRenderStateValues.get(${JSON.stringify(graphNodeId)}),${JSON.stringify(path)})`;
@@ -320,9 +320,13 @@ function responseStatementLines(input: PublicRenderModuleInput, componentName: s
 			},
 		);
 		const locals = statement.asyncGraphNodeIds.map((graphNodeId) => names.get(graphNodeId)).join(', ');
+		const parts = (statement.asyncParts ?? []).map(
+			({ name, graphNodeId, path }) =>
+				`const ${name} = marklessSsrReadPublicPath(${names.get(graphNodeId)}, ${JSON.stringify(path)}); `,
+		);
 		return [
 			`{ const marklessSsrSettled = await marklessSsrSettledValues(marklessSsrAsyncSnapshots, ${JSON.stringify(statement.asyncGraphNodeIds)}, marklessSsrRenderContext, marklessSsrAsyncRunnerDefinitions, marklessSsrAsyncRuns);`,
-			`if (marklessSsrSettled) { const [${locals}] = marklessSsrSettled; ${source} } }`,
+			`if (marklessSsrSettled) { const [${locals}] = marklessSsrSettled; ${parts.join('')}${source} } }`,
 		];
 	});
 }
@@ -856,17 +860,17 @@ function outerRowNameAliasLines(
 	);
 }
 
-// An authored residue that reads an async value, or a computed over one, runs once its @try has settled the value into the map.
+// An authored residue, test or list that reads an async value, or a computed over one, runs once its @try has settled the value into the map.
 function asyncValueLocalLines(
 	input: PublicRenderModuleInput,
 	componentName: string,
-	residueSources: ReadonlyArray<string>,
+	sources: ReadonlyArray<string>,
 	taken: ReadonlyArray<string>,
 ): string[] {
-	if (residueSources.length === 0) return [];
+	if (sources.length === 0) return [];
 	const readDependencies = createResidueDependencyReader();
-	const read = residueSources.map((source) => readDependencies(source, 'expression'));
-	return input.semanticGraph.graphBindings.flatMap((binding) =>
+	const read = sources.map((source) => readDependencies(source, 'expression'));
+	const values = input.semanticGraph.graphBindings.flatMap((binding) =>
 		binding.kind === 'computed' &&
 		(binding.async === true || binding.asyncCapable === true) &&
 		!taken.includes(binding.name) &&
@@ -877,6 +881,21 @@ function asyncValueLocalLines(
 				]
 			: [],
 	);
+	const names = new Map<string, string>();
+	const twice = new Set<string>();
+	for (const { name, target, componentName: owner, sharedDefinitionId } of input.semanticGraph.aliases) {
+		if (owner !== componentName || sharedDefinitionId !== undefined || taken.includes(name)) continue;
+		if ((names.get(name) ?? target) !== target) twice.add(name);
+		names.set(name, target);
+	}
+	// A name that stands for two values in two places is left as it is.
+	const parts = [...names.keys()].flatMap((name) => {
+		if (twice.has(name) || ownedGraphBinding(input, componentName, name)) return [];
+		if (!read.some((dependencies) => residueReferences(dependencies, name))) return [];
+		const part = asyncPartNamed(input.semanticGraph, name, componentName);
+		return part ? [`const ${name}=${ssrPathRead(part.binding.id, part.path)};`] : [];
+	});
+	return [...values, ...parts];
 }
 
 function ownedGraphBinding(input: PublicRenderModuleInput, componentName: string, name: string) {
@@ -931,9 +950,10 @@ function emitSsrDataLines(
 	// the compiler could not reduce to one graph read is authored in the same
 	// scope and may spell shared instances the markup never mentions. Same union
 	// the client reader takes, so one component scope is spelled one way.
-	const preludeText = [
+	const evaluatedSources = [
 		...new Set([...residueSources, ...renderDecisionSources(input, componentName)]),
-	].join('\n');
+	];
+	const preludeText = evaluatedSources.join('\n');
 	// A row variable named like the rejection takes the name, as the client residue reader already decides.
 	const errorNames = componentCatchErrorNames(input.semanticGraph, componentName).filter(
 		(name) => !rowNames.some((binding) => binding.name === name),
@@ -941,7 +961,7 @@ function emitSsrDataLines(
 	const localLines = [
 		...repeatLocalLines(input, componentName, repeats, rowNames),
 		...errorNames.map((name) => `const ${name}=marklessSsrDataContext.asyncError;`),
-		...asyncValueLocalLines(input, componentName, residueSources, [
+		...asyncValueLocalLines(input, componentName, evaluatedSources, [
 			...rowNames.map((binding) => binding.name),
 			...errorNames,
 		]),

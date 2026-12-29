@@ -348,6 +348,8 @@ export function collectGraphDependencies(
 	node: Node | undefined,
 	state: WalkState,
 	componentName: string | undefined = state.currentComponentName ?? undefined,
+	// Only the reads that happen whenever the node runs: none in a function it makes or on one side of a choice.
+	alwaysRead = false,
 ): ReadonlyArray<SemanticGraphDependency> {
 	const dependencies: SemanticGraphDependency[] = [];
 	// A name resolves in the component reading it: a same-file component's prop of that name is another binding.
@@ -356,9 +358,12 @@ export function collectGraphDependencies(
 
 	const visit = (candidate: Node): void => {
 		if (isFunctionNode(candidate)) {
-			if (candidate.body) visit(candidate.body);
+			if (candidate.body && !alwaysRead) visit(candidate.body);
 			return;
 		}
+
+		if (alwaysRead && candidate.type === 'ConditionalExpression') return visit(candidate.test);
+		if (alwaysRead && candidate.type === 'LogicalExpression') return visit(candidate.left);
 
 		if (candidate.type === 'CallExpression' && candidate.callee.type === 'MemberExpression') {
 			visit(candidate.callee.object);

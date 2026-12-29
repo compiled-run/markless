@@ -120,9 +120,10 @@ export function createBehaviorRuntime(input: {
 	}
 	async function activateBehaviors(
 		hostNodeId: string,
-		options: { readonly flush?: boolean } = {},
+		options: { readonly flush?: boolean; readonly again?: boolean } = {},
 	): Promise<void> {
 		if (input.disposedHosts.has(hostNodeId)) return;
+		if (options.again === false && activeBehaviorHosts.has(hostNodeId)) return;
 		const element = connectedElement(input.root, input.elementsByHostId.get(hostNodeId));
 		if (!element) return;
 		const records = behaviorRecordsByHostId.get(hostNodeId) ?? [];
@@ -304,13 +305,16 @@ export function behaviorRun(result: unknown): BehaviorRun | undefined {
 	return undefined;
 }
 
+/** A page the browser drew, which can be taken away while its behaviors start: that runs what `cleanup` holds by then. */
+export type DrawnPage = { readonly cleanup: Array<() => void>; readonly isGone: () => boolean };
+
 // A behavior on a host the browser drew, whose inputs never change: it runs once, and its cleanup when the mount goes.
 export async function activateAuthoredBehaviors(
 	output: CsrRenderOutput,
 	view: ProtocolViewPayload,
 	loadSymbol: ResumeRuntimeInput['loadSymbol'],
-): Promise<Array<() => void>> {
-	const cleanup: Array<() => void> = [];
+	page: DrawnPage,
+): Promise<void> {
 	for (const behavior of view.behaviors) {
 		if (!behavior.symbolId || behavior.usesGraph) continue;
 		const element =
@@ -320,6 +324,7 @@ export async function activateAuthoredBehaviors(
 				: undefined);
 		if (!element) throw new Error(`MARKLESS_CSR_BEHAVIOR_HOST_MISSING: ${behavior.hostNodeId}`);
 		const symbol = await loadSymbol(behavior.symbolId);
+		if (page.isGone()) return;
 		const run = behaviorRun(
 			await symbol({
 				element,
@@ -327,9 +332,9 @@ export async function activateAuthoredBehaviors(
 				behaviorInputs: behavior.inputValues ?? [],
 			}),
 		);
-		if (run?.cleanup) cleanup.push(() => void run.cleanup!());
+		if (page.isGone()) return void run?.cleanup?.();
+		if (run?.cleanup) page.cleanup.push(() => void run.cleanup!());
 	}
-	return cleanup;
 }
 
 export function behaviorInputs(
