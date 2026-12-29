@@ -81,6 +81,34 @@ test('a component says which props it calls, itself or through one it hands them
 	expect(calledProps(wrapper, 'Wrapper')).toEqual({ onChosen: 1 });
 });
 
+test.for([
+	['written in it', '', '(leaf) => onChosen(leaf)'],
+	['in a helper', 'const choose = (leaf: { id: string }) => onChosen(leaf);', '(leaf) => choose(leaf)'],
+	['in the helper it is', 'const choose = (leaf: { id: string }) => onChosen(leaf);', 'choose'],
+	[
+		'in a helper of a helper',
+		'const inner = (leaf: { id: string }) => onChosen(leaf); const choose = (leaf: { id: string }) => inner(leaf);',
+		'(leaf) => choose(leaf)',
+	],
+])('a callback handed to such a component passes on the prop it calls: %s', async ([, helpers, onPick]) => {
+	const [, wrapper] = await compileTsrxModulesWithInterfaces([
+		{ filename: 'src/tree.tsui', source: TREE, importSource: './tree.tsui' },
+		{
+			filename: 'src/Wrapper.tsui',
+			source: `import { Tree } from './tree.tsui';
+export default function Wrapper({ leaf, onChosen }: { leaf: { id: string }; onChosen: (leaf: { id: string }) => void }) @{
+	${helpers}
+	<ul>
+		<Tree leaf={leaf} onPick={${onPick}} />
+	</ul>
+}
+`,
+		},
+	]);
+
+	expect(wrapper!.moduleGraphInterface.render.components[0]?.levelCallbackProps).toEqual({ onChosen: 1 });
+});
+
 test('a handler reads its own prop where a list elsewhere names its item the same', async () => {
 	const { artifacts } = await compileNamed(`import { state } from '@markless/core';
 type Leaf = { id: string; kids?: Leaf[] };

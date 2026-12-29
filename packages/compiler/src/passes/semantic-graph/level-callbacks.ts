@@ -2,6 +2,7 @@ import type {
 	ModuleGraphInterfaceArtifact,
 	SemanticComponentEdge,
 	SemanticComponentPropBinding,
+	SourceSpan,
 } from '../../artifacts.ts';
 import { getComponentFunction } from '../../ast/tsrx.ts';
 import { composesItself } from '../../component-edge-instance.ts';
@@ -69,7 +70,7 @@ function spread(
 	field: Field,
 	edges: ReadonlyArray<SemanticComponentEdge>,
 	imported: ImportedInterfaces,
-	callsWithin: (parent: string, span: { readonly start: number; readonly end: number }) => ReturnType<typeof propCalls>,
+	callsWithin: (parent: string, span: SourceSpan) => ReturnType<typeof propCalls>,
 ): void {
 	for (let grew = true; grew; ) {
 		grew = false;
@@ -85,8 +86,10 @@ function spread(
 				const received = receivedPropName(prop, name);
 				if (received) grew = add(props, parent, received, count) || grew;
 				if (prop.kind !== 'callback' || !prop.sourceSpan) continue;
-				for (const { prop: within, call } of callsWithin(parent, prop.sourceSpan))
-					grew = add(props, parent, within, argumentCount(call)) || grew;
+				// A helper the callback names is written outside it.
+				for (const span of [prop.sourceSpan, ...(prop.definitionSpans ?? [])])
+					for (const { prop: within, call } of callsWithin(parent, span))
+						grew = add(props, parent, within, argumentCount(call)) || grew;
 			}
 	}
 }

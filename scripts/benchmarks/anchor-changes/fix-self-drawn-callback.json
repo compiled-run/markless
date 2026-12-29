@@ -7,7 +7,7 @@
 				"@fixtures/vite-csr",
 				"web/fns/composition"
 			],
-			"delta": 148,
+			"delta": 9,
 			"reason": "a computed value in a component that renders itself names the prop it reads, and every composed child's record carries that name to its place on the page",
 			"date": "2026-12-28"
 		},
@@ -18,9 +18,117 @@
 				"@fixtures/vite-plus",
 				"web/fns/composition"
 			],
-			"delta": 148,
+			"delta": 9,
 			"reason": "a computed value in a component that renders itself names the prop it reads, and every composed child's record carries that name to its place on the page",
 			"date": "2026-12-28"
+		},
+		{
+			"surface": "perf-guards",
+			"path": [
+				"loadWeight",
+				"linux-x64",
+				"bench /",
+				"jsGzipBytes"
+			],
+			"delta": 11,
+			"reason": "a composed child's record names the prop its computed value reads, and the shared page code carries that name to its place",
+			"date": "2026-12-29"
+		},
+		{
+			"surface": "perf-guards",
+			"path": [
+				"loadWeight",
+				"linux-x64",
+				"bench /records",
+				"jsGzipBytes"
+			],
+			"delta": 11,
+			"reason": "a composed child's record names the prop its computed value reads, and the shared page code carries that name to its place",
+			"date": "2026-12-29"
+		},
+		{
+			"surface": "perf-guards",
+			"path": [
+				"loadWeight",
+				"linux-x64",
+				"bench /settings",
+				"jsGzipBytes"
+			],
+			"delta": 11,
+			"reason": "a composed child's record names the prop its computed value reads, and the shared page code carries that name to its place",
+			"date": "2026-12-29"
+		},
+		{
+			"surface": "perf-guards",
+			"path": [
+				"loadWeight",
+				"linux-x64",
+				"docs /",
+				"jsGzipBytes"
+			],
+			"delta": 55,
+			"reason": "a composed child's record names the prop its computed value reads, and the shared page code carries that name to its place",
+			"date": "2026-12-29"
+		},
+		{
+			"surface": "perf-guards",
+			"path": [
+				"loadWeight",
+				"linux-x64",
+				"docs /concepts/state",
+				"jsGzipBytes"
+			],
+			"delta": 55,
+			"reason": "a composed child's record names the prop its computed value reads, and the shared page code carries that name to its place",
+			"date": "2026-12-29"
+		},
+		{
+			"surface": "perf-guards",
+			"path": [
+				"loadWeight",
+				"linux-x64",
+				"docs /ui/accordion",
+				"jsGzipBytes"
+			],
+			"delta": 55,
+			"reason": "a composed child's record names the prop its computed value reads, and the shared page code carries that name to its place",
+			"date": "2026-12-29"
+		},
+		{
+			"surface": "perf-guards",
+			"path": [
+				"loadWeight",
+				"linux-x64",
+				"mdx /docs/getting-started",
+				"jsGzipBytes"
+			],
+			"delta": 4,
+			"reason": "a composed child's record names the prop its computed value reads, and the shared page code carries that name to its place",
+			"date": "2026-12-29"
+		},
+		{
+			"surface": "perf-guards",
+			"path": [
+				"loadWeight",
+				"linux-x64",
+				"docs / scroll",
+				"jsGzipBytes"
+			],
+			"delta": 1530,
+			"reason": "the playground's compiler learned to follow props and callbacks through every level of a component that renders itself",
+			"date": "2026-12-29"
+		},
+		{
+			"surface": "perf-guards",
+			"path": [
+				"loadWeight",
+				"linux-x64",
+				"docs /concepts/state scroll",
+				"jsGzipBytes"
+			],
+			"delta": 1530,
+			"reason": "the playground's compiler learned to follow props and callbacks through every level of a component that renders itself",
+			"date": "2026-12-29"
 		}
 	]
 }

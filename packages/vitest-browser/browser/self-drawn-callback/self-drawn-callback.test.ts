@@ -6,6 +6,7 @@ import Folded from './folded.tsui';
 import Placed from './placed.tsui';
 import Prefixed from './prefixed.tsui';
 import Pressed from './pressed.tsui';
+import Rooms from './rooms.tsui';
 
 // A component that renders itself calls the callback its own level was given.
 afterEach(() => cleanup());
@@ -88,6 +89,29 @@ for (const mode of ['served', 'drawn in the browser'] as const) {
 			const box = container.querySelector(`[data-page="${page}"]`)!;
 			box.querySelector<HTMLButtonElement>(`[data-pick="${id}"]`)!.click();
 			await expect.poll(() => box.querySelector('output')!.textContent).toBe(said);
+		},
+	);
+
+	test.for(['helper', 'declared', 'row'])(
+		`${mode}: every level of a tree three files down calls back through a helper: %s`,
+		async (tree) => {
+			const { container } = await (mode === 'served' ? renderSSR(Rooms) : render(Rooms));
+			for (const [room, prefix] of [
+				['one', ''],
+				['two', 'two: '],
+				['three', 'three: '],
+			])
+				for (const item of ['p', 'q'])
+					for (const id of ['a', 'b', 'c']) {
+						container
+							.querySelector<HTMLButtonElement>(
+								`[data-room="${room} ${item}"] [data-tree="${tree}"] [data-press="${id}"]`,
+							)!
+							.click();
+						await expect
+							.poll(() => container.querySelector('output')!.textContent)
+							.toBe(`${prefix}${room} ${item} ${item} ${id}`);
+					}
 		},
 	);
 

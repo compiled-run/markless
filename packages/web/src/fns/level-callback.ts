@@ -10,7 +10,8 @@ import {
 
 type LevelContext = Omit<ResumeSymbolContext, 'graph'> & {
 	readonly graph?: RuntimeGraph & {
-		readonly marklessPageGraph?: RuntimeGraph;
+		readonly marklessPageGraph?: LevelContext['graph'];
+		readonly marklessWidgetHostGraph?: RuntimeGraph;
 		readonly marklessQualifyGraphNodeId?: (graphNodeId: string) => string;
 	};
 	readonly levelCalls?: Promise<void>[];
@@ -61,7 +62,11 @@ export function marklessLevelCallback(
 // A graph's own path starts at the file its component was imported from; qualifying nothing answers the whole one.
 const levelOf = (graph: LevelContext['graph']) => graph!.marklessQualifyGraphNodeId?.('') ?? '';
 
-const pageOf = ({ graph }: LevelContext) => graph!.marklessPageGraph ?? graph!;
+// A dispatch may put its row into the page graph, but a callback's id already spells the rows it stands in.
+function pageOf({ graph }: LevelContext): RuntimeGraph {
+	const page = graph!.marklessPageGraph ?? graph!;
+	return page.marklessWidgetHostGraph ?? page;
+}
 
 // The id of the callback a level was given: the component that placed the level wrote it. A served id may spell that place from the root of a part drawn later, so it is read from the level's own.
 function callbackId(graph: RuntimeGraph, level: string, name: string): string | undefined {

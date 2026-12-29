@@ -155,8 +155,8 @@ for (const mode of ['build', 'dev'] as const)
 						await context.close();
 					}
 				}
-				async function open(page: Page, path: string) {
-					expect((await page.goto(path))?.status()).toBe(200);
+				async function open(page: Page, path: string, answers: readonly number[] = [200]) {
+					expect(answers).toContain((await page.goto(path))?.status());
 					await page.waitForLoadState('networkidle');
 				}
 
@@ -307,7 +307,8 @@ for (const mode of ['build', 'dev'] as const)
 								};
 								requestAnimationFrame(look);
 							});
-							await open(page, '/built');
+							// The browser asks again for a page built ahead, and Firefox reports the server's "not changed".
+							await open(page, '/built', [200, 304]);
 							await shows(page, 'p[data-note]', long);
 							const seen = await page.evaluate(() => (window as unknown as { __seen: string[] }).__seen);
 							expect(new Set(seen)).toEqual(new Set(['first picture']));
