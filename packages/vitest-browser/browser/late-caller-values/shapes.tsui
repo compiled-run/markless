@@ -1,0 +1,456 @@
+import { state } from '@markless/core';
+import { Box, Call, Part } from './part.tsui';
+
+type Props = { label: string; title: string };
+
+export function NestedHost({ label, title }: Props) @{
+	let outer = state(false);
+	let inner = state(false);
+	let third = state(false);
+	let at = state('a');
+	const list = state<string[]>([]);
+	<section>
+		<button type="button" data-step1 onClick={() => { outer = true; list.push('n'); }}>1</button>
+		<button type="button" data-step2 onClick={() => { inner = true; at = 'b'; }}>2</button>
+		<button type="button" data-step3 onClick={() => (third = true)}>3</button>
+		@if (outer) { <div><i>out</i>@if (inner) { <p data-near="nested-host" title={title}>{label}</p> }</div> }
+	</section>
+}
+export function NestedPart({ label, title }: Props) @{
+	let outer = state(false);
+	let inner = state(false);
+	let third = state(false);
+	let at = state('a');
+	const list = state<string[]>([]);
+	<section>
+		<button type="button" data-step1 onClick={() => { outer = true; list.push('n'); }}>1</button>
+		<button type="button" data-step2 onClick={() => { inner = true; at = 'b'; }}>2</button>
+		<button type="button" data-step3 onClick={() => (third = true)}>3</button>
+		@if (outer) { <div><i>out</i>@if (inner) { <Part near="nested-part" title={title}>{label}</Part> }</div> }
+	</section>
+}
+export function NestedExpr({ label, title }: Props) @{
+	let outer = state(false);
+	let inner = state(false);
+	let third = state(false);
+	let at = state('a');
+	const list = state<string[]>([]);
+	<section>
+		<button type="button" data-step1 onClick={() => { outer = true; list.push('n'); }}>1</button>
+		<button type="button" data-step2 onClick={() => { inner = true; at = 'b'; }}>2</button>
+		<button type="button" data-step3 onClick={() => (third = true)}>3</button>
+		@if (outer) { <div><i>out</i>@if (inner) { <p data-near="nested-expr" title={`${title}`}>{`${label}`}</p> }</div> }
+	</section>
+}
+export function NestedPartrest({ label, ...rest }: Props) @{
+	let outer = state(false);
+	let inner = state(false);
+	let third = state(false);
+	let at = state('a');
+	const list = state<string[]>([]);
+	<section>
+		<button type="button" data-step1 onClick={() => { outer = true; list.push('n'); }}>1</button>
+		<button type="button" data-step2 onClick={() => { inner = true; at = 'b'; }}>2</button>
+		<button type="button" data-step3 onClick={() => (third = true)}>3</button>
+		@if (outer) { <div><i>out</i>@if (inner) { <Part {...rest} near="nested-partrest">{label}</Part> }</div> }
+	</section>
+}
+export function DeepHost({ label, title }: Props) @{
+	let outer = state(false);
+	let inner = state(false);
+	let third = state(false);
+	let at = state('a');
+	const list = state<string[]>([]);
+	<section>
+		<button type="button" data-step1 onClick={() => { outer = true; list.push('n'); }}>1</button>
+		<button type="button" data-step2 onClick={() => { inner = true; at = 'b'; }}>2</button>
+		<button type="button" data-step3 onClick={() => (third = true)}>3</button>
+		@if (outer) { <div>@if (inner) { <div>@if (third) { <p data-near="deep-host" title={title}>{label}</p> }</div> }</div> }
+	</section>
+}
+export function DeepPart({ label, title }: Props) @{
+	let outer = state(false);
+	let inner = state(false);
+	let third = state(false);
+	let at = state('a');
+	const list = state<string[]>([]);
+	<section>
+		<button type="button" data-step1 onClick={() => { outer = true; list.push('n'); }}>1</button>
+		<button type="button" data-step2 onClick={() => { inner = true; at = 'b'; }}>2</button>
+		<button type="button" data-step3 onClick={() => (third = true)}>3</button>
+		@if (outer) { <div>@if (inner) { <div>@if (third) { <Part near="deep-part" title={title}>{label}</Part> }</div> }</div> }
+	</section>
+}
+export function DeepExpr({ label, title }: Props) @{
+	let outer = state(false);
+	let inner = state(false);
+	let third = state(false);
+	let at = state('a');
+	const list = state<string[]>([]);
+	<section>
+		<button type="button" data-step1 onClick={() => { outer = true; list.push('n'); }}>1</button>
+		<button type="button" data-step2 onClick={() => { inner = true; at = 'b'; }}>2</button>
+		<button type="button" data-step3 onClick={() => (third = true)}>3</button>
+		@if (outer) { <div>@if (inner) { <div>@if (third) { <p data-near="deep-expr" title={`${title}`}>{`${label}`}</p> }</div> }</div> }
+	</section>
+}
+export function DeepPartrest({ label, ...rest }: Props) @{
+	let outer = state(false);
+	let inner = state(false);
+	let third = state(false);
+	let at = state('a');
+	const list = state<string[]>([]);
+	<section>
+		<button type="button" data-step1 onClick={() => { outer = true; list.push('n'); }}>1</button>
+		<button type="button" data-step2 onClick={() => { inner = true; at = 'b'; }}>2</button>
+		<button type="button" data-step3 onClick={() => (third = true)}>3</button>
+		@if (outer) { <div>@if (inner) { <div>@if (third) { <Part {...rest} near="deep-partrest">{label}</Part> }</div> }</div> }
+	</section>
+}
+export function SwitchedHost({ label, title }: Props) @{
+	let outer = state(false);
+	let inner = state(false);
+	let third = state(false);
+	let at = state('a');
+	const list = state<string[]>([]);
+	<section>
+		<button type="button" data-step1 onClick={() => { outer = true; list.push('n'); }}>1</button>
+		<button type="button" data-step2 onClick={() => { inner = true; at = 'b'; }}>2</button>
+		<button type="button" data-step3 onClick={() => (third = true)}>3</button>
+		@if (outer) { <div>@switch (at) { @case "a": { <i>a</i> } @case "b": { <p data-near="switched-host" title={title}>{label}</p> } }</div> }
+	</section>
+}
+export function SwitchedPart({ label, title }: Props) @{
+	let outer = state(false);
+	let inner = state(false);
+	let third = state(false);
+	let at = state('a');
+	const list = state<string[]>([]);
+	<section>
+		<button type="button" data-step1 onClick={() => { outer = true; list.push('n'); }}>1</button>
+		<button type="button" data-step2 onClick={() => { inner = true; at = 'b'; }}>2</button>
+		<button type="button" data-step3 onClick={() => (third = true)}>3</button>
+		@if (outer) { <div>@switch (at) { @case "a": { <i>a</i> } @case "b": { <Part near="switched-part" title={title}>{label}</Part> } }</div> }
+	</section>
+}
+export function SwitchedExpr({ label, title }: Props) @{
+	let outer = state(false);
+	let inner = state(false);
+	let third = state(false);
+	let at = state('a');
+	const list = state<string[]>([]);
+	<section>
+		<button type="button" data-step1 onClick={() => { outer = true; list.push('n'); }}>1</button>
+		<button type="button" data-step2 onClick={() => { inner = true; at = 'b'; }}>2</button>
+		<button type="button" data-step3 onClick={() => (third = true)}>3</button>
+		@if (outer) { <div>@switch (at) { @case "a": { <i>a</i> } @case "b": { <p data-near="switched-expr" title={`${title}`}>{`${label}`}</p> } }</div> }
+	</section>
+}
+export function SwitchedPartrest({ label, ...rest }: Props) @{
+	let outer = state(false);
+	let inner = state(false);
+	let third = state(false);
+	let at = state('a');
+	const list = state<string[]>([]);
+	<section>
+		<button type="button" data-step1 onClick={() => { outer = true; list.push('n'); }}>1</button>
+		<button type="button" data-step2 onClick={() => { inner = true; at = 'b'; }}>2</button>
+		<button type="button" data-step3 onClick={() => (third = true)}>3</button>
+		@if (outer) { <div>@switch (at) { @case "a": { <i>a</i> } @case "b": { <Part {...rest} near="switched-partrest">{label}</Part> } }</div> }
+	</section>
+}
+export function RowHost({ label, title }: Props) @{
+	let outer = state(false);
+	let inner = state(false);
+	let third = state(false);
+	let at = state('a');
+	const list = state<string[]>([]);
+	<section>
+		<button type="button" data-step1 onClick={() => { outer = true; list.push('n'); }}>1</button>
+		<button type="button" data-step2 onClick={() => { inner = true; at = 'b'; }}>2</button>
+		<button type="button" data-step3 onClick={() => (third = true)}>3</button>
+		<ul>@for (const item of list; key item) { <li><p data-near="row-host" title={title}>{label}</p></li> }</ul>
+	</section>
+}
+export function RowPart({ label, title }: Props) @{
+	let outer = state(false);
+	let inner = state(false);
+	let third = state(false);
+	let at = state('a');
+	const list = state<string[]>([]);
+	<section>
+		<button type="button" data-step1 onClick={() => { outer = true; list.push('n'); }}>1</button>
+		<button type="button" data-step2 onClick={() => { inner = true; at = 'b'; }}>2</button>
+		<button type="button" data-step3 onClick={() => (third = true)}>3</button>
+		<ul>@for (const item of list; key item) { <li><Part near="row-part" title={title}>{label}</Part></li> }</ul>
+	</section>
+}
+export function RowExpr({ label, title }: Props) @{
+	let outer = state(false);
+	let inner = state(false);
+	let third = state(false);
+	let at = state('a');
+	const list = state<string[]>([]);
+	<section>
+		<button type="button" data-step1 onClick={() => { outer = true; list.push('n'); }}>1</button>
+		<button type="button" data-step2 onClick={() => { inner = true; at = 'b'; }}>2</button>
+		<button type="button" data-step3 onClick={() => (third = true)}>3</button>
+		<ul>@for (const item of list; key item) { <li><p data-near="row-expr" title={`${title}`}>{`${label}`}</p></li> }</ul>
+	</section>
+}
+export function RowPartrest({ label, ...rest }: Props) @{
+	let outer = state(false);
+	let inner = state(false);
+	let third = state(false);
+	let at = state('a');
+	const list = state<string[]>([]);
+	<section>
+		<button type="button" data-step1 onClick={() => { outer = true; list.push('n'); }}>1</button>
+		<button type="button" data-step2 onClick={() => { inner = true; at = 'b'; }}>2</button>
+		<button type="button" data-step3 onClick={() => (third = true)}>3</button>
+		<ul>@for (const item of list; key item) { <li><Part {...rest} near="row-partrest">{label}</Part></li> }</ul>
+	</section>
+}
+export function RowifHost({ label, title }: Props) @{
+	let outer = state(false);
+	let inner = state(false);
+	let third = state(false);
+	let at = state('a');
+	const list = state<string[]>([]);
+	<section>
+		<button type="button" data-step1 onClick={() => { outer = true; list.push('n'); }}>1</button>
+		<button type="button" data-step2 onClick={() => { inner = true; at = 'b'; }}>2</button>
+		<button type="button" data-step3 onClick={() => (third = true)}>3</button>
+		<ul>@for (const item of list; key item) { <li><i>{item}</i>@if (inner) { <p data-near="rowif-host" title={title}>{label}</p> }</li> }</ul>
+	</section>
+}
+export function RowifPart({ label, title }: Props) @{
+	let outer = state(false);
+	let inner = state(false);
+	let third = state(false);
+	let at = state('a');
+	const list = state<string[]>([]);
+	<section>
+		<button type="button" data-step1 onClick={() => { outer = true; list.push('n'); }}>1</button>
+		<button type="button" data-step2 onClick={() => { inner = true; at = 'b'; }}>2</button>
+		<button type="button" data-step3 onClick={() => (third = true)}>3</button>
+		<ul>@for (const item of list; key item) { <li><i>{item}</i>@if (inner) { <Part near="rowif-part" title={title}>{label}</Part> }</li> }</ul>
+	</section>
+}
+export function RowifExpr({ label, title }: Props) @{
+	let outer = state(false);
+	let inner = state(false);
+	let third = state(false);
+	let at = state('a');
+	const list = state<string[]>([]);
+	<section>
+		<button type="button" data-step1 onClick={() => { outer = true; list.push('n'); }}>1</button>
+		<button type="button" data-step2 onClick={() => { inner = true; at = 'b'; }}>2</button>
+		<button type="button" data-step3 onClick={() => (third = true)}>3</button>
+		<ul>@for (const item of list; key item) { <li><i>{item}</i>@if (inner) { <p data-near="rowif-expr" title={`${title}`}>{`${label}`}</p> }</li> }</ul>
+	</section>
+}
+export function RowifPartrest({ label, ...rest }: Props) @{
+	let outer = state(false);
+	let inner = state(false);
+	let third = state(false);
+	let at = state('a');
+	const list = state<string[]>([]);
+	<section>
+		<button type="button" data-step1 onClick={() => { outer = true; list.push('n'); }}>1</button>
+		<button type="button" data-step2 onClick={() => { inner = true; at = 'b'; }}>2</button>
+		<button type="button" data-step3 onClick={() => (third = true)}>3</button>
+		<ul>@for (const item of list; key item) { <li><i>{item}</i>@if (inner) { <Part {...rest} near="rowif-partrest">{label}</Part> }</li> }</ul>
+	</section>
+}
+export function ListinHost({ label, title }: Props) @{
+	let outer = state(false);
+	let inner = state(false);
+	let third = state(false);
+	let at = state('a');
+	const list = state<string[]>([]);
+	<section>
+		<button type="button" data-step1 onClick={() => { outer = true; list.push('n'); }}>1</button>
+		<button type="button" data-step2 onClick={() => { inner = true; at = 'b'; }}>2</button>
+		<button type="button" data-step3 onClick={() => (third = true)}>3</button>
+		@if (outer) { <ul>@for (const item of list; key item) { <li><p data-near="listin-host" title={title}>{label}</p></li> }</ul> }
+	</section>
+}
+export function ListinPart({ label, title }: Props) @{
+	let outer = state(false);
+	let inner = state(false);
+	let third = state(false);
+	let at = state('a');
+	const list = state<string[]>([]);
+	<section>
+		<button type="button" data-step1 onClick={() => { outer = true; list.push('n'); }}>1</button>
+		<button type="button" data-step2 onClick={() => { inner = true; at = 'b'; }}>2</button>
+		<button type="button" data-step3 onClick={() => (third = true)}>3</button>
+		@if (outer) { <ul>@for (const item of list; key item) { <li><Part near="listin-part" title={title}>{label}</Part></li> }</ul> }
+	</section>
+}
+export function ListinExpr({ label, title }: Props) @{
+	let outer = state(false);
+	let inner = state(false);
+	let third = state(false);
+	let at = state('a');
+	const list = state<string[]>([]);
+	<section>
+		<button type="button" data-step1 onClick={() => { outer = true; list.push('n'); }}>1</button>
+		<button type="button" data-step2 onClick={() => { inner = true; at = 'b'; }}>2</button>
+		<button type="button" data-step3 onClick={() => (third = true)}>3</button>
+		@if (outer) { <ul>@for (const item of list; key item) { <li><p data-near="listin-expr" title={`${title}`}>{`${label}`}</p></li> }</ul> }
+	</section>
+}
+export function ListinHostrest({ label, ...rest }: Props) @{
+	let outer = state(false);
+	let inner = state(false);
+	let third = state(false);
+	let at = state('a');
+	const list = state<string[]>([]);
+	<section>
+		<button type="button" data-step1 onClick={() => { outer = true; list.push('n'); }}>1</button>
+		<button type="button" data-step2 onClick={() => { inner = true; at = 'b'; }}>2</button>
+		<button type="button" data-step3 onClick={() => (third = true)}>3</button>
+		@if (outer) { <ul>@for (const item of list; key item) { <li><p {...rest} data-near="listin-hostrest">{label}</p></li> }</ul> }
+	</section>
+}
+export function ListinPartrest({ label, ...rest }: Props) @{
+	let outer = state(false);
+	let inner = state(false);
+	let third = state(false);
+	let at = state('a');
+	const list = state<string[]>([]);
+	<section>
+		<button type="button" data-step1 onClick={() => { outer = true; list.push('n'); }}>1</button>
+		<button type="button" data-step2 onClick={() => { inner = true; at = 'b'; }}>2</button>
+		<button type="button" data-step3 onClick={() => (third = true)}>3</button>
+		@if (outer) { <ul>@for (const item of list; key item) { <li><Part {...rest} near="listin-partrest">{label}</Part></li> }</ul> }
+	</section>
+}
+export function TriedHost({ label, title }: Props) @{
+	let outer = state(false);
+	let inner = state(false);
+	let third = state(false);
+	let at = state('a');
+	const list = state<string[]>([]);
+	<section>
+		<button type="button" data-step1 onClick={() => { outer = true; list.push('n'); }}>1</button>
+		<button type="button" data-step2 onClick={() => { inner = true; at = 'b'; }}>2</button>
+		<button type="button" data-step3 onClick={() => (third = true)}>3</button>
+		@if (outer) { <div>@try { <p data-near="tried-host" title={title}>{label}</p> } @catch (error) { <i>failed</i> }</div> }
+	</section>
+}
+export function TriedPart({ label, title }: Props) @{
+	let outer = state(false);
+	let inner = state(false);
+	let third = state(false);
+	let at = state('a');
+	const list = state<string[]>([]);
+	<section>
+		<button type="button" data-step1 onClick={() => { outer = true; list.push('n'); }}>1</button>
+		<button type="button" data-step2 onClick={() => { inner = true; at = 'b'; }}>2</button>
+		<button type="button" data-step3 onClick={() => (third = true)}>3</button>
+		@if (outer) { <div>@try { <Part near="tried-part" title={title}>{label}</Part> } @catch (error) { <i>failed</i> }</div> }
+	</section>
+}
+export function TriedExpr({ label, title }: Props) @{
+	let outer = state(false);
+	let inner = state(false);
+	let third = state(false);
+	let at = state('a');
+	const list = state<string[]>([]);
+	<section>
+		<button type="button" data-step1 onClick={() => { outer = true; list.push('n'); }}>1</button>
+		<button type="button" data-step2 onClick={() => { inner = true; at = 'b'; }}>2</button>
+		<button type="button" data-step3 onClick={() => (third = true)}>3</button>
+		@if (outer) { <div>@try { <p data-near="tried-expr" title={`${title}`}>{`${label}`}</p> } @catch (error) { <i>failed</i> }</div> }
+	</section>
+}
+export function TriedHostrest({ label, ...rest }: Props) @{
+	let outer = state(false);
+	let inner = state(false);
+	let third = state(false);
+	let at = state('a');
+	const list = state<string[]>([]);
+	<section>
+		<button type="button" data-step1 onClick={() => { outer = true; list.push('n'); }}>1</button>
+		<button type="button" data-step2 onClick={() => { inner = true; at = 'b'; }}>2</button>
+		<button type="button" data-step3 onClick={() => (third = true)}>3</button>
+		@if (outer) { <div>@try { <p {...rest} data-near="tried-hostrest">{label}</p> } @catch (error) { <i>failed</i> }</div> }
+	</section>
+}
+export function TriedPartrest({ label, ...rest }: Props) @{
+	let outer = state(false);
+	let inner = state(false);
+	let third = state(false);
+	let at = state('a');
+	const list = state<string[]>([]);
+	<section>
+		<button type="button" data-step1 onClick={() => { outer = true; list.push('n'); }}>1</button>
+		<button type="button" data-step2 onClick={() => { inner = true; at = 'b'; }}>2</button>
+		<button type="button" data-step3 onClick={() => (third = true)}>3</button>
+		@if (outer) { <div>@try { <Part {...rest} near="tried-partrest">{label}</Part> } @catch (error) { <i>failed</i> }</div> }
+	</section>
+}
+export function InpartHost({ label, title }: Props) @{
+	let outer = state(false);
+	let inner = state(false);
+	let third = state(false);
+	let at = state('a');
+	const list = state<string[]>([]);
+	<section>
+		<button type="button" data-step1 onClick={() => { outer = true; list.push('n'); }}>1</button>
+		<button type="button" data-step2 onClick={() => { inner = true; at = 'b'; }}>2</button>
+		<button type="button" data-step3 onClick={() => (third = true)}>3</button>
+		@if (outer) { <Box><i>out</i>@if (inner) { <p data-near="inpart-host" title={title}>{label}</p> }</Box> }
+	</section>
+}
+export function InpartPart({ label, title }: Props) @{
+	let outer = state(false);
+	let inner = state(false);
+	let third = state(false);
+	let at = state('a');
+	const list = state<string[]>([]);
+	<section>
+		<button type="button" data-step1 onClick={() => { outer = true; list.push('n'); }}>1</button>
+		<button type="button" data-step2 onClick={() => { inner = true; at = 'b'; }}>2</button>
+		<button type="button" data-step3 onClick={() => (third = true)}>3</button>
+		@if (outer) { <Box><i>out</i>@if (inner) { <Part near="inpart-part" title={title}>{label}</Part> }</Box> }
+	</section>
+}
+export function InpartExpr({ label, title }: Props) @{
+	let outer = state(false);
+	let inner = state(false);
+	let third = state(false);
+	let at = state('a');
+	const list = state<string[]>([]);
+	<section>
+		<button type="button" data-step1 onClick={() => { outer = true; list.push('n'); }}>1</button>
+		<button type="button" data-step2 onClick={() => { inner = true; at = 'b'; }}>2</button>
+		<button type="button" data-step3 onClick={() => (third = true)}>3</button>
+		@if (outer) { <Box><i>out</i>@if (inner) { <p data-near="inpart-expr" title={`${title}`}>{`${label}`}</p> }</Box> }
+	</section>
+}
+export function InpartPartrest({ label, ...rest }: Props) @{
+	let outer = state(false);
+	let inner = state(false);
+	let third = state(false);
+	let at = state('a');
+	const list = state<string[]>([]);
+	<section>
+		<button type="button" data-step1 onClick={() => { outer = true; list.push('n'); }}>1</button>
+		<button type="button" data-step2 onClick={() => { inner = true; at = 'b'; }}>2</button>
+		<button type="button" data-step3 onClick={() => (third = true)}>3</button>
+		@if (outer) { <Box><i>out</i>@if (inner) { <Part {...rest} near="inpart-partrest">{label}</Part> }</Box> }
+	</section>
+}
+export function Calls({ onPress }: { onPress: () => void }) @{
+	let outer = state(false);
+	let inner = state(false);
+	<section>
+		<button type="button" data-step1 onClick={() => (outer = true)}>1</button>
+		<button type="button" data-step2 onClick={() => (inner = true)}>2</button>
+		@if (outer) { <div><Call onPress={onPress}>outer</Call>@if (inner) { <Call onPress={onPress}>inner</Call> }</div> }
+	</section>
+}

@@ -3940,6 +3940,8 @@ export type ArmEscalationCandidate = {
 	readonly emptyArms?: ReadonlyArray<number>;
 	/** The test reads only props, so the flip runs for whichever instance's caller changed one, in a keyed row included. */
 	readonly decidedByProps?: true;
+	/** An arm of a component that takes props holds a block that flips by a render of its own, which reads those props where this flip does. */
+	readonly holdsFlips?: true;
 };
 
 /**
