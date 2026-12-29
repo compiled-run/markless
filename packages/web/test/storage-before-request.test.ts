@@ -106,3 +106,15 @@ test('a value written again unchanged writes no second cookie', async () => {
 	expect(log).toEqual(['cookie new']);
 	plane.dispose();
 });
+
+test('a handler still running after its page was left saves nothing over the next page', () => {
+	const { graph, plane, write } = page();
+	const copy = { ...graph };
+	plane.dispose();
+	const next = page();
+	next.write('of the next page');
+	copy.write({ graphNodeId: 'storage:page.tsui#list', value: 'late' });
+	write('late');
+	expect(log).toEqual(['cookie of%20the%20next%20page']);
+	next.plane.dispose();
+});

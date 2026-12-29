@@ -134,7 +134,8 @@ export function createStoragePlane(input: {
 	return {
 		dispose() {
 			for (const release of releases.splice(0)) release();
-			Object.assign(graph, { write, update });
+			// A handler still running on the page that was left holds a copy of the graph; it saves nothing over the next page.
+			recordOf.clear();
 			phase = DISPOSED;
 			listening.abort();
 		},
