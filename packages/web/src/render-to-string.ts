@@ -1,3 +1,4 @@
+import { STORAGE_COOKIES_LIMIT } from './fns/storage-cookie-limit.ts';
 import { reportedRuns, type LoadReports } from './load-reports.ts';
 import {
 	createStorageCookieReader,
@@ -13,6 +14,7 @@ import {
 	type ProtocolViewPayload,
 	type StorageSeedMetadata,
 } from '@markless/serializer';
+import { savedValueHint } from './saved-value-hint.ts';
 import {
 	payloadScriptTexts,
 	type ProtocolStorageLookup,
@@ -187,6 +189,8 @@ export type RenderToStringOptions = {
 	// Build-computed settled-arm templates plus their fill plan. Inert markup:
 	// it sits after the rendered page so no page element or comment index moves.
 	readonly armEmission?: string;
+	/** The records of the parts `armEmission` fills in: the page listens for their events before it holds them. */
+	readonly armBoundaries?: ProtocolViewPayload['asyncBoundaries'];
 	/** Rendered ahead of time at this path: every spot a saved storage() value shows is filled in before the first frame. */
 	readonly storagePaint?: { readonly page: string };
 	/** The page is swapped into a loaded document: it needs no early event capture, and refers to the scripts that document holds. */
@@ -239,7 +243,30 @@ export async function renderToString(
 export function storageRenderContext(cookie: string | null | undefined): {
 	readonly [STORAGE_RENDER_CONTEXT_READER]?: (key: string) => string | undefined;
 } {
-	return cookie ? { [STORAGE_RENDER_CONTEXT_READER]: createStorageCookieReader(cookie) } : {};
+	if (!cookie) return {};
+	const saved = createStorageCookieReader(cookie);
+	const keys = new Set<string>();
+	const read = (key: string) => {
+		const value = saved(key);
+		if (value !== undefined) keys.add(key);
+		return value;
+	};
+	savedKeysRead.set(read, keys);
+	return { [STORAGE_RENDER_CONTEXT_READER]: read };
+}
+
+// Per request, by its reader: the storage() keys whose saved value a render took.
+const savedKeysRead = new WeakMap<object, Set<string>>();
+
+function logSavedKeysRead(error: unknown, renderContext: unknown): void {
+	const read = (renderContext as { readonly [STORAGE_RENDER_CONTEXT_READER]?: object } | undefined)?.[
+		STORAGE_RENDER_CONTEXT_READER
+	];
+	const keys = read && savedKeysRead.get(read);
+	if (!keys?.size) return;
+	console.error(savedValueHint(error, keys));
+	// A request that renders again after a failure says it once.
+	savedKeysRead.delete(read!);
 }
 
 // A rebuilt value the serializer refuses is compared as absent: the request left it out too, or serves its own.
@@ -541,7 +568,10 @@ export async function assemblePrerenderPageParts(
 			: options.modulePreloads;
 	const modulePreloads =
 		optionPreloads ?? (browserTriggers ? artifactModulePreloads(component) : undefined);
-	const eventNames = browserEventNames(view);
+	const listened = options.armBoundaries
+		? { ...view, asyncBoundaries: [...view.asyncBoundaries, ...options.armBoundaries] }
+		: view;
+	const eventNames = browserEventNames(listened);
 	const selfWake = hasUnsettledAsyncBoundaryRunner(view, state);
 	const boot = artifactPrerenderBoot(component);
 	const wakes = artifactInlineResumerSources(component)?.wakes;
@@ -568,7 +598,7 @@ export async function assemblePrerenderPageParts(
 					// body; only the authored fallback appends it separately.
 					!boot,
 					false,
-					deferredTriggerSource(view) +
+					deferredTriggerSource(listened) +
 						createInlineGlobalRelaySource(
 							eventNames,
 							artifactInlineResumerSources(component)?.globalRelay,
@@ -578,7 +608,7 @@ export async function assemblePrerenderPageParts(
 						sharedWakeSource(state) +
 						returnWakeSource(view, resumeModuleUrl, wakes) +
 						createInlineFieldCaptureSource(
-							browserEvents(view),
+							browserEvents(listened),
 							artifactInlineResumerSources(component)?.fieldCapture,
 						),
 					artifactInlineResumerSources(component)?.defer,
@@ -623,7 +653,10 @@ export async function renderSsrOutput(
 	props: unknown,
 	renderContext: unknown,
 ): Promise<SsrRenderOutput> {
-	const output = await renderSsrOutputWithLookups(component, props, renderContext);
+	const output = await renderSsrOutputWithLookups(component, props, renderContext).catch((error: unknown) => {
+		logSavedKeysRead(error, renderContext);
+		throw error;
+	});
 	const looked = (
 		output.state?.computed as ReadonlyArray<LookedComputed> | undefined
 	)?.filter((computed) => computed.storageLookup);
@@ -791,8 +824,10 @@ function renderStorageSeedScript(
 	// (fallback on miss/throw), publish it into the landing slot the runtime
 	// consumes, and set the no-flash data attribute on <html>. The attribute name
 	// is precomputed (sanitized) so a derived markless:<key> becomes data-markless-<key>.
-	// The cookie is read first: it is the value a server render with this request saw.
-	const source = `(()=>{const s=globalThis[Symbol.for(${JSON.stringify(STORAGE_SLOT_SYMBOL_KEY)})]||={},c=document.cookie.split('; ');for(const[k,d,a,f,n]of ${escapeScriptJson(JSON.stringify(seeds.map((seed) => [seed.slotKey, seed.driverKey, storageAttributeName(seed.driverKey), seed.fallback, storageCookieName(seed.driverKey)])))}){let v=f;try{const e=c.find(e=>e.startsWith(n+'='));v=e?decodeURIComponent(e.slice(n.length+1)):localStorage.getItem(d)??f}catch{}s[k]=v;document.documentElement.setAttribute(a,v)}})()`;
+	// localStorage is read first: a value too big for the cookies is only there, whatever an older cookie says.
+	// Cookies that together grew past the limit lose the largest that localStorage also holds, so requests stay accepted.
+	const prefix = JSON.stringify(storageCookieName(''));
+	const source = `(()=>{const s=globalThis[Symbol.for(${JSON.stringify(STORAGE_SLOT_SYMBOL_KEY)})]||={},c=document.cookie.split('; ');for(const[k,d,a,f,n]of ${escapeScriptJson(JSON.stringify(seeds.map((seed) => [seed.slotKey, seed.driverKey, storageAttributeName(seed.driverKey), seed.fallback, storageCookieName(seed.driverKey)])))}){let v=null;try{v=localStorage.getItem(d)}catch{}try{const e=v===null&&c.find(e=>e.startsWith(n+'='));if(e)v=decodeURIComponent(e.slice(n.length+1))}catch{}s[k]=v??=f;document.documentElement.setAttribute(a,v)}const o=c.filter(e=>e.startsWith(${prefix})).sort((a,b)=>b.length-a.length);let t=o.join('; ').length+2;for(const e of o)if(t>${STORAGE_COOKIES_LIMIT})try{const n=e.slice(0,e.indexOf('='));if(localStorage.getItem(decodeURIComponent(n.slice(${prefix}.length)))!==null){document.cookie=n+'=;path=/;max-age=0';t-=e.length+2}}catch{}})()`;
 	return `<script${nonceAttribute}>${escapeInlineScript(source)}</script>`;
 }
 
