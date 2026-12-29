@@ -373,7 +373,7 @@ function renderRowComponentEdge(
 			sharedSeedPass()?.(
 				{
 					surface: input.surface,
-					idPrefix: ownerIdPrefix,
+					instancePath: ownerSymbolPrefix,
 					loadSymbol: input.loadSymbol,
 					symbolPrefix: marklessRowFreeSymbolId(ownerSymbolPrefix, ownerSymbolPrefix),
 					rowSegment,
@@ -421,7 +421,7 @@ function renderRowComponentEdge(
 	// The row's own draw meets no widget root above it, so what those roots hand down is read off the live page.
 	const around =
 		(typeof __MARKLESS_WIDGETS__ === 'undefined' || __MARKLESS_WIDGETS__) && definition.standsIn
-			? standsIn?.rowStandsIn(input, ownerIdPrefix, rowSegment, read, readDecision)
+			? standsIn?.rowStandsIn(input, rowSegment, read, readDecision)
 			: undefined;
 	if (input.rowChunkId)
 		return renderRowChunk(input, input.rowChunkId, {
@@ -466,7 +466,7 @@ function renderRowComponentEdge(
 		sharedSeedPass()?.(
 			{
 				surface: input.surface,
-				idPrefix: ownerIdPrefix,
+				instancePath: ownerSymbolPrefix,
 				loadSymbol: input.loadSymbol,
 				symbolPrefix: marklessRowFreeSymbolId(ownerSymbolPrefix, ownerSymbolPrefix),
 				rowSegment,
