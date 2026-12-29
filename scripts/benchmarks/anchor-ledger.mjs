@@ -20,6 +20,7 @@ export const FIXTURE_RUNTIME_ANCHORS_PATH = join(
 	ROOT,
 	'packages/bundler/test/fixture-runtime-anchors.json',
 );
+const RESUME_CLOSURE_ANCHORS_PATH = join(ROOT, 'packages/web/test/resume-closure-anchors.json');
 export const BUILD_SCALE_BUDGETS_PATH = join(import.meta.dirname, 'build-scale/budgets.json');
 
 const PERF_GUARD_NAMES = {
@@ -96,6 +97,13 @@ export const SURFACES = {
 		label: (subject) => ({ guard: 'build-scale', subject: subject[1] }),
 		unit: (path) =>
 			({ clientModules: 'client modules', compiles: 'whole-module compiles' })[path[1]] ?? '',
+		normalize: (anchors) => anchors,
+	},
+	'resume-closure': {
+		path: RESUME_CLOSURE_ANCHORS_PATH,
+		subjectDepth: () => 1,
+		label: () => ({ guard: 'resume closure', subject: 'largest' }),
+		unit: () => 'characters minified',
 		normalize: (anchors) => anchors,
 	},
 };
@@ -372,7 +380,6 @@ export function recordChange(
 	}
 	return { file, changes: ops };
 }
-
 
 // An anchor main has no value for starts at this tree's measurement; every other anchor moves by head minus base.
 function ownOps(others, baseAnchors, headAnchors) {

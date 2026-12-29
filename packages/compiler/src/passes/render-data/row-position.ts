@@ -23,6 +23,20 @@ export function repeatRowSiblingElements(
 	return elements === 'unknown' || around === 'unknown' ? 'unknown' : elements + around;
 }
 
+/** What stands before the rows of an inner list, each element and each @if or @try block counted once; 'unknown' beside anything else. */
+export function innerRowStartSteps(
+	chunks: SemanticGraphArtifact['markup']['chunks'],
+	repeatId: string,
+): number | 'unknown' {
+	const owner = chunks.find((chunk) =>
+		chunk.slots.some((slot) => slot.kind === 'repeat' && slot.repeatId === repeatId),
+	);
+	const anchor = owner?.slots.find((slot) => slot.kind === 'repeat' && slot.repeatId === repeatId);
+	if (!owner || anchor?.coordinate.kind !== 'comment-anchor' || anchor.coordinate.path.length < 2)
+		return 'unknown';
+	return siblingElements(chunks, owner, anchor.coordinate.path, 'before', true);
+}
+
 type Chunk = SemanticGraphArtifact['markup']['chunks'][number];
 
 function siblingElements(
@@ -30,6 +44,7 @@ function siblingElements(
 	owner: Chunk,
 	path: ReadonlyArray<number>,
 	side: 'before' | 'after',
+	countBlocks = false,
 ): number | 'unknown' {
 	const parentPath = path.slice(0, -1);
 	const own = path[path.length - 1] ?? 0;
@@ -54,7 +69,8 @@ function siblingElements(
 		const sibling = owner.slots.find(
 			(slot) => slot.coordinate.kind === 'comment-anchor' && siblingIndex(slot.coordinate.path) === index,
 		);
-		if (sibling && sibling.kind !== 'text') return 'unknown';
+		if (countBlocks && (sibling?.kind === 'branch' || sibling?.kind === 'async')) offset++;
+		else if (sibling && sibling.kind !== 'text') return 'unknown';
 	}
 	if (parentPath.length > 0 || (owner.kind !== 'async-arm' && owner.kind !== 'branch-arm'))
 		return offset;

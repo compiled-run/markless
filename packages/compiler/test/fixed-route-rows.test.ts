@@ -82,6 +82,7 @@ export default function Page() @{
 	);
 	expect(repeat).toHaveProperty('rowComponent');
 	expect(demand).toEqual(expect.arrayContaining(['web/fns/row-component-mint', 'web/fns/ssr']));
+	expect(demand).not.toContain('web/fns/ssr-compose');
 });
 
 test("rows over a page root's query keep their row markup: a query-only navigation changes them in place", async () => {

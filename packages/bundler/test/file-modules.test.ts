@@ -27,7 +27,7 @@ test('a dev server serves the same files where they are, and a root path no file
 		root,
 		configFile: false,
 		logLevel: 'silent',
-		server: { middlewareMode: true, ws: false },
+		server: { middlewareMode: true, ws: false, watch: null },
 		plugins: [fileModulesPlugins()],
 	});
 	const { client } = server.environments;
