@@ -8,7 +8,7 @@
 				"docs / scroll",
 				"jsGzipBytes"
 			],
-			"delta": 299,
+			"delta": 337,
 			"reason": "A field whose handler refuses the edit goes back to what the state says, which now also covers a checkbox, a menu and a radio group; the playground loads that code after the page scrolls to it.",
 			"date": "2026-12-28"
 		},
@@ -20,7 +20,7 @@
 				"docs /concepts/state scroll",
 				"jsGzipBytes"
 			],
-			"delta": 299,
+			"delta": 337,
 			"reason": "A field whose handler refuses the edit goes back to what the state says, which now also covers a checkbox, a menu and a radio group; the playground loads that code after the page scrolls to it.",
 			"date": "2026-12-28"
 		}
