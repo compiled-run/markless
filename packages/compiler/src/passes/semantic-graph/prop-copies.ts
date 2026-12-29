@@ -1,7 +1,9 @@
 import type { ModuleGraphInterfaceArtifact, PropCopy, SemanticGraphArtifact, SourceSpan } from '../../artifacts.ts';
+import { componentEdgeInstanceSegment } from '../../component-edge-instance.ts';
 import { graphBindingMap } from '../../artifact-helpers/graph-paths.ts';
 import { importedEdgeComponent } from '../link/component-target.ts';
 import { componentSharedSeedWrite, type SharedInstanceGraph } from './collect-shared.ts';
+import { memberRead } from './event-field-reads.ts';
 import type { ModuleSemantics } from './shared-ast.ts';
 
 type CopyGraph = SharedInstanceGraph &
@@ -25,7 +27,7 @@ export function componentPropCopies(
 		return semantic().references.flatMap(({ node, binding }) => {
 			if (node.start < start || node.end > end || !binding) return [];
 			const prop = graph.componentPropBindings.find((declared) => declared.componentName === componentName && declared.localName === binding.name);
-			if (prop) return [prop.propPath[0]];
+			if (prop) return [prop.propPath[0] ?? memberRead(semantic(), node)];
 			const named = nodes.get(binding.name);
 			return named?.kind === 'computed' ? propsBehind(named.id, []) : [];
 		});
@@ -35,19 +37,25 @@ export function componentPropCopies(
 		const within = new Set([...above, componentName]);
 		const own = graph.stateWrites.flatMap((write) => {
 			const seed = write.componentName === componentName && write.valueSpan ? componentSharedSeedWrite(write, graph) : null;
-			return seed ? copies(propsWithin(componentName, write.valueSpan!), [seed.resolved.binding.id, ...seed.resolved.path]) : [];
+			return seed ? copies(propsWithin(componentName, write.valueSpan!), { instance: '', field: [seed.resolved.binding.id, ...seed.resolved.path] }) : [];
 		});
 		const below = graph.componentEdges.flatMap((edge) => {
 			if (edge.parentComponentName !== componentName) return [];
 			const child = edge.importSource
 				? (importedEdgeComponent(edge, importedModuleInterfaces?.[edge.importSource])?.propCopies ?? [])
 				: copiesOf(edge.childComponentName, within);
-			return child.flatMap(({ prop, field }) =>
+			const segment = child.length > 0 ? componentEdgeInstanceSegment(edge, graph.componentEdges) : '';
+			return child.flatMap(({ prop, instance, field }) =>
 				edge.props.flatMap((handed) => {
-					if (handed.kind === 'spread') return prop !== undefined && !handed.excludeNames.includes(prop) ? copies([prop], field) : [];
+					const from = (props: ReadonlyArray<string | undefined>) => copies(props, { instance: segment + instance, field });
+					if (handed.kind === 'spread') {
+						if (prop === undefined || handed.excludeNames.includes(prop)) return [];
+						// All the component's own props, or the rest of them, arrive under their own names.
+						return from(propsBehind(handed.graphNodeId, handed.path).map((source) => source ?? prop));
+					}
 					if (prop !== undefined && handed.name !== prop) return [];
-					if (handed.kind === 'graph-reference') return copies(propsBehind(handed.graphNodeId, handed.path), field);
-					return handed.kind === 'opaque' && handed.sourceSpan ? copies(propsWithin(componentName, handed.sourceSpan), field) : [];
+					if (handed.kind === 'graph-reference') return from(propsBehind(handed.graphNodeId, handed.path));
+					return handed.kind === 'opaque' && handed.sourceSpan ? from(propsWithin(componentName, handed.sourceSpan)) : [];
 				}),
 			);
 		});
@@ -60,5 +68,5 @@ export function componentPropCopies(
 	};
 }
 
-const copies = (props: ReadonlyArray<string | undefined>, field: ReadonlyArray<string>): ReadonlyArray<PropCopy> =>
-	props.map((prop) => ({ ...(prop !== undefined && { prop }), field }));
+const copies = (props: ReadonlyArray<string | undefined>, to: Omit<PropCopy, 'prop'>): ReadonlyArray<PropCopy> =>
+	props.map((prop) => ({ ...(prop !== undefined && { prop }), ...to }));

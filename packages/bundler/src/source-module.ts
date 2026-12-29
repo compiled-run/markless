@@ -311,6 +311,7 @@ export function emitSourceModule(input: {
 	readonly linkedNestedRepeats?: boolean;
 	readonly linkedNestedPartRows?: boolean;
 	readonly linkedRowArms?: boolean;
+	readonly linkedRowHands?: boolean;
 	readonly linkedNestedRowCollections?: boolean;
 	readonly linkedRowBranches?: boolean;
 	readonly linkedRowTextRuns?: boolean;
@@ -926,7 +927,23 @@ function demandsRowMint(runtimeDemandMap: unknown): boolean {
 function emitRowComponentMintLoaderInstall(input: {
 	readonly runtimeDemandMap?: unknown;
 	readonly linkedRowArms?: boolean;
+	readonly linkedRowHands?: boolean;
 }): string {
+	const install = emitEveryRowMintLoaderInstall(input);
+	return input.linkedRowHands || (input.runtimeDemandMap as { readonly rowHands?: true } | undefined)?.rowHands
+		? `${install}\n${ROW_HANDED_MINT_INSTALL}`
+		: install;
+}
+
+// Around the page's mint, and like the row-arm install it stays when a page swapped in later installs its own.
+const ROW_HANDED_MINT_INSTALL = [
+	'((mint) => mint.hands || ((hands) => Object.defineProperty(globalThis, "__marklessRowMint", { configurable: true, get: () => hands, set() {} }))(Object.assign(',
+	"\t(...input) => Promise.all([mint(...input), import('@markless/web/fns/row-handed-mint')]).then(([rows, handed]) => handed.marklessRowHandedMint(rows, ...input)),",
+	'\t{ components: true, hands: true },',
+	')))(globalThis.__marklessRowMint);',
+].join('\n');
+
+function emitEveryRowMintLoaderInstall(input: { readonly runtimeDemandMap?: unknown; readonly linkedRowArms?: boolean }): string {
 	// This mint builds every row the others do, so the install of a page swapped in later leaves it in place.
 	if (
 		input.linkedRowArms ||
@@ -957,6 +974,7 @@ function componentRowLoader(input: {
 	readonly linkedNestedRepeats?: boolean;
 	readonly linkedNestedPartRows?: boolean;
 	readonly linkedRowArms?: boolean;
+	readonly linkedRowHands?: boolean;
 	readonly linkedNestedRowCollections?: boolean;
 	readonly linkedRowBranches?: boolean;
 	readonly linkedRowTextRuns?: boolean;
@@ -1017,6 +1035,7 @@ function clientRowMintLoader(input: {
 	readonly linkedNestedRepeats?: boolean;
 	readonly linkedNestedPartRows?: boolean;
 	readonly linkedRowArms?: boolean;
+	readonly linkedRowHands?: boolean;
 	readonly linkedNestedRowCollections?: boolean;
 	readonly linkedRowBranches?: boolean;
 	readonly linkedRowTextRuns?: boolean;
@@ -1186,6 +1205,7 @@ export function resumeModule(input: {
 	readonly linkedNestedRepeats?: boolean;
 	readonly linkedNestedPartRows?: boolean;
 	readonly linkedRowArms?: boolean;
+	readonly linkedRowHands?: boolean;
 	readonly linkedNestedRowCollections?: boolean;
 	readonly linkedRowBranches?: boolean;
 	readonly linkedRowTextRuns?: boolean;

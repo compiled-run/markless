@@ -170,6 +170,7 @@ export { componentExportPath, linkedComponentTarget } from './passes/link/compon
 export {
 	importedNestedPartRows,
 	importedRowArmMints,
+	importedRowHandedMints,
 	importedNestedRepeats,
 	importedNestedRowCollections,
 	importedEmptyArmSlots,

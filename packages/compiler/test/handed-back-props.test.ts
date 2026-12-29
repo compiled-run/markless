@@ -39,6 +39,15 @@ function Part({ value = '', open = false, onChange }: { value?: string; open?: b
 }
 function Row({ row, onText }: { row: { value: string }; onText: (next: string) => void }) @{ <Part value={row.value} onChange={onText} /> }
 function Rest({ label, ...rest }: { label: string; value: string; onChange: (next: string) => void }) @{ <b><i>{label}</i><Part {...rest} /></b> }
+function Whole(props: { value: string; open?: boolean; onChange: (next: string) => void }) @{
+	const part = partState();
+	part.onChange = props.onChange;
+	part.value = props.value;
+	part.open = props.open ?? false;
+	<input value={part.value} onInput={(event) => part.set(event.currentTarget.value)} />
+}
+function Pair({ value, onChange }: { value: string; onChange: (next: string) => void }) @{ <b><Part onChange={() => {}} /><Part value={value} onChange={onChange} /></b> }
+function Spread({ fields, onChange }: { fields: { value: string }; onChange: (next: string) => void }) @{ <b><Part {...fields} onChange={onChange} /></b> }
 function Field({ value, onText }: { value: string; onText: (next: string) => void }) @{ <input value={value} onInput={(event) => onText(event.currentTarget.value)} /> }`;
 
 // The mark of the row's own callback; what the components above hand on is not in the row.
@@ -63,15 +72,24 @@ export default function Page() @{
 	return marked[0];
 }
 const setRow = (value: string) => `rows = rows.map((one) => (one.id === row.id ? { ...one, value: ${value} } : one));`;
-const COPY = ['shared:src/Page.tsui#partState/state:part', 'value'];
+const COPY = { instance: '', field: ['shared:src/Page.tsui#partState/state:part', 'value'] };
+const below = (at: number) => ({ ...COPY, instance: `c${at}:` });
 
 test.each([
 	['limits it', `<Part value={row.value} onChange={(next) => { ${setRow('next.slice(0, 3)')} }} />`, 'value', [COPY]],
 	['limits it in the item itself', `<Part value={row.value} onChange={(next) => { row.value = next.slice(0, 3); }} />`, 'value', [COPY]],
 	['limits what is shown another way', `<Part value={row.value.trim()} onChange={(next) => { ${setRow('next.slice(0, 3)')} }} />`, 'value', [COPY]],
 	['stores it through a function that may change it', `<Part value={row.value} onChange={(next) => { rows = cut(rows, { value: next }); }} />`, 'value', [COPY]],
-	['limits it for a component further down', `<Row row={row} onText={(next) => { ${setRow('next.slice(0, 3)')} }} />`, 'row', [COPY]],
-	['limits it for a component that hands on the rest', `<Rest label="a" value={row.value} onChange={(next) => { ${setRow('next.slice(0, 3)')} }} />`, 'value', [COPY]],
+	['limits it for a component further down', `<Row row={row} onText={(next) => { ${setRow('next.slice(0, 3)')} }} />`, 'row', [below(0)]],
+	['limits it for a component that hands on the rest', `<Rest label="a" value={row.value} onChange={(next) => { ${setRow('next.slice(0, 3)')} }} />`, 'value', [below(1)]],
+	['limits one of two values a component copies', `<Part value={row.value} open={row.id === 'a'} onChange={(next) => { ${setRow('next.slice(0, 3)')} }} />`, 'value', [COPY]],
+	['limits one of two in the item itself', `<Part value={row.value} open={row.id === 'a'} onChange={(next) => { row.value = next.slice(0, 3); }} />`, 'value', [COPY]],
+	['limits it for a component that reads its props through one name', `<Whole value={row.value} open={row.id === 'a'} onChange={(next) => { ${setRow('next.slice(0, 3)')} }} />`, 'value', [COPY]],
+	['limits it for one of two parts', `<Pair value={row.value} onChange={(next) => { ${setRow('next.slice(0, 3)')} }} />`, 'value', [below(3)]],
+	['limits it for a component that spreads a prop', `<Spread fields={row} onChange={(next) => { ${setRow('next.slice(0, 3)')} }} />`, 'fields', [below(4), { instance: 'c4:', field: [COPY.field[0], 'open'] }]],
+	['stores it as it is, and the row shows it another way', `<Part value={row.value.trim()} onChange={(next) => { ${setRow('next')} }} />`, 'value', [COPY]],
+	['stores it at times only', `<Part value={row.value} onChange={(next) => { rows = rows.map((one) => (one.id === row.id && !note ? { ...one, value: next } : one)); }} />`, 'value', [COPY]],
+	['stores it for the whole list or not at all', `<Part value={row.value} onChange={(next) => { rows = note ? rows.map((one) => ({ ...one, value: next })) : rows; }} />`, 'value', [COPY]],
 	['limits it for a component that keeps no copy', `<Field value={row.value} onText={(next) => { ${setRow('next.slice(0, 3)')} }} />`, 'value', []],
 ])('a callback in a list row that %s names the prop and the fields filled from it', async (_, row, prop, copies) => {
 	expect((await rowHandsBack(row))?.row).toMatchObject({ itemName: 'row', props: [prop], copies });
@@ -80,11 +98,14 @@ test.each([
 test('a list over a computed is named, as it may come out the same', async () => {
 	const marked = await rowHandsBack(`<Part value={row.value} onChange={(next) => { ${setRow('next.slice(0, 3)')} }} />`, 'shown');
 	expect(marked).toMatchObject({ states: ['state:rows'], computeds: [['computed:shown']] });
+	expect(await rowHandsBack(`<Part value={row.value} onChange={(next) => { ${setRow('next')} }} />`, 'shown')).toMatchObject({ computeds: [['computed:shown']] });
 });
 
 test.each([
 	['stores its argument in the item it copies', `<Part value={row.value} onChange={(next) => { ${setRow('next')} }} />`],
 	['stores its argument in the item', `<Part value={row.value} onChange={(next) => { row.value = next; }} />`],
+	['stores its argument in every item', `<Part value={row.value} onChange={(next) => { rows = rows.map((one) => ({ ...one, value: next })); }} />`],
+	['limits a field of the item that the component is not handed', `<Part value={row.id} onChange={(next) => { ${setRow('next.trim()')} }} />`],
 	['stores it for a component further down', `<Row row={row} onText={(next) => { ${setRow('next')} }} />`],
 	['writes something else', `<Part value={row.value} onChange={(next) => { note = next.trim(); }} />`],
 ])('a callback in a list row that %s loads nothing', async (_, row) => {

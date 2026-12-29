@@ -1,0 +1,132 @@
+import { computed, state } from '@markless/core';
+import { Bare, Inside, Pair, Part, Plain, Spread, Whole } from './part.tsui';
+
+function CopyRows() @{
+	let rows = state([{ id: 'copy-one', value: '', open: false }, { id: 'copy-two', value: '', open: false }]);
+	<article>
+		@for (const row of rows; key row.id) {
+			<section><Part id={row.id} value={row.value} open={row.open} onChange={(text) => { row.value = text.slice(0, 3); }} /></section>
+		}
+		<output id="copy">{rows.map((row) => row.value).join('|')}</output>
+	</article>
+}
+
+function WholeRows() @{
+	let rows = state([{ id: 'whole-one', value: '', open: false }, { id: 'whole-two', value: '', open: false }]);
+	<article>
+		@for (const row of rows; key row.id) {
+			<section><Whole id={row.id} value={row.value} open={row.open} onChange={(text) => { row.value = text.slice(0, 3); }} /></section>
+		}
+		<output id="whole">{rows.map((row) => row.value).join('|')}</output>
+	</article>
+}
+
+function PairRows() @{
+	let rows = state([{ id: 'pair-one', value: '', open: false }, { id: 'pair-two', value: '', open: false }]);
+	<article>
+		@for (const row of rows; key row.id) {
+			<section><Pair id={row.id} value={row.value} onChange={(text) => { row.value = text.slice(0, 3); }} /></section>
+		}
+		<output id="pair">{rows.map((row) => row.value).join('|')}</output>
+	</article>
+}
+
+function SpreadRows() @{
+	let rows = state([{ id: 'spread-one', value: '', open: false }, { id: 'spread-two', value: '', open: false }]);
+	<article>
+		@for (const row of rows; key row.id) {
+			<section><Spread fields={row} onChange={(text) => { row.value = text.slice(0, 3); }} /></section>
+		}
+		<output id="spread">{rows.map((row) => row.value).join('|')}</output>
+	</article>
+}
+
+function NamedRows() @{
+	let rows = state([{ id: 'named-one', value: '', open: false }, { id: 'named-two', value: '', open: false }]);
+	<article>
+		@for (const row of rows; key row.id) {
+			const shown = row.value;
+			<section><Part id={row.id} value={shown} onChange={(text) => { row.value = text.slice(0, 3); }} /></section>
+		}
+		<output id="named">{rows.map((row) => row.value).join('|')}</output>
+	</article>
+}
+
+function PlainRows() @{
+	let rows = state([{ id: 'plain-one', value: '', open: false }, { id: 'plain-two', value: '', open: false }]);
+	<article>
+		@for (const row of rows; key row.id) {
+			<section><Plain id={row.id} value={row.value} onText={(text) => { row.value = text.slice(0, 3); }} /></section>
+		}
+		<output id="plain">{rows.map((row) => row.value).join('|')}</output>
+	</article>
+}
+
+function InsideRows() @{
+	let rows = state([{ id: 'inside-one', value: '', open: false }, { id: 'inside-two', value: '', open: false }]);
+	<article>
+		@for (const row of rows; key row.id) {
+			<section><Inside id={row.id} value={row.value} onText={(text) => { row.value = text.slice(0, 3); }} /></section>
+		}
+		<output id="inside">{rows.map((row) => row.value).join('|')}</output>
+	</article>
+}
+
+function BareRows() @{
+	let rows = state([{ id: 'bare-one', value: '', open: false }, { id: 'bare-two', value: '', open: false }]);
+	<article>
+		@for (const row of rows; key row.id) {
+			<section><Bare id={row.id} value={row.value} long={row.value.length > 3} onText={(text) => { row.value = text.slice(0, 3); }} /></section>
+		}
+		<output id="bare">{rows.map((row) => row.value).join('|')}</output>
+	</article>
+}
+
+function TrimsRows() @{
+	let rows = state([{ id: 'trims-one', value: '', open: false }, { id: 'trims-two', value: '', open: false }]);
+	<article>
+		@for (const row of rows; key row.id) {
+			<section><Part id={row.id} value={row.value.trim()} onChange={(text) => { row.value = text; }} /></section>
+		}
+		<output id="trims">{rows.map((row) => row.value).join('|')}</output>
+	</article>
+}
+
+function TrimmedListRows() @{
+	let rows = state([{ id: 'trimmedList-one', value: '', open: false }, { id: 'trimmedList-two', value: '', open: false }]);
+	const trimmed = computed(() => rows.map((row) => ({ ...row, value: row.value.trim() })));
+	<article>
+		@for (const row of trimmed; key row.id) {
+			<section><Part id={row.id} value={row.value} onChange={(text) => { rows = rows.map((one) => (one.id === row.id ? { ...one, value: text } : one)); }} /></section>
+		}
+		<output id="trimmedList">{rows.map((row) => row.value).join('|')}</output>
+	</article>
+}
+
+function LockedRows() @{
+	let rows = state([{ id: 'locked-one', value: '', open: false }, { id: 'locked-two', value: '', open: false }]);
+	let locked = state(false);
+	<article>
+		@for (const row of rows; key row.id) {
+			<section><Part id={row.id} value={row.value} onChange={(text) => { rows = rows.map((one) => (one.id === row.id && !locked ? { ...one, value: text } : one)); }} /></section>
+		}
+		<button type="button" data-lock onClick={() => { locked = !locked; }}>{locked ? 'locked' : 'free'}</button>
+		<output id="locked">{rows.map((row) => row.value).join('|')}</output>
+	</article>
+}
+
+export function Page() @{
+	<main>
+		<CopyRows />
+		<WholeRows />
+		<PairRows />
+		<SpreadRows />
+		<NamedRows />
+		<PlainRows />
+		<InsideRows />
+		<BareRows />
+		<TrimsRows />
+		<TrimmedListRows />
+		<LockedRows />
+	</main>
+}

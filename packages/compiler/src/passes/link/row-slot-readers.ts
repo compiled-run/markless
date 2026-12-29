@@ -4,7 +4,7 @@ import type {
 	SemanticComponentEdge,
 } from '../../artifacts.ts';
 import { drawsRowArms } from '../row-chunk-plan.ts';
-import { emptyArmShowsValues, nestsPartRows, rowsWriteTextRuns } from '../runtime-demand-map.ts';
+import { emptyArmShowsValues, handsRowBack, nestsPartRows, rowsWriteTextRuns } from '../runtime-demand-map.ts';
 
 export type RowSlotReaderComponentsInput = {
 	readonly componentEdges: ReadonlyArray<SemanticComponentEdge>;
@@ -21,6 +21,7 @@ type RowMintFlag =
 	| 'nestedRowCollection'
 	| 'rowBranchMint'
 	| 'rowArmMint'
+	| 'rowHandedMint'
 	| 'rowTextRuns'
 	| 'emptyArmSlots'
 	| 'textBesideRows'
@@ -133,6 +134,7 @@ export function withRowSlotReaders(
 	const collecting = rowTemplateMintComponents(input, componentNames, 'nestedRowCollection');
 	const flipping = rowTemplateMintComponents(input, componentNames, 'rowBranchMint');
 	const drawingArms = rowTemplateMintComponents(input, componentNames, 'rowArmMint');
+	const handing = withComposingComponents(new Set(input.componentEdges.filter(handsRowBack).map((edge) => edge.parentComponentName)), input, 'rowHandedMint');
 	const texting = rowTemplateMintComponents(input, componentNames, 'rowTextRuns');
 	const emptyArms = rowTemplateMintComponents(input, componentNames, 'emptyArmSlots');
 	const besideText = rowTemplateMintComponents(input, componentNames, 'textBesideRows');
@@ -166,6 +168,7 @@ export function withRowSlotReaders(
 					? { nestedPartRows: true as const }
 					: {}),
 				...(drawingArms.has(component.componentName) ? { rowArmMint: true as const } : {}),
+				...(handing.has(component.componentName) ? { rowHandedMint: true as const } : {}),
 				...(collecting.has(component.componentName)
 					? { nestedRowCollection: true as const }
 					: {}),
@@ -229,6 +232,15 @@ export function importedRowArmMints(
 ): boolean {
 	return Object.values(importedModuleInterfaces ?? {}).some((moduleInterface) =>
 		moduleInterface.render.components.some((component) => component.rowArmMint === true),
+	);
+}
+
+/** Whether any component a module imports holds a row whose callback may refuse what its component has already changed, in its tree. */
+export function importedRowHandedMints(
+	importedModuleInterfaces: Readonly<Record<string, ModuleGraphInterfaceArtifact>> | undefined,
+): boolean {
+	return Object.values(importedModuleInterfaces ?? {}).some((moduleInterface) =>
+		moduleInterface.render.components.some((component) => component.rowHandedMint === true),
 	);
 }
 

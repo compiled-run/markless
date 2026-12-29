@@ -19,7 +19,7 @@ import {
 import { asyncKeyInputs, asyncReach } from '../paired-async-values.ts';
 import { TEMPLATE_EXPRESSION_GRAPH_NODE_PREFIX } from '../public-render/boundary-runner.ts';
 import { asyncInputBesideValueDiagnostic, managedAriaBusyDiagnostic } from './diagnostics.ts';
-import { FIELD_TAGS, FOCUSED_FIELD_EVENTS, callbackFunction, reachedFunctionSpans, writesArgument, writesArgumentInItem, writesEachRun, writesFieldAsTyped, writesInRun, writesNumber, writesWhatIsCompared } from './event-field-reads.ts';
+import { FIELD_TAGS, FOCUSED_FIELD_EVENTS, callbackFunction, itemFieldsWritten, memberRead, reachedFunctionSpans, writesArgument, writesArgumentInItem, writesEachRun, writesFieldAsTyped, writesInRun, writesNumber, writesWhatIsCompared } from './event-field-reads.ts';
 import { resolveSharedInstanceGraphPath, type SharedInstanceGraph } from './collect-shared.ts';
 import { spreadHostsField } from './spread-hosts.ts';
 import type { ModuleSemantics } from './shared-ast.ts';
@@ -520,39 +520,46 @@ export function markFieldFollows(
 	};
 	const handedTo = ({ props }: SemanticComponentEdge): ReadonlyArray<ShownPart> =>
 		props.flatMap((prop) => (prop.kind === 'graph-reference' ? statesBehind(prop.graphNodeId, prop.path) : []));
-	// A prop that reads a row's item changes with a write to the list, or to that item.
+	// A prop that reads a row's item changes with a write to the list, or to what it reads of that item.
 	const handedInRow = ({ props }: SemanticComponentEdge) =>
 		props.flatMap((prop) => {
 			if (prop.kind !== 'opaque' || !(prop.rowRead || prop.readsRow) || !prop.sourceSpan) return [];
 			const { sourceSpan, rowRead } = prop;
-			const { references } = semantic();
 			return graph.keyedRepeats.flatMap((repeat) => {
 				const list = repeat.collectionGraphNodeId;
-				const named = rowRead
-					? rowRead.repeatId === repeat.id
-					: references.some(({ node, binding }) => node.start >= sourceSpan.start && node.end <= sourceSpan.end && binding?.name === repeat.itemName);
-				if (!list || !named) return [];
-				return [{ prop: prop.name, repeat, parts: [...statesBehind(list, repeat.collectionPath), { node: list, path: rowRead?.path ?? [] }] }];
+				const read = rowRead
+					? rowRead.repeatId === repeat.id && !rowRead.index ? [rowRead.path] : []
+					: semantic().references.flatMap(({ node, binding }) => {
+							if (node.start < sourceSpan.start || node.end > sourceSpan.end || binding?.name !== repeat.itemName) return [];
+							const member = memberRead(semantic(), node);
+							return [member === undefined ? [] : [member]];
+						});
+				return list && read.length > 0 ? [{ prop: prop.name, repeat, list: statesBehind(list, repeat.collectionPath), item: read.map((path) => ({ node: list, path })), asItIs: !!rowRead }] : [];
 			});
 		});
+	const isWrittenInRow = ({ repeat, list, item }: ReturnType<typeof handedInRow>[number], { node, path, at, write }: ReturnType<typeof writesWithin>[number]) => {
+		if (write.rowRepeatId) return write.rowRepeatId === repeat.id && isShown(item, node, path);
+		if (!isShown(list, node, path)) return false;
+		const fields = itemFieldsWritten(semantic(), at);
+		return !fields || item.some(({ path: [name] }) => name === undefined || fields.includes(name));
+	};
 	graph.componentEdges = graph.componentEdges.map((edge) => {
 		const inRow = called ? handedInRow(edge) : [];
-		const handed = [...handedTo(edge), ...inRow.flatMap(({ parts }) => parts)];
-		if (handed.length === 0) return edge;
+		const handed = handedTo(edge);
+		if (handed.length === 0 && inRow.length === 0) return edge;
 		const computeds = edge.props.flatMap((prop) => (prop.kind === 'graph-reference' && bindingsById.get(prop.graphNodeId)?.kind === 'computed' ? [[prop.graphNodeId, ...prop.path]] : []));
-		const lists = inRow.flatMap(({ repeat }) => (bindingsById.get(repeat.collectionGraphNodeId!)?.kind === 'computed' ? [[repeat.collectionGraphNodeId!, ...repeat.collectionPath]] : []));
 		return {
 			...edge,
 			props: edge.props.map((prop) => {
 				if (prop.kind !== 'callback' || !prop.sourceSpan || prop.returnsPromise) return prop;
 				const callback = callbackFunction(semantic(), expressionAt(semantic(), prop.sourceSpan));
-				const written = writesWithin(prop.sourceSpan).filter(
-					({ node, path, at }) => isShown(handed, node, path) && (!callback || writesInRun(semantic(), at, callback)),
-				);
+				const inRun = writesWithin(prop.sourceSpan).filter(({ at }) => !callback || writesInRun(semantic(), at, callback));
+				const rows = inRow.filter((row) => inRun.some((write) => isWrittenInRow(row, write)));
+				const written = inRun.filter((write) => isShown(handed, write.node, write.path) || rows.some((row) => isWrittenInRow(row, write)));
+				const lists = [...new Set(rows.map(({ repeat }) => repeat))].flatMap((repeat) => (bindingsById.get(repeat.collectionGraphNodeId!)?.kind === 'computed' ? [[repeat.collectionGraphNodeId!, ...repeat.collectionPath]] : []));
 				const shown = [...computeds, ...lists].filter(([computed = '']) => written.some(({ node, path }) => isShown(statesBehind(computed, []), node, path)));
-				const asItIs = ({ at }: { readonly at: number }) => writesArgument(semantic(), at, callback) || (inRow.length > 0 && writesArgumentInItem(semantic(), at, callback));
-				if (shown.every((computed) => lists.includes(computed)) && written.every(asItIs)) return prop;
-				const rows = inRow.filter(({ parts }) => written.some(({ node, path }) => isShown(parts, node, path)));
+				const asItIs = ({ at }: { readonly at: number }) => writesArgument(semantic(), at, callback) || (rows.length > 0 && writesArgumentInItem(semantic(), at, callback));
+				if (shown.length === 0 && rows.every((row) => row.asItIs) && written.every(asItIs)) return prop;
 				const props = [...new Set(rows.map(({ prop }) => prop))];
 				return {
 					...prop,
@@ -563,7 +570,7 @@ export function markFieldFollows(
 							row: {
 								itemName: rows[0].repeat.itemName,
 								props,
-								copies: copiesOf(edge).flatMap(({ prop: from, field }) => (from === undefined || props.includes(from) ? [field] : [])),
+								copies: copiesOf(edge).flatMap(({ prop: from, ...copy }) => (from === undefined || props.includes(from) ? [copy] : [])),
 							},
 						}),
 					},

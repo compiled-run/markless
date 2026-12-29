@@ -34,7 +34,7 @@ export function marklessRowLocals(
 	// A row a repeat wired names its own items, including a repeat built in the browser that the page view never listed.
 	let locals: Record<string, unknown> = {};
 	for (let row: ResumeDomElement | null | undefined = element; row; row = row.parentElement)
-		locals = { ...served.get(row), ...row.__marklessRowLocals?.(), ...rangeStart(row)?.__marklessRowLocals?.(), ...locals };
+		locals = { ...served.get(row), ...row.__marklessRowLocals?.(), ...rangeLocals(row), ...locals };
 	return Object.keys(locals).length ? locals : undefined;
 }
 
@@ -44,19 +44,12 @@ type Sibling = ResumeDomNode & {
 	readonly __marklessRowLocals?: () => Record<string, unknown>;
 };
 // A ranged row tags its start comment, which the row's top-level nodes reach walking back past whole sibling rows.
-function rangeStart(node: ResumeDomNode): Sibling | undefined {
+function rangeLocals(node: ResumeDomNode): Record<string, unknown> | undefined {
 	let depth = 0;
 	for (let at = (node as Sibling).previousSibling; at; at = at.previousSibling) {
 		const data = at.nodeType === 8 ? at.data : undefined;
 		if (data === `/${PROTOCOL_ROW_COMMENT}`) depth++;
-		else if (data === PROTOCOL_ROW_COMMENT && !depth--) return at;
+		else if (data === PROTOCOL_ROW_COMMENT && !depth--) return at.__marklessRowLocals?.();
 	}
-	return undefined;
-}
-
-/** The root of the row around an element that names `itemName`: its element, or the comment a ranged row starts with. */
-export function marklessRowRoot(element: ResumeDomElement, itemName: string): ResumeDomNode | undefined {
-	for (let node: ResumeDomElement | null | undefined = element; node; node = node.parentElement)
-		for (const row of [node as Sibling, rangeStart(node)]) if (row && Object.hasOwn(row.__marklessRowLocals?.() ?? {}, itemName)) return row;
 	return undefined;
 }

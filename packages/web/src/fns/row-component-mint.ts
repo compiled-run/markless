@@ -370,9 +370,7 @@ export function marklessRowComponentMint(
 				// A row that shows its index, or the row around it, is stale once that changes, even under the same item.
 				const current = (item: unknown, rowIndex: number) => {
 					const rowKey = rowKeyOf(item, repeat),
-						from = preparedRows.get(rowKey)?.drawnFrom ?? (live.has(rowKey) ? rendered.get(rowKey) : undefined),
-						handed = (live.get(rowKey) as HandedRowRoot | undefined)?.__marklessHandsBack;
-					if (handed && from?.[4] !== handed) return false;
+						from = preparedRows.get(rowKey)?.drawnFrom ?? (live.has(rowKey) ? rendered.get(rowKey) : undefined);
 					if (rowProps && valuesOf && !sameItem(from?.[3], valuesOf(item, rowIndex))) return false;
 					return (
 						!!from &&
@@ -431,7 +429,6 @@ export function marklessRowComponentMint(
 											const liveRow = live.get(rowKey);
 											const drawnFrom: RenderedFrom = [itemCopy(item), rowIndex, itemCopy(outer)];
 											if (rowProps) drawnFrom[3] = valuesOf && (itemCopy(valuesOf(item, rowIndex)) as RowPropValues);
-											const handed = (drawnFrom[4] = (liveRow as HandedRowRoot | undefined)?.__marklessHandsBack);
 											return marklessThen(renderComponentRow(rowInput), (after) => {
 												const wait = (next: WaitingRow | undefined): void => {
 													built.set(rowKey, next);
@@ -469,13 +466,7 @@ export function marklessRowComponentMint(
 														if (writes) {
 															wait(undefined);
 															return marklessThen(followRowItem(rowInput, still ? still[0] : after, from?.[0]), (write) => {
-																const all = write ? [...writes, write] : writes;
-																if (handed)
-																	all.push(() => {
-																		delete (liveRow as HandedRowRoot).__marklessHandsBack;
-																		handed(rowGraph, after, ...[parseRowNodes(parent, repeat, after.rendered.html), liveChildNodes(parent, repeat, liveRow, Infinity)].map(rowElements));
-																	});
-																uncommittedOf(live).kept.set(liveRow, { from, writes: all });
+																uncommittedOf(live).kept.set(liveRow, { from, writes: write ? [...writes, write] : writes });
 															});
 														}
 														uncommitted.get(live)?.kept.delete(liveRow);
@@ -638,15 +629,7 @@ function oneRowRenderAtATime<T>(render: () => Awaitable<T>): Awaitable<T> {
 }
 
 /** What a live row was last drawn from. */
-export type RenderedFrom = [item: unknown, rowIndex: number, outer?: unknown, propValues?: RowPropValues, handed?: RowHandsBack];
-
-/** On a live row whose component's callback may have refused a change: what the row's next pass writes once more. */
-export type HandedRowRoot = ResumeRowRoot & { __marklessHandsBack?: RowHandsBack };
-export type RowHandsBack = (
-	graph: RuntimeGraph,
-	after: RenderedComponentRow,
-	...elements: ReadonlyArray<ReadonlyArray<ResumeDomElement>>
-) => void;
+export type RenderedFrom = [item: unknown, rowIndex: number, outer?: unknown, propValues?: RowPropValues];
 
 // The enclosing row, for a list whose rows are drawn again when it changes.
 function outerRead(repeat: ResumeKeyedRepeatRecord): unknown {
@@ -713,7 +696,7 @@ function wrapperSlotValues(
 	);
 }
 
-type RenderedComponentRow = {
+export type RenderedComponentRow = {
 	/** The markup already parsed, without what the comparison leaves out. */
 	readonly nodes?: ReadonlyArray<ResumeDomNode>;
 	readonly rowSegment: string;
@@ -1204,7 +1187,7 @@ function wrappedChildPlace(
 }
 
 // What the live row's component rendered, `count` nodes of it when a wrapper holds them.
-function liveChildNodes(
+export function liveChildNodes(
 	parent: ResumeDomElement,
 	repeat: ResumeKeyedRepeatRecord,
 	live: ResumeRowRoot,

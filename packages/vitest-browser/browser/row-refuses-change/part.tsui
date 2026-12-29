@@ -1,0 +1,80 @@
+import { computed, shared, state } from '@markless/core';
+
+export const partState = shared(
+	() => {
+		const part = state({ text: '', open: false });
+		return { ...part, toggle: () => { part.open = !part.open; } };
+	},
+	{ scope: 'subtree' },
+);
+
+type PartProps = { id: string; value?: string; open?: boolean; onChange?: (text: string) => void };
+
+/** Keeps a copy of its props and changes it before it calls back, as a library field does. */
+export function Part({ id, value = '', open = false, onChange }: PartProps) @{
+	const part = partState();
+	part.text = value;
+	part.open = open;
+	<div data-open={part.open ? 'yes' : 'no'}>
+		<input id={id} value={part.text} onInput={(event) => { part.text = event.currentTarget.value; onChange?.(part.text); }} />
+		<button type="button" data-opens={id} onClick={() => part.toggle()}>open</button>
+	</div>
+}
+
+const wholeState = shared(
+	() => {
+		const whole = state({ text: '', open: false });
+		return { ...whole, flip: () => { whole.open = !whole.open; } };
+	},
+	{ scope: 'subtree' },
+);
+
+/** The same, reading its props through one name. */
+export function Whole(props: PartProps) @{
+	const part = wholeState();
+	part.text = props.value ?? '';
+	part.open = props.open ?? false;
+	<div data-open={part.open ? 'yes' : 'no'}>
+		<input id={props.id} value={part.text} onInput={(event) => { part.text = event.currentTarget.value; props.onChange?.(part.text); }} />
+		<button type="button" data-opens={props.id} onClick={() => part.flip()}>open</button>
+	</div>
+}
+
+/** One field that follows the prop and one with a draft of its own. */
+export function Pair({ id, value, onChange }: { id: string; value: string; onChange: (text: string) => void }) @{
+	<div>
+		<Part id={`${id}-draft`} />
+		<Part id={id} value={value} onChange={onChange} />
+	</div>
+}
+
+export function Spread({ fields, onChange }: { fields: { id: string; value: string }; onChange: (text: string) => void }) @{
+	<div><Part {...fields} onChange={onChange} /></div>
+}
+
+/** No copy: the field shows the prop, worked out with state of its own, below a field that comes and goes. */
+export function Plain({ id, value, onText }: { id: string; value: string; onText: (text: string) => void }) @{
+	let upper = state(false);
+	const shown = computed(() => (upper ? value.toUpperCase() : value));
+	<div>
+		<button type="button" data-upper={id} onClick={() => { upper = !upper; }}>upper</button>
+		@if (upper) { <input id={`${id}-draft`} /> }
+		<input id={id} value={shown} onInput={(event) => onText(event.currentTarget.value.toLowerCase())} />
+	</div>
+}
+
+export function Inside({ id, value, onText }: { id: string; value: string; onText: (text: string) => void }) @{
+	let hidden = state(false);
+	<div>
+		<button type="button" data-hides={id} onClick={() => { hidden = !hidden; }}>hide</button>
+		@if (!hidden) { <p><input id={id} value={value} onInput={(event) => onText(event.currentTarget.value)} /></p> }
+	</div>
+}
+
+/** No state at all. */
+export function Bare({ id, value, long, onText }: { id: string; value: string; long: boolean; onText: (text: string) => void }) @{
+	<div>
+		@if (!long) { <p><input id={id} value={value} onInput={(event) => onText(event.currentTarget.value)} /></p> }
+		<input id={`${id}-draft`} />
+	</div>
+}
