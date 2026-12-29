@@ -1381,15 +1381,14 @@ export function collectSharedCallbackBindings(state: WalkState): void {
 				binding.propPath.length === 1,
 		);
 		if (!propBinding?.propPath[0]) {
-			state.graph.diagnostics.push(
-				callbackSlotSourceDiagnostic({
-					slotName,
-					componentName: write.componentName,
-					definitionName: definition.name,
-					valueSource,
-					span: write.targetSpan,
-				}),
-			);
+			const refusal = callbackSlotSourceDiagnostic({
+				slotName,
+				componentName: write.componentName,
+				definitionName: definition.name,
+				valueSource,
+				span: write.targetSpan,
+			});
+			state.graph.diagnostics.push(write.authoredTarget ? { ...refusal, severity: 'warning' } : refusal);
 			continue;
 		}
 

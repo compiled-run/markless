@@ -695,10 +695,11 @@ export function ssrPropCellSeedsForCell(
 		componentName,
 		symbolReads,
 	);
-	const callsItsLevel = callsLevelCallback(input, componentName);
+	const readsCallbackIds =
+		callsLevelCallback(input, componentName) || drawsReceivedCallback(input, componentName);
 	return [
 		...new Set([
-			...(callsItsLevel ? [PROTOCOL_PROPS_GRAPH_NODE_ID] : []),
+			...(readsCallbackIds ? [PROTOCOL_PROPS_GRAPH_NODE_ID] : []),
 			...armKeysByCell.keys(),
 			...deriveKeysByCell.keys(),
 			...restByCell.keys(),
@@ -717,8 +718,7 @@ export function ssrPropCellSeedsForCell(
 		const deriveKeys = derivePaths.map(([key]) => key);
 		const restWithout = restByCell.get(graphNodeId);
 		if (armKeys === null) return [{ graphNodeId, keys: null }];
-		// A level finds the callbacks it was given by the ids its composer handed it.
-		if (callsItsLevel && graphNodeId === PROTOCOL_PROPS_GRAPH_NODE_ID) armKeys.add(SSR_CALLBACKS_PROP_NAME);
+		if (readsCallbackIds && graphNodeId === PROTOCOL_PROPS_GRAPH_NODE_ID) armKeys.add(SSR_CALLBACKS_PROP_NAME);
 		if (
 			!restWithout &&
 			armKeys.size === 0 &&
@@ -750,6 +750,19 @@ export function ssrPropCellSeedsForCell(
 	});
 }
 
+// A child drawn in the browser is handed a received callback only where the served page says there was one.
+function drawsReceivedCallback(input: PublicRenderModuleInput, componentName: string): boolean {
+	return input.semanticGraph.componentEdges.some(
+		(edge) =>
+			edge.parentComponentName === componentName &&
+			edge.handsTestedCallback &&
+			(edge.branchScopeIds.length > 0 ||
+				edge.keyedRepeatScopeIds.length > 0 ||
+				edge.asyncBoundaryId !== undefined),
+	);
+}
+
+// A level finds the callbacks it was given by the ids its composer handed it.
 function callsLevelCallback(input: PublicRenderModuleInput, componentName: string): boolean {
 	return input.captureAnalysis.extractedSymbols.some((symbol) =>
 		symbol.captureSlots.some((slot) => slot.levelCallback && slot.owner.componentName === componentName),

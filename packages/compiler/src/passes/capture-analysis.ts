@@ -60,6 +60,7 @@ import {
 import { sharedCallbackSlotGraphNodeId } from './semantic-graph/collect-shared.ts';
 import { createSourceMemo } from './semantic-graph/shared-ast.ts';
 import { rowItemProp } from './public-render/component-wiring.ts';
+import { SSR_CALLBACKS_PROP_NAME } from './public-render/shared.ts';
 import { rowValueAdvice } from './row-value-advice.ts';
 import { PROJECTION_PROP_NAME, readsProjectedChildren } from './public-render/shared-seed-pass.ts';
 import { isIdentifierName } from '@markless/yuku/yuku/utils';
@@ -550,6 +551,7 @@ function importedCaptureSymbols(
 				const routes = slot.routes.filter(
 					(route) =>
 						route.kind !== 'row-local' &&
+						!(slot.toldById && route.kind === 'callback-route') &&
 						(route.kind !== 'unsupported-opaque' ||
 							(kind === 'behavior'
 								? behaviorCallsOpaque(kind, captureSymbol.source, slot, route, semantics)
@@ -1203,7 +1205,7 @@ function propReadForLazySymbol(
 	symbol: PlannedSymbol,
 	input: CaptureAnalysisInput,
 ): ReadonlyArray<LoweredStateRead> {
-	if (!read.graphNodeId.startsWith('prop:')) return [];
+	if (!read.graphNodeId.startsWith('prop:') || read.path[0] === SSR_CALLBACKS_PROP_NAME) return [];
 	const semanticRead = semanticReadForSymbol(symbol, read.source, input);
 	// Only state reads name the authored prop binding; template reads are host-scoped.
 	const stateRead = semanticRead && !isTemplateRead(semanticRead) ? semanticRead : undefined;
@@ -1451,6 +1453,10 @@ function captureSlot(
 		},
 		...((propName ?? read.followedProp) ? { propName: propName ?? read.followedProp } : {}),
 		...(behaviorMayCall ? { mayCall: true as const } : {}),
+		...('dependencies' in symbol &&
+		symbol.dependencies?.some(({ source, path }) => source === read.source && path[0] === SSR_CALLBACKS_PROP_NAME)
+			? { toldById: true as const }
+			: {}),
 		...(propName &&
 		routePath.length === 0 &&
 		(symbol.kind === 'event-handler' || symbol.kind === 'callback-prop') &&
