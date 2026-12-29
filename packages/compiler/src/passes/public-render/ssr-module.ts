@@ -62,6 +62,7 @@ import {
 } from './same-module.ts';
 import {
 	callbackSymbolIds,
+	componentEdgeHostSegment,
 	componentEdgeInstanceSegment,
 	componentEdgesFor,
 	componentReferenceKey,
@@ -1260,7 +1261,7 @@ function emitSsrDataLines(
 			? `marklessSsrWidgetPlaces(marklessSsrRenderContext,[${places.reverse().join(',')}])`
 			: 'marklessSsrRenderContext';
 	};
-	const childCases = edges.flatMap((edge, index) => {
+	const childCases = edges.flatMap((edge) => {
 		const component = referenceByName.get(edgeReferenceKey(edge));
 		if (!component) return [];
 		const propSource = (prop: (typeof edge.props)[number]): string[] => {
@@ -1338,7 +1339,7 @@ function emitSsrDataLines(
 				seedProps.push(`${PROJECTION_PROP_NAME}:${JSON.stringify(staticChildren)}`);
 		}
 		const child = {
-			hostPrefix: `c${index}:`,
+			hostPrefix: componentEdgeHostSegment(edge, input.semanticGraph.componentEdges),
 			symbolPrefix: componentEdgeInstanceSegment(edge, input.semanticGraph.componentEdges),
 			graphProps: componentEdgeGraphRoutes(
 				edge,

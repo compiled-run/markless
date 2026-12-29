@@ -10,6 +10,7 @@ import type {
 	SemanticGraphArtifact,
 	SymbolResolverInput,
 } from '../artifacts.ts';
+import { componentEdgeHostSegment } from '../component-edge-instance.ts';
 import { isDomPropertyBinding } from './dom-properties.ts';
 
 /**
@@ -212,13 +213,12 @@ function spreadHostsByEdge(input: ForwardedSpreadInput): ReadonlyArray<{
 	const semanticGraph = input.semanticGraph;
 	if (!semanticGraph) return [];
 	return semanticGraph.components.flatMap((component) => {
-		// The edge order the composition seam numbers `c0:`, `c1:`, ... from.
 		const edges = semanticGraph.componentEdges.filter(
 			(edge) => edge.parentComponentName === component.name,
 		);
-		return edges.flatMap((edge, index) =>
+		return edges.flatMap((edge) =>
 			childSpreadHosts(input, edge).map((spread) => ({
-				hostNodeId: `c${index}:${spread.hostNodeId}`,
+				hostNodeId: componentEdgeHostSegment(edge, semanticGraph.componentEdges) + spread.hostNodeId,
 				edge,
 				spread,
 			})),
