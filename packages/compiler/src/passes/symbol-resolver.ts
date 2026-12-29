@@ -956,6 +956,7 @@ function ownNamesTaken(
 type Renames = Pick<InlinedNames, 'span' | 'names'> & {
 	/** What a variable of the handler that holds state is called; its writes are found by that name. */
 	readonly ownNames?: ReadonlyMap<string, string>;
+	readonly spellings?: ReadonlyArray<HandlerSpelling>;
 };
 
 function handlerRenames(
@@ -963,10 +964,13 @@ function handlerRenames(
 	spans: ReadonlyArray<SourceSpan | undefined>,
 ): ReadonlyArray<Renames> {
 	if (!spellings) return [];
-	const spelled = (own: boolean) =>
-		new Map(spellings.filter((item) => (item.own ?? false) === own).map(({ name, spelling }) => [name, spelling]));
-	const [names, ownNames] = [spelled(false), spelled(true)];
-	return spans.flatMap((span) => (span ? [{ span, names, ownNames }] : []));
+	return spans.flatMap((span) => {
+		if (!span) return [];
+		const here = spellings.filter(({ at }) => at.some((start) => start >= span.start && start < span.end));
+		const spelled = (own: boolean) =>
+			new Map(here.filter((item) => (item.own ?? false) === own).map(({ name, spelling }) => [name, spelling]));
+		return [{ span, names: spelled(false), ownNames: spelled(true), spellings: here }];
+	});
 }
 
 function withLocalNames(through: LoweredWriteThrough, names: ReadonlyMap<string, string>): LoweredWriteThrough {
@@ -975,6 +979,14 @@ function withLocalNames(through: LoweredWriteThrough, names: ReadonlyMap<string,
 		local: names.get(holder.local) ?? holder.local,
 	});
 	return { ...named(through), ...(through.enclosing && { enclosing: through.enclosing.map(named) }) };
+}
+
+function respelledAt(text: string, start: number, spellings: ReadonlyArray<HandlerSpelling>): string {
+	return spellings
+		.flatMap(({ name, spelling, at }) => at.map((place) => ({ from: place - start, length: name.length, spelling })))
+		.filter(({ from }) => from >= 0 && from < text.length)
+		.sort((left, right) => right.from - left.from)
+		.reduce((given, { from, length, spelling }) => given.slice(0, from) + spelling + given.slice(from + length), text);
 }
 
 function withInlinedNames<T extends { readonly source: string; readonly sourceSpan?: SourceSpan }>(
@@ -987,7 +999,14 @@ function withInlinedNames<T extends { readonly source: string; readonly sourceSp
 		const at = record.sourceSpan;
 		const rename = at && renames.find(({ span }) => spanContains(span, at));
 		if (!rename) return record;
-		const write = record as T & Pick<LoweredStateWrite, 'valueSource' | 'argumentSources' | 'through'>;
+		const write = record as T &
+			Pick<LoweredStateWrite, 'valueSource' | 'argumentSources' | 'through' | 'passedTo' | 'passedAt'>;
+		const { passedTo, passedAt } = write;
+		if (passedTo && passedAt && rename.spellings) {
+			const argument = respelledAt(passedTo.argument, passedAt.argument, rename.spellings);
+			const callee = respelledAt(passedTo.callee, passedAt.callee, rename.spellings);
+			return { ...record, source: argument, passedTo: { ...passedTo, argument, callee } };
+		}
 		if (write.through && rename.ownNames)
 			return {
 				...record,

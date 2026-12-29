@@ -1,5 +1,9 @@
 import { expect, test } from 'vitest';
-import { collectTsrxModuleDiagnostics, compileTsrxModule } from '../src/index.ts';
+import {
+	analyzeModuleFunctionExports,
+	collectTsrxModuleDiagnostics,
+	compileTsrxModule,
+} from '../src/index.ts';
 
 type Values = Record<string, unknown>;
 type Path = ReadonlyArray<string>;
@@ -14,6 +18,12 @@ const withAt = (value: unknown, [key, ...rest]: Path, next: unknown): unknown =>
 	return copy;
 };
 
+const change = 'export function change(target) { target.n = 9; }';
+const importedFunctionWrites = {
+	'./change.ts': analyzeModuleFunctionExports({ filename: 'src/change.ts', source: change })
+		.writes,
+};
+
 async function run(
 	source: string,
 	kind: 'event-handler' | 'behavior',
@@ -24,6 +34,7 @@ async function run(
 		source,
 		symbols: [],
 		importedModuleInterfaces: {},
+		importedFunctionWrites,
 	});
 	expect(
 		collectTsrxModuleDiagnostics(compiled).filter(({ severity }) => severity === 'error'),
@@ -33,10 +44,13 @@ async function run(
 	)!.source;
 	const module = (await import(
 		`data:text/javascript,${encodeURIComponent(
-			emitted.replaceAll(
-				/@markless\/web\/fns\/([\w-]+)/g,
-				(_, name: string) => new URL(`../../web/src/fns/${name}.ts`, import.meta.url).href,
-			),
+			emitted
+				.replaceAll(
+					/@markless\/web\/fns\/([\w-]+)/g,
+					(_, name: string) =>
+						new URL(`../../web/src/fns/${name}.ts`, import.meta.url).href,
+				)
+				.replaceAll('./change.ts', `data:text/javascript,${encodeURIComponent(change)}`),
 		)}`
 	)) as Record<string, unknown>;
 	const values: Values = {
@@ -45,6 +59,7 @@ async function run(
 		'state:box': { n: 1 },
 		'state:list': [{ n: 1 }, { n: 2 }],
 	};
+	const changed: string[] = [];
 	const cell = (id: string, path?: Path) => at(values[id], path);
 	const write = (id: string, path: Path = [], value: unknown) => {
 		values[id] = withAt(values[id], path, value);
@@ -58,6 +73,8 @@ async function run(
 		locals,
 		graph: {
 			read: cell,
+			changed: ({ graphNodeId, path }: { graphNodeId: string; path: Path }) =>
+				changed.push([graphNodeId, ...path].join('.')),
 			write: ({
 				graphNodeId,
 				path,
@@ -84,6 +101,7 @@ async function run(
 		out: values['state:out'],
 		box: values['state:box'],
 		list: values['state:list'],
+		changed,
 	};
 }
 
@@ -339,3 +357,53 @@ test.each([
 		expect(values).toMatchObject({ count: 5, out: [5, 4], list: [{ n: 4 }, { n: 4 }] });
 	},
 );
+
+// [what happens, functions of the component, the handler, what is different afterwards]
+const rowAndState: ReadonlyArray<readonly [string, string, string, Values]> = [
+	[
+		'the state is set, then the row',
+		'function set() { box.n = 3; }',
+		'() => { set(); box.n = 4; }',
+		{ box: { n: 3 }, list: [{ n: 1 }, { n: 4 }] },
+	],
+	[
+		'the state is counted up, then the row',
+		'function set() { box.n++; }',
+		'() => { set(); box.n++; }',
+		{ box: { n: 2 }, list: [{ n: 1 }, { n: 3 }] },
+	],
+	[
+		'an imported function changes the state',
+		'function set() { change(box); }',
+		'() => { set(); }',
+		{ box: { n: 9 }, changed: ['state:box.n'] },
+	],
+	[
+		'an imported function changes the state, then the row',
+		'function set() { change(box); }',
+		'() => { set(); change(box); }',
+		{ box: { n: 9 }, changed: ['state:box.n', 'state:list.1.n'] },
+	],
+];
+
+test.each(
+	(['onClick', 'attach'] as const).flatMap((attribute) =>
+		rowAndState.map((shape) => [attribute, ...shape] as const),
+	),
+)('%s in a row named as a state: %s', async (attribute, _, functions, handler, expected) => {
+	const source = `import { change } from './change.ts';\n${page(
+		functions,
+		`<ul>@for (const box of list; key box.n) { <li><button ${attribute}={${handler}}>x</button></li> }</ul>`,
+	)}`;
+	const kind = attribute === 'attach' ? 'behavior' : 'event-handler';
+	expect(await run(source, kind, { box: { n: 2 } })).toMatchObject(expected);
+});
+
+test('an imported function changes the state beside a variable of the handler with its name', async () => {
+	const handler = '() => { { const box = { go: change }; box.go({ n: 1 }); } change(box); }';
+	const source = `import { change } from './change.ts';\n${page('', `<button onClick={${handler}}>x</button>`)}`;
+	expect(await run(source, 'event-handler', {})).toMatchObject({
+		box: { n: 9 },
+		changed: ['state:box.n'],
+	});
+});

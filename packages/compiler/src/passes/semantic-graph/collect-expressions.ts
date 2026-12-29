@@ -183,6 +183,7 @@ export function collectPassedStateWrites(
 					callee: calleeSource,
 					...(write.assumed ? { assumed: true as const } : {}),
 				},
+				passedAt: { argument: argument.start, callee: node.callee.start },
 			});
 		// A function of the component may only ever run while it renders, where the warning would be wrong.
 		if (site === 'handler' && (shifted || !callee.quiet) && writes.some((write) => write.assumed))

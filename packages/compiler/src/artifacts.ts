@@ -1594,7 +1594,13 @@ export type SemanticSyncPolicy =
 	  };
 
 /** Another name a handler's source gives a state, or a variable of the handler (`own`), because both have the same one. */
-export type HandlerSpelling = { readonly name: string; readonly spelling: string; readonly own?: true };
+export type HandlerSpelling = {
+	readonly name: string;
+	readonly spelling: string;
+	readonly own?: true;
+	/** Where the file has the names that got this spelling. */
+	readonly at: ReadonlyArray<number>;
+};
 
 export type SemanticEvent = {
 	readonly id: string;
@@ -1847,6 +1853,9 @@ export type PassedStateWrite = {
 	readonly assumed?: true;
 };
 
+/** Where the file has the argument and the callee of a `PassedStateWrite`. */
+export type PassedPlace = { readonly argument: number; readonly callee: number };
+
 /** `+=` and the like: an assignment that reads what it replaces. */
 export type CompoundAssignmentOperator = Exclude<AssignmentOperator, '='>;
 
@@ -1883,6 +1892,7 @@ export type SemanticStateWrite = {
 	readonly objectAssign?: true;
 	/** `target` is the path a function call writes below the state passed to it. */
 	readonly passedTo?: PassedStateWrite;
+	readonly passedAt?: PassedPlace;
 	/** The target is in a browser object such as `document`, and nothing that could show it reads it. */
 	readonly unshownBrowserObject?: true;
 };
@@ -3090,6 +3100,7 @@ export type LoweredStateWrite = {
 	readonly objectAssign?: true;
 	/** A function call changed this path in place; it is marked changed once the call returns. */
 	readonly passedTo?: PassedStateWrite;
+	readonly passedAt?: PassedPlace;
 };
 
 export type LoweredWriteThrough = {

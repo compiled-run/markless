@@ -157,6 +157,7 @@ export function inlineRenderLocals(
 				declared: new Set(),
 				ownNames,
 				stateNames: new Map(),
+				places: new Map(),
 			}
 		: undefined;
 	const result = inlineWithin(node, state, definitions, names, catches, new Set(), {
@@ -188,8 +189,13 @@ export function inlineRenderLocals(
 				...(apart && apart.stateNames.size + ownNames.size > 0
 					? {
 							spellings: [
-								...[...apart.stateNames].map(([name, spelling]) => ({ name, spelling })),
-								...[...ownNames].map(([name, spelling]) => ({ name, spelling, own: true as const })),
+								...[...apart.stateNames].map(([name, spelling]) => ({ name, spelling, at: placesOf(apart, spelling) })),
+								...[...ownNames].map(([name, spelling]) => ({
+									name,
+									spelling,
+									own: true as const,
+									at: placesOf(apart, spelling),
+								})),
 							],
 						}
 					: {}),
@@ -205,7 +211,12 @@ type NamesApart = {
 	readonly declared: Set<string>;
 	readonly ownNames: ReadonlyMap<string, string>;
 	readonly stateNames: Map<string, string>;
+	/** The spelling of each name that got another one, by where the file has it. */
+	readonly places: Map<number, string>;
 };
+
+const placesOf = ({ places }: NamesApart, spelling: string): number[] =>
+	[...places].flatMap(([start, given]) => (given === spelling ? [start] : []));
 
 // The props object is found by its own name, so it keeps it.
 const namesWholeProps = (name: string, state: WalkState): boolean => {
@@ -296,6 +307,7 @@ function inlineWithin(
 	const respell = ({ start, name }: Identifier, parent: Node | null, spelling: string) => {
 		const holder = parent?.type === 'AssignmentPattern' ? ancestors.at(-2) : parent;
 		const shorthand = holder?.type === 'Property' && holder.shorthand && holder.start === start;
+		apart?.places.set(start, spelling);
 		replacements.push({ start, end: start + name.length, text: shorthand ? `${name}: ${spelling}` : spelling });
 	};
 	// Whether `candidate` is a variable of this code, which then has its own name in it.
