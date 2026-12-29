@@ -1,3 +1,4 @@
+import { request } from 'node:http';
 import { cp, mkdir, mkdtemp, readdir, readFile, rm, symlink, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { dirname, join, resolve } from 'pathe';
@@ -5,6 +6,10 @@ import { chromium } from '@playwright/test';
 import { afterAll, beforeAll, expect, test, vi } from 'vitest';
 import { launchBrowser } from '../../../../scripts/test-utils/browser.ts';
 import { startBuiltServer } from '../../../../scripts/test-utils/built-server.ts';
+import {
+	IN_PLACE_LOCATION_HEADER,
+	IN_PLACE_REQUEST_HEADER,
+} from '../../../web/src/fns/in-place-headers.ts';
 import { FRAGMENT_REGION_END, fragmentRequestUrl } from '../../src/vite/fragment-navigation.ts';
 import { buildFixture } from '../support/fixture-build.ts';
 
@@ -198,6 +203,42 @@ test('a page body redirects from an asynchronously loaded record the same way', 
 	const moved = await fetch(`${origin}/orders/old`, { redirect: 'manual' });
 	expect(moved.status).toBe(303);
 	expect(moved.headers.get('location')).toBe('/orders/7');
+});
+
+/** Asks as a proxy does that takes the visitor's https and speaks http to the app. */
+const behindProxy = (path: string, method = 'GET', headers: Record<string, string> = {}) =>
+	new Promise<Record<string, string | string[] | undefined>>((done, fail) => {
+		request(
+			origin + path,
+			{ method, headers: { host: 'shop.example', 'x-forwarded-proto': 'https', ...headers } },
+			(answer) => {
+				answer.resume();
+				done({ status: String(answer.statusCode), ...answer.headers });
+			},
+		)
+			.once('error', fail)
+			.end();
+	});
+
+test('a redirect to a page of this site names only the path, so behind a proxy it stays on https', async () => {
+	expect(await behindProxy('/moved')).toMatchObject({ status: '303', location: '/orders/7' });
+	expect(await behindProxy('/old-orders')).toMatchObject({
+		status: '302',
+		location: '/orders/7?from=old#top',
+	});
+	const leave = (to: string, headers?: Record<string, string>) =>
+		behindProxy(`/api/leave?to=${encodeURIComponent(to)}`, 'POST', headers);
+	expect(await leave('/orders/7')).toMatchObject({ status: '303', location: '/orders/7' });
+	expect(await leave('/orders/7', { [IN_PLACE_REQUEST_HEADER]: '1' })).toMatchObject({
+		status: '200',
+		[IN_PLACE_LOCATION_HEADER]: '/orders/7',
+	});
+	for (const kept of [
+		'https://pay.example/checkout?order=7',
+		'https://shop.example/orders/7',
+		'http://shop.example//pay.example/',
+	])
+		expect(await leave(kept)).toMatchObject({ status: '303', location: kept });
 });
 
 test('a page whose status depends on a value that fails to load answers 500', async () => {
