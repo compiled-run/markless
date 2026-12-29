@@ -1,0 +1,14 @@
+import Nav from '../src/nav.tsui';
+
+export default function Places() @{
+	<main data-page="places">
+		<title>Places page</title>
+		<button type="button" data-first>First</button>
+		<Nav />
+		<div style="height: 2000px"></div>
+		<h2 id="part">Part</h2>
+		<button type="button" data-in-part>In part</button>
+		<div style="height: 2000px"></div>
+		<button type="button" data-last>Last</button>
+	</main>
+}
