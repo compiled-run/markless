@@ -3,6 +3,7 @@ import { TokenKind, walk, type Node, type NodeType, type Reference, type SourceF
 import { is } from '@markless/yuku/yuku/utils';
 import { marklessAttributeName } from '@markless/web/fns/attribute-name';
 import { settleMarkup } from './ast/empty-arm.ts';
+import { placeRootText } from './ast/root-text.ts';
 import { isMarklessSourceFile, refuseOldEnding } from './source-files.ts';
 
 export type Program = SourceFile['program'];
@@ -574,7 +575,10 @@ function parseModuleWith(
 		if (fatal) throw fatal;
 	}
 	settleTemplateShapes(program, source, result.comments, !authoredAttributeNames);
-	if (!authoredMarkup) settleMarkup(program, source);
+	if (!authoredMarkup) {
+		settleMarkup(program, source);
+		placeRootText(program);
+	}
 	if (!cacheable) return program;
 	const shared = freezeParsedTrees ? deepFreeze(program) : program;
 	const byFile = parseCache.get(source) ?? new Map<string, Program>();

@@ -1,0 +1,34 @@
+import { computed, state } from '@markless/core';
+
+const WORD = 'word';
+
+export function Text({ n }: { readonly n: number }) @{ <>{n}</> }
+export function Words({ n }: { readonly n: number }) @{ <>{n} of {n + 1} taps</> }
+export function BesideElement({ n }: { readonly n: number }) @{ <>{n}<b>!</b>{n}</> }
+export function Nested(props: { readonly n: number }) @{ <><>{props.n}</></> }
+export function InIf({ n }: { readonly n: number }) @{ @if (n < 9) { <>{n}</> } }
+export function Doubled({ n }: { readonly n: number }) @{
+	const twice = computed(() => n * 2);
+	<>{twice}</>
+}
+export function Sizes({ list }: { readonly list: ReadonlyArray<number> }) @{ <>{new Set(list).size} {list.map((one) => one).join()}</> }
+export function Outer({ n }: { readonly n: number }) @{ <><Text n={n} /></> }
+export function Around({ n, children }) @{ <>{n}{children}{n}</> }
+export function Late({ n }: { readonly n: number }) @{ <>{n > 1 ? 'big' : ''}</> }
+export function InTry({ n }: { readonly n: number }) @{ @try { <>{n}</> } @catch { <>failed</> } }
+export function Waited({ n }: { readonly n: number }) @{
+	const value = computed(async () => await Promise.resolve(n));
+	@try { <>{value} {n}</> } @pending { <>wait</> } @catch { <>failed</> }
+}
+export function Failed({ n }: { readonly n: number }) @{
+	const value = computed(async () => {
+		if (n >= 0) throw new Error(`no ${n}`);
+		return await Promise.resolve(n);
+	});
+	@try { <>{value}</> } @pending { <>wait</> } @catch (error) { <>{error.message} {n}</> }
+}
+export function Fixed() @{ <>{WORD}</> }
+export function Own() @{
+	let count = state(0);
+	<>{count}<button data-own onClick={() => count++}>+</button></>
+}
