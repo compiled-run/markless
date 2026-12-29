@@ -250,6 +250,12 @@ export function createMarklessRolldownPlugin(input: {
 		return false;
 	}
 
+	// Some element of this build binds a name only its property follows.
+	function elementProperties() {
+		for (const map of runtimeDemandMaps()) if (map?.elementProperties) return true;
+		return false;
+	}
+
 	// The props some caller of this build changes that decide an @if only the browser can render, by file.
 	function changingProps() {
 		return state.moduleMetadata.propFlow.changingProps();
@@ -347,6 +353,7 @@ export function createMarklessRolldownPlugin(input: {
 			closedRowLists,
 			widgets,
 			lateSpreads,
+			elementProperties,
 			changingProps,
 			unreachableChildren,
 			relinkCallerDecided: (busy: boolean, prepare: () => Promise<string | undefined>) =>

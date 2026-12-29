@@ -84,9 +84,12 @@ export function marklessStoragePaint(slotKey: string, plan: StoragePaintPlan): v
 		if (spot[1] === 1) {
 			if (value === null) element.removeAttribute(spot[2] as string);
 			else element.setAttribute(spot[2] as string, value as string);
-		} else if (spot[1] === 2)
-			(element as Element & Record<string, unknown>)[spot[2] as string] = value;
-		else if (spot[2] === null) element.textContent = value as string;
+		} else if (spot[1] === 2) {
+			const control = element as Element & Record<string, unknown> & { __mW?: Map<string, unknown> };
+			control[spot[2] as string] = value;
+			// Noted as any write of the page, so that a loaded page does not take it for the visitor's edit.
+			if (/^(value|checked)$/.test(spot[2] as string)) (control.__mW ??= new Map()).set(spot[2] as string, value);
+		} else if (spot[2] === null) element.textContent = value as string;
 		else {
 			const nodes = element.childNodes;
 			const at =

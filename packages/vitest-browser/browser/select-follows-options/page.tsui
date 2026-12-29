@@ -1,0 +1,32 @@
+import { state } from '@markless/core';
+
+export default function SelectFollowsOptions() @{
+	let name = state('Ann');
+	let code = state('a');
+	let open = state(true);
+	const people = state([{ id: 1, name: 'Ann', other: 'Zoe', open: true }]);
+	const rename = () => {
+		name = 'Eva';
+		code = 'e';
+		people[0]!.name = 'Eva';
+	};
+
+	<main>
+		<button type="button" data-rename onClick={rename}>rename</button>
+		<button type="button" data-toggle onClick={() => (open = !open)}>toggle</button>
+		<select data-text value={name}><option>Zoe</option><option>{name}</option></select>
+		<select data-code value={code}><option value="z">Zoe</option><option value={code}>{name}</option></select>
+		<select data-group value={name}><option>Zoe</option><optgroup label="Own"><option>{name}</option></optgroup></select>
+		<select data-list value={name}><option>Zoe</option>@for (const person of people; key person.id) { <option>{person.name}</option> }</select>
+		@if (open) { <select data-arm value={name}><option>Zoe</option><option>{name}</option></select> }
+		<ul>
+			@for (const person of people; key person.id) {
+				<li><select data-row value={person.name}><option>{person.other}</option><option>{person.name}</option></select>
+					<select data-row-code value={person.name}><option value="z">Zoe</option><option value={person.name}>{person.name}</option></select>
+					<select data-row-page value={name}><option>Zoe</option><option>{name}</option></select>
+					@if (person.open) { <select data-row-arm value={person.name}><option value="z">Zoe</option><option value={person.name}>{person.name}</option></select> }
+				</li>
+			}
+		</ul>
+	</main>
+}

@@ -9,13 +9,33 @@ import { buildFixture } from '../support/fixture-build.ts';
 
 // An app whose `base` and `nitro.baseURL` are a folder of the site answers its pages, endpoints and files in that folder.
 const packagesRoot = resolve(import.meta.dirname, '../../..');
+const TEA_LINKS = ['black', 'black', 'green', 'mint', 'mint', 'red', 'white'].map((tea) => `/shop/teas/${tea}`);
 const files: Record<string, string> = {
 	'package.json': '{ "type": "module" }\n',
-	'pages/index.tsui': `export default function Home() @{
+	'pages/index.tsui': `import { Link } from '@markless/router';
+import { Teas } from '../components/teas.tsui';
+
+export default function Home() @{
 	<main>
 		<h1>Home</h1>
+		<Link href="/teas/white">White</Link>
+		<Link href="/teas/red" children="Red" />
+		<Teas teas={['black', 'mint']} />
 		<a href="/shop/teas/green">Green</a>
 	</main>
+}
+`,
+	'components/teas.tsui': `import { Link } from '@markless/router';
+
+export function Teas({ teas }: { readonly teas: readonly string[] }) @{
+	<nav>
+		@for (const tea of teas; key tea) {
+			<p>
+				<Link href={\`/teas/\${tea}\`}>Link {tea}</Link>
+				<a href="/teas/[name]" params={{ name: tea }}>Params {tea}</a>
+			</p>
+		}
+	</nav>
 }
 `,
 	'pages/teas/[name].tsui': `import { state } from '@markless/core';
@@ -127,12 +147,21 @@ test('a link to a page under the base opens it in place, and the page works', as
 		await page.getByRole('link', { name: 'Home' }).click();
 		await page.getByRole('heading', { name: 'Home' }).waitFor();
 		expect(await page.evaluate(() => 'sameDocument' in window)).toBe(true);
+		// The build wrote the links of a page the browser draws itself.
+		const hrefs = await page.locator('a').evaluateAll((links) => links.map((link) => link.getAttribute('href')));
+		expect(hrefs.sort()).toEqual(TEA_LINKS);
 		// A host that gives the app only its folder answers nothing else.
 		expect(outside.filter((path) => path !== '/favicon.ico')).toEqual([]);
 	} finally {
 		await browser.close();
 	}
 }, 60_000);
+
+test('a Link and a link with params lead into the base', async () => {
+	const html = await (await fetch(`${server!.origin}/shop/`)).text();
+	const hrefs = [...html.matchAll(/<a [^>]*href="([^"]*)"/g)].map(([, href]) => href);
+	expect(hrefs.sort()).toEqual(TEA_LINKS);
+});
 
 test('a page asks for its loaded values below the base', async () => {
 	const browser = await launchBrowser(chromium);
