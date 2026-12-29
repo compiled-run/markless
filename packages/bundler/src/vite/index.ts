@@ -161,6 +161,7 @@ type InternalMarklessRolldownOptions = MarklessRolldownOptions & {
 	nestedRowCollections?: boolean;
 	rowPropValues?: boolean;
 	relayedCallbacks?: boolean;
+	rowHandles?: boolean;
 	rowBehaviors?: boolean;
 	freshSharedSeeds?: boolean;
 	unbuiltRows?: boolean;
@@ -338,6 +339,7 @@ export function markless(options: MarklessViteOptions = {}): Plugin[] {
 		nestedRowCollections: basePlugin.api.nestedRowCollections(),
 		rowPropValues: basePlugin.api.rowPropValues(),
 		relayedCallbacks: basePlugin.api.relayedCallbacks(),
+		rowHandles: basePlugin.api.rowHandles(),
 		rowBehaviors: basePlugin.api.rowBehaviors(),
 		freshSharedSeeds: basePlugin.api.freshSharedSeeds(true),
 		unbuiltRows: basePlugin.api.unbuiltRows(),

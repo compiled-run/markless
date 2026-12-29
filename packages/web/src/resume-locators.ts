@@ -3,6 +3,7 @@ import type {
 	ResumeDomComment,
 	ResumeDomElement,
 	ResumeDomNode,
+	ResumeKeyedRepeatRecord,
 	ResumeViewRecord,
 } from './resume-types.ts';
 import {
@@ -14,6 +15,8 @@ import { marklessElementAt, pageNodes } from './resume-anchor-census.ts';
 import { censusElements, spliceCensus } from './resume-census.ts';
 import { qualifiedElementHandleId } from './resume-handle-qualifier.ts';
 import { PROTOCOL_LOCATOR_PATHS_ATTRIBUTE } from '../../serializer/src/protocol/locator-paths.ts';
+
+declare const __MARKLESS_ROW_HANDLES__: boolean;
 
 export function materializeDomLocators(
 	root: ResumeDomElement,
@@ -204,6 +207,27 @@ export function materializeElementHandles(
 		},
 		register,
 		deleteHost,
+		...((typeof __MARKLESS_ROW_HANDLES__ === 'undefined' || __MARKLESS_ROW_HANDLES__) && {
+			registerRows(repeats: ReadonlyArray<ResumeKeyedRepeatRecord>) {
+				for (const repeat of repeats)
+					for (const handle of repeat.rowElementHandles ?? []) {
+						// The arm's next showing files its list under the same ids.
+						if (
+							rowHandles.some(
+								(held) =>
+									held.handleId === handle.handleId &&
+									held.repeat.id === repeat.id &&
+									held.repeat.parentHostNodeId === repeat.parentHostNodeId,
+							)
+						)
+							continue;
+						rowHandles.push({ ...handle, repeat });
+						if (handle.plural)
+							for (const key of [handle.handleId, handle.handleId.replace(HANDLE_INSTANCE_PATH, ''), handle.name])
+								pluralKeys.add(key);
+					}
+			},
+		}),
 	};
 }
 

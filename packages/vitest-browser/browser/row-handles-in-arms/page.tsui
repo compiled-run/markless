@@ -1,0 +1,55 @@
+import { computed, element, state } from '@markless/core';
+
+const texts = (rows: ReadonlyArray<HTMLElement>) => rows.map((row) => row.textContent).join();
+
+function InIf() @{
+	let open = state(true);
+	let tags = state(['x1', 'x2']);
+	let said = state('');
+	const rows = element<HTMLElement[]>();
+	<section data-list="if">
+		@if (open) {
+			<ul>
+				@for (const tag of tags; key tag) {
+					<li el={rows}>{tag}</li>
+				}
+				<li>tail</li>
+			</ul>
+		}
+		<button type="button" data-add onClick={() => tags.push(`x${tags.length + 1}`)}>add</button>
+		<button type="button" data-flip onClick={() => (open = !open)}>flip</button>
+		<button type="button" data-read onClick={() => (said = `read ${texts(rows)}`)}>read</button>
+		<output>{said}</output>
+	</section>
+}
+
+function InTry() @{
+	let round = state(1);
+	let said = state('');
+	const rows = element<HTMLElement[]>();
+	const items = computed(async () => {
+		const at = round;
+		return Promise.resolve([`a${at}`, `b${at}`]);
+	});
+	<section data-list="try">
+		@try {
+			<ul>
+				@for (const item of items; key item) {
+					<li el={rows}>{item}</li>
+				}
+			</ul>
+		} @pending {
+			<i>wait</i>
+		}
+		<button type="button" data-more onClick={() => round++}>more</button>
+		<button type="button" data-read onClick={() => (said = `read ${texts(rows)}`)}>read</button>
+		<output>{said}</output>
+	</section>
+}
+
+export default function Page() @{
+	<main>
+		<InIf />
+		<InTry />
+	</main>
+}

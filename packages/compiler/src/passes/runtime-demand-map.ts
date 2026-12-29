@@ -507,6 +507,9 @@ function demandMapOf(
 		)
 			? { relayedCallbacks: true as const }
 			: {}),
+		...(input.protocolView.keyedRepeats?.some((repeat) => repeat.rowElementHandles)
+			? { rowHandles: true as const }
+			: {}),
 		...((input.behaviors ?? []).some((behavior) => (behavior.keyedRepeatScopeIds?.length ?? 0) > 0)
 			? { rowBehaviors: true as const }
 			: {}),
