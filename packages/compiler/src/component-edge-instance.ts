@@ -20,12 +20,9 @@ export type ComponentEdgeInstancePaths = ReadonlyMap<string, string>;
 
 // Edge ids are numbered by the module that declares them; the list position is
 // the same number, and answers for any id the compiler did not mint itself.
-function componentEdgeIndex(
-	edge: SemanticComponentEdge,
-	edges: ReadonlyArray<SemanticComponentEdge>,
-): number {
+function componentEdgeIndex<T extends Pick<SemanticComponentEdge, 'id'>>(edge: T, edges: ReadonlyArray<T>): number {
 	const index = Number(edge.id.slice(COMPONENT_EDGE_ID_PREFIX.length));
-	return Number.isInteger(index) ? index : edges.indexOf(edge);
+	return Number.isInteger(index) ? index : edges.findIndex((candidate) => candidate.id === edge.id);
 }
 
 // A component written inside another component's tag is PROJECTED: the parent
@@ -581,9 +578,6 @@ export function importedSymbolRoutes(
 }
 
 // Where a composed child's elements sit, as its composer's render spells their host ids: the number its instance path carries, so a handler finds its own element from its own path.
-export function componentEdgeHostSegment(
-	edge: SemanticComponentEdge,
-	edges: ReadonlyArray<SemanticComponentEdge>,
-): string {
+export function componentEdgeHostSegment<T extends Pick<SemanticComponentEdge, 'id'>>(edge: T, edges: ReadonlyArray<T>): string {
 	return protocolInstanceSegment(componentEdgeIndex(edge, edges));
 }
