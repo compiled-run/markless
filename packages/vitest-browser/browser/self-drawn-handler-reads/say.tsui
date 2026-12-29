@@ -1,0 +1,3 @@
+export function Say({ id, count, onSay }: { id: string; count: number; onSay: (text: string) => void }) @{
+	<button type="button" data-say={id} onClick={() => onSay(`${id} ${count}`)}>{count}</button>
+}
