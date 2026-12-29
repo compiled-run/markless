@@ -44,6 +44,7 @@ import type {
 	CaptureSlot,
 	CaptureSlotRoute,
 	GeneratedSymbolModule,
+	HandlerSpelling,
 	PublicRenderPlanAsyncBoundaryArms,
 	PublicRenderPlanBranchArmPart,
 	PublicRenderPlanBranchArms,
@@ -99,6 +100,7 @@ import {
 	isFunctionExpressionNode,
 	isFunctionNode,
 	mapChildNodes,
+	mapEveryChild,
 	memberKey,
 	type FunctionExpressionNode,
 	type FunctionNode,
@@ -6484,7 +6486,10 @@ export function buildEventHandlerEmission(
 	const statementsFor = (handler: EventHandlerProjection | null): BodyStatement[] =>
 		importedReference
 			? [importedHandlerCallStatement(input, handler)]
-			: eventHandlerAuthoredStatements(input, handler, handler?.source ?? symbol.source);
+			: withFileNames(
+					eventHandlerAuthoredStatements(input, handler, handler?.source ?? symbol.source),
+					symbol.fileNames,
+				);
 
 	// The string path decides which imports survive by scanning the emitted
 	// *body* text only, so this reads the same statements and no others.
@@ -6821,6 +6826,26 @@ function contextAssignment(value: Expression): Statement {
 	return expressionStatementNode(
 		b.AssignmentExpression({ operator: '=', left: identifierNode('context'), right: value }),
 	);
+}
+
+// The row's names are `context.locals` reads by now, so a value of the file has its own name again.
+function withFileNames(
+	statements: BodyStatement[],
+	fileNames: ReadonlyArray<HandlerSpelling> | undefined,
+): BodyStatement[] {
+	if (!fileNames) return statements;
+	const names = new Map(fileNames.map(({ name, spelling }) => [spelling, name]));
+	// A key or a member written without brackets is no name of the file.
+	const keepsKey = (node: Node, child: Node) =>
+		(node.type === 'MemberExpression' && !node.computed && child === node.property) ||
+		((node.type === 'Property' || node.type === 'MethodDefinition' || node.type === 'PropertyDefinition') &&
+			!node.computed &&
+			child === node.key);
+	const restored = <T extends Node>(node: T): T => {
+		const name = node.type === 'Identifier' ? names.get(node.name) : undefined;
+		return name === undefined ? mapEveryChild(node, (child) => (keepsKey(node, child) ? child : restored(child))) : { ...node, name };
+	};
+	return statements.map(restored);
 }
 
 /**
@@ -9149,6 +9174,7 @@ export function buildSymbolModuleEmission(
 					source: symbol.graphAccess.source ?? symbol.functionSource,
 					sourceSpan: symbol.graphAccess.sourceSpan,
 					parameters: symbol.graphAccess.parameters,
+					...(symbol.graphAccess.fileNames ? { fileNames: symbol.graphAccess.fileNames } : {}),
 					...(symbol.graphAccess.moduleImports
 						? { moduleImports: symbol.graphAccess.moduleImports }
 						: {}),
