@@ -4,6 +4,7 @@ import {
 	type AliasMap,
 	type JSXElement,
 	type JSXOpeningElement,
+	type Node,
 	type SourceFile,
 	type WalkContext,
 } from '@markless/yuku/yuku';
@@ -11,7 +12,7 @@ import type { JSXStyleElement } from '@markless/yuku';
 import { is, unwrap } from '@markless/yuku/yuku/utils';
 import { jsxName, parseSource } from './tsrx-ast.ts';
 import { HEAD_TEXT_CHARS } from './fragment-navigation.ts';
-import { documentHandlersMessage } from './runtime/document-handlers.ts';
+import { DOCUMENT_STORAGE_ADVICE, documentHandlersMessage } from './runtime/document-handlers.ts';
 
 // 'document' = route changes need a fresh server document because the shell
 // renders from the request URL; 'client' = the shell is the same on every route.
@@ -148,6 +149,47 @@ export function documentHandlerError(source: string | undefined, id: string): st
 	const found = firstHandlerAttribute(file);
 	if (!found) return undefined;
 	return documentHandlersMessage(`${id} sets ${found.attribute} on <${found.tag}>`);
+}
+
+/** What the build says about a storage() call in the Document, which makes every page answer 500. */
+export function documentStorageWarning(source: string | undefined, name: string): string | undefined {
+	if (source === undefined) return undefined;
+	let file: SourceFile;
+	try {
+		file = parseSource(source, 'document.tsui');
+	} catch {
+		return undefined;
+	}
+	const call = firstStorageCall(file);
+	if (!call) return undefined;
+	const before = source.slice(0, call.start).split('\n');
+	const place = `${name}:${before.length}:${before.at(-1)!.length + 1}`;
+	return [
+		`MARKLESS_ROUTER_DOCUMENT_STORAGE_UNSUPPORTED ${place}: storage() in ${name} makes every page answer 500 "Internal Server Error". The router serves only the document's HTML and never wires it in the browser.`,
+		DOCUMENT_STORAGE_ADVICE,
+		'https://markless.dev/errors/MARKLESS_ROUTER_DOCUMENT_STORAGE_UNSUPPORTED',
+	].join('\n  ');
+}
+
+function firstStorageCall(file: SourceFile): Node | undefined {
+	for (const statement of file.program.body) {
+		if (
+			statement.type !== 'ImportDeclaration' ||
+			statement.source.value !== '@markless/core'
+		)
+			continue;
+		for (const specifier of statement.specifiers) {
+			if (specifier.type !== 'ImportSpecifier') continue;
+			const { imported, local } = specifier;
+			if ((imported.type === 'Identifier' ? imported.name : imported.value) !== 'storage')
+				continue;
+			for (const { node } of file.bindingOf(local)?.references ?? []) {
+				const parent = file.parentOf(node);
+				if (parent?.type === 'CallExpression' && parent.callee === node) return parent;
+			}
+		}
+	}
+	return undefined;
 }
 
 function firstHandlerAttribute(

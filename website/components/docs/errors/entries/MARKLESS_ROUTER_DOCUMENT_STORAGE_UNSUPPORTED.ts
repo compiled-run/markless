@@ -6,16 +6,21 @@ export const entry: ErrorEntry = {
 	title: 'document.tsui uses storage()',
 	area: 'router',
 	packageName: '@markless/router',
-	stage: 'runtime',
+	stage: 'build',
 	severity: 'error',
-	description: 'A Markless runtime error from @markless/router.',
+	description: 'A Markless build tooling error from @markless/router.',
 	printed: [
-		"MARKLESS_ROUTER_DOCUMENT_STORAGE_UNSUPPORTED: the document declares storage cells (<keys>), but the router serves only the document's HTML, so their state payload never reaches the browser and they can never resume. Declare storage() at module scope in a component the page renders instead.",
+		'MARKLESS_ROUTER_DOCUMENT_STORAGE_UNSUPPORTED: <place>: storage() in <name> makes every page answer 500 "Internal Server Error". The router serves only the document\'s HTML and never wires it in the browser.',
+		'https://markless.dev/errors/MARKLESS_ROUTER_DOCUMENT_STORAGE_UNSUPPORTED',
 	],
 	structured: false,
 	sources: [
 		{
 			id: 'f0',
+			file: 'packages/router/src/vite/document-navigation.ts',
+		},
+		{
+			id: 'f1',
 			file: 'packages/router/src/vite/runtime/create-server-entry.ts',
 		},
 	],

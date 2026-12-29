@@ -2,7 +2,12 @@ import { createServer } from 'node:http';
 import { chromium } from '@playwright/test';
 import type { Plugin } from 'vite';
 import { describe, expect, test } from 'vitest';
-import { documentHandlerError, documentHeadCarriesText, documentNavigationFor } from '../../src/vite/document-navigation.ts';
+import {
+	documentHandlerError,
+	documentHeadCarriesText,
+	documentNavigationFor,
+	documentStorageWarning,
+} from '../../src/vite/document-navigation.ts';
 import { router } from '../../src/vite/index.ts';
 import { createServerEntry } from '../../src/vite/runtime/create-server-entry.ts';
 import { launchBrowser } from '../../../../scripts/test-utils/browser.ts';
@@ -122,6 +127,41 @@ export default function Document({ children }) @{
 			),
 		).toBeUndefined();
 		expect(documentHandlerError(undefined, '/app/document.tsui')).toBeUndefined();
+	});
+});
+
+describe('storage() in the document', () => {
+	const source = (head: string, value: string) => `${head}
+export default function Document({ children }) @{
+	let theme = ${value};
+	<html class={theme}><body>{children}</body></html>
+}`;
+
+	test('is named with its place and the way out', () => {
+		expect(
+			documentStorageWarning(
+				source(`import { storage } from '@markless/core';`, `storage('site-theme', 'light')`),
+				'document.tsui',
+			),
+		).toMatch(
+			/^MARKLESS_ROUTER_DOCUMENT_STORAGE_UNSUPPORTED document\.tsui:3:14: [^\n]+ 500 [^\n]+\n  Call storage\(\) in a component [^\n]+\n  https:\/\/markless\.dev\/errors\//,
+		);
+		expect(
+			documentStorageWarning(
+				source(`import { storage as saved } from '@markless/core';`, `saved('t', 'a')`),
+				'document.tsui',
+			),
+		).toContain('document.tsui:3:14');
+	});
+
+	test('is not seen where it is only imported, or is another function of that name', () => {
+		const passes = [
+			undefined,
+			source(`import { storage } from '@markless/core';`, `'light'`),
+			source(`import { storage } from './own.ts';`, `storage('site-theme')`),
+		];
+		for (const each of passes)
+			expect(documentStorageWarning(each, 'document.tsui')).toBeUndefined();
 	});
 });
 
