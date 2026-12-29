@@ -587,8 +587,8 @@ export type ProtocolViewPayload = {
 		readonly hostNodeId: string;
 		readonly handleId: string;
 		readonly name: string;
-		/** Declared `element<T[]>()`: this handle names an ordered set, and a read answers an array. */
-		readonly plural?: boolean;
+		/** Declared `element<T[]>()`: this handle names an ordered set, and a read answers an array. `'handed'` where a component below the one that declared it binds the element. */
+		readonly plural?: boolean | 'handed';
 	}>;
 	readonly keyedRepeats?: ReadonlyArray<{
 		readonly id: string;

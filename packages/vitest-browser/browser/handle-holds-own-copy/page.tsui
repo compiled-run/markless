@@ -1,0 +1,85 @@
+import { element, state } from '@markless/core';
+import { Named } from './named.tsui';
+
+const texts = (held: ReadonlyArray<HTMLElement>) => held.map((one) => one.textContent).join();
+
+function Marks({ name }: { readonly name: string }) @{
+	let said = state('');
+	const marks = element<HTMLElement[]>();
+	<div data-copy={name}>
+		<b el={marks}>{name}1</b><b el={marks}>{name}2</b>
+		<button data-read onClick={() => (said = texts(marks))}>read</button>
+		<output>{said}</output>
+	</div>
+}
+
+function Rows({ name }: { readonly name: string }) @{
+	let said = state('');
+	let items = state(['1', '2']);
+	const marks = element<HTMLElement[]>();
+	<div data-copy={name}>
+		<ul>
+			@for (const item of items; key item) { <li el={marks}>{name}{item}</li> }
+		</ul>
+		<button data-add onClick={() => items.push(String(items.length + 1))}>add</button>
+		<button data-read onClick={() => (said = texts(marks))}>read</button>
+		<output>{said}</output>
+	</div>
+}
+
+function RowsInIf({ name }: { readonly name: string }) @{
+	let said = state('');
+	let open = state(true);
+	let items = state(['1', '2']);
+	const marks = element<HTMLElement[]>();
+	<div data-copy={name}>
+		@if (open) {
+			<ul>
+				@for (const item of items; key item) { <li el={marks}>{name}{item}</li> }
+			</ul>
+		}
+		<button data-flip onClick={() => (open = !open)}>flip</button>
+		<button data-read onClick={() => (said = texts(marks))}>read</button>
+		<output>{said}</output>
+	</div>
+}
+
+function Part({ given, name }) @{ <i el={given}>{name}</i> }
+
+function HandsDown({ name }: { readonly name: string }) @{
+	let said = state('');
+	const marks = element<HTMLElement[]>();
+	<div data-copy={name}>
+		<Part given={marks} name={`${name}1`} /><Part given={marks} name={`${name}2`} />
+		<button data-read onClick={() => (said = texts(marks))}>read</button>
+		<output>{said}</output>
+	</div>
+}
+
+function Around({ name }: { readonly name: string }) @{
+	let said = state('');
+	const marks = element<HTMLElement[]>();
+	<div data-copy={name}>
+		<b el={marks}>{name}1</b>
+		<Marks name={`${name}in`} />
+		<Named name={`${name}far`} />
+		<button data-outer onClick={() => (said = texts(marks))}>read</button>
+		<output data-outer-said>{said}</output>
+	</div>
+}
+
+export default function HandleHoldsOwnCopy() @{
+	let said = state('');
+	const marks = element<HTMLElement[]>();
+	<main>
+		<b el={marks}>page1</b>
+		<button data-page onClick={() => (said = texts(marks))}>read</button>
+		<output data-page-said>{said}</output>
+		<Marks name="a" /><Marks name="b" />
+		<Rows name="c" /><Rows name="d" />
+		<RowsInIf name="e" /><RowsInIf name="f" />
+		<HandsDown name="g" /><HandsDown name="h" />
+		@for (const name of ['i', 'j']; key name) { <Marks name={name} /> }
+		<Around name="k" />
+	</main>
+}

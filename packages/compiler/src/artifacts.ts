@@ -3126,7 +3126,7 @@ export type PayloadArmRecordSet = {
 		readonly hostNodeId: string;
 		readonly handleId: string;
 		readonly name: string;
-		readonly plural?: boolean;
+		readonly plural?: boolean | 'handed';
 	}>;
 };
 
@@ -3251,7 +3251,7 @@ export type PayloadArenaArtifact = {
 			readonly hostNodeId: string;
 			readonly handleId: string;
 			readonly name: string;
-			readonly plural?: boolean;
+			readonly plural?: boolean | 'handed';
 		}>;
 		readonly asyncBoundaries: ReadonlyArray<PayloadAsyncBoundary>;
 		// Reads authored directly in a branch arm, with no host of their own.

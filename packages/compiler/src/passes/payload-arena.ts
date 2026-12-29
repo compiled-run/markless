@@ -279,7 +279,14 @@ export function planPayloadArena(input: PayloadArenaInput): PayloadArenaArtifact
 				hostNodeId: binding.hostNodeId,
 				handleId: graphBinding.id,
 				name: graphBinding.name,
-				...(graphBinding.plural ? { plural: true as const } : {}),
+				...(graphBinding.plural
+					? {
+							plural:
+								graphBinding.sharedDefinitionId || binding.componentName === graphBinding.componentName
+									? (true as const)
+									: ('handed' as const),
+						}
+					: {}),
 			},
 		];
 	});

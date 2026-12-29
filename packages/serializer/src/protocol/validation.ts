@@ -259,7 +259,7 @@ export function assertProtocolViewPayload(
 		assertStringField(handle, 'hostNodeId', context);
 		assertStringField(handle, 'handleId', context);
 		assertStringField(handle, 'name', context);
-		assertOptionalBooleanField(handle, 'plural', context);
+		if (handle.plural !== 'handed') assertOptionalBooleanField(handle, 'plural', context);
 	}
 
 	for (const [index, boundary] of asyncBoundaries.entries()) {

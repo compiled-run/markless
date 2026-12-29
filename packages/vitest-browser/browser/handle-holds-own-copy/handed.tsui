@@ -1,0 +1,82 @@
+import { element, shared, state } from '@markless/core';
+
+const texts = (held: ReadonlyArray<HTMLElement>) => held.map((one) => one.textContent).join();
+
+const useTeam = shared(() => {
+	const members = element<HTMLElement[]>();
+	let label = state('team');
+	return { members, label };
+}, { scope: 'subtree' });
+
+const useAll = shared(() => {
+	const everyone = element<HTMLElement[]>();
+	return { everyone };
+});
+
+function Reads({ given }) @{
+	let said = state('');
+	<p><button data-read onClick={() => (said = texts(given))}>read</button><output>{said}</output></p>
+}
+
+function Calls({ onAsk }: { readonly onAsk: () => void }) @{ <button data-read onClick={() => onAsk()}>ask</button> }
+
+function GivesToReader({ name }: { readonly name: string }) @{
+	const marks = element<HTMLElement[]>();
+	<div data-copy={name}><b el={marks}>{name}1</b><b el={marks}>{name}2</b><Reads given={marks} /></div>
+}
+
+function GivesCallback({ name }: { readonly name: string }) @{
+	let said = state('');
+	const marks = element<HTMLElement[]>();
+	<div data-copy={name}>
+		<b el={marks}>{name}1</b><b el={marks}>{name}2</b>
+		<Calls onAsk={() => (said = texts(marks))} /><output>{said}</output>
+	</div>
+}
+
+function GivesCallbackInRows({ name }: { readonly name: string }) @{
+	let said = state('');
+	const marks = element<HTMLElement[]>();
+	<div data-copy={name}>
+		@for (const n of ['1', '2']; key n) { <section><b el={marks}>{name}{n}</b><Calls onAsk={() => (said = texts(marks))} /></section> }
+		<output>{said}</output>
+	</div>
+}
+
+function RowReads({ name }: { readonly name: string }) @{
+	let said = state('');
+	const marks = element<HTMLElement[]>();
+	<div data-copy={name}>
+		@for (const n of ['1', '2']; key n) { <button data-read el={marks} onClick={() => (said = texts(marks))}>{name}{n}</button> }
+		<output>{said}</output>
+	</div>
+}
+
+function Team({ children }) @{ const team = useTeam(); <div data-label={team.label}>{children}</div> }
+function Member({ name }: { readonly name: string }) @{ const team = useTeam(); <b el={team.members}>{name}</b> }
+function Roll() @{
+	const team = useTeam();
+	let said = state('');
+	<p><button data-read onClick={() => (said = texts(team.members))}>read</button><output>{said}</output></p>
+}
+
+function Someone({ name }: { readonly name: string }) @{ const all = useAll(); <b el={all.everyone}>{name}</b> }
+function Everyone() @{
+	const all = useAll();
+	let said = state('');
+	<p><button data-read onClick={() => (said = texts(all.everyone))}>read</button><output>{said}</output></p>
+}
+
+export default function Handed() @{
+	<main>
+		<GivesToReader name="a" /><GivesToReader name="b" />
+		<GivesCallback name="c" /><GivesCallback name="d" />
+		<GivesCallbackInRows name="e" /><GivesCallbackInRows name="f" />
+		<RowReads name="g" /><RowReads name="h" />
+		@for (const name of ['i', 'j']; key name) { <GivesToReader name={name} /> }
+		@for (const name of ['k', 'l']; key name) { <GivesCallback name={name} /> }
+		<div data-copy="m"><Team><Member name="m1" /><Member name="m2" /><Roll /></Team></div>
+		<div data-copy="n"><Team><Member name="n1" /><Member name="n2" /><Roll /></Team></div>
+		<div data-copy="o"><Someone name="o1" /><Someone name="o2" /><Everyone /></div>
+	</main>
+}

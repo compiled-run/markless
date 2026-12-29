@@ -62,7 +62,7 @@ export default function Board() @{
 
 	expect(codes(result)).toEqual([]);
 	expect(result.payloadArena.view.elementHandles).toEqual([
-		expect.objectContaining({ handleId: 'element:rowLinks', name: 'rowLinks', plural: true }),
+		expect.objectContaining({ handleId: 'element:rowLinks', name: 'rowLinks', plural: 'handed' }),
 	]);
 });
 

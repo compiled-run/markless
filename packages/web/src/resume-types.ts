@@ -525,7 +525,7 @@ export type ElementHandleRegistry = {
 	readonly get: (handleIdOrName: string, ownScope?: string) => ResumeElementHandleValue;
 	readonly register: (
 		hostNodeId: string,
-		handle: { readonly handleId: string; readonly name: string; readonly plural?: boolean },
+		handle: { readonly handleId: string; readonly name: string; readonly plural?: boolean | 'handed' },
 		element: ResumeDomElement,
 		ownerRecordId?: string,
 		graph?: unknown,

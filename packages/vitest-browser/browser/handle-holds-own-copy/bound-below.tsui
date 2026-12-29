@@ -1,0 +1,20 @@
+import { element, state } from '@markless/core';
+import { Spreads } from './spreads.tsui';
+function Part({ given, name }) @{ <i el={given}>{name}</i> }
+function Box({ children }) @{ <section>{children}</section> }
+function Counts({ name }: { readonly name: string }) @{
+	let many = state(0);
+	const marks = element<HTMLElement[]>();
+	<div data-copy={name}><b el={marks}>x</b><b el={marks}>y</b><button>r</button><u onVisible={() => (many = marks.length)}>v</u><output>{many}</output></div>
+}
+function Give({ name }: { readonly name: string }) @{
+	let said = state('');
+	const marks = element<HTMLElement[]>();
+	<div data-copy={name}>
+		<Part given={marks} name="1" /><Spreads el={marks} />
+		<Box><b el={marks}>3</b>@for (const n of ['4', '5']; key n) { <b el={marks}>{n}</b> }</Box>
+		<ul>@for (const n of ['6', '7']; key n) { <li><Part given={marks} name={n} /></li> }</ul>
+		<button onClick={() => (said = marks.map((m) => m.textContent).join(''))}>r</button><output>{said}</output>
+	</div>
+}
+export default function BoundBelow() @{ <main><Give name="a" /><Give name="b" /><Counts name="c" /><Counts name="d" /></main> }

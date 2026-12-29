@@ -1,0 +1,8 @@
+import { element, state } from '@markless/core';
+import { Named } from './named.tsui';
+
+export default function SameName() @{
+	let said = state('');
+	const marks = element<HTMLElement[]>();
+	<main><b el={marks}>p1</b><button data-p onClick={() => (said = marks.map((m) => m.textContent).join())}>r</button><output data-o>{said}</output><Named name="q" /></main>
+}

@@ -1,0 +1,11 @@
+import { element, state } from '@markless/core';
+
+export function Named({ name }: { readonly name: string }) @{
+	let said = state('');
+	const marks = element<HTMLElement[]>();
+	<div data-copy={name}>
+		<b el={marks}>{name}1</b><b el={marks}>{name}2</b>
+		<button data-read onClick={() => (said = marks.map((one) => one.textContent).join())}>read</button>
+		<output>{said}</output>
+	</div>
+}

@@ -61,6 +61,13 @@ export function materializeDomLocators(
 // an island segment would file two islands' rosters under one key.
 const HANDLE_INSTANCE_PATH = /^(?:[cp]\d+:|r:[^:]*:)+(?=shared:)/;
 const HOST_SCOPE = /r:[^:]*:|[cm]\d+:/g;
+const hostScope = (hostNodeId: string) => hostNodeId.match(HOST_SCOPE)?.join('') ?? '';
+const ROWS_ONLY = /^(?:r:[^:]*:)*$/;
+// A component's own handle holds the elements of the reader's copy, and deeper only where the handle was handed on; a shared() id names its own reach.
+function inOwnCopy(id: string, scope: string, ownScope: string, handed?: boolean): boolean {
+	const own = ownScope.replace('/', '');
+	return !id.startsWith('element:') || (scope.startsWith(own) && (handed || ROWS_ONLY.test(scope.slice(own.length))));
+}
 
 /**
  * One element per key, and a loud refusal when a key names more than one.
@@ -92,6 +99,7 @@ export function materializeElementHandles(
 		readonly keys: ReadonlyArray<string>;
 		readonly element: ResumeDomElement;
 		readonly scope: string;
+		readonly handed: boolean;
 	};
 	// One element routinely carries more than one handle - a library part binds
 	// its family's own, and the consumer binds theirs onto the same tag - so a
@@ -115,7 +123,7 @@ export function materializeElementHandles(
 	}
 	function register(
 		hostNodeId: string,
-		handle: { readonly handleId: string; readonly name: string; readonly plural?: boolean },
+		handle: { readonly handleId: string; readonly name: string; readonly plural?: boolean | 'handed' },
 		element: ResumeDomElement,
 		// The record that filed this handle, when its id is what names the rendered
 		// widget: an arm's handles reach resume in module space, so the qualified key
@@ -134,7 +142,7 @@ export function materializeElementHandles(
 				held.splice(index, 1);
 			}
 		// A component-local handle id names no instance; its host path does.
-		const scope = hostNodeId.match(HOST_SCOPE)?.join('') ?? '';
+		const scope = hostScope(hostNodeId);
 		const bare = handleId.replace(HANDLE_INSTANCE_PATH, '');
 		const keys = [...new Set([handleId, bare, handle.name, scope + handleId])];
 		// An array handle declares its plural-ness on the record, never on the key,
@@ -145,7 +153,7 @@ export function materializeElementHandles(
 			if (filed) filed.push(element);
 			else byKey.set(key, [element]);
 		}
-		held.push({ handleId, keys, element, scope });
+		held.push({ handleId, keys, element, scope, handed: handle.plural === 'handed' });
 		heldByHostId.set(hostNodeId, held);
 	}
 	// The keys that answer as a SET, declared at `element<T[]>()` and stamped on
@@ -167,11 +175,12 @@ export function materializeElementHandles(
 		if (element) register(handle.hostNodeId, handle, element);
 	}
 	// Row members come from the list's runtime: the rows on screen.
-	function rowMembers(id: string): ResumeDomElement[] {
+	function rowMembers(id: string, ownScope: string): ResumeDomElement[] {
 		const members: ResumeDomElement[] = [];
 		for (const handle of rowHandles) {
 			if (![handle.handleId, handle.handleId.replace(HANDLE_INSTANCE_PATH, ''), handle.name].includes(id))
 				continue;
+			if (!inOwnCopy(id, hostScope(handle.repeat.id), ownScope)) continue;
 			const parent = elementsByHostId.get(handle.repeat.parentHostNodeId);
 			const onScreen = parent?.__marklessRepeatRows?.get(handle.repeat.id);
 			// Until its list wires, the parent's elements as served.
@@ -199,7 +208,11 @@ export function materializeElementHandles(
 				return connectedElement(root, own[0]!.element);
 			}
 			const live = new Set<ResumeDomElement>();
-			for (const element of [...(byKey.get(id) ?? []), ...rowMembers(id)]) {
+			const held = [...heldByHostId.values()]
+				.flat()
+				.filter((entry) => entry.keys.includes(id) && inOwnCopy(id, entry.scope, ownScope, entry.handed))
+				.map((entry) => entry.element);
+			for (const element of [...held, ...rowMembers(id, ownScope)]) {
 				const connected = connectedElement(root, element);
 				if (connected) live.add(connected);
 			}

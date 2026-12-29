@@ -75,6 +75,9 @@ export function forwardedSpreadViewRecords(input: ProtocolViewPayloadInput): {
 					hostNodeId,
 					handleId: prop.graphNodeId,
 					name: prop.source,
+					...(input.semanticGraph?.graphBindings.some((binding) => binding.id === prop.graphNodeId && binding.plural)
+						? { plural: 'handed' as const }
+						: {}),
 					...stated,
 				});
 				continue;
