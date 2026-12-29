@@ -185,7 +185,7 @@ test('a callback handed on to such a component becomes a callback of the level t
 	expect(handed(wrapper, 'Wrapper', 'Flat')).toEqual([['onPick', 'graph-reference', 'onChosen']]);
 });
 
-test('a symbol of such a component names the callbacks to load first, and the one it only hands on', async () => {
+test('a symbol of such a component names the callbacks to load first, and the edge the one it only hands on', async () => {
 	const { artifacts } = await compileNamed(`type Leaf = { id: string; kids: Leaf[] };
 export function Tree({ leaf, onPick, onAsk }: { leaf: Leaf; onPick: () => void; onAsk: (id: string) => boolean }) @{
 	<div>
@@ -205,6 +205,13 @@ export function Tree({ leaf, onPick, onAsk }: { leaf: Leaf; onPick: () => void; 
 		'marklessLevelCalls(["onAsk", "onPick"], marklessLevelRun)',
 		'marklessLevelCalls(["onAsk"], marklessLevelRun)',
 		'marklessLevelCalls(["onPick"], marklessLevelRun)',
-		'marklessLevelCalls(["onPick"], marklessLevelRun, "onPick")',
+		'marklessLevelCalls(["onPick"], marklessLevelRun)',
+	]);
+	const handed = artifacts.semanticGraph.componentEdges.flatMap(({ props }) =>
+		props.flatMap((prop) => (prop.kind === 'callback' ? [[prop.name, prop.relays]] : [])),
+	);
+	expect(handed).toEqual([
+		['onPick', 'onPick'],
+		['onAsk', undefined],
 	]);
 });

@@ -29,6 +29,7 @@ import {
 	stateWriteInTemplateDiagnostic,
 	templateAsValueDiagnostic,
 } from './diagnostics.ts';
+import { memberReadPath } from './composite-reads.ts';
 import { repeatRowBindsName } from './collect-repeat.ts';
 import { callsSharedInstanceMethod, resolveSharedInstanceGraphPath } from './collect-shared.ts';
 import { getFrameworkApiForCall } from './imports.ts';
@@ -57,7 +58,7 @@ export function collectAssignment(node: AssignmentExpression, state: WalkState):
 	if (state.deviceTarget?.writesDeviceObject(target, state)) return;
 
 	state.graph.stateWrites.push({
-		target: expressionSource(target, state.source),
+		...writtenTarget(target, state),
 		...sharedScope(state),
 		...writeScope(state),
 		targetSpan: sourceSpan(target, state.filename),
@@ -88,7 +89,7 @@ export function collectUpdate(node: UpdateExpression, state: WalkState): void {
 	if (diagnoseBannedWriteSite(node, target, state)) return;
 
 	state.graph.stateWrites.push({
-		target: expressionSource(target, state.source),
+		...writtenTarget(target, state),
 		...sharedScope(state),
 		...writeScope(state),
 		targetSpan: sourceSpan(target, state.filename),
@@ -109,13 +110,13 @@ export function collectObjectAssign(node: CallExpression, state: WalkState): voi
 		return;
 	const [first, ...sources] = node.arguments;
 	if (!first) return;
-	const target = unwrapValueWrappers(first);
+	const target = unwrapPassedValue(first);
 	if (isFreshValue(target, state)) return;
 	if (target.type !== 'Identifier' && target.type !== 'MemberExpression') return;
 	if (diagnoseBannedWriteSite(node, target, state)) return;
 
 	state.graph.stateWrites.push({
-		target: expressionSource(target, state.source),
+		...writtenTarget(first, state),
 		...sharedScope(state),
 		...writeScope(state),
 		targetSpan: sourceSpan(target, state.filename),
@@ -167,7 +168,7 @@ export function collectPassedStateWrites(
 				? known
 				: known.filter((write) => !write.assumed);
 		if (writes.length === 0) return;
-		const source = expressionSource(value, state.source);
+		const source = writtenTarget(value, state).target;
 		for (const write of writes)
 			state.graph.stateWrites.push({
 				target: source + write.path.map(memberStep).join(''),
@@ -224,6 +225,28 @@ function unwrapPassedValue(node: Node): Node {
 		if (next === current) return next;
 		current = next;
 	}
+}
+
+// `boxes[1]!.cells` and `(boxes[1] as Box).cells` write `boxes[1].cells`; a link that may stop short stays as authored.
+function writtenTarget(
+	written: Node,
+	state: WalkState,
+): Pick<SemanticStateWrite, 'target' | 'authoredTarget'> {
+	let target = written;
+	// The emitted handler holds the target without parentheses around the whole of it.
+	while (target.type === 'ParenthesizedExpression') target = target.expression;
+	const authored = expressionSource(target, state.source);
+	if (state.currentCreationSite === 'computed') return { target: authored };
+	let wrapped = false;
+	for (let cursor: Node = target; ; ) {
+		const inner = unwrapPassedValue(cursor);
+		wrapped ||= inner !== cursor;
+		if (inner.type !== 'MemberExpression') break;
+		if (inner.optional) return { target: authored };
+		cursor = inner.object;
+	}
+	const path = wrapped ? memberReadPath(target, { throughTypeAssertions: true }) : null;
+	return path ? { target: path, authoredTarget: authored } : { target: authored };
 }
 
 const WHOLE_VALUE: ReadonlyArray<ParameterWrite> = [{ path: [], assumed: true }];
@@ -364,7 +387,7 @@ export function moduleFunctionWrites(state: WalkState): FunctionWritesAnalysis {
 // The argument names component state directly, not a handler local of the same name.
 // Names are checked before the local-shadowing check, which analyzes the whole module.
 function passedState(value: Node, state: WalkState): 'writable' | 'read-only' | null {
-	const source = expressionSource(value, state.source);
+	const source = writtenTarget(value, state).target;
 	if (repeatRowBindsName(source, state)) {
 		if (writeThroughLocal(value, state, 'call')) return null;
 		return rowWriteScope(value, state).rowRepeatId !== undefined ? 'writable' : null;
@@ -410,7 +433,7 @@ export function collectCollectionCall(node: CallExpression, state: WalkState): v
 	if (!method || !isMutatingCollectionMethod(method)) return;
 
 	const target = unwrapChainExpression(callee.object);
-	if (callsSharedInstanceMethod(target, method, state)) return;
+	if (callsSharedInstanceMethod(unwrapPassedValue(target), method, state)) return;
 	if (isFreshValue(target, state)) return;
 	if (diagnoseBannedWriteSite(node, target, state)) return;
 
@@ -428,7 +451,7 @@ export function collectCollectionCall(node: CallExpression, state: WalkState): v
 	}
 
 	state.graph.stateWrites.push({
-		target: expressionSource(target, state.source),
+		...writtenTarget(target, state),
 		...sharedScope(state),
 		...writeScope(state),
 		targetSpan: sourceSpan(target, state.filename),
@@ -508,7 +531,7 @@ export function collectDelete(node: UnaryExpression, state: WalkState): void {
 	if (diagnoseBannedWriteSite(node, target, state)) return;
 
 	state.graph.stateWrites.push({
-		target: expressionSource(argument, state.source),
+		...writtenTarget(argument, state),
 		...sharedScope(state),
 		...writeScope(state),
 		targetSpan: sourceSpan(argument, state.filename),
@@ -1134,7 +1157,7 @@ function indexedRowWrite(
 	state: WalkState,
 ): { readonly rowRepeatId: string; readonly rowItemPath: ReadonlyArray<string> } | null {
 	const itemPath: string[] = [];
-	let cursor = target;
+	let cursor = unwrapPassedValue(target);
 	while (cursor.type === 'MemberExpression') {
 		const segment = memberKey(cursor);
 		if (segment === null) {
@@ -1142,7 +1165,7 @@ function indexedRowWrite(
 			return rowRepeatId ? { rowRepeatId, rowItemPath: itemPath } : null;
 		}
 		itemPath.unshift(segment);
-		cursor = cursor.object;
+		cursor = unwrapPassedValue(cursor.object);
 	}
 	return null;
 }
@@ -1176,14 +1199,8 @@ export function sameReference(left: Node, right: Node, semantic: ModuleSemantics
 }
 
 function writeTargetRootIdentifier(target: Node): Identifier | null {
-	let cursor = target;
-	for (;;) {
-		if (cursor.type === 'Identifier') return cursor;
-		if (cursor.type === 'MemberExpression') cursor = cursor.object;
-		else if (cursor.type === 'ChainExpression' || cursor.type === 'TSNonNullExpression')
-			cursor = cursor.expression;
-		else return null;
-	}
+	const root = readRoot(target);
+	return root.type === 'Identifier' ? root : null;
 }
 
 function sharedScope(state: WalkState): { readonly sharedDefinitionId?: string } {

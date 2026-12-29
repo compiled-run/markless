@@ -435,7 +435,22 @@ function directDeriveRootGraphNodeIds(
 				]),
 			].join('\n'),
 		),
+		...rowFunctionSharedNodeIds(input, componentName),
 	]);
+}
+
+// The shared values a row reads only inside a function of the component it calls.
+export function rowFunctionSharedNodeIds(input: PublicRenderModuleInput, componentName: string): string[] {
+	const shared = new Set(
+		input.semanticGraph.graphBindings.flatMap((binding) =>
+			binding.sharedDefinitionId === undefined ? [] : [binding.id],
+		),
+	);
+	return (input.semanticGraph.rowLocalReads ?? []).flatMap((local) =>
+		local.componentName === componentName
+			? local.reads.flatMap(({ graphNodeId }) => (shared.has(graphNodeId) ? [graphNodeId] : []))
+			: [],
+	);
 }
 
 /**
@@ -460,6 +475,7 @@ export function componentSeedCellIndexes(
 			componentName,
 			authoredResidueSources(chunks).join('\n'),
 		),
+		...withDerivedReads(input, rowFunctionSharedNodeIds(input, componentName)),
 	]);
 	return input.protocolState.cells.flatMap((cell, index) =>
 		owned.seedCellIndexes.includes(index) ||
