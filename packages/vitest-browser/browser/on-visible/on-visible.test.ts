@@ -4,6 +4,7 @@ import VisibleArmOpen from './visible-arm-open.tsui';
 import VisibleArm from './visible-arm.tsui';
 import VisibleCallback from './visible-callback.tsui';
 import VisiblePage from './visible-page.tsui';
+import VisibleRowNames from './visible-row-names.tsui';
 import VisibleRows from './visible-rows.tsui';
 
 // Nothing here scrolls or moves the pointer: each handler has to run because its element is on screen.
@@ -24,7 +25,21 @@ for (const mode of ['csr', 'ssr'] as const) {
 			mode === 'csr' ? csr(VisibleCallback) : (await renderSSR(VisibleCallback)).container,
 		rows: async () =>
 			mode === 'csr' ? csr(VisibleRows) : (await renderSSR(VisibleRows)).container,
+		names: async () =>
+			mode === 'csr' ? csr(VisibleRowNames) : (await renderSSR(VisibleRowNames)).container,
 	};
+
+	test(`${mode}: onVisible in an @for hands each row's handler that row's own item`, async () => {
+		const container = await mount.names();
+		const names = ['Agatha', 'Basil', 'Edna', 'Rupert', 'Zed'];
+		const shown = (list: string) => container.querySelector(`output[data-${list}]`)?.textContent;
+		await expect.poll(() => shown('fixed')).toBe(names.join(' '));
+		await expect.poll(() => shown('changing')).toBe('a b c');
+		await expect.poll(() => shown('handed')).toBe(names.join(' '));
+		await expect
+			.poll(() => shown('nested'))
+			.toBe(names.flatMap((name) => ['a', 'b', 'c'].map((id) => name + id)).join(' '));
+	});
 
 	test(`${mode}: onVisible on a lone element runs once it is on screen, before any input`, async () => {
 		const container = await mount.page();

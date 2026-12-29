@@ -1,0 +1,37 @@
+import { state } from '@markless/core';
+
+const NAMES = ['Edna', 'Basil', 'Rupert', 'Agatha', 'Zed'];
+
+function Watched({ name, onSeen }: { readonly name: string; readonly onSeen: () => void }) @{
+	<b onVisible={onSeen}>{name}</b>
+}
+
+export default function VisibleRowNames() @{
+	let fixed = state<string[]>([]);
+	let kept = state([{ id: 'a' }, { id: 'b' }, { id: 'c' }]);
+	let changing = state<string[]>([]);
+	let handed = state<string[]>([]);
+	let nested = state<string[]>([]);
+	<main>
+		<div>
+			@for (const name of NAMES; key name) { <p onVisible={() => fixed.push(name)}>{name}</p> }
+		</div>
+		<div>
+			@for (const row of kept; key row.id) { <p onVisible={() => changing.push(row.id)}>{row.id}</p> }
+		</div>
+		<div>
+			@for (const name of NAMES; key name) { <p><Watched {name} onSeen={() => handed.push(name)} /></p> }
+		</div>
+		<div>
+			@for (const name of NAMES; key name) {
+				<section>
+					@for (const row of kept; key row.id) { <i onVisible={() => nested.push(name + row.id)}>{row.id}</i> }
+				</section>
+			}
+		</div>
+		<output data-fixed>{fixed.map(String).sort().join(' ')}</output>
+		<output data-changing>{changing.map(String).sort().join(' ')}</output>
+		<output data-handed>{handed.map(String).sort().join(' ')}</output>
+		<output data-nested>{nested.map(String).sort().join(' ')}</output>
+	</main>
+}

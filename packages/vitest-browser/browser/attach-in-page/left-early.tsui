@@ -1,0 +1,11 @@
+export default function LeftEarly() @{
+	<main>
+		<b attach={(host) => { host.textContent = 'on'; return () => { host.textContent = 'off'; }; }}>first</b>
+		<i attach={async (host) => {
+			host.textContent = 'waiting';
+			await new Promise((go) => host.addEventListener('go', go));
+			return () => { host.textContent = 'off'; };
+		}}>second</i>
+		<u attach={(host) => { host.textContent = 'on'; }}>third</u>
+	</main>
+}

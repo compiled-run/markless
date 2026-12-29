@@ -1372,7 +1372,7 @@ function behaviorGraphAccess(
 	// An inline attach function carries no runtime shared instance either, so a method it calls is inlined as a handler's is.
 	const inlined = inlineSharedMethodCalls(authored.functionSource, input.semanticGraph, semanticsReader);
 	const source = inlined.source;
-	const spans = [sourceSpan, ...inlined.spans];
+	const spans = [sourceSpan, ...inlined.spans, ...(authored.functionDefinitionSpans ?? [])];
 	const named = <T extends LoweredStateRead | LoweredStateWrite>(records: ReadonlyArray<T> | undefined) =>
 		withInlinedNames(records, inlined.renames, semanticsReader);
 	const reads = eventReads(named(input.stateLowering?.reads), spans, source, semanticsReader);
