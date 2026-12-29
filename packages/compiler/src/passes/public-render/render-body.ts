@@ -6,7 +6,7 @@ import type {
 	SemanticElementRosterPosition,
 } from '../../artifacts.ts';
 import { leadingName, namesIn } from '../../artifact-helpers/names.ts';
-import { childNodes, getIdentifierName, type FunctionNode } from '../../ast/nodes.ts';
+import { childNodes, getIdentifierName, walkNode, type FunctionNode } from '../../ast/nodes.ts';
 import { patternIdentifiers } from '../../ast/patterns.ts';
 import { expressionSource } from '../../ast/source.ts';
 import { authoredPlace, definitionPlace } from './authored-place.ts';
@@ -25,7 +25,7 @@ import {
 } from '../semantic-graph/collect-shared.ts';
 import { sharedInstanceValuesMapSource } from './shared-seed-pass.ts';
 import { splitStaticGraphPath } from '../../artifact-helpers/graph-paths.ts';
-import { sharedInstancePreludeLines } from './residue-reader.ts';
+import { sharedInstanceBodyLines, sharedInstancePreludeLines } from './residue-reader.ts';
 import type { PublicRenderRoot } from './types.ts';
 import { isRootStatement } from './template.ts';
 
@@ -92,6 +92,8 @@ export function renderBodyLines(
 	const computedBindings = componentBindingMap(input, 'computed', rootInfo.componentName);
 	const sharedInstanceNames = sharedInstanceLocalNames(input.semanticGraph, rootInfo.componentName);
 	const lines: string[] = [...moduleStorageLines];
+	const carried: Node[] = [];
+	const dropped: Array<{ readonly at: number; readonly names: ReadonlyArray<string> }> = [];
 	const stateChanges = (input.semanticGraph.bodyStateChanges ?? []).filter(
 		({ componentName }) => componentName === rootInfo.componentName,
 	);
@@ -168,16 +170,18 @@ export function renderBodyLines(
 			continue;
 		}
 		if (isLoweredFrameworkDeclaration(statement)) continue;
-		if (isSharedInstanceDeclaration(statement, sharedInstanceNames)) continue;
 		if (
+			isSharedInstanceDeclaration(statement, sharedInstanceNames) ||
 			isSharedInstancePathAliasDeclaration(
 				statement,
 				input.semanticGraph.aliases ?? [],
 				sharedInstanceNames,
 				rootInfo.componentName,
 			)
-		)
+		) {
+			dropped.push({ at: lines.length, names: boundNames(statement) });
 			continue;
+		}
 
 		const seedLine = sharedStateSeedLine(
 			statement,
@@ -195,7 +199,8 @@ export function renderBodyLines(
 		if (isSharedInstanceAssignment(statement, input, sharedInstanceNames)) continue;
 
 		const source = expressionSource(statement, input.source.source);
-		if (source)
+		if (source) {
+			carried.push(statement);
 			lines.push(
 				stripAuthoredStatements(source, {
 					filename: input.source.filename,
@@ -203,6 +208,7 @@ export function renderBodyLines(
 					...authoredPlace(input, statement.start),
 				}),
 			);
+		}
 		const change = stateChanges.find(({ start }) => start === statement.start);
 		if (change) lines.push(...derivedAgainLines(derived, change.graphNodeIds));
 	}
@@ -210,7 +216,39 @@ export function renderBodyLines(
 		if (!derivedSharedComputed) lines.push(...bodySharedComputedLines);
 		lines.push(...rootLines);
 	}
+	const taken = new Set([...calledNames(carried), ...carried.flatMap(boundNames)]);
+	const shared = sharedInstanceBodyLines(
+		input.semanticGraph,
+		rootInfo.componentName,
+		carried.map((statement) => expressionSource(statement, input.source.source)).join('\n'),
+		(graphNodeId, path) =>
+			`marklessSsrReadPublicPath(${stateValuesName}.get(${JSON.stringify(graphNodeId)}), ${JSON.stringify(path)})`,
+	).filter(({ name }) => !taken.has(name));
+	for (const { at, names } of [...dropped].reverse())
+		lines.splice(at, 0, ...shared.flatMap(({ name, line }) => (names.includes(name) ? [line] : [])));
+	const declared = new Set(dropped.flatMap(({ names }) => names));
+	// A definition read under its own name has no declaration in the body.
+	lines.splice(
+		moduleStorageLines.length,
+		0,
+		...shared.flatMap(({ name, line }) => (declared.has(name) ? [] : [line])),
+	);
 	return indentLines(lines);
+}
+
+function boundNames(statement: Node): string[] {
+	return statement.type === 'VariableDeclaration'
+		? statement.declarations.flatMap(({ id }) => patternIdentifiers(id).map(({ name }) => name))
+		: [];
+}
+
+function calledNames(statements: ReadonlyArray<Node>): ReadonlySet<string> {
+	const names = new Set<string>();
+	for (const statement of statements)
+		walkNode(statement, (node) => {
+			if (node.type === 'CallExpression' && node.callee.type === 'Identifier') names.add(node.callee.name);
+		});
+	return names;
 }
 
 // `s.disabled = disabled` in a component body seeds the widget's shared

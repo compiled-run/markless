@@ -567,6 +567,31 @@ export function sharedInstancePreludeLines(
 	];
 }
 
+/** The shared names `text` reads, declared for a render body: an instance reads its members when asked, so it shows a value set after it. */
+export function sharedInstanceBodyLines(
+	semanticGraph: PublicRenderModuleInput['semanticGraph'],
+	componentName: string,
+	text: string,
+	readSource: (graphNodeId: string, path: ReadonlyArray<string>) => string,
+): ReadonlyArray<{ readonly name: string; readonly line: string }> {
+	const none: ReadonlySet<string> = new Set();
+	return [
+		...sharedInstanceReads(semanticGraph, componentName, text, none).map(({ localName, members }) => ({
+			name: localName,
+			line: `const ${localName} = {${members
+				.map(
+					({ name, graphNodeId, path }) =>
+						`get ${JSON.stringify(name)}() { return ${readSource(graphNodeId, path)}; }`,
+				)
+				.join(', ')}};`,
+		})),
+		...sharedPathNames(semanticGraph, componentName, text, none).map(({ name, graphNodeId, path }) => ({
+			name,
+			line: `const ${name} = ${readSource(graphNodeId, path)};`,
+		})),
+	];
+}
+
 /** The body names this text reads that stand for a path in a shared instance (`const won = trophies.won`). */
 function sharedPathNames(
 	semanticGraph: PublicRenderModuleInput['semanticGraph'],

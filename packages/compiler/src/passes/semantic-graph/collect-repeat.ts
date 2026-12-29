@@ -248,6 +248,7 @@ export function collectKeyedRepeat(node: JSXForExpression, state: WalkState): nu
 					readSource: read.source,
 					readKind: read.kind,
 					readBy: reactiveRead ? 'row' : 'list',
+					...(read.inFunction ? { inFunction: true } : {}),
 					nested: Boolean(enclosing),
 					filename: state.filename,
 				}),
