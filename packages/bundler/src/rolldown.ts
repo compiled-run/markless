@@ -358,6 +358,9 @@ export function createMarklessRolldownPlugin(input: {
 			deliverStylesheetsInDocuments: () => {
 				internalOptions.documentStylesheets = true;
 			},
+			writeBuildFactsBeside: (outDir: string) => {
+				internalOptions.buildFactsBeside = outDir;
+			},
 			declareServerOnlyProps: (
 				resolve: InternalMarklessRolldownOptions['serverOnlyProps'],
 			) => {
@@ -628,7 +631,10 @@ export function createMarklessRolldownPlugin(input: {
 					`Markless emitted chunks that import specifiers its import map does not resolve to an emitted chunk: ${unmapped.join(', ')}. A plugin changed chunk code or file names after the Markless finalize pass. ${DEBUGGING_PLAYBOOK_HINT}`,
 				);
 			if (output.dir) {
-				await writeBuildFacts(output.dir, withAbsentFactsEmpty(clientBuildFacts));
+				await writeBuildFacts(
+					internalOptions.buildFactsBeside ?? output.dir,
+					withAbsentFactsEmpty(clientBuildFacts),
+				);
 			}
 			clientBuildFacts = factsForLaterEnvironments(clientBuildFacts);
 		},
