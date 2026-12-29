@@ -833,6 +833,7 @@ export function createRuntimeGraph(input: RuntimeGraphInput): RuntimeGraph {
 
 	const runFlush = async (): Promise<void> => {
 		const holdsAtStart = flushHolds;
+		const failures: unknown[] = [];
 		moveFlush(FLUSH_RUNNING);
 
 		try {
@@ -846,7 +847,6 @@ export function createRuntimeGraph(input: RuntimeGraphInput): RuntimeGraph {
 					const pending = dirtyPaths.splice(0);
 					const ranSubscriptions = new Set<string>();
 					const commits: RuntimeGraphCommit[] = [];
-					const failures: unknown[] = [];
 					if (import.meta.env?.DEV) startLoadingCode(dueSubscriptions(pending, 0, subscriptionSequence));
 					// A subscription added mid-pass runs after every older one, as an appended entry would.
 					for (
@@ -887,10 +887,7 @@ export function createRuntimeGraph(input: RuntimeGraphInput): RuntimeGraph {
 						for (const landed of await Promise.allSettled(landing))
 							if (landed.status === 'rejected') failures.push(landed.reason);
 					}
-					if (failures.length > 0) {
-						await notifyJournalListeners().catch((error: unknown) => failures.push(error));
-						throw failures[0];
-					}
+					if (failures.length > 0) break;
 				}
 			} finally {
 				try {
@@ -900,7 +897,12 @@ export function createRuntimeGraph(input: RuntimeGraphInput): RuntimeGraph {
 				}
 			}
 
-			await notifyJournalListeners();
+			try {
+				await notifyJournalListeners();
+			} catch (error) {
+				failures.push(error);
+			}
+			if (failures.length > 0) throw failures[0];
 		} finally {
 			pass = undefined;
 			// A tail write's own microtask found this pass still active, so the pass end wakes it.

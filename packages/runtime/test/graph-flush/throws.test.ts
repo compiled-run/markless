@@ -93,6 +93,47 @@ test('a subscription that throws leaves the change of another one on time, and i
 	expect(graph.peekFlushPhase!()).toBe(IDLE);
 });
 
+test('a write a listener makes after a failed subscription still reaches the computed that reads it', async () => {
+	const boom = new Error('subscription boom');
+	const graph = createRuntimeGraph({
+		cells: [
+			{ graphNodeId: 'state:a', value: 0 },
+			{ graphNodeId: 'state:b', value: 0 },
+		],
+		computed: [
+			{
+				graphNodeId: 'computed:twice',
+				dependencies: [{ graphNodeId: 'state:b', path: [] }],
+				compute: (read) => Number(read('state:b', [])) * 2,
+			},
+		],
+		reconcile: createDerivedReconcilePlane,
+	});
+	const shown: unknown[] = [];
+	graph.subscribe({ id: 'twice', graphNodeId: 'computed:twice', run: (value) => void shown.push(value) });
+	graph.subscribe({
+		id: 'text',
+		graphNodeId: 'state:a',
+		run: (value) => ({ type: 'setText', locator: 'state:a', value }),
+	});
+	graph.subscribe({
+		id: 'throws',
+		graphNodeId: 'state:a',
+		run() {
+			throw boom;
+		},
+	});
+	expect(graph.read('computed:twice')).toBe(0);
+	graph.subscribeJournal(() => graph.write({ graphNodeId: 'state:b', value: 2 }));
+
+	graph.write({ graphNodeId: 'state:a', value: 1 });
+	await expect(graph.flush()).rejects.toBe(boom);
+	await macrotask();
+
+	expect(shown).toEqual([4]);
+	expect(graph.hasPendingFlush!()).toBe(false);
+});
+
 test('settleBaselines throwing at the pass end surfaces its own error and leaves the flush idle', async () => {
 	const boom = new Error('baseline boom');
 	let settles = 0;
