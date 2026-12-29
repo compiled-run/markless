@@ -470,6 +470,9 @@ export type SemanticComponentPropDeclaration = {
 	readonly sourceSpan: SourceSpan;
 };
 
+/** What a callback prop hands back to its component: the states it writes, and the computeds over them that it is handed, each with the path handed. */
+export type HandsBack = { readonly states: ReadonlyArray<string>; readonly computeds: ReadonlyArray<ReadonlyArray<string>> };
+
 export type SemanticComponentPropBinding =
 	| {
 			readonly name: string;
@@ -499,6 +502,8 @@ export type SemanticComponentPropBinding =
 			readonly nativeParameters?: ReadonlyArray<string>;
 			/** An opaque prop's value as a tree, collected for native builds only (`nativeFacts`). */
 			readonly nativeExpression?: SemanticExpression;
+			/** The states this callback writes that its component is also handed, where it may store something else than its argument. */
+			readonly handsBack?: HandsBack;
 			// `@catch (error, reset)` reset names a callback prop's own source calls, with the boundary each resets.
 			readonly catchResets?: ReadonlyArray<{
 				readonly name: string;
@@ -3401,6 +3406,8 @@ export type PlannedSymbol =
 			readonly seesFieldAtEvent?: true;
 			/** And notes its event on the states it writes. */
 			readonly notesFieldWrites?: true;
+			/** A write to one of these states counts as a change to what its component was handed, even one that leaves it as it was. */
+			readonly handsBack?: HandsBack;
 			/** `ExtractedCaptureSymbol.levelRows`. */
 			readonly levelRows?: LevelRows;
 	  }
