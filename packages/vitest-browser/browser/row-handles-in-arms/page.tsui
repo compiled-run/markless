@@ -47,9 +47,29 @@ function InTry() @{
 	</section>
 }
 
+function TwoInARow() @{
+	let open = state(true);
+	let tags = state(['x1', 'x2']);
+	let said = state('');
+	const cells = element<HTMLElement[]>();
+	<section data-list="two">
+		@if (open) {
+			<ul>
+				@for (const tag of tags; key tag) {
+					<li><b el={cells}>{tag}</b><i el={cells}>{tag}!</i></li>
+				}
+			</ul>
+		}
+		<button type="button" data-flip onClick={() => (open = !open)}>flip</button>
+		<button type="button" data-read onClick={() => (said = `read ${texts(cells)}`)}>read</button>
+		<output>{said}</output>
+	</section>
+}
+
 export default function Page() @{
 	<main>
 		<InIf />
+		<TwoInARow />
 		<InTry />
 	</main>
 }

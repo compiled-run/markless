@@ -37,6 +37,16 @@ for (const mode of ['served', 'drawn in the browser'] as const) {
 		await holds('x1,x2,x3,x4');
 	});
 
+	test(`${mode}: two elements of a row in an @if share one handle`, async () => {
+		const { press, rows, holds } = await show('two');
+		await holds('x1,x1!,x2,x2!');
+		press('flip');
+		await expect.poll(rows).toBe('');
+		press('flip');
+		await expect.poll(rows).toBe('x1x1!,x2x2!');
+		await holds('x1,x1!,x2,x2!');
+	});
+
 	test(`${mode}: a list in a @try`, async () => {
 		const { press, rows, holds } = await show('try');
 		await expect.poll(rows).toBe('a1,b1');

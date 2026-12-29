@@ -209,23 +209,21 @@ export function materializeElementHandles(
 		deleteHost,
 		...((typeof __MARKLESS_ROW_HANDLES__ === 'undefined' || __MARKLESS_ROW_HANDLES__) && {
 			registerRows(repeats: ReadonlyArray<ResumeKeyedRepeatRecord>) {
-				for (const repeat of repeats)
-					for (const handle of repeat.rowElementHandles ?? []) {
-						// The arm's next showing files its list under the same ids.
-						if (
-							rowHandles.some(
-								(held) =>
-									held.handleId === handle.handleId &&
-									held.repeat.id === repeat.id &&
-									held.repeat.parentHostNodeId === repeat.parentHostNodeId,
-							)
+				for (const repeat of repeats) {
+					// The arm's next showing files its list under the same ids.
+					if (
+						rowHandles.some(
+							(held) => held.repeat.id === repeat.id && held.repeat.parentHostNodeId === repeat.parentHostNodeId,
 						)
-							continue;
+					)
+						continue;
+					for (const handle of repeat.rowElementHandles ?? []) {
 						rowHandles.push({ ...handle, repeat });
 						if (handle.plural)
 							for (const key of [handle.handleId, handle.handleId.replace(HANDLE_INSTANCE_PATH, ''), handle.name])
 								pluralKeys.add(key);
 					}
+				}
 			},
 		}),
 	};
