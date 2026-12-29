@@ -97,6 +97,8 @@ export function Grid() @{
 	let tagged = state([{ tags: new Set([{ on: false }]) }]);
 	let indexed = state([{ byId: new Map([['a', { on: false }]]) }]);
 	let named = state({ first: { on: false } });
+	let slots = state({ 0: { on: false }, length: 1 });
+	let mixed = state<any[]>([new Map(), [{ on: false }]]);
 	<div>
 		<output>{halls[0].rows[0].seats[0].taken ? 'x' : 'o'}</output>
 		<output>{grid[1][0].on ? 'x' : 'o'}</output>
@@ -418,6 +420,7 @@ test.each([
 	[`const copy = Array.from(grid[0]); copy[0].on = true;`, 'holds from "grid[0]"'],
 	[`for (const c of grid[0].toReversed().values()) c.on = true;`, 'holds from "grid[0]"'],
 	[`for (const c of Object.values(named)) c.on = true;`, 'listed by Object.values()'],
+	[`for (const c of Array.from(slots)) c.on = true;`, 'is an array'],
 ])('%s, which no state path can name, warns', async (body, reason) => {
 	const result = await compileGrid(body);
 	expect(errors(result)).toEqual([]);
@@ -436,4 +439,18 @@ test('Array.from a list the page does not hold is plain', async () => {
 	expect(errors(result)).toEqual([]);
 	expect(warnings(result)).toEqual([]);
 	expect(result.stateLowering.writes).toEqual([]);
+});
+
+test('a loop over one part of a list is judged by that part, not by a Map beside it', async () => {
+	const result = await compileGrid(`for (const c of mixed[1]) c.on = true;`);
+	expect([...errors(result), ...warnings(result)]).toEqual([]);
+	expect(result.stateLowering.writes).toHaveLength(1);
+});
+
+test('a loop over Array.from a whole state list writes its elements', async () => {
+	const result = await compileGrid(`for (const hall of Array.from(halls)) hall.name = 'x';`);
+	expect([...errors(result), ...warnings(result)]).toEqual([]);
+	expect(result.stateLowering.writes).toContainEqual(
+		expect.objectContaining({ graphNodeId: 'state:halls', through: expect.objectContaining({ element: true, path: ['name'] }) }),
+	);
 });

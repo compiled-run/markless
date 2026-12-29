@@ -381,8 +381,12 @@ function elementOrigin(
 	const copied = copiedByArrayFrom(collectionNode, state);
 	if (copied) {
 		const element = elementOrigin(copied, binding, state, trail);
-		if (element.kind !== 'plain') trail.warns = true;
-		return element;
+		if (element.kind === 'plain') return element;
+		trail.warns = true;
+		// Array.from also takes a value with a length, which has no list to write in.
+		if (element.kind !== 'element' || element.enclosing.length > 0 || shapeAt(element.collection, copied, state) === 'array')
+			return element;
+		return { kind: 'untracked', reason: 'nested-unknown', source: element.collection };
 	}
 	const collection = originOfExpression(collectionNode, state, trail);
 	if (collection.kind === 'plain') return collection;
@@ -715,15 +719,19 @@ function onlyArgumentOf(
 }
 
 function pathShape(target: string, at: Node, state: WalkState): ValueShape {
+	return splitStaticGraphPath(target).length > 1 ? shapeAt(target, at, state) : 'unknown';
+}
+
+function shapeAt(target: string, at: Node, state: WalkState): ValueShape {
 	const semantic = state.semantic();
 	const node = semantic.nodeAt(at.start);
 	const [root, ...keys] = splitStaticGraphPath(target);
-	if (!node || !root || keys.length === 0) return 'unknown';
+	if (!node || !root) return 'unknown';
 	return stateValueShape(
 		semantic,
 		root,
 		semantic.scopeOf(node),
-		keys.map((key) => (/^\d+$/.test(key) ? { element: true as const } : { property: key })),
+		keys.map((key) => (/^\d+$/.test(key) ? { element: true as const, at: Number(key) } : { property: key })),
 	);
 }
 
