@@ -69,6 +69,10 @@ export default function Page() @{
 		'<ul data-spot>@for (const icon of icons; key icon) { <li>{icon}</li> }</ul>',
 		"const icons = computed(() => (mode === 'night' ? ['moon', 'stars'] : ['sun']));",
 	),
+	menu: pageSource(
+		`<select data-select value={mode} onChange={(event) => (mode = event.currentTarget.value)}><option value="day">Day</option><option value="night">Night</option></select>
+		<input type="checkbox" checked={mode === 'night'} onChange={(event) => (mode = event.currentTarget.checked ? 'night' : 'day')} />`,
+	),
 	plain: `export default function Page() @{
 	<main><p data-spot>Plain page</p></main>
 }
@@ -377,6 +381,24 @@ for (const browserType of [chromium, webkit])
 				expect(opened.errors).toEqual([]);
 			} finally {
 				await opened.context.close();
+			}
+		}, 60_000);
+
+		test('a menu and a tick box that show the saved value still show it after a reload', async () => {
+			const { context, page, errors } = await open(browser, 'menu', 'night', profiles[0]!);
+			try {
+				const shown = () =>
+					page.evaluate(() => [document.querySelector('select')!.value, document.querySelector('input')!.checked, localStorage.getItem('mode')]);
+				expect(await shown()).toEqual(['night', true, 'night']);
+				await page.reload({ waitUntil: 'load' });
+				await page.evaluate(() => new Promise((done) => setTimeout(() => requestAnimationFrame(done), 100)));
+				expect(await shown()).toEqual(['night', true, 'night']);
+				await page.locator('[data-read]').click();
+				await expect.poll(() => page.locator('[data-seen]').textContent()).toBe('night');
+				expect(await shown()).toEqual(['night', true, 'night']);
+				expect(errors).toEqual([]);
+			} finally {
+				await context.close();
 			}
 		}, 60_000);
 
