@@ -532,6 +532,8 @@ export type ElementHandleRegistry = {
 		graph?: unknown,
 	) => void;
 	readonly deleteHost: (hostNodeId: string) => void;
+	/** Takes the row handles of the lists an arm shows; absent from an app that binds none in a row. */
+	readonly registerRows?: (repeats: ReadonlyArray<ResumeKeyedRepeatRecord>) => void;
 };
 export type ResumePreparedCore = {
 	readonly elementsByHostId: Map<string, ResumeDomElement>;
