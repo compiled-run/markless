@@ -161,6 +161,7 @@ export type InlineResumerSourceVariants = {
 	readonly earlyPolicy?: string;
 	/** The form field capture, minified. */
 	readonly fieldCapture?: string;
+	readonly refilledFields?: string;
 	/** The in-place POST submit check, minified. */
 	readonly inPlaceCheck?: string;
 	/** The in-place GET submit check, minified. */

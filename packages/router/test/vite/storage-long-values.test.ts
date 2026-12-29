@@ -119,6 +119,9 @@ const storageCookies = async (context: BrowserContext) =>
 			.filter((cookie) => cookie.name.startsWith(storageCookieName('')))
 			.map((cookie) => [cookie.name, decodeURIComponent(cookie.value)]),
 	);
+// WebKit's own cookie list follows the page's document.cookie a moment later.
+const storageCookie = (context: BrowserContext, key: string) =>
+	expect.poll(async () => (await storageCookies(context))[storageCookieName(key)]);
 const cookieLine = async (context: BrowserContext) =>
 	`Cookie: ${(await context.cookies()).map((cookie) => `${cookie.name}=${cookie.value}`).join('; ')}\r\n`.length;
 
@@ -178,7 +181,7 @@ for (const mode of ['build', 'dev'] as const)
 						await save(page, 'note', `${long}more`);
 						expect(await storageCookies(context)).not.toHaveProperty(storageCookieName('note'));
 						await save(page, 'note', 'short again');
-						expect(await storageCookies(context)).toMatchObject({ [storageCookieName('note')]: 'short again' });
+						await storageCookie(context, 'note').toBe('short again');
 						await page.goto('/note', { waitUntil: 'commit' });
 						await shows(page, 'p[data-note]', 'short again');
 					});
@@ -194,7 +197,7 @@ for (const mode of ['build', 'dev'] as const)
 						await shows(page, 'p[data-note]', long);
 						await save(page, 'theme', 'dark');
 						expect(await local(page, 'note')).toBe(long);
-						await expect.poll(async () => (await storageCookies(context))[storageCookieName('note')]).toBe(undefined);
+						await storageCookie(context, 'note').toBe(undefined);
 					});
 				});
 
@@ -209,7 +212,7 @@ for (const mode of ['build', 'dev'] as const)
 						for (const index of drafts) await shows(page, `p[data-d${index}]`, `${index}`.repeat(3400));
 						await open(page, '/note');
 						await save(page, 'theme', 'dark');
-						expect(await storageCookies(context)).toMatchObject({ [storageCookieName('theme')]: 'dark' });
+						await storageCookie(context, 'theme').toBe('dark');
 						expect(await cookieLine(context)).toBeLessThan(HEADER_LINE);
 					});
 				});
@@ -246,7 +249,7 @@ for (const mode of ['build', 'dev'] as const)
 						const long = 'two tabs '.repeat(700);
 						await save(first, 'note', long);
 						await shows(second, 'p[data-note]', long);
-						expect(await storageCookies(context)).not.toHaveProperty(storageCookieName('note'));
+						await storageCookie(context, 'note').toBe(undefined);
 						for (const page of [first, second]) {
 							await open(page, '/note');
 							await shows(page, 'p[data-note]', long);
@@ -285,9 +288,7 @@ for (const mode of ['build', 'dev'] as const)
 						await set(page, 'note', 'second');
 						await shows(page, 'p[data-note]', 'second');
 						const long = 'refused '.repeat(1000);
-						await expect
-							.poll(async () => (await storageCookies(context))[storageCookieName('note')])
-							.toBe('second');
+						await storageCookie(context, 'note').toBe('second');
 						await set(page, 'note', long);
 						await shows(page, 'p[data-note]', long);
 						if (mode === 'dev') await expect.poll(() => warnings.length).toBe(2);

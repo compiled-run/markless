@@ -8,6 +8,7 @@ import { startBuiltServer, type BuiltServer } from '../../../../scripts/test-uti
 import { dialogFocus } from './found-defects/dialog-focus.ts';
 import { libraryFields } from './found-defects/typing/library-fields.ts';
 import { numberFields } from './found-defects/typing/number-fields.ts';
+import { refilledFields } from './found-defects/typing/refilled-fields.ts';
 import { refusedCallbacks } from './found-defects/typing/refused-callbacks.ts';
 import { refusedChoices } from './found-defects/typing/refused-choices.ts';
 import { buildProduction, visitPage, writeSharedApp } from './found-defects/write-shared-app.ts';
@@ -20,7 +21,7 @@ let root: string;
 let app: BuiltServer;
 
 beforeAll(async () => {
-	root = await writeSharedApp('markless-typing-into-fields-', [libraryFields, numberFields, dialogFocus, refusedChoices, refusedCallbacks]);
+	root = await writeSharedApp('markless-typing-into-fields-', [libraryFields, numberFields, dialogFocus, refusedChoices, refusedCallbacks, refilledFields]);
 	await buildProduction(root);
 	app = await startBuiltServer(join(root, '.output/server/index.mjs'), {
 		env: { PATH: process.env.PATH, HOST: '127.0.0.1' },
@@ -54,4 +55,5 @@ describe.each([
 	dialogFocus.tests(served);
 	refusedChoices.tests(served);
 	refusedCallbacks.tests(served);
+	refilledFields.tests(served);
 });
