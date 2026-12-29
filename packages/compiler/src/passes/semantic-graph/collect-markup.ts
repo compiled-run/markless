@@ -1600,7 +1600,7 @@ function emitDynamicHost(
 		builder.componentName,
 		NATIVE_FACTS && builder.texts != null,
 	);
-	emitNodes(node.children, [0], childBuilder, context, repeat);
+	emitNodes(hostChildren(node), [0], childBuilder, context, repeat);
 	context.chunks.push(finishChunk(childBuilder));
 	const hostNodeId = context.hostIds.get(node);
 	if (!hostNodeId) {

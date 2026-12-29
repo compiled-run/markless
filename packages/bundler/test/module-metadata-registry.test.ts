@@ -491,6 +491,84 @@ describe('module metadata identity registry', () => {
 		expect(await force('server')).toEqual([child]);
 	});
 
+	describe('a page that waits for a child another page asks the dev server for', () => {
+		const child = '/workspace/app/components/Counter.tsui';
+		const variant = `${child}?markless-symbols`;
+		const compile = (registry: ModuleMetadataRegistry) => {
+			registry.beginSourceSymbolClaims('client', child, variant);
+			registry.finishSourceSymbolClaims('client', child, variant);
+		};
+		// The other page's wait, and what the dev server answers the request with.
+		const ask = async (answer: (registry: ModuleMetadataRegistry) => void) => {
+			const registry = new ModuleMetadataRegistry();
+			registry.recordCaptureMetadata(child, {
+				captureMetadata: {
+					passId: 'capture-analysis',
+					extractedSymbols: [{ symbolId: 'symbol:press' }],
+					boundResolverRows: [],
+					diagnostics: [],
+				},
+			} as unknown as Pick<MarklessTransformManifest, 'captureMetadata'>);
+			let other: Promise<unknown> = Promise.resolve('never asked');
+			const requested: string[] = [];
+			const asked = forceImportedModules(
+				{ getModuleInfo: () => null },
+				[{ parent: '/workspace/app/pages/a.tsui', specifier: './Counter.tsui', source: child, externalized: false }],
+				new Map(),
+				registry,
+				{
+					dev: true,
+					devServer: {
+						invalidateModule: (id) => void requested.push(`invalidate ${id}`),
+						transformRequest: async (id) => {
+							if (id !== variant) return;
+							if (!requested.length)
+								other = registry.sealSourceSymbolClaims('client', child).then(
+									() => 'compiled',
+									(error: unknown) => String(error),
+								);
+							requested.push(`request ${id}`);
+							answer(registry);
+						},
+					},
+				},
+				'client',
+			).then(
+				() => 'compiled',
+				(error: unknown) => String(error),
+			);
+			const waiting = new Promise((resolve) => setTimeout(resolve, 500, 'still waiting'));
+			return {
+				asked: await Promise.race([asked, waiting]),
+				other: await Promise.race([other, waiting]),
+				requested,
+			};
+		};
+
+		test('gets the error of a server that closes and refuses the request', async () => {
+			const refused = 'Error: The server is being restarted or closed.';
+			expect(
+				await ask(() => {
+					throw new Error('The server is being restarted or closed.');
+				}),
+			).toEqual({ asked: refused, other: refused, requested: [`request ${variant}`] });
+		});
+
+		test('gets the new compile when the server answers with the one before a save', async () => {
+			let answers = 0;
+			expect(
+				await ask((registry) => {
+					answers += 1;
+					if (answers > 1) compile(registry);
+				}),
+			).toEqual({
+				asked: 'compiled',
+				other: 'compiled',
+				requested: [`request ${variant}`, `invalidate ${variant}`, `request ${variant}`],
+			});
+		});
+	});
+
 	test('reading one source’s claims does not scan every owner in the build', () => {
 		// Each transform reads its own source's claims; scanning every owner per read took 7.5 s here and 5 s of a 122-page build.
 		const registry = new ModuleMetadataRegistry();

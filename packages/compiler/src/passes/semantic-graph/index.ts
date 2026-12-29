@@ -1,5 +1,6 @@
 import { markUnshownBrowserWrites } from './browser-object-writes.ts';
 import { collectBodyTimers } from './body-timers.ts';
+import { collectElementNesting } from './element-nesting.ts';
 import { collectIgnoredPageTitles } from './page-titles.ts';
 import { collectStorageLookups } from './storage-lookup.ts';
 import { collectServedValueReads, componentPropReadsOf, propReadsField } from './served-value-reads.ts';
@@ -541,6 +542,17 @@ export function buildSemanticGraphSync(input: SemanticGraphInput): SemanticGraph
 		...graph.components.flatMap((component) => [component.exportName, ...(component.otherExportNames ?? [])]),
 		...graph.moduleGraphInterface.exports.map((entry) => entry.exportName),
 	]);
+	const nesting =
+		state.target === 'web'
+			? collectElementNesting({
+					program,
+					source: input.source,
+					filename: input.filename,
+					componentEdges: graph.componentEdges,
+					importedModuleInterfaces: input.importedModuleInterfaces,
+				})
+			: undefined;
+	graph.diagnostics.push(...(nesting?.diagnostics ?? []));
 	const otherExports = state
 		.semantic()
 		.exports.filter((entry) => !entry.typeOnly && !entry.specifier)
@@ -567,6 +579,7 @@ export function buildSemanticGraphSync(input: SemanticGraphInput): SemanticGraph
 		...(graph.components.some((component) => spreadHosts(component.name).some((host) => host.late))
 			? { lateSpreads: true as const }
 			: {}),
+		...(state.bindsElementProperty ? { elementProperties: true as const } : {}),
 		...(liveSharedComponents.size > 0 ? { liveShared: true as const } : {}),
 		...(sharedRecordComponents.size > 0 ? { holdsShared: true as const } : {}),
 		render: {
@@ -626,6 +639,7 @@ export function buildSemanticGraphSync(input: SemanticGraphInput): SemanticGraph
 						...(childrenAlways.component(component.name)
 							? { childrenAlwaysRendered: true as const }
 							: {}),
+						...nesting?.fields(component.name),
 						...projectionPlacementFields({
 							chunks: graph.markup.chunks,
 							branchSites: graph.branchSites,
@@ -645,6 +659,9 @@ export function buildSemanticGraphSync(input: SemanticGraphInput): SemanticGraph
 							: {}),
 						...(ownIds.withoutOwnId(component.name).length > 0
 							? { withoutOwnId: ownIds.withoutOwnId(component.name) }
+							: {}),
+						...(ownIds.namesElements(component.name).length > 0
+							? { namesElements: ownIds.namesElements(component.name) }
 							: {}),
 						...(ownIds.startedBy(component.name).length > 0
 							? { startsWidgets: ownIds.startedBy(component.name) }
@@ -1179,13 +1196,15 @@ function withCreationSite(
 	state.currentCreationSite = previous;
 }
 
-function collectBodyFunctionDeclaration({ id }: FunctionDeclaration, state: WalkState): void {
+function collectBodyFunctionDeclaration(declaration: FunctionDeclaration, state: WalkState): void {
+	const { id } = declaration;
 	if (!id) return;
 	state.graph.localBindings.push({
 		name: id.name,
 		...(state.currentComponentName ? { componentName: state.currentComponentName } : {}),
 		kind: 'function',
 		sourceSpan: sourceSpan(id, state.filename),
+		functionSpan: sourceSpan(declaration, state.filename),
 	});
 }
 

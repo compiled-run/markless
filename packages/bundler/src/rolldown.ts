@@ -187,6 +187,12 @@ export function createMarklessRolldownPlugin(input: {
 		return false;
 	}
 
+	// Some compiled module of this build binds an element handle in a @for row.
+	function rowHandles() {
+		for (const map of runtimeDemandMaps()) if (map?.rowHandles) return true;
+		return false;
+	}
+
 	// Some compiled module of this build has attach on an element in a @for row.
 	function rowBehaviors() {
 		for (const manifest of state.moduleMetadata.symbolClaimManifests())
@@ -232,9 +238,21 @@ export function createMarklessRolldownPlugin(input: {
 		return false;
 	}
 
+	// Some compiled module of this build has a component that starts a widget.
+	function widgets() {
+		for (const map of runtimeDemandMaps()) if (map?.widgets) return true;
+		return false;
+	}
+
 	// Some component of this build hands its rest props on into a block or a list row.
 	function lateSpreads() {
 		for (const map of runtimeDemandMaps()) if (map?.lateSpreads) return true;
+		return false;
+	}
+
+	// Some element of this build binds a name only its property follows.
+	function elementProperties() {
+		for (const map of runtimeDemandMaps()) if (map?.elementProperties) return true;
 		return false;
 	}
 
@@ -326,13 +344,16 @@ export function createMarklessRolldownPlugin(input: {
 			nestedRowCollections,
 			rowPropValues,
 			relayedCallbacks,
+			rowHandles,
 			rowBehaviors,
 			freshSharedSeeds,
 			unbuiltRows,
 			armWidgets,
 			blockCancels,
 			closedRowLists,
+			widgets,
 			lateSpreads,
+			elementProperties,
 			changingProps,
 			unreachableChildren,
 			relinkCallerDecided: (busy: boolean, prepare: () => Promise<string | undefined>) =>

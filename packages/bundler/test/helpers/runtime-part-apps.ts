@@ -100,6 +100,17 @@ export function App() @{
 }
 `;
 
+export const mixedRows = `import { state } from '@markless/core';
+
+export function App() @{
+	let tasks = state([{ id: 1, some: false }]);
+	<main>
+		<button onClick={() => (tasks[0].some = true)}>some</button>
+		<ul>@for (const task of tasks; key task.id) { <li><input type="checkbox" indeterminate={task.some} /></li> }</ul>
+	</main>
+}
+`;
+
 export const page = (key: string) => `import { state } from '@markless/core';
 
 export function App() @{
@@ -170,6 +181,21 @@ function Notes({ ...rest }: { onPick?: () => void }) @{
 export function App() @{
 	let picked = state(0);
 	<main><Notes onPick={() => (picked += 1)} /><Notes /><output>{picked}</output></main>
+}
+`;
+
+export const heldRows = `import { element, state } from '@markless/core';
+
+export function App() @{
+	let open = state(true);
+	let tags = state(['x', 'y']);
+	let count = state(0);
+	const rows = element<HTMLElement[]>();
+	<main>
+		@if (open) { <ul>@for (const tag of tags; key tag) { <li el={rows}>{tag}</li> }</ul> }
+		<button onClick={() => (count = rows.length)}>count</button>
+		<button onClick={() => (open = !open)}>{count}</button>
+	</main>
 }
 `;
 

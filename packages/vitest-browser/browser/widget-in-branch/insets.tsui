@@ -1,0 +1,9 @@
+import Inset from './inset.tsui';
+import { Input, Label, Root } from './field.tsui';
+
+export default function Insets() @{
+	<main>
+		<Root name="around"><Label>Around</Label><Input /><Inset name="inset" /></Root>
+		<Root name="second"><Label>Second</Label><Input /><Inset name="second-inset" /></Root>
+	</main>
+}

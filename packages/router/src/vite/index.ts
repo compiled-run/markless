@@ -18,6 +18,7 @@ import {
 	parseQuery,
 	parseURL,
 	stringifyQuery,
+	withLeadingSlash,
 	withoutLeadingSlash,
 	withTrailingSlash,
 } from 'ufo';
@@ -134,6 +135,7 @@ import { pageErrorsModule } from './nitro-page-errors.ts';
 import { removedHandlersPlugin } from './nitro-removed-handlers.ts';
 import { devServerModulesModule, devServerModulesPlugin } from './nitro-dev-server-modules.ts';
 import { devProxyPrecedencePlugin } from './nitro-dev-proxy.ts';
+import { devAddedEndpointsPlugin } from './nitro-dev-added-endpoints.ts';
 import { devAddedPagesPlugin } from './nitro-dev-added-pages.ts';
 import { devPageHintPlugin } from './nitro-dev-page-hint.ts';
 import { withoutDeprecatedSsrOption } from './nitro-vite-future.ts';
@@ -337,6 +339,7 @@ export function router(options: MarklessRouterOptions = {}): PluginOption[] {
 		outsideVitest(devProxyPrecedencePlugin()),
 		outsideVitest(devPageHintPlugin()),
 		outsideVitest(devAddedPagesPlugin()),
+		outsideVitest(devAddedEndpointsPlugin(pageServerHandlers)),
 		devPageForUrlPlugin(options),
 		pageServerOnlyPropsPlugin(),
 		mdxTransformPlugin(),
@@ -541,6 +544,7 @@ function routerConfigPlugin(
 	let pendingClientAssets: MarklessRouterClientAssetsManifest | undefined;
 	let capturedChunkNames = new Map<string, string | undefined>();
 	let factsBeside = '';
+	let appFolder = '';
 	let clientBuildFact: (file: string) => string | undefined = () => undefined;
 	let handOnClientBuildFact: (file: string, source: string) => void = () => {};
 	const navigationPolyfillIds = new Set<string>();
@@ -590,6 +594,8 @@ function routerConfigPlugin(
 
 			const serverWatch = withWatchIgnores(config.server?.watch);
 
+			// As Nitro takes it: its output folders keep this path, while Vite follows the links in its own root.
+			appFolder = resolve(config.nitro?.rootDir ?? config.root ?? '.');
 			// Replaced in place: Vite deep-merges a returned config and concatenates its arrays, so the app's handlers would run twice.
 			config.nitro = createNitroConfig(
 				config.nitro,
@@ -602,6 +608,10 @@ function routerConfigPlugin(
 				pageFetch,
 				mode,
 			);
+			config.define = {
+				...config.define,
+				__MARKLESS_PAGES_FOLDER__: JSON.stringify(config.nitro.baseURL!.slice(0, -1)),
+			};
 			if (config.server?.watch !== null)
 				config.server = { ...config.server, watch: serverWatch };
 		},
@@ -621,7 +631,7 @@ function routerConfigPlugin(
 				clientEnvironmentConfig = environment;
 				serverEnvironmentConfig = config.environments.ssr;
 				clientOutDir = resolve(config.root, environment.build.outDir);
-				factsBeside = marklessToolingOutput(clientOutDir, resolve(config.root));
+				factsBeside = marklessToolingOutput(clientOutDir, appFolder);
 			}
 			for (const entry of [
 				resumeEntry,
@@ -979,7 +989,9 @@ function createNitroConfig(
 		apiDir: nitroConfig?.apiDir ?? 'api',
 		devServer: nitroConfig?.devServer,
 		// Vite's `base` names where browser files load from; pages answer at the addresses their files name.
-		baseURL: nitroConfig?.baseURL ?? (loadEnv('', false, 'NITRO_').NITRO_APP_BASE_URL || '/'),
+		baseURL: withLeadingSlash(
+			withTrailingSlash(nitroConfig?.baseURL ?? (loadEnv('', false, 'NITRO_').NITRO_APP_BASE_URL || '/')),
+		),
 		publicAssets: [
 			// In dev Nitro answers 404 for every address under these that its folders lack, which hides the app's own files there.
 			...(isBuild
@@ -1239,6 +1251,7 @@ function virtualModulesPlugin(
 	let root = '';
 	let scope = '';
 	let serving = false;
+	let pagesBase = '/';
 
 	return {
 		name: 'markless-router:routes',
@@ -1255,6 +1268,7 @@ function virtualModulesPlugin(
 			root = config.root;
 			serving = config.command === 'serve';
 			scope = rootScope(root, serving);
+			pagesBase = config.nitro?.baseURL ?? '/';
 		},
 		resolveId: {
 			filter: {
@@ -1301,7 +1315,7 @@ function virtualModulesPlugin(
 					return browserGlobalInFile(place).then((name) => `export default ${JSON.stringify(name)};`);
 				}
 				if (id.startsWith(`\0${SERVER_ENTRY_ID}`)) {
-					return serverEntrySource(root, scope, options, serving);
+					return serverEntrySource(root, scope, options, serving, pagesBase);
 				}
 				if (id.startsWith(`\0${RESUME_ENTRY_PATH_ID}`)) {
 					return entryPathSource('resumeEntryPath', resumeEntry, RESUME_ENTRY_ID, scope);
@@ -1505,6 +1519,7 @@ function linkBridgeFilesPlugin(
 ): Plugin {
 	let root = '';
 	let base = '/';
+	let pagesBase = '/';
 	let clientOutDir = '';
 	let debug = false;
 	let modules: readonly LinkBridgeModule[] = [];
@@ -1515,6 +1530,7 @@ function linkBridgeFilesPlugin(
 		configResolved(config) {
 			root = config.root;
 			base = config.base;
+			pagesBase = config.nitro?.baseURL ?? '/';
 			debug = config.define?.__MARKLESS_DEBUG_ENABLED__ === 'true';
 			const client = Object.values(config.environments).find(
 				(environment) => environment.consumer === 'client',
@@ -1552,6 +1568,7 @@ function linkBridgeFilesPlugin(
 					minifiedFragmentNavigationSource(source, headTexts, records, cookiePages.length > 0);
 				const built = routerLinkBridgeModules({
 					base,
+					pagesBase,
 					navigationEntryPath: entryPath(navigationEntry, NAVIGATION_ENTRY_ID, root),
 					fragmentEntryPath: entryPath(fragmentEntry, FRAGMENT_ENTRY_ID, root),
 					fragmentEntryImports: fragmentEntry.imports,
@@ -1608,6 +1625,7 @@ function serverEntrySource(
 	scope: string,
 	options: MarklessRouterOptions,
 	serving: boolean,
+	pagesBase: string,
 ): string {
 	const query = rootScopeQuery(scope);
 	return [
@@ -1635,6 +1653,7 @@ function serverEntrySource(
 		`  linkBridgePaths: linkBridge?.paths,`,
 		`  cookiePages: linkBridge?.cookiePages,`,
 		`  base: import.meta.env.BASE_URL,`,
+		`  pagesBase: ${JSON.stringify(pagesBase)},`,
 		`  resumeEntryPath,`,
 		`  prerenderWakeEntryPath,`,
 		`  navigationEntryPath,`,

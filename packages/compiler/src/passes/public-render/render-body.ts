@@ -117,8 +117,10 @@ export function renderBodyLines(
 			statement.componentName === rootInfo.componentName ? [statement.sourceSpan.start] : [],
 		),
 	);
-	for (const statement of childNodes(body)) {
-		if (isIgnorableTextNode(statement)) continue;
+	const asyncParts = input.semanticGraph.asyncPartDeclarators ?? [];
+	for (const written of childNodes(body)) {
+		const statement = withoutAsyncParts(written, asyncParts);
+		if (!statement || isIgnorableTextNode(statement)) continue;
 		if (responseStatementStarts.has(statement.start)) continue;
 		if (rootStatements.includes(statement)) {
 			if (statement !== rootStatements.at(-1)) continue;
@@ -206,7 +208,10 @@ export function renderBodyLines(
 		// The instance local is gone here; state-lowering already failed the compile.
 		if (isSharedInstanceAssignment(statement, input, sharedInstanceNames)) continue;
 
-		const source = expressionSource(statement, input.source.source);
+		const source =
+			statement === written || statement.type !== 'VariableDeclaration'
+				? expressionSource(statement, input.source.source)
+				: `${statement.kind} ${statement.declarations.map((each) => expressionSource(each, input.source.source)).join(', ')};`;
 		if (source) {
 			carried.push(statement);
 			lines.push(
@@ -253,6 +258,14 @@ export function renderBodyLines(
 		...shared.flatMap(({ name, line }) => (declared.has(name) ? [] : [line])),
 	);
 	return indentLines(lines);
+}
+
+// A body constant that names a part of an async value has nothing to name while the body runs.
+function withoutAsyncParts(statement: Node, parts: ReadonlyArray<number>): Node | null {
+	if (statement.type !== 'VariableDeclaration') return statement;
+	const declarations = statement.declarations.filter(({ start }) => !parts.includes(start));
+	if (declarations.length === statement.declarations.length) return statement;
+	return declarations.length > 0 ? { ...statement, declarations } : null;
 }
 
 function boundNames(statement: Node): string[] {
@@ -323,7 +336,7 @@ function appWideSeedSource(
 	const definitionId = sharedDefinitionIdOf(graphNodeId);
 	const definition = input.semanticGraph.sharedDefinitions.find((item) => item.id === definitionId);
 	if (!definition || definition.scope === 'subtree') return '';
-	return ` ${sharedInstanceValuesMapSource()}.set(${idSource}, ${readSource}); marklessSetByComponent(${statePayloadName}, ${idSource});`;
+	return ` ${sharedInstanceValuesMapSource()}.set(${idSource}, ${readSource}); marklessSetByComponent(${statePayloadName}, ${idSource}, ${readSource});`;
 }
 
 /**

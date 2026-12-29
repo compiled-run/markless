@@ -77,10 +77,11 @@ export function checkServerOnlyProps(input: PublicRenderModuleInput): ServerOnly
 		if (!component) return [];
 		const copyable = copyableIn(component);
 		const symbols = symbolReads(input, component, copyable);
+		const rows = rowReads(input, component);
 		const seeds = payloadSeedReads(
 			input,
 			component,
-			symbols.length > 0,
+			symbols.length > 0 || rows.length > 0,
 			symbols.some((symbol) => symbol.ownMarkup),
 			copyable,
 		);
@@ -92,7 +93,7 @@ export function checkServerOnlyProps(input: PublicRenderModuleInput): ServerOnly
 				const readIn = code.role.replace(' that re-runs in the browser', '');
 				return { ...seed, span: code.span, symbolId: code.symbolId, readIn };
 			}),
-			...rowReads(input, component),
+			...rows,
 		];
 		const seen = new Set<string>();
 		return reads.flatMap((read) => {

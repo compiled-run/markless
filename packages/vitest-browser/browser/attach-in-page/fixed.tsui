@@ -1,0 +1,5 @@
+export default function Fixed() @{
+	<main>
+		<div style="width: 120px" attach={(host) => { host.setAttribute('data-seen', `${host.isConnected} ${host.ownerDocument.defaultView !== null} ${(host as HTMLElement).offsetWidth}`); host.textContent = host.getAttribute('data-seen'); }}>host</div>
+	</main>
+}

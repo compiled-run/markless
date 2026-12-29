@@ -136,6 +136,7 @@ export const runtimeDemandMap = {
 		"web/fns/resident-load",
 		"web/fns/served-row-ranges",
 		"web/fns/shared-instances",
+		"web/fns/stands-in",
 		"web/form-send",
 		"web/inline/sync-policy-core",
 		"web/kept-swap",

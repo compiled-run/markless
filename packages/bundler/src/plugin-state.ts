@@ -122,7 +122,8 @@ export function createPluginState() {
 	// re-register it; without regenerating here Vite reads the id off disk as a filename.
 	const regeneratingVirtualModules = new Map<string, Promise<void>>();
 	// An edit clears the child's capture metadata, and Vite can answer its re-request from cache.
-	const recoveringChildMetadata = new Set<string>();
+	// Every parent that finds it missing waits for the one compile that brings it back.
+	const recoveringChildMetadata = new Map<string, Promise<void>>();
 	const runningCompiles = new RunningSourceCompiles();
 	const delegateModules = createDelegateModuleCache();
 	// Not cleared by reset: the client and server builds compile one source twice and it warns once.

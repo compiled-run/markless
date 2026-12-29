@@ -318,15 +318,17 @@ browser behavior input.
 A behavior named by a function declared in the component body
 (`attach={focusIt}`, `attach={tint('teal')}`), or an inline behavior that calls
 one, carries that function's definition into its symbol, as a handler does
-(`02-compiler-pipeline.md`, "The Capture Rule"). Only an inline behavior's own
-`state()`, prop and `reset` reads lower to graph reads. A named body function,
-a body factory, or a body function any behavior calls is carried only when the
-analyzer finds none of those names in it, and only when its binding is declared
-once and never reassigned; otherwise it is refused with
-`MARKLESS_BEHAVIOR_SYMBOL_EMIT_UNSUPPORTED`: pass the value as an argument
-(`attach={setup(value)}`) or write the behavior inline. Any factory call,
-`attach={setup()}` with no arguments included, runs the factory to get the
-behavior. Validated by `packages/compiler/test/attach-body-function.test.ts` and
+(`02-compiler-pipeline.md`, "The Capture Rule"). The `state()` and prop reads
+and writes of an inline behavior, and of the body functions it calls, lower to
+graph reads and writes. A body function attached by name or a body factory is
+carried only when the analyzer finds none of those names in it; otherwise it is
+refused with `MARKLESS_BEHAVIOR_SYMBOL_EMIT_UNSUPPORTED`: pass the value as an
+argument (`attach={setup(value)}`) or call the function from an inline behavior
+(`attach={(element) => setup(element)}`). Every carried binding is declared
+once and never reassigned. Any factory call, `attach={setup()}` with no
+arguments included, runs the factory to get the
+behavior. Validated by `packages/compiler/test/attach-body-function.test.ts`,
+`packages/compiler/test/attach-calls-state-function.test.ts` and
 `packages/vitest-browser/browser/attach-body-function.test.ts` (CSR and SSR
 resume).
 
@@ -765,6 +767,18 @@ marks such handlers (`fieldFollows`), and only they load
 button's own value, cannot refuse and is not marked. Validated by
 `packages/vitest-browser/browser/field-follows`.
 
+A component may keep a copy of a value it is handed and change that copy before it
+calls back, as the field and box parts of `@markless/ui` do. When the callback
+writes the state its component is handed and leaves it as it was, the write still
+counts as a change to that state, so the component takes the page's value again.
+The build marks such callbacks (`handsBack`), and only they load
+`@markless/web/fns/hands-back`; one that stores its argument as it is cannot
+refuse and is not marked. Neither is a write made after the callback returned, in an
+async function or one it only hands on (to `setTimeout`, say), which may answer older
+text; in a marked callback such a write changes the state and announces nothing more. A computed the component is handed is told again only when the write left the
+part it is handed as it was. A callback that writes nothing leaves the component's copy. Validated by `packages/web/test/hands-back.test.ts` and
+`packages/router/test/vite/typing-into-fields.test.ts`.
+
 Choosing a radio button unchecks the one before it without an event, and that
 one's handler still finds it checked.
 
@@ -790,6 +804,39 @@ the field as it stands. Validated by `packages/compiler/test/event-field-reads.t
 `packages/bundler/test/field-capture.test.ts`,
 `packages/web/test/field-writes.test.ts` and
 `packages/router/test/vite/palette-port.test.ts`.
+
+### A form the browser fills in again
+
+After a reload or a step back to a page that loads again, a browser puts back
+what the visitor had typed and chosen, and raises no event for it. The server
+knows nothing of those edits, so the fields and the state would disagree.
+
+Once the page is shown, each field that differs from what was served is handled
+by what it is:
+
+- Typed text stays, and the field's `input` and `change` handlers run once for
+  it, as for text just typed. What they write wins, so a limit still limits.
+- A menu, tick box or radio button stays, and its handlers run once, only when
+  each handler that hears it does nothing but change values of the page.
+- Any other menu, tick box or radio button goes back to what was served. Loading
+  a page never opens another page or saves something because of a choice.
+
+The compiler decides which handlers only change the page. Such a handler is not
+`async`, writes only state that `storage()` does not save and its own locals,
+and calls only the event's own methods, functions of its file that hold to the
+same, and the methods of plain data. What it stores in a state, puts in a list or
+hands to a callback has to be plain data too: a field's value, an option's text,
+a literal or something worked out from those. A call to a prop, an import or a browser
+global makes it one that does more, and so does anything the build cannot
+follow. A tick box that listens to `click` goes back too: running that handler
+again would not be a press.
+
+A field the visitor edits before the page is shown is left alone. A field no
+handler hears stays as the browser left it. The server marks the elements whose
+handlers do more with `m:back`, and a page whose handlers hear no edit carries
+neither the mark nor the script. A block streamed in later is marked the same
+way. In a prerendered page with a block the browser fills in, no menu, tick box
+or radio button is chosen again, because that block carries no marks.
 
 ### A received callback as the handler
 

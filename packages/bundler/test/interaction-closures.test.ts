@@ -1619,3 +1619,44 @@ describe('the code a refresh after a save runs', () => {
 		}
 	});
 });
+
+test("what a widget hands a part drawn later comes with the page only where a press can draw that part first", () => {
+	const file = `${root}/screens/form.tsui`;
+	const lookup = runtime('fns/stands-in');
+	const modules = new Map<string, InteractionClosureModule>([
+		[`${file}?markless-resume`, { dependencies: [`${file}?markless-render-data`, symbol(file, 'symbol:0')], source: file }],
+		[`${file}?markless-render-data`, { dependencies: [], dynamicDependencies: [lookup], source: file }],
+		[symbol(file, 'symbol:0'), { dependencies: [], source: file }],
+		[lookup, { dependencies: [], source: lookup }],
+	]);
+	const closures = (eventName: string, draws: boolean, inBlock = false, followed = true) => {
+		const action = {
+			hostNodeId: 'h1',
+			eventName,
+			recordKind: 'event' as const,
+			recordKinds: ['event' as const],
+			payloadRecordIds: [],
+			runtimeModuleIds: ['web/resume-runtime', ...(draws ? ['web/fns/stands-in'] : [])],
+			firstUse: followed ? { symbolIds: ['symbol:0'], runtimeModuleIds: [] } : ('unknown' as const),
+		};
+		const [route] = computeInteractionClosures({
+			root,
+			modules,
+			routes: new Map([['screens/form.tsui', [`${file}?markless-resume`]]]),
+			demand: [
+				{
+					source: `${file}?markless-symbols`,
+					map: { ...demandMap({ actions: inBlock ? [] : [action] }), ...(inBlock ? { armActions: [action] } : {}) },
+				},
+			],
+		});
+		return route!.consumers.filter((consumer) => consumer.modules.includes(lookup)).map((consumer) => consumer.kind);
+	};
+	expect(closures('click', true)).toEqual(['action', 'reveal']);
+	expect(closures('keydown', true)).toEqual(['action', 'reveal']);
+	expect(closures('click', false)).toEqual(['reveal']);
+	expect(closures('input', true)).toEqual(['reveal']);
+	expect(closures('click', true, true)).toEqual(['reveal']);
+	expect(closures('click', true, false, false)).toEqual(['action', 'reveal']);
+	expect(closures('click', false, false, false)).toEqual(['reveal']);
+});

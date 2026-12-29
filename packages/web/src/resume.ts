@@ -83,9 +83,8 @@ export function createResumeRuntime(
 			if (!event) return;
 			await (await loadRuntime())?.dispatch(event, options);
 		},
-		async activateBehaviors(hostNodeId: string) {
-			await (await loadRuntime())?.activateBehaviors(hostNodeId);
-		},
+		activateBehaviors: async (hostNodeId, options) =>
+			(await loadRuntime())?.activateBehaviors(hostNodeId, options),
 		getElement(hostNodeId: string) {
 			return (
 				live()?.getElement(hostNodeId) ??
