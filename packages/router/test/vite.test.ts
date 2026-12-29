@@ -449,20 +449,24 @@ test('scopes router virtual entry modules by resolved Vite root', () => {
 	const resolve = hookHandler(routePlugin?.resolveId) as
 		| ((id: string) => string | undefined)
 		| undefined;
+	const scope = (id: string | undefined) => new URLSearchParams(id!.slice(id!.indexOf('?'))).get('markless-router-root');
 
+	// A build keeps the root in its ids, which the build's machine-path scrub removes from what it ships.
 	routePlugin?.configResolved?.({ root: '/project/first' } as never);
+	expect(resolve?.('virtual:markless-router/server-entry')).toContain('markless-router-root=%2Fproject%2Ffirst');
+
+	// A dev page asks for these ids from the browser, so serving never names a folder of the machine.
+	routePlugin?.configResolved?.({ root: '/project/first', command: 'serve' } as never);
 	const first = resolve?.('virtual:markless-router/server-entry');
-	routePlugin?.configResolved?.({ root: '/project/second' } as never);
+	routePlugin?.configResolved?.({ root: '/project/second', command: 'serve' } as never);
 	const second = resolve?.('virtual:markless-router/server-entry');
 	const queried = resolve?.('virtual:markless-router/resume-entry?worker');
 
-	const scope = (id: string | undefined) => new URLSearchParams(id!.slice(id!.indexOf('?'))).get('markless-router-root');
 	expect(scope(first)).toBeTruthy();
 	expect(scope(first)).not.toBe(scope(second));
 	expect(scope(queried)).toBe(scope(second));
 	expect(queried).toContain('worker');
 	expect(first).not.toBe(second);
-	// A dev page asks for these ids from the browser, so they never name a folder of the machine.
 	for (const id of [first, second, queried]) {
 		expect(id).not.toContain('project');
 		expect(id).not.toContain('%2F');

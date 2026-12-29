@@ -1219,6 +1219,7 @@ function virtualModulesPlugin(
 	fragmentEntry: ResumeEntryState = resumeEntryState(),
 ): Plugin {
 	let root = '';
+	let scope = '';
 	let serving = false;
 
 	return {
@@ -1235,6 +1236,7 @@ function virtualModulesPlugin(
 		configResolved(config) {
 			root = config.root;
 			serving = config.command === 'serve';
+			scope = rootScope(root, serving);
 		},
 		resolveId: {
 			filter: {
@@ -1245,7 +1247,7 @@ function virtualModulesPlugin(
 				if (baseId === BROWSER_GLOBAL_ID) return serving ? `\0${id}` : undefined;
 				if (baseId === ROUTER_OPTIONS_ID) {
 					return {
-						id: `\0${baseId}${rootScopeQuery(root, id)}`,
+						id: `\0${baseId}${rootScopeQuery(scope, id)}`,
 						moduleSideEffects: false,
 					};
 				}
@@ -1259,7 +1261,7 @@ function virtualModulesPlugin(
 					baseId === COMPILED_RECORDS_ID ||
 					baseId === DEV_RESUME_MODULES_ID
 				) {
-					return `\0${baseId}${rootScopeQuery(root, id)}`;
+					return `\0${baseId}${rootScopeQuery(scope, id)}`;
 				}
 
 				const entryFile = virtualEntryFiles[baseId as keyof typeof virtualEntryFiles];
@@ -1268,7 +1270,7 @@ function virtualModulesPlugin(
 				}
 				// Pages ship this helper to the client, and it reads nothing from the app root.
 				if (baseId === ROUTE_HREF_ID) return join(VIRTUAL_ENTRY_DIR, entryFile);
-				return `${join(VIRTUAL_ENTRY_DIR, entryFile)}${rootScopeQuery(root, id)}`;
+				return `${join(VIRTUAL_ENTRY_DIR, entryFile)}${rootScopeQuery(scope, id)}`;
 			},
 		},
 		load: {
@@ -1281,10 +1283,10 @@ function virtualModulesPlugin(
 					return browserGlobalInFile(place).then((name) => `export default ${JSON.stringify(name)};`);
 				}
 				if (id.startsWith(`\0${SERVER_ENTRY_ID}`)) {
-					return serverEntrySource(root, options, serving);
+					return serverEntrySource(root, scope, options, serving);
 				}
 				if (id.startsWith(`\0${RESUME_ENTRY_PATH_ID}`)) {
-					return entryPathSource('resumeEntryPath', resumeEntry, RESUME_ENTRY_ID, root);
+					return entryPathSource('resumeEntryPath', resumeEntry, RESUME_ENTRY_ID, scope);
 				}
 				if (id.startsWith(`\0${PRERENDER_WAKE_ENTRY_PATH_ID}`)) {
 					// Unlike the resume entry, there is no dev @id fallback here: a
@@ -1297,7 +1299,7 @@ function virtualModulesPlugin(
 						'prerenderWakeEntryPath',
 						prerenderWakeEntry,
 						PRERENDER_WAKE_ENTRY_ID,
-						root,
+						scope,
 					);
 				}
 				if (id.startsWith(`\0${NAVIGATION_ENTRY_PATH_ID}`)) {
@@ -1305,7 +1307,7 @@ function virtualModulesPlugin(
 						'navigationEntryPath',
 						navigationEntry,
 						NAVIGATION_ENTRY_ID,
-						root,
+						scope,
 					);
 				}
 				if (id.startsWith(`\0${FRAGMENT_ENTRY_PATH_ID}`)) {
@@ -1313,13 +1315,13 @@ function virtualModulesPlugin(
 						'fragmentEntryPath',
 						fragmentEntry,
 						FRAGMENT_ENTRY_ID,
-						root,
+						scope,
 					)}\nexport const fragmentSwapModules = ${JSON.stringify(fragmentEntry.swapModules)};`;
 				}
 				// A built page names its own resume module in its route script; only dev resumes through the table.
 				if (id.startsWith(`\0${DEV_RESUME_MODULES_ID}`)) {
 					return serving
-						? `export * from ${JSON.stringify(scopedVirtualEntryId(RESUME_MODULES_ID, root))};`
+						? `export * from ${JSON.stringify(scopedVirtualEntryId(RESUME_MODULES_ID, scope))};`
 						: 'export const mdxResumeModules = undefined, tsrxResumeModules = undefined;';
 				}
 				if (id.startsWith(`\0${ROUTE_PRELOADS_ID}`)) {
@@ -1576,10 +1578,11 @@ function bundledPageFiles(chunks: readonly OutputChunkLike[], root: string): Map
 
 function serverEntrySource(
 	root: string,
+	scope: string,
 	options: MarklessRouterOptions,
 	serving: boolean,
 ): string {
-	const query = rootScopeQuery(root);
+	const query = rootScopeQuery(scope);
 	return [
 		`import { createServerEntry } from '@markless/router/vite/runtime/create-server-entry';`,
 		`import { resumeEntryPath } from ${JSON.stringify(`${RESUME_ENTRY_PATH_ID}${query}`)};`,
@@ -1674,8 +1677,9 @@ function minifiedFragmentNavigationSource(
 
 const ROOT_SCOPE_PARAM = 'markless-router-root';
 
-// Keeps each Vite root's router modules apart without naming the root: a dev page requests these ids from the browser.
-function rootScope(root: string): string {
+// A dev page requests router ids from the browser, so serving names a root by digest; a build's ids keep it for its path scrub.
+function rootScope(root: string, serving: boolean): string {
+	if (!serving) return root;
 	let hash = 0x811c9dc5;
 	for (let index = 0; index < root.length; index++) {
 		hash ^= root.charCodeAt(index);
@@ -1694,7 +1698,7 @@ function rootScopeQuery(root: string, id = ''): string {
 	const parsed = parsePath(id);
 	const query = stringifyQuery({
 		...parseQuery(parsed.search),
-		[ROOT_SCOPE_PARAM]: rootScope(root || '.'),
+		[ROOT_SCOPE_PARAM]: root || '.',
 	});
 	// `lang.ts` last: Rolldown's module-type detection reads the query tail,
 	// and a bare `.ts?<query>` from a linked package otherwise fails with
