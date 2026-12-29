@@ -17,6 +17,7 @@ import {
 import type { MarklessExecutionLogMode } from '../dev-log.ts';
 import type { OverlayInstalledRoot, OverlayPrimedDismissalHost } from '../overlay-handoff.ts';
 import { INLINE_DEFER_LOADER_SOURCE, inlineDeferSource, type MarklessDefer } from './defer.ts';
+import { reloadForGoneFiles } from './gone-build-files.ts';
 import type { EarlyEventRoot } from './early-events.ts';
 import { INLINE_RESUMER_PAGE_TOKEN } from './page-token.ts';
 import { marklessServedCensus } from './served-census.ts';
@@ -275,6 +276,8 @@ export const INLINE_MODULE_LOADER_SOURCE = INLINE_DEFER_LOADER_SOURCE;
 export type InlineResumerParts = {
 	readonly moduleLoader: string;
 	readonly census: string;
+	/** Handles a press whose import failed. */
+	readonly gone: string;
 	/** Runs the page's guard table. */
 	readonly guard?: string;
 };
@@ -293,6 +296,7 @@ export function authoredInlineResumerParts(
 	return {
 		moduleLoader: INLINE_MODULE_LOADER_SOURCE,
 		census: servedCensusSource(),
+		gone: reloadForGoneFiles.toString(),
 		guard: options.syncPolicy && options.guardTable !== false
 			? guard.toString().replace(/__MARKLESS_INLINE_\w+?__/g, (name) => constants[name]!)
 			: undefined,
@@ -321,7 +325,7 @@ const __MARKLESS_INLINE_EXPAND__=${options.debug ? expandRecordTemplates.toStrin
 const __MARKLESS_INLINE_KEYS__=${options.debug ? JSON.stringify(inlineListKeys) : 'undefined'};
 const __MARKLESS_INLINE_DEBUG_BOOTSTRAP__=${debugBootstrap};
 const __MARKLESS_INLINE_DEBUG_REGISTER__=${debugRegistration};
-${logging ? `(${runGeneralInlineLogSummary.toString()})(${JSON.stringify(options.executionLog)});\n` : ''}(${runInlineResumer.toString()})(${parts.moduleLoader},${INLINE_RESUMER_PAGE_TOKEN},${parts.census}${parts.guard ? `,${parts.guard}` : ''});
+${logging ? `(${runGeneralInlineLogSummary.toString()})(${JSON.stringify(options.executionLog)});\n` : ''}(${runInlineResumer.toString()})(${parts.moduleLoader},${INLINE_RESUMER_PAGE_TOKEN},${parts.census},${parts.gone}${parts.guard ? `,${parts.guard}` : ''});
 }`;
 }
 
@@ -1344,6 +1348,7 @@ function runInlineResumer(
 	loadModule: (url: string) => Promise<InlineResumeModule>,
 	page: InlineResumerPage,
 	servedCensus: typeof marklessServedCensus,
+	reloadGone: typeof reloadForGoneFiles,
 	createGuard?: InlineGuard,
 ): void {
 	const currentScript = document.currentScript as HTMLScriptElement | null;
@@ -1386,7 +1391,10 @@ function runInlineResumer(
 		return (root.__mResume ||= loadModule(resumeModuleUrl).catch((error) => {
 			throw ((root.__mResume = undefined), error);
 		}))
-			.then((module) => root.__mL === life && module.resumeContainerEvent({ root, ...input }))
+			.then(
+				(module) => root.__mL === life && module.resumeContainerEvent({ root, ...input }),
+				(error) => reloadGone(resumeModuleUrl, event, input.eventRecord === null, error),
+			)
 			.finally(settle);
 	};
 	// The entry for this event name on one element: [ref, policy], either possibly undefined.

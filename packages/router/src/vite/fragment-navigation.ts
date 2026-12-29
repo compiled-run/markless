@@ -1734,10 +1734,10 @@ export function fragmentRequestUrl(url: string | URL): URL {
 }
 
 // The page URL a fragment request names, or undefined for any other request.
-export function fragmentPageUrl(url: URL): URL | undefined {
-	if (!url.pathname.startsWith(`${FRAGMENT_PATH_PREFIX}/`)) return undefined;
+export function fragmentPageUrl(url: URL, prefix = FRAGMENT_PATH_PREFIX): URL | undefined {
+	if (!url.pathname.startsWith(`${prefix}/`)) return undefined;
 	const page = new URL(url);
-	page.pathname = url.pathname.slice(FRAGMENT_PATH_PREFIX.length);
+	page.pathname = url.pathname.slice(prefix.length);
 	return page;
 }
 
