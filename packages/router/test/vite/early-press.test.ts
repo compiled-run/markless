@@ -5,7 +5,7 @@ import type { AddressInfo } from 'node:net';
 import { tmpdir } from 'node:os';
 import { dirname, join, resolve } from 'pathe';
 import { chromium, firefox, webkit, type Browser, type Page } from '@playwright/test';
-import { afterAll, beforeAll, describe, expect, test } from 'vitest';
+import { afterAll, beforeAll, describe, expect, test, vi } from 'vitest';
 import { startBuiltServer, type BuiltServer } from '../../../../scripts/test-utils/built-server.ts';
 import { launchBrowser } from '../../../../scripts/test-utils/browser.ts';
 import { buildFixture } from '../support/fixture-build.ts';
@@ -64,6 +64,7 @@ export default function Guarded() @{
 			<input name="word" value="hat" />
 			<button data-go name="by" value="go">Go</button>
 		</form>
+		<a href="/plain" data-outside>Another site</a>
 		<input type="checkbox" data-locked onClick={(event) => { if (stays) event.preventDefault(); runs += 'locked '; }} />
 		<input type="checkbox" data-free onClick={(event) => { if (leaves) event.preventDefault(); runs += 'free '; }} />
 		<output data-shown>{runs}</output>
@@ -137,7 +138,9 @@ beforeAll(async () => {
 		await mkdir(dirname(join(root, file)), { recursive: true });
 		await writeFile(join(root, file), source);
 	}
-	await buildFixture({ root });
+	// Vitest's NODE_ENV=test leaves import.meta.env.DEV true in a build, and a dev page never loads itself again.
+	vi.stubEnv('NODE_ENV', 'production');
+	await buildFixture({ root }).finally(() => vi.unstubAllEnvs());
 	app = await startBuiltServer(join(root, '.output/server/index.mjs'), {
 		env: { PATH: process.env.PATH, HOST: '127.0.0.1' },
 	});
@@ -158,6 +161,9 @@ async function holdingServer() {
 	const document = gate();
 	const scripts = gate();
 	const asked: string[] = [];
+	let pageFile = '';
+	let holdsPageFile = false;
+	let gone = false;
 	const server = createServer(async (request, response) => {
 		asked.push(request.url!);
 		const answer = await fetch(app!.origin + request.url, {
@@ -165,14 +171,18 @@ async function holdingServer() {
 		});
 		const type = answer.headers.get('content-type') ?? '';
 		const body = await answer.text();
+		if (type.includes('javascript')) await scripts.opened;
+		// Only the script itself is held: the page's question whether the file is gone gets its answer.
+		if (request.url === pageFile && holdsPageFile && request.headers['sec-fetch-dest'] === 'script') return;
+		if (gone && request.url === pageFile) return response.writeHead(404).end();
 		response.writeHead(answer.status, { 'content-type': type });
+		pageFile ||= /"resume":\["([^"]+)"/.exec(body)?.[1] ?? '';
 		const at = body.indexOf('<p data-rest');
 		if (type.includes('html') && at > 0) {
 			response.write(body.slice(0, at));
 			await document.opened;
 			return response.end(body.slice(at));
 		}
-		if (type.includes('javascript')) await scripts.opened;
 		response.end(body);
 	});
 	await new Promise<void>((done) => server.listen(0, '127.0.0.1', done));
@@ -181,6 +191,12 @@ async function holdingServer() {
 		asked,
 		sendDocument: document.open,
 		sendScripts: scripts.open,
+		/** Sends every script but the page's own resume file, which never arrives. */
+		sendScriptsButPageFile() {
+			holdsPageFile = true;
+			scripts.open();
+		},
+		removePageFile: () => (gone = true),
 		async close() {
 			document.open();
 			scripts.open();
@@ -212,15 +228,15 @@ describe.each([
 	async function open(
 		path: string,
 		run: (page: Page, server: Awaited<ReturnType<typeof holdingServer>>) => Promise<void>,
-		leaves = false,
+		leaves: boolean | 'gone' = false,
 	) {
 		const server = await holdingServer();
 		const page = await browser!.newPage();
 		const errors: string[] = [];
-		// Firefox and WebKit fail the files still loading when the visitor leaves the page.
+		// Firefox and WebKit fail the files still loading when the visitor leaves the page, WebKit also the question whether one is gone ("due to access control checks").
 		page.on('pageerror', (error) => {
-			if (!leaves || !/error loading dynamically|Importing a module script failed/.test(error.message))
-				errors.push(error.message);
+			if (leaves === 'gone' && /imported module|script failed/.test(error.message)) return;
+			if (!leaves || !/^error loading dynamically|script failed|due to access control checks/.test(error.message)) errors.push(error.message);
 		});
 		try {
 			await page.goto(server.origin + path, { waitUntil: 'commit' });
@@ -385,4 +401,87 @@ describe.each([
 			});
 		},
 	);
+
+	// The page is running and a press waits for its file when the visitor leaves: the browser drops that file, and that must not load the page again.
+	test.each([
+		['a form its guard lets go', '[data-go]', '**/plain?word=hat&by=go', 'is still there'],
+		['a link to another site', '[data-outside]', 'http://localhost:*/plain', 'is still there'],
+		['a link to another site', '[data-outside]', 'http://localhost:*/plain', 'is gone'],
+	])('%s pressed while the page file still loads leaves the page (%s to %s, the file %s)', async (_way, selector, target, file) => {
+		await open('/guarded', async (page, server) => {
+			if (file === 'is gone') server.removePageFile();
+			server.sendDocument();
+			server.sendScriptsButPageFile();
+			await page.waitForLoadState('domcontentloaded');
+			const outside = server.origin.replace('127.0.0.1', 'localhost') + '/plain';
+			await page.locator('[data-outside]').evaluate((link, url) => link.setAttribute('href', url), outside);
+			await press(page, '[data-free]');
+			// The page file was asked for before the press, so nothing outside the browser shows that the press now waits for it.
+			await page.waitForTimeout(200);
+			await press(page, selector);
+			await page.waitForURL(target, { waitUntil: 'commit' });
+			expect(server.asked.filter((url) => url === '/guarded')).toHaveLength(1);
+		}, true);
+	});
+
+	test('a press whose page file a deploy removed loads the page again once', async () => {
+		await open('/guarded', async (page, server) => {
+			server.removePageFile();
+			server.sendDocument();
+			server.sendScripts();
+			await press(page, '[data-free]');
+			const loads = () => server.asked.filter((url) => url === '/guarded').length;
+			await expect.poll(loads).toBe(2);
+			await page.waitForLoadState('load');
+			const failed = page.waitForEvent('pageerror');
+			await press(page, '[data-free]');
+			await failed;
+			expect(loads()).toBe(2);
+		}, 'gone');
+	});
+
+	// What a page asks after a press fails: WebKit's failure names no file, so the browser's own record has to have it.
+	test('the browser has a script that answered 404 in its record when the import fails', async () => {
+		const answers: Record<string, string> = {
+			'/': '<link rel="modulepreload" crossorigin href="/preloaded.js"><p>page</p>',
+			'/outer.js': 'import "./inner.js";',
+			'/there-1.js': '',
+			'/there-2.js': '',
+		};
+		const server = createServer((request, response) => {
+			const body = answers[request.url!];
+			const type = request.url === '/' ? 'text/html' : 'text/javascript';
+			response.writeHead(body === undefined ? 404 : 200, { 'content-type': type }).end(body);
+		});
+		await new Promise<void>((done) => server.listen(0, '127.0.0.1', done));
+		const page = await browser!.newPage();
+		try {
+			await page.goto(`http://127.0.0.1:${(server.address() as AddressInfo).port}/`);
+			const recorded = await page.evaluate(async () => {
+				// Vitest rewrites an import() written here, and the page has no such helper.
+				const load = new Function('file', 'return import(file)') as (file: string) => Promise<unknown>;
+				const entries = () => performance.getEntriesByType('resource') as PerformanceResourceTiming[];
+				const statuses = async (file: string, missing = file) => {
+					await load(file).catch(() => {});
+					const found = entries().filter((entry) => entry.name.endsWith(missing));
+					return found.length ? (found.at(-1)!.responseStatus ?? 'not told') : 'no entry';
+				};
+				const alone = await statuses('/alone.js');
+				const inner = await statuses('/outer.js', '/inner.js');
+				const preloaded = await statuses('/preloaded.js');
+				// A full record takes no more until the page raises its limit.
+				performance.setResourceTimingBufferSize(entries().length + 1);
+				await load('/there-1.js');
+				await load('/there-2.js');
+				performance.setResourceTimingBufferSize(10_000);
+				return { alone, inner, preloaded, afterFull: await statuses('/after-full.js') };
+			});
+			const kept = expect.toBeOneOf([404, 'not told']);
+			expect(recorded).toEqual({ alone: kept, inner: kept, preloaded: kept, afterFull: kept });
+		} finally {
+			await page.close();
+			server.closeAllConnections();
+			await new Promise((done) => server.close(done));
+		}
+	});
 });
