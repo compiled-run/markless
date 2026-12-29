@@ -1,0 +1,152 @@
+{
+	"changes": [
+		{
+			"surface": "perf-guards",
+			"path": [
+				"loadWeight",
+				"linux-x64",
+				"bench /",
+				"jsGzipBytes"
+			],
+			"delta": 131,
+			"reason": "after a deploy removed a page's files, a press that leaves the page is never overtaken by the reload, and a form not yet sent goes back to the browser with what was typed",
+			"date": "2026-12-29"
+		},
+		{
+			"surface": "perf-guards",
+			"path": [
+				"loadWeight",
+				"linux-x64",
+				"bench /records",
+				"jsGzipBytes"
+			],
+			"delta": 131,
+			"reason": "after a deploy removed a page's files, a press that leaves the page is never overtaken by the reload, and a form not yet sent goes back to the browser with what was typed",
+			"date": "2026-12-29"
+		},
+		{
+			"surface": "perf-guards",
+			"path": [
+				"loadWeight",
+				"linux-x64",
+				"bench /settings",
+				"jsGzipBytes"
+			],
+			"delta": 131,
+			"reason": "after a deploy removed a page's files, a press that leaves the page is never overtaken by the reload, and a form not yet sent goes back to the browser with what was typed",
+			"date": "2026-12-29"
+		},
+		{
+			"surface": "perf-guards",
+			"path": [
+				"loadWeight",
+				"linux-x64",
+				"docs /",
+				"jsGzipBytes"
+			],
+			"delta": 127,
+			"reason": "after a deploy removed a page's files, a press that leaves the page is never overtaken by the reload, and a form not yet sent goes back to the browser with what was typed",
+			"date": "2026-12-29"
+		},
+		{
+			"surface": "perf-guards",
+			"path": [
+				"loadWeight",
+				"linux-x64",
+				"docs /concepts/state",
+				"jsGzipBytes"
+			],
+			"delta": 127,
+			"reason": "after a deploy removed a page's files, a press that leaves the page is never overtaken by the reload, and a form not yet sent goes back to the browser with what was typed",
+			"date": "2026-12-29"
+		},
+		{
+			"surface": "perf-guards",
+			"path": [
+				"loadWeight",
+				"linux-x64",
+				"docs /ui/accordion",
+				"jsGzipBytes"
+			],
+			"delta": 127,
+			"reason": "after a deploy removed a page's files, a press that leaves the page is never overtaken by the reload, and a form not yet sent goes back to the browser with what was typed",
+			"date": "2026-12-29"
+		},
+		{
+			"surface": "perf-guards",
+			"path": [
+				"loadWeight",
+				"linux-x64",
+				"mdx /docs/getting-started",
+				"jsGzipBytes"
+			],
+			"delta": 121,
+			"reason": "after a deploy removed a page's files, a press that leaves the page is never overtaken by the reload, and a form not yet sent goes back to the browser with what was typed",
+			"date": "2026-12-29"
+		},
+		{
+			"surface": "perf-guards",
+			"path": [
+				"loadWeight",
+				"linux-x64",
+				"docs / scroll",
+				"jsGzipBytes"
+			],
+			"delta": 926,
+			"reason": "Once scrolled, docs / and /concepts/state download 926 B more, nearly all for the playground's compile worker: it carries the compiler and the pages' boot scripts, which now ask whether a file is gone and then load the page again.",
+			"date": "2026-12-29"
+		},
+		{
+			"surface": "perf-guards",
+			"path": [
+				"loadWeight",
+				"linux-x64",
+				"docs /concepts/state scroll",
+				"jsGzipBytes"
+			],
+			"delta": 926,
+			"reason": "Once scrolled, docs / and /concepts/state download 926 B more, nearly all for the playground's compile worker: it carries the compiler and the pages' boot scripts, which now ask whether a file is gone and then load the page again.",
+			"date": "2026-12-29"
+		},
+		{
+			"surface": "perf-guards",
+			"path": [
+				"runtimeModules",
+				"router/vite/entries/resume-entry"
+			],
+			"delta": 416,
+			"reason": "after a deploy removed a page's files, a press that leaves the page is never overtaken by the reload, and a form not yet sent goes back to the browser with what was typed",
+			"date": "2026-12-29"
+		},
+		{
+			"surface": "perf-guards",
+			"path": [
+				"runtimeModules",
+				"web/form-send"
+			],
+			"delta": 19,
+			"reason": "after a deploy removed a page's files, a press that leaves the page is never overtaken by the reload, and a form not yet sent goes back to the browser with what was typed",
+			"date": "2026-12-29"
+		},
+		{
+			"surface": "perf-guards",
+			"path": [
+				"runtimeModules",
+				"web/held-script"
+			],
+			"delta": 1515,
+			"reason": "after a deploy removed a page's files, a press that leaves the page is never overtaken by the reload, and a form not yet sent goes back to the browser with what was typed",
+			"date": "2026-12-29"
+		},
+		{
+			"surface": "perf-guards",
+			"path": [
+				"runtimeModules",
+				"web/inline/sync-policy-core"
+			],
+			"delta": -99,
+			"reason": "after a deploy removed a page's files, a press that leaves the page is never overtaken by the reload, and a form not yet sent goes back to the browser with what was typed",
+			"date": "2026-12-29"
+		}
+	]
+}

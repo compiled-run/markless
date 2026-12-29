@@ -1,0 +1,112 @@
+{
+	"changes": [
+		{
+			"surface": "perf-guards",
+			"path": [
+				"loadWeight",
+				"linux-x64",
+				"bench /",
+				"jsGzipBytes"
+			],
+			"delta": 4,
+			"reason": "A row's list between two @ifs keeps its place: the code for inner lists checks for the build's mark and calls the file that walks to where the first row goes; that file loads only for such lists.",
+			"date": "2026-12-28"
+		},
+		{
+			"surface": "perf-guards",
+			"path": [
+				"loadWeight",
+				"linux-x64",
+				"bench /records",
+				"jsGzipBytes"
+			],
+			"delta": 4,
+			"reason": "A row's list between two @ifs keeps its place: the code for inner lists checks for the build's mark and calls the file that walks to where the first row goes; that file loads only for such lists.",
+			"date": "2026-12-28"
+		},
+		{
+			"surface": "perf-guards",
+			"path": [
+				"loadWeight",
+				"linux-x64",
+				"bench /settings",
+				"jsGzipBytes"
+			],
+			"delta": 4,
+			"reason": "A row's list between two @ifs keeps its place: the code for inner lists checks for the build's mark and calls the file that walks to where the first row goes; that file loads only for such lists.",
+			"date": "2026-12-28"
+		},
+		{
+			"surface": "perf-guards",
+			"path": [
+				"loadWeight",
+				"linux-x64",
+				"docs /",
+				"jsGzipBytes"
+			],
+			"delta": 87,
+			"reason": "A row's list between two @ifs keeps its place: the code for inner lists checks for the build's mark and calls the file that walks to where the first row goes; that file loads only for such lists.",
+			"date": "2026-12-28"
+		},
+		{
+			"surface": "perf-guards",
+			"path": [
+				"loadWeight",
+				"linux-x64",
+				"docs /concepts/state",
+				"jsGzipBytes"
+			],
+			"delta": 81,
+			"reason": "A row's list between two @ifs keeps its place: the code for inner lists checks for the build's mark and calls the file that walks to where the first row goes; that file loads only for such lists.",
+			"date": "2026-12-28"
+		},
+		{
+			"surface": "perf-guards",
+			"path": [
+				"loadWeight",
+				"linux-x64",
+				"docs /ui/accordion",
+				"jsGzipBytes"
+			],
+			"delta": 81,
+			"reason": "A row's list between two @ifs keeps its place: the code for inner lists checks for the build's mark and calls the file that walks to where the first row goes; that file loads only for such lists.",
+			"date": "2026-12-28"
+		},
+		{
+			"surface": "perf-guards",
+			"path": [
+				"loadWeight",
+				"linux-x64",
+				"mdx /docs/getting-started",
+				"jsGzipBytes"
+			],
+			"delta": 2,
+			"reason": "A row's list between two @ifs keeps its place: the code for inner lists checks for the build's mark and calls the file that walks to where the first row goes; that file loads only for such lists.",
+			"date": "2026-12-28"
+		},
+		{
+			"surface": "perf-guards",
+			"path": [
+				"loadWeight",
+				"linux-x64",
+				"docs / scroll",
+				"jsGzipBytes"
+			],
+			"delta": 122,
+			"reason": "A row's list between two @ifs keeps its place: the code for inner lists checks for the build's mark and calls the file that walks to where the first row goes; that file loads only for such lists.",
+			"date": "2026-12-28"
+		},
+		{
+			"surface": "perf-guards",
+			"path": [
+				"loadWeight",
+				"linux-x64",
+				"docs /concepts/state scroll",
+				"jsGzipBytes"
+			],
+			"delta": 122,
+			"reason": "A row's list between two @ifs keeps its place: the code for inner lists checks for the build's mark and calls the file that walks to where the first row goes; that file loads only for such lists.",
+			"date": "2026-12-28"
+		}
+	]
+}

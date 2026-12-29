@@ -435,7 +435,22 @@ function directDeriveRootGraphNodeIds(
 				]),
 			].join('\n'),
 		),
+		...rowFunctionSharedNodeIds(input, componentName),
 	]);
+}
+
+// The shared values a row reads only inside a function of the component it calls.
+export function rowFunctionSharedNodeIds(input: PublicRenderModuleInput, componentName: string): string[] {
+	const shared = new Set(
+		input.semanticGraph.graphBindings.flatMap((binding) =>
+			binding.sharedDefinitionId === undefined ? [] : [binding.id],
+		),
+	);
+	return (input.semanticGraph.rowLocalReads ?? []).flatMap((local) =>
+		local.componentName === componentName
+			? local.reads.flatMap(({ graphNodeId }) => (shared.has(graphNodeId) ? [graphNodeId] : []))
+			: [],
+	);
 }
 
 /**
@@ -460,6 +475,7 @@ export function componentSeedCellIndexes(
 			componentName,
 			authoredResidueSources(chunks).join('\n'),
 		),
+		...withDerivedReads(input, rowFunctionSharedNodeIds(input, componentName)),
 	]);
 	return input.protocolState.cells.flatMap((cell, index) =>
 		owned.seedCellIndexes.includes(index) ||
@@ -480,9 +496,24 @@ export function componentDeriveGraphNodeIds(
 	input: PublicRenderModuleInput,
 	componentName: string,
 ): ReadonlySet<string> {
+	return withDerivedReads(input, directDeriveRootGraphNodeIds(input, componentName));
+}
+
+/** What the server works out to put in the component's payload record, with the values those are worked out from. */
+export function servedDeriveGraphNodeIds(
+	input: PublicRenderModuleInput,
+	componentName: string,
+): ReadonlySet<string> {
+	return withDerivedReads(input, payloadServedComputedGraphNodeIds(input, componentName));
+}
+
+function withDerivedReads(
+	input: PublicRenderModuleInput,
+	graphNodeIds: Iterable<string>,
+): ReadonlySet<string> {
 	const edges = computedDependencyEdges(input);
 	const reached = new Set<string>();
-	const queue = [...directDeriveRootGraphNodeIds(input, componentName)];
+	const queue = [...graphNodeIds];
 	while (queue.length > 0) {
 		const id = queue.pop();
 		if (id === undefined || reached.has(id)) continue;
@@ -755,7 +786,7 @@ function foreignComputedBodies(input: PublicRenderModuleInput): ReadonlyArray<Fo
 	)) {
 		const reachable = componentDeriveGraphNodeIds(input, componentName);
 		// The server render also derives what only a handler reads, to put it in the payload.
-		const served = payloadServedComputedGraphNodeIds(input, componentName);
+		const served = servedDeriveGraphNodeIds(input, componentName);
 		for (const graphNodeId of factoryComputedIds)
 			if (reachable.has(graphNodeId) || served.has(graphNodeId)) reached.add(graphNodeId);
 	}

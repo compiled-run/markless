@@ -1,4 +1,7 @@
 import { markUnshownBrowserWrites } from './browser-object-writes.ts';
+import { collectBodyTimers } from './body-timers.ts';
+import { collectElementNesting } from './element-nesting.ts';
+import { collectIgnoredPageTitles } from './page-titles.ts';
 import { collectStorageLookups } from './storage-lookup.ts';
 import { collectServedValueReads, componentPropReadsOf, propReadsField } from './served-value-reads.ts';
 import { parseModule } from '../../js-ast.ts';
@@ -60,11 +63,20 @@ import {
 	innerWaits,
 	type InnerWaits,
 } from './idle-records.ts';
+import { readGivenCallbacks } from './callback-tests.ts';
+import { testedCallbackProps } from './level-callbacks.ts';
 import { collectComponentPropSpends, collectElementRosterCounts } from './roster-count.ts';
 import { collectElementRosterPositions } from './roster-position.ts';
 import { reachedSpreadHosts } from './spread-hosts.ts';
 import { moduleRelayedProps, relayCancelDiagnostics } from './relayed-props.ts';
-import { callbackSlotPropsField, relayWidgetCallbackProps } from './widget-callback-relays.ts';
+import { callbackProps } from './level-callbacks.ts';
+import { followPropsInLevelHandlers } from './level-prop-reads.ts';
+import {
+	callbackPropsFields,
+	callbackSlotPropsField,
+	handTestedCallbacks,
+	relayWidgetCallbackProps,
+} from './widget-callback-relays.ts';
 import { elementOnlyAttributeDiagnostics } from './element-only-attributes.ts';
 import { armMaterialField } from './arm-material.ts';
 import { componentConstructReach, componentRootBoundary, rowHolds } from '../construct-reach.ts';
@@ -140,11 +152,13 @@ import {
 } from './types.ts';
 import { collectSemanticMarkup, componentStyleScopeClass } from './collect-markup.ts';
 import { moduleIdOf } from '../../module-id.ts';
+import { collectAwaitedInBody } from './awaited-in-body.ts';
 import { collectBodyStateChanges, inlineNestedTemplateLocals, reportShownChangesNotRepeated } from './render-local-inline.ts';
 import { readsHidingName } from './row-body-names.ts';
 import { collectComponentsWithoutBlock } from './component-without-block.ts';
+import { collectLooseElements } from './loose-elements.ts';
 import { collectDirectEvalDiagnostics } from './direct-eval.ts';
-import { collectMarkupInCode, holdsMarkup } from './markup-in-code.ts';
+import { collectMarkupInCode, collectMarkupOutsideComponents, holdsMarkup } from './markup-in-code.ts';
 import { collectRenderPropCallDiagnostics } from './render-prop-calls.ts';
 import { parameterPropertyDiagnostics } from './parameter-properties.ts';
 import { mintAsyncBoundaryGates, mintGatesForInnerWaits, resolveBoundaryRunners } from '../public-render/boundary-runner.ts';
@@ -225,6 +239,8 @@ export function buildSemanticGraphSync(input: SemanticGraphInput): SemanticGraph
 		})
 	)
 		graph.pageQueryInPlace = true;
+	if (input.documentTitle)
+		graph.diagnostics.push(...collectIgnoredPageTitles(state.semantic(), input.filename));
 	collectMemberTagTargets(program, state);
 	for (const statement of statements) {
 		const declaration = declarationOf(statement);
@@ -241,11 +257,15 @@ export function buildSemanticGraphSync(input: SemanticGraphInput): SemanticGraph
 		);
 	}
 	graph.moduleGraphInterface = collectModuleGraphInterface({ statements, state });
+	const outside = collectMarkupOutsideComponents({ program, source: state.source, filename: input.filename });
+	if (outside.length > 0) graph.markupOutsideComponents = outside;
 
 	for (const statement of statements) {
 		collectModuleScopeGraphCreation(statement, state);
 		collectSubmoduleDiagnostics(statement, state);
 	}
+
+	graph.diagnostics.push(...collectLooseElements({ statements, source: state.source, filename: input.filename }));
 
 	collectSharedDefinitionDependencies(statements, state);
 	collectSharedFactoryGraph(statements, state, walk);
@@ -289,6 +309,8 @@ export function buildSemanticGraphSync(input: SemanticGraphInput): SemanticGraph
 		collectDirectSharedReferences(component, state);
 		walk(block, state);
 		reportShownChangesNotRepeated(component, state);
+		const awaited = collectAwaitedInBody(block, state);
+		if (awaited.length > 0) graph.awaitedInBody = [...(graph.awaitedInBody ?? []), ...awaited];
 		collectBodyStateChanges(block, state);
 		bodyStatementReads.push(...collectBodyStatementReads(component, state));
 		graph.diagnostics.push(
@@ -304,6 +326,9 @@ export function buildSemanticGraphSync(input: SemanticGraphInput): SemanticGraph
 				filename: input.filename,
 				reported: state.handledTemplateValues,
 			}),
+			...(state.target === 'web'
+				? collectBodyTimers(component, state.semantic(), input.filename)
+				: []),
 		);
 		mergeComponentLocalDeclarations(state);
 		state.currentComponentName = previousComponentName;
@@ -316,16 +341,33 @@ export function buildSemanticGraphSync(input: SemanticGraphInput): SemanticGraph
 	collectDirectSharedReferencesOutsideComponents(statements, state);
 	reportSharedCallSites(statements, state);
 	collectSharedCallbackBindings(state);
+	const callbacks = callbackProps(state, graph.componentEdges, state.importedModuleInterfaces);
 	relayWidgetCallbackProps({
+		callbackProps: callbacks,
 		componentEdges: graph.componentEdges,
 		componentPropBindings: graph.componentPropBindings,
 		sharedCallbackBindings: graph.sharedCallbackBindings,
 		importedModuleInterfaces: state.importedModuleInterfaces,
 	});
+	followPropsInLevelHandlers(state, callbacks);
 	collectImplicitFamilyScopeDiagnostics(state);
 	collectComputedWriteDiagnostics(state);
 	markUnshownBrowserWrites(state);
 	finalizeComputedDependencies(state);
+	readGivenCallbacks(state, callbacks.called);
+	const testedCallbacks = testedCallbackProps(
+		graph.callbackTests ?? {},
+		callbacks.level,
+		graph.componentEdges,
+		state.importedModuleInterfaces,
+	);
+	handTestedCallbacks({
+		componentEdges: graph.componentEdges,
+		componentPropBindings: graph.componentPropBindings,
+		importedModuleInterfaces: state.importedModuleInterfaces,
+		called: callbacks.called,
+		tested: testedCallbacks,
+	});
 	const servedReadContext = {
 		semantic: state.semantic(),
 		componentEdges: graph.componentEdges,
@@ -393,12 +435,6 @@ export function buildSemanticGraphSync(input: SemanticGraphInput): SemanticGraph
 		scriptRenderedExports: input.scriptRenderedExports,
 	});
 	const waits = innerWaits(graph, input.importedModuleInterfaces);
-	const spreadHosts = reachedSpreadHosts({
-		components: graph.components,
-		componentEdges: graph.componentEdges,
-		chunks: graph.markup.chunks,
-		importedModuleInterfaces: input.importedModuleInterfaces,
-	});
 	mintGatesForInnerWaits(graph, waits.showing);
 	collectSubtreeRootDiagnostics(state);
 	collectSplitSubtreeDiagnostics(state);
@@ -409,6 +445,13 @@ export function buildSemanticGraphSync(input: SemanticGraphInput): SemanticGraph
 		...(input.importedModuleInterfaces
 			? { importedModuleInterfaces: input.importedModuleInterfaces }
 			: {}),
+	});
+	const spreadHosts = reachedSpreadHosts({
+		components: graph.components,
+		componentEdges: graph.componentEdges,
+		chunks: graph.markup.chunks,
+		importedModuleInterfaces: input.importedModuleInterfaces,
+		alwaysShown: childrenAlways.chunk,
 	});
 	collectMaybeAbsentElementHandles(graph, elementHandleFacts, childrenAlways);
 	if (state.target === 'web') markNotedFieldWrites(graph, state.hostParents, state.semantic);
@@ -499,6 +542,17 @@ export function buildSemanticGraphSync(input: SemanticGraphInput): SemanticGraph
 		...graph.components.flatMap((component) => [component.exportName, ...(component.otherExportNames ?? [])]),
 		...graph.moduleGraphInterface.exports.map((entry) => entry.exportName),
 	]);
+	const nesting =
+		state.target === 'web'
+			? collectElementNesting({
+					program,
+					source: input.source,
+					filename: input.filename,
+					componentEdges: graph.componentEdges,
+					importedModuleInterfaces: input.importedModuleInterfaces,
+				})
+			: undefined;
+	graph.diagnostics.push(...(nesting?.diagnostics ?? []));
 	const otherExports = state
 		.semantic()
 		.exports.filter((entry) => !entry.typeOnly && !entry.specifier)
@@ -522,6 +576,9 @@ export function buildSemanticGraphSync(input: SemanticGraphInput): SemanticGraph
 			? { blockCancels: [...new Set([...blockCancels.inBlock.values()].flatMap((names) => [...names]))].sort() }
 			: {}),
 		...(closedRowLists.inRow ? { closedRowLists: true as const } : {}),
+		...(graph.components.some((component) => spreadHosts(component.name).some((host) => host.late))
+			? { lateSpreads: true as const }
+			: {}),
 		...(liveSharedComponents.size > 0 ? { liveShared: true as const } : {}),
 		...(sharedRecordComponents.size > 0 ? { holdsShared: true as const } : {}),
 		render: {
@@ -577,9 +634,11 @@ export function buildSemanticGraphSync(input: SemanticGraphInput): SemanticGraph
 							? { relayedProps: [...relayedProps.get(component.name)!].sort() }
 							: {}),
 						...callbackSlotPropsField(graph.sharedCallbackBindings, component.name),
+						...callbackPropsFields(callbacks, testedCallbacks, component.name),
 						...(childrenAlways.component(component.name)
 							? { childrenAlwaysRendered: true as const }
 							: {}),
+						...nesting?.fields(component.name),
 						...projectionPlacementFields({
 							chunks: graph.markup.chunks,
 							branchSites: graph.branchSites,

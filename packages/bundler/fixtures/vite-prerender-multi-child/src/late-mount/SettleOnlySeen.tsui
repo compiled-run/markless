@@ -1,0 +1,16 @@
+import { computed, state } from '@markless/core';
+import { loadHeading } from './summary';
+
+export function App() @{
+	let seen = state(0);
+	const title = computed(async () => loadHeading(window.location.search));
+
+	<main data-multi-child>
+		<b data-seen>{seen}</b>
+		@try {
+			<h4 onVisible={() => seen = seen + 1}>{title.heading}</h4>
+		} @pending {
+			<em>Waiting</em>
+		}
+	</main>
+}

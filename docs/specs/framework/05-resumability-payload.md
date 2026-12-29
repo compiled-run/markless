@@ -264,7 +264,15 @@ policy = "p" | "s" | "ps" | index
   sync-policy table, an inert `<script type="markless/policy">` holding each
   distinct conditional policy once; the boot parses it only at the first event
   that needs one. A host in a streamed arm takes its policy from the arm's own
-  record instead, which its executor has already parsed.
+  record instead, which its executor has already parsed. A host in one of the
+  arm's rows has no record there, so its entry names a policy of the arm's
+  `rowPolicies`: `p`, `s`, `ps`, or `a`, the boundary and a number, which the
+  container's own boot finds nothing under.
+
+A streamed arm's executor listens for the names of that arm's `events`. Names
+that only its rows bring, or that `events` sent as templates would hide, travel
+beside them as `eventNames`, so a press on a streamed row reaches the runtime
+from the moment the row is on the page.
 
 The inline boot listens for the baked event names. On an event it walks from
 the target to the container, applies the first policy it meets, and forwards

@@ -1,6 +1,6 @@
 import { createProtocolStatePayload } from '@markless/serializer';
 import { expect, test } from 'vitest';
-import { marklessSsrComposeState, marklessSsrSeedPropCells } from '../src/fns/ssr.ts';
+import { marklessSsrComposeState, marklessSsrSeedPropCells } from '../src/fns/ssr-compose.ts';
 
 // A served child keeps in its own prop cell only the props its composer does not route live: every
 // browser read of a routed prop, an arm's text included, follows the route to the composer's node.

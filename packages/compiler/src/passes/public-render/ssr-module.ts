@@ -20,12 +20,13 @@ import {
 	componentSeedCellIndexes,
 	computedDependencyEdges,
 	payloadServedComputedGraphNodeIds,
+	servedDeriveGraphNodeIds,
 	servedIfDurableGraphNodeIds,
 	foreignSharedComputedScope,
 	orderComputedDerives,
 	rowScopedEdgeIds,
 } from './derive-set.ts';
-import { renderBodyLines } from './render-body.ts';
+import { type BodySharedComputed, renderBodyLines } from './render-body.ts';
 import {
 	armScopedSeedRefsUnder,
 	componentSharedSeeds,
@@ -113,7 +114,7 @@ import {
 	sharedInstancePreludeLines,
 } from './residue-reader.ts';
 import { createResidueDependencyReader, residueReferences } from './residue-dependencies.ts';
-import { collectSsrPropEvents } from './component-wiring.ts';
+import { collectSsrPropEvents, composerCallbackNames } from './component-wiring.ts';
 import { boundSymbolsForEdge, componentEdgeGraphRoutes } from './component-wiring.ts';
 import { collectOwnIds } from '../semantic-graph/own-ids.ts';
 import type { ComponentEdge, PublicRenderRoot } from './types.ts';
@@ -358,7 +359,7 @@ export function emitPublicSsrRenderModule(
 	const hostLocators = staticHostLocators(input);
 	const propEvents = collectSsrPropEvents(
 		rootInfo.root,
-		rootInfo.propNames,
+		composerCallbackNames(rootInfo.propNames, rootInfo.componentName, input.semanticGraph.componentEdges),
 		input.source.source,
 		hostLocators,
 		input.semanticGraph.events.filter((event) =>
@@ -396,7 +397,13 @@ export function emitPublicSsrRenderModule(
 		// (T107): renderToStream threads it through child renders and async
 		// runners. Omitted = exact blocking behavior.
 		'async function marklessRenderSsr(marklessSsrProps = {}, marklessSsrRenderContext) {',
-		destructureProps(rootInfo.propNames, rootInfo.component, input.source.source, input.source.filename),
+		destructureProps(
+			rootInfo.propNames,
+			rootInfo.component,
+			input.source.source,
+			input.source.filename,
+			input.semanticGraph.callbackTests?.[rootInfo.componentName],
+		),
 		...sharedSeedPassLines(
 			componentSharedSeeds(input, rootInfo.componentName),
 			'marklessSsrStateValues',
@@ -556,13 +563,15 @@ export function emitPublicSsrRenderModule(
 					'marklessSsrChildInstancePath',
 					'marklessSsrWidgetBoundary',
 					// Keep the emitted SSR helper distinct from authored bindings.
-					'marklessSsrComposeState',
 					'marklessSsrRemapGraphOutput',
-					'marklessSsrSeedPropCells',
 					'marklessSsrComposeView',
 					'marklessSsrHandedDown',
 					'marklessSsrPrefixAnchorHtml',
 				],
+			},
+			{
+				module: 'ssr-compose',
+				names: ['marklessSetByComponent', 'marklessSsrComposeState', 'marklessSsrSeedPropCells'],
 			},
 			{ module: 'ssr-served', names: ['marklessSsrServedSnapshots'] },
 			stateRuntimeImports,
@@ -752,7 +761,7 @@ export type SsrDataLines = {
 	 * is evaluated where it is declared, which is before the render lines run, so
 	 * these have to be emitted inside the body instead of with the render lines.
 	 */
-	readonly bodySharedComputed: string[];
+	readonly bodySharedComputed: BodySharedComputed;
 	/** The composed children-root child surfaces, for this component's widget-root marker. */
 	readonly composedRootSurfaceArgs: string[];
 	/** The imported child surfaces, for this component's element()-handle marker. */
@@ -778,7 +787,7 @@ export function ssrSeedForwardBlockLines(
 	valuesName: string,
 	payloadStateExpression: string,
 	seedForward: ReadonlyArray<string>,
-	bodySharedComputed: ReadonlyArray<string> = [],
+	bodySharedComputed?: BodySharedComputed,
 ): string[] {
 	if (seedForward.length === 0) return [];
 	return [
@@ -1290,7 +1299,12 @@ function emitSsrDataLines(
 		const hasProjection = projectionChunkId !== undefined;
 		const callbackEntries = edge.props.flatMap((prop) => {
 			const symbolId = callbacks.get(`${edge.id}:${prop.name}`);
-			if (symbolId) return [`${JSON.stringify(prop.name)}:${JSON.stringify(symbolId)}`];
+			// One written to hand on a received callback stands for none when none was received.
+			const given =
+				prop.kind === 'callback' && prop.relays
+					? `marklessSsrCallbackSymbol(marklessSsrProps,${JSON.stringify([prop.relays])})&&`
+					: '';
+			if (symbolId) return [`${JSON.stringify(prop.name)}:${given}${JSON.stringify(symbolId)}`];
 			if (prop.kind !== 'graph-reference') return [];
 			if (prop.graphNodeId === 'prop:props')
 				return [
@@ -1601,6 +1615,10 @@ function emitSsrDataLines(
 		)
 			return [];
 		if (binding.kind === 'computed') derivedComputedIds.push(binding.id);
+		if (binding.followsProps) {
+			const props = binding.followsProps.map((name) => `${JSON.stringify(name)}:marklessSsrProps?.[${JSON.stringify(name)}]`);
+			return [`marklessSsrRenderStateValues.set(${JSON.stringify(binding.id)},{${props.join(',')}});`];
+		}
 		// Resume never runs the body again, so the served cell has to hold what the body left there.
 		if (binding.componentName === componentName && setInBody.has(binding.id))
 			return [`marklessStateValue(marklessSsrRenderStateValues,marklessSsrPayloadState,${JSON.stringify(binding.id)},${binding.name});`];
@@ -1622,17 +1640,19 @@ function emitSsrDataLines(
 	// record, and a handler's first read after a resume has nowhere else to answer
 	// from.
 	const servedComputedGraphNodeIds = payloadServedComputedGraphNodeIds(input, componentName);
-	const allSharedComputedLines = orderComputedDerives(
+	const servedDeriveIds = servedDeriveGraphNodeIds(input, componentName);
+	const sharedComputedIds = orderComputedDerives(
 		input.protocolState.computed.flatMap((computed) =>
 			sharedComputedSources.has(computed.graphNodeId) &&
 			!asyncSettledGraphNodeIds.has(computed.graphNodeId) &&
 			(componentGraphNodeIds.has(computed.graphNodeId) ||
-				servedComputedGraphNodeIds.has(computed.graphNodeId))
+				servedDeriveIds.has(computed.graphNodeId))
 				? [computed.graphNodeId]
 				: [],
 		),
 		computedDependencyEdges(input),
-	).ordered.map((graphNodeId) => {
+	).ordered;
+	const allSharedComputedLines = sharedComputedIds.map((graphNodeId) => {
 		derivedComputedIds.push(graphNodeId);
 		return `marklessSsrRenderStateValues.set(${JSON.stringify(graphNodeId)},(${sharedComputedSources.get(graphNodeId)})({read:(marklessSsrSharedId,marklessSsrSharedPath)=>marklessSsrReadPublicPath(marklessSsrRenderStateValues.get(marklessSsrSharedId),marklessSsrSharedPath)}));`;
 	});
@@ -1714,7 +1734,11 @@ function emitSsrDataLines(
 	return {
 		seedForward: seedForwardLines,
 		carriedSeed: unfoldedSeedLines,
-		bodySharedComputed: hoistsSharedComputed ? [...allSharedComputedLines] : [],
+		bodySharedComputed: {
+			graphNodeIds: sharedComputedIds,
+			lines: allSharedComputedLines,
+			readByComputed: hoistsSharedComputed,
+		},
 		composedRootSurfaceArgs,
 		importedChildSurfaceArgs,
 		serveComputed:

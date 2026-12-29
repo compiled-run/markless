@@ -4,11 +4,13 @@ import type {
 	CaptureAnalysisInput,
 	CaptureSlot,
 	CaptureSlotRoute,
+	ExtractedCaptureSymbol,
 	LoweredStateRead,
 	PlannedSymbol,
 	RowLocalStep,
 	SemanticComponentEdge,
 	SemanticGraphArtifact,
+	SemanticKeyedRepeat,
 	SemanticComponentPropDeclaration,
 	SemanticGraphBinding,
 	SemanticLocalBinding,
@@ -31,7 +33,7 @@ import {
 	protocolInstanceQualifies,
 	valueAlongPaths,
 } from '@markless/serializer';
-import { componentEdgeInstancePath, componentEdgePathsEndingAt } from '../component-edge-instance.ts';
+import { componentEdgeInstancePath, componentEdgePathsEndingAt, composesItself } from '../component-edge-instance.ts';
 import type { Node } from '@markless/yuku/yuku';
 import {
 	isFunctionNode,
@@ -58,6 +60,8 @@ import {
 import { sharedCallbackSlotGraphNodeId } from './semantic-graph/collect-shared.ts';
 import { createSourceMemo } from './semantic-graph/shared-ast.ts';
 import { rowItemProp } from './public-render/component-wiring.ts';
+import { SSR_CALLBACKS_PROP_NAME } from './public-render/shared.ts';
+import { rowValueAdvice } from './row-value-advice.ts';
 import { PROJECTION_PROP_NAME, readsProjectedChildren } from './public-render/shared-seed-pass.ts';
 import { isIdentifierName } from '@markless/yuku/yuku/utils';
 import { leadingName } from '../artifact-helpers/names.ts';
@@ -152,6 +156,7 @@ export function analyzeCaptures(input: CaptureAnalysisInput): CaptureAnalysisArt
 					}
 				: {}),
 			...(inOwnRow ? { inOwnRow } : {}),
+			...levelRows(symbol, input),
 			captureSlots,
 		};
 	});
@@ -172,8 +177,9 @@ export function analyzeCaptures(input: CaptureAnalysisInput): CaptureAnalysisArt
 				: [],
 		),
 	);
+	const reportedAwaits = new Set<object>();
 	const diagnostics = [
-		...extractedSymbols.flatMap((symbol) => opaqueSlotDiagnostics(symbol, input)),
+		...withoutRepeatedRowState(extractedSymbols.flatMap((symbol) => opaqueSlotDiagnostics(symbol, input))),
 		...localSymbols.flatMap((symbol, index) =>
 			unreducedPropReadDiagnostics(
 				symbol,
@@ -182,7 +188,7 @@ export function analyzeCaptures(input: CaptureAnalysisInput): CaptureAnalysisArt
 				semantics,
 			),
 		),
-		...extractedSymbols.flatMap((symbol, index) => {
+		...extractedSymbols.flatMap((symbol, index): CaptureAnalysisDiagnostic[] => {
 			if (refusedByInliner.has(symbol.symbolId)) return [];
 			const { freeNames, analysisFailed } = semantics.read(
 				carriedSources.get(symbol.symbolId) ?? symbol.source,
@@ -195,11 +201,33 @@ export function analyzeCaptures(input: CaptureAnalysisInput): CaptureAnalysisArt
 			// failed symbol, using the existing unsupported-capture code because the
 			// author's problem is the same one. `freeNames` is empty on failure, so
 			// returning here also cannot drop a name-based diagnostic.
-			if (analysisFailed) return [unsupportedCaptureDiagnostic(symbol, undefined)];
+			const writtenIn =
+				index < localSymbols.length
+					? componentWrittenIn(input.symbolResolver.symbols[index], input.semanticGraph)
+					: undefined;
+			if (analysisFailed) {
+				const planned = input.symbolResolver.symbols[index];
+				const awaited = awaitedIn(
+					input.semanticGraph,
+					symbol.owner?.componentName ?? writtenIn ?? (planned && computedOwner(planned, input.semanticGraph)),
+				);
+				return awaited.length > 0
+					? awaited.flatMap((diagnostic) => {
+							if (reportedAwaits.has(diagnostic)) return [];
+							reportedAwaits.add(diagnostic);
+							return [{
+								...diagnostic,
+								code: AWAITED_VALUE_CODE,
+								phase: CAPTURE_ANALYSIS_PHASE,
+								passId: CAPTURE_ANALYSIS_PASS_ID,
+								source: symbol.source,
+							}];
+						})
+					: [unsupportedCaptureDiagnostic(symbol, undefined)];
+			}
 
 			// A child's symbol was written in the child's own file.
 			if (index >= localSymbols.length) return [];
-			const writtenIn = componentWrittenIn(input.symbolResolver.symbols[index], input.semanticGraph);
 			return componentScopeBindings.flatMap((binding) =>
 				freeNames.has(binding.name) && mayReach(symbol.owner?.componentName ?? writtenIn, binding) ? [unsupportedCaptureDiagnostic(symbol, binding)] : [],
 			);
@@ -523,6 +551,7 @@ function importedCaptureSymbols(
 				const routes = slot.routes.filter(
 					(route) =>
 						route.kind !== 'row-local' &&
+						!(slot.toldById && route.kind === 'callback-route') &&
 						(route.kind !== 'unsupported-opaque' ||
 							(kind === 'behavior'
 								? behaviorCallsOpaque(kind, captureSymbol.source, slot, route, semantics)
@@ -1176,7 +1205,7 @@ function propReadForLazySymbol(
 	symbol: PlannedSymbol,
 	input: CaptureAnalysisInput,
 ): ReadonlyArray<LoweredStateRead> {
-	if (!read.graphNodeId.startsWith('prop:')) return [];
+	if (!read.graphNodeId.startsWith('prop:') || read.path[0] === SSR_CALLBACKS_PROP_NAME) return [];
 	const semanticRead = semanticReadForSymbol(symbol, read.source, input);
 	// Only state reads name the authored prop binding; template reads are host-scoped.
 	const stateRead = semanticRead && !isTemplateRead(semanticRead) ? semanticRead : undefined;
@@ -1360,7 +1389,11 @@ function captureSlot(
 		symbol.kind === 'behavior' ||
 		(absentUse === null &&
 			(symbol.kind === 'event-handler' || symbol.kind === 'callback-prop'));
-	let routes = propName
+	// The levels that run this callback know it by its place alone, so it reads the props of the component that wrote it there.
+	const readsOwnProps = levelCallbackEdge(symbol, input.semanticGraph.componentEdges) !== undefined;
+	let routes = propName && readsOwnProps
+		? [ownPropsRoute(propName, routePath)]
+		: propName
 		? propCaptureRoutes(
 				componentName,
 				propName,
@@ -1418,8 +1451,20 @@ function captureSlot(
 			...(componentName ? { componentName } : {}),
 			...(declaration?.sourceSpan ? { declarationSpan: declaration.sourceSpan } : {}),
 		},
-		...(propName ? { propName } : {}),
+		...((propName ?? read.followedProp) ? { propName: propName ?? read.followedProp } : {}),
 		...(behaviorMayCall ? { mayCall: true as const } : {}),
+		...('dependencies' in symbol &&
+		symbol.dependencies?.some(({ source, path }) => source === read.source && path[0] === SSR_CALLBACKS_PROP_NAME)
+			? { toldById: true as const }
+			: {}),
+		...(propName &&
+		routePath.length === 0 &&
+		(symbol.kind === 'event-handler' || symbol.kind === 'callback-prop') &&
+		componentName &&
+		(readsOwnProps || composesItself(componentName, input.semanticGraph.componentEdges)) &&
+		invokes(read.source)
+			? { levelCallback: true as const }
+			: {}),
 		...(propName &&
 		routes.some((route) => route.componentEdgeId !== undefined) &&
 		input.semanticGraph.components.some((component) => component.name === componentName && (component.exportName || component.otherExportNames))
@@ -1442,6 +1487,12 @@ function keepConstantFields(
 	);
 }
 
+const ownPropsRoute = (propName: string, readPath: ReadonlyArray<string>): CaptureSlotRoute => ({
+	kind: 'graph-reference',
+	graphNodeId: PROTOCOL_PROPS_GRAPH_NODE_ID,
+	path: [propName, ...readPath],
+});
+
 function propCaptureRoutes(
 	componentName: string | undefined,
 	propName: string,
@@ -1462,9 +1513,7 @@ function propCaptureRoutes(
 		edges.length === 0 ||
 		(componentName && composesItself(componentName, input.semanticGraph.componentEdges))
 	) {
-		return [
-			{ kind: 'graph-reference', graphNodeId: 'prop:props', path: [propName, ...readPath] },
-		];
+		return [ownPropsRoute(propName, readPath)];
 	}
 
 	return edges.flatMap((edge) =>
@@ -1564,6 +1613,22 @@ function resolvePropCaptureRoute(
 						: {}),
 				};
 			}
+			const follows = upstreamPropName && !deriveRead
+				? input.semanticGraph.graphBindings.find(
+						(binding) =>
+							binding.componentName === edge.parentComponentName && binding.followsProps?.includes(upstreamPropName),
+					)
+				: undefined;
+			if (follows) {
+				return {
+					kind: 'graph-reference',
+					componentEdgeId: terminalEdgeId,
+					componentEdgePath: edgePathIds,
+					graphNodeId: follows.id,
+					path: [...scoped.path, ...forwardedPath, ...readPath],
+					...(edgeIndex < componentEdgePath.length - 1 ? { ownerEdgeCount: edgeIndex } : {}),
+				};
+			}
 			if (upstreamPropName && scoped.bindingId) {
 				return {
 					kind: 'passthrough-route',
@@ -1642,6 +1707,7 @@ function resolvePropCaptureRoute(
 		...(prop.sourceSpan ? { sourceSpan: prop.sourceSpan } : {}),
 		...(readsOnlyRowLocals(prop.source, edge, input) ? { rowValue: true as const } : {}),
 		...(rowItemProp(prop) ? { heldByRow: true as const } : {}),
+		...(prop.kind === 'opaque' && prop.rowFollows?.readsState ? { rowStateRepeatId: prop.rowFollows.repeatId } : {}),
 		...(prop.kind === 'opaque' && prop.fixedValue ? { fixedValue: true as const } : {}),
 		...('unroutableHandler' in prop && prop.unroutableHandler
 			? { unroutableHandler: prop.unroutableHandler }
@@ -1716,6 +1782,28 @@ function callbackRowItems(
 		return rows ? [{ name, rows }] : [];
 	});
 	return rowItems.length > 0 ? { rowItems, rowEdgeId: edge.id } : {};
+}
+
+// A level further down may call this callback, and its event names the items of its own rows.
+function levelRows(symbol: PlannedSymbol, input: CaptureAnalysisInput): Pick<ExtractedCaptureSymbol, 'levelRows'> {
+	const edge = levelCallbackEdge(symbol, input.semanticGraph.componentEdges);
+	if (!edge || symbol.kind !== 'callback-prop') return {};
+	const { rowItems } = callbackRowItems(symbol.source, edge, { ...input, inOwnRow: true });
+	return rowItems ? { levelRows: rowItems } : {};
+}
+
+/** The edge that hands this callback to a component whose levels find it by id. */
+function levelCallbackEdge(
+	symbol: PlannedSymbol,
+	edges: ReadonlyArray<SemanticComponentEdge>,
+): SemanticComponentEdge | undefined {
+	if (symbol.kind !== 'callback-prop') return undefined;
+	const edge = edges.find((candidate) => candidate.id === symbol.componentEdgeId);
+	return edge?.props.some(
+		(prop) => prop.kind === 'callback' && prop.levelCallback && prop.name === symbol.propName,
+	)
+		? edge
+		: undefined;
 }
 
 // An edge prop that is the item of a keyed row the edge renders in, or a static member path on it.
@@ -1828,26 +1916,6 @@ export function createCompilerKnownConstantCaptureRoute(
 	};
 }
 
-// The component reaches itself through same-module edges: direct
-// self-composition and mutual cycles alike.
-function composesItself(
-	componentName: string,
-	edges: ReadonlyArray<SemanticComponentEdge>,
-): boolean {
-	const seen = new Set<string>();
-	const pending = [componentName];
-	while (pending.length > 0) {
-		const current = pending.pop();
-		if (current === undefined || seen.has(current)) continue;
-		seen.add(current);
-		for (const candidate of edges) {
-			if (candidate.importSource || candidate.parentComponentName !== current) continue;
-			if (candidate.childComponentName === componentName) return true;
-			pending.push(candidate.childComponentName);
-		}
-	}
-	return false;
-}
 
 
 /**
@@ -1969,7 +2037,8 @@ function opaqueSlotDiagnostics(
 	return symbol.captureSlots.flatMap((slot) =>
 		slot.routes.flatMap((route) => {
 			if (route.kind !== 'unsupported-opaque') return [];
-			const componentName = slot.owner.componentName ?? 'unknown component';
+			const edge = input.semanticGraph.componentEdges.find(({ id }) => id === route.componentEdgeId);
+			const componentName = slot.owner.componentName ?? edge?.childComponentName ?? 'unknown component';
 			const propName = slot.propName ?? 'unknown prop';
 			const routeKey = `${route.componentEdgeId}:${propName}`;
 			if (reportedRoutes.has(routeKey)) return [];
@@ -1979,10 +2048,23 @@ function opaqueSlotDiagnostics(
 			const absentAction = callsAbsent ? 'calls' : absentUse?.kind === 'member' ? 'reads into' : 'uses';
 			const absentSource = absentUse?.source ?? propName;
 			const absentAt = absentUse?.at ? ` (${absentUse.at.filename}:${absentUse.at.line}:${absentUse.at.column})` : '';
-			const edgeSpan = input.semanticGraph.componentEdges.find(
-				(edge) => edge.id === route.componentEdgeId,
-			)?.sourceSpan;
-			const primarySpan = route.sourceSpan ?? (route.absentProp ? edgeSpan : undefined);
+			const primarySpan = route.sourceSpan ?? (route.absentProp ? edge?.sourceSpan : undefined);
+			const repeat =
+				route.rowStateRepeatId === undefined
+					? undefined
+					: input.semanticGraph.keyedRepeats.find(({ id }) => id === route.rowStateRepeatId);
+			if (repeat)
+				return [
+					rowStateDiagnostic({
+						route,
+						repeat,
+						graph: input.semanticGraph,
+						componentName,
+						propName,
+						symbolId: symbol.symbolId,
+						primarySpan,
+					}),
+				];
 			return [
 				{
 					code: CAPTURE_OPAQUE_PROP_CODE,
@@ -2025,6 +2107,52 @@ function opaqueSlotDiagnostics(
 			];
 		}),
 	);
+}
+
+// Several symbols of the child can read the one value a row hands over.
+function withoutRepeatedRowState(
+	diagnostics: ReadonlyArray<CaptureAnalysisDiagnostic>,
+): ReadonlyArray<CaptureAnalysisDiagnostic> {
+	const seen = new Set<string>();
+	return diagnostics.filter(({ message, componentEdgeId, propName }) => {
+		const key = `${componentEdgeId}:${propName}:${message}`;
+		return !seen.has(key) && seen.add(key);
+	});
+}
+
+function rowStateDiagnostic(input: {
+	readonly route: Extract<CaptureSlotRoute, { readonly kind: 'unsupported-opaque' }>;
+	readonly repeat: SemanticKeyedRepeat;
+	readonly graph: SemanticGraphArtifact;
+	readonly componentName: string;
+	readonly propName: string;
+	readonly symbolId: string;
+	readonly primarySpan: SourceSpan | undefined;
+}): CaptureAnalysisDiagnostic {
+	const { route, repeat, graph, componentName, propName, symbolId, primarySpan } = input;
+	const item = repeat.itemPattern ?? repeat.itemName;
+	return {
+		code: CAPTURE_OPAQUE_PROP_CODE,
+		severity: 'error',
+		phase: CAPTURE_ANALYSIS_PHASE,
+		title: 'A row hands on state it looks up with its own item',
+		message: `This row gives <${componentName}> \`${route.expression}\` as "${propName}", which reads state with a value of the row's own item \`${item}\`. The browser cannot update that value for one row.`,
+		why: 'Each piece of the page is tied to the exact state it shows, or to its row in the list. Which part of the state this value reads is different in every row, so it is tied to neither.',
+		...(primarySpan ? { primarySpan } : {}),
+		passId: CAPTURE_ANALYSIS_PASS_ID,
+		artifactKeys: ['semanticGraph', 'symbolResolver', 'captureAnalysis'],
+		symbolId,
+		componentEdgeId: route.componentEdgeId,
+		componentName,
+		propName,
+		source: route.expression,
+		suggestions: [
+			{
+				message: rowValueAdvice(repeat, graph, { source: route.expression, name: propName }),
+			},
+		],
+		docsUrl: 'https://markless.dev/errors/MARKLESS_CAPTURE_OPAQUE_PROP',
+	};
 }
 
 /**
@@ -2110,6 +2238,16 @@ function declarationOwnsSymbol(
 	const range = componentSourceRange(declaration.componentId);
 	return Boolean(span && range && range.start <= span.start && range.end >= span.end);
 }
+
+const computedOwner = (symbol: PlannedSymbol, graph: CaptureAnalysisInput['semanticGraph']) =>
+	'graphNodeId' in symbol
+		? graph.graphBindings.find(({ id }) => id === symbol.graphNodeId)?.componentName
+		: undefined;
+
+const awaitedIn = (graph: CaptureAnalysisInput['semanticGraph'], componentName: string | undefined) =>
+	(graph.awaitedInBody ?? []).flatMap((awaited) =>
+		componentName !== undefined && awaited.componentName === componentName ? [awaited.diagnostic] : [],
+	);
 
 // `binding` is the component-local the symbol was proven to read. It is absent
 // when the source itself could not be analyzed: there is no name to blame, but
@@ -2382,6 +2520,8 @@ function parsedExpression(source: string): Node | null {
 		return null;
 	}
 }
+
+const AWAITED_VALUE_CODE = 'MARKLESS_AWAITED_VALUE_IN_BODY' as const;
 
 const UNREADABLE_SOURCE_REASON =
 	'the compiler could not read its source, so the values it captures across the resume boundary are unknown.';

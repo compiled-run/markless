@@ -1,0 +1,17 @@
+import { state } from '@markless/core';
+import { Field } from './field.tsui';
+
+export default function Page() @{
+	let on = state(false);
+	let open = state(false);
+	<main>
+		<input data-mixed type="checkbox" indeterminate={on} />
+		<Field label="passed on" indeterminate={on} />
+		@if (open) { <input data-late type="checkbox" indeterminate={on} /> }
+		<video data-video muted={on} volume={on ? 0.5 : 1} playbackRate={on ? 2 : 1} />
+		<div data-scroll style="height: 20px; overflow: auto" scrollTop={on ? 30 : 0}><p style="height: 200px">long</p></div>
+		<my-player data-own volume={on ? 0.5 : 1} />
+		<button data-flip onClick={() => { on = !on; }}>flip</button>
+		<button data-open onClick={() => { open = true; }}>open</button>
+	</main>
+}

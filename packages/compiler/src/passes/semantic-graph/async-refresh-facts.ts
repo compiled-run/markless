@@ -5,6 +5,7 @@ import type {
 	SemanticGraphDiagnostic,
 	SemanticTemplateRead,
 	SourceSpan,
+	SemanticComponentEdge,
 } from '../../artifacts.ts';
 import {
 	graphBindingMap,
@@ -17,7 +18,7 @@ import {
 import { asyncKeyInputs, asyncReach } from '../paired-async-values.ts';
 import { TEMPLATE_EXPRESSION_GRAPH_NODE_PREFIX } from '../public-render/boundary-runner.ts';
 import { asyncInputBesideValueDiagnostic, managedAriaBusyDiagnostic } from './diagnostics.ts';
-import { FIELD_TAGS, FOCUSED_FIELD_EVENTS, reachedFunctionSpans, writesEachRun, writesFieldAsTyped, writesNumber } from './event-field-reads.ts';
+import { FIELD_TAGS, FOCUSED_FIELD_EVENTS, callbackFunction, reachedFunctionSpans, writesArgument, writesEachRun, writesFieldAsTyped, writesInRun, writesNumber, writesWhatIsCompared } from './event-field-reads.ts';
 import { resolveSharedInstanceGraphPath, type SharedInstanceGraph } from './collect-shared.ts';
 import { spreadHostsField } from './spread-hosts.ts';
 import type { ModuleSemantics } from './shared-ast.ts';
@@ -484,10 +485,11 @@ const FOLLOWED_EVENTS: ReadonlySet<string> = new Set(['input', 'change']);
  * A write beside what the field shows is a draft of its own, and one after an `await` may answer older text: both leave it.
  */
 export function markFieldFollows(
-	graph: Omit<RefreshGraph, 'events'> & Pick<MutableSemanticGraphArtifact, 'events'>,
+	graph: Omit<RefreshGraph, 'events'> & Pick<MutableSemanticGraphArtifact, 'events' | 'componentEdges'>,
 	semantic: () => ModuleSemantics,
 ): void {
-	if (!graph.events.some((event) => event.fieldReads)) return;
+	const called = graph.componentEdges.some(({ props }) => props.some(({ kind }) => kind === 'callback'));
+	if (!called && !graph.events.some(({ eventName }) => FOLLOWED_EVENTS.has(eventName))) return;
 	const { hostsById, bindingsById, readNodes } = refreshContext(graph);
 	const rowNodes = rowReadNodes(graph, semantic, readNodes);
 	const statesBehind = (node: string, path: ReadonlyArray<string>, seen: ReadonlySet<string> = new Set()): ReadonlyArray<ShownPart> => {
@@ -503,12 +505,9 @@ export function markFieldFollows(
 		if (row) return root ? row.map((node) => ({ node, path })) : [];
 		return readNodes(read).flatMap((node) => statesBehind(node, read.computedGraphNodeId ? [] : path));
 	};
-	graph.events = graph.events.map((event) => {
-		if (event.handlerIsAsync || event.handlerReturnsPromise) return event;
-		if (!event.fieldReads || !event.handlerSpan || !FOLLOWED_EVENTS.has(event.eventName)) return event;
-		if (!FOLLOWED_TAGS.has(hostsById.get(event.hostNodeId)?.tagName ?? '')) return event;
-		const spans = reachedFunctionSpans(semantic(), event.handlerSpan);
-		const writes = graph.stateWrites.flatMap((write) => {
+	const writesWithin = (handler: SourceSpan) => {
+		const spans = reachedFunctionSpans(semantic(), handler);
+		return graph.stateWrites.flatMap((write) => {
 			const at = write.targetSpan?.start;
 			if (at === undefined || !spans.some((span) => at >= span.start && at <= span.end)) return [];
 			const node = write.rowRepeatId
@@ -516,25 +515,57 @@ export function markFieldFollows(
 				: writtenNode(graph, write);
 			return node ? [{ node, path: splitStaticGraphPath(write.target).slice(1), write, at }] : [];
 		});
+	};
+	const handedTo = ({ props }: SemanticComponentEdge): ReadonlyArray<ShownPart> =>
+		props.flatMap((prop) => (prop.kind === 'graph-reference' ? statesBehind(prop.graphNodeId, prop.path) : []));
+	graph.componentEdges = graph.componentEdges.map((edge) => {
+		const handed = handedTo(edge);
+		if (handed.length === 0) return edge;
+		const computeds = edge.props.flatMap((prop) => (prop.kind === 'graph-reference' && bindingsById.get(prop.graphNodeId)?.kind === 'computed' ? [[prop.graphNodeId, ...prop.path]] : []));
+		return {
+			...edge,
+			props: edge.props.map((prop) => {
+				if (prop.kind !== 'callback' || !prop.sourceSpan || prop.returnsPromise) return prop;
+				const callback = callbackFunction(semantic(), expressionAt(semantic(), prop.sourceSpan));
+				const written = writesWithin(prop.sourceSpan).filter(
+					({ node, path, at }) => isShown(handed, node, path) && (!callback || writesInRun(semantic(), at, callback)),
+				);
+				const shown = computeds.filter(([computed = '']) => written.some(({ node, path }) => isShown(statesBehind(computed, []), node, path)));
+				if (shown.length === 0 && written.every(({ at }) => writesArgument(semantic(), at, callback))) return prop;
+				return { ...prop, handsBack: { states: [...new Set(written.map(({ node }) => node))], computeds: shown } };
+			}),
+		};
+	});
+	graph.events = graph.events.map((event) => {
+		if (event.handlerIsAsync || event.handlerReturnsPromise) return event;
+		if (!event.handlerSpan || !FOLLOWED_EVENTS.has(event.eventName)) return event;
+		const host = hostsById.get(event.hostNodeId);
+		if (!FIELD_TAGS.has(host?.tagName ?? '')) return event;
+		const writes = writesWithin(event.handlerSpan);
 		for (const read of graph.templateReads) {
 			if (read.hostNodeId !== event.hostNodeId || read.target.kind !== 'property') continue;
 			const property = read.target.name;
 			if (property !== 'value' && property !== 'checked') continue;
 			const parts = shownBy(read);
-			const shown = writes.filter(({ node, path }) =>
-				parts.some((part) => part.node === node && path.every((name, at) => (part.path[at] ?? name) === name)),
-			);
-			if (shown.every(({ write, at }) => write.target === read.source && writesFieldAsTyped(semantic(), at))) continue;
+			const shown = writes.filter(({ node, path }) => isShown(parts, node, path));
+			const { sourceSpan } = read;
+			if (
+				shown.every(
+					({ write, at }) =>
+						(write.target === read.source && writesFieldAsTyped(semantic(), at)) || (host?.inputType === 'radio' && sourceSpan && writesWhatIsCompared(semantic(), at, sourceSpan)),
+				)
+			)
+				continue;
 			return { ...event, fieldFollows: { property, graphNodeIds: [...new Set(shown.map(({ node }) => node))] } };
 		}
 		return event;
 	});
 }
 
-type ShownPart = { readonly node: string; readonly path: ReadonlyArray<string> };
+const isShown = (parts: ReadonlyArray<ShownPart>, node: string, path: ReadonlyArray<string>): boolean =>
+	parts.some((part) => part.node === node && path.every((name, at) => (part.path[at] ?? name) === name));
 
-// A select offers only its options, so nothing in it is refused.
-const FOLLOWED_TAGS: ReadonlySet<string> = new Set(['input', 'textarea']);
+type ShownPart = { readonly node: string; readonly path: ReadonlyArray<string> };
 
 /** An input shows a number when its type says so, or when what it shows is not known to be text. */
 export function markNumberFields(

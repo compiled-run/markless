@@ -865,6 +865,31 @@ export function rowValueDecidedBy(
 	);
 }
 
+// What the reader typed, opened, played or drew, and what takes the focus.
+const USER_STATE_TAGS = new Set(['a', 'audio', 'button', 'canvas', 'details', 'iframe', 'input', 'select', 'textarea', 'video']);
+
+/** Whether a row's own markup, an arm of its @if included, has an element that holds something a rebuilt row loses: what the reader or its own script did to it, or the focus. */
+export function rowHoldsUserState(graph: SemanticGraphArtifact, chunkId: string): boolean {
+	const chunk = graph.markup.chunks.find((candidate) => candidate.id === chunkId);
+	return (
+		!!chunk &&
+		(chunk.hosts.some(
+			(host) =>
+				host.editable ||
+				graph.markup.focusableHosts?.includes(host.hostNodeId) ||
+				USER_STATE_TAGS.has(host.tagName) ||
+				// A custom element.
+				host.tagName.includes('-') ||
+				[...graph.events, ...graph.behaviors].some(({ hostNodeId }) => hostNodeId === host.hostNodeId),
+		) ||
+			chunk.slots.some(
+				(slot) =>
+					slot.kind === 'branch' &&
+					slot.armTemplateIds.some((armId) => rowHoldsUserState(graph, armId)),
+			))
+	);
+}
+
 /** The run of text holding this slot. */
 export function textRunOf(
 	graph: SemanticGraphArtifact,
@@ -888,9 +913,12 @@ export function textRunOf(
 export function textRunIsPlaced(
 	input: Pick<ConstructReachInput, 'chunks' | 'componentEdges' | 'importedModuleInterfaces'>,
 	{ beside }: SemanticTextRun,
+	// A plain row's @if stands between comments, so it counts as one step whatever it shows.
+	countsBranches = false,
 ): boolean {
 	return [beside?.before.at(-1), ...(beside?.after ?? [])].every((neighbor) => {
 		if (neighbor === undefined || neighbor === 'element') return true;
+		if (neighbor === 'branch') return countsBranches;
 		if (neighbor === 'other') return false;
 		const edge = input.componentEdges.find(
 			(candidate) => candidate.id === neighbor.componentEdgeId,

@@ -2,13 +2,26 @@ import type { Page } from '@playwright/test';
 import { expect, test } from 'vitest';
 import type { FoundDefects } from '../shared-app.ts';
 
-const page = (body: string) => `import { state } from '@markless/core';
+const page = (body: string) => `import { computed, state } from '@markless/core';
 import { textbox } from '@markless/ui';
 export default function Page() @{
 	${body}
 }
 `;
 const pages: Readonly<Record<string, string>> = {
+	'refilled-late': page(`let text = state(''); let pick = state('a'); let own = state('a');
+	const tell = () => { document.title += 'pick'; };
+	const words = computed(async () => { await new Promise((resolve) => setTimeout(resolve, 50)); return ['a', 'b']; });
+	<main>
+		<input id="text" value={text} onInput={(event) => { text = event.currentTarget.value; }} />
+		@try {
+			<section>
+				<select id="pick" value={pick} onChange={(event) => { pick = event.currentTarget.value; tell(); }}>@for (const word of words; key word) { <option value={word}>{word}</option> }</select>
+				<select id="own" value={own} onChange={(event) => { own = event.currentTarget.value; }}>@for (const word of words; key word) { <option value={word}>{word}</option> }</select>
+			</section>
+		} @pending { <p>wait</p> }
+		<output>{[text, pick, own].join('|')}</output>
+	</main>`),
 	'refilled-kept': page(`let name = state(''); let on = state(false); let hue = state('red'); let pick = state('a'); let note = state(''); let label = state(''); let runs = state(0);
 	<main>
 		<input id="name" value={name} onInput={(event) => { name = event.currentTarget.value.toUpperCase(); runs++; }} />
@@ -88,6 +101,20 @@ export const refilledFields: FoundDefects = {
 				await expect.poll(() => output(page)).toBe('a|false|false|a|false|hey');
 				expect(await shown(page)).toEqual(['a', false, false, 'a', false, false, 'hey']);
 				expect(await page.title()).toBe('text');
+			});
+		});
+		test('a choice in a block streamed in later is treated the same', async () => {
+			await visit('/refilled-late', async (page) => {
+				await page.fill('#text', 'hey');
+				await page.selectOption('#pick', 'b');
+				await page.selectOption('#own', 'b');
+				await expect.poll(() => output(page)).toBe('hey|b|b');
+				await leaveAndReturn(page);
+				await expect.poll(() => output(page)).toMatch(/^hey\|a\|/);
+				await page.waitForLoadState('networkidle');
+				const [text, pick, own] = await shown(page);
+				expect(await output(page)).toBe([text, pick, own].join('|'));
+				expect(await page.title()).toBe('');
 			});
 		});
 		test('going back to a menu that opens a page stays there', async () => {

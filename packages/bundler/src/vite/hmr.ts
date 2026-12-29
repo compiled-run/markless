@@ -554,15 +554,21 @@ export function createViteHmr(options: ViteHmrOptions) {
 				endHotUpdatePass();
 			}
 		},
-		async fileAdded(file: string) {
-			const environment = server?.environments?.[options.clientEnvironment];
-			if (!server || !environment) return;
-			for (const { pluginContainer } of Object.values(server.environments))
-				await pluginContainer.watchChange(file, { event: 'create' });
-			// A reload told to the tab that is asking for the new page would cancel its request.
-			await followEdit(server, environment, 'create', file, (target, ctx) => refreshEdit(target, ctx, false));
-		},
+		fileAdded: (file: string) => fileListingChanged(file, 'create'),
+		fileRemoved: (file: string) => fileListingChanged(file, 'delete'),
 	};
+
+	// What Vite does once its watcher reports a file added or removed, for one it has not reported.
+	async function fileListingChanged(file: string, event: 'create' | 'delete') {
+		const environment = server?.environments?.[options.clientEnvironment];
+		if (!server || !environment) return;
+		for (const { moduleGraph, pluginContainer } of Object.values(server.environments)) {
+			await pluginContainer.watchChange(file, { event });
+			if (event === 'delete') moduleGraph.onFileDelete(file);
+		}
+		// A reload told to the tab that is asking for the page would cancel its request.
+		await followEdit(server, environment, event, file, (target, ctx) => refreshEdit(target, ctx, false));
+	}
 
 	function loadedOrInvalid(environments: Iterable<DevEnvironment>, file: string) {
 		const path = parsePath(file).pathname;

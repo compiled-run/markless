@@ -1,0 +1,76 @@
+{
+	"changes": [
+		{
+			"surface": "perf-guards",
+			"path": [
+				"loadWeight",
+				"linux-x64",
+				"docs /",
+				"jsGzipBytes"
+			],
+			"delta": 265,
+			"reason": "A dialog opened by the page instead of its own trigger now takes the focus, and gives it back to where it was when it closes, also in Safari, where a pressed button has no focus.",
+			"date": "2026-12-28"
+		},
+		{
+			"surface": "perf-guards",
+			"path": [
+				"loadWeight",
+				"linux-x64",
+				"docs /concepts/state",
+				"jsGzipBytes"
+			],
+			"delta": 265,
+			"reason": "A dialog opened by the page instead of its own trigger now takes the focus, and gives it back to where it was when it closes, also in Safari, where a pressed button has no focus.",
+			"date": "2026-12-28"
+		},
+		{
+			"surface": "perf-guards",
+			"path": [
+				"loadWeight",
+				"linux-x64",
+				"docs /ui/accordion",
+				"jsGzipBytes"
+			],
+			"delta": 265,
+			"reason": "A dialog opened by the page instead of its own trigger now takes the focus, and gives it back to where it was when it closes, also in Safari, where a pressed button has no focus.",
+			"date": "2026-12-28"
+		},
+		{
+			"surface": "perf-guards",
+			"path": [
+				"loadWeight",
+				"linux-x64",
+				"mdx /docs/getting-started",
+				"jsGzipBytes"
+			],
+			"delta": 273,
+			"reason": "A dialog opened by the page instead of its own trigger now takes the focus, and gives it back to where it was when it closes, also in Safari, where a pressed button has no focus.",
+			"date": "2026-12-28"
+		},
+		{
+			"surface": "perf-guards",
+			"path": [
+				"loadWeight",
+				"linux-x64",
+				"docs / scroll",
+				"jsGzipBytes"
+			],
+			"delta": 2,
+			"reason": "A dialog opened by the page instead of its own trigger now takes the focus, and gives it back to where it was when it closes, also in Safari, where a pressed button has no focus.",
+			"date": "2026-12-28"
+		},
+		{
+			"surface": "perf-guards",
+			"path": [
+				"loadWeight",
+				"linux-x64",
+				"docs /concepts/state scroll",
+				"jsGzipBytes"
+			],
+			"delta": 2,
+			"reason": "A dialog opened by the page instead of its own trigger now takes the focus, and gives it back to where it was when it closes, also in Safari, where a pressed button has no focus.",
+			"date": "2026-12-28"
+		}
+	]
+}

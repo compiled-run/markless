@@ -1,6 +1,6 @@
 import { isProjectedChildren } from './attach-start.ts';
 import { PROTOCOL_GLOBAL_EVENT_OWNER_ATTRIBUTE } from '@markless/serializer/protocol-global-events';
-import { PROTOCOL_PROP_GRAPH_NODE_PREFIX, protocolTextMark } from '@markless/serializer';
+import { PROTOCOL_PROP_GRAPH_NODE_PREFIX, PROTOCOL_ROWS_START_COMMENT, protocolTextMark } from '@markless/serializer';
 import {
 	ENUMERATED_BOOLEAN_ATTRIBUTE,
 	marklessAttributeValue as attributeText,
@@ -23,6 +23,7 @@ import type {
 import { is, isIdentifierName } from '@markless/yuku/yuku/utils';
 import { mentionsName } from '../../artifact-helpers/names.ts';
 import { rowsDecidedBy } from '../../artifact-helpers/prop-deciders.ts';
+import { repeatRowsUnplaceable } from '../render-data/row-position.ts';
 import { globalEventAttribute, isEventAttribute, normalizeEventName } from '../../ast/events.ts';
 import { getIdentifierName, ownReturns, type FunctionNode } from '../../ast/nodes.ts';
 import { componentExportNames } from '../../ast/component-exports.ts';
@@ -63,6 +64,7 @@ import type {
 	SelectedOptionOperands,
 	SemanticTextNeighbor,
 	SemanticTextRun,
+	SemanticTopLevelNode,
 	SourceSpan,
 } from '../../artifacts.ts';
 import { resolveSharedInstanceGraphPath, sharedInstanceVisibleFrom } from './collect-shared.ts';
@@ -131,7 +133,9 @@ type CollectionContext = {
 	readonly usedRepeatIds: Set<string>;
 	readonly loneTextPaths: Record<string, ReadonlyArray<number>[]>;
 	readonly rowTextRuns: Record<string, SemanticTextRun[]>;
+	readonly topLevelNodes: Record<string, ReadonlyArray<SemanticTopLevelNode>>;
 	readonly listsBesideNodes: string[];
+	readonly focusableHosts: string[];
 	branchIndex: number;
 	boundaryIndex: number;
 	styleScopeClass: string | null;
@@ -175,6 +179,8 @@ type ChunkBuilder = {
 type TextPiece = Pick<SemanticTextRun, 'source' | 'start' | 'end'> & {
 	readonly index: number;
 	readonly value: boolean;
+	/** The text itself, when it is fixed. */
+	readonly text?: string;
 };
 type ChildPiece = TextPiece | SemanticTextNeighbor;
 
@@ -218,7 +224,9 @@ export function collectSemanticMarkup(input: {
 		usedRepeatIds: new Set(),
 		loneTextPaths: {},
 		rowTextRuns: {},
+		topLevelNodes: {},
 		listsBesideNodes: [],
+		focusableHosts: [],
 		branchIndex: 0,
 		boundaryIndex: 0,
 		styleScopeClass: null,
@@ -273,6 +281,8 @@ export function collectSemanticMarkup(input: {
 		chunks.push(finishChunk(builder));
 	}
 
+	markUncountableRows(chunks, input.graph);
+
 	const rootCandidates = components.filter((component) => component.rootEligible);
 	const selected = rootRenderedByScript(
 		rootCandidates.find((component) => component.exportNames[0] === 'default') ??
@@ -293,9 +303,13 @@ export function collectSemanticMarkup(input: {
 		...(Object.keys(context.rowTextRuns).length > 0
 			? { rowTextRuns: context.rowTextRuns }
 			: {}),
+		...(Object.keys(context.topLevelNodes).length > 0
+			? { topLevelNodes: context.topLevelNodes }
+			: {}),
 		...(context.listsBesideNodes.length > 0
 			? { listsBesideNodes: context.listsBesideNodes }
 			: {}),
+		...(context.focusableHosts.length > 0 ? { focusableHosts: context.focusableHosts } : {}),
 	};
 }
 
@@ -371,6 +385,7 @@ function appendText(builder: ChunkBuilder, path: ReadonlyArray<number>, text: st
 		builder.pieces[builder.pieces.length - 1] = {
 			...before,
 			source: `${before.source}+${JSON.stringify(text)}`,
+			text: before.text + text,
 			end: writtenTo(builder),
 		};
 		const own = NATIVE_FACTS ? builder.texts?.pop() : undefined;
@@ -381,11 +396,26 @@ function appendText(builder: ChunkBuilder, path: ReadonlyArray<number>, text: st
 	builder.pieces.push({
 		index: path.at(-1)!,
 		value: false,
+		text,
 		source: JSON.stringify(text),
 		start,
 		end: writtenTo(builder),
 	});
 	return 1;
+}
+
+// Each child is one piece, unless something wrote a number of nodes this pass does not know.
+function recordTopLevel(nodes: number, builder: ChunkBuilder, context: CollectionContext): void {
+	if (nodes < 2 || builder.pieces.length !== nodes) return;
+	context.topLevelNodes[builder.id] = builder.pieces.map((piece) =>
+		piece === 'element'
+			? piece
+			: typeof piece === 'string' || !('source' in piece)
+				? 'other'
+				: piece.value
+					? 'value'
+					: { text: piece.text! },
+	);
 }
 
 // The runs of text in an element whose children are all written.
@@ -575,12 +605,12 @@ function emitNode(
 		const armTemplateIds = branchArms(node).map((arm, armIndex) => {
 			const id = `branch:${branchSiteId}:arm:${armIndex}`;
 			const armBuilder = createChunk(id, 'branch-arm', builder.componentName, NATIVE_FACTS && builder.texts != null);
-			emitNodes(arm, [0], armBuilder, context, repeat);
+			recordTopLevel(emitNodes(arm, [0], armBuilder, context, repeat), armBuilder, context);
 			context.chunks.push(finishChunk(armBuilder));
 			return id;
 		});
 		addAnchorSlot(builder, { kind: 'branch', branchSiteId, armTemplateIds }, path);
-		builder.pieces.push('other');
+		builder.pieces.push('branch');
 		return 1;
 	}
 
@@ -601,7 +631,7 @@ function emitNode(
 		const rowTemplateId = `repeat:${repeatId}:row`;
 		const rowBuilder = createChunk(rowTemplateId, 'repeat-row', builder.componentName, NATIVE_FACTS && builder.texts != null);
 		const row: RowNames = { id: repeatId, itemName, aliases: binding?.aliases ?? [] };
-		emitNodes(node.body.body, [0], rowBuilder, context, row);
+		recordTopLevel(emitNodes(node.body.body, [0], rowBuilder, context, row), rowBuilder, context);
 		context.chunks.push(finishChunk(rowBuilder));
 
 		const emptyNodes = node.empty?.body ?? [];
@@ -730,13 +760,13 @@ function emitNode(
 	const hostNodeId = context.hostIds.get(node);
 	if (hostNodeId) {
 		const hostSpan = NATIVE_FACTS && context.nativeFacts ? sourceSpan(node, context.filename) : undefined;
+		const names = attributeNames(getElementAttributes(node)).map((name) => name.toLowerCase());
+		if (names.includes('tabindex')) context.focusableHosts.push(hostNodeId);
 		builder.hosts.push({
 			hostNodeId,
 			tagName,
 			coordinate: { kind: 'child-index', path },
-			...(attributeNames(getElementAttributes(node)).some((name) => name.toLowerCase() === 'contenteditable')
-				? { editable: true as const }
-				: {}),
+			...(names.includes('contenteditable') ? { editable: true as const } : {}),
 			...(hostSpan ? { sourceSpan: hostSpan } : {}),
 		});
 	}
@@ -1604,6 +1634,33 @@ function noteTextAfterList(builder: ChunkBuilder, { graph }: CollectionContext, 
 		builder.slots[builder.slots.length - 1] = { ...slot, textBeside: textBefore ? 'around' : 'after' };
 }
 
+/** The list's placeholder becomes a comment no drawing strips: still one node, so the paths beside it hold. */
+function markUncountableRows(chunks: SemanticMarkupChunk[], graph: MutableSemanticGraphArtifact): void {
+	const marks = new Map<string, number>();
+	for (const repeat of graph.keyedRepeats) {
+		if (!repeat.enclosingRepeatId || !repeatRowsUnplaceable(chunks, repeat)) continue;
+		if (rowsDecidedBy(repeat, graph)?.length === 0) continue;
+		const at = chunks.findIndex(({ slots }) => slots.some((slot) => slot.kind === 'repeat' && slot.repeatId === repeat.id));
+		const chunk = chunks[at]!;
+		const slot = chunk.slots.find((each) => each.kind === 'repeat' && each.repeatId === repeat.id)!;
+		// Straight in an arm or a component the parent belongs to other markup, so its comments cannot be counted here.
+		if (slot.coordinate.path.length < 2) continue;
+		const parent = JSON.stringify([chunk.id, slot.coordinate.path.slice(0, -1)]);
+		const rowStartMark = marks.get(parent) ?? 0;
+		marks.set(parent, rowStartMark + 1);
+		const placeholder = `<!--markless-slot:${chunk.slots.indexOf(slot)}-->`;
+		chunks[at] = {
+			...chunk,
+			statics: chunk.statics.map((text, index) =>
+				index === slot.staticIndex
+					? `${text.slice(0, -placeholder.length)}<!--${PROTOCOL_ROWS_START_COMMENT}-->`
+					: text,
+			),
+			slots: chunk.slots.map((each) => (each === slot ? { ...slot, rowStartMark } : each)) as SemanticMarkupChunk['slots'],
+		};
+	}
+}
+
 function emitNodes(
 	nodes: ReadonlyArray<Node>,
 	startPath: ReadonlyArray<number>,
@@ -1638,6 +1695,9 @@ function emitNodes(
 		beforePrevious = previous;
 		previous = node;
 		childIndex += emitNode(node, [...prefix, childIndex], builder, context, repeat);
+		const list = builder.slots.at(-1);
+		if (node.type === 'JSXForExpression' && list?.kind === 'repeat' && list.emptyTemplateId && beforePrevious && isTextChild(beforePrevious))
+			builder.slots[builder.slots.length - 1] = { ...list, emptyAfterText: true };
 	}
 	return childIndex - startIndex;
 }

@@ -1,3 +1,4 @@
+import { STORAGE_COOKIES_LIMIT } from './fns/storage-cookie-limit.ts';
 import { reportedRuns, type LoadReports } from './load-reports.ts';
 import {
 	createStorageCookieReader,
@@ -13,6 +14,7 @@ import {
 	type ProtocolViewPayload,
 	type StorageSeedMetadata,
 } from '@markless/serializer';
+import { savedValueHint } from './saved-value-hint.ts';
 import {
 	payloadScriptTexts,
 	type ProtocolStorageLookup,
@@ -118,6 +120,7 @@ import {
 	servedLocatorPaths,
 	withElementAttributes,
 } from './locator-paths.ts';
+import { enclosingHost, throughPolicies } from './enclosing-policies.ts';
 
 export { prepareSsrResumeRecords } from './prerender/records.ts';
 export { CONTAINER_RETIRE_PROPERTY } from './payload-resume-registry.ts';
@@ -192,6 +195,8 @@ export type RenderToStringOptions = {
 	// Build-computed settled-arm templates plus their fill plan. Inert markup:
 	// it sits after the rendered page so no page element or comment index moves.
 	readonly armEmission?: string;
+	/** The records of the parts `armEmission` fills in: the page listens for their events before it holds them. */
+	readonly armBoundaries?: ProtocolViewPayload['asyncBoundaries'];
 	/** Rendered ahead of time at this path: every spot a saved storage() value shows is filled in before the first frame. */
 	readonly storagePaint?: { readonly page: string };
 	/** The page is swapped into a loaded document: it needs no early event capture, and refers to the scripts that document holds. */
@@ -244,7 +249,30 @@ export async function renderToString(
 export function storageRenderContext(cookie: string | null | undefined): {
 	readonly [STORAGE_RENDER_CONTEXT_READER]?: (key: string) => string | undefined;
 } {
-	return cookie ? { [STORAGE_RENDER_CONTEXT_READER]: createStorageCookieReader(cookie) } : {};
+	if (!cookie) return {};
+	const saved = createStorageCookieReader(cookie);
+	const keys = new Set<string>();
+	const read = (key: string) => {
+		const value = saved(key);
+		if (value !== undefined) keys.add(key);
+		return value;
+	};
+	savedKeysRead.set(read, keys);
+	return { [STORAGE_RENDER_CONTEXT_READER]: read };
+}
+
+// Per request, by its reader: the storage() keys whose saved value a render took.
+const savedKeysRead = new WeakMap<object, Set<string>>();
+
+function logSavedKeysRead(error: unknown, renderContext: unknown): void {
+	const read = (renderContext as { readonly [STORAGE_RENDER_CONTEXT_READER]?: object } | undefined)?.[
+		STORAGE_RENDER_CONTEXT_READER
+	];
+	const keys = read && savedKeysRead.get(read);
+	if (!keys?.size) return;
+	console.error(savedValueHint(error, keys));
+	// A request that renders again after a failure says it once.
+	savedKeysRead.delete(read!);
 }
 
 // A rebuilt value the serializer refuses is compared as absent: the request left it out too, or serves its own.
@@ -549,7 +577,10 @@ export async function assemblePrerenderPageParts(
 			: options.modulePreloads;
 	const modulePreloads =
 		optionPreloads ?? (browserTriggers ? artifactModulePreloads(component) : undefined);
-	const eventNames = browserEventNames(view);
+	const listened = options.armBoundaries
+		? { ...view, asyncBoundaries: [...view.asyncBoundaries, ...options.armBoundaries] }
+		: view;
+	const eventNames = browserEventNames(listened);
 	const selfWake = hasUnsettledAsyncBoundaryRunner(view, state);
 	const boot = artifactPrerenderBoot(component);
 	const wakes = artifactInlineResumerSources(component)?.wakes;
@@ -576,7 +607,7 @@ export async function assemblePrerenderPageParts(
 					// body; only the authored fallback appends it separately.
 					!boot,
 					false,
-					deferredTriggerSource(view) +
+					deferredTriggerSource(listened) +
 						createInlineGlobalRelaySource(
 							eventNames,
 							artifactInlineResumerSources(component)?.globalRelay,
@@ -586,12 +617,14 @@ export async function assemblePrerenderPageParts(
 						sharedWakeSource(state) +
 						returnWakeSource(view, resumeModuleUrl, wakes) +
 						createInlineFieldCaptureSource(
-							browserEvents(view),
+							browserEvents(listened),
 							artifactInlineResumerSources(component)?.fieldCapture,
 						) +
 						createInlineRefilledFieldsSource(
-							browserEvents(view),
+							browserEvents(listened),
 							artifactInlineResumerSources(component)?.refilledFields,
+							// The browser fills a pending block in without marks.
+							!selfWake,
 						),
 					artifactInlineResumerSources(component)?.defer,
 					wakes,
@@ -635,7 +668,10 @@ export async function renderSsrOutput(
 	props: unknown,
 	renderContext: unknown,
 ): Promise<SsrRenderOutput> {
-	const output = await renderSsrOutputWithLookups(component, props, renderContext);
+	const output = await renderSsrOutputWithLookups(component, props, renderContext).catch((error: unknown) => {
+		logSavedKeysRead(error, renderContext);
+		throw error;
+	});
 	const looked = (
 		output.state?.computed as ReadonlyArray<LookedComputed> | undefined
 	)?.filter((computed) => computed.storageLookup);
@@ -803,8 +839,10 @@ function renderStorageSeedScript(
 	// (fallback on miss/throw), publish it into the landing slot the runtime
 	// consumes, and set the no-flash data attribute on <html>. The attribute name
 	// is precomputed (sanitized) so a derived markless:<key> becomes data-markless-<key>.
-	// The cookie is read first: it is the value a server render with this request saw.
-	const source = `(()=>{const s=globalThis[Symbol.for(${JSON.stringify(STORAGE_SLOT_SYMBOL_KEY)})]||={},c=document.cookie.split('; ');for(const[k,d,a,f,n]of ${escapeScriptJson(JSON.stringify(seeds.map((seed) => [seed.slotKey, seed.driverKey, storageAttributeName(seed.driverKey), seed.fallback, storageCookieName(seed.driverKey)])))}){let v=f;try{const e=c.find(e=>e.startsWith(n+'='));v=e?decodeURIComponent(e.slice(n.length+1)):localStorage.getItem(d)??f}catch{}s[k]=v;document.documentElement.setAttribute(a,v)}})()`;
+	// localStorage is read first: a value too big for the cookies is only there, whatever an older cookie says.
+	// Cookies that together grew past the limit lose the largest that localStorage also holds, so requests stay accepted.
+	const prefix = JSON.stringify(storageCookieName(''));
+	const source = `(()=>{const s=globalThis[Symbol.for(${JSON.stringify(STORAGE_SLOT_SYMBOL_KEY)})]||={},c=document.cookie.split('; ');for(const[k,d,a,f,n]of ${escapeScriptJson(JSON.stringify(seeds.map((seed) => [seed.slotKey, seed.driverKey, storageAttributeName(seed.driverKey), seed.fallback, storageCookieName(seed.driverKey)])))}){let v=null;try{v=localStorage.getItem(d)}catch{}try{const e=v===null&&c.find(e=>e.startsWith(n+'='));if(e)v=decodeURIComponent(e.slice(n.length+1))}catch{}s[k]=v??=f;document.documentElement.setAttribute(a,v)}const o=c.filter(e=>e.startsWith(${prefix})).sort((a,b)=>b.length-a.length);let t=o.join('; ').length+2;for(const e of o)if(t>${STORAGE_COOKIES_LIMIT})try{const n=e.slice(0,e.indexOf('='));if(localStorage.getItem(decodeURIComponent(n.slice(${prefix}.length)))!==null){document.cookie=n+'=;path=/;max-age=0';t-=e.length+2}}catch{}})()`;
 	return `<script${nonceAttribute}>${escapeInlineScript(source)}</script>`;
 }
 
@@ -1045,7 +1083,7 @@ const eventNamesOf = ({ events, rowEvents }: ArmEvents): ReadonlyArray<string> =
 	...events.filter(protocolEventDispatchesMarkless).map((event) => event.eventName),
 	...rowEvents.map((event) => event.eventName),
 ];
-const armEventNames = (armRecords: Parameters<typeof armEvents>[0]) =>
+export const armEventNames = (armRecords: Parameters<typeof armEvents>[0]) =>
 	eventNamesOf(armEvents(armRecords));
 const branchEventNames = (branch: Parameters<typeof branchEvents>[0]) =>
 	eventNamesOf(branchEvents(branch));
@@ -1174,6 +1212,7 @@ const DEFERRED_EVENT_NAMES: ReadonlyArray<string> = [
 export function createSyncPolicyTable(): {
 	readonly policies: ProtocolSyncPolicy[];
 	readonly entry: (policy: ProtocolSyncPolicy | undefined) => ProtocolEventHostEntry['policy'];
+	readonly policyOf: (entry: ProtocolEventHostEntry['policy']) => ProtocolSyncPolicy | undefined;
 } {
 	const policies: ProtocolSyncPolicy[] = [];
 	const rows = new Map<string, number>();
@@ -1187,6 +1226,18 @@ export function createSyncPolicyTable(): {
 			let row = rows.get(key);
 			if (row === undefined) rows.set(key, (row = policies.push(policy) - 1));
 			return row;
+		},
+		policyOf(entry) {
+			if (typeof entry === 'number') return policies[entry];
+			// An in-place form's check cannot be combined with another policy.
+			if (entry !== 'p' && entry !== 's' && entry !== 'ps') return undefined;
+			return {
+				when: { type: 'constant-truthy', value: true },
+				actions: [
+					...(entry.includes('p') ? (['preventDefault'] as const) : []),
+					...(entry.includes('s') ? (['stopPropagation'] as const) : []),
+				],
+			};
 		},
 	};
 }
@@ -1335,6 +1386,18 @@ export function withEventHostMarks(
 	anchors: ServedAnchors = [],
 	refills = true,
 ): string {
+	const { tree, marks } = eventHostMarks(view, html, policyTable, anchors);
+	return writeEventHostMarks(html, tree.nameEnds, marks, refills);
+}
+
+type HostView = Parameters<typeof withEventHostMarks>[0];
+
+function eventHostMarks(
+	view: HostView,
+	html: string,
+	policyTable: ReturnType<typeof createSyncPolicyTable>,
+	anchors: ServedAnchors,
+) {
 	const tree = servedElementTree(html);
 	const marks: EventHostMarks = new Map();
 	const indexes = (locators: ReadonlyArray<{ hostNodeId: string; index: number }>) =>
@@ -1423,7 +1486,98 @@ export function withEventHostMarks(
 	}
 	for (const branch of view.branches ?? [])
 		if (!branch.servedArmRecords) addPaintedArmPolicyMarks(marks, tree, branch, policyTable);
-	return writeEventHostMarks(html, tree.nameEnds, marks, refills);
+	addEnclosingPolicies(marks, tree, policyTable);
+	return { tree, marks };
+}
+
+// In document order, so the host around an entry already says what the hosts around it do.
+function addEnclosingPolicies(
+	marks: EventHostMarks,
+	tree: ReturnType<typeof servedElementTree>,
+	policyTable: ReturnType<typeof createSyncPolicyTable>,
+) {
+	for (const index of [...marks.keys()].sort((a, b) => a - b)) {
+		const entries = marks.get(index)!;
+		entries.forEach((entry, at) => {
+			if (entry.ref === PROTOCOL_EVENT_HOST_DELEGATED_REF) return;
+			if (entry.ref === undefined && entry.policy === undefined) return;
+			const outer = policyTable.policyOf(
+				enclosingHost(tree.elements, marks, index, entry.name)?.entry.policy,
+			);
+			if (!outer) return;
+			const inner = policyTable.policyOf(entry.policy);
+			if (entry.policy !== undefined && !inner) return;
+			const through = throughPolicies(inner, outer);
+			if (through !== inner) entries[at] = { ...entry, policy: policyTable.entry(through) };
+		});
+	}
+}
+
+/**
+ * A streamed arm's events with what the hosts around them do to the press, and the marks of its rows' hosts: the
+ * stream boot reads only the arm's own records, up to the first policy it finds.
+ */
+export function withPoliciesAroundArm(
+	armRecords: ProtocolArmRecordSet,
+	output: Pick<SsrRenderOutput, 'html' | 'structure'>,
+	view: ProtocolViewPayload,
+	boundaryId: string,
+): { readonly armRecords: ProtocolArmRecordSet; readonly rowMarks?: EventHostMarks } {
+	if (!hasSyncPolicies(view) && !browserEvents(view).some(putsRefillBack)) return { armRecords };
+	const table = createSyncPolicyTable();
+	const policies = new Map<ProtocolEventHostEntry['policy'], ProtocolSyncPolicy>();
+	const policyTable: typeof table = {
+		...table,
+		entry(policy) {
+			const code = table.entry(policy);
+			if (policy && code !== undefined && !policies.has(code)) policies.set(code, policy);
+			return code;
+		},
+	};
+	const anchors = output.structure?.anchors ?? [];
+	const { tree, marks } = eventHostMarks(view, output.html, policyTable, anchors);
+	const boundary = view.asyncBoundaries.find((candidate) => candidate.id === boundaryId);
+	const start = boundary && tree.commentElementIndexes[boundary.startAnchor.index];
+	const arm = anchors.find((anchor) => anchor.kind === 'async' && anchor.id === boundaryId);
+	if (start === undefined || !arm) return { armRecords };
+	const end = start + arm.elementEnd - arm.elementStart;
+	const placed = new Map(armRecords.locators.map((locator) => [locator.hostNodeId, locator.index]));
+	const own = new Set(armRecords.events.map((event) => `${placed.get(event.hostNodeId)} ${event.eventName}`));
+	const rowMarks: EventHostMarks = new Map();
+	const rowPolicies: Record<string, ProtocolSyncPolicy> = {};
+	for (const [index, entries] of marks) {
+		if (index < start || index >= end) continue;
+		for (const { name, policy: code } of entries) {
+			if (name === PUTS_BACK_ATTRIBUTE) addEventHostEntry(rowMarks, index - start + 1, { name });
+			const policy = policies.get(code);
+			if (!policy || own.has(`${index - start} ${name}`)) continue;
+			// Named by its boundary, since an arm streamed into this one later lies between the same anchors.
+			const key =
+				code === 'p' || code === 's' || code === 'ps'
+					? code
+					: (`a${boundaryId.replace(/\W+/g, '_')}_${[...policies.keys()].indexOf(code)}` as const);
+			rowPolicies[key] = policy;
+			addEventHostEntry(rowMarks, index - start + 1, { name, policy: key });
+		}
+	}
+	const withPolicies: ProtocolArmRecordSet = {
+		...armRecords,
+		...(Object.keys(rowPolicies).length ? { rowPolicies } : {}),
+		events: armRecords.events.map((event) => {
+			const index = placed.get(event.hostNodeId);
+			if (index === undefined || !protocolEventDispatchesMarkless(event)) return event;
+			const around = enclosingHost(tree.elements, marks, start + index, event.eventName);
+			const inArm = !!around && around.index >= start && around.index < end;
+			// The stream boot itself goes on from a host without a policy to the next one in the arm.
+			if (!around || (inArm && !event.syncPolicy)) return event;
+			const syncPolicy = throughPolicies(
+				event.syncPolicy,
+				policyTable.policyOf(around.entry.policy),
+			);
+			return syncPolicy === event.syncPolicy ? event : { ...event, syncPolicy };
+		}),
+	};
+	return { armRecords: withPolicies, rowMarks };
 }
 
 /**
@@ -1431,8 +1585,13 @@ export function withEventHostMarks(
  * the arm's first element and each ref indexes the arm's own events, whose
  * records its executor reads policies from.
  */
-export function withArmEventHostMarks(armRecords: ProtocolArmRecordSet, html: string): string {
-	const marks: EventHostMarks = new Map();
+export function withArmEventHostMarks(
+	armRecords: ProtocolArmRecordSet,
+	html: string,
+	rowMarks?: EventHostMarks,
+	refills = false,
+): string {
+	const marks: EventHostMarks = new Map(rowMarks);
 	const indexes = new Map(
 		armRecords.locators.map((locator) => [locator.hostNodeId, locator.index]),
 	);
@@ -1444,7 +1603,7 @@ export function withArmEventHostMarks(armRecords: ProtocolArmRecordSet, html: st
 			ref: protocolEventDispatchesMarkless(event) ? ref : PROTOCOL_EVENT_HOST_DELEGATED_REF,
 		});
 	});
-	return writeEventHostMarks(html, servedElementTree(html).nameEnds, marks);
+	return writeEventHostMarks(html, servedElementTree(html).nameEnds, marks, refills);
 }
 
 // The served encoding with the state's cells left a plain list, which a prerendered page's head script edits.

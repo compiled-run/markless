@@ -164,13 +164,17 @@ export function rewriteSymbolModuleExport(
 	fromExportName: string,
 	toExportName: string,
 ) {
-	// Handlers with await bodies emit `export async function` — rename both forms.
-	return source
-		.replace(`export function ${fromExportName}`, `export function ${toExportName}`)
-		.replace(
-			`export async function ${fromExportName}`,
-			`export async function ${toExportName}`,
-		);
+	const at = symbolModuleExportAt(source, fromExportName);
+	return at < 0 ? source : source.slice(0, at) + toExportName + source.slice(at + fromExportName.length);
+}
+
+/** Where a symbol module writes the name it exports, or -1. */
+export function symbolModuleExportAt(source: string, exportName: string): number {
+	for (const form of ['export function ', 'export async function ', 'export const ']) {
+		const at = source.indexOf(form + exportName);
+		if (at >= 0) return at + form.length;
+	}
+	return -1;
 }
 
 export function payloadModule(payload: {
@@ -1260,7 +1264,10 @@ export function resumeModule(input: {
 			input.updateMoments === true,
 			!!input.compiledRecordsId,
 		),
-		{ holdsEdits: input.handlesEdits },
+		{
+			holdsEdits: input.handlesEdits,
+			logsStreamedArms: input.streamsArms === true && input.executionLog !== 'never',
+		},
 	);
 	const fillsRecords = resumeContainerEvent.includes(`${FILL_COMPILED_RECORDS_EXPORT}(`);
 	const closureImports = [
@@ -1430,7 +1437,8 @@ export function emitQueuedResumeContainerEvent(
 	{
 		censusRepair = true,
 		holdsEdits = false,
-	}: { readonly censusRepair?: boolean; readonly holdsEdits?: boolean } = {},
+		logsStreamedArms = false,
+	}: { readonly censusRepair?: boolean; readonly holdsEdits?: boolean; readonly logsStreamedArms?: boolean } = {},
 ): string {
 	const implementation = source.replace(
 		'export async function resumeContainerEvent',
@@ -1457,6 +1465,8 @@ export function emitQueuedResumeContainerEvent(
 		// Events start in order, but a handler awaiting its own work does not hold the next one.
 		'\t\troot.__marklessDispatch = next => {',
 		'\t\t\tconst event = next.event, eventTime = event?.timeStamp;',
+		// Kept for the log, it would make the press a streamed arm's own listener forwards after it look like a repeat.
+		...(logsStreamedArms ? ['\t\t\tif (next.logOnly && !root.__asyncResumeRuntimeStarted) return done;'] : []),
 		// The host the press-time walk matched; a script may take the target out before this dispatch runs.
 		'\t\t\tif (event && next.eventRecord && next.element) event.__marklessPressPath ??= [next.element];',
 		// One click reaches here once per container listener, and a wake dispatch can land between the copies.

@@ -1,12 +1,23 @@
 import { mkdir, mkdtemp, realpath, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { dirname, join, resolve } from 'pathe';
+import { rolldown } from 'rolldown';
 import { createServer, type UserConfig, type ViteDevServer } from 'vite';
 import { afterEach, expect, test, vi } from 'vitest';
+import { compileTsrxModule } from '@markless/compiler';
 import { markless } from '../src/vite/index.ts';
 import { marklessSourceAliases } from './helpers.ts';
 
 // In dev, the packages an app's source files use are bundled before the browser asks for a page.
+
+vi.mock('rolldown', async (original) => {
+	const actual = await original<typeof import('rolldown')>();
+	return { ...actual, rolldown: vi.fn(actual.rolldown) };
+});
+vi.mock('@markless/compiler', async (original) => {
+	const actual = await original<typeof import('@markless/compiler')>();
+	return { ...actual, compileTsrxModule: vi.fn(actual.compileTsrxModule) };
+});
 
 // A dev server start takes several seconds on a loaded machine.
 vi.setConfig({ testTimeout: 30_000 });
@@ -45,7 +56,7 @@ export default function Page() @{
 }
 `;
 
-async function write(root: string, files: Record<string, string>) {
+async function write(root: string, files: Record<string, string | Uint8Array>) {
 	for (const [file, source] of Object.entries(files)) {
 		await mkdir(dirname(join(root, file)), { recursive: true });
 		await writeFile(join(root, file), source);
@@ -53,7 +64,7 @@ async function write(root: string, files: Record<string, string>) {
 }
 
 async function dev(
-	files: Record<string, string>,
+	files: Record<string, string | Uint8Array>,
 	{ optimizeDeps, ...config }: UserConfig = {},
 	app = '',
 ) {
@@ -211,4 +222,25 @@ test.each(['/src/main.ts', 'src/main.ts', './src/main.ts'])(
 test("the app's own scan entries are kept", async () => {
 	const { known } = await dev(startFiles, { optimizeDeps: { entries: ['src/main.ts'] } });
 	expect(known()).toEqual(expect.arrayContaining(['starter', 'near']));
+});
+
+test('the scan compiles no file, and reads them together, not in a bundler run each, even beside one that is not text', async () => {
+	const pages = Object.fromEntries(
+		Array.from({ length: 40 }, (_, at) => [
+			`pages/page${at}.tsui`,
+			page("import { near } from 'near';", 'near()'),
+		]),
+	);
+	vi.mocked(rolldown).mockClear();
+	vi.mocked(compileTsrxModule).mockClear();
+	const { known, client } = await dev({
+		...installed('near'),
+		...pages,
+		'pages/latin.tsui': new Uint8Array([0xe9]),
+	});
+	expect(known()).toContain('near');
+	expect(vi.mocked(rolldown).mock.calls.length).toBeLessThan(25);
+	expect(compileTsrxModule).not.toHaveBeenCalled();
+	await client.transformRequest('/pages/page0.tsui');
+	expect(compileTsrxModule).toHaveBeenCalled();
 });

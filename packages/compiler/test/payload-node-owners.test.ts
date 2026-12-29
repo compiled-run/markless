@@ -190,3 +190,53 @@ export function Entry({ name, locked }) @{
 	expect(componentOwnedStateNodes(input, 'Entry', 'Group').computedIndexes).toEqual(edgeComputed);
 	expect(componentOwnedStateNodes(input, 'Group', 'Group').computedIndexes).toEqual([]);
 });
+
+test('an exported component carries the shared state it shows or its handlers use, wherever it stands in the file', async () => {
+	const cartFilename = 'src/Cart.tsui';
+	const cartSource = `
+import { computed, shared, state } from '@markless/core';
+export const cart = shared(() => {
+	let saved = state('[]');
+	const lines = computed(() => JSON.parse(saved) as string[]);
+	return { lines, add(id: string) { saved = JSON.stringify([...lines, id]); }, clear() { saved = '[]'; } };
+});
+export function Title() @{ <h3>Order</h3> }
+export function Buy() @{ <button onClick={() => cart.add('mug')}>Buy</button> }
+export function Clear() @{ <button onClick={() => cart.clear()}>Clear</button> }
+function Private() @{ <button onClick={() => cart.add('hat')}>Hat</button> }
+export function Offer() @{ <div><Private /></div> }
+export function Link({ go }) @{ <button onClick={go}>Go</button> }
+export function Passes() @{ <Link go={() => cart.add('cap')} /> }
+export function Shows() @{ <b>{cart.lines.length}</b> }
+`;
+	const compiled = await compileTsrxModule({
+		filename: cartFilename,
+		source: cartSource,
+		symbols: [],
+	});
+	const input: PublicRenderModuleInput = {
+		...compiled,
+		source: { filename: cartFilename, source: cartSource },
+	};
+	const carried = (name: string) => {
+		const { cellIndexes, computedIndexes } = componentOwnedStateNodes(input, name, 'Title');
+		return [cellIndexes.length, computedIndexes.length];
+	};
+	expect(
+		Object.fromEntries(
+			['Buy', 'Clear', 'Private', 'Offer', 'Link', 'Passes', 'Shows'].map((name) => [
+				name,
+				carried(name),
+			]),
+		),
+	).toEqual({
+		Buy: [1, 1],
+		Clear: [1, 0],
+		// The exported component that renders it carries its state.
+		Private: [0, 0],
+		Offer: [1, 1],
+		Link: [0, 0],
+		Passes: [1, 1],
+		Shows: [1, 1],
+	});
+});

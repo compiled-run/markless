@@ -1383,6 +1383,39 @@ export function templateAsValueDiagnostic(input: {
 	};
 }
 
+/** The same mistake at the top of a file, where the elements never reach a page. */
+export function markupOutsideComponentDiagnostic(input: {
+	readonly name?: string;
+	/** The constant is the elements and nothing else, so a component can take its place. */
+	readonly whole: boolean;
+	readonly elements: string;
+	readonly node: SourceNode;
+	readonly filename: string;
+}): SemanticGraphDiagnostic {
+	const name = input.name && input.name[0]!.toUpperCase() + input.name.slice(1);
+	const component = input.whole && name && /^[A-Z]/.test(name) ? name : 'Part';
+	const written = `\`function ${component}() @{ ${input.elements} }\``;
+	return {
+		code: 'MARKLESS_TEMPLATE_AS_VALUE',
+		severity: 'error',
+		phase: 'semantic-graph',
+		title: 'A template is not a value',
+		message: `${component === 'Part' ? 'Put these elements in a component of their own' : `Make \`${input.name}\` a component`}: ${written}, and show it with \`<${component} />\`. ${input.name ? `\`${input.name}\`` : 'This code'} is outside every component, and only a component can hold elements.`,
+		why: 'Markless turns the elements of a component into page structure when it builds. They are not values, so a constant, a list or an object at the top of a file cannot hold them.',
+		primarySpan: sourceSpan(input.node, input.filename),
+		passId: 'tsrx-semantic-graph',
+		artifactKeys: ['semanticGraph'],
+		source: input.elements,
+		suggestions: [
+			{
+				message:
+					'To choose between several, write a component for each and pick one with `@if` or `@switch` where it is shown.',
+			},
+		],
+		docsUrl: 'https://markless.dev/errors/MARKLESS_TEMPLATE_AS_VALUE',
+	};
+}
+
 export function stateWriteInTemplateDiagnostic(input: {
 	readonly source: string;
 	readonly target: string;
@@ -2496,19 +2529,53 @@ export function repeatFrozenRowsDiagnostic(input: {
 	readonly readSource: string;
 	readonly readKind: keyof typeof REACTIVE_READ_NOUN;
 	readonly readBy: 'row' | 'list';
+	/** The read is made by a function of the component the row calls. */
+	readonly inFunction?: true;
 	readonly nested: boolean;
 	readonly filename: string;
 }): SemanticGraphDiagnostic {
 	const byRow = input.readBy === 'row';
 	return semanticGraphDiagnostic({
 		code: 'MARKLESS_REPEAT_ROWS_FROZEN',
-		severity: byRow ? 'error' : 'warning',
+		severity: byRow && !input.inFunction ? 'error' : 'warning',
 		title: 'This @for renders its rows once and never updates them',
-		message: `@for (const ${input.itemName} of ${input.collectionSource}) takes its rows from \`${input.rootName}\`, which is neither a state cell nor a computed, and the compiler cannot recompute it in the browser${input.nested ? ' from inside the row of the enclosing @for' : ' (it is built from a component-body value that only exists during the first render)'}. The ${byRow ? 'row body' : 'list'} reads \`${input.readSource}\`, a ${REACTIVE_READ_NOUN[input.readKind]} that can change after that render, and those rows would silently keep their first-render values.`,
+		message: `@for (const ${input.itemName} of ${input.collectionSource}) takes its rows from \`${input.rootName}\`, which is neither a state cell nor a computed, and the compiler cannot recompute it in the browser${input.nested ? ' from inside the row of the enclosing @for' : ' (it is built from a component-body value that only exists during the first render)'}. The ${byRow ? (input.inFunction ? 'row body calls a function that' : 'row body') : 'list'} reads \`${input.readSource}\`, a ${REACTIVE_READ_NOUN[input.readKind]} that can change after that render, and those rows would silently keep their first-render values.`,
 		why: 'A keyed repeat updates its rows through the graph node its collection resolves to. A module constant or a `const` built from props, state and module values is turned into one automatically; a collection the browser cannot rebuild renders its rows once, so any reactive read inside a row would freeze at its first-render value.',
 		span: sourceSpan(input.node, input.filename),
 		suggestion: `Build the rows from values the browser can recompute: a module-level \`const ${input.rootName} = [...]\`, \`const ${input.rootName} = state([...])\`, or \`const ${input.rootName} = computed(() => ...)\` inside the component${input.nested ? ', declared outside the enclosing @for' : ''}; or keep the rows static by reading only \`${input.itemName}\` inside them.`,
 		docsUrl: 'https://markless.dev/errors/MARKLESS_REPEAT_ROWS_FROZEN',
+	});
+}
+
+export function timerInBodyDiagnostic(input: {
+	readonly timer: 'setInterval' | 'setTimeout';
+	readonly clear: 'clearInterval' | 'clearTimeout';
+	readonly span: SourceSpan | undefined;
+}): SemanticGraphDiagnostic {
+	return semanticGraphDiagnostic({
+		code: 'MARKLESS_TIMER_IN_BODY',
+		severity: 'warning',
+		title: 'A component body is the wrong place for a timer',
+		message: `This \`${input.timer}\` is in the component's body. A page drawn ahead, on a server or in a build, opens without starting it. In a part the browser draws itself it may start, and then nothing stops it when that part goes away.`,
+		why: 'The body is there to draw the component. On a server it runs again for each visitor. In the browser only the lines behind a value the markup or a handler reads run, so a timer starts there only when it is one of them.',
+		span: input.span,
+		suggestion: `Start it in an \`attach\` on an element, which runs in the browser, and stop it when the element goes away: \`<main attach={() => { const timer = ${input.timer}(() => { … }, 1000); return () => ${input.clear}(timer); }}>\`.`,
+		docsUrl: 'https://markless.dev/errors/MARKLESS_TIMER_IN_BODY',
+	});
+}
+
+export function pageTitleIgnoredDiagnostic(span: SourceSpan | undefined): SemanticGraphDiagnostic {
+	return semanticGraphDiagnostic({
+		code: 'MARKLESS_PAGE_TITLE_IGNORED',
+		severity: 'warning',
+		title: 'A page has a <title> that the browser passes over',
+		message:
+			'This page has its own <title>, but document.tsui has one too. The browser tab shows the one from document.tsui when someone opens this page.',
+		why: 'document.tsui is drawn around every page, so its <title> comes first in the HTML, and a browser uses the first one it finds.',
+		span,
+		suggestion:
+			'Remove the <title> from document.tsui and give each page its own. To keep one title for every page, remove this one.',
+		docsUrl: 'https://markless.dev/errors/MARKLESS_PAGE_TITLE_IGNORED',
 	});
 }
 
@@ -3231,9 +3298,20 @@ export function sharedMethodInMarkupDiagnostic(
 	instance: string,
 	method: string,
 	where: 'body' | 'markup',
-	takesValues: boolean,
+	call: { readonly runs: string } | { readonly takesValues: boolean },
 	span: SourceSpan | undefined,
 ): SemanticGraphDiagnostic {
+	const takesValues = 'takesValues' in call && call.takesValues;
+	if ('runs' in call)
+		return semanticGraphDiagnostic({
+			code: 'MARKLESS_SHARED_METHOD_IN_MARKUP',
+			title: 'A method that changes a shared() value cannot run while the page is drawn',
+			message: `${where === 'markup' ? 'Markup' : 'The component body'} calls \`${instance}.${method}\`, which does something instead of giving a value to show. It can run only in the browser.`,
+			why: 'The body and markup of a component describe what the page shows, and a server or a build may draw it before anyone opens it. A change belongs to the moment something happens in the browser.',
+			span,
+			suggestion: `To run it when the page opens, put \`attach={() => ${call.runs}}\` on an element here. To run it on a press, call it in an event handler such as \`onClick\`.`,
+			docsUrl: 'https://markless.dev/errors/MARKLESS_SHARED_METHOD_IN_MARKUP',
+		});
 	return semanticGraphDiagnostic({
 		code: 'MARKLESS_SHARED_METHOD_IN_MARKUP',
 		title: 'Markup cannot call a method of a shared() value',

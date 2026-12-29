@@ -511,6 +511,7 @@ function componentPropBindings(
 				source: relayed.source,
 				kind: 'callback',
 				parameters: [relayed.parameter],
+				relays: relayed.propName,
 				sourceSpan: span,
 			});
 			continue;

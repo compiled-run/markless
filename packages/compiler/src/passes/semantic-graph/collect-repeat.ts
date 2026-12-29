@@ -248,6 +248,7 @@ export function collectKeyedRepeat(node: JSXForExpression, state: WalkState): nu
 					readSource: read.source,
 					readKind: read.kind,
 					readBy: reactiveRead ? 'row' : 'list',
+					...(read.inFunction ? { inFunction: true } : {}),
 					nested: Boolean(enclosing),
 					filename: state.filename,
 				}),
@@ -277,10 +278,10 @@ export function collectKeyedRepeat(node: JSXForExpression, state: WalkState): nu
 		collectionSource: evaluatedSource,
 		...(written?.definitions.length ? { writtenCollectionSource: collectionSource } : {}),
 		...(NATIVE_FACTS && state.nativeFacts
-			? {
-					collectionExpression: nativeCollectors(state.nativeFacts).expression(collectionNode),
-					...(collectionSpan ? { collectionSpan } : {}),
-				}
+			? { collectionExpression: nativeCollectors(state.nativeFacts).expression(collectionNode) }
+			: {}),
+		...(collectionSpan && ((NATIVE_FACTS && state.nativeFacts) || state.serverOnlyProps.length > 0)
+			? { collectionSpan }
 			: {}),
 		...(collection
 			? {

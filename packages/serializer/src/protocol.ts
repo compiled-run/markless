@@ -31,7 +31,7 @@ export {
 	protocolProjectionSegment,
 	protocolRowSegment,
 } from './protocol/constants.ts';
-export { PROTOCOL_CONTAINER_HOST_NODE_ID } from './protocol/page-markers.ts';
+export { PROTOCOL_CONTAINER_HOST_NODE_ID, PROTOCOL_ROWS_START_COMMENT } from './protocol/page-markers.ts';
 // The comment in front of a text: it keeps `{children}` and the text beside it two text nodes, and one with a name finds its text again.
 export const protocolTextMark = (mark = ''): string => `<!--${mark}-->`;
 export {
@@ -207,6 +207,11 @@ export type ProtocolStatePayload = {
 			readonly path: ReadonlyArray<string>;
 			// Text only: the element showing it writes this state from its own handler, so it reads as written while the rest stays matched.
 			readonly writtenByControl?: true;
+			// Only in a component that renders itself, whose symbols no edge binds: the read of its own prop this dependency answers.
+			readonly reads?: {
+				readonly graphNodeId: string;
+				readonly path: ReadonlyArray<string>;
+			};
 		}>;
 		readonly snapshot?:
 			| {
@@ -393,7 +398,11 @@ export type ProtocolArmBranchRecord = {
 	readonly composedGraphProps?: ReadonlyArray<ProtocolComposedGraphProp>;
 };
 
+/** Records a caller states for an element that a component it placed draws only later, in a block or a list row. */
+export type ProtocolLateSpreads = Pick<ProtocolViewPayload, 'events' | 'domUpdates' | 'elementHandles'>;
+
 export type ProtocolArmRecordSet = {
+	readonly lateSpreads?: ProtocolLateSpreads;
 	readonly locators: ReadonlyArray<{
 		readonly hostNodeId: string;
 		readonly index: number;
@@ -413,6 +422,8 @@ export type ProtocolArmRecordSet = {
 	>;
 	/** Served beside `events` sent as templates: the names the stream boot listens for. */
 	readonly eventNames?: ReadonlyArray<string>;
+	/** What a streamed arm's rows do to an event at the press, by the policy their `m:on` entry names. */
+	readonly rowPolicies?: Readonly<Record<string, ProtocolSyncPolicy>>;
 };
 
 // A streamed arm carries its served-arm discriminator beside the record set,
@@ -494,6 +505,7 @@ export type ProtocolRowTemplateBranchSlot = {
 } & ProtocolRowTemplateSlotValue;
 
 export type ProtocolViewPayload = {
+	readonly lateSpreads?: ProtocolLateSpreads;
 	readonly version: typeof ASYNC_PROTOCOL_VERSION;
 	// Async runner transport is independent from authored boundary reads. The
 	// compiler emits the dependency closure needed to reconstruct the client
@@ -669,9 +681,10 @@ export type ProtocolViewPayload = {
 		 * that range's anchors, and only while `arm` is the one shown. `branchId` is
 		 * the branch site or async boundary id as the authoring module spells it.
 		 * Composition does not prefix it: the runtime finds the branch under the
-		 * prefix this record's `id` carries.
+		 * prefix this record's `id` carries. `beside` says the arm holds more than
+		 * the rows. Pay-per-use: an arm of only the rows omits it.
 		 */
-		readonly branchArm?: { readonly branchId: string; readonly arm: number };
+		readonly branchArm?: { readonly branchId: string; readonly arm: number; readonly beside?: true };
 		readonly itemName: string;
 		/**
 		 * The `index` name of the `@for`. A row handler reading it is handed it
@@ -706,6 +719,12 @@ export type ProtocolViewPayload = {
 		 */
 		readonly textBeside?: 'after' | 'around';
 		/**
+		 * A list inside a row with an `@if`, `@try`, component or another list on both sides
+		 * of it: which of its parent's rows-start comments stands before its rows, from 0.
+		 * Neither offset is known then, and both are left out.
+		 */
+		readonly rowStartMark?: number;
+		/**
 		 * Each row renders between a pair of row comments because its top level is not one element;
 		 * offsets count only elements outside rows, and `hostPath`s start inside the comments.
 		 */
@@ -737,6 +756,8 @@ export type ProtocolViewPayload = {
 		 */
 		readonly emptyArm?: {
 			readonly html: string;
+			/** Text of the same parent stands in front of the list. */
+			readonly afterText?: true;
 			readonly textSlots?: ReadonlyArray<ProtocolEmptyArmSlot>;
 			readonly attributeSlots?: ReadonlyArray<ProtocolEmptyArmSlot & { readonly name: string }>;
 		};
@@ -809,6 +830,14 @@ export type ProtocolViewPayload = {
 			 * Pay-per-use: a row with no such branch omits the field.
 			 */
 			readonly branchSlots?: ReadonlyArray<ProtocolRowTemplateBranchSlot>;
+			/**
+			 * What a row of several parts is patched by, in order: an element as its
+			 * place among the nodes of `html`, or text that shows a value as its
+			 * pieces, where a number names the text slot. Text that never changes is
+			 * left out. A row of one element omits the field, and so does one holding
+			 * nothing of the reader's (a field, the focus): it is built again.
+			 */
+			readonly parts?: ReadonlyArray<number | ReadonlyArray<string | number>>;
 			/**
 			 * The values the row hands its components that page state changes too
 			 * (`selected={selectedId === item.id}`), by the source the reader answers:

@@ -80,6 +80,7 @@ import {
 	prerenderWakeVirtualModuleId,
 	resumeVirtualModuleId,
 	rewriteSymbolModuleExport,
+	symbolModuleExportAt,
 	scopedSymbolExportName,
 	payloadAsyncPlanes,
 	settleVirtualModuleId,
@@ -470,11 +471,18 @@ export async function transformTsrxModuleWithPrerenderWakeClosure(
 			`symbol:${module.symbolId}`,
 			executionLogModuleHookMode,
 		);
-		const source = above + (await stripEmittedTypes(renamed, moduleId));
+		const planned = compiled.symbolResolver.symbols.find(({ id }) => id === module.symbolId);
+		const source =
+			above +
+			(await orAuthoredError(input, compiled, stripEmittedTypes(renamed, moduleId), () =>
+				(compiled.semanticGraph.awaitedInBody ?? []).filter(
+					({ stateName }) => planned?.kind === 'state-initializer' && stateName === planned.name,
+				),
+			));
 		const { written } = module;
 		if (!written) return { source };
 		const map = () => {
-			const renamedAt = module.source.indexOf(`function ${module.exportName}`);
+			const renamedAt = symbolModuleExportAt(module.source, module.exportName);
 			const origins = printedOrigins(module.source, written).map((origin) =>
 				origin.from > renamedAt
 					? movedOrigin(origin, renamed.length - module.source.length)
@@ -860,6 +868,7 @@ export async function transformTsrxModuleWithPrerenderWakeClosure(
 									input.artifactChildMaterializations,
 									input.filename,
 									input.moduleId ?? input.filename,
+									input,
 									undefined,
 									sharedRecords,
 								)
@@ -891,6 +900,7 @@ export async function transformTsrxModuleWithPrerenderWakeClosure(
 							input.artifactChildMaterializations,
 							input.filename,
 							input.moduleId ?? input.filename,
+							input,
 							servedRenderData,
 							sharedRecords,
 						),
@@ -1239,20 +1249,21 @@ export async function transformTsrxModuleWithPrerenderWakeClosure(
 		closurePlanRoutes,
 	});
 	const positions = input.authoredPositions ? takeAuthoredMarks(emittedSource) : undefined;
-	const placed =
-		positions &&
-		positions.origins.length > 0 &&
-		stripPlacedTypes(
-			positions,
-			input.filename,
-			input,
-			styleImport,
-			// The page's component is emitted last; the code around it runs for it.
-			positions.origins.findLast((origin) => !origin.copied)?.start,
-		);
+	const strip = async (): Promise<{ readonly source: string; readonly map: AuthoredSourceMap | null }> =>
+		positions && positions.origins.length > 0
+			? stripPlacedTypes(
+					positions,
+					input.filename,
+					input,
+					styleImport,
+					// The page's component is emitted last; the code around it runs for it.
+					positions.origins.findLast((origin) => !origin.copied)?.start,
+				)
+			: { source: styleImport + (await stripEmittedTypes(emittedSource, input.filename)), map: null };
+	const { source: code, map } = await orAuthoredError(input, compiled, strip());
 	return {
-		code: placed ? placed.source : styleImport + (await stripEmittedTypes(emittedSource, input.filename)),
-		map: placed ? placed.map : null,
+		code,
+		map,
 		...(plainExportImports?.length || serverOnlyPropReads?.length
 			? {
 					meta: {
@@ -1546,6 +1557,7 @@ async function prerenderDataModuleSource(
 	artifactChildMaterializations: TransformTsrxModuleInput['artifactChildMaterializations'],
 	sourceFilename: string,
 	moduleId: string,
+	authored: BlockedInput,
 	served?: ServedRenderDataArtifact,
 	shared?: SharedRecordsModule,
 ): Promise<string> {
@@ -1650,7 +1662,11 @@ async function prerenderDataModuleSource(
 			if (readerDeclarations.has(line)) continue;
 			readerDeclarations.set(
 				line,
-				await stripEmittedTypesFromFragment(line, `${renderDataId}:reader-declaration`),
+				await orAuthoredError(
+					authored,
+					compiled,
+					stripEmittedTypesFromFragment(line, `${renderDataId}:reader-declaration`),
+				),
 			);
 		}
 		const read = withRenderReadEdges(record);
@@ -1660,9 +1676,17 @@ async function prerenderDataModuleSource(
 		const { state: _state, view: _view, ...own } = shipped;
 		const data = jsonSourceWithNonFiniteNumbers(place === undefined ? shipped : own) ?? 'undefined';
 		const reader = readerSource
-			? await stripEmittedTypesFromExpression(
-					readerSource,
-					`${renderDataId}:reader:${String(definition.name)}`,
+			? await orAuthoredError(
+					authored,
+					compiled,
+					stripEmittedTypesFromExpression(
+						readerSource,
+						`${renderDataId}:reader:${String(definition.name)}`,
+					),
+					() =>
+						(compiled.semanticGraph.awaitedInBody ?? []).filter(
+							({ componentName }) => componentName === definition.name,
+						),
 				)
 			: undefined;
 		const rowHosts = passesRowValues
@@ -1987,6 +2011,7 @@ type CompiledTransformInput = Pick<
 	| 'elementOnlyAttributes'
 	| 'deviceTargetFacts'
 	| 'routeRoot'
+	| 'documentTitle'
 	| 'scriptRenderedExports'
 	| 'changingProps'
 	| 'routeModule'
@@ -2013,6 +2038,7 @@ export function transformCompileInput(input: CompiledTransformInput): CompileTsr
 			? { elementOnlyAttributes: input.elementOnlyAttributes }
 			: {}),
 		...(input.routeRoot ? { routeRoot: true } : {}),
+		...(input.documentTitle ? { documentTitle: true } : {}),
 		...(input.scriptRenderedExports ? { scriptRenderedExports: input.scriptRenderedExports } : {}),
 		...(input.changingProps ? { changingProps: input.changingProps } : {}),
 		...(input.deviceTargetFacts ? { deviceTargetFacts: input.deviceTargetFacts } : {}),
@@ -2081,6 +2107,22 @@ function moduleDiagnostics(compiled: Parameters<typeof collectTsrxModuleDiagnost
 }
 
 type BlockedInput = Pick<TransformTsrxModuleInput, 'filename' | 'source' | 'textOf'>;
+
+// Emitted code that waits outside an async function, or holds elements outside a component, does not parse; the author gets the code they wrote, not the emitted text.
+async function orAuthoredError<T>(
+	input: BlockedInput,
+	compiled: { readonly semanticGraph: SemanticGraphArtifact },
+	stripped: Promise<T>,
+	awaited?: () => NonNullable<SemanticGraphArtifact['awaitedInBody']>,
+): Promise<T> {
+	try {
+		return await stripped;
+	} catch (error) {
+		await throwIfBlocked(input, awaited?.().map(({ diagnostic }) => diagnostic) ?? []);
+		await throwIfBlocked(input, compiled.semanticGraph.markupOutsideComponents ?? []);
+		throw error;
+	}
+}
 
 export async function throwIfBlocked(
 	input: BlockedInput,

@@ -590,21 +590,28 @@ function defaultRunnableCompilerPasses(): ReadonlyArray<RunnableCompilerPassDefi
 						return {
 							symbolModules: { passId: 'symbol-modules', modules: [], diagnostics: [] },
 						};
-					return {
-						symbolModules: emitSymbolModules({
-							source: inputs.source as CompileTsrxModuleInput,
-							semanticGraph: inputs.semanticGraph as SemanticGraphArtifact,
-							symbolResolver: inputs.symbolResolver as SymbolResolverPlan,
-							captureAnalysis: inputs.captureAnalysis as CaptureAnalysisArtifact,
-							renderData: inputs.renderData as RenderDataArtifact,
-							publicRenderPlan: inputs.publicRenderPlan as PublicRenderPlanArtifact,
-							publicRenderModule:
-								inputs.publicRenderModule as CompileTsrxModuleResult['publicRenderModule'],
-							protocolView: inputs.protocolView as ProtocolViewPayloadWithArmRecords,
-							omitAuthoredSource: (inputs.source as CompileTsrxModuleInput)
-								.omitAuthoredSource,
-						}),
-					};
+					try {
+						return {
+							symbolModules: emitSymbolModules({
+								source: inputs.source as CompileTsrxModuleInput,
+								semanticGraph: inputs.semanticGraph as SemanticGraphArtifact,
+								symbolResolver: inputs.symbolResolver as SymbolResolverPlan,
+								captureAnalysis: inputs.captureAnalysis as CaptureAnalysisArtifact,
+								renderData: inputs.renderData as RenderDataArtifact,
+								publicRenderPlan: inputs.publicRenderPlan as PublicRenderPlanArtifact,
+								publicRenderModule:
+									inputs.publicRenderModule as CompileTsrxModuleResult['publicRenderModule'],
+								protocolView: inputs.protocolView as ProtocolViewPayloadWithArmRecords,
+								omitAuthoredSource: (inputs.source as CompileTsrxModuleInput)
+									.omitAuthoredSource,
+							}),
+						};
+					} catch (error) {
+						// Code cut from the file is parsed again on its own here, which elements outside a component do not survive.
+						const diagnostics = (inputs.semanticGraph as SemanticGraphArtifact).markupOutsideComponents;
+						if (!diagnostics) throw error;
+						return { symbolModules: { passId: 'symbol-modules', modules: [], diagnostics } };
+					}
 				},
 			};
 		}
@@ -660,6 +667,8 @@ function defaultRunnableCompilerPasses(): ReadonlyArray<RunnableCompilerPassDefi
 						closedRowLists:
 							(inputs.semanticGraph as SemanticGraphArtifact).moduleGraphInterface
 								.closedRowLists === true,
+						lateSpreads:
+							(inputs.semanticGraph as SemanticGraphArtifact).moduleGraphInterface.lateSpreads === true,
 						blockingTry:
 							(inputs.semanticGraph as SemanticGraphArtifact).moduleGraphInterface
 								.asyncPlanes?.blocking === true,

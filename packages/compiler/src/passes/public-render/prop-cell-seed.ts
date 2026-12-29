@@ -4,6 +4,7 @@ import {
 } from '@markless/serializer';
 import type { PublicRenderModuleInput } from '../../artifacts.ts';
 import type { FunctionNode } from '../../ast/nodes.ts';
+import { composesItself } from '../../component-edge-instance.ts';
 import { authoredExpressionReads } from '../row-mint.ts';
 import { rowBoundNames } from '../semantic-graph/repeat-item-binding.ts';
 import { slotChunkIds } from '../semantic-graph/slot-chunks.ts';
@@ -11,7 +12,7 @@ import { browserBuiltArmSiteIds } from '../symbol-modules.ts';
 import { componentDeriveGraphNodeIds, computedDependencyEdges } from './derive-set.ts';
 import { guardPropReads } from './guard-prop-reads.ts';
 import { PROJECTION_PROP_NAME } from './shared-seed-pass.ts';
-import { componentPropCellId } from './shared.ts';
+import { componentPropCellId, SSR_CALLBACKS_PROP_NAME } from './shared.ts';
 import { childStaticRowProps, edgeStaticProps, staticRowRepeats } from './static-rows.ts';
 
 /**
@@ -313,6 +314,39 @@ function edgeForwardedReads(
 	});
 }
 
+/** What reads a prop of this component again in the browser: its own redrawn markup, or components it hands the prop to. */
+export function propReadBackBy(
+	input: PublicRenderModuleInput,
+	componentName: string,
+	propName: string,
+): {
+	readonly ownMarkup: boolean;
+	readonly children: ReadonlyArray<{
+		readonly edge: PublicRenderModuleInput['semanticGraph']['componentEdges'][number];
+		readonly prop: PublicRenderModuleInput['semanticGraph']['componentEdges'][number]['props'][number];
+	}>;
+} {
+	const derived = moduleDerivedProps(input);
+	const readsIt = (read: PropRead) => propKey(read) === propName;
+	return {
+		ownMarkup: [
+			...armRebuildPropReads(input, componentName),
+			...rowSlotPropReads(input, componentName),
+			...drawnRowPropReads(input, componentName),
+			...openedArmPropReads(input, componentName),
+			...collectionPropReads(input, componentName),
+			...guardPropReads(input, componentName),
+		].some(readsIt),
+		children: input.semanticGraph.componentEdges.flatMap((edge) =>
+			edge.parentComponentName === componentName
+				? edge.props.flatMap((prop) =>
+						edgeForwardedReads(input, { ...edge, props: [prop] }, derived).some(readsIt) ? [{ edge, prop }] : [],
+					)
+				: [],
+		),
+	};
+}
+
 function pathsReadBack(child: DerivedProps, name: string): ReadonlyArray<ReadonlyArray<string>> | undefined {
 	return child.paths.get(name) ?? (child.restWithout && !child.restWithout.includes(name) ? [[]] : undefined);
 }
@@ -533,7 +567,35 @@ function rowTemplatePropKeys(
 		else if (symbol.kind === 'behavior' && componentHostIds.has(symbol.hostNodeId))
 			for (const read of symbol.graphAccess?.reads ?? []) addKey(read);
 	}
+	if (symbolReads) for (const read of levelPropReads(input, componentName)) addKey(read);
 	return keys;
+}
+
+// What a component's callbacks to levels read of it, and what components placed in one of its own levels do.
+function levelPropReads(input: PublicRenderModuleInput, componentName: string): ReadonlyArray<PropRead> {
+	const { componentEdges } = input.semanticGraph;
+	const own = new Map(
+		componentEdges.filter((edge) => edge.parentComponentName === componentName).map((edge) => [edge.id, edge]),
+	);
+	const rendersItself = composesItself(componentName, componentEdges);
+	const callbackReads = input.symbolResolver.symbols.flatMap((symbol) => {
+		const edge = symbol.kind === 'callback-prop' ? own.get(symbol.componentEdgeId) : undefined;
+		if (!edge || symbol.kind !== 'callback-prop') return [];
+		const toLevel = edge.props.some(
+			(prop) => prop.name === symbol.propName && prop.kind === 'callback' && prop.levelCallback,
+		);
+		return rendersItself || toLevel ? (symbol.reads ?? []) : [];
+	});
+	const placedReads = (rendersItself ? (input.captureAnalysis.boundResolverRows ?? []) : []).flatMap((row) =>
+		own.has(row.componentEdgePath[0]!)
+			? row.captureSlots.flatMap(({ route }) =>
+					route.kind === 'passthrough-route'
+						? [{ graphNodeId: PROTOCOL_PROPS_GRAPH_NODE_ID, path: [route.propName] }]
+						: [],
+				)
+			: [],
+	);
+	return [...callbackReads, ...placedReads];
 }
 
 // The props this component's own `@for` iterates: resume matches each served row
@@ -633,8 +695,11 @@ export function ssrPropCellSeedsForCell(
 		componentName,
 		symbolReads,
 	);
+	const readsCallbackIds =
+		callsLevelCallback(input, componentName) || drawsReceivedCallback(input, componentName);
 	return [
 		...new Set([
+			...(readsCallbackIds ? [PROTOCOL_PROPS_GRAPH_NODE_ID] : []),
 			...armKeysByCell.keys(),
 			...deriveKeysByCell.keys(),
 			...restByCell.keys(),
@@ -642,9 +707,8 @@ export function ssrPropCellSeedsForCell(
 			...staticRowKeysByCell.keys(),
 		]),
 	].flatMap((graphNodeId): SsrPropCellSeed[] => {
-		const armKeys = armKeysByCell.has(graphNodeId)
-			? (armKeysByCell.get(graphNodeId) ?? null)
-			: new Set<string>();
+		const arm = armKeysByCell.get(graphNodeId);
+		const armKeys = arm === null ? null : new Set(arm);
 		const rowKeys = [...(rowKeysByCell.get(graphNodeId) ?? [])];
 		const staticRowKeys = [...(staticRowKeysByCell.get(graphNodeId) ?? [])];
 		// A row key is carried whatever its value, which already covers a derive read of it.
@@ -654,6 +718,7 @@ export function ssrPropCellSeedsForCell(
 		const deriveKeys = derivePaths.map(([key]) => key);
 		const restWithout = restByCell.get(graphNodeId);
 		if (armKeys === null) return [{ graphNodeId, keys: null }];
+		if (readsCallbackIds && graphNodeId === PROTOCOL_PROPS_GRAPH_NODE_ID) armKeys.add(SSR_CALLBACKS_PROP_NAME);
 		if (
 			!restWithout &&
 			armKeys.size === 0 &&
@@ -683,6 +748,25 @@ export function ssrPropCellSeedsForCell(
 			},
 		];
 	});
+}
+
+// A child drawn in the browser is handed a received callback only where the served page says there was one.
+function drawsReceivedCallback(input: PublicRenderModuleInput, componentName: string): boolean {
+	return input.semanticGraph.componentEdges.some(
+		(edge) =>
+			edge.parentComponentName === componentName &&
+			edge.handsTestedCallback &&
+			(edge.branchScopeIds.length > 0 ||
+				edge.keyedRepeatScopeIds.length > 0 ||
+				edge.asyncBoundaryId !== undefined),
+	);
+}
+
+// A level finds the callbacks it was given by the ids its composer handed it.
+function callsLevelCallback(input: PublicRenderModuleInput, componentName: string): boolean {
+	return input.captureAnalysis.extractedSymbols.some((symbol) =>
+		symbol.captureSlots.some((slot) => slot.levelCallback && slot.owner.componentName === componentName),
+	);
 }
 
 function propCellKeys(

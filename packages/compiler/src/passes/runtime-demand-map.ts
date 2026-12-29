@@ -158,7 +158,7 @@ const ROW_COMPONENT_MINT = ['web/fns/row-component-mint', ...ARM_COMMIT];
 const ROW_SLOT_MINT = ['web/fns/row-slot-mint'];
 // Per-enclosing-row wiring, folded only into a repeat written inside another's rows.
 const NESTED_REPEATS = ['web/fns/nested-repeats'];
-// The same wiring for component rows nested in a row the browser renders whole, which lands after its write.
+// The same wiring for component rows nested in rows that land after their write.
 const NESTED_PART_ROWS = ['web/fns/nested-part-rows'];
 // Arms of a row's own @if that render a component, drawn when page state picks them.
 const ROW_ARM_MINT = ['web/fns/row-arm-mint'];
@@ -166,12 +166,16 @@ const ROW_ARM_MINT = ['web/fns/row-arm-mint'];
 const NESTED_ROW_COLLECTION = ['web/fns/nested-row-collection'];
 // The per-row @if flip, folded only into a repeat whose row template carries one.
 const ROW_BRANCH_MINT = ['web/fns/row-branch-mint'];
-// Text beside other nodes in a row that is only patched, folded only into a repeat that has some.
+// Text beside other nodes in a row that is only patched, and a row patched part by part, folded only into a repeat that has some.
 const ROW_TEXT_RUNS = ['web/fns/row-text-runs'];
-/** Whether a repeat's rows write text that stands beside other nodes, which only the text run module does. */
+/** Whether a repeat's rows write text that stands beside other nodes, or are patched part by part, which only the text run module does. */
 export const rowsWriteTextRuns = (record: {
-	readonly rowTemplate?: { readonly textSlots?: ReadonlyArray<Parameters<typeof isTextBesideNodes>[0]> };
-}): boolean => !!record.rowTemplate?.textSlots?.some(isTextBesideNodes);
+	readonly rowTemplate?: {
+		readonly textSlots?: ReadonlyArray<Parameters<typeof isTextBesideNodes>[0]>;
+		readonly parts?: unknown;
+	};
+}): boolean =>
+	!!(record.rowTemplate?.parts ?? record.rowTemplate?.textSlots?.some(isTextBesideNodes));
 // An @empty arm's live values, folded only into a repeat whose arm shows any.
 const EMPTY_ARM_SLOTS = ['web/fns/empty-arm-slots'];
 // Where the first row goes ahead of the text after a list, folded only into a repeat that text follows.
@@ -189,15 +193,18 @@ type NestingRecord = {
 	readonly id: string;
 	readonly enclosingRow?: { readonly repeatId: string };
 	readonly rowComponent?: { readonly rowChunkId?: string };
+	readonly collectionGraphNodeId?: string;
 };
-/** Whether a repeat's component rows stand in rows the browser renders whole. */
+/** Whether a repeat's component rows stand in rows that land after their write: rows the browser renders whole, or of a list no handler writes itself. */
 export const nestsPartRows = (
 	record: NestingRecord,
 	records: ReadonlyArray<NestingRecord>,
 ): boolean =>
 	!!record.rowComponent &&
 	records.some(
-		(outer) => outer.id === record.enclosingRow?.repeatId && !!outer.rowComponent?.rowChunkId,
+		(outer) =>
+			outer.id === record.enclosingRow?.repeatId &&
+			(!!outer.rowComponent?.rowChunkId || !outer.collectionGraphNodeId?.startsWith('state:')),
 	);
 const armsHoldLists = (branches: ReadonlyArray<Pick<ProtocolArmBranchRecord, 'armRecords'>>) =>
 	branches.some((branch) => branch.armRecords?.some((arm) => arm.repeatParents));
@@ -283,6 +290,8 @@ type RuntimeDemandInput = {
 	readonly blockCancels?: boolean;
 	/** A list draws for its rows a component with a `@for` inside an `@if` (the analyzer's `closedRowLists`). */
 	readonly closedRowLists?: boolean;
+	/** A component of this module hands `{...rest}` on into a block or a list row (the analyzer's `lateSpreads`). */
+	readonly lateSpreads?: boolean;
 	/** A @try of this module or one it imports holds a @try without a `@pending`. */
 	readonly blockingTry?: boolean;
 	/** Whether the handler that starts at this source offset can send a request. */
@@ -369,7 +378,7 @@ function demandMapOf(
 	const renderRuntimeModuleIds = runtimeModuleIdsFromSources([
 		input.publicRenderModule.moduleSource,
 		input.publicRenderModule.ssrModuleSource,
-	]);
+	]).filter((id) => id !== SERVER_COMPOSE);
 	const heldSubmits = new Set(
 		(input.events ?? [])
 			.filter((event) => event.eventName === 'submit' && (event.handlerReturnsPromise || event.handlerMayReject))
@@ -492,6 +501,12 @@ function demandMapOf(
 		...(input.protocolView.keyedRepeats?.some((repeat) => repeat.rowTemplate?.propSlots)
 			? { rowPropValues: true as const }
 			: {}),
+		...(Array.isArray(input.componentEdges) &&
+		(input.componentEdges as ReadonlyArray<SemanticComponentEdge>).some((edge) =>
+			edge.props.some((prop) => prop.kind === 'callback' && prop.relays),
+		)
+			? { relayedCallbacks: true as const }
+			: {}),
 		...((input.behaviors ?? []).some((behavior) => (behavior.keyedRepeatScopeIds?.length ?? 0) > 0)
 			? { rowBehaviors: true as const }
 			: {}),
@@ -501,6 +516,7 @@ function demandMapOf(
 		...(armWidgets.length > 0 ? { armWidgets } : {}),
 		...(input.blockCancels ? { blockCancels: true as const } : {}),
 		...(input.closedRowLists ? { closedRowLists: true as const } : {}),
+		...(input.lateSpreads ? { lateSpreads: true as const } : {}),
 		recordKinds: recordKindPhases({ scalarEvents, scalarRows }),
 		symbols,
 		payloadRecords,
@@ -949,7 +965,7 @@ function isScalarWriteOnlyEventSymbol(
 	symbol: Extract<PlannedSymbol, { readonly kind: 'event-handler' }>,
 	localNames: ReadonlySet<string> = new Set(),
 ): boolean {
-	if ((symbol.writes ?? []).length !== 1) return false;
+	if (symbol.fieldFollows || (symbol.writes ?? []).length !== 1) return false;
 	if (
 		(symbol.moduleImports ?? []).length > 0 ||
 		(symbol.elementHandleCalls ?? []).length > 0 ||
@@ -1176,6 +1192,9 @@ function runtimeModuleIdsForSymbol(
 	return runtimeModuleIdsFromSources([module.source]);
 }
 
+// Only the server puts a page's state together this way, so no browser record needs it.
+const SERVER_COMPOSE = 'web/fns/ssr-compose';
+
 function runtimeModuleIdsFromSources(sources: ReadonlyArray<string>): ReadonlyArray<string> {
 	return unique(
 		sources.flatMap((source) =>
@@ -1270,7 +1289,7 @@ function payloadDemandRecords(
 				...(record.rowTemplate?.branchSlots ? ROW_BRANCH_MINT : []),
 				...(rowsWriteTextRuns(record) ? ROW_TEXT_RUNS : []),
 				...(emptyArmShowsValues(record) ? EMPTY_ARM_SLOTS : []),
-				...(record.textBeside ? TEXT_BESIDE_ROWS : []),
+				...(record.textBeside || record.rowStartMark !== undefined || record.emptyArm?.afterText ? TEXT_BESIDE_ROWS : []),
 				...(record.enclosingRow ? NESTED_REPEATS : []),
 				...(nestsPartRows(record, view.keyedRepeats ?? []) ? NESTED_PART_ROWS : []),
 				...(drawsRowArms(record) ? ROW_ARM_MINT : []),

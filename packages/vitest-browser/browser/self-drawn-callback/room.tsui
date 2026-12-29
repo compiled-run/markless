@@ -1,0 +1,11 @@
+import { Shelf } from './shelf.tsui';
+// What it hands to each shelf reads its own prop and the row the shelf stands in.
+export function Room({ name, onSaid }: { name: string; onSaid: (text: string) => void }) @{
+	<div>
+		@for (const item of [{ id: 'p' }, { id: 'q' }]; key item.id) {
+			<div data-room={`${name} ${item.id}`}>
+				<Shelf tag={item.id} onChosen={(text) => onSaid(`${name} ${item.id} ${text}`)} />
+			</div>
+		}
+	</div>
+}

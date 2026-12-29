@@ -1,0 +1,22 @@
+const SIDES = ['left', 'right'];
+
+interface Props {
+	readonly card: { readonly id: string; readonly bars: readonly string[] };
+	readonly open: string;
+	readonly onOpen: (bar: string) => void;
+}
+
+export default function Card({ card, open, onOpen }: Props) @{
+	<div>
+		<p>
+			@for (const bar of card.bars; key bar) {
+				<button data-bar={card.id + bar} aria-pressed={open === card.id + bar ? 'true' : 'false'} onClick={() => onOpen(card.id + bar)}>{bar}</button>
+			}
+		</p>
+		<p>
+			@for (const side of SIDES; key side) {
+				<button data-bar={card.id + side} aria-pressed={open === card.id + side ? 'true' : 'false'} onClick={() => onOpen(card.id + side)}>{side}</button>
+			}
+		</p>
+	</div>
+}

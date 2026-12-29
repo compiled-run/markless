@@ -37,6 +37,7 @@ import {
 	marklessGraphWidgetRegistry,
 	marklessInstancePath,
 	marklessInstanceSegments,
+	marklessPageSpaceId,
 	marklessRecordRowScope,
 	marklessRowFreeSymbolId,
 	marklessRowPath,
@@ -58,7 +59,9 @@ import {
 import { branchArmIdrefResolution } from '../ssr-data/branch-arm-idrefs.ts';
 import { asyncPlanes } from '../reconcile-plane-slot.ts';
 
+declare const __MARKLESS_LATE_SPREADS__: boolean;
 declare const __MARKLESS_FRESH_SHARED_SEEDS__: boolean;
+declare const __MARKLESS_RELAYED_CALLBACKS__: boolean;
 
 // This evaluator is the seam where a SERIALIZED protocol payload meets the
 // mutable draft the SSR composer works on. They describe the same records; the
@@ -129,6 +132,8 @@ export type PrerenderDataDefinition = {
 			readonly value?: unknown;
 			readonly symbolId?: string;
 			readonly source?: string;
+			/** The received prop a callback the compiler wrote hands on. */
+			readonly relays?: string;
 			readonly excludeNames?: ReadonlyArray<string>;
 			/** The row's item under its key: the child's own prop cell follows it when it changes. */
 			readonly rowItem?: true;
@@ -600,6 +605,8 @@ export async function renderPrerenderBranch(
 		...arm,
 		armRecords: {
 			...armRecords,
+			...((typeof __MARKLESS_LATE_SPREADS__ === 'undefined' || __MARKLESS_LATE_SPREADS__) &&
+				output.view?.lateSpreads && { lateSpreads: output.view.lateSpreads as ResumeArmRecordSet['lateSpreads'] }),
 			...(lists.length > 0 && { keyedRepeats: lists }),
 			...(flips.length > 0 && { branches: [...(armRecords.branches ?? []), ...flips] }),
 			...(nested.length > 0 && { asyncBoundaries: nested }),
@@ -1083,7 +1090,12 @@ export function armRender(
 			for (const id of ownCellIds) cellIds.add(pageCellIds.has(id) ? id : symbolPrefix + id);
 			// A sync value it works out replaces the one the last showing left, or a change back to that one looks like no change.
 			for (const computed of ownedComputed(definition))
-				if (computed.async === false) cellIds.add(symbolPrefix + computed.graphNodeId);
+				if (computed.async === false) {
+					cellIds.add(symbolPrefix + computed.graphNodeId);
+					// A shared one keeps its page id, and the page may hold it without a value.
+					if (marklessPageSpaceId(computed.graphNodeId) && graph.read(computed.graphNodeId) === undefined)
+						cellIds.add(computed.graphNodeId);
+				}
 			// Its derives read props off the graph, where nothing has written them yet.
 			if (definition.propCellId) cellIds.add(symbolPrefix + definition.propCellId);
 		},
@@ -1744,7 +1756,13 @@ export function evaluatePrerenderDataComponent(input: {
 								} else if (prop.kind === 'callback') {
 									const symbolId =
 										edge.boundSymbols?.[prop.name] ?? prop.symbolId;
-									if (symbolId) {
+									if (
+										symbolId &&
+										((typeof __MARKLESS_RELAYED_CALLBACKS__ !== 'undefined' &&
+											!__MARKLESS_RELAYED_CALLBACKS__) ||
+											!prop.relays ||
+											readPath(input.props.__marklessSsrCallbacks, [prop.relays]))
+									) {
 										callbacks[prop.name] = input.symbolPrefix + symbolId;
 										// Spelled from this render's root, so the slot that holds it is placed with the arm.
 										if (input.symbolPrefix) input.arm?.cellIds.add(callbacks[prop.name]!);

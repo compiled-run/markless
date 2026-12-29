@@ -37,6 +37,20 @@ for (const mode of ['SSR', 'CSR'] as const) {
 		await expect.poll(() => field('kept-on').checked).toBe(true);
 	});
 
+	test(`${mode}: a box, a choice and a radio button its handler refuses go back, each time`, async () => {
+		const { field } = await open();
+		const choose = (value: string) => {
+			field('size').value = value;
+			field('size').dispatchEvent(new Event('change', { bubbles: true }));
+		};
+		for (let turn = 0; turn < 2; turn++) {
+			field('kept-off').click();
+			field('radio-b').click();
+			choose('l');
+			await expect.poll(() => [field('kept-off').checked, field('radio-a').checked, field('radio-b').checked, field('size').value]).toEqual([false, true, false, 'm']);
+		}
+	});
+
 	test(`${mode}: text a handler does not store stays, and so does a number still being typed`, async () => {
 		const { field, type, out } = await open();
 		type('refused', 'abcd');

@@ -22,6 +22,8 @@ const RUNTIME_MOUNT_SCAN_ALLOWLIST: Readonly<Record<string, string>> = {
 		'Lean scalar payload decoding accepts innerHTML only as a legacy script-text fallback.',
 	'packages/web/src/event-resume.ts :: const text = script?.textContent ?? script?.text ?? script?.innerHTML;':
 		'Event payload decoding accepts innerHTML only as a legacy script-text fallback.',
+	'packages/web/src/fns/text-beside-rows.ts :: marks = nodes.filter((node) => node.nodeType === 8 && (node as { data?: string }).data === PROTOCOL_ROWS_START_COMMENT);':
+		"A row's list no count can place is found behind its own compiler-emitted comment, among its known parent's children.",
 	'packages/web/src/fns/marked-text.ts :: if (node.nodeType !== 8 || node.data !== mark) return [];':
 		"A text beside parts of varying length is found behind its own compiler-emitted comment, among one known element's children.",
 	'packages/web/src/fns/row-component-mint.ts :: if (node.nodeType === 8 && !isUncountedComment(node as ResumeDomComment))':
@@ -38,6 +40,8 @@ const RUNTIME_MOUNT_SCAN_ALLOWLIST: Readonly<Record<string, string>> = {
 		"A navigation compares a kept part's live comments with the next page's served ones before keeping it; it locates nothing.",
 	'packages/web/src/fns/settle-plan.ts :: const walker = root.ownerDocument!.createTreeWalker(root, 128);':
 		'The settle filler finds the build-emitted hole comments inside one arm template.',
+	"packages/web/src/inline/gone-build-files.ts :: ...document.querySelectorAll<HTMLLinkElement>('link[crossorigin]'),":
+		'After a failed import only, the inline boot reads the addresses of the files the page preloads to ask whether a deploy removed one; it locates no component.',
 	'packages/web/src/inline/payload-document.ts :: const text = element.textContent ?? element.text ?? element.innerHTML;':
 		'Inline payload decoding accepts innerHTML only as a legacy script-text fallback.',
 	"packages/web/src/inline/resumer.ts :: const preloaded = currentDocument.querySelectorAll('link[rel=modulepreload]').length;":
@@ -88,6 +92,8 @@ const RUNTIME_MOUNT_SCAN_ALLOWLIST: Readonly<Record<string, string>> = {
 		'The deferred-trigger helper finds the hosts of its lane by the m:on event host attribute the server wrote, one native attribute query in place of a census walk.',
 	'packages/web/src/fns/global-relay.ts :: for (const owner of current.querySelectorAll(selector(name))) {':
 		'The document and window relay finds the owners of its record name by the owner attribute the compiler wrote on them, the same native attribute query the deferred-trigger helper makes.',
+	[`packages/web/src/fns/field-follows.ts :: for (const other of (field.getRootNode() as ParentNode).querySelectorAll<HTMLInputElement>('input[type="radio"]'))`]:
+		'A refused radio button gives the mark back to the button of its own group that had it, and only the live inputs say which share its name and form; it looks for no component.',
 	"packages/web/src/inline/refilled-fields.ts :: for (const field of root.querySelectorAll<Field>('input,textarea,select')) {":
 		'A page loaded again reads which form fields the browser filled in, which only the live fields say; it looks for no component.',
 	'packages/web/src/inline/resumer.ts :: for (const element of input.root.querySelectorAll(':

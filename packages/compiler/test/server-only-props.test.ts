@@ -352,3 +352,133 @@ export default function Invoice({ http }: { http: { request: Request } }) @{
 `;
 	expect((await serverOnlyDiagnostics(page)).diagnostics).toEqual([]);
 });
+
+const HEADER = `
+function Header({ user }: { user?: string }) @{
+	<nav>@if (user) { <a href="/account">{user}</a> } @else { <a href="/login">Sign in</a> }</nav>
+}`;
+
+test.each([
+	['a local', 'const user = http.locals.user;', 'user', 'http.someField'],
+	['the prop itself', '', 'http.locals.user', 'http.locals.user'],
+])('a value handed to a component that reads it again gives one error, at %s it is handed as', async (_, setup, given, copied) => {
+	const source = `${HEADER}
+export default function Page({ http }: any) @{
+	${setup}
+	<main><Header user={${given}} /></main>
+}
+`;
+	const { diagnostics } = await serverOnlyDiagnostics(source);
+
+	expect(diagnostics).toHaveLength(1);
+	expect(diagnostics[0]!.message).toContain('<Header>');
+	expect(diagnostics[0]!.message).toContain('"user"');
+	expect(diagnostics[0]!.suggestions?.[0]?.message).toContain(`let user = state(${copied})`);
+	expect(diagnostics[0]!.primarySpan!.start).toBeGreaterThan(source.indexOf('<Header'));
+});
+
+test('code of the component that reads the value is where the one error points', async () => {
+	const source = `import { computed } from '@markless/core';
+function List({ at }: { at: string }) @{
+	const items = computed(async () => (await fetch(new URL('/items', at))).text());
+	<section>@try { <p>{items}</p> } @pending { <p>Loading</p> }</section>
+}
+export default function Page({ http }: any) @{
+	<main><List at={http.request.url} /></main>
+}
+`;
+	const { diagnostics } = await serverOnlyDiagnostics(source);
+
+	expect(diagnostics).toHaveLength(1);
+	expect(diagnostics[0]!.primarySpan!.start).toBe(source.indexOf('at))'));
+	expect(diagnostics[0]!.suggestions?.[0]?.message).toContain('let at = state(http.request.url)');
+});
+
+test('two values handed to one component give an error each, at its own read', async () => {
+	const source = `import { computed } from '@markless/core';
+function Two({ at, by }: { at: string; by: string }) @{
+	const items = computed(async () => (await fetch(at)).status + by);
+	<section>@try { <p>{items}</p> } @pending { <p>Loading</p> }</section>
+}
+export default function Page({ http }: any) @{
+	<main><Two at={http.request.url} by={http.request.method} /></main>
+}
+`;
+	const { diagnostics } = await serverOnlyDiagnostics(source);
+
+	expect(diagnostics.map(({ primarySpan }) => primarySpan!.start).sort()).toEqual([
+		source.indexOf('at)).status'),
+		source.indexOf('by);'),
+	]);
+});
+
+test('a spread is told to hand over each value by name', async () => {
+	const { diagnostics } = await serverOnlyDiagnostics(`${HEADER}
+export default function Page({ http }: any) @{
+	<main><Header {...http.locals} /></main>
+}
+`);
+
+	expect(diagnostics).toHaveLength(1);
+	expect(diagnostics[0]!.message).toContain('{...http.locals}');
+	expect(diagnostics[0]!.suggestions?.[0]?.message).toContain('state(http.locals.someField)');
+});
+
+test('an async computed is sent to an API route, and nothing else is advised', async () => {
+	const { diagnostics } = await serverOnlyDiagnostics(`
+import { computed } from '@markless/core';
+import { ordersOf } from './orders.ts';
+export default function Page({ http }: any) @{
+	const orders = computed(async () => ordersOf(http.locals.user));
+	<main>@try { <p>{orders.length}</p> } @pending { <p>Loading</p> }</main>
+}
+`);
+
+	expect(diagnostics).toHaveLength(1);
+	const advice = diagnostics[0]!.suggestions!.map(({ message }) => message).join(' ');
+	expect(advice).toContain('`api/`');
+	expect(advice).not.toContain('state(');
+});
+
+const page = (markup: string, body = '') => `
+import { state } from '@markless/core';
+
+export default function Members({ http }: { http: { locals: { staff?: string; orders: { id: number; open: boolean }[] } } }) @{
+	${body}
+	<main>${markup}</main>
+}
+`;
+
+test.each([
+	['an @if', '@if (http.locals.staff) { <p>Members only content</p> } @else { <p>Members only</p> }', 'the @if of its markup', 'http.locals.staff', '@if'],
+	['an @if with an operator', '@if (!http.locals.staff) { <p>Sign in</p> }', 'the @if of its markup', '!http.locals.staff', '@if'],
+	['a text', '<p>{http.locals.staff}</p>', 'its markup', 'http.locals.staff', 'http.locals.staff'],
+	['a text with an operator', "<p>{http.locals.staff ?? 'nobody'}</p>", 'its markup', "http.locals.staff ?? 'nobody'", "http.locals.staff ?? 'nobody'"],
+	['an @for', '<ul>@for (const order of http.locals.orders; key order.id) { <li>{order.id}</li> }</ul>', 'an @for of its markup', 'http.locals.orders', 'http.locals.orders'],
+	['an @for over some of a list', '<ul>@for (const order of http.locals.orders.filter((order) => order.open); key order.id) { <li>{order.id}</li> }</ul>', 'an @for of its markup', 'http.locals.orders.filter((order) => order.open)', 'http.locals.orders.filter((order) => order.open)'],
+	['a text in an arm that state opens', '@if (open) { <p>{http.locals.staff}</p> }<button onClick={() => (open = !open)}>Open</button>', 'its markup', 'http.locals.staff', 'http.locals.staff', 'let open = state(false);'],
+])('%s that reads a server-only prop gets one error, and its advice compiles', async (_, markup, place, read, at, body = '') => {
+	const source = page(markup, body);
+	const { diagnostics } = await serverOnlyDiagnostics(source);
+
+	expect(diagnostics).toHaveLength(1);
+	const [{ message, primarySpan, suggestions }] = diagnostics as [(typeof diagnostics)[number]];
+	expect(message).toContain(`in ${place}: \`${read}\``);
+	expect(source.slice(primarySpan!.start, primarySpan!.end)).toBe(at);
+
+	const copy = `let value = state(${read});`;
+	expect(suggestions?.[0]?.message).toContain(copy.slice(0, -1));
+	const advised = page(markup.replace(read, 'value'), `${body}${copy}`);
+	const { compiled } = await serverOnlyDiagnostics(advised);
+	expect(collectTsrxModuleDiagnostics(compiled)).toEqual([]);
+});
+
+test('a condition that also reads state is not offered as one copy', async () => {
+	const { diagnostics } = await serverOnlyDiagnostics(
+		page('@if (open && http.locals.staff) { <p>x</p> }<button onClick={() => (open = !open)}>Open</button>', 'let open = state(false);'),
+	);
+
+	expect(diagnostics).toHaveLength(1);
+	expect(diagnostics[0]!.message).toContain('`open && http.locals.staff`');
+	expect(diagnostics[0]!.suggestions?.[0]?.message).toContain('state(http.someField)');
+});

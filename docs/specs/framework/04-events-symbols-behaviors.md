@@ -755,6 +755,28 @@ rule. An input written `readonly` is never marked. Only the update of a marked
 input loads `@markless/web/fns/number-field`. Validated by
 `packages/router/test/vite/typing-into-fields.test.ts`.
 
+A handler can refuse an edit: it writes the state its field shows, and the state
+stays as it was, so no update paints the field. The field is then put back to
+what the state says: a limited or filtered text, a checkbox kept off, a select
+kept on its choice. Text an input method is composing is put right when the
+composition ends. A handler that writes nothing leaves what was typed. The build
+marks such handlers (`fieldFollows`), and only they load
+`@markless/web/fns/field-follows`; one that stores the edit as it is, or a radio
+button's own value, cannot refuse and is not marked. Validated by
+`packages/vitest-browser/browser/field-follows`.
+
+A component may keep a copy of a value it is handed and change that copy before it
+calls back, as the field and box parts of `@markless/ui` do. When the callback
+writes the state its component is handed and leaves it as it was, the write still
+counts as a change to that state, so the component takes the page's value again.
+The build marks such callbacks (`handsBack`), and only they load
+`@markless/web/fns/hands-back`; one that stores its argument as it is cannot
+refuse and is not marked. Neither is a write made after the callback returned, in an
+async function or one it only hands on (to `setTimeout`, say), which may answer older
+text; in a marked callback such a write changes the state and announces nothing more. A computed the component is handed is told again only when the write left the
+part it is handed as it was. A callback that writes nothing leaves the component's copy. Validated by `packages/web/test/hands-back.test.ts` and
+`packages/router/test/vite/typing-into-fields.test.ts`.
+
 Choosing a radio button unchecks the one before it without an event, and that
 one's handler still finds it checked.
 
@@ -808,7 +830,9 @@ again would not be a press.
 A field the visitor edits before the page is shown is left alone. A field no
 handler hears stays as the browser left it. The server marks the elements whose
 handlers do more with `m:back`, and a page whose handlers hear no edit carries
-neither the mark nor the script.
+neither the mark nor the script. A block streamed in later is marked the same
+way. In a prerendered page with a block the browser fills in, no menu, tick box
+or radio button is chosen again, because that block carries no marks.
 
 ### A received callback as the handler
 
@@ -990,6 +1014,19 @@ event target up to the nearest element whose entry for that event names a
 policy and run it before the event returns. The policy is never found by the
 element's position, so a script that changed the page before Markless woke
 cannot make a form submit natively.
+
+Because that walk stops at one element, the server writes into its entry what
+the hosts around it would do as well: a plain `onClick` inside a link whose own
+handler calls `preventDefault()` is served with `p`. Two policies join into one,
+in which the outer one counts only where the inner one let the event through. An
+event host inside a streamed arm gets the policy of a host around the arm in its
+own event record, and the rows of its lists get theirs as marks beside a table the
+arm brings (`rowPolicies`). A guard that reads state is answered in a streamed arm
+only when the page around it serves one too. So a page without such nesting is served unchanged, and no
+script on any page knows about it. Not joined: the check of a form sent in
+place, a host another system owns, and an event that never reaches the outer
+element (`cancel`, `invalid`, `beforetoggle`). Validated by
+`packages/web/test/enclosing-policies.test.ts` and the test named below.
 
 The inline boot is the last thing in the document, so a press can come while the
 parser is still above it. A capture script in the head keeps such events for the

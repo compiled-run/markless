@@ -16,6 +16,7 @@ import {
 	ownerComposer,
 	ownerPlacedBy,
 	ownerProp,
+	ownerProps,
 	ownerReboundSymbolId,
 	withOwnerComputeds,
 	type OwnerPlacedBy,
@@ -70,6 +71,7 @@ import type {
 
 // False when no @for of the app joins its key from fields, so each joined-key branch folds away.
 declare const __MARKLESS_CLOSED_ROW_LISTS__: boolean;
+declare const __MARKLESS_LATE_SPREADS__: boolean;
 declare const __MARKLESS_JOINED_KEYS__: boolean;
 declare const __MARKLESS_ROW_PROP_VALUES__: boolean;
 const rowProps = typeof __MARKLESS_ROW_PROP_VALUES__ === 'undefined' || __MARKLESS_ROW_PROP_VALUES__;
@@ -116,11 +118,10 @@ export type MintedRow = {
 	readonly rowRoot: ResumeRowRoot;
 	readonly nodes: ReadonlyArray<ResumeDomNode>;
 	readonly commit: () => Promise<void>;
-	readonly rowIndex: number;
 	/** The nodes of the row this one replaced under the same key. */
 	replaced?: ReadonlyArray<ResumeDomNode>;
-	/** Its `propSlots` values. */
-	propValues?: RowPropValues;
+	/** What the row was rendered from, which a write during the render leaves behind. */
+	drawnFrom?: RenderedFrom;
 };
 
 /** A row built and not registered yet. */
@@ -170,7 +171,7 @@ export type RowComponentMintApi = {
 	readonly releaseRows: (rows: Iterable<ResumeRowRoot>, staying: ReadonlySet<ResumeRowRoot>) => void;
 	readonly renderEmptyArm: typeof renderEmptyArm;
 	readonly servedEmptyArm: typeof servedEmptyArm;
-	/** Only on a page with a list that text follows. */
+	/** Only on a page with a list that text follows, or that stands between two @ifs of a row. */
 	readonly firstRowPlace?: ReturnType<typeof import('./text-beside-rows.ts').marklessTextBesideRows>['firstRowPlace'];
 	readonly focusPath: typeof focusPath;
 	readonly refocus: typeof refocus;
@@ -194,15 +195,17 @@ export type RowComponentMintApi = {
 	 * answers with the registration that has to follow attachment - a row's hosts
 	 * resolve only once it is where the page census counts it. A live row whose
 	 * item moved under its key is replaced in place when it shows something stale.
+	 * `tries` counts the times it looked again for items written while their rows were drawn.
 	 */
 	rows(
 		repeat: ResumeKeyedRepeatRecord,
 		parent: ResumeDomElement,
 		live: Map<unknown, ResumeRowRoot>,
 		servedItems?: Map<unknown, readonly [unknown, number, unknown?]>,
-		registerRow?: (rowRoot: ResumeRowRoot, rowKey: unknown, arms?: true) => void,
+		registerRow?: (rowRoot: ResumeRowRoot, rowKey: unknown, arms?: true, built?: true) => void,
 		/** What the served rows' `propSlots` read when those rows were painted. */
 		painted?: PaintedReads,
+		tries?: number,
 	): Awaitable<() => Promise<void>>;
 };
 
@@ -330,12 +333,11 @@ export function marklessRowComponentMint(
 				return mintTemplateRow(parent, repeat, item, rowMintGraph ?? graph, values, wrapRange);
 			const rowKey = rowKeyOf(item, repeat),
 				row = prepared.get(listOf(repeat))?.get(rowKey);
-			if (row) renderedFor(repeat).set(rowKey, [itemCopy(item), row.rowIndex, itemCopy(outerRead(repeat))]);
-			if (rowProps && row) renderedFor(repeat).get(rowKey)![3] = row.propValues;
+			if (row) renderedFor(repeat).set(rowKey, row.drawnFrom!);
 			return row?.rowRoot;
 		},
 		slotReader: (repeat, rowGraph) => marklessRowSlotReader(renderData, repeat, rowGraph),
-		rows(repeat, parent, live, servedItems, registerRow, painted) {
+		rows(repeat, parent, live, servedItems, registerRow, painted, tries = 0) {
 			// A refusal answers as a rejection, the shape every caller already has;
 			// only a warm build skips the wait.
 			try {
@@ -343,7 +345,7 @@ export function marklessRowComponentMint(
 					const reader = propReader(repeat);
 					if (marklessIsThenable(reader))
 						return (reader as Promise<RowPropReader>).then(() =>
-							mint.rows(repeat, parent, live, servedItems, registerRow, painted),
+							mint.rows(repeat, parent, live, servedItems, registerRow, painted, tries),
 						);
 				}
 				const valuesOf = rowProps ? (propReaders.get(repeat) as RowPropReader | undefined) : undefined;
@@ -363,16 +365,16 @@ export function marklessRowComponentMint(
 					if (rowProps) rendered.get(rowKey)![3] = valuesOf?.(item, rowIndex, painted ?? []);
 				}
 				servedItems?.clear();
-				const sameOuter = (from: RenderedFrom | undefined) => !outer || sameItem(from?.[2], outer, 0);
+				const sameOuter = (from: RenderedFrom | undefined) => !outer || sameItem(from?.[2], outer);
 				// A row that shows its index, or the row around it, is stale once that changes, even under the same item.
 				const current = (item: unknown, rowIndex: number) => {
 					const rowKey = rowKeyOf(item, repeat),
-						from = rendered.get(rowKey);
-					if (rowProps && valuesOf && !sameItem(from?.[3], valuesOf(item, rowIndex), 0)) return false;
+						from = preparedRows.get(rowKey)?.drawnFrom ?? (live.has(rowKey) ? rendered.get(rowKey) : undefined);
+					if (rowProps && valuesOf && !sameItem(from?.[3], valuesOf(item, rowIndex))) return false;
 					return (
-						live.has(rowKey) &&
-						sameItem(from?.[0], item, 0) &&
-						(!repeat.indexName || from?.[1] === rowIndex) &&
+						!!from &&
+						sameItem(from[0], item) &&
+						(!repeat.indexName || from[1] === rowIndex) &&
 						sameOuter(from)
 					);
 				};
@@ -380,7 +382,7 @@ export function marklessRowComponentMint(
 					repeat.rowComponent &&
 					rowGraph &&
 					rowHost &&
-					!readKeyedRepeatCollection(rowGraph, repeat).every((item, at) => current(item, at))
+					!readKeyedRepeatCollection(rowGraph, repeat).every(current)
 						? marklessThen(pageSurface(repeat), (pageSurfaceValue) =>
 								marklessThen(
 									marklessThen(
@@ -424,12 +426,13 @@ export function marklessRowComponentMint(
 												),
 											};
 											const liveRow = live.get(rowKey);
-											const drawnValues = valuesOf && (itemCopy(valuesOf(item, rowIndex)) as RowPropValues);
+											const drawnFrom: RenderedFrom = [itemCopy(item), rowIndex, itemCopy(outer)];
+											if (rowProps) drawnFrom[3] = valuesOf && (itemCopy(valuesOf(item, rowIndex)) as RowPropValues);
 											return marklessThen(renderComponentRow(rowInput), (after) => {
 												const wait = (next: WaitingRow | undefined): void => {
 													built.set(rowKey, next);
 													if (!next) return;
-													if (drawnValues) next.row.propValues = drawnValues;
+													next.row.drawnFrom = drawnFrom;
 													preparedRows.set(rowKey, next.row);
 												};
 												if (!liveRow) return wait({ row: placeMintedRow(rowInput, after) });
@@ -440,9 +443,9 @@ export function marklessRowComponentMint(
 												const moved =
 													!unregistered &&
 													!repeat.rowComponent?.rowChunkId &&
-													sameItem(from?.[0], item, 0) &&
+													sameItem(from?.[0], item) &&
 													sameOuter(from) &&
-													(!rowProps || sameItem(from?.[3], drawnValues, 0)) &&
+													(!rowProps || sameItem(from?.[3], drawnFrom[3])) &&
 													!after.rendered.view.branches?.length &&
 													keepsState(after);
 												return marklessThen(
@@ -456,8 +459,7 @@ export function marklessRowComponentMint(
 																...(rowProps && { propValues: from?.[3] }),
 															}),
 													(before) => marklessThen(before && from && !moved && withoutArms?.(rowInput, from, liveRow, before, after), (still) => {
-														rendered.set(rowKey, [itemCopy(item), rowIndex, itemCopy(outer)]);
-														if (rowProps) rendered.get(rowKey)![3] = drawnValues;
+														rendered.set(rowKey, drawnFrom);
 														const writes =
 															!unregistered && before && (moved ? [] : still ? still[1] : rowWrites(rowGraph, parent, repeat, before, after, liveRow));
 														if (writes) {
@@ -495,6 +497,17 @@ export function marklessRowComponentMint(
 					for (const [rowKey, next] of built) {
 						if (next) list.rows.set(rowKey, next);
 						else list.rows.delete(rowKey);
+					}
+					// No later pass corrects a row whose item was written while it was drawn.
+					if (tries < 3 && marklessIsThenable(building) && prepared.get(listOf(repeat)) === preparedRows) {
+						const again = () =>
+							readKeyedRepeatCollection(rowGraph!, repeat).every(current)
+								? undefined
+								: mint.rows(repeat, parent, live, servedItems, registerRow, painted, tries + 1);
+						// The pass's view of a value a save holds back ended with its first wait.
+						const shown = rowGraph!.paintHold?.();
+						const redrawn = shown ? shown.asShown(again) : again();
+						if (redrawn) return redrawn;
 					}
 					if (preparedRows.size > 0) holdRegistering(list, preparedRows.values());
 					return async () => {
@@ -844,10 +857,10 @@ function followRowItem(
 	const write = (props: unknown): void => {
 		if (!props || typeof props !== 'object') return;
 		for (const [name, value] of Object.entries(props))
-			if (!sameItem(graph.read(cellId, [name]), value, 0))
+			if (!sameItem(graph.read(cellId, [name]), value))
 				graph.write({ graphNodeId: cellId, path: [name], value });
 			// The cell may hold the item itself, which a field write changed in place.
-			else if (value && typeof value === 'object' && !sameItem(earlierItem, item, 0))
+			else if (value && typeof value === 'object' && !sameItem(earlierItem, item))
 				graph.changed({ graphNodeId: cellId, path: [name] });
 	};
 	const sites = [
@@ -924,7 +937,7 @@ function replaceRow(
 	row: MintedRow,
 	rowKey: unknown,
 	live: Map<unknown, ResumeRowRoot>,
-	registerRow: ((rowRoot: ResumeRowRoot, rowKey: unknown) => void) | undefined,
+	registerRow: ((rowRoot: ResumeRowRoot, rowKey: unknown, arms?: true, built?: true) => void) | undefined,
 ): void {
 	const path = liveRow.nodeType === 1 && focusPath(liveRow);
 	const outgoing = liveRow.nodeType === 1 ? [liveRow] : rowRangeNodes(liveRow);
@@ -940,11 +953,11 @@ function replaceRow(
 	(liveRow as { __marklessRowParent?: ResumeDomElement }).__marklessRowParent = parent;
 	row.replaced = outgoing;
 	live.set(rowKey, row.rowRoot);
-	registerRow?.(row.rowRoot, rowKey);
+	registerRow?.(row.rowRoot, rowKey, undefined, true);
 	if (path && path.length && row.rowRoot.nodeType === 1) refocus(parent, [[row.rowRoot, path]]);
 }
 
-export function sameItem(left: unknown, right: unknown, depth: number): boolean {
+export function sameItem(left: unknown, right: unknown, depth = 0): boolean {
 	if (Object.is(left, right)) return true;
 	if (!left || !right || typeof left !== 'object' || typeof right !== 'object' || depth > 32)
 		return false;
@@ -1057,7 +1070,7 @@ function sameRecords(before: RenderedComponentRow, after: RenderedComponentRow):
 		// Its locators name the hosts of the arm it shows, so two arms of one shape still differ.
 		render.rendered.view,
 	];
-	return sameItem(records(before), records(after), 0);
+	return sameItem(records(before), records(after));
 }
 
 // The nodes a rendered @if shows, between its comments.
@@ -1392,6 +1405,8 @@ function ownerRecordsInPageSpace<R extends { readonly state: ProtocolStatePayloa
 						...repeat,
 						...instanceScope.marklessPrefixedRepeatId(repeat, ownerHostPrefix),
 						parentHostNodeId: ownerHostPrefix + repeat.parentHostNodeId,
+						...instanceScope.marklessRoutedListReads(repeat, route),
+						...(repeat.propRoutes && { propRoutes: repeat.propRoutes.map(route) }),
 						rowEvents: repeat.rowEvents.map((event) => ({
 							...event,
 							symbolIds: event.symbolIds.map(symbol),
@@ -1467,6 +1482,11 @@ function ownerSpaceRead(
 	return (graphNodeId, path = []) => {
 		if (!graphNodeId.startsWith('prop:')) return graphRead(pageNode(graphNodeId, owner.symbolPrefix), path);
 		const [name, ...rest] = graphNodeId === 'prop:props' ? path : [graphNodeId.slice(5), ...path];
+		if ((typeof __MARKLESS_LATE_SPREADS__ === 'undefined' || __MARKLESS_LATE_SPREADS__) && name === undefined) {
+			const props = ownerProps(owner.placed, owner.symbolPrefix, graphRead, pageNode);
+			for (const route of routes ?? []) Object.assign(props, { [route.name]: graphRead(route.graphNodeId, route.path) });
+			return props;
+		}
 		const route = routes?.find((entry) => entry.name === name);
 		if (route) return graphRead(route.graphNodeId, [...route.path, ...rest]);
 		const from = ownerProp(owner.placed, owner.symbolPrefix, name, rest, pageNode);
@@ -1526,7 +1546,6 @@ function placeMintedRow(input: ComponentRowInput, render: RenderedComponentRow):
 	const row: MintedRow = {
 		rowRoot,
 		nodes: placed.nodes,
-		rowIndex: input.rowIndex,
 		commit: () =>
 			commitMintedRow(input.registration, rendered, elementsByHostId, input.repeat, {
 				branches,
@@ -1559,7 +1578,6 @@ function placeMintedChild(
 	const row: MintedRow = {
 		rowRoot: liveRow,
 		nodes: [liveRow],
-		rowIndex: input.rowIndex,
 		commit: () =>
 			commitMintedRow(input.registration, rendered, elementsByHostId, input.repeat, {
 				branches,
@@ -1666,6 +1684,8 @@ export async function commitMintedRow(
 		);
 	}
 	const armRecords: ResumeArmRecordSet = {
+		...((typeof __MARKLESS_LATE_SPREADS__ === 'undefined' || __MARKLESS_LATE_SPREADS__) &&
+			rendered.view.lateSpreads && { lateSpreads: rendered.view.lateSpreads }),
 		locators: [],
 		events: rendered.view.events,
 		domUpdates: rendered.view.domUpdates,

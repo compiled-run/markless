@@ -25,13 +25,14 @@ const editOf = (eventName: string) => {
 export const putsRefillBack = ({ eventName, refill }: RefillEvent) =>
 	refill === false || (!refill && editOf(eventName));
 
-/** The call served only when an edit of a form field runs a handler. */
+/** The call served only when an edit of a form field runs a handler; no choice is made again where not every element is `marked`. */
 export function createInlineRefilledFieldsSource(
 	events: ReadonlyArray<RefillEvent>,
 	replay = authoredRefilledFieldsSource(),
+	marked = true,
 ): string {
 	if (!events.some((event) => event.refill === false || editOf(event.eventName))) return '';
-	const everywhere = events.some((event) => protocolGlobalEvent(event.eventName) && putsRefillBack(event));
+	const everywhere = !marked || events.some((event) => protocolGlobalEvent(event.eventName) && putsRefillBack(event));
 	return `;(${replay})(${JSON.stringify(PUTS_BACK_ATTRIBUTE.replace(':', '\\:'))}${everywhere ? ',1' : ''});`;
 }
 

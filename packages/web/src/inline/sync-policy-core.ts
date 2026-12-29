@@ -74,6 +74,8 @@ export type KeptSubmission = {
 	readonly enctype: string;
 	readonly data: FormData;
 	readonly native: () => void;
+	/** Set once it is being sent in place: the browser must not send it again. */
+	sent?: boolean;
 };
 
 /**
@@ -103,8 +105,6 @@ export function inPlaceSubmission(event: SubmitEvent, later?: boolean): KeptSubm
 			if (kept) {
 				event.preventDefault();
 				Element.prototype.setAttribute.call(form, 'aria-busy', 'true');
-				(Element.prototype.closest.call(form, '[data-async-container]') as { __mResume?: Promise<unknown> } | null)
-					?.__mResume?.catch(kept.native);
 			}
 			settle(kept);
 		};

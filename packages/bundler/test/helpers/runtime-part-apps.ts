@@ -75,6 +75,31 @@ export function App() @{
 }
 `;
 
+const press = `import type { PropsOf } from '@markless/core';
+
+export function Press({ children, ...rest }: PropsOf<'button'>) @{
+	<button {...rest}>{children}</button>
+}
+`;
+
+export const lateRest = `import { state } from '@markless/core';
+import type { PropsOf } from '@markless/core';
+import { Press } from './press.tsui';
+
+function Fold({ ...rest }: PropsOf<'button'>) @{
+	let open = state(false);
+	<section>
+		<button onClick={() => (open = !open)}>more</button>
+		@if (open) { <Press {...rest}>send</Press> }
+	</section>
+}
+
+export function App() @{
+	let sent = state(0);
+	<main><Fold title="send" onClick={() => (sent += 1)} /><output>{sent}</output></main>
+}
+`;
+
 export const page = (key: string) => `import { state } from '@markless/core';
 
 export function App() @{
@@ -127,6 +152,24 @@ export function App() @{
 			}
 		</ol>
 	</main>
+}
+`;
+
+export const relayedCallback = `import { state } from '@markless/core';
+
+function Note({ onPick }: { onPick?: () => void }) @{
+	<p>
+		@if (onPick) { <button onClick={() => onPick?.()}>pick</button> } @else { <i>none</i> }
+	</p>
+}
+
+function Notes({ ...rest }: { onPick?: () => void }) @{
+	<section><Note {...rest} /></section>
+}
+
+export function App() @{
+	let picked = state(0);
+	<main><Notes onPick={() => (picked += 1)} /><Notes /><output>{picked}</output></main>
 }
 `;
 
@@ -293,6 +336,7 @@ export async function writeApp(...sources: readonly string[]): Promise<string> {
 	);
 	await Promise.all(sources.map((source, app) => writeFile(join(root, `src/root${app || ''}.tsui`), source)));
 	await writeFile(join(root, 'src/picks.tsui'), picksFamily);
+	await writeFile(join(root, 'src/press.tsui'), press);
 	return root;
 }
 

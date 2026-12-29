@@ -123,6 +123,7 @@ export interface TransformTsrxModuleInput {
 	elementOnlyAttributes?: SemanticGraphInput['elementOnlyAttributes'];
 	deviceTargetFacts?: SemanticGraphInput['deviceTargetFacts'];
 	routeRoot?: SemanticGraphInput['routeRoot'];
+	documentTitle?: SemanticGraphInput['documentTitle'];
 	scriptRenderedExports?: SemanticGraphInput['scriptRenderedExports'];
 	changingProps?: SemanticGraphInput['changingProps'];
 	/** The router renders this module's default export as a page; a dev server cannot tell whether a module renders it too. */
@@ -337,6 +338,8 @@ export type MarklessRolldownPluginApi = {
 	enableChunkImportMap: () => void;
 	/** A plugin whose documents carry every stylesheet their pages' code can load: a dynamic import then waits for none. */
 	deliverStylesheetsInDocuments: () => void;
+	/** A host plugin names the output folder whose tooling folder takes the build facts, when it is not the client output. */
+	writeBuildFactsBeside: (outDir: string) => void;
 	/** A host plugin names, per root-relative module id, the props browser code must never read. */
 	declareServerOnlyProps: (
 		resolve: (moduleId: string) => SemanticGraphInput['serverOnlyProps'],
@@ -349,6 +352,8 @@ export type MarklessRolldownPluginApi = {
 	declareElementOnlyAttributes: (attributes: SemanticGraphInput['elementOnlyAttributes']) => void;
 	/** A host plugin names, per root-relative module id, the modules it renders as pages. */
 	declareRouteModules: (isRoute: (moduleId: string) => boolean) => void;
+	/** A host plugin names, per root-relative module id, the pages it renders inside a document that always has a `<title>`. */
+	declareTitledDocumentPages: (isTitled: (moduleId: string) => boolean) => void;
 	/** The packing pass names the pack each module went into, so the import map can list only chunks several pages load. */
 	declarePackOwnership: (packs: PackOwnership) => void;
 	invalidateGeneratedModules: (
@@ -362,6 +367,7 @@ export type MarklessRolldownPluginApi = {
 	joinedRepeatKeys: () => boolean;
 	nestedRowCollections: () => boolean;
 	rowPropValues: () => boolean;
+	relayedCallbacks: () => boolean;
 	rowBehaviors: () => boolean;
 	freshSharedSeeds: (linksNext?: boolean) => boolean;
 	/** The `index.html` the last client build wrote. */
@@ -374,6 +380,7 @@ export type MarklessRolldownPluginApi = {
 	armWidgets: (linksNext?: boolean) => boolean;
 	blockCancels: () => boolean;
 	closedRowLists: () => boolean;
+	lateSpreads: () => boolean;
 	changingProps: () => ReadonlyMap<string, ChangingProps>;
 	runtimeDemandSources: () => Iterable<{
 		readonly source: string;

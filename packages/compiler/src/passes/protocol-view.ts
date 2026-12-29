@@ -43,6 +43,7 @@ import {
 	constantInBrowser,
 	expressionSlotValue,
 	markupWithTextRuns,
+	rowHoldsUserState,
 	mintableSlotValue,
 	payloadRecordHosts,
 	readsChangingItem,
@@ -694,7 +695,7 @@ function keyedRepeatRecords(input: ProtocolViewPayloadInput) {
 		if (
 			!render ||
 			(positionKeyed && liveRowComponentMint(input, repeat, render) !== null) ||
-			(render.rowStartOffset === 'unknown' && render.rowEndOffset === undefined) ||
+			rowsUnplaced(render) ||
 			!(render.rowRange || rowRootsOneElement(input, render)) ||
 			enclosingRow === null
 		)
@@ -829,6 +830,7 @@ function keyedRepeatRecords(input: ProtocolViewPayloadInput) {
 					: {}),
 				...(render.rowEndOffset !== undefined ? { rowEndOffset: render.rowEndOffset } : {}),
 				...(render.textBeside ? { textBeside: render.textBeside } : {}),
+				...(render.rowStartMark !== undefined ? { rowStartMark: render.rowStartMark } : {}),
 				...(render.rowRange ? { rowRange: true as const } : {}),
 				...built,
 				...(indexName &&
@@ -846,6 +848,14 @@ function keyedRepeatRecords(input: ProtocolViewPayloadInput) {
 			},
 		];
 	});
+}
+
+function rowsUnplaced(render: RenderDataArtifact['repeats'][number]): boolean {
+	return (
+		render.rowStartOffset === 'unknown' &&
+		render.rowEndOffset === undefined &&
+		render.rowStartMark === undefined
+	);
 }
 
 // A served page marks every row host whose event carries a policy, which needs the rows' end as well as their start.
@@ -886,17 +896,25 @@ function handlersRead(
 	);
 }
 
+type ArmOfRows = Pick<NonNullable<ProtocolViewPayload['keyedRepeats']>[number], 'branchArm'>;
+
+function besideRows(chunk: RenderDataArtifact['chunks'][number]): { readonly beside?: true } {
+	const onlyTheRows =
+		chunk.slots.length === 1 &&
+		chunk.statics.every((text) => text.replace(/<!--markless-slot:\d+-->/g, '').trim() === '');
+	return onlyTheRows ? {} : { beside: true };
+}
+
 // Rows written straight into a branch arm stand between its anchors only while that arm is shown.
 function branchArmField(
 	input: ProtocolViewPayloadInput,
 	repeat: PayloadKeyedRepeat,
-): { readonly branchArm?: { readonly branchId: string; readonly arm: number } } {
+): ArmOfRows {
 	if (repeat.enclosingRepeatId) return {};
 	const flips = supportedBranchIds(input);
-	const escalating = escalatingBranchIds(input);
 	const chunks = renderDataOf(input).chunks;
 	for (const branch of renderDataOf(input).branches) {
-		if (!flips.has(branch.branchSiteId) || escalating.has(branch.branchSiteId)) continue;
+		if (!flips.has(branch.branchSiteId)) continue;
 		const hasSymbol = input.symbolResolver.symbols.some(
 			(symbol) =>
 				symbol.kind === 'branch-update' && symbol.branchSiteId === branch.branchSiteId,
@@ -908,13 +926,8 @@ function branchArmField(
 			);
 			if (!chunk || !holdsRepeat) continue;
 			if (chunk.hosts.some((host) => host.hostNodeId === repeat.parentHostNodeId)) return {};
-			const onlyTheRows =
-				chunk.slots.length === 1 &&
-				chunk.statics.every(
-					(text) => text.replace(/<!--markless-slot:\d+-->/g, '').trim() === '',
-				);
-			return hasSymbol && onlyTheRows
-				? { branchArm: { branchId: branch.branchSiteId, arm } }
+			return hasSymbol
+				? { branchArm: { branchId: branch.branchSiteId, arm, ...besideRows(chunk) } }
 				: {};
 		}
 	}
@@ -925,7 +938,7 @@ function branchArmField(
 function asyncArmField(
 	input: ProtocolViewPayloadInput,
 	repeat: PayloadKeyedRepeat,
-): { readonly branchArm?: { readonly branchId: string; readonly arm: number } } {
+): ArmOfRows {
 	if (repeat.enclosingRepeatId) return {};
 	const chunks = renderDataOf(input).chunks;
 	for (const boundary of renderDataOf(input).boundaries) {
@@ -938,7 +951,9 @@ function asyncArmField(
 			);
 			if (!chunk || !holdsRepeat) continue;
 			if (chunk.hosts.some((host) => host.hostNodeId === repeat.parentHostNodeId)) return {};
-			return { branchArm: { branchId: boundary.boundaryId, arm: ASYNC_BOUNDARY_ARM[name] } };
+			return {
+				branchArm: { branchId: boundary.boundaryId, arm: ASYNC_BOUNDARY_ARM[name], ...besideRows(chunk) },
+			};
 		}
 	}
 	return {};
@@ -1143,6 +1158,7 @@ function mintableEmptyArm(
 		? {
 				emptyArm: {
 					html,
+					...(render.emptyAfterText ? { afterText: true as const } : {}),
 					...(textSlots.length > 0 ? { textSlots } : {}),
 					...(attributeSlots.length > 0 ? { attributeSlots } : {}),
 				},
@@ -1242,15 +1258,24 @@ function mintableRowTemplate(
 				)
 			: null);
 	const branchSlots: Array<RowTemplateBranchSlot> = [];
-	// A component row is only ever patched, and a patch writes a whole run of text.
+	const servedOnlyRows = (slot: SemanticMarkupSlot): boolean =>
+		slot.kind === 'repeat' &&
+		!nestedRepeatMints(input, render, slot.repeatId) &&
+		servedOnlyNestedRepeat(input, chunk, semanticRepeat, slot.repeatId);
+	// A patch writes a whole run of text. A component row is only ever patched, and a row with a field must be.
+	const patchesText =
+		wrappedComponentSlot !== undefined ||
+		(!!input.semanticGraph &&
+			rowHoldsUserState(input.semanticGraph, render.rowChunkId) &&
+			!chunk.slots.some(servedOnlyRows));
 	const textRuns = new Map<SemanticTextRun, ProtocolRowTemplateSlotValue>();
 	const reach = rowReachInput(input);
 	const wholeTextOf = (slot: SemanticMarkupSlot): SemanticTextRun | undefined => {
-		if (!wrappedComponentSlot || !expressionScope || !semanticRepeat || slot.kind !== 'text')
+		if (!patchesText || !expressionScope || !semanticRepeat || slot.kind !== 'text')
 			return undefined;
 		const graph = expressionScope.graph;
 		const run = textRunOf(graph, chunk, slot);
-		if (!run || (run.nodes < 2 && !run.beside) || !textRunIsPlaced(reach, run)) return undefined;
+		if (!run || (run.nodes < 2 && !run.beside) || !textRunIsPlaced(reach, run, !mint)) return undefined;
 		if (textRuns.has(run)) return run;
 		const value =
 			run.nodes === 1 ? slotValue(slot) : textRunValue(graph, chunk, semanticRepeat, run);
@@ -1262,10 +1287,7 @@ function mintableRowTemplate(
 	for (const slot of chunk.slots) {
 		if (slot === wrappedComponentSlot) continue;
 		if (slot.kind === 'repeat' && nestedRepeatMints(input, render, slot.repeatId)) continue;
-		if (
-			slot.kind === 'repeat' &&
-			servedOnlyNestedRepeat(input, chunk, semanticRepeat, slot.repeatId)
-		) {
+		if (servedOnlyRows(slot)) {
 			holdsServedOnlyRows = true;
 			continue;
 		}
@@ -1316,6 +1338,7 @@ function mintableRowTemplate(
 	].some((slot) => 'source' in slot);
 	const placed = <S extends { readonly path: ReadonlyArray<number> }>(slots: ReadonlyArray<S>): S[] =>
 		slots.map((slot) => ({ ...slot, path: pathWithTextRuns(slot.path, [...textRuns.keys()]) }));
+	const parts = rowTemplateParts(input, render, textSlots);
 	return {
 		...(mint?.slotPath && textRuns.size > 0
 			? { rowComponent: { ...mint, slotPath: pathWithTextRuns(mint.slotPath, [...textRuns.keys()]) } }
@@ -1325,7 +1348,8 @@ function mintableRowTemplate(
 			...(readsExpressions ? { componentName: chunk.componentName! } : {}),
 			...(textSlots.length > 0 ? { textSlots: placed(textSlots) } : {}),
 			...(attributeSlots.length > 0 ? { attributeSlots: placed(attributeSlots) } : {}),
-			...(branchSlots.length > 0 ? { branchSlots } : {}),
+			...(branchSlots.length > 0 ? { branchSlots: placed(branchSlots) } : {}),
+			...(parts && textSlots.length + attributeSlots.length > 0 ? { parts } : {}),
 		},
 	};
 }
@@ -1381,7 +1405,7 @@ function rowBranchSlot(
 	for (const chunkId of slot.armTemplateIds) {
 		const chunk = renderDataOf(input).chunks.find((candidate) => candidate.id === chunkId);
 		if (!chunk) return null;
-		if (root && !armRootsOneElement(chunk)) return null;
+		if (root && !armRootsOneElement(input, chunk)) return null;
 		if (chunk.hosts.some((host) => unwired.has(host.hostNodeId))) return null;
 		const textSlots: Array<RowTemplateTextSlot> = [];
 		const attributeSlots: Array<RowTemplateAttributeSlot> = [];
@@ -1448,13 +1472,45 @@ function rowBranchIsRow(chunk: SemanticMarkupChunk, slot: SemanticMarkupSlot): b
 	);
 }
 
-// An arm that is a whole row renders exactly one element, first, and nothing beside it.
-function armRootsOneElement(chunk: SemanticMarkupChunk): boolean {
+// An arm that is a whole row renders exactly one element, with nothing but blank text beside it.
+function armRootsOneElement(input: ProtocolViewPayloadInput, chunk: SemanticMarkupChunk): boolean {
+	const roots = chunk.hosts.filter((host) => host.coordinate.path.length === 1);
+	const root = roots[0]?.coordinate.path[0];
+	const first = input.semanticGraph?.markup.topLevelNodes?.[chunk.id]?.[0];
+	const afterBlankText = root === 1 && typeof first === 'object' && first.text.trim() === '';
 	return (
-		chunk.hosts.filter((host) => host.coordinate.path.length === 1).length === 1 &&
-		chunk.hosts.every((host) => host.coordinate.path[0] === 0) &&
-		chunk.slots.every((slot) => slot.coordinate.path[0] === 0)
+		roots.length === 1 &&
+		(root === 0 || afterBlankText) &&
+		chunk.hosts.every((host) => host.coordinate.path[0] === root) &&
+		chunk.slots.every((slot) => slot.coordinate.path[0] === root)
 	);
+}
+
+// What a live row of several parts is patched by: an element by its place in the markup, and text showing a value by its pieces, a number naming the text slot.
+function rowTemplateParts(
+	input: ProtocolViewPayloadInput,
+	render: RenderDataArtifact['repeats'][number],
+	textSlots: ReadonlyArray<RowTemplateTextSlot>,
+): NonNullable<MintableRowTemplate['parts']> | undefined {
+	const nodes = input.semanticGraph?.markup.topLevelNodes?.[render.rowChunkId];
+	if (!render.rowRange || !nodes || nodes.includes('other')) return undefined;
+	// Building the row again loses nothing of the reader's.
+	if (!rowHoldsUserState(input.semanticGraph!, render.rowChunkId)) return undefined;
+	const parts: Array<number | Array<string | number>> = [];
+	let text: Array<string | number> = [];
+	const endText = () => {
+		if (text.some((piece) => typeof piece === 'number')) parts.push(text);
+		text = [];
+	};
+	for (const [index, node] of nodes.entries()) {
+		if (node === 'element') {
+			endText();
+			parts.push(index);
+		} else if (typeof node === 'object') text.push(node.text);
+		else text.push(textSlots.findIndex(({ path }) => path.length === 1 && path[0] === index));
+	}
+	endText();
+	return parts;
 }
 
 // A nested repeat in a minted row builds its own rows once the row is wired, so the row
@@ -1473,7 +1529,7 @@ function nestedRepeatMints(
 	if (
 		!nested ||
 		!render ||
-		(render.rowStartOffset === 'unknown' && render.rowEndOffset === undefined) ||
+		rowsUnplaced(render) ||
 		!rowRootsOneElement(input, render)
 	)
 		return false;
@@ -1910,7 +1966,7 @@ function rowRootsOneElement(
 	const chunk = renderDataOf(input).chunks.find(
 		(candidate) => candidate.id === render.rowChunkId,
 	);
-	if (render.rowElementCount > 0) return chunk !== undefined && armRootsOneElement(chunk);
+	if (render.rowElementCount > 0) return chunk !== undefined && armRootsOneElement(input, chunk);
 	if ((chunk?.slots ?? []).some((slot) => slot.kind === 'child-component')) return true;
 	// A row that is one @if or @switch is the one element its shown arm renders.
 	const slot = chunk?.slots[0];
@@ -1927,7 +1983,7 @@ function rowRootsOneElement(
 		rowBranchIsRow(chunk!, slot) &&
 		slot.armTemplateIds.every((chunkId) => {
 			const arm = renderDataOf(input).chunks.find((candidate) => candidate.id === chunkId);
-			return arm !== undefined && armRootsOneElement(arm);
+			return arm !== undefined && armRootsOneElement(input, arm);
 		})
 	);
 }
@@ -1960,7 +2016,7 @@ function hostPathsForChunk(
 			return [
 				[
 					host.hostNodeId,
-					relativeToRoot && host.coordinate.path[0] === 0 ? address.slice(1) : address,
+					relativeToRoot && address[0] === 0 ? address.slice(1) : address,
 				] as const,
 			];
 		}),

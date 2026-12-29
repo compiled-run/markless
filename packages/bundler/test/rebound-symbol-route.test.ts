@@ -1,6 +1,6 @@
 import { fileURLToPath } from 'node:url';
 import { createServer } from 'vite';
-import { expect, test } from 'vitest';
+import { beforeAll, expect, test } from 'vitest';
 import { emitSymbolRouteTable } from '../src/rebound-symbol-route.ts';
 import { markless } from '../src/vite/index.ts';
 import { marklessWhenLoaded } from '../../web/src/fns/resident-load.ts';
@@ -65,6 +65,11 @@ function runRoute(source: string) {
 	) as (symbolId: string) => unknown;
 	return { route, calls };
 }
+
+// The first page loads the compiler, which takes seconds on a busy machine.
+beforeAll(async () => {
+	await pageCode();
+}, 30_000);
 
 test('a child symbol its edge binds is answered by that edge bound row, under the edge prefix', async () => {
 	const code = await pageCode();

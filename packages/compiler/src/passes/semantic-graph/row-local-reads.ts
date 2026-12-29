@@ -47,6 +47,7 @@ export function collectRowLocalReads(
 			name,
 			reads: unique(reads),
 			...(unfollowed ? { unfollowed: true as const } : {}),
+			...(spliced ? { inRow: true as const } : {}),
 		});
 		if (unfollowed && report && !spliced)
 			state.graph.diagnostics.push(
@@ -170,7 +171,7 @@ function definitionOf(name: Node, semantic: ModuleSemantics): Node | 'row' | nul
 }
 
 // A parameter's default value runs with the call, so its reads are the helper's too.
-function parameterDefaults(value: Node): ReadonlyArray<Node> {
+export function parameterDefaults(value: Node): ReadonlyArray<Node> {
 	if (!isFunctionNode(value)) return [];
 	const defaults: Node[] = [];
 	const visit = (pattern: Node | null): void => {

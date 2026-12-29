@@ -181,6 +181,12 @@ export function createMarklessRolldownPlugin(input: {
 		return false;
 	}
 
+	// Some compiled module of this build hands on a callback it may not have received to a component that tells the difference.
+	function relayedCallbacks() {
+		for (const map of runtimeDemandMaps()) if (map?.relayedCallbacks) return true;
+		return false;
+	}
+
 	// Some compiled module of this build has attach on an element in a @for row.
 	function rowBehaviors() {
 		for (const manifest of state.moduleMetadata.symbolClaimManifests())
@@ -223,6 +229,12 @@ export function createMarklessRolldownPlugin(input: {
 	// Some compiled module of this build draws rows with a component that can start with an @if closed around a list.
 	function closedRowLists() {
 		for (const map of runtimeDemandMaps()) if (map?.closedRowLists) return true;
+		return false;
+	}
+
+	// Some component of this build hands its rest props on into a block or a list row.
+	function lateSpreads() {
+		for (const map of runtimeDemandMaps()) if (map?.lateSpreads) return true;
 		return false;
 	}
 
@@ -313,12 +325,14 @@ export function createMarklessRolldownPlugin(input: {
 			joinedRepeatKeys,
 			nestedRowCollections,
 			rowPropValues,
+			relayedCallbacks,
 			rowBehaviors,
 			freshSharedSeeds,
 			unbuiltRows,
 			armWidgets,
 			blockCancels,
 			closedRowLists,
+			lateSpreads,
 			changingProps,
 			unreachableChildren,
 			relinkCallerDecided: (busy: boolean, prepare: () => Promise<string | undefined>) =>
@@ -351,6 +365,9 @@ export function createMarklessRolldownPlugin(input: {
 			deliverStylesheetsInDocuments: () => {
 				internalOptions.documentStylesheets = true;
 			},
+			writeBuildFactsBeside: (outDir: string) => {
+				internalOptions.buildFactsBeside = outDir;
+			},
 			declareServerOnlyProps: (
 				resolve: InternalMarklessRolldownOptions['serverOnlyProps'],
 			) => {
@@ -368,6 +385,9 @@ export function createMarklessRolldownPlugin(input: {
 			},
 			declareRouteModules: (isRoute: (moduleId: string) => boolean) => {
 				internalOptions.routeModules = isRoute;
+			},
+			declareTitledDocumentPages: (isTitled: (moduleId: string) => boolean) => {
+				internalOptions.titledDocumentPages = isTitled;
 			},
 			declarePackOwnership: (packs: PackOwnership) => {
 				declaredPacks = packs;
@@ -618,7 +638,10 @@ export function createMarklessRolldownPlugin(input: {
 					`Markless emitted chunks that import specifiers its import map does not resolve to an emitted chunk: ${unmapped.join(', ')}. A plugin changed chunk code or file names after the Markless finalize pass. ${DEBUGGING_PLAYBOOK_HINT}`,
 				);
 			if (output.dir) {
-				await writeBuildFacts(output.dir, withAbsentFactsEmpty(clientBuildFacts));
+				await writeBuildFacts(
+					internalOptions.buildFactsBeside ?? output.dir,
+					withAbsentFactsEmpty(clientBuildFacts),
+				);
 			}
 			clientBuildFacts = factsForLaterEnvironments(clientBuildFacts);
 		},
