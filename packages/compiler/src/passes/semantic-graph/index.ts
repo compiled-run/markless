@@ -144,6 +144,8 @@ import {
 	collectVariableDeclaration,
 } from './collect-state.ts';
 import { moduleHandlerProps } from './handler-props.ts';
+import { componentPropCopies } from './prop-copies.ts';
+import { importedEdgeComponent } from '../link/component-target.ts';
 import {
 	createMutableSemanticGraphArtifact,
 	createWalkState,
@@ -455,7 +457,13 @@ export function buildSemanticGraphSync(input: SemanticGraphInput): SemanticGraph
 	});
 	collectMaybeAbsentElementHandles(graph, elementHandleFacts, childrenAlways);
 	if (state.target === 'web') markNotedFieldWrites(graph, state.hostParents, state.semantic);
-	if (state.target === 'web') markFieldFollows(graph, state.semantic);
+	const propCopies = componentPropCopies(graph, state.semantic, input.importedModuleInterfaces);
+	if (state.target === 'web')
+		markFieldFollows(graph, state.semantic, (edge) =>
+			edge.importSource
+				? (importedEdgeComponent(edge, input.importedModuleInterfaces?.[edge.importSource])?.propCopies ?? [])
+				: propCopies(edge.childComponentName),
+		);
 	if (state.target === 'web') markNumberFields(graph, state.semantic);
 	// Needs the chunks, so it runs after them: a repeat inside a child's
 	// `{children}` renders into that child's markup, not the enclosing element of
@@ -690,6 +698,7 @@ export function buildSemanticGraphSync(input: SemanticGraphInput): SemanticGraph
 						...(sharedRecordComponents.has(component.name) ? { holdsShared: true as const } : {}),
 						...(widgetComponents.has(component.name) ? { widgets: true as const } : {}),
 						...(seedingComponents.has(component.name) ? { sharedSeeds: true as const } : {}),
+						...(propCopies(component.name).length > 0 ? { propCopies: propCopies(component.name) } : {}),
 						...(importerRootedRoots.get(component.name)
 							? { importerRootedWidgets: importerRootedRoots.get(component.name)! }
 							: {}),

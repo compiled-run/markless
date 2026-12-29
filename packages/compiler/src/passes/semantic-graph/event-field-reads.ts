@@ -266,6 +266,97 @@ export function writesArgument(semantic: ModuleSemantics, target: number, callba
 	return !!declared && callback?.params[0] === declared && !binding.references.some(({ isWrite }) => isWrite);
 }
 
+/** Whether the assignment at `target` puts the first argument of `callback` just as it is into an item of the list it writes: `list = list.map((one) => (… ? { ...one, text } : one))`. */
+export function writesArgumentInItem(semantic: ModuleSemantics, target: number, callback: FunctionNode | undefined): boolean {
+	const list = semantic.references.find((reference) => reference.node.start === target);
+	const written = list && usedAs(semantic, list.node).parent;
+	const argument = callback?.params[0] && bindingDeclaredAt(semantic, callback.params[0].start);
+	if (written?.type !== 'AssignmentExpression' || written.operator !== '=' || !argument || argument.references.some(({ isWrite }) => isWrite)) return false;
+	const holds = (value: Node): boolean => {
+		const parent = semantic.parentOf(value);
+		if (!parent) return false;
+		if (parent === written) return true;
+		if (parent.type === 'ConditionalExpression') return parent.test !== value && picksItem(semantic, parent) && holds(parent);
+		if (parent.type === 'BlockStatement') return parent.body.length === 1 && holds(parent);
+		if (parent.type === 'CallExpression') {
+			const { callee } = parent;
+			const on = callee.type === 'MemberExpression' ? unwrapTypeAssertion(callee.object) : undefined;
+			return callee !== value && on?.type === 'Identifier' && semantic.referenceOf(on)?.binding === list?.binding && holds(parent);
+		}
+		return HOLDS_VALUE.has(parent.type) && holds(parent);
+	};
+	const stored = referencesWithin(semantic, written.right).filter(({ binding }) => binding === argument);
+	return (
+		stored.length > 0 &&
+		stored.every(({ node }) => {
+			const { value, parent } = usedAs(semantic, node);
+			return parent?.type === 'Property' && parent.value === value && holds(parent);
+		})
+	);
+}
+
+/** Whether a test only asks which item of the list this is, `one.id === row.id`: any other may leave the item as it was. */
+function picksItem(semantic: ModuleSemantics, { test }: Extract<Node, { type: 'ConditionalExpression' }>): boolean {
+	if (test.type !== 'BinaryExpression' || test.operator !== '===') return false;
+	const roots = [test.left, test.right].map((side) => {
+		let at: Node = side;
+		while (at.type === 'MemberExpression' && !at.computed) at = at.object;
+		return at.type === 'Identifier' ? semantic.referenceOf(at)?.binding : undefined;
+	});
+	const isItem = (binding: ModuleBinding | null | undefined) => {
+		const declared = binding?.declarations[0];
+		const parent = declared && semantic.parentOf(declared);
+		return parent?.type === 'ArrowFunctionExpression' && parent.params[0] === declared && parent.start < test.start && parent.end >= test.end;
+	};
+	return roots.every(Boolean) && roots.some(isItem);
+}
+
+/** The fields of the items that `list = list.map((one) => (… ? { ...one, text } : one))` at `target` may change; undefined when it may change any. */
+export function itemFieldsWritten(semantic: ModuleSemantics, target: number): ReadonlyArray<string> | undefined {
+	const list = semantic.references.find((reference) => reference.node.start === target);
+	const written = list && usedAs(semantic, list.node).parent;
+	const mapped = written?.type === 'AssignmentExpression' && written.operator === '=' ? unwrapTypeAssertion(written.right) : undefined;
+	if (mapped?.type !== 'CallExpression' || mapped.callee.type !== 'MemberExpression' || staticKey(mapped.callee.property, mapped.callee.computed) !== 'map') return undefined;
+	const on = unwrapTypeAssertion(mapped.callee.object);
+	const each = mapped.arguments[0];
+	if (on.type !== 'Identifier' || semantic.referenceOf(on)?.binding !== list?.binding || each?.type !== 'ArrowFunctionExpression') return undefined;
+	const item = each.params[0] && bindingDeclaredAt(semantic, each.params[0].start);
+	const isItem = (node: Node) => node.type === 'Identifier' && !!item && semantic.referenceOf(node)?.binding === item;
+	const changed = (result: Node): ReadonlyArray<string> | undefined => {
+		const node = unwrapTypeAssertion(result);
+		if (isItem(node)) return [];
+		if (node.type === 'ConditionalExpression') {
+			const [yes, no] = [changed(node.consequent), changed(node.alternate)];
+			return yes && no && [...yes, ...no];
+		}
+		if (node.type !== 'ObjectExpression') return undefined;
+		const [kept, ...rest] = node.properties;
+		if (kept?.type !== 'SpreadElement' || !isItem(kept.argument)) return undefined;
+		const names = rest.map((property) => (property.type === 'Property' ? staticKey(property.key, property.computed) : null));
+		return names.every((name) => name !== null) ? names : undefined;
+	};
+	return changed(each.body);
+}
+
+/** The member a name is read through, `props.text`; undefined when it is used whole. */
+export function memberRead(semantic: ModuleSemantics, node: Node): string | undefined {
+	const { value, parent } = usedAs(semantic, node);
+	return parent?.type === 'MemberExpression' && parent.object === value ? (staticKey(parent.property, parent.computed) ?? undefined) : undefined;
+}
+
+// What stands between a value and the assignment that stores it, when nothing on the way changes it.
+const HOLDS_VALUE: ReadonlySet<Node['type']> = new Set<Node['type']>([
+	'ArrayExpression',
+	'ArrowFunctionExpression',
+	'ObjectExpression',
+	'ParenthesizedExpression',
+	'Property',
+	'ReturnStatement',
+	'SpreadElement',
+	'TSAsExpression',
+	'TSSatisfiesExpression',
+]);
+
 /** Whether `callback` makes the write at `target` before it returns: not in a function it only hands on, nor in an async one. */
 export function writesInRun(semantic: ModuleSemantics, target: number, callback: FunctionNode): boolean {
 	const seen = new Set<Node>();

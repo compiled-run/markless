@@ -477,7 +477,23 @@ export type SemanticComponentPropDeclaration = {
 };
 
 /** What a callback prop hands back to its component: the states it writes, and the computeds over them that it is handed, each with the path handed. */
-export type HandsBack = { readonly states: ReadonlyArray<string>; readonly computeds: ReadonlyArray<ReadonlyArray<string>> };
+export type HandsBack = {
+	readonly states: ReadonlyArray<string>;
+	readonly computeds: ReadonlyArray<ReadonlyArray<string>>;
+	/** What it hands back of an enclosing `@for` row's item. */
+	readonly row?: HandedRow;
+};
+
+/** The row's name for its item, the child's instance under that row, the props it is handed from the item that the callback writes, and the shared() fields they fill. */
+export type HandedRow = {
+	readonly itemName: string;
+	readonly instance?: string;
+	readonly props: ReadonlyArray<string>;
+	readonly copies: ReadonlyArray<Omit<PropCopy, 'prop'>>;
+};
+
+/** A shared() field a component fills from one of its props, itself or through the component at `instance` below it; no `prop` when it reads them all. */
+export type PropCopy = { readonly prop?: string; readonly instance: string; readonly field: ReadonlyArray<string> };
 
 export type SemanticComponentPropBinding =
 	| {
@@ -1032,6 +1048,7 @@ export type ModuleGraphInterfaceArtifact = {
 			readonly widgets?: true;
 			/** This component or one it renders writes a shared() instance's first value while it renders. */
 			readonly sharedSeeds?: true;
+			readonly propCopies?: ReadonlyArray<PropCopy>;
 			/** Subtree definitions from a file with no component of their own that this component roots for its file. */
 			readonly importerRootedWidgets?: ReadonlyArray<string>;
 			readonly seedsFromProps?: ReadonlyArray<ModuleGraphInterfaceSeedFromProp>;
@@ -1090,6 +1107,8 @@ export type ModuleGraphInterfaceArtifact = {
 			readonly nestedPartRows?: true;
 			/** Its tree holds a keyed repeat whose rows show a component in an @if or @switch that page state picks. */
 			readonly rowArmMint?: true;
+			/** Its tree holds a row whose callback may refuse what the component it is handed to has already changed. */
+			readonly rowHandedMint?: true;
 			/** Present when this component's tree holds a nested repeat whose collection is an expression over the enclosing rows. */
 			readonly nestedRowCollection?: true;
 			/** Present when this component's tree holds a keyed repeat whose rows flip an @if of their own. */
@@ -4175,6 +4194,8 @@ export type RuntimeDemandMapArtifact = {
 	readonly rowHandles?: true;
 	/** An element in a `@for` row of this module has `attach`, so the app's browser runtime must run row behaviors; absent otherwise. */
 	readonly rowBehaviors?: true;
+	/** A list row's callback may refuse what the component it is handed to has already changed. */
+	readonly rowHands?: true;
 	/** An `@if`, `@switch` or `@try` arm of this module that the browser renders holds a component that seeds a `shared()` instance, so the parts rendered with it must read that seed; absent otherwise. */
 	readonly freshSharedSeeds?: true;
 	/** A `@for` of this module can change but ships no way to build a new row, so the app's browser runtime must skip such rows and still place the rest; absent otherwise. */

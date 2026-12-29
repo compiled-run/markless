@@ -171,6 +171,10 @@ const NESTED_ROW_COLLECTION = ['web/fns/nested-row-collection'];
 const ROW_BRANCH_MINT = ['web/fns/row-branch-mint'];
 // Text beside other nodes in a row that is only patched, and a row patched part by part, folded only into a repeat that has some.
 const ROW_TEXT_RUNS = ['web/fns/row-text-runs'];
+/** Whether a callback of this component, in a list row, may refuse what the component has already changed. */
+export const handsRowBack = ({ props }: Pick<SemanticComponentEdge, 'props'>): boolean =>
+	props.some((prop) => prop.kind === 'callback' && prop.handsBack?.row !== undefined);
+
 /** Whether a repeat's rows write text that stands beside other nodes, or are patched part by part, which only the text run module does. */
 export const rowsWriteTextRuns = (record: {
 	readonly rowTemplate?: {
@@ -520,6 +524,7 @@ function demandMapOf(
 		...((input.behaviors ?? []).some((behavior) => (behavior.keyedRepeatScopeIds?.length ?? 0) > 0)
 			? { rowBehaviors: true as const }
 			: {}),
+		...(Array.isArray(input.componentEdges) && (input.componentEdges as ReadonlyArray<SemanticComponentEdge>).some(handsRowBack) ? { rowHands: true as const } : {}),
 		...(input.asyncArmsSeedShared || escalated.some((candidate) => candidate.seedsShared)
 			? { freshSharedSeeds: true as const }
 			: {}),

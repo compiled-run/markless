@@ -696,7 +696,7 @@ function wrapperSlotValues(
 	);
 }
 
-type RenderedComponentRow = {
+export type RenderedComponentRow = {
 	/** The markup already parsed, without what the comparison leaves out. */
 	readonly nodes?: ReadonlyArray<ResumeDomNode>;
 	readonly rowSegment: string;
@@ -1187,7 +1187,7 @@ function wrappedChildPlace(
 }
 
 // What the live row's component rendered, `count` nodes of it when a wrapper holds them.
-function liveChildNodes(
+export function liveChildNodes(
 	parent: ResumeDomElement,
 	repeat: ResumeKeyedRepeatRecord,
 	live: ResumeRowRoot,
