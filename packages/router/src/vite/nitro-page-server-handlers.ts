@@ -10,6 +10,9 @@ import { sourceText } from './source-text.ts';
 interface RoutedHandler {
 	readonly handler: string;
 	readonly env?: string | readonly string[];
+	readonly route?: string;
+	readonly method?: string;
+	readonly lazy?: boolean;
 }
 
 interface HandlerScanningNitro {
@@ -17,6 +20,8 @@ interface HandlerScanningNitro {
 		readonly plugins?: readonly string[];
 		readonly rootDir?: string;
 		readonly buildDir?: string;
+		readonly apiDir?: string;
+		readonly apiBaseURL?: string;
 	};
 	scannedHandlers: readonly RoutedHandler[];
 	readonly routing: {

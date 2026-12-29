@@ -134,6 +134,7 @@ import { pageErrorsModule } from './nitro-page-errors.ts';
 import { removedHandlersPlugin } from './nitro-removed-handlers.ts';
 import { devServerModulesModule, devServerModulesPlugin } from './nitro-dev-server-modules.ts';
 import { devProxyPrecedencePlugin } from './nitro-dev-proxy.ts';
+import { devAddedEndpointsPlugin } from './nitro-dev-added-endpoints.ts';
 import { devAddedPagesPlugin } from './nitro-dev-added-pages.ts';
 import { devPageHintPlugin } from './nitro-dev-page-hint.ts';
 import { withoutDeprecatedSsrOption } from './nitro-vite-future.ts';
@@ -337,6 +338,7 @@ export function router(options: MarklessRouterOptions = {}): PluginOption[] {
 		outsideVitest(devProxyPrecedencePlugin()),
 		outsideVitest(devPageHintPlugin()),
 		outsideVitest(devAddedPagesPlugin()),
+		outsideVitest(devAddedEndpointsPlugin(pageServerHandlers)),
 		devPageForUrlPlugin(options),
 		pageServerOnlyPropsPlugin(),
 		mdxTransformPlugin(),
