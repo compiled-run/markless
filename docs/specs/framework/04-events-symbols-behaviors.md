@@ -771,8 +771,10 @@ writes the state its component is handed and leaves it as it was, the write stil
 counts as a change to that state, so the component takes the page's value again.
 The build marks such callbacks (`handsBack`), and only they load
 `@markless/web/fns/hands-back`; one that stores its argument as it is cannot
-refuse and is not marked, and neither is an async one, whose answer may be to older
-text. A callback that writes nothing leaves the component's copy. Validated by `packages/web/test/hands-back.test.ts` and
+refuse and is not marked. Neither is a write made after the callback returned, in an
+async function or one it only hands on (to `setTimeout`, say), which may answer older
+text. A computed the component is handed is told again only when the write left the
+part it is handed as it was. A callback that writes nothing leaves the component's copy. Validated by `packages/web/test/hands-back.test.ts` and
 `packages/router/test/vite/typing-into-fields.test.ts`.
 
 Choosing a radio button unchecks the one before it without an event, and that

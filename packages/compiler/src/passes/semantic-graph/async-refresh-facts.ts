@@ -18,7 +18,7 @@ import {
 import { asyncKeyInputs, asyncReach } from '../paired-async-values.ts';
 import { TEMPLATE_EXPRESSION_GRAPH_NODE_PREFIX } from '../public-render/boundary-runner.ts';
 import { asyncInputBesideValueDiagnostic, managedAriaBusyDiagnostic } from './diagnostics.ts';
-import { FIELD_TAGS, FOCUSED_FIELD_EVENTS, reachedFunctionSpans, writesArgument, writesEachRun, writesFieldAsTyped, writesNumber, writesWhatIsCompared } from './event-field-reads.ts';
+import { FIELD_TAGS, FOCUSED_FIELD_EVENTS, callbackFunction, reachedFunctionSpans, writesArgument, writesEachRun, writesFieldAsTyped, writesInRun, writesNumber, writesWhatIsCompared } from './event-field-reads.ts';
 import { resolveSharedInstanceGraphPath, type SharedInstanceGraph } from './collect-shared.ts';
 import { spreadHostsField } from './spread-hosts.ts';
 import type { ModuleSemantics } from './shared-ast.ts';
@@ -521,14 +521,17 @@ export function markFieldFollows(
 	graph.componentEdges = graph.componentEdges.map((edge) => {
 		const handed = handedTo(edge);
 		if (handed.length === 0) return edge;
-		const computeds = edge.props.flatMap((prop) => (prop.kind === 'graph-reference' && bindingsById.get(prop.graphNodeId)?.kind === 'computed' ? [prop.graphNodeId] : []));
+		const computeds = edge.props.flatMap((prop) => (prop.kind === 'graph-reference' && bindingsById.get(prop.graphNodeId)?.kind === 'computed' ? [[prop.graphNodeId, ...prop.path]] : []));
 		return {
 			...edge,
 			props: edge.props.map((prop) => {
 				if (prop.kind !== 'callback' || !prop.sourceSpan || prop.returnsPromise) return prop;
-				const written = writesWithin(prop.sourceSpan).filter(({ node, path }) => isShown(handed, node, path));
-				const shown = computeds.filter((computed) => written.some(({ node, path }) => isShown(statesBehind(computed, []), node, path)));
-				if (shown.length === 0 && written.every(({ at }) => writesArgument(semantic(), at))) return prop;
+				const callback = callbackFunction(semantic(), expressionAt(semantic(), prop.sourceSpan));
+				const written = writesWithin(prop.sourceSpan).filter(
+					({ node, path, at }) => isShown(handed, node, path) && (!callback || writesInRun(semantic(), at, callback)),
+				);
+				const shown = computeds.filter(([computed = '']) => written.some(({ node, path }) => isShown(statesBehind(computed, []), node, path)));
+				if (shown.length === 0 && written.every(({ at }) => writesArgument(semantic(), at, callback))) return prop;
 				return { ...prop, handsBack: { states: [...new Set(written.map(({ node }) => node))], computeds: shown } };
 			}),
 		};

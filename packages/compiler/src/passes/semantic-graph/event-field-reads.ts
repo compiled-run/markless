@@ -245,8 +245,14 @@ export function writesFieldAsTyped(semantic: ModuleSemantics, target: number): b
 	return asTyped(parent.right);
 }
 
-/** Whether the assignment whose target starts at `target` stores a function's first argument just as it is. */
-export function writesArgument(semantic: ModuleSemantics, target: number): boolean {
+/** The function a callback is, written in place or by name; undefined for one a call answers. */
+export function callbackFunction(semantic: ModuleSemantics, callback: Node | undefined): FunctionNode | undefined {
+	const held = unwrapTypeAssertion(callback);
+	return isFunctionNode(held) ? held : ((held && functionNamed(semantic, held)) ?? undefined);
+}
+
+/** Whether the assignment whose target starts at `target` stores the first argument of `callback` just as it is. */
+export function writesArgument(semantic: ModuleSemantics, target: number, callback: FunctionNode | undefined): boolean {
 	let node: Node | undefined = semantic.references.find((reference) => reference.node.start === target)?.node;
 	let parent = node && semantic.parentOf(node);
 	while (parent?.type === 'MemberExpression' && parent.object === node) {
@@ -255,9 +261,30 @@ export function writesArgument(semantic: ModuleSemantics, target: number): boole
 	}
 	if (parent?.type !== 'AssignmentExpression' || parent.left !== node || parent.operator !== '=') return false;
 	const stored = unwrapTypeAssertion(parent.right);
-	const [declared, ...others] = (stored?.type === 'Identifier' && semantic.referenceOf(stored)?.binding?.declarations) || [];
-	const owner = declared && others.length === 0 ? semantic.parentOf(declared) : undefined;
-	return isFunctionNode(owner) && owner.params[0] === declared;
+	const binding = stored?.type === 'Identifier' ? semantic.referenceOf(stored)?.binding : undefined;
+	const declared = binding?.declarations[0];
+	return !!declared && callback?.params[0] === declared && !binding.references.some(({ isWrite }) => isWrite);
+}
+
+/** Whether `callback` makes the write at `target` before it returns: not in a function it only hands on, nor in an async one. */
+export function writesInRun(semantic: ModuleSemantics, target: number, callback: FunctionNode): boolean {
+	const seen = new Set<Node>();
+	const runs = (node: Node | null | undefined): boolean => {
+		let holder = node && semantic.parentOf(node);
+		while (holder && !isFunctionNode(holder)) holder = semantic.parentOf(holder);
+		if (!holder || holder.async || seen.has(holder)) return false;
+		if (holder === callback) return true;
+		seen.add(holder);
+		const { value, parent } = usedAs(semantic, holder);
+		if (parent?.type === 'CallExpression' && parent.callee === value) return runs(parent);
+		const name = holder.id ?? (parent?.type === 'VariableDeclarator' ? parent.id : undefined);
+		const called = name && bindingDeclaredAt(semantic, name.start)?.references;
+		return !!called?.some((reference) => {
+			const use = usedAs(semantic, reference.node, true);
+			return use.parent?.type === 'CallExpression' && use.parent.callee === use.value && runs(use.parent);
+		});
+	};
+	return runs(semantic.references.find((reference) => reference.node.start === target)?.node);
 }
 
 /** Whether the assignment whose target starts at `target` stores the value `shown` compares that state with, as a radio button's does. */

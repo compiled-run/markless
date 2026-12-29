@@ -33,6 +33,8 @@ test.each([
 	['limits a field of an object', `<Part value={form.name} onChange={(next) => { form.name = next.trim(); }} />`, '', ['state:form']],
 	['limits what a computed shows', `<Part value={big} onChange={(next) => { text = next.toLowerCase(); }} />`, '', ['state:text']],
 	['stores it as it is, and a computed shows it', `<Part value={big} onChange={(next) => { text = next; }} />`, '', ['state:text']],
+	['shortens its own parameter first', `<Part value={text} onChange={(next) => { next = next.slice(0, 5); text = next; }} />`, '', ['state:text']],
+	['limits it on the way to a function that stores it', `<Part value={text} onChange={(next) => { store(next.slice(0, 5)); }} />`, 'const store = (value: string) => { text = value; };', ['state:text']],
 	['is a function by name', `<Part value={text} onChange={limit} />`, 'const limit = (next: string) => { text = next.trim(); };', ['state:text']],
 ])('a callback that writes the handed state hands it back when it %s', async (_, use, setup, states) => {
 	expect((await handsBack(use, setup))?.states).toEqual(states);
@@ -43,8 +45,17 @@ test.each([
 	['stores it as it is at times', `<Part value={text} onChange={(next) => { if (other) text = next; }} />`],
 	['writes another state', `<Part value={text} onChange={(next) => { other = next.trim(); }} />`],
 	['waits first, so may answer older text,', `<Part value={text} onChange={async (next) => { await null; text = next.trim(); }} />`],
+	['writes later, so may answer older text,', `<Part value={text} onChange={(next) => { setTimeout(() => { text = next.trim(); }, 300); }} />`],
+	['has a function write later', `<Part value={text} onChange={(next) => { waiting = next; setTimeout(store, 300); }} />`, 'let waiting = ""; const store = () => { text = waiting.trim(); };'],
+	['has an async function write', `<Part value={text} onChange={(next) => { void store(next); }} />`, 'const store = async (value: string) => { await null; text = value.trim(); };'],
+	['is a function by name and stores its argument', `<Part value={text} onChange={store} />`, 'const store = (value: string) => { text = value; };'],
 	['writes nothing', `<Part value={text} onChange={(next) => console.log(next)} />`],
 	['is beside a fixed value', `<Part value="a" onChange={(next) => { text = next.trim(); }} />`],
-])('a callback that %s loads nothing', async (_, use) => {
-	expect(await handsBack(use)).toBeUndefined();
+])('a callback that %s loads nothing', async (_, use, setup = '') => {
+	expect(await handsBack(use, setup)).toBeUndefined();
+});
+
+test('a computed handed on is named with the part of it the component is handed', async () => {
+	const marked = await handsBack(`<Part value={clean.text} onChange={(next) => { text = next; }} />`, 'const clean = computed(() => ({ text: text.trim(), long: text.length > 5 }));');
+	expect(marked?.computeds).toEqual([['computed:clean', 'text']]);
 });

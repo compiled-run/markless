@@ -470,8 +470,8 @@ export type SemanticComponentPropDeclaration = {
 	readonly sourceSpan: SourceSpan;
 };
 
-/** What a callback prop hands back to its component: the states it writes, and the computeds over them that the component shows. */
-export type HandsBack = { readonly states: ReadonlyArray<string>; readonly computeds: ReadonlyArray<string> };
+/** What a callback prop hands back to its component: the states it writes, and the computeds over them that it is handed, each with the path handed. */
+export type HandsBack = { readonly states: ReadonlyArray<string>; readonly computeds: ReadonlyArray<ReadonlyArray<string>> };
 
 export type SemanticComponentPropBinding =
 	| {
