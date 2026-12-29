@@ -70,7 +70,7 @@ const seedProjectingChild: SharedSeedPass = (context, definition, slot, read, in
 	// projected through it resolve to it, so the question is the composition-aware
 	// one the SSR marker answers — payload ownership alone withholds the token from
 	// a composing child and leaves its parts resolving no instance at all.
-	const base = context.idPrefix + (context.rowSegment ?? '') + rootEdge.symbolPrefix;
+	const base = context.instancePath + (context.rowSegment ?? '') + rootEdge.symbolPrefix;
 	const composedRoot = childrenWidgetRootPath(
 		context.surface,
 		rootEdge.childComponentName,
@@ -263,6 +263,19 @@ function composedScopeRead(
 	);
 }
 
+/** The markup a component writes into one of its placements. */
+export function projectionChunkOf(
+	{ renderData }: PrerenderDataSurface,
+	{ name }: PrerenderDataDefinition,
+	componentEdgeId: string,
+): string | undefined {
+	for (const chunk of renderData.chunks)
+		for (const slot of chunk.componentName === name ? chunk.slots : [])
+			if (slot.kind === 'child-component' && slot.componentEdgeId === componentEdgeId && slot.projectionChunkId)
+				return slot.projectionChunkId;
+	return undefined;
+}
+
 // The component edges placed inside the projecting child, outermost first: its
 // projection chunk's own child components, then the ones projected into those.
 // A branch arm IS walked, but only into the arm this render takes - the arm
@@ -270,28 +283,15 @@ function composedScopeRead(
 // row or an async arm is not walked: those have their own cardinality and
 // lifecycle. A child that ROOTS one of this root's families is where the walk
 // stops: it starts its own instance and runs its own seed phase.
-function projectedEdges(
+export function projectedEdges(
 	surface: PrerenderDataSurface,
 	definition: PrerenderDataDefinition,
 	componentEdgeId: string,
 	read: PrerenderReadSeed,
 	everyArm = false,
 ): SeedEdge[] {
-	const chunks = surface.renderData.chunks.filter(
-		(chunk) => chunk.componentName === definition.name,
-	);
-	const byId = new Map(chunks.map((chunk) => [chunk.id, chunk]));
-	const edges = definition.edges ?? [];
-	const rootEdge = edges.find((candidate) => candidate.id === componentEdgeId);
-	const rootProjectionChunkId = chunks.flatMap((chunk) =>
-		chunk.slots.flatMap((slot) =>
-			slot.kind === 'child-component' &&
-			slot.componentEdgeId === componentEdgeId &&
-			slot.projectionChunkId
-				? [slot.projectionChunkId]
-				: [],
-		),
-	)[0];
+	const rootEdge = (definition.edges ?? []).find((candidate) => candidate.id === componentEdgeId);
+	const rootProjectionChunkId = projectionChunkOf(surface, definition, componentEdgeId);
 	if (rootProjectionChunkId === undefined || !rootEdge) return [];
 	// The boundary asks the same composition-aware question the token gate asks, so
 	// a row that COMPOSES a root of this root's family ends the walk exactly as one
@@ -312,6 +312,24 @@ function projectedEdges(
 			),
 		),
 	];
+	return edgesIn(surface, definition, rootProjectionChunkId, read, families, everyArm);
+}
+
+/** The components a chunk places, in every arm or the ones this render takes, up to one that starts another widget of these families. */
+export function edgesIn(
+	surface: PrerenderDataSurface,
+	definition: PrerenderDataDefinition,
+	fromChunkId: string,
+	read: PrerenderReadSeed,
+	families: ReadonlyArray<string>,
+	everyArm: boolean,
+): SeedEdge[] {
+	const byId = new Map(
+		surface.renderData.chunks
+			.filter((chunk) => chunk.componentName === definition.name)
+			.map((chunk) => [chunk.id, chunk]),
+	);
+	const edges = definition.edges ?? [];
 	const startsOwnInstance = (edgeId: string): boolean => {
 		if (families.length === 0) return false;
 		const edge = edges.find((candidate) => candidate.id === edgeId);
@@ -339,7 +357,7 @@ function projectedEdges(
 			if (slot.projectionChunkId) walk(slot.projectionChunkId);
 		}
 	};
-	walk(rootProjectionChunkId);
+	walk(fromChunkId);
 	return edgeIds.flatMap((edgeId) => {
 		const edge = edges.find((candidate) => candidate.id === edgeId);
 		return edge && !edge.materialized ? [edge] : [];
@@ -363,15 +381,7 @@ function projectedChildren(
 	);
 	const byId = new Map(chunks.map((chunk) => [chunk.id, chunk]));
 	const edges = definition.edges ?? [];
-	const rootProjectionChunkId = chunks.flatMap((chunk) =>
-		chunk.slots.flatMap((slot) =>
-			slot.kind === 'child-component' &&
-			slot.componentEdgeId === componentEdgeId &&
-			slot.projectionChunkId
-				? [slot.projectionChunkId]
-				: [],
-		),
-	)[0];
+	const rootProjectionChunkId = projectionChunkOf(surface, definition, componentEdgeId);
 	if (rootProjectionChunkId === undefined) return [];
 	const placed: PlacedChild[] = [];
 	const walked = new Set<string>();
@@ -635,7 +645,7 @@ function seedFamilyOpen(seeded: ReadonlyMap<string, unknown>, graphNodeId: strin
 
 // Restates the compiler's shared node-id grammar: a node id is its definition id,
 // then `/` and the node's own name; an exported name carries no slash.
-function sharedDefinitionIdOf(graphNodeId: string): string {
+export function sharedDefinitionIdOf(graphNodeId: string): string {
 	const named = graphNodeId.indexOf('#');
 	if (named === -1) return graphNodeId;
 	const end = graphNodeId.indexOf('/', named);

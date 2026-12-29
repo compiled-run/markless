@@ -28,7 +28,7 @@ import {
 	artifactInlineResumerSources,
 	armEventNames,
 	armFieldCaptureSource,
-	armDragDataSource,
+	armDragSources,
 	armGlobalRelaySource,
 	artifactResumeModuleUrl,
 	assembleSsrContainer,
@@ -322,6 +322,7 @@ async function* streamArmAppends(input: {
 						input.shellState,
 						input.renderContext.streaming.caughtErrors?.get(arm.boundaryId),
 						artifactInlineResumerSources(input.component),
+						!input.options.arrives,
 					),
 				);
 			}
@@ -464,6 +465,7 @@ function renderArmAppend(
 	shellState: ProtocolStatePayload | undefined,
 	caughtError: string | undefined,
 	sources: InlineResumerSourceVariants | undefined,
+	refills: boolean,
 ): string {
 	const renderedAnchor = output.structure?.anchors.find(
 		(candidate) => candidate.kind === 'async' && candidate.id === arm.boundaryId,
@@ -558,10 +560,10 @@ function renderArmAppend(
 		: JSON.stringify(arm.boundaryId);
 
 	return (
-		`<template m:arm="${escapeAttribute(arm.boundaryId)}">${withArmEventHostMarks(armEvents, armHtml, rowMarks)}</template>` +
+		`<template m:arm="${escapeAttribute(arm.boundaryId)}">${withArmEventHostMarks(armEvents, armHtml, rowMarks, refills)}</template>` +
 		`<script type="${PROTOCOL_STREAMED_ARM_SCRIPT_TYPE}" data-boundary="${escapeAttribute(arm.boundaryId)}"${nonceAttribute}>${escapeScriptJson(JSON.stringify(armPatch))}</script>` +
 		`<script type="${PROTOCOL_STATE_PATCH_SCRIPT_TYPE}" data-graph-node="${escapeAttribute(arm.graphNodeId)}"${nonceAttribute}>${escapeScriptJson(JSON.stringify(patch))}</script>` +
-		`<script${nonceAttribute}>${escapeInlineScript(inPlaceFormChecksSource(servedArmRecords, sources) + armGlobalRelaySource(servedArmRecords, sources) + armDragDataSource(servedArmRecords, sources) + armFieldCaptureSource(servedArmRecords, sources))}__mArm(${escapeScriptJson(revealArguments)})</script>`
+		`<script${nonceAttribute}>${escapeInlineScript(inPlaceFormChecksSource(servedArmRecords, sources) + armGlobalRelaySource(servedArmRecords, sources) + armDragSources(servedArmRecords, sources) + armFieldCaptureSource(servedArmRecords, sources))}__mArm(${escapeScriptJson(revealArguments)})</script>`
 	);
 }
 

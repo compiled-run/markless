@@ -132,6 +132,7 @@ import {
 	collectSharedCallbackInvocations,
 	collectSharedFactoryGraph,
 	collectUnboundSharedCall,
+	markSameNamedInstanceUses,
 	moduleInterfaceSharedDefinitions,
 } from './collect-shared.ts';
 import { attachKeyedRepeatRowHost, collectKeyedRepeat } from './collect-repeat.ts';
@@ -340,6 +341,7 @@ export function buildSemanticGraphSync(input: SemanticGraphInput): SemanticGraph
 	graph.diagnostics.push(...collectRenderPropCallDiagnostics(state));
 	collectDirectSharedReferencesOutsideComponents(statements, state);
 	reportSharedCallSites(statements, state);
+	markSameNamedInstanceUses(state);
 	collectSharedCallbackBindings(state);
 	const callbacks = callbackProps(state, graph.componentEdges, state.importedModuleInterfaces);
 	relayWidgetCallbackProps({
@@ -579,6 +581,7 @@ export function buildSemanticGraphSync(input: SemanticGraphInput): SemanticGraph
 		...(graph.components.some((component) => spreadHosts(component.name).some((host) => host.late))
 			? { lateSpreads: true as const }
 			: {}),
+		...(state.bindsElementProperty ? { elementProperties: true as const } : {}),
 		...(liveSharedComponents.size > 0 ? { liveShared: true as const } : {}),
 		...(sharedRecordComponents.size > 0 ? { holdsShared: true as const } : {}),
 		render: {
@@ -658,6 +661,9 @@ export function buildSemanticGraphSync(input: SemanticGraphInput): SemanticGraph
 							: {}),
 						...(ownIds.withoutOwnId(component.name).length > 0
 							? { withoutOwnId: ownIds.withoutOwnId(component.name) }
+							: {}),
+						...(ownIds.namesElements(component.name).length > 0
+							? { namesElements: ownIds.namesElements(component.name) }
 							: {}),
 						...(ownIds.startedBy(component.name).length > 0
 							? { startsWidgets: ownIds.startedBy(component.name) }
@@ -1192,13 +1198,15 @@ function withCreationSite(
 	state.currentCreationSite = previous;
 }
 
-function collectBodyFunctionDeclaration({ id }: FunctionDeclaration, state: WalkState): void {
+function collectBodyFunctionDeclaration(declaration: FunctionDeclaration, state: WalkState): void {
+	const { id } = declaration;
 	if (!id) return;
 	state.graph.localBindings.push({
 		name: id.name,
 		...(state.currentComponentName ? { componentName: state.currentComponentName } : {}),
 		kind: 'function',
 		sourceSpan: sourceSpan(id, state.filename),
+		functionSpan: sourceSpan(declaration, state.filename),
 	});
 }
 

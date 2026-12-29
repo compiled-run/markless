@@ -43,6 +43,7 @@ import {
 	type SsrComposableView,
 } from './evaluator.ts';
 
+declare const __MARKLESS_WIDGETS__: boolean;
 declare const __MARKLESS_ROW_PROP_VALUES__: boolean;
 declare const __MARKLESS_RELAYED_CALLBACKS__: boolean;
 
@@ -166,6 +167,10 @@ export function renderRepeatRowComponent(
 	// A refusal still answers as a rejection, so only a warm render skips the wait.
 	try {
 		if (!input.enclosingWidgetRoots?.size) return renderRowComponentEdge(input);
+		const load =
+			(typeof __MARKLESS_WIDGETS__ === 'undefined' || __MARKLESS_WIDGETS__) && !standsIn && input.surface.components[input.ownerComponentName]?.standsIn;
+		// Loaded before the roots are held for this row, so nothing drawn meanwhile meets them.
+		if (load) return load().then((loaded) => ((standsIn = loaded), renderRepeatRowComponent(given)));
 		// The row's graph ids compose behind the owner's symbol prefix (an island
 		// segment, a composed child's edge), so the held segment carries it too.
 		return marklessWithEnclosingWidgetRoots(
@@ -188,6 +193,9 @@ export function rowSegmentOf(input: {
 		marklessRowSegment((input.enclosingInstancePath ?? '') + String(input.rowKey))
 	);
 }
+
+// Kept once loaded, so a later row is drawn without waiting.
+let standsIn: typeof import('../fns/stands-in.ts') | undefined;
 
 function renderRowComponentEdge(
 	input: RepeatRowComponentInput,
@@ -365,7 +373,7 @@ function renderRowComponentEdge(
 			sharedSeedPass()?.(
 				{
 					surface: input.surface,
-					idPrefix: ownerIdPrefix,
+					instancePath: ownerSymbolPrefix,
 					loadSymbol: input.loadSymbol,
 					symbolPrefix: marklessRowFreeSymbolId(ownerSymbolPrefix, ownerSymbolPrefix),
 					rowSegment,
@@ -410,6 +418,11 @@ function renderRowComponentEdge(
 		);
 		return match >= 0 ? match : branch.armTests.indexOf(null);
 	};
+	// The row's own draw meets no widget root above it, so what those roots hand down is read off the live page.
+	const around =
+		(typeof __MARKLESS_WIDGETS__ === 'undefined' || __MARKLESS_WIDGETS__) && definition.standsIn
+			? standsIn?.rowStandsIn(input, rowSegment, read, readDecision)
+			: undefined;
 	if (input.rowChunkId)
 		return renderRowChunk(input, input.rowChunkId, {
 			definition,
@@ -422,6 +435,7 @@ function renderRowComponentEdge(
 			renderPart,
 			projected,
 			projectedOutputs,
+			sharedSeeds: around,
 		});
 	const edge = (definition.edges ?? []).find(
 		(candidate) => candidate.id === input.componentEdgeId,
@@ -452,7 +466,7 @@ function renderRowComponentEdge(
 		sharedSeedPass()?.(
 			{
 				surface: input.surface,
-				idPrefix: ownerIdPrefix,
+				instancePath: ownerSymbolPrefix,
 				loadSymbol: input.loadSymbol,
 				symbolPrefix: marklessRowFreeSymbolId(ownerSymbolPrefix, ownerSymbolPrefix),
 				rowSegment,
@@ -461,7 +475,7 @@ function renderRowComponentEdge(
 			definition,
 			{ componentEdgeId: edge.id, ...(projectionChunkId ? { projectionChunkId } : {}) },
 			read,
-			undefined,
+			around,
 		),
 		(sharedSeeds) => {
 			// The projected children are the OWNER's markup rendered inside this row, so
@@ -570,6 +584,7 @@ type RowChunkScope = {
 	readonly ownerChunks: ReadonlyArray<PrerenderRenderData['chunks'][number]>;
 	readonly ownerIdPrefix: string;
 	readonly rowSegment: string;
+	readonly sharedSeeds: ReadonlyMap<string, unknown> | undefined;
 	readonly readRow: (residue: SsrDataResidue, context: SsrDataReadContext) => unknown;
 	readonly selectBranchArm: NonNullable<Parameters<typeof renderSsrData>[0]['selectBranchArm']>;
 	readonly seedPart: NonNullable<Parameters<typeof renderSsrData>[0]['seedChild']>;
@@ -597,6 +612,7 @@ function renderRowChunk(
 			},
 			idPrefix: scope.ownerIdPrefix,
 			projectionSegment: definition.rowHosts?.segment,
+			sharedSeeds: scope.sharedSeeds,
 			rowSegment: () => scope.rowSegment,
 			attributeName: definition.attributeName,
 			rootContext: { item: input.item, index: input.rowIndex, key: input.rowKey, ...input.rowPlace },

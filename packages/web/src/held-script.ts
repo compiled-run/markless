@@ -64,11 +64,13 @@ function eachSource(
 			storagePaint: wakes.storagePaint,
 		},
 		globalRelay: optional(sources.globalRelay),
-		// Few pages have a drag, so one that does carries this itself and no other page's file grows.
+		// Few pages have a drag, so one that does carries these itself and no other page's file grows.
 		dragData: sources.dragData,
+		lateCapture: sources.lateCapture,
 		// Only a whole document serves these.
 		earlyCapture: sources.earlyCapture,
 		earlyPolicy: sources.earlyPolicy,
+		refilledFields: sources.refilledFields,
 		fieldCapture: optional(sources.fieldCapture),
 		inPlaceCheck: optional(sources.inPlaceCheck),
 		inPlaceNavigation: optional(sources.inPlaceNavigation),

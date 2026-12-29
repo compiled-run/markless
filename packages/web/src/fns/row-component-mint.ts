@@ -32,6 +32,7 @@ import type { NestedRecord } from './nested-repeats.ts';
 import type { SsrDataRow } from '../ssr-data/renderer.ts';
 import {
 	focusPath,
+	letGoRows,
 	mintRow as mintTemplateRow,
 	mintRowNodes,
 	nodeAtPath,
@@ -73,6 +74,7 @@ import type {
 declare const __MARKLESS_CLOSED_ROW_LISTS__: boolean;
 declare const __MARKLESS_LATE_SPREADS__: boolean;
 declare const __MARKLESS_JOINED_KEYS__: boolean;
+declare const __MARKLESS_WIDGETS__: boolean;
 declare const __MARKLESS_ROW_PROP_VALUES__: boolean;
 const rowProps = typeof __MARKLESS_ROW_PROP_VALUES__ === 'undefined' || __MARKLESS_ROW_PROP_VALUES__;
 
@@ -174,6 +176,7 @@ export type RowComponentMintApi = {
 	/** Only on a page with a list that text follows, or that stands between two @ifs of a row. */
 	readonly firstRowPlace?: ReturnType<typeof import('./text-beside-rows.ts').marklessTextBesideRows>['firstRowPlace'];
 	readonly focusPath: typeof focusPath;
+	readonly letGoRows: typeof letGoRows;
 	readonly refocus: typeof refocus;
 	readonly patchRow: typeof patchRow;
 	readonly shownRowGraph: typeof shownRowGraph;
@@ -325,6 +328,8 @@ export function marklessRowComponentMint(
 		renderEmptyArm,
 		servedEmptyArm,
 		focusPath,
+		letGoRows: (repeat, live, values, drop) =>
+			letGoRows(repeat, live, values, drop, (rows) => mint.releaseRows(rows, new Set())),
 		patchRow,
 		refocus,
 		shownRowGraph,
@@ -557,7 +562,7 @@ export function settledSymbol(load: (symbolId: string) => unknown): (symbolId: s
 }
 
 type EvaluatorModule = typeof import('../prerender/row-component-render.ts');
-type InstanceScopeModule = typeof import('./instance-scope.ts');
+export type InstanceScopeModule = typeof import('./instance-scope.ts');
 // Held once loaded: a settled dynamic import still yields the statement a row
 // built at the write does not have.
 let evaluatorModule: EvaluatorModule | undefined;
@@ -640,7 +645,7 @@ function rowPlaceOf({ repeat, outer }: ComponentRowInput) {
 	return rowOuter && { repeatId: authoredId ?? repeat.id, repeatOuter: (outer as SsrDataRow) ?? rowOuter() };
 }
 
-type ComponentRowInput = {
+export type ComponentRowInput = {
 	readonly surface: PrerenderDataSurface;
 	readonly parent: ResumeDomElement;
 	readonly repeat: ResumeKeyedRepeatRecord;
@@ -761,6 +766,11 @@ export function renderComponentRow(input: ComponentRowInput): Awaitable<Rendered
 					rowPath: (input.repeat as NestedRecord).rowPath,
 				}),
 				hostPrefix = ownerIdPrefix(owner.surface, rowComponent.componentName, input.repeat);
+			const roots =
+				((typeof __MARKLESS_WIDGETS__ === 'undefined' || __MARKLESS_WIDGETS__) &&
+					instanceScopeModule &&
+					owner.surface.components[rowComponent.componentName]?.rootsWithin?.(input, ownerPrefix + rowSegment, instanceScopeModule)) ||
+				input.enclosing.roots;
 			return marklessThen(
 				oneRowRenderAtATime(() =>
 					withOwnerComputeds(input.graph, input.registration.runtimeInput.state?.computed ?? [], deriveUnsent(input), (graphRead) => {
@@ -793,7 +803,7 @@ export function renderComponentRow(input: ComponentRowInput): Awaitable<Rendered
 							? { elementIdScope: input.surface.elementIdScope }
 							: {}),
 						symbolPrefix: owner.symbolPrefix,
-						enclosingWidgetRoots: input.enclosing.roots,
+						enclosingWidgetRoots: roots,
 						enclosingInstancePath: rowInstancePath,
 						});
 					}),
@@ -1779,15 +1789,19 @@ export function enclosingWidgetsFor(
 		const instancePath = instanceScope.marklessInstancePath(repeat.collectionGraphNodeId);
 		const registry = instanceScope.marklessGraphWidgetRegistry(graph);
 		if (registry.rootPaths.size === 0) return { instancePath, roots: new Map() };
-		const roots = new Map(instanceScope.marklessEnclosingWidgetRoots(instancePath, registry));
-		const rowPath = rowEdgeInstancePath(surface, repeat);
-		const unplaced = rowPath === undefined && !hosts?.size;
-		for (const [definitionId, rootPath] of instanceScope.marklessWidgetRootsAroundPaths(
-			registry,
-			rowPath === undefined
-				? hostInstancePathsAround(parent, hosts, instanceScope.marklessInstancePath)
-				: new Set([rowPath]),
-		))
+		const place = rowPlacePath(surface, repeat);
+		// Where the rows stand answers first: what they list may belong to a widget further out.
+		const roots = new Map(instanceScope.marklessEnclosingWidgetRoots(place ?? '', registry));
+		const unplaced = place === undefined && !hosts?.size;
+		for (const [definitionId, rootPath] of [
+			...instanceScope.marklessEnclosingWidgetRoots(instancePath, registry),
+			...(place === undefined
+				? instanceScope.marklessWidgetRootsAroundPaths(
+						registry,
+						hostInstancePathsAround(parent, hosts, instanceScope.marklessInstancePath),
+					)
+				: []),
+		])
 			if (!roots.has(definitionId)) roots.set(definitionId, rootPath);
 		// A widget the page itself roots is spelled bare, which is already its live instance.
 		for (const [id, rootPath] of registry.rootPaths) if (rootPath === '' && !roots.has(id)) roots.set(id, '');
@@ -1795,22 +1809,22 @@ export function enclosingWidgetsFor(
 	});
 }
 
-// Host ids number a child among its parent's children and widget roots by its module edge, so only the row edge's symbol prefix is in the roots' space.
-function rowEdgeInstancePath(
+// Host ids number a child among its parent's children and widget roots by its module edge, so only an edge's symbol prefix is in the roots' space:
+// the row's own edge, or the one its markup is written into.
+function rowPlacePath(
 	surface: PrerenderDataSurface,
 	repeat: ResumeKeyedRepeatRecord,
 ): string | undefined {
 	const row = repeat.rowComponent!;
-	if (!row.componentEdgeId) return undefined;
 	const found = marklessOwningSurface(
 		surface,
 		row.componentName,
 		repeat.ownerHostNodeId ?? repeat.parentHostNodeId,
 	);
-	const edge = (found?.surface ?? surface).components[row.componentName]?.edges?.find(
-		(candidate) => candidate.id === row.componentEdgeId,
-	);
-	return edge && (repeat.instancePath ?? found?.symbolPrefix ?? '') + edge.symbolPrefix;
+	const owner = (found?.surface ?? surface).components[row.componentName];
+	const edgeId = row.componentEdgeId ?? owner?.rowSurroundings?.[row.rowChunkId!]?.[1];
+	const edge = owner?.edges?.find((candidate) => candidate.id === edgeId);
+	return edge && (repeat.instancePath ?? found?.symbolPrefix ?? '') + ((repeat as NestedRecord).rowPath ?? '') + edge.symbolPrefix;
 }
 
 // The instance paths of the live hosts the repeat's rows sit inside, walked up
@@ -1947,16 +1961,13 @@ async function mergeMintedWidgetRoots(
 	// The composition also holds the shorter paths it passed through, which name nothing on the page.
 	for (const [id, rootPath] of composed?.rootPaths ?? []) if (id.startsWith(rowSegment)) note(id, rootPath);
 	// Composition answers for the roots it merged; a definition the row serves
-	// outright - a root the row IS - is filed the way the graph files its own.
+	// outright - a root the row IS - is filed the way the graph files its own. One
+	// standing outside the row needs no entry for it: a lookup drops the row from the
+	// reading path, and the row's key alone names a row of every list that has it.
 	for (const definition of definitions) {
 		const rootPath = instanceScope.marklessInstancePath(definition.id);
 		note(definition.id, rootPath);
 		for (const projectionId of definition.projectionIds ?? []) note(projectionId, rootPath);
-		// A root OUTSIDE the row is filed again under the row's own path: the row's
-		// symbols run there, and the registry walk only ever chops segments off the
-		// right, so from inside the row it could never reach an ancestor otherwise.
-		if (!rootPath.startsWith(rowSegment))
-			note(rowSegment + definition.id.slice(rootPath.length), rootPath);
 	}
 }
 

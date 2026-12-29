@@ -832,16 +832,26 @@ function nodesBetween(parent: Node, after: Node | undefined, before: Node | null
 const scriptsIn = (element: Element): Element[] =>
 	element.localName === 'script' ? [element] : [...element.querySelectorAll('script')];
 
+const isElement = (node: Node): node is Element => node.nodeType === 1;
+
 const isMedia = (element: Element): boolean =>
 	element.localName === 'video' || element.localName === 'audio';
 
 // A media element loads where it is made and again where it is moved to, so what holds one is copied into the live page, never moved.
 function adoptArriving<T extends ChildNode>(d: Document, node: T): T {
-	const element = node as unknown as Element;
-	return node.nodeType === 1 && (isMedia(element) || element.querySelector('video, audio'))
-		? d.importNode(node, true)
-		: d.adoptNode(node);
+	if (!isElement(node)) return d.adoptNode(node);
+	const arrived =
+		isMedia(node) || node.querySelector('video, audio') ? d.importNode(node, true) : d.adoptNode(node);
+	for (const field of [arrived, ...arrived.querySelectorAll('[autofocus]')])
+		if (field.hasAttribute('autofocus')) {
+			field.removeAttribute('autofocus');
+			autofocused.push(field);
+		}
+	return arrived;
 }
+
+// Without the attribute while they are inserted: WebKit would focus such a field at its next frame too, wherever the visitor has moved by then.
+const autofocused: Element[] = [];
 
 const serverHostAttributes = new WeakMap<Document, Set<string>>();
 
@@ -1415,6 +1425,7 @@ export async function navigate(
 	if (devStaleCode && (d as unknown as Record<string, (() => boolean) | undefined>)[devStaleCode]?.())
 		return fallback(url.href);
 	const started = w.performance.now();
+	const pressed = d.activeElement;
 	const same = mode !== 'traverse' && pageKey(url) === state.shown;
 	const ahead = __MARKLESS_ROUTER_LINK_INTENT__ && state.prefetches.get(pageKey(url));
 	const restored =
@@ -1682,6 +1693,7 @@ export async function navigate(
 			if (scope.contains(field)) edits.push({ field, box: boxOf(scope, field), choice: choiceOf(field) });
 		for (const [parent, cursor, stop, nodes, page] of ranges)
 			morphRange(d, parent, cursor, stop, nodes, fresh, page);
+		for (const field of autofocused.splice(0)) field.setAttribute('autofocus', '');
 		edited = undefined;
 		// Resetting its neighbours, or new options, may have moved a choice the swap left alone.
 		for (const { field, choice } of edits) if (field.isConnected) choose(field, choice);
@@ -1755,12 +1767,20 @@ export async function navigate(
 	const autofocus = region.querySelector('[autofocus]') as HTMLElement | null;
 	if (autofocus && !edits.some(({ box }) => box.element === held)) autofocus.focus();
 	else focusBack();
+	const target = mode === 'traverse' ? null : hashTarget(d, url);
 	if (restore === 'reset') {
-		const target = url.hash ? d.getElementById(decodeURIComponent(url.hash.slice(1))) : null;
 		if (target) target.scrollIntoView({ behavior: 'instant' });
 		else w.scrollTo({ top: 0, left: 0, behavior: 'instant' });
 	} else if (restore !== 'manual')
 		w.scrollTo({ top: restore.y, left: restore.x, behavior: 'instant' });
+	const focus = d.activeElement;
+	if (
+		mode !== 'traverse' &&
+		!samePath &&
+		// A link the layout keeps has done its work; any other control it keeps stays in use.
+		(!focus || focus === d.body || (focus === pressed && focus.matches('a')))
+	)
+		startTabAt(d, target);
 	if (state.shown !== leaving.key) announcePage(d, leaving.name);
 	d.dispatchEvent(new CustomEvent(state.config.renderedEvent));
 	state.rescan();
@@ -1828,6 +1848,29 @@ export function reread(d: Document): void {
 			.then((module) => root.isConnected && module.resumeContainerEvent({ root, event: 0 }))
 			.catch(reportAsync);
 	}
+}
+
+function hashTarget(d: Document, url: URL): Element | null {
+	try {
+		return url.hash ? d.getElementById(decodeURIComponent(url.hash.slice(1))) : null;
+	} catch {
+		return null;
+	}
+}
+
+/**
+ * The next Tab starts at `place`, or at the top, as after a full load. Focus does not stay there: a screen reader
+ * would read the place out beside the page's name. Only focusing something moves the start in every browser.
+ */
+function startTabAt(d: Document, place: Element | null): void {
+	const mark = d.createElement('span');
+	mark.tabIndex = -1;
+	// Out of the flow, so the page around it keeps its layout.
+	mark.style.position = 'fixed';
+	if (place && place !== d.body && d.body.contains(place)) place.before(mark);
+	else d.body.prepend(mark);
+	mark.focus({ preventScroll: true });
+	mark.remove();
 }
 
 // Tells screen readers which page a swap landed on, as Next.js's route announcer does.

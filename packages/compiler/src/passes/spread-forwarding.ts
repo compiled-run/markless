@@ -1,4 +1,4 @@
-import type { ProtocolViewPayload } from '@markless/serializer';
+import { isDomPropertyBinding, type ProtocolViewPayload } from '@markless/serializer';
 import { limitsBeforeValue } from '../ast/tsrx.ts';
 import { isEventAttribute, normalizeEventName } from '../ast/events.ts';
 import type {
@@ -10,7 +10,7 @@ import type {
 	SemanticGraphArtifact,
 	SymbolResolverInput,
 } from '../artifacts.ts';
-import { isDomPropertyBinding } from './dom-properties.ts';
+import { componentEdgeHostSegment } from '../component-edge-instance.ts';
 
 /**
  * Owned by the `protocol-view` pass; the `symbol-resolver` pass reads the same
@@ -95,6 +95,12 @@ export function forwardedSpreadViewRecords(input: ProtocolViewPayloadInput): {
 					// a forwarded onSubmit navigates the page.
 					...(prop.syncPolicy ? { syncPolicy: prop.syncPolicy } : {}),
 					...(prop.fieldReads ? { fieldReads: prop.fieldReads } : {}),
+					// The input may be a tick box, by its own type or by one among these props, and a press of it is not made again.
+					...(spread.tagName === 'input' && normalizeEventName(prop.name) === 'click'
+						? { refill: false }
+						: prop.refill === undefined
+							? {}
+							: { refill: prop.refill }),
 				});
 				continue;
 			}
@@ -212,13 +218,12 @@ function spreadHostsByEdge(input: ForwardedSpreadInput): ReadonlyArray<{
 	const semanticGraph = input.semanticGraph;
 	if (!semanticGraph) return [];
 	return semanticGraph.components.flatMap((component) => {
-		// The edge order the composition seam numbers `c0:`, `c1:`, ... from.
 		const edges = semanticGraph.componentEdges.filter(
 			(edge) => edge.parentComponentName === component.name,
 		);
-		return edges.flatMap((edge, index) =>
+		return edges.flatMap((edge) =>
 			childSpreadHosts(input, edge).map((spread) => ({
-				hostNodeId: `c${index}:${spread.hostNodeId}`,
+				hostNodeId: componentEdgeHostSegment(edge, semanticGraph.componentEdges) + spread.hostNodeId,
 				edge,
 				spread,
 			})),
