@@ -341,7 +341,7 @@ export function writeAttribute(
 }
 
 type PropertyElement = Partial<
-	Pick<HTMLInputElement & HTMLMediaElement, ElementPropertyName | 'tagName' | 'isConnected'>
+	Pick<HTMLInputElement & HTMLMediaElement, ElementPropertyName | 'tagName'>
 >;
 
 /** Sets a name only the element's property follows, such as `indeterminate`; its attribute alone shows nothing. */
@@ -362,12 +362,26 @@ function writeElementProperty(
 			? property === 'srcObject'
 			: typeof value !== 'string' || typeof shown !== 'object'
 	) {
-		const set = () => void Object.assign(element, { [property]: value });
-		set();
-		// A new row is filled before it is in the page, where nothing can scroll yet.
-		if ((property === 'scrollTop' || property === 'scrollLeft') && !element.isConnected)
-			queueMicrotask(set);
+		Object.assign(element, { [property]: value });
+		if (property === 'scrollTop' || property === 'scrollLeft') scrollOnceShown(node, property, value);
 	}
+}
+
+const scrollsToCome = new WeakMap<object, Map<string, unknown>>();
+
+// Nothing scrolls before it has a box, and a new row is filled before it is in the page.
+function scrollOnceShown(node: object, property: string, value: unknown): void {
+	const waiting = scrollsToCome.get(node);
+	if (waiting) return void waiting.set(property, value);
+	const element = node as Element;
+	if (element.isConnected) return;
+	const scrolls = new Map([[property, value]]);
+	scrollsToCome.set(node, scrolls);
+	new ResizeObserver((_, observer) => {
+		observer.disconnect();
+		scrollsToCome.delete(node);
+		Object.assign(element, Object.fromEntries(scrolls));
+	}).observe(element);
 }
 
 /** Where focus sits inside a row about to be rebuilt, as element indexes under the row root. */

@@ -4,6 +4,10 @@ function Part(props: { top: number; rate: number }) @{
 	<p><em style="display: block; height: 20px; overflow: auto" scrollTop={props.top}><u style="display: block; height: 200px">log</u></em><audio playbackRate={props.rate} /></p>
 }
 
+function Lines(props: { id: number }) @{
+	<u style="display: block; height: 200px">{props.id}</u>
+}
+
 export default function Late() @{
 	let logs = state([{ id: 1, top: 0 }]);
 	let calls = state<{ id: number; stream: MediaStream | null }[]>([{ id: 1, stream: null }]);
@@ -13,6 +17,9 @@ export default function Late() @{
 			@for (const part of parts; key part.id) { <Part top={part.top} rate={part.rate} /> }
 			<button data-move onClick={() => { parts[0].top = 30; parts[0].rate = 2; }}>move</button>
 			<button data-part onClick={() => { parts.push({ id: 2, top: 20, rate: 0.5 }); }}>part</button>
+		</section>
+		<section>
+			@for (const log of logs; key log.id) { <p><s style="display: block; height: 20px; overflow: auto" scrollTop={log.top}><Lines id={log.id} /></s></p> }
 		</section>
 		@for (const log of logs; key log.id) { <p><i style="display: block; height: 20px; overflow: auto" scrollTop={log.top}><u style="display: block; height: 200px">{log.id}</u></i></p> }
 		<button data-scroll onClick={() => { logs.push({ id: 2, top: 40 }); }}>scroll</button>

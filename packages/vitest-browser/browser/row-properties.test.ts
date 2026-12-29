@@ -52,6 +52,7 @@ async function pressParts(root: ParentNode) {
 async function pressLate(root: ParentNode) {
 	press(root, 'scroll');
 	await expect.poll(() => [...root.querySelectorAll('i')].map((log) => log.scrollTop), { timeout: 5000 }).toEqual([0, 40]);
+	await expect.poll(() => [...root.querySelectorAll('s')].map((log) => log.scrollTop), { timeout: 5000 }).toEqual([0, 40]);
 	const video = root.querySelector('video')!;
 	press(root, 'join');
 	await expect.poll(() => video.srcObject instanceof MediaStream, { timeout: 5000 }).toBe(true);
