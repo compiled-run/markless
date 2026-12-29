@@ -541,6 +541,7 @@ function routerConfigPlugin(
 	let pendingClientAssets: MarklessRouterClientAssetsManifest | undefined;
 	let capturedChunkNames = new Map<string, string | undefined>();
 	let factsBeside = '';
+	let appFolder = '';
 	let clientBuildFact: (file: string) => string | undefined = () => undefined;
 	let handOnClientBuildFact: (file: string, source: string) => void = () => {};
 	const navigationPolyfillIds = new Set<string>();
@@ -590,6 +591,8 @@ function routerConfigPlugin(
 
 			const serverWatch = withWatchIgnores(config.server?.watch);
 
+			// As Nitro takes it: its output folders keep this path, while Vite follows the links in its own root.
+			appFolder = resolve(config.nitro?.rootDir ?? config.root ?? '.');
 			// Replaced in place: Vite deep-merges a returned config and concatenates its arrays, so the app's handlers would run twice.
 			config.nitro = createNitroConfig(
 				config.nitro,
@@ -621,7 +624,7 @@ function routerConfigPlugin(
 				clientEnvironmentConfig = environment;
 				serverEnvironmentConfig = config.environments.ssr;
 				clientOutDir = resolve(config.root, environment.build.outDir);
-				factsBeside = marklessToolingOutput(clientOutDir, resolve(config.root));
+				factsBeside = marklessToolingOutput(clientOutDir, appFolder);
 			}
 			for (const entry of [
 				resumeEntry,

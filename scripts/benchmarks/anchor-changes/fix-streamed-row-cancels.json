@@ -1,0 +1,28 @@
+{
+	"changes": [
+		{
+			"surface": "perf-guards",
+			"path": [
+				"loadWeight",
+				"linux-x64",
+				"docs / scroll",
+				"jsGzipBytes"
+			],
+			"delta": 240,
+			"reason": "Once scrolled, docs / and /concepts/state download 240 B more for the playground's compile worker. It holds render-to-string.ts, source-module.ts and event-host.ts, which grow by 203, 39 and 14 B compressed, each measured on its own: the server now marks the rows of a streamed @try whose handlers cancel their event, and sends those rules with the content. What every measured page downloads before scrolling is unchanged.",
+			"date": "2026-12-29"
+		},
+		{
+			"surface": "perf-guards",
+			"path": [
+				"loadWeight",
+				"linux-x64",
+				"docs /concepts/state scroll",
+				"jsGzipBytes"
+			],
+			"delta": 240,
+			"reason": "Once scrolled, docs / and /concepts/state download 240 B more for the playground's compile worker. It holds render-to-string.ts, source-module.ts and event-host.ts, which grow by 203, 39 and 14 B compressed, each measured on its own: the server now marks the rows of a streamed @try whose handlers cancel their event, and sends those rules with the content. What every measured page downloads before scrolling is unchanged.",
+			"date": "2026-12-29"
+		}
+	]
+}

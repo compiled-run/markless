@@ -155,6 +155,7 @@ import { collectAwaitedInBody } from './awaited-in-body.ts';
 import { collectBodyStateChanges, inlineNestedTemplateLocals, reportShownChangesNotRepeated } from './render-local-inline.ts';
 import { readsHidingName } from './row-body-names.ts';
 import { collectComponentsWithoutBlock } from './component-without-block.ts';
+import { collectLooseElements } from './loose-elements.ts';
 import { collectDirectEvalDiagnostics } from './direct-eval.ts';
 import { collectMarkupInCode, collectMarkupOutsideComponents, holdsMarkup } from './markup-in-code.ts';
 import { collectRenderPropCallDiagnostics } from './render-prop-calls.ts';
@@ -262,6 +263,8 @@ export function buildSemanticGraphSync(input: SemanticGraphInput): SemanticGraph
 		collectModuleScopeGraphCreation(statement, state);
 		collectSubmoduleDiagnostics(statement, state);
 	}
+
+	graph.diagnostics.push(...collectLooseElements({ statements, source: state.source, filename: input.filename }));
 
 	collectSharedDefinitionDependencies(statements, state);
 	collectSharedFactoryGraph(statements, state, walk);

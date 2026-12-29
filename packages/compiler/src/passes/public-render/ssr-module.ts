@@ -26,7 +26,7 @@ import {
 	orderComputedDerives,
 	rowScopedEdgeIds,
 } from './derive-set.ts';
-import { renderBodyLines } from './render-body.ts';
+import { type BodySharedComputed, renderBodyLines } from './render-body.ts';
 import {
 	armScopedSeedRefsUnder,
 	componentSharedSeeds,
@@ -761,7 +761,7 @@ export type SsrDataLines = {
 	 * is evaluated where it is declared, which is before the render lines run, so
 	 * these have to be emitted inside the body instead of with the render lines.
 	 */
-	readonly bodySharedComputed: string[];
+	readonly bodySharedComputed: BodySharedComputed;
 	/** The composed children-root child surfaces, for this component's widget-root marker. */
 	readonly composedRootSurfaceArgs: string[];
 	/** The imported child surfaces, for this component's element()-handle marker. */
@@ -787,7 +787,7 @@ export function ssrSeedForwardBlockLines(
 	valuesName: string,
 	payloadStateExpression: string,
 	seedForward: ReadonlyArray<string>,
-	bodySharedComputed: ReadonlyArray<string> = [],
+	bodySharedComputed?: BodySharedComputed,
 ): string[] {
 	if (seedForward.length === 0) return [];
 	return [
@@ -1641,7 +1641,7 @@ function emitSsrDataLines(
 	// from.
 	const servedComputedGraphNodeIds = payloadServedComputedGraphNodeIds(input, componentName);
 	const servedDeriveIds = servedDeriveGraphNodeIds(input, componentName);
-	const allSharedComputedLines = orderComputedDerives(
+	const sharedComputedIds = orderComputedDerives(
 		input.protocolState.computed.flatMap((computed) =>
 			sharedComputedSources.has(computed.graphNodeId) &&
 			!asyncSettledGraphNodeIds.has(computed.graphNodeId) &&
@@ -1651,7 +1651,8 @@ function emitSsrDataLines(
 				: [],
 		),
 		computedDependencyEdges(input),
-	).ordered.map((graphNodeId) => {
+	).ordered;
+	const allSharedComputedLines = sharedComputedIds.map((graphNodeId) => {
 		derivedComputedIds.push(graphNodeId);
 		return `marklessSsrRenderStateValues.set(${JSON.stringify(graphNodeId)},(${sharedComputedSources.get(graphNodeId)})({read:(marklessSsrSharedId,marklessSsrSharedPath)=>marklessSsrReadPublicPath(marklessSsrRenderStateValues.get(marklessSsrSharedId),marklessSsrSharedPath)}));`;
 	});
@@ -1733,7 +1734,11 @@ function emitSsrDataLines(
 	return {
 		seedForward: seedForwardLines,
 		carriedSeed: unfoldedSeedLines,
-		bodySharedComputed: hoistsSharedComputed ? [...allSharedComputedLines] : [],
+		bodySharedComputed: {
+			graphNodeIds: sharedComputedIds,
+			lines: allSharedComputedLines,
+			readByComputed: hoistsSharedComputed,
+		},
 		composedRootSurfaceArgs,
 		importedChildSurfaceArgs,
 		serveComputed:
