@@ -116,6 +116,36 @@ test('text a composition ends with goes back once it is over', async () => {
 	expect(control.value).toBe('10');
 });
 
+test('text goes back when the handler writes only after the composition ended', async () => {
+	const over = new Set<() => void>();
+	const { control, handle } = page('10', { value: '10日本' });
+	control.addEventListener = ((_: string, run: () => void) => void over.add(run)) as never;
+	const context = handle({ isComposing: true });
+	for (const run of over) run();
+	over.clear();
+	await settled();
+	store(context, '10');
+	await settled();
+	expect(control.value).toBe('10');
+});
+
+test('a refused radio button gives the mark back in its own shadow tree only', async () => {
+	const radio = (value: string) => ({ tagName: 'INPUT', type: 'radio', name: 'size', form: null, defaultChecked: true, checked: false, value });
+	const inside = radio('s');
+	const outside = radio('s');
+	const { control, graph } = page('s', { value: 'm' });
+	Object.assign(control, radio('m'), {
+		defaultChecked: false,
+		checked: true,
+		ownerDocument: { querySelectorAll: () => [outside] },
+		getRootNode: () => ({ querySelectorAll: () => [inside, control] }),
+	});
+	const context = marklessFieldFollows({ event: { target: control }, element: control, graph } as never, 'checked', ['state:shown']) as Context;
+	store(context, 's');
+	await settled();
+	expect([control, inside, outside].map((field) => (field as { checked?: boolean }).checked)).toEqual([false, true, false]);
+});
+
 test.each([
 	['the option the page was drawn with', [{ value: 'a' }, { value: 'b', defaultSelected: true }], 'b'],
 	['the first option when none was', [{ value: 'a' }, { value: 'b' }], 'a'],

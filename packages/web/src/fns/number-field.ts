@@ -2,7 +2,7 @@ import { currentDispatch } from '../event-current-target.ts';
 
 type NumberField = HTMLInputElement & { __mW?: Map<string, unknown> };
 type HandlerContext = { readonly event?: unknown; readonly element?: unknown; readonly graph?: object };
-type Write = (operation: { readonly graphNodeId: string; readonly value?: unknown }) => unknown;
+type Write = (operation: { readonly graphNodeId: string; readonly path?: ReadonlyArray<string>; readonly value?: unknown }) => unknown;
 export type WritingGraph = Partial<Record<(typeof WRITES)[number], Write>> & {
 	readonly pendingFlush?: () => Promise<void> | undefined;
 	readonly marklessPageGraph?: object;
