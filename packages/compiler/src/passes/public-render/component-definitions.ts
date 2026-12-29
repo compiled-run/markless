@@ -44,7 +44,7 @@ import {
 	sameModuleComponentMap,
 	staticHostLocators,
 } from './shared.ts';
-import { collectSsrPropEvents, markedTextRoutes, neverMoves, passedOnTexts, rowItemProp } from './component-wiring.ts';
+import { collectSsrPropEvents, composerCallbackNames, markedTextRoutes, neverMoves, passedOnTexts, rowItemProp } from './component-wiring.ts';
 import { browserRenderedParts } from './browser-rendered.ts';
 import { passesRowValues } from './row-values.ts';
 import { PROJECTION_PROP_NAME } from './shared-seed-pass.ts';
@@ -462,7 +462,7 @@ export function collectPublicRenderComponentDefinitions(
 			if (name !== rootInfo.componentName) return {};
 			const events = collectSsrPropEvents(
 				rootInfo.root,
-				rootInfo.propNames,
+				composerCallbackNames(rootInfo.propNames, name, input.semanticGraph.componentEdges),
 				input.source.source,
 				staticHostLocators(input),
 				input.semanticGraph.events.filter((event) =>

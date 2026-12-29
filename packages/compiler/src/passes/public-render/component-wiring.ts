@@ -12,6 +12,7 @@ import {
 } from '../../ast/tsrx.ts';
 import { browserReadPath } from '../../artifact-helpers/graph-paths.ts';
 import { NAME } from '../../artifact-helpers/names.ts';
+import { composesItself } from '../../component-edge-instance.ts';
 import type { ComponentEdge } from './types.ts';
 
 const CALLED_NAME = new RegExp(`(${NAME})\\s*\\(`, 'gu');
@@ -97,6 +98,15 @@ export function markedTextRoutes(edge: ComponentEdge, symbols?: ReadonlyMap<stri
 		target: { kind: 'text', mark },
 		writer: symbols?.get(`${edge.id}:text:${mark}`),
 	}));
+}
+
+/** The props whose callback a component's composer may stand in for: a level of one that renders itself finds its own. */
+export function composerCallbackNames(
+	propNames: ReadonlyArray<string>,
+	componentName: string,
+	edges: ReadonlyArray<ComponentEdge>,
+): ReadonlyArray<string> {
+	return composesItself(componentName, edges) ? [] : propNames;
 }
 
 export function collectSsrPropEvents(
