@@ -137,6 +137,7 @@ import { withoutDeprecatedSsrOption } from './nitro-vite-future.ts';
 import {
 	prerenderedFilesModule,
 } from './nitro-prerender.ts';
+import { publicHtmlCacheModule } from './nitro-public-html-cache.ts';
 import { missingBuildFilesModule } from './nitro-missing-build-files.ts';
 import {
 	PAGE_SERVER_HANDLERS_ID,
@@ -998,7 +999,7 @@ function createNitroConfig(
 				},
 				cloudflare,
 			),
-			...(isBuild ? [buildFileCacheModule()] : []),
+			...(isBuild ? [buildFileCacheModule(), publicHtmlCacheModule()] : []),
 			pageErrorsModule(isBuild),
 			pageServerHandlersModule(pageServerHandlers),
 			...(isBuild
