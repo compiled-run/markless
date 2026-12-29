@@ -470,6 +470,9 @@ export type SemanticComponentPropDeclaration = {
 	readonly sourceSpan: SourceSpan;
 };
 
+/** What a callback prop hands back to its component: the states it writes, and the computeds over them that it is handed, each with the path handed. */
+export type HandsBack = { readonly states: ReadonlyArray<string>; readonly computeds: ReadonlyArray<ReadonlyArray<string>> };
+
 export type SemanticComponentPropBinding =
 	| {
 			readonly name: string;
@@ -499,6 +502,8 @@ export type SemanticComponentPropBinding =
 			readonly nativeParameters?: ReadonlyArray<string>;
 			/** An opaque prop's value as a tree, collected for native builds only (`nativeFacts`). */
 			readonly nativeExpression?: SemanticExpression;
+			/** The states this callback writes that its component is also handed, where it may store something else than its argument. */
+			readonly handsBack?: HandsBack;
 			// `@catch (error, reset)` reset names a callback prop's own source calls, with the boundary each resets.
 			readonly catchResets?: ReadonlyArray<{
 				readonly name: string;
@@ -856,6 +861,22 @@ export type ModuleGraphInterfaceOwnId = readonly [
 	redrawn?: true,
 ];
 
+/** The line an element is written on, and its file when that is not the interface's own. */
+export type ModuleGraphInterfaceElementPlace = readonly [line: number, filename?: string];
+
+/** The elements of a component that decide whether a browser keeps it, or its `{children}`, where they are placed. */
+export type ModuleGraphInterfaceNesting = {
+	/** By a kind of outer element: the first element a browser would take out of it, and whether that is a top level one. */
+	readonly breaksIn?: Readonly<Record<string, readonly [tag: string, root?: true]>>;
+	/** The elements around `{children}`, nearest first; absent when they have no one place that is always drawn. */
+	readonly childrenIn?: ReadonlyArray<string>;
+};
+
+export type ModuleGraphInterfaceNestingPlaces = {
+	readonly breaksIn?: Readonly<Record<string, ModuleGraphInterfaceElementPlace>>;
+	readonly childrenIn?: ReadonlyArray<ModuleGraphInterfaceElementPlace>;
+};
+
 export type ModuleGraphInterfaceArtifact = {
 	readonly passId: 'module-graph-interface';
 	readonly filename: string;
@@ -929,6 +950,9 @@ export type ModuleGraphInterfaceArtifact = {
 			readonly projection?: ModuleGraphInterfaceProjection;
 			/** The component renders its `{children}` whenever it renders; absent reads as not always. */
 			readonly childrenAlwaysRendered?: true;
+			readonly nesting?: ModuleGraphInterfaceNesting;
+			/** Where the elements of `nesting` are written; an importer is not compiled again when only this changes. */
+			readonly nestingPlaces?: ModuleGraphInterfaceNestingPlaces;
 			readonly spreadHosts?: ReadonlyArray<ModuleGraphInterfaceSpreadHost>;
 			/** Props the component hands to an event as is, in its own markup or through a child it passes them on to. */
 			readonly relayedProps?: ReadonlyArray<string>;
@@ -1753,6 +1777,7 @@ export type SemanticGraphDiagnostic = CompilerDiagnostic & {
 		| 'MARKLESS_BODY_CHANGE_NOT_REPEATED'
 		| 'MARKLESS_TIMER_IN_BODY'
 		| 'MARKLESS_PAGE_TITLE_IGNORED'
+		| 'MARKLESS_ELEMENT_NESTING_BROKEN'
 		| 'MARKLESS_SHARED_SETTER_UNSUPPORTED'
 		| 'MARKLESS_SHARED_THIS_UNSUPPORTED'
 		| 'MARKLESS_SHARED_IMPORT_UNKNOWN'
@@ -3383,6 +3408,8 @@ export type PlannedSymbol =
 			readonly seesFieldAtEvent?: true;
 			/** And notes its event on the states it writes. */
 			readonly notesFieldWrites?: true;
+			/** A write to one of these states counts as a change to what its component was handed, even one that leaves it as it was. */
+			readonly handsBack?: HandsBack;
 			/** `ExtractedCaptureSymbol.levelRows`. */
 			readonly levelRows?: LevelRows;
 	  }

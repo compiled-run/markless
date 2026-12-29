@@ -1,0 +1,28 @@
+{
+	"changes": [
+		{
+			"surface": "perf-guards",
+			"path": [
+				"loadWeight",
+				"linux-x64",
+				"docs / scroll",
+				"jsGzipBytes"
+			],
+			"delta": 597,
+			"reason": "A component whose callback refuses or limits a value shows the page's state again; the playground loads the compiler that finds those callbacks after the page scrolls to it.",
+			"date": "2026-12-29"
+		},
+		{
+			"surface": "perf-guards",
+			"path": [
+				"loadWeight",
+				"linux-x64",
+				"docs /concepts/state scroll",
+				"jsGzipBytes"
+			],
+			"delta": 597,
+			"reason": "A component whose callback refuses or limits a value shows the page's state again; the playground loads the compiler that finds those callbacks after the page scrolls to it.",
+			"date": "2026-12-29"
+		}
+	]
+}

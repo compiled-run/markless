@@ -19,10 +19,11 @@ export function marklessFieldFollows<Context extends FollowingContext>(
 	if (!field || !graph) return context;
 	const typed = field[property];
 	const later = () => event?.__mF?.next && event.__mF.next.at[property] !== event.__mF.at[property];
+	const composed = (event as InputEvent | undefined)?.isComposing && compositionOver(field);
 	let waiting = false;
 	let number = field.type === 'number';
 	const follow = async () => {
-		await ((event as InputEvent | undefined)?.isComposing && compositionOver(field));
+		await composed;
 		for (let flush; (flush = graph.pendingFlush?.()); ) await flush;
 		waiting = false;
 		// Edited or painted since, or half of a date, which reads as no value yet.
@@ -49,8 +50,9 @@ export function marklessFieldFollows<Context extends FollowingContext>(
 }
 
 // The browser unchecked the group's other button for the refused one.
-function chooseAgain({ name, form, ownerDocument }: HTMLInputElement): void {
-	for (const other of ownerDocument.querySelectorAll<HTMLInputElement>('input[type="radio"]'))
+function chooseAgain(field: HTMLInputElement): void {
+	const { name, form } = field;
+	for (const other of (field.getRootNode() as ParentNode).querySelectorAll<HTMLInputElement>('input[type="radio"]'))
 		if (other.name === name && other.form === form && shownIn(other, 'checked')) other.checked = true;
 }
 
