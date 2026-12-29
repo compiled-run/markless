@@ -50,10 +50,10 @@ export function createStoragePlane(input: {
 	const { graph } = input;
 	const { write, update } = graph;
 	const recordOf = new Map(records.map((record) => [record.graphNodeId, record]));
-	// What code holds, also while the page still shows an earlier value; it commits no saved value, as a read would.
+	// What code holds, even while the page shows an earlier value; a prerendered page's graph commits the saved value to answer, so never ask at start.
 	const held = (graphNodeId: string) =>
 		String(update({ graphNodeId, update: (value) => value, returnValue: 'previous' }));
-	const saved = new Map(records.map(({ graphNodeId }) => [graphNodeId, held(graphNodeId)]));
+	const saved = new Map<string, string>();
 	const save = ({ graphNodeId, key }: StorageRecords[number]) => {
 		const value = held(graphNodeId);
 		const pending = adopted.get(graphNodeId);
@@ -68,8 +68,9 @@ export function createStoragePlane(input: {
 	const saving =
 		<Operation extends { readonly graphNodeId: string }>(run: (operation: Operation) => unknown) =>
 		(operation: Operation) => {
-			const result = run(operation);
 			const record = recordOf.get(operation.graphNodeId);
+			if (record && !saved.has(record.graphNodeId)) saved.set(record.graphNodeId, held(record.graphNodeId));
+			const result = run(operation);
 			if (record) save(record);
 			return result;
 		};
