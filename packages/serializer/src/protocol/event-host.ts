@@ -12,7 +12,8 @@ import type {
  * `name[:ref][!policy]`, where `ref` is the record's index in its region's event
  * list (or `-` for an event an external delegate owns) and `policy` is `p`, `s`,
  * `ps`, `f` (prevent a POST the runtime sends in place), `g` (prevent a GET the runtime follows as a link), `fg`
- * (both) or an index into the container's sync-policy table.
+ * (both), an index into the container's sync-policy table, or, on a row a
+ * streamed arm brought, `a…` naming a policy in that arm's `rowPolicies`.
  */
 export const PROTOCOL_EVENT_HOST_ATTRIBUTE = 'm:on';
 /** The inert script holding each distinct conditional sync policy of a container once. */
@@ -34,10 +35,13 @@ const CONSTANT_CODES: ReadonlySet<string> = new Set<ProtocolConstantSyncPolicyCo
 	'fg',
 ]);
 
+/** A key of a streamed arm's `rowPolicies`, spelled so that the shell's own boot finds nothing under it. */
+export type ProtocolArmRowPolicyKey = `a${string}`;
+
 export type ProtocolEventHostEntry = {
 	readonly name: string;
 	readonly ref?: number | typeof PROTOCOL_EVENT_HOST_DELEGATED_REF;
-	readonly policy?: ProtocolConstantSyncPolicyCode | number;
+	readonly policy?: ProtocolConstantSyncPolicyCode | ProtocolArmRowPolicyKey | number;
 };
 
 export function formatEventHostEntries(entries: ReadonlyArray<ProtocolEventHostEntry>): string {
@@ -66,8 +70,8 @@ export function parseEventHostEntries(value: string): ProtocolEventHostEntry[] {
 				...(policy === undefined
 					? {}
 					: {
-							policy: CONSTANT_CODES.has(policy)
-								? (policy as ProtocolConstantSyncPolicyCode)
+							policy: CONSTANT_CODES.has(policy) || policy.startsWith('a')
+								? (policy as ProtocolConstantSyncPolicyCode | ProtocolArmRowPolicyKey)
 								: Number(policy),
 						}),
 			};
