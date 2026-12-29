@@ -120,3 +120,30 @@ test('a literal-seeded factory refuses nothing and folds its value as before', a
 		'{"minWidth":1,"maxWidth":9,"x":2}',
 	);
 });
+
+test.each([
+	['the parameter of an arrow function', '[1, 2].map((spot) => ({ spot }))', ''],
+	['the second parameter', '[1, 2].map((_, at) => at)', ''],
+	['the parameter of a function expression', '[1, 2].map(function (spot) { return spot + 1; })', ''],
+	['a name taken out of the parameter', '[{ a: 1 }].map(({ a: b }) => b)', ''],
+	['a const inside the function', '[1].map((spot) => { const twice = spot * 2; return twice; })', ''],
+	['the parameter beside a const of the file', "NAMES.map((name) => ({ name }))", "const NAMES = ['a'];"],
+	['the parameter beside an import', 'NAMES.map((name) => ({ name }))', "import { NAMES } from './names.ts';"],
+	['the parameter of the function handed to Array.from', 'Array.from({ length: 3 }, (_, at) => at)', ''],
+])('a start value may read %s', async (_name, value, extra) => {
+	const compiled = await compile(`{ minWidth: 1, maxWidth: 9, x: ${value} }`, extra);
+	expect(errorCodes(compiled)).toEqual([]);
+	expect(fieldNames(compiled)).toEqual(['minWidth', 'maxWidth', 'x', 'grow']);
+	expect(compiled.publicRenderModule.ssrModuleSource).toContain(value);
+});
+
+test.each([
+	['a name nothing binds, inside the function', '[1].map((spot) => spot + nowhere)', 'nowhere'],
+	['the parameter outside its function', '[[1].map((spot) => spot), spot]', 'spot'],
+	['the parameter of another function', '[[1].map((spot) => spot), [2].map((other) => spot)]', 'spot'],
+])('a start value reading %s is refused', async (_name, value, name) => {
+	const compiled = await compile(`{ minWidth: 1, maxWidth: 9, x: ${value} }`);
+	const refusals = compiled.semanticGraph.diagnostics.filter((one) => one.code === 'MARKLESS_SHARED_SEED_UNRESOLVED_VALUE');
+	expect(refusals).toHaveLength(1);
+	expect(refusals[0]!.message).toContain(`and "${name}" is not a literal`);
+});

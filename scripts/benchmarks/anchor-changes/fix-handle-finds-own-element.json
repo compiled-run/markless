@@ -1,0 +1,64 @@
+{
+	"changes": [
+		{
+			"surface": "perf-guards",
+			"path": [
+				"loadWeight",
+				"linux-x64",
+				"docs /",
+				"jsGzipBytes"
+			],
+			"delta": 97,
+			"reason": "Element ids name a component's parts by their number in the file, as handlers do, so a press finds its own component's element. No new code: the compiled components spell longer numbers. Both from CI: run 52503064647 and main's run 52497627186.",
+			"date": "2026-12-29"
+		},
+		{
+			"surface": "perf-guards",
+			"path": [
+				"loadWeight",
+				"linux-x64",
+				"docs / scroll",
+				"jsGzipBytes"
+			],
+			"delta": -161,
+			"reason": "Element ids name a component's parts by their number in the file, as handlers do, so a press finds its own component's element. No new code: the compiled components spell longer numbers. Both from CI: run 52503064647 and main's run 52497627186.",
+			"date": "2026-12-29"
+		},
+		{
+			"surface": "perf-guards",
+			"path": [
+				"loadWeight",
+				"linux-x64",
+				"docs /concepts/state",
+				"jsGzipBytes"
+			],
+			"delta": 97,
+			"reason": "Element ids name a component's parts by their number in the file, as handlers do, so a press finds its own component's element. No new code: the compiled components spell longer numbers. Both from CI: run 52503064647 and main's run 52497627186.",
+			"date": "2026-12-29"
+		},
+		{
+			"surface": "perf-guards",
+			"path": [
+				"loadWeight",
+				"linux-x64",
+				"docs /concepts/state scroll",
+				"jsGzipBytes"
+			],
+			"delta": -35,
+			"reason": "Element ids name a component's parts by their number in the file, as handlers do, so a press finds its own component's element. No new code: the compiled components spell longer numbers. Both from CI: run 52503064647 and main's run 52497627186.",
+			"date": "2026-12-29"
+		},
+		{
+			"surface": "perf-guards",
+			"path": [
+				"loadWeight",
+				"linux-x64",
+				"docs /ui/accordion",
+				"jsGzipBytes"
+			],
+			"delta": 93,
+			"reason": "Element ids name a component's parts by their number in the file, as handlers do, so a press finds its own component's element. No new code: the compiled components spell longer numbers. Both from CI: run 52503064647 and main's run 52497627186.",
+			"date": "2026-12-29"
+		}
+	]
+}
