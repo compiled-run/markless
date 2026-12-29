@@ -1,0 +1,64 @@
+{
+	"changes": [
+		{
+			"surface": "perf-guards",
+			"path": [
+				"loadWeight",
+				"linux-x64",
+				"docs /",
+				"executedChars"
+			],
+			"delta": 273,
+			"reason": "The search field hears typing, so the page carries the small script that hands on what a browser filled in again after Back or a reload.",
+			"date": "2026-12-29"
+		},
+		{
+			"surface": "perf-guards",
+			"path": [
+				"loadWeight",
+				"linux-x64",
+				"docs /concepts/state",
+				"executedChars"
+			],
+			"delta": 273,
+			"reason": "The search field hears typing, so the page carries the small script that hands on what a browser filled in again after Back or a reload.",
+			"date": "2026-12-29"
+		},
+		{
+			"surface": "perf-guards",
+			"path": [
+				"loadWeight",
+				"linux-x64",
+				"docs /ui/accordion",
+				"executedChars"
+			],
+			"delta": 273,
+			"reason": "The search field hears typing, so the page carries the small script that hands on what a browser filled in again after Back or a reload.",
+			"date": "2026-12-29"
+		},
+		{
+			"surface": "perf-guards",
+			"path": [
+				"loadWeight",
+				"linux-x64",
+				"docs / scroll",
+				"jsGzipBytes"
+			],
+			"delta": 4370,
+			"reason": "The compiler in the playground, loaded after the page scrolls to it, tells which handlers only change the page, so that a refilled choice runs no other.",
+			"date": "2026-12-29"
+		},
+		{
+			"surface": "perf-guards",
+			"path": [
+				"loadWeight",
+				"linux-x64",
+				"docs /concepts/state scroll",
+				"jsGzipBytes"
+			],
+			"delta": 4370,
+			"reason": "The compiler in the playground, loaded after the page scrolls to it, tells which handlers only change the page, so that a refilled choice runs no other.",
+			"date": "2026-12-29"
+		}
+	]
+}

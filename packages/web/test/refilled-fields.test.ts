@@ -1,5 +1,6 @@
 import { expect, test } from 'vitest';
-import { createInlineRefilledFieldsSource } from '../src/inline/refilled-fields.ts';
+import { heldScriptTexts } from '../src/held-script.ts';
+import { authoredRefilledFieldsSource, createInlineRefilledFieldsSource } from '../src/inline/refilled-fields.ts';
 import { createSyncPolicyTable, renderToString, withArmEventHostMarks, withEventHostMarks, withPoliciesAroundArm } from '../src/render-to-string.ts';
 
 const event = (hostNodeId: string, eventName: string, refill?: boolean) => ({
@@ -98,4 +99,63 @@ test('a page with no handler for an edit has no script for it', async () => {
 	expect(await served('keydown')).not.toContain('back_forward');
 	expect(await served('input')).toContain('back_forward');
 	expect(await served('input', true)).not.toContain('back_forward');
+});
+
+class FakeEvent {
+	constructor(readonly type: string) {}
+}
+class FakeInputEvent extends FakeEvent {}
+type Shown = { readonly value?: string; readonly checked?: boolean };
+
+// One field of a page gone back to: how it was served, what it shows now and what the page itself wrote to it.
+function goBack(field: { type: string; served: Shown; now: Shown; written?: Record<string, unknown>; putBack?: true }) {
+	const heard: string[] = [];
+	const empty = { value: '', checked: false };
+	const live = {
+		type: field.type,
+		...empty,
+		...field.served,
+		...field.now,
+		__mW: field.written && new Map(Object.entries(field.written)),
+		cloneNode: () => ({ ...empty, ...field.served }),
+		closest: () => field.putBack ?? null,
+		dispatchEvent: (event: FakeEvent) => heard.push(`${event.type}${event instanceof FakeInputEvent ? ' typed' : ''}`),
+	};
+	const shown: Array<() => void> = [];
+	const page = {
+		performance: { getEntriesByType: () => [{ type: 'back_forward' }] },
+		document: {
+			currentScript: { closest: () => ({ querySelectorAll: () => [live] }) },
+			// As in a form with a field named `reset`.
+			createElement: () => ({ appendChild: (child: object) => child, reset: {} }),
+		},
+		addEventListener: (type: string, run: () => void) => type === 'pageshow' && shown.push(run),
+		HTMLFormElement: class {
+			reset() {}
+		},
+		Event: FakeEvent,
+		InputEvent: FakeInputEvent,
+	};
+	new Function(...Object.keys(page), `(${authoredRefilledFieldsSource()})('m:back')`)(...Object.values(page));
+	for (const run of shown) run();
+	return { heard, value: live.value, checked: live.checked };
+}
+
+test('typed text is handed on as typing, a choice as a choice', () => {
+	expect(goBack({ type: 'text', served: {}, now: { value: 'joe' } }).heard).toEqual(['input typed', 'change']);
+	expect(goBack({ type: 'checkbox', served: {}, now: { checked: true } }).heard).toEqual(['input', 'change']);
+	expect(goBack({ type: 'text', served: { value: 'a' }, now: { value: 'a' } }).heard).toEqual([]);
+});
+
+test('what the page wrote is no edit, a tick beside a written value is one', () => {
+	expect(goBack({ type: 'number', served: { value: '1' }, now: { value: '20' }, written: { value: 20 } }).heard).toEqual([]);
+	expect(goBack({ type: 'checkbox', served: {}, now: { checked: true }, written: { checked: true } }).heard).toEqual([]);
+	const box = { type: 'checkbox', served: { value: 'a' }, now: { value: 'b', checked: true }, written: { value: 'b' } };
+	expect(goBack(box).heard).toEqual(['input', 'change']);
+	expect(goBack({ ...box, putBack: true })).toEqual({ heard: [], value: 'b', checked: false });
+});
+
+test('the file pages swapped in share does not hold the script, which only a whole document serves', () => {
+	const sources = { event: '', syncPolicy: '', graphSyncPolicyOwner: '', fieldCapture: 'capture', refilledFields: 'refill' };
+	expect(heldScriptTexts(sources as never)).toEqual(['capture']);
 });
