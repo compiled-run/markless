@@ -1,5 +1,11 @@
 import { expect, test } from 'vitest';
 import { createRuntimeGraphFromResumePayload } from '../src/payload-graph-construct.ts';
+import { createProtocolStatePayload } from '@markless/serializer';
+import {
+	marklessSetByComponent,
+	marklessSsrComposeState,
+	marklessSsrServeAgain,
+} from '../src/fns/ssr-compose.ts';
 import { marklessSsrServeComputed } from '../src/fns/state-payload.ts';
 
 // A sync computed is not a `compute` node in the browser: the resume runtime
@@ -167,4 +173,34 @@ test('a refresh deriving the served value again writes nothing', async () => {
 
 	expect(graph.read('shared:spike/computed:total')).toBe(5);
 	expect(graph.takeJournal()).toEqual([]);
+});
+
+// The first component worked its total out from the factory's state; the second one's body then set that state.
+function totalAfterSet(work: (state: { base: number }) => unknown) {
+	const stateId = 'shared:spike/state:s';
+	const cells = () => [{ graphNodeId: stateId, name: 's', valueKind: 'object' }];
+	const reader = { ...createProtocolStatePayload({ cells: [] }), cells: cells(), computed: [{ ...computedRecord }] };
+	const workOut = (values: Map<string, unknown>) => {
+		values.set(computedRecord.graphNodeId, work(values.get(stateId) as { base: number }));
+	};
+	const values = new Map<string, unknown>([[stateId, { base: 2 }]]);
+	workOut(values);
+	const id = computedRecord.graphNodeId;
+	marklessSsrServeComputed(reader, values, [id], [id]);
+	marklessSsrServeAgain(reader as never, values, [id], [id], workOut);
+	const setter = { ...createProtocolStatePayload({ cells: [] }), cells: cells() };
+	marklessSetByComponent(setter, stateId, { base: 7 });
+	const composed = marklessSsrComposeState(createProtocolStatePayload({ cells: [] }), [
+		{ hostPrefix: 'c0:', symbolPrefix: 'c0:', graphProps: [], output: { state: reader } as never },
+		{ hostPrefix: 'c1:', symbolPrefix: 'c1:', graphProps: [], output: { state: setter } as never },
+	]) as unknown as { computed: ReadonlyArray<{ graphNodeId: string; value?: unknown }> };
+	return composed.computed.find((record) => record.graphNodeId === id);
+}
+
+test('a served computed follows the value another component set', () => {
+	expect(JSON.stringify(totalAfterSet(({ base }) => base * 100)?.value)).toContain('700');
+});
+
+test('a served computed that can no longer be sent keeps no old value', () => {
+	expect(totalAfterSet(({ base }) => (base === 7 ? () => base : base))).not.toHaveProperty('value');
 });

@@ -9,6 +9,7 @@ import type {
 	ComposeStateNode,
 } from './composition.ts';
 import { marklessSsrSpreadProps, type SsrRenderContext } from './ssr.ts';
+import { marklessSsrServeComputed } from './state-payload.ts';
 import { marklessSerializeGraphValue } from './state-serialize.ts';
 
 // What a served prop bag keeps once its composer's routes carry its keys: only a server render body seeds one and composes it here.
@@ -36,30 +37,71 @@ export function marklessSsrComposeState<T extends ComposeStateDraft>(
 	});
 }
 
-type SettableCell = { readonly graphNodeId: string; [SET_BY_COMPONENT]?: true };
+type SettableCell = {
+	readonly graphNodeId: string;
+	readonly [SET_BY_COMPONENT]?: { readonly value: unknown };
+};
+type ComputedRecord = NonNullable<ComposeStateDraft['computed']>[number];
+type ServedAgain = {
+	readonly [SERVE_AGAIN]?: (
+		record: ComputedRecord,
+		set: ReadonlyMap<string, unknown>,
+	) => ComputedRecord;
+};
 
-/** Marks a shared cell whose value a component's body set; no serializer sees a symbol key. */
+// No serializer sees a symbol key, so both stay on the server.
+/** On a shared cell whose value a component's body set, that value. */
 const SET_BY_COMPONENT = Symbol.for('markless.set-by-component');
+/** On a served shared computed, how to serve it from the values components set. */
+const SERVE_AGAIN = Symbol.for('markless.serve-again');
 
 export function marklessSetByComponent(
 	state: { readonly cells?: ReadonlyArray<SettableCell> },
 	graphNodeId: string,
+	value: unknown,
 ): void {
 	const cell = state.cells?.find((candidate) => candidate.graphNodeId === graphNodeId);
-	if (cell) cell[SET_BY_COMPONENT] = true;
+	if (cell) Object.assign(cell, { [SET_BY_COMPONENT]: { value } });
 }
 
-// A shared() value a component set is the page's value, wherever a copy that still starts from the factory stands.
-function marklessKeepSetCells(states: ReadonlyArray<ComposeStateDraft>): void {
-	const isSet = (cell: SettableCell) => cell[SET_BY_COMPONENT] === true;
-	const set = new Set(
-		states.flatMap((state) =>
-			(state.cells ?? []).filter(isSet).map((cell) => cell.graphNodeId),
-		),
+export function marklessSsrServeAgain(
+	state: ComposeStateDraft,
+	values: ReadonlyMap<string, unknown>,
+	graphNodeIds: ReadonlyArray<string>,
+	ifDurable: ReadonlyArray<string>,
+	workOut: (values: Map<string, unknown>) => void,
+): void {
+	const again = (record: ComputedRecord, set: ReadonlyMap<string, unknown>) => {
+		const next = new Map([...values, ...set]);
+		workOut(next);
+		const { value: _before, ...unserved } = record as ComputedRecord & {
+			readonly value?: unknown;
+		};
+		const served = { computed: [unserved] };
+		marklessSsrServeComputed(served, next, [record.graphNodeId], ifDurable);
+		return served.computed[0]!;
+	};
+	state.computed = state.computed?.map((record) =>
+		graphNodeIds.includes(record.graphNodeId) ? { ...record, [SERVE_AGAIN]: again } : record,
 	);
+}
+
+// A shared() value a component set is the page's value, and what is worked out from it follows, wherever a copy that starts from the factory stands.
+function marklessKeepSetCells(states: ReadonlyArray<ComposeStateDraft>): void {
+	const set = new Map<string, unknown>();
+	for (const cell of states.flatMap((state): ReadonlyArray<SettableCell> => state.cells ?? [])) {
+		const own = cell[SET_BY_COMPONENT];
+		if (own && !set.has(cell.graphNodeId)) set.set(cell.graphNodeId, own.value);
+	}
 	if (set.size === 0) return;
-	for (const state of states)
-		state.cells = state.cells?.filter((cell) => isSet(cell) || !set.has(cell.graphNodeId));
+	for (const state of states) {
+		state.cells = state.cells?.filter(
+			(cell: SettableCell) => cell[SET_BY_COMPONENT] || !set.has(cell.graphNodeId),
+		);
+		state.computed = state.computed?.map(
+			(record: ComputedRecord & ServedAgain) => record[SERVE_AGAIN]?.(record, set) ?? record,
+		);
+	}
 }
 
 // Every component showing a shared() async value carries its record; the one that ran it holds the answer.

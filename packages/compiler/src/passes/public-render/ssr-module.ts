@@ -86,6 +86,7 @@ import {
 	rendersTryInRows,
 	spreadsAttributes,
 	moduleScopeDeclarations,
+	sharedPageNodes,
 } from './shared.ts';
 import { ssrComposeStateExpression } from './prop-cell-seed.ts';
 import { rowValueChildren } from './row-values.ts';
@@ -565,7 +566,7 @@ export function emitPublicSsrRenderModule(
 			},
 			{
 				module: 'ssr-compose',
-				names: ['marklessSetByComponent', 'marklessSsrComposeState', 'marklessSsrSeedPropCells'],
+				names: ['marklessSetByComponent', 'marklessSsrServeAgain', 'marklessSsrComposeState', 'marklessSsrSeedPropCells'],
 			},
 			{ module: 'ssr-served', names: ['marklessSsrServedSnapshots'] },
 			stateRuntimeImports,
@@ -1715,6 +1716,9 @@ function emitSsrDataLines(
 	);
 	const ifDurable = servedIfDurableGraphNodeIds(input);
 	const servedIfDurableIds = servedComputedIds.filter((graphNodeId) => ifDurable.has(graphNodeId));
+	// A component elsewhere on the page may set what an app-wide shared computed reads.
+	const servedAgainIds =
+		allSharedComputedLines.length > 0 ? servedComputedIds.filter(sharedPageNodes(input)) : [];
 	return {
 		seedForward: seedForwardLines,
 		carriedSeed: unfoldedSeedLines,
@@ -1728,6 +1732,11 @@ function emitSsrDataLines(
 						`	marklessSsrServeComputed(marklessSsrPayloadState, marklessSsrRenderStateValues, ${JSON.stringify(
 							servedComputedIds,
 						)}${servedIfDurableIds.length ? `, ${JSON.stringify(servedIfDurableIds)}` : ''});`,
+						...(servedAgainIds.length === 0
+							? []
+							: [
+									`	marklessSsrServeAgain(marklessSsrPayloadState, marklessSsrRenderStateValues, ${JSON.stringify(servedAgainIds)}, ${JSON.stringify(servedIfDurableIds)}, (marklessSsrRenderStateValues) => { ${allSharedComputedLines.join(' ')} });`,
+								]),
 					],
 		render: [
 		"marklessSsrRenderStateValues.set('prop:props',marklessSsrProps);",

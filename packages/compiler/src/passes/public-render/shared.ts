@@ -656,6 +656,20 @@ export function isPageSpaceGraphNodeId(graphNodeId: string): boolean {
 	return graphNodeId.startsWith('shared:') || graphNodeId.startsWith('storage:');
 }
 
+/** Whether a node is one for the whole page: shared() or storage(), but not a widget's own. */
+export function sharedPageNodes(
+	input: PublicRenderModuleInput,
+): (graphNodeId: string) => boolean {
+	const subtreeDefinitionIds = new Set(
+		input.semanticGraph.sharedDefinitions.flatMap((definition) =>
+			definition.scope === 'subtree' ? [definition.id] : [],
+		),
+	);
+	return (graphNodeId) =>
+		isPageSpaceGraphNodeId(graphNodeId) &&
+		!subtreeDefinitionIds.has(graphNodeId.slice(0, graphNodeId.lastIndexOf('/')));
+}
+
 /**
  * The collection every `@for` in a set of chunks reads.
  *
@@ -770,14 +784,7 @@ export function componentOwnedStateNodes(
 		input.semanticGraph,
 	);
 	// The module root may not be on the page, so a component reading a node no widget roots carries it too.
-	const subtreeDefinitionIds = new Set(
-		input.semanticGraph.sharedDefinitions.flatMap((definition) =>
-			definition.scope === 'subtree' ? [definition.id] : [],
-		),
-	);
-	const isSharedPageNode = (graphNodeId: string) =>
-		isPageSpaceGraphNodeId(graphNodeId) &&
-		!subtreeDefinitionIds.has(graphNodeId.slice(0, graphNodeId.lastIndexOf('/')));
+	const isSharedPageNode = sharedPageNodes(input);
 	const usedGraphNodeIds = graphReadClosure(
 		exportedComponentUses(input, componentName),
 		input.semanticGraph,
