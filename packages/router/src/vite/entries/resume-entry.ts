@@ -1,4 +1,8 @@
+import { buildFileGone } from '@markless/web/fns/build-file-gone';
 import { mdxResumeModules, tsrxResumeModules } from 'virtual:markless-router/dev-resume-modules';
+
+// A press whose file fails looks it up in the browser's record of files, which by default takes no more after 250.
+performance.setResourceTimingBufferSize(10_000);
 
 const routeResumeModules = new Map<unknown, Promise<unknown>>();
 
@@ -31,19 +35,11 @@ export async function resumeContainerEvent(input: {
 		) {
 			throw error;
 		}
-		// Firefox and WebKit also fail every file still loading once the visitor leaves by a link or a form, and a reload would cancel that: there the server says whether the file is gone.
-		// WebKit names no file. The route's own file then answers for all: it names the others by their hashes, so a deploy that removes one removes it too.
-		const url = /script failed/.test(failure)
-			? route?.resume?.[0]
-			: /error loading .*: (\S+)$/.exec(failure)?.[1];
-		if (
-			url &&
-			(await fetch(url, { method: 'HEAD', cache: 'no-store' }).then(
-				(answer) => answer.ok,
-				() => true,
-			))
-		)
-			throw error;
+		// Firefox and WebKit also fail every file still loading once the visitor leaves by a link or a form, and a reload would cancel that: there the browser's record of files tells a gone one from a dropped one.
+		// WebKit names no file, so any recorded file of the build can be the gone one: a file only a handler loads can be gone alone.
+		const named = /error loading .*: (\S+)$/.exec(failure)?.[1];
+		const url = named ?? (/script failed/.test(failure) ? route?.resume?.[0] : undefined);
+		if (url && !(await buildFileGone(url, !!named))) throw error;
 		sessionStorage.mlChunkReload = failure;
 		location.reload();
 	}

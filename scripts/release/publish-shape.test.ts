@@ -109,6 +109,21 @@ function expandPublishedTargets(
 	return stems.flatMap((stem) => published.map((path) => path.replaceAll('*', stem)));
 }
 
+/** Whether a published export answers `subpath`: by its own name, or by a `*` one whose source file is there. */
+function publishesSubpath(packageName: string, subpath: string): boolean {
+	const { exports: sources = {}, publishConfig } = readManifest(packageName);
+	const published = Object.keys(publishConfig?.exports ?? {});
+	if (published.includes(subpath)) return true;
+	const glob = published.find((key) => key.includes('*') && matchesGlob(subpath, key));
+	if (!glob) return false;
+	const [before = ''] = glob.split('*');
+	const stem = subpath.slice(before.length, subpath.length - (glob.length - before.length - 1));
+	const { packageDir } = releasePackagesByName.get(packageName)!;
+	return targetPaths(sources[glob] ?? {}).some((path) =>
+		existsSync(resolve(packageDir, path.replaceAll('*', stem))),
+	);
+}
+
 function staticImportSpecifiers(code: string): string[] {
 	const specifiers: string[] = [];
 	const importPattern = /(?:from\s*|^import\s*|\bimport\()\s*['"]([^'"]+)['"]/gm;
@@ -284,6 +299,13 @@ describe('publish manifest shape', () => {
 	// ../.. paths into unshipped src/). The full proof is the router-app
 	// tarball-consumer build in the release runbook; this is the cheap static
 	// form that runs on every test pass.
+	test('a published `*` export answers for the files its folder has, and for no other', () => {
+		expect(publishesSubpath('@markless/web', './shared-swap')).toBe(true);
+		expect(publishesSubpath('@markless/web', './fns/build-file-gone')).toBe(true);
+		expect(publishesSubpath('@markless/web', './fns/no-such-file')).toBe(false);
+		expect(publishesSubpath('@markless/web', './no-such-file')).toBe(false);
+	});
+
 	describe('router vite-plugin app-context entries survive publishing', () => {
 		const routerDir = resolve(repoRoot, 'packages', 'router');
 		const entriesDir = resolve(routerDir, 'src/vite/entries');
@@ -323,11 +345,9 @@ describe('publish manifest shape', () => {
 					const [, packageName, ...rest] = specifier.split('/');
 					const subpath = rest.length === 0 ? '.' : `./${rest.join('/')}`;
 					expect(
-						readManifest(`@markless/${packageName ?? ''}`).publishConfig?.exports?.[
-							subpath
-						],
+						publishesSubpath(`@markless/${packageName ?? ''}`, subpath),
 						`entries/${fileName} imports '${specifier}' but @markless/${packageName} publishes no ${subpath} export`,
-					).toBeDefined();
+					).toBe(true);
 				}
 			}
 		});

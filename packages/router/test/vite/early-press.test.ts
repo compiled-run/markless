@@ -172,6 +172,8 @@ async function holdingServer() {
 		const type = answer.headers.get('content-type') ?? '';
 		const body = await answer.text();
 		if (type.includes('javascript')) await scripts.opened;
+		// Only the script itself is held: the page's question whether the file is gone gets its answer.
+		if (request.url === pageFile && holdsPageFile && request.headers['sec-fetch-dest'] === 'script') return;
 		if (gone && request.url === pageFile) return response.writeHead(404).end();
 		response.writeHead(answer.status, { 'content-type': type });
 		pageFile ||= /"resume":\["([^"]+)"/.exec(body)?.[1] ?? '';
@@ -181,7 +183,6 @@ async function holdingServer() {
 			await document.opened;
 			return response.end(body.slice(at));
 		}
-		if (request.url === pageFile && request.method === 'GET' && holdsPageFile) return;
 		response.end(body);
 	});
 	await new Promise<void>((done) => server.listen(0, '127.0.0.1', done));
@@ -403,10 +404,12 @@ describe.each([
 
 	// The page is running and a press waits for its file when the visitor leaves: the browser drops that file, and that must not load the page again.
 	test.each([
-		['a form its guard lets go', '[data-go]', '**/plain?word=hat&by=go'],
-		['a link to another site', '[data-outside]', 'http://localhost:*/plain'],
-	])('%s pressed while the page file still loads leaves the page', async (_way, selector, target) => {
+		['a form its guard lets go', '[data-go]', '**/plain?word=hat&by=go', 'is still there'],
+		['a link to another site', '[data-outside]', 'http://localhost:*/plain', 'is still there'],
+		['a link to another site', '[data-outside]', 'http://localhost:*/plain', 'is gone'],
+	])('%s pressed while the page file still loads leaves the page (%s to %s, the file %s)', async (_way, selector, target, file) => {
 		await open('/guarded', async (page, server) => {
+			if (file === 'is gone') server.removePageFile();
 			server.sendDocument();
 			server.sendScriptsButPageFile();
 			await page.waitForLoadState('domcontentloaded');
@@ -435,5 +438,50 @@ describe.each([
 			await failed;
 			expect(loads()).toBe(2);
 		}, 'gone');
+	});
+
+	// What a page asks after a press fails: WebKit's failure names no file, so the browser's own record has to have it.
+	test('the browser has a script that answered 404 in its record when the import fails', async () => {
+		const answers: Record<string, string> = {
+			'/': '<link rel="modulepreload" crossorigin href="/preloaded.js"><p>page</p>',
+			'/outer.js': 'import "./inner.js";',
+			'/there-1.js': '',
+			'/there-2.js': '',
+		};
+		const server = createServer((request, response) => {
+			const body = answers[request.url!];
+			const type = request.url === '/' ? 'text/html' : 'text/javascript';
+			response.writeHead(body === undefined ? 404 : 200, { 'content-type': type }).end(body);
+		});
+		await new Promise<void>((done) => server.listen(0, '127.0.0.1', done));
+		const page = await browser!.newPage();
+		try {
+			await page.goto(`http://127.0.0.1:${(server.address() as AddressInfo).port}/`);
+			const recorded = await page.evaluate(async () => {
+				// Vitest rewrites an import() written here, and the page has no such helper.
+				const load = new Function('file', 'return import(file)') as (file: string) => Promise<unknown>;
+				const entries = () => performance.getEntriesByType('resource') as PerformanceResourceTiming[];
+				const statuses = async (file: string, missing = file) => {
+					await load(file).catch(() => {});
+					const found = entries().filter((entry) => entry.name.endsWith(missing));
+					return found.length ? (found.at(-1)!.responseStatus ?? 'not told') : 'no entry';
+				};
+				const alone = await statuses('/alone.js');
+				const inner = await statuses('/outer.js', '/inner.js');
+				const preloaded = await statuses('/preloaded.js');
+				// A full record takes no more until the page raises its limit.
+				performance.setResourceTimingBufferSize(entries().length + 1);
+				await load('/there-1.js');
+				await load('/there-2.js');
+				performance.setResourceTimingBufferSize(10_000);
+				return { alone, inner, preloaded, afterFull: await statuses('/after-full.js') };
+			});
+			const kept = expect.toBeOneOf([404, 'not told']);
+			expect(recorded).toEqual({ alone: kept, inner: kept, preloaded: kept, afterFull: kept });
+		} finally {
+			await page.close();
+			server.closeAllConnections();
+			await new Promise((done) => server.close(done));
+		}
 	});
 });
