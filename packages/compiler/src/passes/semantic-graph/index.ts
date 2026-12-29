@@ -1,5 +1,6 @@
 import { markUnshownBrowserWrites } from './browser-object-writes.ts';
 import { collectBodyTimers } from './body-timers.ts';
+import { collectElementNesting } from './element-nesting.ts';
 import { collectIgnoredPageTitles } from './page-titles.ts';
 import { collectStorageLookups } from './storage-lookup.ts';
 import { collectServedValueReads, componentPropReadsOf, propReadsField } from './served-value-reads.ts';
@@ -156,6 +157,7 @@ import { collectAwaitedInBody } from './awaited-in-body.ts';
 import { collectBodyStateChanges, inlineNestedTemplateLocals, reportShownChangesNotRepeated } from './render-local-inline.ts';
 import { readsHidingName } from './row-body-names.ts';
 import { collectComponentsWithoutBlock } from './component-without-block.ts';
+import { collectLooseElements } from './loose-elements.ts';
 import { collectDirectEvalDiagnostics } from './direct-eval.ts';
 import { collectMarkupInCode, collectMarkupOutsideComponents, holdsMarkup } from './markup-in-code.ts';
 import { collectRenderPropCallDiagnostics } from './render-prop-calls.ts';
@@ -263,6 +265,8 @@ export function buildSemanticGraphSync(input: SemanticGraphInput): SemanticGraph
 		collectModuleScopeGraphCreation(statement, state);
 		collectSubmoduleDiagnostics(statement, state);
 	}
+
+	graph.diagnostics.push(...collectLooseElements({ statements, source: state.source, filename: input.filename }));
 
 	collectSharedDefinitionDependencies(statements, state);
 	collectSharedFactoryGraph(statements, state, walk);
@@ -539,6 +543,17 @@ export function buildSemanticGraphSync(input: SemanticGraphInput): SemanticGraph
 		...graph.components.flatMap((component) => [component.exportName, ...(component.otherExportNames ?? [])]),
 		...graph.moduleGraphInterface.exports.map((entry) => entry.exportName),
 	]);
+	const nesting =
+		state.target === 'web'
+			? collectElementNesting({
+					program,
+					source: input.source,
+					filename: input.filename,
+					componentEdges: graph.componentEdges,
+					importedModuleInterfaces: input.importedModuleInterfaces,
+				})
+			: undefined;
+	graph.diagnostics.push(...(nesting?.diagnostics ?? []));
 	const otherExports = state
 		.semantic()
 		.exports.filter((entry) => !entry.typeOnly && !entry.specifier)
@@ -627,6 +642,7 @@ export function buildSemanticGraphSync(input: SemanticGraphInput): SemanticGraph
 						...(childrenAlways.component(component.name)
 							? { childrenAlwaysRendered: true as const }
 							: {}),
+						...nesting?.fields(component.name),
 						...projectionPlacementFields({
 							chunks: graph.markup.chunks,
 							branchSites: graph.branchSites,
