@@ -25,6 +25,7 @@ import type {
 	ResumeAsyncBoundaryPayload,
 	ResumeDispatchOptions,
 } from './resume-types.ts';
+import type { DrawnPage } from './resume-behaviors.ts';
 import type { ResumeRuntime, ResumeRuntimeInput, ResumeSymbol } from './resume.ts';
 import type { RowBehaviorsRoot } from './fns/row-behaviors.ts';
 import type { BrowserDrawnRoot } from './fns/late-cancel.ts';
@@ -300,18 +301,20 @@ export async function renderCsrRuntime(input: {
 	) as CsrRenderContainer;
 	if ((await input.mount?.(container)) === false || disposed) return container;
 	rowsMounted?.();
-	cleanup.push(...(await activateBehaviorsOnMount(output, view, output.loadBehaviorSymbol ?? loadSymbol)));
-	// Taken away while they started.
-	if (disposed) for (const release of cleanup.splice(0).reverse()) release();
-	else {
-		for (const hostNodeId of new Set(graphBehaviors.map((behavior) => behavior.hostNodeId)))
-			await (await demandRuntime()).activateBehaviors(hostNodeId, { again: false });
-		if (
-			(typeof __MARKLESS_ROW_BEHAVIORS__ === 'undefined' || __MARKLESS_ROW_BEHAVIORS__) &&
-			view.keyedRepeats?.some((repeat) => repeat.rowBehaviors)
-		)
-			await demandRuntime();
+	await activateBehaviorsOnMount(output, view, output.loadBehaviorSymbol ?? loadSymbol, {
+		cleanup,
+		isGone: () => disposed,
+	});
+	for (const hostNodeId of new Set(graphBehaviors.map((behavior) => behavior.hostNodeId))) {
+		if (disposed) break;
+		await (await demandRuntime()).activateBehaviors(hostNodeId, { again: false });
 	}
+	if (
+		!disposed &&
+		(typeof __MARKLESS_ROW_BEHAVIORS__ === 'undefined' || __MARKLESS_ROW_BEHAVIORS__) &&
+		view.keyedRepeats?.some((repeat) => repeat.rowBehaviors)
+	)
+		await demandRuntime();
 	return container;
 }
 
@@ -348,11 +351,12 @@ async function activateBehaviorsOnMount(
 	output: CsrRenderOutput,
 	view: ProtocolViewPayload,
 	loadSymbol: ResumeRuntimeInput['loadSymbol'],
-): Promise<Array<() => void>> {
+	page: DrawnPage,
+): Promise<void> {
 	const runsOnce = view.behaviors.some((behavior) => behavior.symbolId && !behavior.usesGraph);
-	if (!runsOnce) return [];
+	if (!runsOnce) return;
 	const behaviors = await (globalThis as BehaviorsHost).__marklessBehaviors!();
-	return behaviors.activateAuthoredBehaviors(output, view, loadSymbol);
+	await behaviors.activateAuthoredBehaviors(output, view, loadSymbol, page);
 }
 
 async function marklessLogCsrSummary(): Promise<void> {

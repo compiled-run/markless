@@ -5,5 +5,5 @@ import { callbackLoader } from './callback-loader.ts';
 export const createBehaviorRuntime: typeof behaviors.createBehaviorRuntime = (input) =>
 	behaviors.createBehaviorRuntime({ ...input, loadSymbol: callbackLoader(input.loadSymbol, input) });
 
-export const activateAuthoredBehaviors: typeof behaviors.activateAuthoredBehaviors = (output, view, loadSymbol) =>
-	behaviors.activateAuthoredBehaviors(output, view, callbackLoader(loadSymbol));
+export const activateAuthoredBehaviors: typeof behaviors.activateAuthoredBehaviors = (output, view, loadSymbol, page) =>
+	behaviors.activateAuthoredBehaviors(output, view, callbackLoader(loadSymbol), page);

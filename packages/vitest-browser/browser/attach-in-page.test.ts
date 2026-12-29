@@ -2,6 +2,7 @@ import { render as mountPage } from '@markless/web/render';
 import { afterEach, expect, onTestFinished, test } from 'vitest';
 import { cleanup, render, renderSSR } from '../src/index.ts';
 import Fixed from './attach-in-page/fixed.tsui';
+import LeftEarly from './attach-in-page/left-early.tsui';
 import OneRoot from './attach-in-page/one-root.tsui';
 import PressedEarly from './attach-in-page/pressed-early.tsui';
 import Rows from './attach-in-page/rows.tsui';
@@ -82,4 +83,25 @@ test('attach never runs on a page that was called off before it was shown', asyn
 	const { page, target } = await heldPage(Fixed, false);
 	expect(target.childNodes.length).toBe(0);
 	expect((page.root as unknown as Element).querySelector('[data-seen]')).toBe(null);
+});
+
+test('a page taken away while its attaches start cleans up at once and starts no more of them', async () => {
+	const target = document.createElement('div');
+	document.body.append(target);
+	onTestFinished(() => target.remove());
+	let dispose: (() => void) | undefined;
+	const mounting = mountPage(LeftEarly as never, {
+		target,
+		beforeMount: ({ runtime }) => void (dispose = (runtime as { dispose(): void }).dispose),
+	});
+	await expect.poll(() => target.querySelector('i')?.textContent).toBe('waiting');
+	const [first, second, third] = ['b', 'i', 'u'].map((tag) => target.querySelector(tag)!);
+	expect(first!.textContent).toBe('on');
+
+	dispose!();
+	target.replaceChildren();
+	expect(first!.textContent).toBe('off');
+	second!.dispatchEvent(new Event('go'));
+	await mounting;
+	expect([second!.textContent, third!.textContent]).toEqual(['off', 'third']);
 });
