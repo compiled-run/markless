@@ -887,7 +887,10 @@ export function createRuntimeGraph(input: RuntimeGraphInput): RuntimeGraph {
 						for (const landed of await Promise.allSettled(landing))
 							if (landed.status === 'rejected') failures.push(landed.reason);
 					}
-					if (failures.length > 0) throw failures[0];
+					if (failures.length > 0) {
+						await notifyJournalListeners().catch((error: unknown) => failures.push(error));
+						throw failures[0];
+					}
 				}
 			} finally {
 				try {

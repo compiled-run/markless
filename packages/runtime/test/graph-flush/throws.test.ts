@@ -70,6 +70,29 @@ test('a subscription that throws synchronously rejects the promise flush() retur
 	expect(log).toEqual(['run:2']);
 });
 
+test('a subscription that throws leaves the change of another one on time, and its own error first', async () => {
+	const boom = new Error('subscription boom');
+	const { graph } = graphWithLog();
+	graph.subscribe({
+		id: 'throws:a',
+		graphNodeId: 'state:a',
+		run() {
+			throw boom;
+		},
+	});
+	const landed: unknown[] = [];
+	graph.subscribeJournal((entries) => {
+		landed.push(...entries.map((entry) => (entry as { value?: unknown }).value));
+		throw new Error('listener boom');
+	});
+
+	graph.write({ graphNodeId: 'state:a', value: 1 });
+	await expect(graph.flush()).rejects.toBe(boom);
+
+	expect(landed).toEqual([1]);
+	expect(graph.peekFlushPhase!()).toBe(IDLE);
+});
+
 test('settleBaselines throwing at the pass end surfaces its own error and leaves the flush idle', async () => {
 	const boom = new Error('baseline boom');
 	let settles = 0;
