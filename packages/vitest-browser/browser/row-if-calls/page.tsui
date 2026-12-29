@@ -1,0 +1,66 @@
+import { state } from '@markless/core';
+
+function Direct() @{
+	let s = state({ open: true, list: [1, 2] });
+	<div>
+		<ul data-direct>@for (const spot of s.list; key spot) { <li>@if (s.open && spot > 1) { <b>up</b> } @else { <i>down</i> }</li> }</ul>
+		<button data-press-direct onClick={() => { s.open = !s.open; }}>direct</button>
+	</div>
+}
+
+function Stated() @{
+	let s = state({ open: true, list: [1, 2] });
+	function up(spot: number) { return s.open && spot > 1; }
+	<div>
+		<ul data-stated>@for (const spot of s.list; key spot) { <li>@if (up(spot)) { <b>up</b> } @else { <i>down</i> }</li> }</ul>
+		<button data-press-stated onClick={() => { s.open = !s.open; }}>stated</button>
+	</div>
+}
+
+function Plain() @{
+	let list = state([1, 2]);
+	function up(spot: number) { return spot > 1; }
+	<div>
+		<ul data-plain>@for (const spot of list; key spot) { <li>@if (up(spot)) { <b>up</b> } @else { <i>down</i> }</li> }</ul>
+		<button data-press-plain onClick={() => { list.push(3); }}>plain</button>
+	</div>
+}
+
+function Chained() @{
+	let s = state({ size: 1, list: [1, 2] });
+	function big(spot: number) { return s.size + spot > 3; }
+	const middle = (spot: number) => s.size + spot === 3;
+	<div>
+		<ul data-chained>@for (const spot of s.list; key spot) { <li>@if (big(spot)) { <b>big</b> } @else if (middle(spot)) { <u>mid</u> } @else { <i>low</i> }</li> }</ul>
+		<button data-press-chained onClick={() => { s.size++; }}>chained</button>
+	</div>
+}
+
+function Switched() @{
+	let s = state({ kind: 'a', list: [1, 2] });
+	function kindOf(spot: number) { return s.kind + spot; }
+	<div>
+		<ul data-switched>@for (const spot of s.list; key spot) { <li>@switch (kindOf(spot)) { @case 'a1': { <b>first</b> } @case 'b2': { <u>second</u> } @default: { <i>none</i> } }</li> }</ul>
+		<button data-press-switched onClick={() => { s.kind = 'b'; }}>switched</button>
+	</div>
+}
+
+function Outside() @{
+	let s = state({ open: true });
+	function up() { return s.open; }
+	<div>
+		<p data-outside><span>@if (up()) { <b>up</b> } @else { <i>down</i> }</span></p>
+		<button data-press-outside onClick={() => { s.open = !s.open; }}>outside</button>
+	</div>
+}
+
+export default function RowIfCalls() @{
+	<main>
+		<Direct />
+		<Stated />
+		<Plain />
+		<Chained />
+		<Switched />
+		<Outside />
+	</main>
+}

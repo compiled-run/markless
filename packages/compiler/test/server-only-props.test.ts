@@ -322,6 +322,7 @@ import { state } from '@markless/core';
 function Row({ id, own }: { id: string; own: boolean }) @{ <p>{id}@if (own) { <i>own</i> }</p> }
 export default function Invoice({ http }: { http: { request: Request } }) @{
 	const own = ${value};
+	const mine = (id: string) => own && id !== '';
 	let items = ${list};
 	<main>
 		<button onClick={() => { items = [...items, { id: 'b' }]; }}>add</button>
@@ -333,6 +334,7 @@ const signedIn = `http.request.headers.get('cookie') !== null`;
 
 test.for([
 	['the @if', '<p>{item.id}@if (own) { <i>own</i> }</p>', 'the @if of a row'],
+	['the @if through a function', '<p>{item.id}@if (mine(item.id)) { <i>own</i> }</p>', 'the @if of a row'],
 	['a component prop', '<Row id={item.id} own={own} />', 'a prop of a component in a row'],
 ])('%s of a row the browser builds may not read a server-only prop', async ([, row, role]) => {
 	const { diagnostics } = await serverOnlyDiagnostics(rowPage(row!, signedIn));

@@ -73,7 +73,8 @@ export function checkServerOnlyProps(input: PublicRenderModuleInput): ServerOnly
 		const component = serverOnlyComponent(input, prop);
 		if (!component) return [];
 		const symbols = symbolReads(input, component);
-		const seeds = payloadSeedReads(input, component, symbols.length > 0);
+		const rows = rowReads(input, component);
+		const seeds = payloadSeedReads(input, component, symbols.length > 0 || rows.length > 0);
 		const reads = [
 			...symbols.filter((symbol) => !seeds.some((seed) => readsHanded(symbol, seed))),
 			...seeds.map((seed): BrowserRead => {
@@ -82,7 +83,7 @@ export function checkServerOnlyProps(input: PublicRenderModuleInput): ServerOnly
 				const readIn = code.role.replace(' that re-runs in the browser', '');
 				return { ...seed, span: code.span, symbolId: code.symbolId, readIn };
 			}),
-			...rowReads(input, component),
+			...rows,
 		];
 		const seen = new Set<string>();
 		return reads.flatMap((read) => {
