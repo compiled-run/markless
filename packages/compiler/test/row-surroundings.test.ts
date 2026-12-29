@@ -33,8 +33,8 @@ async function surroundings(body: string) {
 		`import { state } from '@markless/core';
 import { Card, Help, Root } from './field.tsui';
 export default function Page() @{
-	const rows = state([{ id: 'a', bad: false }]);
-	<main><button onClick={() => { rows.push({ id: 'b', bad: true }); for (const row of rows) row.bad = !row.bad; }}>Go</button>${body}</main>
+	const rows = state([{ id: 'a', bad: false, parts: ['one'] }]);
+	<main><button onClick={() => { rows.push({ id: 'b', bad: true, parts: ['two'] }); for (const row of rows) row.bad = !row.bad; }}>Go</button>${body}</main>
 }`,
 		{ './field.tsui': moduleGraphInterface },
 	);
@@ -58,6 +58,11 @@ test.each([
 	[
 		'a block of a row in a card, in a widget around the list',
 		`<Root><div>${ROWS} { <section><Card>{row.id}</Card><Card>@if (row.bad) { <Help>Bad</Help> }</Card></section> }</div></Root>`,
+		[[false, 'Root'], [true, 'Card', 'Root'], [true, 'Card', 'Root']],
+	],
+	[
+		'a block of a row that holds a list too, in a card, in a widget around the list',
+		`<Root><div>${ROWS} { <section><Card>@if (row.bad) { <Help>Bad</Help> }</Card><ul>@for (const part of row.parts; key part) { <li>{part}</li> }</ul></section> }</div></Root>`,
 		[[false, 'Root'], [true, 'Card', 'Root'], [true, 'Card', 'Root']],
 	],
 	['a card alone around a row', `<Card><ul>${ROWS} { <li><Card>{row.id}</Card><Card>{row.id}</Card></li> }</ul></Card>`, []],
@@ -115,6 +120,55 @@ test.each([
 test('a component between a block and the part passes the part on, and only the one with the block looks around', async () => {
 	expect(await looksAround('<Root>@if (open) { <Note /> }</Root>', 'function Note() @{ <Card><Help>Bad</Help></Card> }')).toEqual(['Page']);
 	expect(await looksAround('<Root><Note open={open} /></Root>', 'function Note({ open }: { open: boolean }) @{ <div>@if (open) { <Help>Bad</Help> }</div> }')).toEqual(['Note']);
+});
+
+test('of two components that place each other, each passes on the part only one of them writes', async () => {
+	const { moduleGraphInterface: field_ } = await field;
+	const loop = await compile(
+		'src/loop.tsui',
+		`import { Help } from './field.tsui';
+export function First({ deep }: { deep: boolean }) @{ <div><Help>Bad</Help>@if (deep) { <Second deep={false} /> }</div> }
+export function Second({ deep }: { deep: boolean }) @{ <div>@if (deep) { <First deep={false} /> }</div> }`,
+		{ './field.tsui': field_ },
+	);
+	const page = (name: string) =>
+		compile(
+			'src/page.tsui',
+			`import { state } from '@markless/core';
+import { Root } from './field.tsui';
+import { ${name} } from './loop.tsui';
+export default function Page() @{
+	let open = state(false);
+	<main><button onClick={() => { open = !open; }}>Go</button><Root>@if (open) { <${name} deep={true} /> }</Root></main>
+}`,
+			{ './field.tsui': field_, './loop.tsui': loop.moduleGraphInterface },
+		);
+	for (const name of ['First', 'Second']) {
+		const { publicRenderModule } = await page(name);
+		expect(publicRenderModule.componentDefinitions.map(({ partsDrawnLater }) => partsDrawnLater !== undefined)).toEqual([true]);
+	}
+});
+
+test('a press that draws a part in a block of a @try names what that part needs', async () => {
+	const { moduleGraphInterface } = await field;
+	const { runtimeDemandMap } = await compile(
+		'src/page.tsui',
+		`import { state } from '@markless/core';
+import { Help, Root } from './field.tsui';
+
+export default function Page() @{
+	let open = state(false);
+	let other = state(0);
+	const said = state(async () => (await fetch('/said')).text());
+	<main>
+		<button onClick={() => { open = !open; }}>Open</button>
+		<button onClick={() => { other++; }}>{other}</button>
+		<Root>@try { <div><b>{said}</b>@if (open) { <Help>Bad</Help> }</div> } @pending { <i>Wait</i> }</Root>
+	</main>
+}`,
+		{ './field.tsui': moduleGraphInterface },
+	);
+	expect(runtimeDemandMap.actions.map(({ runtimeModuleIds }) => runtimeModuleIds.includes('web/fns/stands-in'))).toEqual([true, false]);
 });
 
 test('a press names what a later part needs only when it draws that part itself', async () => {

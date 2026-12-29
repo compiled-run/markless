@@ -20,7 +20,9 @@ export function rowSurroundings(input: {
 	readonly instanceSegment: (edge: SemanticComponentEdge) => string;
 }): Readonly<Record<string, RowSurroundings>> | undefined {
 	const holderOf = new Map<string, { readonly chunkId: string; readonly edge?: SemanticComponentEdge }>();
-	for (const chunk of input.chunks)
+	for (const chunk of input.chunks) {
+		// A listless copy holds what its original does, and nothing holds the copy.
+		if (chunk.id !== authored(chunk.id)) continue;
 		for (const slot of chunk.slots) {
 			const edge =
 				slot.kind === 'child-component'
@@ -28,6 +30,7 @@ export function rowSurroundings(input: {
 					: undefined;
 			for (const nested of nestedChunkIds(slot)) holderOf.set(nested, { chunkId: chunk.id, ...(edge && { edge }) });
 		}
+	}
 	const givesOwnIds = input.edges.some(input.givesOwnId);
 	const found: Record<string, RowSurroundings> = {};
 	const note = (drawnId: string, rowChunkId?: string) => {

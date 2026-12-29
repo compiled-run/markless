@@ -141,14 +141,26 @@ export function collectOwnIds(graph: Graph, importedModuleInterfaces: ImportedIn
 
 	const namedBy = (edge: SemanticComponentEdge): ReadonlyArray<string> =>
 		edge.importSource ? (imported(edge)?.namesElements ?? []) : namesElements(edge.childComponentName);
-	const namesElements = perComponent((componentName): string[] => [
-		...new Set([
-			...chunks.flatMap((chunk) => (chunk.componentName === componentName ? sharedHandlesOf(chunk) : [])),
-			...graph.componentEdges.flatMap((edge) =>
-				edge.parentComponentName === componentName ? namedBy(edge).filter((handle) => reachesCaller(edge, handle)) : [],
-			),
-		]),
-	]);
+	const named = new Map<string, Set<string>>();
+	function namesElements(componentName: string): ReadonlyArray<string> {
+		if (named.size === 0) {
+			for (const name of [...chunks.map((chunk) => chunk.componentName), ...graph.componentEdges.map((edge) => edge.parentComponentName)]) named.set(name, new Set());
+			for (const chunk of chunks) for (const handle of sharedHandlesOf(chunk)) named.get(chunk.componentName)!.add(handle);
+			// Until nothing is added, so components that place each other all pass on the whole of it.
+			for (let grew = true; grew; ) {
+				grew = false;
+				for (const edge of graph.componentEdges) {
+					const known = named.get(edge.parentComponentName)!;
+					for (const handle of namedBy(edge)) {
+						if (known.has(handle) || !reachesCaller(edge, handle)) continue;
+						known.add(handle);
+						grew = true;
+					}
+				}
+			}
+		}
+		return [...(named.get(componentName) ?? [])];
+	}
 
 	const heldBy = new Map(
 		chunks.flatMap((chunk) =>

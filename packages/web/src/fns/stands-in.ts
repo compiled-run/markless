@@ -99,8 +99,10 @@ function handedDown(place: DrawnAlone, seeds?: ReadonlyMap<string, unknown>): Re
 	for (const handle of namedElementHandlesOf(surface, componentName)) {
 		const definitionId = sharedDefinitionIdOf(handle),
 			rootPath = roots.get(definitionId);
-		if (rootPath && !(rootPath.length > place.path.length && rootPath.startsWith(place.path)))
-			named.set(marklessElementBoundKey(named.get(marklessWidgetInstanceKey(definitionId)), handle), true);
+		if (!rootPath || (rootPath.length > place.path.length && rootPath.startsWith(place.path))) continue;
+		const key = marklessElementBoundKey(named.get(marklessWidgetInstanceKey(definitionId)), handle);
+		// An id its author gave it stays.
+		if (!named.has(key)) named.set(key, true);
 	}
 	return named;
 }

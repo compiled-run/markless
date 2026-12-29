@@ -2,6 +2,7 @@ import { cleanup, render, renderSSR } from '../../src/index.ts';
 import { afterEach, expect, test } from 'vitest';
 import Insets from './insets.tsui';
 import Near from './near.tsui';
+import OwnIdRows from './own-id-rows.tsui';
 import OwnIds from './own-ids.tsui';
 import Page from './page.tsui';
 
@@ -69,6 +70,24 @@ for (const mode of ['CSR', 'SSR']) {
 			'help-b',
 			'plain-help',
 		]);
+	});
+
+	test(`${mode}: also from a list row, when the element that has the id stands beside the list`, async () => {
+		await (mode === 'CSR' ? render(OwnIdRows) : renderSSR(OwnIdRows));
+		const named = () =>
+			['single', 'several', 'listed'].map((name) =>
+				[...document.querySelectorAll<HTMLLabelElement>(`[data-root=${name}] label`)].map((label) => label.htmlFor),
+			);
+		const want = (single: number, listed: number) => [
+			Array(single).fill('single-in'),
+			Array(single * 2).fill('several-in'),
+			Array(listed).fill('listed-in'),
+		];
+		expect(named()).toEqual(want(1, 0));
+		press('[data-turn]');
+		await expect.poll(named).toEqual(want(2, 2));
+		press('[data-turn]');
+		await expect.poll(named).toEqual(want(3, 1));
 	});
 
 	test(`${mode}: a component that starts a widget finds its own and the one around it`, async () => {

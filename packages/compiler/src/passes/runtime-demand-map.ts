@@ -1781,7 +1781,9 @@ type DrawsLater = {
 		readonly testReads?: ReadonlyArray<AffectedRead>;
 		readonly contentReads?: ReadonlyArray<AffectedRead>;
 		readonly armRecords?: ReadonlyArray<DrawsLater>;
+		readonly servedArmRecords?: DrawsLater;
 	}>;
+	readonly asyncBoundaries?: ReadonlyArray<{ readonly armRecords?: DrawsLater | ReadonlyArray<DrawsLater> }>;
 };
 
 // Resume start wires every record kind the page holds, whichever action dispatches first.
@@ -2142,8 +2144,9 @@ function consequenceReach(
 		(set.branches ?? []).some(
 			(branch) =>
 				(!!branch.id && scope.partsDrawnLater.has(branch.id) && (reads(branch.testReads) || reads(branch.contentReads))) ||
-				(branch.armRecords ?? []).some(drawsPart),
-		) || (set.keyedRepeats ?? []).some((repeat) => scope.partsDrawnLater.has(repeat.id) && !!repeat.collectionGraphNodeId && repeatMoves(repeat));
+				(branch.armRecords ?? []).some(drawsPart) ||
+				(!!branch.servedArmRecords && drawsPart(branch.servedArmRecords)),
+		) || (set.asyncBoundaries ?? []).some((boundary) => [boundary.armRecords ?? []].flat().some(drawsPart)) || (set.keyedRepeats ?? []).some((repeat) => scope.partsDrawnLater.has(repeat.id) && !!repeat.collectionGraphNodeId && repeatMoves(repeat));
 	if (affected.size > 0 && scope.partsDrawnLater.size > 0 && drawsPart(view)) {
 		for (const moduleId of PARTS_DRAWN_LATER) parts.runtimeModuleIds.add(moduleId);
 		noteDrawnPart?.();
