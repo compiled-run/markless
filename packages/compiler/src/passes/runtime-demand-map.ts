@@ -158,7 +158,7 @@ const ROW_COMPONENT_MINT = ['web/fns/row-component-mint', ...ARM_COMMIT];
 const ROW_SLOT_MINT = ['web/fns/row-slot-mint'];
 // Per-enclosing-row wiring, folded only into a repeat written inside another's rows.
 const NESTED_REPEATS = ['web/fns/nested-repeats'];
-// The same wiring for component rows nested in a row the browser renders whole, which lands after its write.
+// The same wiring for component rows nested in rows that land after their write.
 const NESTED_PART_ROWS = ['web/fns/nested-part-rows'];
 // Arms of a row's own @if that render a component, drawn when page state picks them.
 const ROW_ARM_MINT = ['web/fns/row-arm-mint'];
@@ -193,15 +193,18 @@ type NestingRecord = {
 	readonly id: string;
 	readonly enclosingRow?: { readonly repeatId: string };
 	readonly rowComponent?: { readonly rowChunkId?: string };
+	readonly collectionGraphNodeId?: string;
 };
-/** Whether a repeat's component rows stand in rows the browser renders whole. */
+/** Whether a repeat's component rows stand in rows that land after their write: rows the browser renders whole, or of a list no handler writes itself. */
 export const nestsPartRows = (
 	record: NestingRecord,
 	records: ReadonlyArray<NestingRecord>,
 ): boolean =>
 	!!record.rowComponent &&
 	records.some(
-		(outer) => outer.id === record.enclosingRow?.repeatId && !!outer.rowComponent?.rowChunkId,
+		(outer) =>
+			outer.id === record.enclosingRow?.repeatId &&
+			(!!outer.rowComponent?.rowChunkId || !outer.collectionGraphNodeId?.startsWith('state:')),
 	);
 const armsHoldLists = (branches: ReadonlyArray<Pick<ProtocolArmBranchRecord, 'armRecords'>>) =>
 	branches.some((branch) => branch.armRecords?.some((arm) => arm.repeatParents));

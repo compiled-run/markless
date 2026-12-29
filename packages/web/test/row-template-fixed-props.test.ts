@@ -92,3 +92,21 @@ test('an @empty arm always stands, reading a prop with no live route from the ch
 	);
 	expect(mapped?.emptyArm?.textSlots).toEqual([{ path: [0, 1], graphNodeId: 'c0:prop:props', graphPath: ['tag'] }]);
 });
+
+test('a row that reads one member of a prop still routes the prop itself, since its reader adds the member', () => {
+	const mapped = (reads: ReadonlyArray<object>, prop: object) =>
+		marklessCsrRemapChildKeyedRepeat(
+			{ ...repeat, rowTemplate: { html: '<li></li>', componentName: 'Names', textSlots: [{ path: [0], source: 'label + item.name', reads }] } } as never,
+			[items, prop] as never,
+			'c0:',
+			'c0:',
+		)?.propRoutes;
+	const whole = [{ graphNodeId: 'prop:props', path: ['card', 'label'] }];
+	const named = [{ graphNodeId: 'prop:card', path: ['label'] }];
+	const live = { name: 'card', graphNodeId: 'state:cards', path: ['first'] };
+	const item = { name: 'card', kind: 'opaque', rowItem: true };
+	expect(mapped(whole, live)).toEqual([{ name: 'card', graphNodeId: 'state:cards', path: ['first'] }]);
+	expect(mapped(named, live)).toEqual([{ name: 'card', graphNodeId: 'state:cards', path: ['first'] }]);
+	expect(mapped(whole, item)).toEqual([{ name: 'card', graphNodeId: 'c0:prop:props', path: ['card'] }]);
+	expect(mapped(named, item)).toEqual([{ name: 'card', graphNodeId: 'c0:prop:card', path: [] }]);
+});
