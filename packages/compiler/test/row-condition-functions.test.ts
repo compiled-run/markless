@@ -23,6 +23,9 @@ export function Rows() @{
 			name,
 			reads.map(({ graphNodeId, path }) => [graphNodeId, ...path].join('.')),
 		]),
+		unfollowed: result.semanticGraph.rowLocalReads
+			?.filter((entry) => entry.unfollowed)
+			.map(({ name }) => name),
 		diagnostics: [
 			...result.semanticGraph.diagnostics,
 			...result.stateLowering.diagnostics,
@@ -60,6 +63,34 @@ test.each([
 			<b>{label(spot)}</b>`,
 	);
 
+	expect(reads).toContainEqual(['label', ['state:s.open']]);
+});
+
+const two = (first: string, second: string) =>
+	[first, second].map((row) => `<ol>@for (const inner of s.list; key inner) { ${row} }</ol>`).join('');
+const NO_DEFINITION = '<i>{(label ?? 7) + inner}</i>';
+const LOOSE_CONST = 'const label = (limit ?? 7) + inner; <i>{label + 1}</i>';
+
+test.each([
+	[two('const label = inner * 2; <i>{label + 1}</i>', NO_DEFINITION)],
+	[two(NO_DEFINITION, 'const label = inner * 2; <i>{label + 1}</i>')],
+])('a local with no definition stays unfollowed beside a row const of the same name: %s', async (row) => {
+	const { unfollowed, diagnostics } = await compile('let label: number | undefined;', row);
+
+	expect(unfollowed).toEqual(['label']);
+	expect(diagnostics).toContainEqual(['MARKLESS_ROW_VALUE_LOCAL_UNFOLLOWED', 'warning']);
+});
+
+test.each([
+	[two(LOOSE_CONST, '<b>{label(inner)}</b>')],
+	[two('<b>{label(inner)}</b>', LOOSE_CONST)],
+])('a function is followed beside a row const of the same name that cannot be: %s', async (row) => {
+	const { reads, unfollowed } = await compile(
+		'const label = (spot: number) => `${s.open} ${spot}`;\n\tlet limit: number | undefined;',
+		row,
+	);
+
+	expect(unfollowed).toEqual(['limit']);
 	expect(reads).toContainEqual(['label', ['state:s.open']]);
 });
 

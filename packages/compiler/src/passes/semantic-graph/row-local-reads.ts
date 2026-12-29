@@ -39,21 +39,32 @@ export function collectRowLocalReads(
 		const definition = declared && definitionOf(declared, semantic);
 		const spliced = definition && definition !== 'row' && insideRowBody(definition, semantic);
 		if (spliced) collectRowLocalReads(definition, state, position, followed);
-		const recorded = (state.recordedRowLocals ??= new Set());
+		const recorded = (state.recordedRowLocals ??= new Map());
 		if (recorded.has(symbolId)) continue;
 		const reads: SemanticGraphDependency[] = [];
 		const unfollowed = followLocal(symbolId, state, new Set([symbolId]), reads);
 		if (!unfollowed || position !== 'condition') {
-			recorded.add(symbolId);
-			// Rows look a name up by its text, so two locals spelled alike share one entry.
+			recorded.set(symbolId, {
+				componentName,
+				name,
+				reads,
+				...(unfollowed ? { unfollowed: true as const } : {}),
+				...(spliced ? { inRow: true as const } : {}),
+			});
+			// Rows look names up by text; a row's own const is written out in place, so a local outside the row decides for both.
+			const alike = [...recorded.values()].filter(
+				(local) => local.componentName === componentName && local.name === name,
+			);
+			const outside = alike.filter((local) => !local.inRow);
 			const at = entries.findIndex((entry) => entry.componentName === componentName && entry.name === name);
-			const alike = entries[at];
 			entries.splice(at < 0 ? entries.length : at, 1, {
 				componentName,
 				name,
-				reads: unique([...(alike?.reads ?? []), ...reads]),
-				...((alike ? alike.unfollowed : unfollowed) ? { unfollowed: true as const } : {}),
-				...(spliced || alike?.inRow ? { inRow: true as const } : {}),
+				reads: unique(alike.flatMap((local) => local.reads)),
+				...((outside.length > 0 ? outside : alike).some((local) => local.unfollowed)
+					? { unfollowed: true as const }
+					: {}),
+				...(outside.length < alike.length ? { inRow: true as const } : {}),
 			});
 		}
 		if (unfollowed && position !== 'component-prop' && !spliced)

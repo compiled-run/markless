@@ -247,7 +247,7 @@ export type WalkState = {
 	currentBranchSiteIds: string[];
 	currentBranchArms: SemanticBranchArm[];
 	currentKeyedRepeatScopeIds: string[];
-	recordedRowLocals?: Set<number>;
+	recordedRowLocals?: Map<number, SemanticRowLocalReads>;
 	/** Source span of each keyed repeat's item declaration, by repeat id. */
 	readonly keyedRepeatItemSpans: Map<string, { readonly start: number; readonly end: number }>;
 	/** The `index` identifier and collection expression of each keyed repeat that declares an index, by repeat id. */
