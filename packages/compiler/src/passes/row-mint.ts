@@ -686,7 +686,7 @@ export function expressionSlotValue(
 	const reads = authoredExpressionReads(source, graph, componentName, rowNames);
 	if (!reads) return null;
 	// Followed later, it would undo a choice the select has not told the state yet.
-	if (slot.kind === 'attribute' && slot.selectedOption) return { source };
+	if (slot.kind === 'attribute' && (slot.selectedOption || slot.optionValue)) return { source };
 	return { source, ...(reads.length > 0 ? { reads } : {}) };
 }
 

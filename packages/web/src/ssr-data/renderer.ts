@@ -57,12 +57,15 @@ export type SsrDataCoordinate =
 
 type LocatedSlot = { readonly staticIndex: number; readonly coordinate: SsrDataCoordinate };
 
+type SsrOperand = { readonly literal: string } | (SsrDataResidue & { readonly raw?: true });
+
 export type SsrDataSlot = LocatedSlot &
 	(
 		| {
 				readonly kind: 'text';
 				readonly residue: SsrDataResidue;
 				readonly raw?: boolean;
+				readonly selectValue?: SsrOperand;
 				/** In a `<style>`: CSS as written, but for a `<` that could begin or end an element (in an <svg> a <style> is markup too). */
 				readonly inStyle?: boolean;
 		  }
@@ -71,6 +74,8 @@ export type SsrDataSlot = LocatedSlot &
 				readonly name: string;
 				readonly residue: SsrDataResidue;
 				readonly alwaysPresent?: true;
+				/** What the option it stands on is named by, the first of these that is there; the slot is then its `selected`. */
+				readonly optionValue?: ReadonlyArray<SsrOperand>;
 		  }
 		| {
 				readonly kind: 'spread-attributes';
@@ -83,6 +88,10 @@ export type SsrDataSlot = LocatedSlot &
 				readonly childComponentName: string;
 				readonly childTemplateId: string;
 				readonly projectionChunkId?: string;
+				/** The value of the select this stands in. */
+				readonly selectValue?: SsrOperand;
+				/** The child puts its children in a select, so they are drawn where it places them. */
+				readonly drawnInPlace?: true;
 		  }
 		| {
 				readonly kind: 'branch';
@@ -208,7 +217,7 @@ export type SsrDataReadContext = {
 	// The row's authored key, so a child composed inside it takes its own identity.
 	readonly repeatKey?: unknown;
 	readonly asyncError?: unknown;
-	readonly projectionHtml?: string;
+	readonly projectionHtml?: string | PlacedChildren;
 	readonly sharedSeeds?: ReadonlyMap<string, unknown>;
 	// The row segment a keyed row's projected elements carry, so each row locates its own.
 	readonly hostSegment?: string;
@@ -267,6 +276,7 @@ export type RenderSsrDataInput = {
 	readonly renderData: SsrRenderData;
 	// Only a module whose markup spreads attributes passes it, so pages without a spread never load the name table.
 	readonly attributeName?: (name: string) => string;
+	readonly selectOptions?: SelectOptions;
 	// Only an owner whose keyed rows project elements passes it: the row segment those elements take.
 	readonly projectionSegment?: (context: SsrDataReadContext) => { readonly hostSegment?: string };
 	// Only an owner with a @try inside a keyed row passes it: the rows that name each row's boundary.
@@ -341,7 +351,41 @@ export type StructureToken =
 			readonly site?: string;
 	  };
 
-type RenderedPart = { readonly html: string; readonly tokens: ReadonlyArray<StructureToken> };
+export type RenderedPart = { readonly html: string; readonly tokens: ReadonlyArray<StructureToken> };
+
+/** Children not drawn yet: the component they are handed to draws them where it places them. */
+export type PlacedChildren = {
+	/** Their markup once drawn. */
+	html: string;
+	tokens: ReadonlyArray<StructureToken>;
+	/** The component's own markup holds their tokens, or no block showed them. */
+	readonly consumed: true;
+	inAsyncArm: boolean;
+	place(context: Pick<SsrDataReadContext, 'sharedSeeds' | 'enclosingBoundaryIds'>): Awaitable<RenderedPart>;
+};
+
+type SharedSeeds = ReadonlyMap<string, unknown> | undefined;
+
+/** What a module needs whose select is filled by other components, or whose options stand in another one's select. */
+export type SelectOptions = {
+	render(
+		slot: SsrDataSlot,
+		context: SsrDataReadContext,
+		renderSlot: (slot: SsrDataSlot, context: SsrDataReadContext) => Awaitable<RenderedPart>,
+		read: RenderSsrDataInput['read'],
+	): Awaitable<RenderedPart>;
+	/** Draws the children of a component, or leaves that to where it places them. */
+	children(
+		slot: Extract<SsrDataSlot, { readonly kind: 'child-component' }>,
+		seeds: SharedSeeds,
+		around: SharedSeeds,
+		draw: (seeds: SharedSeeds) => Awaitable<RenderedPart>,
+	): Awaitable<RenderedPart> | PlacedChildren;
+	/** The row's own markup, when it is one component whose children are drawn where it places them. */
+	rowChunkId(chunks: SsrRenderData['chunks'], componentEdgeId: string | undefined): string | undefined;
+	/** Leaves plain markup in the props of a component that is drawn. */
+	settle(props: { children?: unknown } | undefined): Awaitable<void>;
+};
 
 /**
  * The HTML side splices a projection INSIDE the child, at the
@@ -595,7 +639,9 @@ export function renderSsrData(input: RenderSsrDataInput): Awaitable<RenderSsrDat
 					html += part;
 					continue;
 				}
-				const rendered = renderSlot(part, context);
+				const rendered = input.selectOptions
+					? input.selectOptions.render(part, context, renderSlot, input.read)
+					: renderSlot(part, context);
 				if (marklessIsThenable(rendered)) {
 					const next = index + 1;
 					return rendered.then((settled) => {
@@ -702,23 +748,28 @@ export function renderSsrData(input: RenderSsrDataInput): Awaitable<RenderSsrDat
 				// pass runs once and its answer travels the root edge as well as the projection.
 				// It runs with no projection too: a childless widget root still has to learn
 				// which instance it is before anything inside it mints an id.
-				return marklessThen(input.seedChild?.(slot, context), (childSeeds) =>
-					marklessThen(
-						// A projection renders inside the row that placed it, so the row travels with it.
-						slot.projectionChunkId
-							? renderChunk(slot.projectionChunkId, {
-									item: context.repeatItem,
-									index: context.repeatIndex,
-									key: context.repeatKey,
-									repeatId: context.repeatId,
-									repeatOuter: context.repeatOuter,
-									sharedSeeds: childSeeds,
-									enclosingBoundaryIds: context.enclosingBoundaryIds,
-									freshInstances: context.freshInstances,
-									...input.projectionSegment?.(context),
-								})
-							: undefined,
-						(projection): Awaitable<RenderedPart> => {
+				return marklessThen(input.seedChild?.(slot, context), (childSeeds) => {
+					// A projection renders inside the row that placed it, so the row travels with it.
+					const draw = (sharedSeeds: SharedSeeds) =>
+						renderChunk(slot.projectionChunkId!, {
+							item: context.repeatItem,
+							index: context.repeatIndex,
+							key: context.repeatKey,
+							repeatId: context.repeatId,
+							repeatOuter: context.repeatOuter,
+							sharedSeeds,
+							enclosingBoundaryIds: context.enclosingBoundaryIds,
+							freshInstances: context.freshInstances,
+							...input.projectionSegment?.(context),
+						});
+					return marklessThen(
+						!slot.projectionChunkId
+							? undefined
+							: input.selectOptions
+								? input.selectOptions.children(slot, childSeeds, context.sharedSeeds, draw)
+								: draw(childSeeds),
+						(projection: RenderedPart | PlacedChildren | undefined): Awaitable<RenderedPart> => {
+							const placed = projection && 'place' in projection && projection;
 							if (!input.renderChild)
 								throw new Error(
 									`MARKLESS_SSR_DATA_CHILD_RENDERER_MISSING: ${slot.componentEdgeId}`,
@@ -745,7 +796,7 @@ export function renderSsrData(input: RenderSsrDataInput): Awaitable<RenderSsrDat
 											}
 										: {}),
 									...(projection
-										? { projectionHtml: (span?.mark ?? '') + projection.html }
+										? { projectionHtml: placed || (span?.mark ?? '') + projection.html }
 										: {}),
 								};
 								// A derive-time roster position is asked with two ids and no context,
@@ -802,14 +853,15 @@ export function renderSsrData(input: RenderSsrDataInput): Awaitable<RenderSsrDat
 									: withoutProjectionMarks(child.html);
 								// Spliced: the child's own `{children}` slot already placed the projection
 								// where the HTML puts it, so appending it again would double-count it.
-								if (span?.inAsyncArm && span.tokens.some(isLiveToken))
+								const held = placed || span;
+								if (held?.inAsyncArm && held.tokens.some(isLiveToken))
 									throw projectionError(
 										'MARKLESS_PROJECTION_LIVE_IN_TRY',
 										`<${slot.childComponentName}> renders its projected children inside a @try, and those children read state or handle events. The browser redraws a @try arm from static markup, so they would render but never update or respond. Keep \`{children}\` outside the @try in <${slot.childComponentName}>, or write the @try in the component that owns the projected markup.`,
 										slot.childComponentName,
 										slot.componentEdgeId,
 									);
-								if (span?.consumed) return { html, tokens: baseTokens };
+								if (held?.consumed) return { html, tokens: baseTokens };
 								if (span) {
 									const markAt = child.html.indexOf(span.mark);
 									if (markAt < 0)
@@ -832,8 +884,8 @@ export function renderSsrData(input: RenderSsrDataInput): Awaitable<RenderSsrDat
 								};
 							});
 						},
-					),
-				);
+					);
+				});
 			}
 			case 'branch': {
 				anchors.push(anchorRecord(idPrefix, context.chunkId, slot, slot.branchSiteId));

@@ -150,6 +150,8 @@ type CollectionContext = {
 	restName: string | null;
 	// The value of the `<select>` being emitted, which its options are matched against.
 	selectValue: MarkupValue | null;
+	// Inside a `<select>` or a `<datalist>`, whose options are matched where they are written, or never.
+	holdsOptions: boolean;
 	readonly nestedLocalSource: ((expression: Node, inRow: boolean) => string | null) | null;
 	readonly readsHidingName: ((expression: Node) => boolean) | null;
 	readonly nativeFacts: NativeFactsHandle | null;
@@ -235,6 +237,7 @@ export function collectSemanticMarkup(input: {
 		destructuredNames: [],
 		restName: null,
 		selectValue: null,
+		holdsOptions: false,
 		nestedLocalSource: input.nestedLocalSource ?? null,
 		readsHidingName: input.readsHidingName ?? null,
 		nativeFacts: NATIVE_FACTS ? (input.nativeFacts ?? null) : null,
@@ -506,7 +509,7 @@ function emitTextSlot(
 				raw && context.inDetachedContent && residue.kind === 'graph-read'
 					? { ...residue, textOnly: true as const }
 					: residue,
-			...(raw ? { raw: true } : builder.inStyle ? { inStyle: true } : {}),
+			...(raw ? { raw: true, ...selectValueAt(context, repeat) } : builder.inStyle ? { inStyle: true } : {}),
 			...(NATIVE_FACTS && context.nativeFacts
 				? {
 						nativeExpression: nativeCollectors(context.nativeFacts).expression(expression),
@@ -752,6 +755,7 @@ function emitNode(
 				childComponentName,
 				childTemplateId: placed.childTemplateId,
 				...(projectionChunkId ? { projectionChunkId } : {}),
+				...selectValueAt(context, repeat),
 			},
 			path,
 		);
@@ -972,6 +976,8 @@ function emitNode(
 		emitSelectedOption(node, elementAttributes, path, builder, context, repeat);
 	append(builder, '>');
 	const enclosingSelectValue = context.selectValue;
+	const enclosingHoldsOptions = context.holdsOptions;
+	if (tag === 'select' || tag === 'datalist') context.holdsOptions = true;
 	if (tag === 'select')
 		context.selectValue = spreadValue
 			? spreadValue
@@ -1015,6 +1021,7 @@ function emitNode(
 			(builder.noscriptContents ??= []).push({ staticIndex, start, end });
 	}
 	context.selectValue = enclosingSelectValue;
+	context.holdsOptions = enclosingHoldsOptions;
 	if (!VOID_TAG_NAMES.has(tagName.toLowerCase())) append(builder, `</${tagName}>`);
 	builder.pieces.push('element');
 	return 1;
@@ -1179,6 +1186,15 @@ function optionValue(
 	if (attributes.some(isSpreadAttribute)) return null;
 	if (attributeNamed(attributes, 'value'))
 		return selectValue(attributes, context, repeat, componentName);
+	return optionText(node, context, repeat, componentName);
+}
+
+function optionText(
+	node: JSXElement,
+	context: CollectionContext,
+	repeat: { readonly id: string; readonly itemName: string } | null,
+	componentName: string,
+): MarkupValue | null {
 	const children = node.children.filter((child) => !isIgnorableStaticTextNode(child));
 	const texts = children.map((child) =>
 		isStaticTextNode(child) ? staticTextValue(child) : literalContainerText(child),
@@ -1209,6 +1225,49 @@ function selectedOperand(value: MarkupValue): SelectedOptionOperands[number] {
 	return 'literal' in value ? { literal: value.literal } : value.residue;
 }
 
+/** The value of the select around a slot that may bring options of its own. */
+function selectValueAt(
+	{ selectValue: select }: CollectionContext,
+	repeat: { readonly id: string; readonly itemName: string } | null,
+): { readonly selectValue?: SelectedOptionOperands[number] } {
+	if (select === null) return {};
+	if ('literal' in select) return { selectValue: { literal: select.literal } };
+	if (!select.readsRow || select.repeatId === (repeat?.id ?? null)) return { selectValue: select.residue };
+	return select.itemName === repeat?.itemName ? {} : { selectValue: { kind: 'authored-expression', source: select.source } };
+}
+
+// Its select is in another component, whose value is at hand once the option is drawn.
+function emitOptionValue(
+	node: JSXElement,
+	attributes: ReadonlyArray<JSXAttributeItem>,
+	path: ReadonlyArray<number>,
+	builder: ChunkBuilder,
+	context: CollectionContext,
+	repeat: { readonly id: string; readonly itemName: string } | null,
+): void {
+	const { componentName } = builder;
+	const named = attributeNamed(attributes, 'value') !== undefined;
+	const spread = named ? undefined : attributes.findLast(isSpreadAttribute);
+	const passed = spread && memberResidue(expressionResidue(spread.argument, context, repeat, componentName), 'value');
+	const value = named
+		? selectValue(attributes, context, repeat, componentName)
+		: optionText(node, context, repeat, componentName);
+	const own = value && selectedOperand(value);
+	const operands = [
+		...(passed ? [passed] : []),
+		...(own ? ['kind' in own && !named && readsOwnChildrenProp(own, context, componentName) ? { ...own, raw: true as const } : own] : []),
+	];
+	const [first] = operands;
+	if (!first) return;
+	addSlot(builder, {
+		kind: 'attribute',
+		name: 'selected',
+		coordinate: { kind: 'child-index', path },
+		residue: 'kind' in first ? first : { kind: 'authored-expression', source: JSON.stringify(first.literal) },
+		optionValue: operands,
+	});
+}
+
 function emitSelectedOption(
 	node: JSXElement,
 	attributes: ReadonlyArray<JSXAttributeItem>,
@@ -1217,6 +1276,10 @@ function emitSelectedOption(
 	context: CollectionContext,
 	repeat: { readonly id: string; readonly itemName: string } | null,
 ): void {
+	if (!context.holdsOptions && !(NATIVE_FACTS && context.nativeFacts)) {
+		emitOptionValue(node, attributes, path, builder, context, repeat);
+		return;
+	}
 	const select = context.selectValue;
 	if (select === null) return;
 	// The options' own list names its item as the select's row does, so the row is out of reach here.

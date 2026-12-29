@@ -1,0 +1,13 @@
+import type { Children } from '@markless/core';
+
+export function Choice({ label, code }: { label: string; code?: string }) @{
+	<option value={code ?? label}>{label}</option>
+}
+
+export function Picker({ value, name, children }: { value: string; name: string; children: Children }) @{
+	<select data-name={name} value={value}><option>Zoe</option>{children}</select>
+}
+
+export function Filled({ value, name }: { value: string; name: string }) @{
+	<select data-name={name} value={value}><option>Zoe</option><Choice label={value} /></select>
+}

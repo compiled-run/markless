@@ -423,8 +423,10 @@ function renderRowComponentEdge(
 		(typeof __MARKLESS_WIDGETS__ === 'undefined' || __MARKLESS_WIDGETS__) && definition.standsIn
 			? standsIn?.rowStandsIn(input, rowSegment, read, readDecision)
 			: undefined;
-	if (input.rowChunkId)
-		return renderRowChunk(input, input.rowChunkId, {
+	const rowChunkId =
+		input.rowChunkId ?? definition.selectOptions?.rowChunkId(ownerChunks, input.componentEdgeId);
+	if (rowChunkId)
+		return renderRowChunk(input, rowChunkId, {
 			definition,
 			ownerChunks,
 			ownerIdPrefix,
@@ -496,6 +498,7 @@ function renderRowComponentEdge(
 						idPrefix: ownerIdPrefix,
 						projectionSegment: definition.rowHosts?.segment,
 						attributeName: definition.attributeName,
+						selectOptions: definition.selectOptions,
 						...(sharedSeeds ? { sharedSeeds } : {}),
 						rootContext: {
 							item: input.item,
@@ -615,6 +618,7 @@ function renderRowChunk(
 			sharedSeeds: scope.sharedSeeds,
 			rowSegment: () => scope.rowSegment,
 			attributeName: definition.attributeName,
+			selectOptions: definition.selectOptions,
 			rootContext: { item: input.item, index: input.rowIndex, key: input.rowKey, ...input.rowPlace },
 			read: scope.readRow,
 			seedChild: scope.seedPart,

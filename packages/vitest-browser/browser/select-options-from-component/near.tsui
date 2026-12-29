@@ -1,0 +1,53 @@
+import { state } from '@markless/core';
+import type { Children } from '@markless/core';
+
+type OptionProps = { value?: string | number; children?: Children; label?: string };
+
+export function Menu({ children, ...rest }: { children: Children; name?: string; 'data-name'?: string; value?: string | number }) @{
+	<select {...rest}>{children}</select>
+}
+
+export function Item({ children, ...rest }: OptionProps) @{
+	<option {...rest}>{children}</option>
+}
+
+export function Plain({ children }: { children: Children }) @{
+	<option>{children}</option>
+}
+
+export function Group({ children }: { children: Children }) @{
+	<optgroup label="Own">{children}</optgroup>
+}
+
+export function Fixed() @{
+	<option value="b">Beta</option>
+}
+
+export function Cities({ names }: { names: string[] }) @{
+	<optgroup label="Cities">@for (const name of names; key name) { <option>{name}</option> }</optgroup>
+}
+
+export default function NearShapes() @{
+	let pick = state('b');
+	let count = state(2);
+	let mixed = state('Salt & "pepper"');
+	const rows = state([{ id: 1, city: 'Rome', cities: ['Oslo', 'Rome'] }]);
+
+	<main>
+		<Menu data-name="spread" value={pick}><Item value="a">Alpha</Item><Item value="b">Beta</Item></Menu>
+		<Menu data-name="static" value={pick}><option value="a">Alpha</option><option value="b">Beta</option></Menu>
+		<Menu data-name="number" value={count}><Item value={1}>One</Item><Item value={2}>Two</Item></Menu>
+		<Menu data-name="text" value={mixed}><Plain>Sugar</Plain><Plain>{mixed}</Plain></Menu>
+		<Menu data-name="textOnly" value="Beta"><Item>Alpha</Item><Item>Beta</Item></Menu>
+		<Menu data-name="group" value={pick}><option value="a">Alpha</option><Group><Item value="b">Beta</Item></Group></Menu>
+		<select data-name="literal" value="b"><option value="a">Alpha</option><Fixed /></select>
+		<select data-name="cities" value="Rome"><Cities names={['Oslo', 'Rome']} /></select>
+		<select data-name="free"><option value="a">Alpha</option><Fixed /></select>
+		<input list="cities" /><datalist id="cities"><Fixed /></datalist>
+		<ul>
+			@for (const row of rows; key row.id) {
+				<li><select data-name="inner" value={row.city}>@for (const name of row.cities; key name) { <Plain>{name}</Plain> }</select></li>
+			}
+		</ul>
+	</main>
+}

@@ -63,6 +63,7 @@ import {
 	innerWaits,
 	type InnerWaits,
 } from './idle-records.ts';
+import { selectChildrenFacts } from './select-children.ts';
 import { readGivenCallbacks } from './callback-tests.ts';
 import { testedCallbackProps } from './level-callbacks.ts';
 import { collectComponentPropSpends, collectElementRosterCounts } from './roster-count.ts';
@@ -506,6 +507,12 @@ export function buildSemanticGraphSync(input: SemanticGraphInput): SemanticGraph
 	const planes = moduleAsyncPlanes(graph, input.importedModuleInterfaces, waits);
 	const idleComponents = componentsWithIdleRecords(graph, input.importedModuleInterfaces);
 	const editComponents = componentsWithEditRecords(graph, input.importedModuleInterfaces);
+	const selectChildren = selectChildrenFacts(
+		graph,
+		input.importedModuleInterfaces,
+		() => ownedProgram(state, state.source, state.filename).body,
+	);
+	graph.markup = { ...graph.markup, chunks: selectChildren.placed() };
 	const overlayComponents = componentsWithOverlays(graph, input.importedModuleInterfaces);
 	const ownIds = collectOwnIds(graph, input.importedModuleInterfaces);
 	if (!(NATIVE_FACTS && state.nativeFacts)) graph.diagnostics.push(...ownIdDiagnostics(graph, ownIds));
@@ -656,6 +663,7 @@ export function buildSemanticGraphSync(input: SemanticGraphInput): SemanticGraph
 						...(idleComponents.has(component.name) ? { idleRecords: true as const } : {}),
 						...(editComponents.has(component.name) ? { editRecords: true as const } : {}),
 						...(overlayComponents.has(component.name) ? { overlayRecords: true as const } : {}),
+						...(selectChildren.ofComponent(component.name) ? { childrenInSelect: true as const } : {}),
 						...(ownIds.ofComponent(component.name).length > 0
 							? { ownIds: ownIds.ofComponent(component.name) }
 							: {}),

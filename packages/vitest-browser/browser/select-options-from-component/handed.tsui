@@ -1,0 +1,46 @@
+import { state } from '@markless/core';
+import type { Children } from '@markless/core';
+import { Choice, Picker } from './choice.tsui';
+
+type MenuProps = { children: Children; 'data-name'?: string; value?: string };
+
+export function Handed({ children, value, name }: { children: Children; value: string; name: string }) @{
+	<div><Picker value={value} name={name}>{children}</Picker></div>
+}
+
+export function Whole(props: MenuProps) @{
+	<select {...props}>{props.children}</select>
+}
+
+export function Closed({ children, value, name }: { children: Children; value: string; name: string }) @{
+	let open = state(false);
+	<div>
+		<button type="button" data-open onClick={() => (open = !open)}>open</button>
+		@if (open) { <select data-name={name} value={value}><option>Zoe</option>{children}</select> }
+	</div>
+}
+
+export function Beside({ children, value, name }: { children: Children; value: string; name: string }) @{
+	<div>
+		@if (children) { <b>given</b> }
+		<select data-name={name} value={value}><option>Zoe</option>{children}</select>
+	</div>
+}
+
+export default function HandedOn() @{
+	const name = state('Ann');
+	let count = state(0);
+	const people = state([{ id: 1, name: 'Ann' }]);
+
+	<main>
+		<Handed name="handed" value={name}><option>{name}</option></Handed>
+		<Whole data-name="whole" value={name}><option>Zoe</option><Choice label={name} /></Whole>
+		<Closed name="closed" value={name}><Choice label="Ann" /></Closed>
+		<Beside name="beside" value={name}><Choice label={name} /></Beside>
+		<Picker name="live" value={name}><option value="Ann" onClick={() => count++}>{count}</option></Picker>
+		<button type="button" data-add onClick={() => people.push({ id: 2, name: 'Bob' })}>add</button>
+		@for (const person of people; key person.id) {
+			<Picker name={`row${person.id}`} value={person.name}><Choice label={person.name} /></Picker>
+		}
+	</main>
+}

@@ -43,6 +43,12 @@ export function authoredResidueSources(chunks: RenderChunks): ReadonlyArray<stri
 	const sources = new Set<string>();
 	for (const chunk of chunks) {
 		for (const slot of chunk.slots) {
+			for (const operand of [
+				...('selectValue' in slot && slot.selectValue ? [slot.selectValue] : []),
+				...(slot.kind === 'attribute' ? (slot.optionValue ?? []) : []),
+			])
+				if ('kind' in operand && operand.kind === 'authored-expression') sources.add(operand.source);
+			if (slot.kind === 'attribute' && slot.optionValue) continue;
 			if ('residue' in slot && slot.residue.kind === 'authored-expression')
 				sources.add(slot.residue.source);
 			if (slot.kind !== 'dynamic-host') continue;

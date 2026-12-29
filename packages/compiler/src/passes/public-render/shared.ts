@@ -1116,6 +1116,25 @@ export function spreadsAttributes(chunks: ReadonlyArray<RenderDataChunk>): boole
 	);
 }
 
+/** Whether the component puts its `{children}` in a select, itself or through one it hands them to. */
+export function placesInSelect(input: PublicRenderModuleInput, componentName: string): boolean {
+	return input.semanticGraph.moduleGraphInterface.render.components.some(
+		(component) => component.componentName === componentName && component.childrenInSelect === true,
+	);
+}
+
+/** Whether a select here is filled by other components, or an option here stands in another one's select. */
+export function drawsSelectOptions(chunks: ReadonlyArray<RenderDataChunk>): boolean {
+	return chunks.some((chunk) =>
+		chunk.slots.some(
+			(slot) =>
+				('selectValue' in slot && !!slot.selectValue) ||
+				(slot.kind === 'attribute' && !!slot.optionValue) ||
+				(slot.kind === 'child-component' && slot.drawnInPlace),
+		),
+	);
+}
+
 // The chunks a slot renders inside itself.
 function nestedChunkIds(slot: RenderDataChunk['slots'][number]): ReadonlyArray<string> {
 	switch (slot.kind) {
