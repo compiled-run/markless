@@ -394,15 +394,7 @@ async function expectTabWalkTerminates(scope: Scope): Promise<void> {
 	for (let step = 0; step < budget; step++) {
 		const before = scope.document.activeElement;
 		await userEvent.keyboard('{Tab}');
-		let after = await settleFocus(scope, before);
-		// A focus handler still loading at the press pulls focus back once; asked again with its code there, only a trap holds.
-		if (after === before && before instanceof HTMLElement && scope.container.contains(before)) {
-			before.blur();
-			before.focus();
-			const again = await settleFocus(scope, null);
-			await userEvent.keyboard('{Tab}');
-			after = await settleFocus(scope, again);
-		}
+		const after = await settleFocus(scope, before);
 		if (after !== null && scope.container.contains(after)) visited.add(after);
 		// A dead-end is focus that will not leave the element it is on. Focus
 		// leaving the container is not a dead-end; that is the page continuing.
