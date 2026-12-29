@@ -361,6 +361,35 @@ export default function Home() {
 		expect(code).toContain('href={page.href}');
 	});
 
+	it('leaves a tag alone whose name another declaration in the file takes over', async () => {
+		const plugin = anchorTransformPlugin(discoverPageFiles, throwIfBlocked);
+		const handler = (plugin.transform as { handler: Function }).handler;
+		(plugin.configResolved as Function)({ root: project, nitro: { baseURL: '/shop/' } });
+		const lowered = async (setup: string, link: string) => {
+			const source = `import { Link } from '@markless/router';
+import { Card } from './card.tsui';
+export function Own() @{
+	${setup}<p>${link}</p>
+}
+export default function Menu() @{
+	<Link href="/teas">Menu</Link>
+}`;
+			return (await handler.call({}, source, '/project/menu.tsui')).code as string;
+		};
+		const menu = '<a data-markless-router-link href="/shop/teas">Menu</a>';
+		for (const link of [
+			'<Link href="/teas">Own</Link>',
+			'<Link href="/blog/[slug]" params={{ slug: 1 }} />',
+		]) {
+			const own = await lowered('const Link = Card;\n\t', link);
+			expect(own).toContain(`<p>${link}</p>`);
+			expect(own).toContain(menu);
+		}
+		expect(await lowered('', '<Link href="/teas">Own</Link>')).toContain(
+			'<p><a data-markless-router-link href="/shop/teas">Own</a></p>',
+		);
+	});
+
 	it('does not rewrite static Links or unrelated Link components', () => {
 		const source = `import { Link } from "@markless/router";
 import { Link as DesignLink } from "./design";
@@ -549,7 +578,7 @@ export default () => <Link href="/missing/[slug]" params={{ slug: "x" }} />;`,
 function transform(source: string) {
 	return transformAnchorSource(
 		source,
-		parseSource(source, '/project/page.tsx').program,
+		parseSource(source, '/project/page.tsx'),
 		routePatterns,
 	);
 }
