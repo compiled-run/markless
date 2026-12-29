@@ -1,0 +1,13 @@
+import { state } from '@markless/core';
+
+export default function Page() @{
+	let items = state([{ id: 'a', name: 'A' }, { id: 'b', name: 'B' }]);
+	<main>
+		<p data-count>{items.length}</p>
+		@if (items.length > 2) { <b data-many>many</b> }
+		<ul>@for (const item of items; key item.id) { <li>{item.name}</li> }</ul>
+		<button data-repeat onClick={() => { items.push({ id: 'a', name: 'A2' }); }}>repeat a key</button>
+		<button data-more onClick={() => { items.push({ id: 'c', name: 'C' }); }}>add another</button>
+		<button data-drop onClick={() => { items = items.filter((item) => item.name !== 'A2'); }}>drop the repeat</button>
+	</main>
+}
