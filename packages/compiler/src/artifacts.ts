@@ -1847,7 +1847,8 @@ export type SemanticStateWrite = {
  *   enclosing state array (`row.seats` inside `for (const row of rows)`).
  * - `untracked`: state reached in a way no graph path can name.
  */
-export type SemanticWriteThrough =
+/** `warns`: builds passed over this shape before it was followed, so where it cannot be written the build only warns. */
+export type SemanticWriteThrough = { readonly warns?: true } & (
 	| { readonly kind: 'local'; readonly local: string }
 	| {
 			readonly kind: 'path';
@@ -1875,12 +1876,14 @@ export type SemanticWriteThrough =
 				| 'map-entry'
 				| 'nested-element'
 				| 'nested-unknown'
+				| 'object-member'
 				| 'reassigned'
 				| 'row-item';
 			readonly source: string;
 			/** `enclosing-rebound`: the enclosing loop name that no longer holds its element at the write. */
 			readonly enclosingLocal?: string;
-	  };
+	  }
+);
 
 /** A local holding an element of an enclosing array, and the path from it to the next array in, outermost first. */
 export type EnclosingWriteElement = {

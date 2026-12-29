@@ -776,7 +776,8 @@ function diagnoseBannedWriteSite(node: Node, target: Node, state: WalkState): bo
 	if (state.currentCreationSite === 'computed') {
 		const through = writeThroughLocal(target, state, 'assign');
 		if (through && through.kind !== 'local') {
-			state.graph.diagnostics.push(stateWriteInComputedDiagnostic(diagnosticInput));
+			const refusal = stateWriteInComputedDiagnostic(diagnosticInput);
+			state.graph.diagnostics.push(through.warns ? { ...refusal, severity: 'warning' } : refusal);
 			return true;
 		}
 		// The rule bans writing *graph state* from a derive, because that is the

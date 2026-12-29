@@ -96,6 +96,7 @@ export function Grid() @{
 	let loaded = state(loadShelves());
 	let tagged = state([{ tags: new Set([{ on: false }]) }]);
 	let indexed = state([{ byId: new Map([['a', { on: false }]]) }]);
+	let named = state({ first: { on: false } });
 	<div>
 		<output>{halls[0].rows[0].seats[0].taken ? 'x' : 'o'}</output>
 		<output>{grid[1][0].on ? 'x' : 'o'}</output>
@@ -302,8 +303,8 @@ test.each([
 		'holds from "account.owner"',
 	],
 	[
-		`for (const [index, entry] of entries.entries()) entry.count = index;`,
-		'entry.count',
+		`entries.forEach(({ marks }) => { marks.push('y'); });`,
+		'marks',
 		'destructured out of the state "entries"',
 	],
 	[
@@ -377,4 +378,62 @@ export function Sum() @{
 		symbols: [],
 	});
 	expect(errors(computed)).toEqual([]);
+});
+
+const warnings = (result: Compiled) =>
+	result.stateLowering.diagnostics.filter(({ severity }) => severity === 'warning');
+
+test.each([
+	[`for (const line of grid) for (const c of line.values()) c.on = true;`, `for (const line of grid) for (const c of line) c.on = true;`],
+	[`for (const line of grid) for (const [, c] of line.entries()) c.on = true;`, `for (const line of grid) for (const c of line) c.on = true;`],
+	[`for (const line of grid) for (const c of Array.from(line)) c.on = true;`, `for (const line of grid) for (const c of line) c.on = true;`],
+	[`for (const line of grid) Array.from(line).forEach((c) => { c.on = true; });`, `for (const line of grid) for (const c of line) c.on = true;`],
+	[`for (const [, c] of grid[0].entries()) c.on = true;`, `for (const c of grid[0]) c.on = true;`],
+	[`const line = grid[1]!; const c = line[0]!; c.on = true;`, `const line = grid[1]; const c = line[0]; c.on = true;`],
+	[`const seats = halls[0]!.rows[0]!.seats; seats.push({ taken: true });`, `const seats = halls[0].rows[0].seats; seats.push({ taken: true });`],
+])('%s writes what %s writes', async (spelled, plain) => {
+	const facts = async (body: string) => {
+		const result = await compileGrid(body);
+		expect(errors(result)).toEqual([]);
+		expect(warnings(result)).toEqual([]);
+		return result.stateLowering.writes.map(({ graphNodeId, path, through }) => [
+			graphNodeId,
+			path,
+			through?.element,
+			through?.path,
+			through?.enclosing,
+		]);
+	};
+	const written = await facts(spelled);
+	expect(written).toHaveLength(1);
+	expect(written).toEqual(await facts(plain));
+});
+
+test.each([
+	[`for (const row of indexed) { const e = row.byId.get('a'); if (e) e.on = true; }`, 'out of the Map or Set "row.byId"'],
+	[`const e = indexed[0].byId.get('a'); if (e) e.on = true;`, 'out of the Map or Set "indexed[0].byId"'],
+	[`for (const row of indexed) for (const e of row.byId.values()) e.on = true;`, 'out of the Map or Set'],
+	[`for (const row of indexed) for (const [, e] of row.byId.entries()) e.on = true;`, 'out of the Map or Set'],
+	[`for (const e of indexed[0].byId.values()) e.on = true;`, 'out of the Map or Set'],
+	[`const copy = Array.from(grid[0]); copy[0].on = true;`, 'holds from "grid[0]"'],
+	[`for (const c of grid[0].toReversed().values()) c.on = true;`, 'holds from "grid[0]"'],
+	[`for (const c of Object.values(named)) c.on = true;`, 'listed by Object.values()'],
+])('%s, which no state path can name, warns', async (body, reason) => {
+	const result = await compileGrid(body);
+	expect(errors(result)).toEqual([]);
+	expect(warnings(result)).toEqual([
+		expect.objectContaining({
+			code: 'MARKLESS_STATE_LOCAL_WRITE_UNTRACKED',
+			message: expect.stringContaining(reason),
+		}),
+	]);
+});
+
+test('Array.from a list the page does not hold is plain', async () => {
+	const result = await compileGrid(
+		`const own = [{ on: false }]; for (const c of Array.from(own)) c.on = true; for (const c of own.values()) c.on = true; for (const n of Array.from({ length: 2 })) console.log(n); for (const v of Object.values({ a: { on: false } })) v.on = true;`,
+	);
+	expect(errors(result)).toEqual([]);
+	expect(warnings(result)).toEqual([]);
+	expect(result.stateLowering.writes).toEqual([]);
 });

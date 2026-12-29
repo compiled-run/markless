@@ -1,0 +1,19 @@
+import { state } from '@markless/core';
+
+type Seat = { taken: boolean };
+
+export function LoopSourcesPage() @{
+	let rows = state<Seat[][]>([
+		[{ taken: false }, { taken: false }],
+		[{ taken: false }],
+	]);
+
+	<div>
+		<output data-seats>{rows.map((row) => row.map((seat) => (seat.taken ? 'x' : 'o')).join('')).join(' ')}</output>
+		<button data-values onClick={() => { for (const row of rows) for (const seat of row.values()) seat.taken = true; }}>values</button>
+		<button data-entries onClick={() => { for (const row of rows) for (const [at, seat] of row.entries()) seat.taken = at === 1; }}>entries</button>
+		<button data-from onClick={() => { for (const row of rows) for (const seat of Array.from(row)) seat.taken = !seat.taken; }}>from</button>
+		<button data-named onClick={() => { const row = rows[1]!; const seat = row[0]!; seat.taken = false; }}>named</button>
+		<button data-pushed onClick={() => { const row = rows[1]!; row.push({ taken: true }); }}>push</button>
+	</div>
+}
