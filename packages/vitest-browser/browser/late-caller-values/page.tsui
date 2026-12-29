@@ -1,0 +1,47 @@
+import { state } from '@markless/core';
+import { NestedHost, NestedPart, NestedExpr, NestedPartrest, DeepHost, DeepPart, DeepExpr, DeepPartrest, SwitchedHost, SwitchedPart, SwitchedExpr, SwitchedPartrest, RowHost, RowPart, RowExpr, RowPartrest, RowifHost, RowifPart, RowifExpr, RowifPartrest, ListinHost, ListinPart, ListinExpr, ListinHostrest, ListinPartrest, TriedHost, TriedPart, TriedExpr, TriedHostrest, TriedPartrest, InpartHost, InpartPart, InpartExpr, InpartPartrest, Calls } from './shapes.tsui';
+
+export default function Page() @{
+	let label = state('Name');
+	const person = state({ title: 'Hint' });
+	let calls = state(0);
+	<main>
+		<output>{calls}</output>
+		<button type="button" data-change onClick={() => { label = 'Other'; person.title = 'Tip'; }}>change</button>
+		<NestedHost label={label} title={person.title} />
+		<NestedPart label={label} title={person.title} />
+		<NestedExpr label={label} title={person.title} />
+		<NestedPartrest label={label} title={person.title} />
+		<DeepHost label={label} title={person.title} />
+		<DeepPart label={label} title={person.title} />
+		<DeepExpr label={label} title={person.title} />
+		<DeepPartrest label={label} title={person.title} />
+		<SwitchedHost label={label} title={person.title} />
+		<SwitchedPart label={label} title={person.title} />
+		<SwitchedExpr label={label} title={person.title} />
+		<SwitchedPartrest label={label} title={person.title} />
+		<RowHost label={label} title={person.title} />
+		<RowPart label={label} title={person.title} />
+		<RowExpr label={label} title={person.title} />
+		<RowPartrest label={label} title={person.title} />
+		<RowifHost label={label} title={person.title} />
+		<RowifPart label={label} title={person.title} />
+		<RowifExpr label={label} title={person.title} />
+		<RowifPartrest label={label} title={person.title} />
+		<ListinHost label={label} title={person.title} />
+		<ListinPart label={label} title={person.title} />
+		<ListinExpr label={label} title={person.title} />
+		<ListinHostrest label={label} title={person.title} />
+		<ListinPartrest label={label} title={person.title} />
+		<TriedHost label={label} title={person.title} />
+		<TriedPart label={label} title={person.title} />
+		<TriedExpr label={label} title={person.title} />
+		<TriedHostrest label={label} title={person.title} />
+		<TriedPartrest label={label} title={person.title} />
+		<InpartHost label={label} title={person.title} />
+		<InpartPart label={label} title={person.title} />
+		<InpartExpr label={label} title={person.title} />
+		<InpartPartrest label={label} title={person.title} />
+		<Calls onPress={() => (calls = calls + 1)} />
+	</main>
+}

@@ -70,8 +70,12 @@ export function reachedSpreadHosts(input: {
 		// A component that places itself hands its props to ever deeper copies; the first copy is where they are read.
 		if (above.has(componentName)) return [];
 		const inside = new Set([...above, componentName]);
-		const written =
-			spreadHostsField(input.chunks.filter((chunk) => chunk.componentName === componentName)).spreadHosts ?? [];
+		const written = input.chunks
+			.filter((chunk) => chunk.componentName === componentName)
+			.flatMap((chunk) => {
+				const hosts = spreadHostsField([chunk]).spreadHosts ?? [];
+				return input.alwaysShown(chunk) ? hosts : hosts.map((host) => (host.carriesProps ? { ...host, late: true as const } : host));
+			});
 		const handedOn = input.componentEdges
 			.filter((edge) => edge.parentComponentName === componentName)
 			.flatMap((edge, index) => {
