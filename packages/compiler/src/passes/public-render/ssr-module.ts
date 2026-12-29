@@ -557,13 +557,15 @@ export function emitPublicSsrRenderModule(
 					'marklessSsrChildInstancePath',
 					'marklessSsrWidgetBoundary',
 					// Keep the emitted SSR helper distinct from authored bindings.
-					'marklessSsrComposeState',
 					'marklessSsrRemapGraphOutput',
-					'marklessSsrSeedPropCells',
 					'marklessSsrComposeView',
 					'marklessSsrHandedDown',
 					'marklessSsrPrefixAnchorHtml',
 				],
+			},
+			{
+				module: 'ssr-compose',
+				names: ['marklessSetByComponent', 'marklessSsrComposeState', 'marklessSsrSeedPropCells'],
 			},
 			{ module: 'ssr-served', names: ['marklessSsrServedSnapshots'] },
 			stateRuntimeImports,

@@ -10,11 +10,10 @@ export function marklessStateValue(
 	state: MarklessStatePayloadDraft,
 	graphNodeId: string,
 	value?: unknown,
-	setByComponent?: boolean,
 ) {
 	if (arguments.length > 3) {
 		values.set(graphNodeId, value);
-		marklessSetStatePayloadValue(state, graphNodeId, value, setByComponent);
+		marklessSetStatePayloadValue(state, graphNodeId, value);
 		return value;
 	}
 	return values.get(graphNodeId);

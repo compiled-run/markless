@@ -252,21 +252,21 @@ function sharedStateSeedLine(
 	// An assignment always assigns: an omitted prop with no destructuring default
 	// writes undefined, exactly as the same statement would in plain JavaScript.
 	const id = JSON.stringify(resolved.binding.id);
-	const published = descendantSeedPublishSource(input, resolved.binding.id, id, read);
-	return `{ const marklessSharedSeed = (${value}); ${stateValueFunctionName}(${stateValuesName}, ${statePayloadName}, ${id}, ${seedValueSource(read, resolved.path, 'marklessSharedSeed')}${published && ', true'});${published} }`;
+	return `{ const marklessSharedSeed = (${value}); ${stateValueFunctionName}(${stateValuesName}, ${statePayloadName}, ${id}, ${seedValueSource(read, resolved.path, 'marklessSharedSeed')});${appWideSeedSource(input, resolved.binding.id, id, read, statePayloadName)} }`;
 }
 
-// Every later render of the request, a sibling's included, reads the seeded node through the map its enclosing body opened.
-function descendantSeedPublishSource(
+// Every later render of the request, a sibling's included, reads the seeded node through the map its enclosing body opened, and the page keeps its value.
+function appWideSeedSource(
 	input: PublicRenderModuleInput,
 	graphNodeId: string,
 	idSource: string,
 	readSource: string,
+	statePayloadName: string,
 ): string {
 	const definitionId = sharedDefinitionIdOf(graphNodeId);
 	const definition = input.semanticGraph.sharedDefinitions.find((item) => item.id === definitionId);
 	if (!definition || definition.scope === 'subtree') return '';
-	return ` ${sharedInstanceValuesMapSource()}.set(${idSource}, ${readSource});`;
+	return ` ${sharedInstanceValuesMapSource()}.set(${idSource}, ${readSource}); marklessSetByComponent(${statePayloadName}, ${idSource});`;
 }
 
 /**

@@ -8,23 +8,16 @@ export type MarklessStatePayloadDraft = {
 		readonly graphNodeId: string;
 		readonly name?: string;
 		value?: unknown;
-		[SET_BY_COMPONENT]?: true;
 	}>;
 };
-
-/** Marks a shared cell whose value a component's body set; no serializer sees a symbol key. */
-export const SET_BY_COMPONENT = Symbol.for('markless.set-by-component');
 
 export function marklessSetStatePayloadValue(
 	state: MarklessStatePayloadDraft,
 	graphNodeId: string,
 	value: unknown,
-	setByComponent = false,
 ) {
 	const cell = state.cells?.find((candidate) => candidate.graphNodeId === graphNodeId);
-	if (!cell) return;
-	cell.value = marklessSerializeGraphValue(value, cell);
-	if (setByComponent) cell[SET_BY_COMPONENT] = true;
+	if (cell) cell.value = marklessSerializeGraphValue(value, cell);
 }
 
 export type MarklessComputedPayloadDraft = {
