@@ -7,7 +7,8 @@ const PAGE = `let pick = state('a');
 	let picks = state<string[]>([]);
 	let rows = state([{ id: 1, on: false }]);
 	let saved = storage('theme', 'light');
-	let runs = state(0);`;
+	let runs = state(0);
+	let shadowed = state('');`;
 
 const refills = async (markup: string, setup = '', component = '') =>
 	(
@@ -16,6 +17,8 @@ const refills = async (markup: string, setup = '', component = '') =>
 			source: `import { computed, element, state, storage } from '@markless/core';
 import { go } from './go.ts';
 let counted = 0;
+let shadowed = '';
+function store() { shadowed = 'b'; }
 export function App({ onPick }: { onPick: (value: string) => void }) @{
 	${PAGE}
 	const field = element<HTMLSelectElement>();
@@ -46,6 +49,12 @@ test.each([
 	['stops the event', '(event) => { event.stopPropagation(); pick = event.currentTarget.value; }'],
 	['calls a function of the page', '(event) => choose(event.currentTarget.value)', 'const choose = (value: string) => { pick = value.toUpperCase(); };'],
 	['hands the event to one', '(event) => choose(event)', 'const choose = (event) => { pick = event.currentTarget.value; };'],
+	['returns early', '(event) => { const { value } = event.currentTarget; if (!value) return; for (const one of [value]) picks.push(one); }'],
+	['reads one option', '(event) => { const { options, selectedIndex } = event.currentTarget; pick = options[selectedIndex].text; }'],
+	['filters the options', '(event) => { picks = [...event.currentTarget.options].filter((one) => one.selected).map((one) => one.value); }'],
+	['stores what a function works out', '(event) => { pick = clean(event.currentTarget.value); }', 'const clean = (value: string) => { if (value) return value.trim(); return "a"; };'],
+	['falls back to a plain default', '(event) => choose(event.currentTarget.value)', 'const choose = (value: string, more = "!") => { pick = value + more; };'],
+	['keeps a set', '(event) => { const seen = new Set(picks); seen.add(event.currentTarget.value); picks = [...seen]; }'],
 	['is one', 'choose', 'function choose(event) { pick = event.currentTarget.value; }'],
 ])('a handler that %s may run again', async (_, handler, setup) => {
 	expect(await refillOf(handler, setup)).toBe(true);
@@ -58,6 +67,16 @@ test.each([
 	['reaches it under another name', '(event) => { const where = location; where.replace(event.currentTarget.value); }'],
 	['reaches it through a function', '(event) => { where().replace(event.currentTarget.value); }', 'const where = () => location;'],
 	['hands it to a function', '(event) => send(location, event.currentTarget.value)', 'const send = (where, value) => { where.replace(value); };'],
+	['gets the address from a callback', '(event) => { const all = [1].map(() => location); all[0].href = event.currentTarget.value; }'],
+	['has the address as a default', '(event) => open(event.currentTarget.value)', 'const open = (value, where = location) => { where.href = value; };'],
+	['holds the address in a map', '(event) => { const all = new Map([["a", location]]); all.get("a").href = event.currentTarget.value; }'],
+	['holds the address in an object', '(event) => { const all = {}; all.where = location; all.where.href = event.currentTarget.value; }'],
+	['reaches the address from an option', '(event) => { event.currentTarget.selectedOptions[0].ownerDocument.location.href = "/"; }'],
+	['reaches it from an option in a callback', '(event) => { [...event.currentTarget.options].forEach((one) => { one.ownerDocument.location.href = "/"; }); }'],
+	['writes the address in a loop head', '(event) => { for (location.href of [event.currentTarget.value]); }'],
+	['gives a name the address in a loop head', '(event) => { let where = {}; for (where of [location]) where.href = "/"; }'],
+	['has a getter that saves', '(event) => { const all = { get text() { saved = "a"; return "a"; } }; pick = all.text; }'],
+	['writes the module name of a state', 'store'],
 	['sends the form', '(event) => { pick = event.currentTarget.value; event.currentTarget.form.requestSubmit(); }'],
 	['saves', '(event) => { fetch("/save?" + event.currentTarget.value); }'],
 	['calls an import', '(event) => { go(event.currentTarget.value); }'],
@@ -92,6 +111,25 @@ test('typed text is always handed to its handler, a pressed tick box never', asy
 test('a field in a list row, whose handler changes the row', async () => {
 	const view = await refills(`@for (const row of rows; key row.id) { <p><input type="checkbox" checked={row.on} onChange={(event) => { row.on = event.currentTarget.checked; }} /><select onChange={() => go(row.id)}><option>a</option></select></p> }`);
 	expect(view.keyedRepeats![0]!.rowEvents.map((event) => (event as { refill?: boolean }).refill)).toEqual([true, undefined]);
+});
+
+test('a row of a list inside another row', async () => {
+	const view = await refills(`@for (const group of groups; key group.id) { <p>@for (const row of group.rows; key row.id) { <input type="checkbox" checked={row.on} onChange={(event) => { row.on = event.currentTarget.checked; }} /> }</p> }`, 'let groups = state([{ id: 1, rows: [{ id: 1, on: false }] }]);');
+	expect(view.keyedRepeats!.flatMap(({ rowEvents }) => rowEvents.map((event) => (event as { refill?: boolean }).refill))).toEqual([true]);
+});
+
+test('rows whose handler does more say where they end, so that each can be marked', async () => {
+	const ends = async (handler: string) =>
+		(await refills(`<i>a</i>@for (const row of rows; key row.id) { <select onChange={${handler}}><option>a</option></select> }<b>b</b>`)).keyedRepeats![0]!.rowEndOffset;
+	expect(await ends('() => go(row.id)')).toBe(1);
+	expect(await ends('() => { runs++; }')).toBeUndefined();
+});
+
+test('a press handed on to an input, which may be a tick box, is never made again', async () => {
+	const seen = async (tag: string) =>
+		(await refills('<Box onClick={() => { runs++; }} />', '', `function Box({ ...rest }) @{ <${tag} {...rest} /> }`)).events.map((event) => (event as { refill?: boolean }).refill);
+	expect(await seen('input')).toEqual([false]);
+	expect(await seen('button')).toEqual([undefined]);
 });
 
 test('a handler handed on with a component\'s other props counts with the element\'s own', async () => {

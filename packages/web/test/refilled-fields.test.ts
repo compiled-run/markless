@@ -30,13 +30,14 @@ test('only an element whose handler may do more than change the page is marked',
 });
 
 test('each served row whose handler may do more is marked', () => {
-	const rows = (refill?: boolean) =>
+	const rows = (refill?: boolean, ends: object | null = { rowEndOffset: 0 }) =>
 		marked({
 			keyedRepeats: [
-				{ id: 'repeat:0', parentHostNodeId: 'list', rowStartOffset: 0, rowEndOffset: 0, rowEvents: [{ ...event('box', 'change', refill), hostPath: [0] }] },
+				{ id: 'repeat:0', parentHostNodeId: 'list', rowStartOffset: 0, ...ends, rowEvents: [{ ...event('box', 'change', refill), hostPath: [0] }] },
 			],
 		});
 	expect(rows(true)).not.toContain('m:back');
+	expect(rows(undefined, null)).toBe(html.replace('<ul', '<ul m:back m:on="change"'));
 	expect(rows()).toBe(html.replace('<ul', '<ul m:on="change"').replaceAll('<input', '<input m:back=""'));
 });
 

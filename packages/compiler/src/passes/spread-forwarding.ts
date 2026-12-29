@@ -95,7 +95,12 @@ export function forwardedSpreadViewRecords(input: ProtocolViewPayloadInput): {
 					// a forwarded onSubmit navigates the page.
 					...(prop.syncPolicy ? { syncPolicy: prop.syncPolicy } : {}),
 					...(prop.fieldReads ? { fieldReads: prop.fieldReads } : {}),
-					...(prop.refill === undefined ? {} : { refill: prop.refill }),
+					// The input may be a tick box, by its own type or by one among these props, and a press of it is not made again.
+					...(spread.tagName === 'input' && normalizeEventName(prop.name) === 'click'
+						? { refill: false }
+						: prop.refill === undefined
+							? {}
+							: { refill: prop.refill }),
 				});
 				continue;
 			}

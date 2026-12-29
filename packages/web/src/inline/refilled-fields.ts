@@ -56,12 +56,13 @@ function replayRefilledFields(putsBack: string, everywhere?: 1): void {
 				// What the field shows untouched, worked out by the browser on a copy.
 				const form = document.createElement('form');
 				const served = form.appendChild(field.cloneNode(true)) as Field;
-				form.reset();
+				// A field may be named `reset`.
+				HTMLFormElement.prototype.reset.call(form);
 				const written = field.__mW && [...field.__mW];
 				if (
 					edited.has(field) ||
 					shown(field) === shown(served) ||
-					written?.every(([name, value]) => field[name as 'value'] === value)
+					written?.every(([name, value]) => field[name as 'value'] === (name === 'value' ? String(value ?? '') : value))
 				)
 					continue;
 				const ticks = /^(checkbox|radio)$/.test(field.type);
@@ -70,7 +71,8 @@ function replayRefilledFields(putsBack: string, everywhere?: 1): void {
 					else [...field.options!].forEach((option, at) => (option.selected = served.options![at]!.selected));
 					written?.forEach(([name, value]) => (field[name as 'value'] = value as string));
 				} else if (field.type !== 'radio' || field.checked)
-					for (const type of ['input', 'change']) field.dispatchEvent(new Event(type, { bubbles: true }));
+					for (const type of ['input', 'change'])
+						field.dispatchEvent(new (type === 'input' && !ticks && !field.options ? InputEvent : Event)(type, { bubbles: true }));
 			}
 		},
 		{ once: true },

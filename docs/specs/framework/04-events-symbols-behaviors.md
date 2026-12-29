@@ -822,7 +822,9 @@ by what it is:
 The compiler decides which handlers only change the page. Such a handler is not
 `async`, writes only state that `storage()` does not save and its own locals,
 and calls only the event's own methods, functions of its file that hold to the
-same, and the methods of plain data. A call to a prop, an import or a browser
+same, and the methods of plain data. What it stores in a state, puts in a list or
+hands to a callback has to be plain data too: a field's value, an option's text,
+a literal or something worked out from those. A call to a prop, an import or a browser
 global makes it one that does more, and so does anything the build cannot
 follow. A tick box that listens to `click` goes back too: running that handler
 again would not be a press.

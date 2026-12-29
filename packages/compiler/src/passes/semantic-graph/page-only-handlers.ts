@@ -1,12 +1,12 @@
-import type { Node } from '@markless/yuku/yuku';
+import type { AssignmentExpression, CallExpression, Node } from '@markless/yuku/yuku';
 import { graphBindingMap } from '../../artifact-helpers/graph-paths.ts';
 import { forEachChildNode, isFunctionNode, staticKey, unwrapTypeAssertion, type FunctionNode } from '../../ast/nodes.ts';
 import { functionNamed } from './event-field-reads.ts';
 import type { ModuleBinding, ModuleSemantics } from './shared-ast.ts';
 import type { WalkState } from './types.ts';
 
-/** What a value in a handler is: `plain` is data of the page, whose own methods reach nothing outside it. */
-type Kind = 'event' | 'field' | 'plain' | 'other';
+/** What a value in a handler is: `plain` is data of the page, whose own methods reach nothing outside it; `options` holds a menu's own elements. */
+type Kind = 'event' | 'field' | 'options' | 'plain' | 'other';
 
 const EVENT_METHODS: ReadonlySet<string> = new Set([
 	'preventDefault',
@@ -17,10 +17,12 @@ const FIELD_VALUES: ReadonlySet<string> = new Set([
 	'checked',
 	'dataset',
 	'id',
+	'index',
+	'label',
 	'name',
-	'options',
+	'selected',
 	'selectedIndex',
-	'selectedOptions',
+	'text',
 	'type',
 	'value',
 	'valueAsDate',
@@ -31,6 +33,20 @@ const DATA_METHODS: ReadonlySet<string> = new Set(
 		Object.getOwnPropertyNames(prototype),
 	),
 );
+/** What a list of a menu's options gives for each of its methods; a method not named here is not followed. */
+const OPTION_METHODS: Readonly<Record<string, Kind | undefined>> = {
+	at: 'field',
+	every: 'plain',
+	filter: 'options',
+	find: 'field',
+	findIndex: 'plain',
+	forEach: 'plain',
+	map: 'plain',
+	reduce: 'plain',
+	slice: 'options',
+	some: 'plain',
+};
+const STORES_ITS_VALUE: ReadonlySet<string> = new Set(['=', '||=', '&&=', '??=']);
 const DATA_FUNCTIONS: ReadonlySet<string> = new Set([
 	'BigInt',
 	'Boolean',
@@ -72,12 +88,13 @@ function bare(input: Node): Node {
 export function changesPageOnly(
 	semantic: ModuleSemantics,
 	handler: Node | undefined,
-	isPageValue: (name: string) => boolean,
+	isPageValue: (binding: ModuleBinding, name: string) => boolean,
 ): boolean {
 	const root = handler ? analyzedFunction(semantic, handler) : null;
 	if (!root) return false;
 	const parameters = new Map<FunctionNode, ReadonlyArray<Kind>>([[root, ['event']]]);
-	const pending: FunctionNode[] = [root];
+	const written = new Set<FunctionNode>();
+	let settled = false;
 	const isGlobal = (input: Node, names: ReadonlySet<string>) =>
 		isUnbound(bare(input), names);
 	const isUnbound = (node: Node, names: ReadonlySet<string>) =>
@@ -86,15 +103,21 @@ export function changesPageOnly(
 	const memberOf = (kind: Kind, name: string | null): Kind => {
 		if (kind === 'plain') return 'plain';
 		if (kind === 'event' && (name === 'target' || name === 'currentTarget')) return 'field';
+		if (kind === 'field' && (name === 'options' || name === 'selectedOptions')) return 'options';
+		if (kind === 'options') return name === 'length' ? 'plain' : name === null || /^\d+$/.test(name) ? 'field' : 'other';
 		return kind === 'field' && name !== null && FIELD_VALUES.has(name) ? 'plain' : 'other';
 	};
+
+	const elementOf = (kind: Kind): Kind => (kind === 'options' ? 'field' : kind === 'plain' ? 'plain' : 'other');
+	const storedKind = ({ operator, right }: AssignmentExpression, seen: ReadonlySet<Node> = new Set()): Kind =>
+		STORES_ITS_VALUE.has(operator) ? kindOf(right, seen) : 'plain';
 
 	// A declared name takes its kind from what its pattern takes apart.
 	const declaredKind = (name: Node, seen: ReadonlySet<Node>): Kind => {
 		const parent = semantic.parentOf(name);
 		if (!parent) return 'other';
 		if (isFunctionNode(parent)) return parameters.get(parent)?.[parent.params.findIndex((param) => param === name)] ?? 'other';
-		if (parent.type === 'AssignmentPattern') return parent.left === name ? declaredKind(parent, seen) : 'other';
+		if (parent.type === 'AssignmentPattern') return parent.left === name && kindOf(parent.right, seen) === 'plain' ? declaredKind(parent, seen) : 'other';
 		if (parent.type === 'Property') {
 			const pattern = semantic.parentOf(parent);
 			return pattern?.type === 'ObjectPattern'
@@ -107,7 +130,7 @@ export function changesPageOnly(
 		if (parent.init) return kindOf(parent.init, seen);
 		const declaration = semantic.parentOf(parent);
 		const loop = declaration && semantic.parentOf(declaration);
-		return loop?.type === 'ForOfStatement' ? kindOf(loop.right, seen) : 'plain';
+		return loop?.type === 'ForOfStatement' ? elementOf(kindOf(loop.right, seen)) : 'plain';
 	};
 
 	const inHandler = (binding: ModuleBinding) => {
@@ -120,7 +143,7 @@ export function changesPageOnly(
 	const nameKind = (node: Node & { readonly name: string }, seen: ReadonlySet<Node>): Kind => {
 		const binding = semantic.referenceOf(node)?.binding;
 		if (!binding) return node.name === 'undefined' || node.name === 'NaN' || node.name === 'Infinity' ? 'plain' : 'other';
-		if (!inHandler(binding)) return isPageValue(node.name) ? 'plain' : 'other';
+		if (!inHandler(binding)) return isPageValue(binding, node.name) ? 'plain' : 'other';
 		const [declared, ...others] = binding.declarations;
 		if (!declared || others.length || seen.has(declared)) return seen.has(declared!) ? 'plain' : 'other';
 		const kind = declaredKind(declared, new Set([...seen, declared]));
@@ -128,10 +151,9 @@ export function changesPageOnly(
 		// A local given another value later holds that one as well.
 		return binding.references.every(({ node: written, isWrite }) => {
 			const parent = isWrite ? semantic.parentOf(written) : undefined;
-			return (
-				parent?.type !== 'AssignmentExpression' ||
-				kindOf(parent.right, new Set([...seen, declared])) === 'plain'
-			);
+			const inner = new Set([...seen, declared]);
+			if (parent?.type === 'ForOfStatement') return elementOf(kindOf(parent.right, inner)) === 'plain';
+			return parent?.type !== 'AssignmentExpression' || storedKind(parent, inner) === 'plain';
 		})
 			? 'plain'
 			: 'other';
@@ -160,8 +182,9 @@ export function changesPageOnly(
 			case 'ConditionalExpression':
 				return allPlain([node.consequent, node.alternate], seen) ? 'plain' : 'other';
 			case 'AssignmentExpression':
-				return kindOf(node.right, seen);
+				return storedKind(node, seen);
 			case 'ArrayExpression':
+				if (node.elements.length && node.elements.every((one) => one?.type === 'SpreadElement' && kindOf(one.argument, seen) === 'options')) return 'options';
 				return allPlain(node.elements, seen) ? 'plain' : 'other';
 			case 'ObjectExpression':
 				return allPlain(
@@ -173,19 +196,50 @@ export function changesPageOnly(
 			case 'NewExpression':
 				return isGlobal(node.callee, DATA_CLASSES) ? 'plain' : 'other';
 			case 'CallExpression':
-				return isDataCall(node.callee, seen) ? 'plain' : 'other';
+				return callKind(node, seen);
 			default:
 				return 'other';
 		}
 	}
 
-	function isDataCall(input: Node, seen: ReadonlySet<Node>): boolean {
-		const callee = bare(input);
-		if (isGlobal(callee, DATA_FUNCTIONS)) return true;
-		if (callee.type !== 'MemberExpression') return false;
+	const calledFunction = (callee: Node) => (isFunctionNode(callee) ? callee : functionNamed(semantic, callee));
+
+	const listsOptions = ({ arguments: [first] }: CallExpression, seen: ReadonlySet<Node>) =>
+		!!first && kindOf(first, seen) === 'options';
+
+	function callKind(node: CallExpression, seen: ReadonlySet<Node>): Kind {
+		const callee = bare(node.callee);
+		const called = calledFunction(callee);
+		if (called) {
+			if (node.arguments.some((argument) => argument.type === 'SpreadElement')) return 'other';
+			runs(called, node.arguments.map((argument) => kindOf(argument, seen)));
+			return returnedKind(called, seen);
+		}
+		if (isGlobal(callee, DATA_FUNCTIONS)) return 'plain';
+		if (callee.type !== 'MemberExpression') return 'other';
 		const name = staticKey(callee.property, callee.computed);
-		if (name === null) return false;
-		return isGlobal(callee.object, DATA_NAMESPACES) || (DATA_METHODS.has(name) && kindOf(callee.object, seen) === 'plain');
+		if (name === null) return 'other';
+		if (isGlobal(callee.object, DATA_NAMESPACES))
+			return name === 'from' && !node.arguments[1] && listsOptions(node, seen) ? 'options' : 'plain';
+		const kind = kindOf(callee.object, seen);
+		if (kind === 'options') return (Object.hasOwn(OPTION_METHODS, name) && OPTION_METHODS[name]) || 'other';
+		return kind === 'plain' && DATA_METHODS.has(name) ? 'plain' : 'other';
+	}
+
+	function returnedKind(called: FunctionNode, seen: ReadonlySet<Node>): Kind {
+		if (seen.has(called)) return 'plain';
+		if (called.async || called.generator || !called.body) return 'other';
+		const inner = new Set([...seen, called]);
+		if (called.body.type !== 'BlockStatement') return kindOf(called.body, inner);
+		let kept = true;
+		const walk = (node: Node) => {
+			if (node.type === 'ReturnStatement' && node.argument) kept &&= kindOf(node.argument, inner) === 'plain';
+			forEachChildNode(node, (child) => {
+				if (kept && !isFunctionNode(child)) walk(child);
+			});
+		};
+		walk(called.body);
+		return kept ? 'plain' : 'other';
 	}
 
 	// The kinds a function of this file is given; one called in two ways holds what both agree on.
@@ -197,24 +251,24 @@ export function changesPageOnly(
 		});
 		if (before?.every((kind, at) => kind === kinds[at])) return;
 		parameters.set(called, kinds);
-		pending.push(called);
+		settled = false;
 	};
 
-	const callStays = (node: Node & { readonly callee: Node; readonly arguments: ReadonlyArray<Node> }): boolean => {
+	const callStays = (node: CallExpression): boolean => {
 		const callee = bare(node.callee);
 		if (callee.type === 'MemberExpression' && kindOf(callee.object) === 'event')
 			return EVENT_METHODS.has(staticKey(callee.property, callee.computed) ?? '');
-		const called = isFunctionNode(callee) ? callee : functionNamed(semantic, callee);
-		if (called) {
-			if (node.arguments.some((argument) => argument.type === 'SpreadElement')) return false;
-			runs(called, node.arguments.map((argument) => kindOf(argument)));
-			return true;
-		}
-		if (!isDataCall(callee, new Set())) return false;
-		return node.arguments.every((argument) => {
-			const handed = isFunctionNode(argument) ? argument : functionNamed(semantic, argument);
-			if (handed) runs(handed, handed.params.map(() => 'plain'));
-			return !!handed || isGlobal(argument, DATA_FUNCTIONS) || allPlain([argument], new Set());
+		const kind = callKind(node, new Set());
+		if (calledFunction(callee)) return !node.arguments.some((argument) => argument.type === 'SpreadElement');
+		if (kind === 'other') return false;
+		const ofOptions = callee.type === 'MemberExpression' && kindOf(callee.object) === 'options';
+		const listed = callee.type === 'MemberExpression' && isGlobal(callee.object, DATA_NAMESPACES) && staticKey(callee.property, callee.computed) === 'from' && listsOptions(node, new Set());
+		const reduces = ofOptions && staticKey(callee.property, callee.computed) === 'reduce';
+		return node.arguments.every((argument, at) => {
+			const handed = calledFunction(bare(argument));
+			if (!handed) return isGlobal(argument, DATA_FUNCTIONS) || (listed && at === 0) || allPlain([argument], new Set());
+			runs(handed, ofOptions || listed ? [...(reduces ? (['plain'] as const) : []), 'field', 'plain', 'options'] : []);
+			return returnedKind(handed, new Set()) === 'plain';
 		});
 	};
 
@@ -223,33 +277,52 @@ export function changesPageOnly(
 		if (target.type === 'MemberExpression') return kindOf(target.object) === 'plain';
 		if (target.type !== 'Identifier') return false;
 		const binding = semantic.referenceOf(target)?.binding;
-		return !!binding && (inHandler(binding) || isPageValue(target.name));
+		return !!binding && (inHandler(binding) || isPageValue(binding, target.name));
+	};
+	// A name of the handler itself is read for what it holds wherever it is used; anything else has to be given plain data.
+	const keepsPlain = (input: Node, kind: () => Kind) => {
+		const target = bare(input);
+		const binding = target.type === 'Identifier' ? semantic.referenceOf(target)?.binding : undefined;
+		return writeStays(input) && ((!!binding && inHandler(binding)) || kind() === 'plain');
 	};
 
 	const stays = (node: Node): boolean => {
 		if (SUSPENDS_OR_LOADS.has(node.type)) return false;
 		if (node.type === 'CallExpression' && !callStays(node)) return false;
-		if (node.type === 'NewExpression' && !isGlobal(node.callee, DATA_CLASSES)) return false;
-		if (node.type === 'AssignmentExpression' && !writeStays(node.left)) return false;
+		if (node.type === 'NewExpression' && !(isGlobal(node.callee, DATA_CLASSES) && allPlain(node.arguments, new Set()))) return false;
+		if (node.type === 'AssignmentExpression' && !keepsPlain(node.left, () => storedKind(node))) return false;
+		if (node.type === 'ForOfStatement' && node.left.type !== 'VariableDeclaration' && !keepsPlain(node.left, () => elementOf(kindOf(node.right)))) return false;
+		if (node.type === 'ForInStatement' && node.left.type !== 'VariableDeclaration' && !writeStays(node.left)) return false;
 		if (node.type === 'UpdateExpression' && !writeStays(node.argument)) return false;
 		if (node.type === 'UnaryExpression' && node.operator === 'delete' && !writeStays(node.argument)) return false;
 		let kept = true;
 		forEachChildNode(node, (child) => {
-			// A function written here runs when something calls it, which reads it then.
-			if (kept && !isFunctionNode(child)) kept = stays(child);
+			// A function written here is read where it is called.
+			if (isFunctionNode(child)) written.add(child);
+			else if (kept) kept = stays(child);
 		});
 		return kept;
 	};
 
-	for (const run of pending) {
-		if (run.async || run.generator) return false;
-		if (![...run.params, run.body].every((part) => !part || stays(part))) return false;
+	// What one call hands a function can change what another reads, so all are read again until nothing changes.
+	while (!settled) {
+		settled = true;
+		for (const run of parameters.keys()) {
+			if (run.async || run.generator) return false;
+			if (![...run.params, run.body].every((part) => !part || stays(part))) return false;
+		}
 	}
-	return true;
+	// One that nothing here calls, such as a getter, may run without a call.
+	return [...written].every((each) => parameters.has(each));
 }
 
 const EDITS: ReadonlySet<string> = new Set(['input', 'change']);
 const TICKED: ReadonlySet<string | undefined> = new Set(['checkbox', 'radio']);
+
+/** Whether a choice this event hears goes back to what the page was sent with. */
+export function undoesRefill({ eventName, refill }: { readonly eventName: string; readonly refill?: boolean }): boolean {
+	return refill === false || (!refill && EDITS.has(eventName.slice(eventName.lastIndexOf('.') + 1)));
+}
 
 /**
  * The `refill` entry of an event record or a callback prop: whether the handler may run for what a browser put back in
@@ -263,26 +336,36 @@ export function refillField(
 ): { readonly refill?: boolean } {
 	if (state.target && state.target !== 'web') return {};
 	const host = hostNodeId ? state.graph.hostNodes.find(({ id }) => id === hostNodeId) : undefined;
-	if (eventName === 'click') return TICKED.has(host?.inputType) ? { refill: false } : {};
+	if (eventName === 'click') return TICKED.has(host?.inputType) || host?.inputType === 'unknown' ? { refill: false } : {};
 	if (!EDITS.has(eventName.slice(eventName.lastIndexOf('.') + 1))) return {};
 	const typed =
 		host?.tagName === 'textarea' ||
 		(host?.tagName === 'input' && host.inputType !== 'unknown' && !TICKED.has(host.inputType));
-	return typed || changesPageOnly(state.semantic(), handler, (name) => isPageValue(name, state)) ? { refill: true } : {};
+	return typed || changesPageOnly(state.semantic(), handler, (binding, name) => isPageValue(binding, name, state)) ? { refill: true } : {};
 }
 
 // A state of this component that is not saved in the browser, or a row of a list that is one.
 function isPageValue(
+	declared: ModuleBinding,
 	name: string,
-	{ graph, currentComponentName, currentKeyedRepeatScopeIds }: Parameters<typeof refillField>[3],
+	{ graph, semantic, currentComponentName, currentKeyedRepeatScopeIds }: Parameters<typeof refillField>[3],
 ): boolean {
+	// The module may use the same name for something of its own.
+	if (!declared.declarations.some((one) => [...semantic().ancestors(one)].some(isFunctionNode))) return false;
 	const bindings = graphBindingMap(graph, null, currentComponentName);
 	const row = graph.keyedRepeats.findLast(
 		({ id, itemName, itemAliases }) =>
 			currentKeyedRepeatScopeIds.includes(id) && (itemName === name || itemAliases?.some((alias) => alias.name === name)),
 	);
-	const binding = row
-		? [...bindings.values()].find(({ id }) => id === row.collectionGraphNodeId) ?? bindings.get(row.collectionSource)
+	let list = row;
+	while (list && !list.collectionGraphNodeId && list.enclosingRepeatId) {
+		const { enclosingRepeatId } = list;
+		list = graph.keyedRepeats.find(({ id }) => id === enclosingRepeatId);
+		if (!list) return false;
+	}
+	const source = list;
+	const binding = source
+		? [...bindings.values()].find(({ id }) => id === source.collectionGraphNodeId) ?? bindings.get(source.collectionSource)
 		: bindings.get(name);
 	return binding?.kind === 'state' && !binding.storage;
 }

@@ -1298,6 +1298,7 @@ function addRowPolicyMarks(
 	for (const event of cancelling) {
 		const { arm, hostPath } = event;
 		const branch = arm && repeat.rowTemplate?.branchSlots?.[arm.slot];
+		if (arm && !branch) notePutBack(marks, parent, event);
 		if (!branch) continue;
 		// The render left one anchor per row, with the arm that row shows.
 		const id = repeat.id.slice(0, repeat.id.lastIndexOf('repeat:')) + branch.branchId;
@@ -1309,7 +1310,9 @@ function addRowPolicyMarks(
 		}
 	}
 	const events = cancelling.filter((event) => !event.arm);
-	if (repeat.rowEndOffset === undefined || !events.length) return;
+	// Rows that cannot be told from what stands beside them are marked as one.
+	if (repeat.rowEndOffset === undefined) return events.forEach((event) => notePutBack(marks, parent, event));
+	if (!events.length) return;
 	const rows = servedChildren(tree, parent);
 	for (const row of rows.slice(repeat.rowStartOffset ?? 0, rows.length - repeat.rowEndOffset))
 		for (const event of events) {
