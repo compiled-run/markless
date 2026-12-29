@@ -133,6 +133,7 @@ import {
 	collectSharedCallbackInvocations,
 	collectSharedFactoryGraph,
 	collectUnboundSharedCall,
+	markSameNamedInstanceUses,
 	moduleInterfaceSharedDefinitions,
 } from './collect-shared.ts';
 import { attachKeyedRepeatRowHost, collectKeyedRepeat } from './collect-repeat.ts';
@@ -341,6 +342,7 @@ export function buildSemanticGraphSync(input: SemanticGraphInput): SemanticGraph
 	graph.diagnostics.push(...collectRenderPropCallDiagnostics(state));
 	collectDirectSharedReferencesOutsideComponents(statements, state);
 	reportSharedCallSites(statements, state);
+	markSameNamedInstanceUses(state);
 	collectSharedCallbackBindings(state);
 	const callbacks = callbackProps(state, graph.componentEdges, state.importedModuleInterfaces);
 	relayWidgetCallbackProps({

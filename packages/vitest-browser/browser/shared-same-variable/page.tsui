@@ -1,0 +1,24 @@
+import { shared, state } from '@markless/core';
+
+const menu = shared(() => {
+	const box = state({ open: false });
+	return { ...box, toggle() { box.open = !box.open; } };
+});
+
+const dialog = shared(() => {
+	const box = state({ open: false });
+	return { ...box, toggle() { box.open = !box.open; } };
+});
+
+function Dialog() @{
+	const held = dialog();
+	<button data-dialog onClick={() => held.toggle()}>{held.open ? 'open' : 'closed'}</button>
+}
+
+export default function Page() @{
+	const held = menu();
+	<main>
+		<button data-menu onClick={() => held.toggle()}>{held.open ? 'open' : 'closed'}</button>
+		<Dialog />
+	</main>
+}

@@ -855,6 +855,50 @@ function engineSuite(name: string, browserType: BrowserType): void {
 			}
 		});
 
+		test('an autofocus field takes the focus once, and not back from where it has moved', async () => {
+			const { page, errors } = await open(browser);
+			await page.evaluate(() => {
+				const link = document.createElement('a');
+				link.href = '/asks';
+				link.dataset.asksLink = '';
+				link.textContent = 'Go';
+				document.querySelector('[data-bottom-link]')!.after(link);
+				const focused: string[] = ((window as { __focused?: string[] }).__focused = []);
+				document.addEventListener('focusin', ({ target }) =>
+					focused.push((target as HTMLElement).dataset.stop ?? (target as HTMLElement).localName),
+				);
+				document.addEventListener('marklessrouterrendered', () => {
+					document.querySelector<HTMLElement>('[data-stop="after"]')!.focus();
+					requestAnimationFrame(() => requestAnimationFrame(() => focused.push('two frames later')));
+				});
+			});
+			await page.locator('[data-asks-link]').evaluate((link) => (link as HTMLElement).click());
+			await landedOn(page, 'asks');
+			await expect
+				.poll(() => page.evaluate(() => (window as { __focused?: string[] }).__focused))
+				.toEqual(['asked', 'after', 'two frames later']);
+			expect(await page.locator('[data-stop="asked"]').getAttribute('autofocus')).toBe('');
+			expect(errors).toEqual([]);
+			await page.close();
+		});
+
+		test('a link without a # looks up no element by an empty id', async () => {
+			const { page, errors } = await open(browser);
+			await page.evaluate(() => {
+				const ids: string[] = ((window as { __ids?: string[] }).__ids = []);
+				const lookUp = document.getElementById.bind(document);
+				document.getElementById = (id: string) => {
+					ids.push(id);
+					return lookUp(id);
+				};
+			});
+			await page.locator('[data-bottom-link]').evaluate((link) => (link as HTMLElement).click());
+			await landedOn(page, 'other');
+			expect(await page.evaluate(() => (window as { __ids?: string[] }).__ids)).not.toContain('');
+			expect(errors).toEqual([]);
+			await page.close();
+		});
+
 		test('back and forward restore the page and its scroll position', async () => {
 			const { page, errors } = await open(browser);
 			await page.evaluate(() => window.scrollTo(0, 1500));

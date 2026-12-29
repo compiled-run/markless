@@ -1408,6 +1408,8 @@ export type SemanticSharedInstance = {
 	readonly composedBy?: string;
 	readonly source: string;
 	readonly sourceSpan?: SourceSpan;
+	/** Where the file reads this variable; set when a variable of the same name holds another definition. */
+	readonly uses?: ReadonlyArray<number>;
 };
 
 export type SemanticRowLocalReads = {

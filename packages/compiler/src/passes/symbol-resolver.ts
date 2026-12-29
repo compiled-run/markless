@@ -66,6 +66,7 @@ import {
 	componentSharedSeedWrite,
 	resolveSharedInstanceGraphPath,
 	sharedCallbackSlotGraphNodeId,
+	sharedInstanceVisibleFrom,
 } from './semantic-graph/collect-shared.ts';
 import { isUpdateMomentEvent } from '@markless/web/fns/update-moment-names';
 import { asyncKeyInputs, asyncReach } from './paired-async-values.ts';
@@ -170,6 +171,11 @@ export function planSymbolResolver(input: SymbolResolverInput): SymbolResolverPl
 			event.handlerSource,
 			input.semanticGraph,
 			semanticsReader,
+			instancesUsedIn(
+				input.semanticGraph.sharedInstances,
+				[sourceSpan, ...(event.handlerDefinitionSpans ?? [])],
+				event.componentName,
+			),
 		);
 		const source = inlined.source;
 		const moduleImports = referencedModuleImports(input.semanticGraph.moduleImports, source);
@@ -249,6 +255,11 @@ export function planSymbolResolver(input: SymbolResolverInput): SymbolResolverPl
 				prop.source,
 				input.semanticGraph,
 				semanticsReader,
+				instancesUsedIn(
+					input.semanticGraph.sharedInstances,
+					[prop.sourceSpan, ...(prop.definitionSpans ?? [])],
+					edge.parentComponentName,
+				),
 			);
 			const source = inlined.source;
 			const moduleImports = referencedModuleImports(
@@ -859,6 +870,21 @@ function boundSymbolId(baseSymbolId: string, ancestry: BoundSymbolResolverRow['a
 		.join('/')}`;
 }
 
+function instancesUsedIn(
+	instances: ReadonlyArray<SemanticSharedInstance>,
+	spans: ReadonlyArray<SourceSpan | undefined>,
+	componentName: string | undefined,
+): ReadonlyArray<SemanticSharedInstance> {
+	const usedHere = ({ uses }: SemanticSharedInstance) =>
+		uses?.some((use) => spans.some((span) => span && use >= span.start && use < span.end)) ?? false;
+	const named = new Set(instances.filter(usedHere).map(({ localName }) => localName));
+	return instances.filter(
+		(instance) =>
+			!instance.uses ||
+			(named.has(instance.localName) ? usedHere(instance) : sharedInstanceVisibleFrom(instance, componentName)),
+	);
+}
+
 // A shared() definition returns methods that close over its factory graph. A
 // handler that calls one carries no runtime instance, so the call is replaced
 // by the method's own body; the method's declaration span travels with it so
@@ -867,6 +893,7 @@ function inlineSharedMethodCalls(
 	source: string,
 	semanticGraph: SymbolResolverInput['semanticGraph'],
 	semanticsReader: SymbolSourceSemanticsReader,
+	sharedInstances: ReadonlyArray<SemanticSharedInstance>,
 ): {
 	readonly source: string;
 	readonly spans: ReadonlyArray<SourceSpan>;
@@ -874,23 +901,23 @@ function inlineSharedMethodCalls(
 	readonly renames: ReadonlyArray<InlinedNames>;
 	readonly factoryLocals: ReadonlyArray<string>;
 } {
-	if (!source || semanticGraph.sharedInstances.length === 0)
+	if (!source || sharedInstances.length === 0)
 		return { source, spans: [], foreignBodies: [], renames: [], factoryLocals: [] };
 
 	const spans: SourceSpan[] = [];
 	const foreignBodies: ForeignInlinedBody[] = [];
 	const renames: InlinedNames[] = [];
 	const factoryLocals = new Set<string>();
-	const instances = new Map(semanticGraph.sharedInstances.map(({ localName, definitionId }) => [localName, definitionId]));
+	const instances = new Map(sharedInstances.map(({ localName, definitionId }) => [localName, definitionId]));
 	const owners = new Map(
-		[...semanticsReader.read(withoutMethodCalls(source, semanticGraph, semanticsReader)).freeNames].map((name) => [
+		[...semanticsReader.read(withoutMethodCalls(source, sharedInstances, semanticGraph, semanticsReader)).freeNames].map((name) => [
 			name,
 			instances.get(name) ?? '',
 		]),
 	);
 	const emitted = inlineInstanceMethodCalls(
 		source,
-		semanticGraph.sharedInstances,
+		sharedInstances,
 		{ semanticGraph, semanticsReader, spans, foreignBodies, renames, owners, factoryLocals },
 		[],
 	);
@@ -900,7 +927,8 @@ function inlineSharedMethodCalls(
 // A local that only calls the store's methods is gone once they are inlined, so its name is free for a store's state.
 function withoutMethodCalls(
 	source: string,
-	{ sharedInstances, sharedDefinitions }: SymbolResolverInput['semanticGraph'],
+	sharedInstances: ReadonlyArray<SemanticSharedInstance>,
+	{ sharedDefinitions }: SymbolResolverInput['semanticGraph'],
 	semanticsReader: SymbolSourceSemanticsReader,
 ): string {
 	let rest = source;
@@ -1430,9 +1458,14 @@ function behaviorGraphAccess(
 	const sourceSpan = authored?.functionSpan;
 	if (!authored || !sourceSpan) return {};
 	// An inline attach function carries no runtime shared instance either, so a method it calls is inlined as a handler's is.
-	const inlined = inlineSharedMethodCalls(authored.functionSource, input.semanticGraph, semanticsReader);
-	const source = inlined.source;
 	const ownSpans = [sourceSpan, ...(authored.functionDefinitionSpans ?? [])];
+	const inlined = inlineSharedMethodCalls(
+		authored.functionSource,
+		input.semanticGraph,
+		semanticsReader,
+		instancesUsedIn(input.semanticGraph.sharedInstances, ownSpans, authored.componentName),
+	);
+	const source = inlined.source;
 	const spans = [...ownSpans, ...inlined.spans];
 	const renames = [...inlined.renames, ...handlerRenames(authored.functionSpellings, ownSpans)];
 	const named = <T extends LoweredStateRead | LoweredStateWrite>(records: ReadonlyArray<T> | undefined) =>
