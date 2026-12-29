@@ -40,6 +40,8 @@ export const EVENT_ONLY_RESUMER_ATTRIBUTION = {
 	failedImportRetry: 13,
 	// Paired OXC builds measured 1,415 -> 1,482: an event a host names a record for, received before the runtime starts, is recorded where a navigation waits for it, so its handler still runs.
 	inlineEventRecord: 67,
+	// Paired OXC builds measured 1,482 -> 1,722: a press whose code a deploy removed loads the page again once, and a form or link goes where it leads.
+	goneBuildFiles: 240,
 	gzipCrossTerm: 3,
 };
 
