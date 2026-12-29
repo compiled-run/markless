@@ -123,18 +123,18 @@ export function collectKeyedRepeatRowMintDiagnostics(input: {
 		// A list nothing can change never builds or moves a row; one decided by props is checked against every caller.
 		const shapeDecidedBy = rowsDecidedBy(repeat, input.semanticGraph);
 		if (
-			repeat.collectionGraphNodeId &&
-			!repeat.enclosingRepeatId &&
-			!(shapeDecidedBy?.length === 0 && rowsStandAsServed(repeat, input)) &&
+			(repeat.collectionGraphNodeId ?? repeat.enclosingItemPath) &&
+			!(shapeDecidedBy?.length === 0 && (repeat.enclosingRepeatId || rowsStandAsServed(repeat, input))) &&
 			repeatRowsUnplaceable(input.semanticGraph.markup.chunks, repeat)
 		)
-			diagnostics.push(
-				keyedRepeatRowsUnplacedDiagnostic({
+			diagnostics.push({
+				...keyedRepeatRowsUnplacedDiagnostic({
 					itemName: rowItemLabel(repeat),
 					node,
 					filename: input.filename,
 				}),
-			);
+				...(repeat.enclosingRepeatId ? { severity: 'warning' as const } : {}),
+			});
 		const shapeChecked =
 			shapeDecidedBy === null
 				? {}

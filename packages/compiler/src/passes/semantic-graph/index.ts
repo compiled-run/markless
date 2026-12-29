@@ -63,6 +63,8 @@ import {
 	innerWaits,
 	type InnerWaits,
 } from './idle-records.ts';
+import { readGivenCallbacks } from './callback-tests.ts';
+import { testedCallbackProps } from './level-callbacks.ts';
 import { collectComponentPropSpends, collectElementRosterCounts } from './roster-count.ts';
 import { collectElementRosterPositions } from './roster-position.ts';
 import { reachedSpreadHosts } from './spread-hosts.ts';
@@ -72,6 +74,7 @@ import { followPropsInLevelHandlers } from './level-prop-reads.ts';
 import {
 	callbackPropsFields,
 	callbackSlotPropsField,
+	handTestedCallbacks,
 	relayWidgetCallbackProps,
 } from './widget-callback-relays.ts';
 import { elementOnlyAttributeDiagnostics } from './element-only-attributes.ts';
@@ -153,6 +156,7 @@ import { collectAwaitedInBody } from './awaited-in-body.ts';
 import { collectBodyStateChanges, inlineNestedTemplateLocals, reportShownChangesNotRepeated } from './render-local-inline.ts';
 import { readsHidingName } from './row-body-names.ts';
 import { collectComponentsWithoutBlock } from './component-without-block.ts';
+import { collectLooseElements } from './loose-elements.ts';
 import { collectDirectEvalDiagnostics } from './direct-eval.ts';
 import { collectMarkupInCode, collectMarkupOutsideComponents, holdsMarkup } from './markup-in-code.ts';
 import { collectRenderPropCallDiagnostics } from './render-prop-calls.ts';
@@ -261,6 +265,8 @@ export function buildSemanticGraphSync(input: SemanticGraphInput): SemanticGraph
 		collectSubmoduleDiagnostics(statement, state);
 	}
 
+	graph.diagnostics.push(...collectLooseElements({ statements, source: state.source, filename: input.filename }));
+
 	collectSharedDefinitionDependencies(statements, state);
 	collectSharedFactoryGraph(statements, state, walk);
 	collectSharedCallbackInvocations(statements, state);
@@ -348,6 +354,20 @@ export function buildSemanticGraphSync(input: SemanticGraphInput): SemanticGraph
 	collectComputedWriteDiagnostics(state);
 	markUnshownBrowserWrites(state);
 	finalizeComputedDependencies(state);
+	readGivenCallbacks(state, callbacks.called);
+	const testedCallbacks = testedCallbackProps(
+		graph.callbackTests ?? {},
+		callbacks.level,
+		graph.componentEdges,
+		state.importedModuleInterfaces,
+	);
+	handTestedCallbacks({
+		componentEdges: graph.componentEdges,
+		componentPropBindings: graph.componentPropBindings,
+		importedModuleInterfaces: state.importedModuleInterfaces,
+		called: callbacks.called,
+		tested: testedCallbacks,
+	});
 	const servedReadContext = {
 		semantic: state.semantic(),
 		componentEdges: graph.componentEdges,
@@ -614,7 +634,7 @@ export function buildSemanticGraphSync(input: SemanticGraphInput): SemanticGraph
 							? { relayedProps: [...relayedProps.get(component.name)!].sort() }
 							: {}),
 						...callbackSlotPropsField(graph.sharedCallbackBindings, component.name),
-						...callbackPropsFields(callbacks, component.name),
+						...callbackPropsFields(callbacks, testedCallbacks, component.name),
 						...(childrenAlways.component(component.name)
 							? { childrenAlwaysRendered: true as const }
 							: {}),

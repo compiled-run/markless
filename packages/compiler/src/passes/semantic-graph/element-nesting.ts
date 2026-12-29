@@ -44,8 +44,8 @@ type ComponentNesting = {
 	readonly childrenIn: () => ReadonlyArray<OpenElement> | undefined;
 };
 
-/** The browser took an element out: past the open element at this index, or to where nothing about it is known. */
-type Taken = { readonly past: number } | 'elsewhere';
+/** The browser took an element out: past the open element at this index, to where nothing about it is known, or away while its content stays. */
+type Taken = { readonly past: number } | 'elsewhere' | 'dropped';
 
 type Around = {
 	/** Nearest first. */
@@ -184,6 +184,7 @@ export function collectElementNesting(input: {
 			if (OTHER_CONTENT.has(tag)) return;
 			if (tag === 'template') return inside([own, UNKNOWN]);
 			if (taken === 'elsewhere') return inside([UNKNOWN]);
+			if (taken === 'dropped') return inside(around.open);
 			inside([own, ...(taken ? around.open.slice(taken.past + 1) : around.open)]);
 		};
 		const root = componentMarkupRoot(component.node);
@@ -219,9 +220,8 @@ export function collectElementNesting(input: {
 					);
 				}
 				if (broken.rule === 'in-table') return 'elsewhere';
-				return broken.rule === 'table-part' || broken.rule === 'form'
-					? undefined
-					: { past: at };
+				if (broken.rule === 'form') return 'dropped';
+				return broken.rule === 'table-part' ? undefined : { past: at };
 			},
 		});
 	}

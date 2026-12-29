@@ -11,6 +11,8 @@ test.each([
 	['a', 'div a', 'link'],
 	['button', 'span button', 'button'],
 	['form', 'div form', 'form'],
+	['form', 'p form', 'form'],
+	['form', 'tr tbody table form', 'form'],
 	['tr', 'div', 'table-part'],
 	['tr', 'table', 'table-part'],
 	['td', 'tbody', 'table-part'],

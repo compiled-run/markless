@@ -33,6 +33,7 @@ const PREFIXES: readonly (readonly [string, ErrorArea])[] = [
 	['STORAGE_', 'state'],
 	['ELEMENT_', 'state'],
 	['ELEMENT_NESTING', 'components'],
+	['ELEMENTS_', 'components'],
 	['SERIALIZE_', 'state'],
 	['CALL_WRITES', 'state'],
 	['UPDATE_MOMENT_', 'state'],

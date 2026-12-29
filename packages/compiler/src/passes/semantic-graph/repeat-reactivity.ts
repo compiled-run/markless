@@ -1,6 +1,7 @@
 import type { JSXForExpression } from '@markless/yuku';
 import type { JSXAttributeItem, Node } from '@markless/yuku/yuku';
-import { childNodes, getIdentifierName, isFunctionNode } from '../../ast/nodes.ts';
+import { is } from '@markless/yuku/yuku/utils';
+import { childNodes, getIdentifierName, isFunctionNode, walkNode } from '../../ast/nodes.ts';
 import { isSpreadAttribute, unwrapExpressionContainer } from '../../ast/tsrx.ts';
 import {
 	graphBindingMap,
@@ -11,14 +12,18 @@ import {
 import { repeatRowBindsName } from './collect-repeat.ts';
 import { resolveSharedInstanceGraphPath } from './collect-shared.ts';
 import { collectGraphDependencies } from './collect-async.ts';
+import { resolvedSymbolAt } from './collect-expressions.ts';
 import { pureCompositeReadSources } from './composite-reads.ts';
 import { inlineRenderLocals, keepsFirstValue } from './render-local-inline.ts';
 import { repeatItemPattern } from './repeat-item-binding.ts';
+import { parameterDefaults } from './row-local-reads.ts';
 import type { WalkState } from './types.ts';
 
 export type ReactiveRowRead = {
 	readonly source: string;
 	readonly kind: 'state' | 'computed' | 'prop';
+	/** Set when a function of the component the row calls makes the read. */
+	readonly inFunction?: true;
 };
 
 // The read set is the one `mintTemplateExpressionComputed` decomposes, so a row
@@ -44,10 +49,43 @@ export function firstReactiveRowRead(
 		state,
 		...rowScopeMaps(state),
 		found: null,
+		expressions: [],
 	};
 	scanRowNode(forNode.body, rowNames, scan);
 	scanRowNode(forNode.empty, rowNames, scan);
-	return scan.found;
+	if (scan.found) return scan.found;
+	classifyFunctionReads(scan.expressions, scan);
+	return scan.found && { ...(scan.found as ReactiveRowRead), inFunction: true };
+}
+
+// The reads of the component's functions that `nodes` call.
+function classifyFunctionReads(nodes: ReadonlyArray<Node>, scan: Scan): void {
+	for (const node of nodes) {
+		const inlined = inlineRenderLocals(node, scan.state, { inlineFunctions: true, leaveRowItems: true });
+		const definitions = inlined.kind === 'inlined' ? inlined.definitions : [];
+		const called = calledDefinitions([node, ...definitions], scan.state);
+		if (definitions.some((definition) => !called.has(definition) && keepsFirstValue(definition, scan.state))) continue;
+		for (const definition of definitions.filter(isFunctionNode))
+			for (const read of [definition, ...parameterDefaults(definition)])
+				for (const { source } of collectGraphDependencies(read, scan.state))
+					classifyRowRead(source, new Set(), scan);
+	}
+}
+
+// What a called name is declared as: `make()` in `const read = make()` hands back a function, which reads when it is called.
+function calledDefinitions(nodes: ReadonlyArray<Node>, state: WalkState): ReadonlySet<Node> {
+	const semantic = state.semantic();
+	const called = new Set<Node>();
+	for (const node of nodes)
+		walkNode(node, (candidate) => {
+			if (candidate.type !== 'CallExpression' || candidate.callee.type !== 'Identifier') return;
+			const symbol = resolvedSymbolAt(semantic, candidate.callee.start);
+			for (const name of symbol === null ? [] : semantic.bindings[symbol]!.declarations) {
+				const declarator = semantic.parentOf(name);
+				if (declarator?.type === 'VariableDeclarator' && declarator.init) called.add(declarator.init);
+			}
+		});
+	return called;
 }
 
 /** The first read a `@for` collection makes, itself or through a function of the component, that a later write can move. */
@@ -55,14 +93,10 @@ export function firstReactiveCollectionRead(
 	collectionNode: Node,
 	state: WalkState,
 ): ReactiveRowRead | null {
-	const inlined = inlineRenderLocals(collectionNode, state, { inlineFunctions: true });
-	const definitions = inlined.kind === 'inlined' ? inlined.definitions : [];
-	const functions = definitions.some((definition) => keepsFirstValue(definition, state))
-		? []
-		: definitions.filter(isFunctionNode);
-	const scan: Scan = { state, ...rowScopeMaps(state), found: null };
-	for (const { source } of [collectionNode, ...functions].flatMap((node) => collectGraphDependencies(node, state)))
+	const scan: Scan = { state, ...rowScopeMaps(state), found: null, expressions: [] };
+	for (const { source } of collectGraphDependencies(collectionNode, state))
 		classifyRowRead(source, new Set(), scan);
+	classifyFunctionReads([collectionNode], scan);
 	return scan.found;
 }
 
@@ -80,6 +114,8 @@ type Scan = {
 	readonly bindings: ReturnType<typeof graphBindingMap>;
 	readonly aliases: ReturnType<typeof semanticAliasMap>;
 	found: ReactiveRowRead | null;
+	/** The outermost expressions the row shows, in source order. */
+	readonly expressions: Node[];
 };
 
 function scanRowNode(node: Node | null | undefined, rowNames: ReadonlySet<string>, scan: Scan): void {
@@ -114,6 +150,7 @@ function scanRowNode(node: Node | null | undefined, rowNames: ReadonlySet<string
 		}
 	}
 
+	if (is.Expression(node) && node.start >= (scan.expressions.at(-1)?.end ?? 0)) scan.expressions.push(node);
 	const sources = pureCompositeReadSources(node,scan.state, ROW_READ_OPTIONS);
 	if (sources) {
 		for (const { source } of sources) classifyRowRead(source, rowNames, scan);

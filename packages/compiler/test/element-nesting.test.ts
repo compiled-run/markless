@@ -129,6 +129,11 @@ test.each([
 	['<button><button>b</button></button>', 'puts the inner one beside it'],
 	['<dl><dt>a<dd>b</dd></dt></dl>', 'puts the inner one beside it'],
 	['<form><div><form></form></div></form>', 'leaves the inner `<form>` out'],
+	['<form><p><form>a</form></p></form>', 'leaves the inner `<form>` out'],
+	[
+		'<form><table><tbody><tr><form><td>1</td></form></tr></tbody></table></form>',
+		'leaves the inner `<form>` out',
+	],
 	['<table><tr><td>1</td></tr></table>', 'puts a `<tbody>` between them'],
 	['<div><tr><td>1</td></tr></div>', 'takes the `<tr>` out of the `<div>`'],
 	['<table><tbody><div>1</div></tbody></table>', 'moves the `<div>` out, in front of the table'],

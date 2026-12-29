@@ -74,9 +74,6 @@ export function brokenNesting(
 	tag: string,
 	outers: ReadonlyArray<string>,
 ): BrokenNesting | undefined {
-	const parent = outers[0] ?? UNKNOWN_ELEMENT;
-	const direct = directRule(tag, parent);
-	if (direct) return { outer: 0, rule: direct };
 	const within = (
 		rule: BrokenNesting['rule'],
 		wanted: ReadonlySet<string>,
@@ -87,6 +84,12 @@ export function brokenNesting(
 		);
 		return wanted.has(outers[outer] ?? UNKNOWN_ELEMENT) ? { outer, rule } : undefined;
 	};
+	// Looked at before any other rule: with a form open, the browser drops the start tag wherever it stands.
+	const form = tag === 'form' ? within('form', FORM, TEMPLATE) : undefined;
+	if (form) return form;
+	const parent = outers[0] ?? UNKNOWN_ELEMENT;
+	const direct = directRule(tag, parent);
+	if (direct) return { outer: 0, rule: direct };
 	return (
 		(tag === 'li' ? within('list-item', LIST_ITEM, LIST_ITEM_ENDS) : undefined) ??
 		(DEFINITION_ITEMS.has(tag)
@@ -96,8 +99,7 @@ export function brokenNesting(
 			? within('paragraph', PARAGRAPH, BUTTON_SCOPE_ENDS)
 			: undefined) ??
 		(tag === 'a' ? within('link', LINK, MARKERS) : undefined) ??
-		(tag === 'button' ? within('button', BUTTON, SCOPE_ENDS) : undefined) ??
-		(tag === 'form' ? within('form', FORM, TEMPLATE) : undefined)
+		(tag === 'button' ? within('button', BUTTON, SCOPE_ENDS) : undefined)
 	);
 }
 
