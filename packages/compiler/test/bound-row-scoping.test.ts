@@ -98,10 +98,10 @@ export default function Page() @{
 		const row = page.captureAnalysis.boundResolverRows!.find((candidate) =>
 			candidate.ancestry.some((entry) => entry.keyedRepeatScopeIds.length > 0),
 		)!;
-		// Host ids spell the part by its place among its parent's edges; instance paths by module edge and projection.
+		// Host ids spell the part by its module edge alone; instance paths add the part it was passed to.
 		expect(row.instancePath).toBe('c1:p2:c0:');
 		expect(row.rowPieces).toEqual([
-			['c1:', 'c1:p2:', 0],
+			['c2:', 'c1:p2:', 0],
 			['c0:', 'c0:', 1],
 		]);
 	}
