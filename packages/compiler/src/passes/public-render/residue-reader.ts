@@ -975,7 +975,7 @@ function componentResidueLocals(
 			return statement.declarations.flatMap(({ id, init }) => {
 				const isChanged = statement.kind !== 'const' && isReassigned(id);
 				// Its statements cannot run here: the first value stands in, and the build has warned of it.
-				if (isChanged && id.type === 'Identifier')
+				if ((isChanged || !init) && id.type === 'Identifier')
 					return scripted.has(id.name) || graphNames.has(id.name) || sharedNames.has(id.name)
 						? []
 						: [{ name: id.name, source: init ? authored(init) : 'undefined' }];
