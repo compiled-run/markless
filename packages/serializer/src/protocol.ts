@@ -712,6 +712,12 @@ export type ProtocolViewPayload = {
 		 */
 		readonly textBeside?: 'after' | 'around';
 		/**
+		 * A list inside a row with an `@if` or `@try` on both sides of it: the steps of
+		 * an element address (an element, or a whole block) that stand before its rows.
+		 * Neither offset is known then, and both are left out.
+		 */
+		readonly rowStartSteps?: number;
+		/**
 		 * Each row renders between a pair of row comments because its top level is not one element;
 		 * offsets count only elements outside rows, and `hostPath`s start inside the comments.
 		 */
