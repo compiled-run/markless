@@ -582,9 +582,7 @@ function applyKeyedRepeatRowOrder(
 		spliceDomOrderCensus(census, placed ? currentNodes : left, placed ? nextRows.flatMap(rowNodes) : []);
 	if (nextRows.length > 0 || arm.mounted || !repeat.emptyArm || !mint) return;
 	const nodes = mint.renderEmptyArm(parent, repeat, graph, arm);
-	const armAnchor =
-		rangeEnd ?? rowsAnchor(parent, repeat) ?? elementChildren(parent).slice(rowsFrom(parent, repeat))[0];
-	for (const node of nodes) insertRepeatNode(mutableParent, node, armAnchor);
+	for (const node of nodes) insertRepeatNode(mutableParent, node, anchor);
 	arm.mounted = true;
 	arm.nodes = nodes;
 	if (census) spliceDomOrderCensus(census, [], nodes);

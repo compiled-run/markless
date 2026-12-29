@@ -37,3 +37,33 @@ test('a list with no text after it says nothing', async () => {
 	expect(await textBeside(`<p>${list}<i>more</i></p>`)).toEqual([undefined]);
 	expect(await textBeside(`<p>${list}${list}</p>`)).toEqual([undefined, undefined]);
 });
+
+test('a list says when text stands in front of its @empty content, and only then', async () => {
+	const result = await compileTsrxModule({
+		filename: '/app/src/page.tsui',
+		buildId: 'empty-after-text',
+		resolverId: 'empty-after-text',
+		symbols: [],
+		source: `import { state } from '@markless/core';
+export default function Page() @{
+	let tags = state([] as string[]);
+	<main>
+		<button onClick={() => { tags.push('a'); }}>Add</button>
+		<p>Tags: @for (const tag of tags; key tag) { <i>{tag}</i> } @empty { <i>none</i> }</p>
+		<p><b>Tags</b> @for (const tag of tags; key tag) { <i>{tag}</i> } @empty { <i>none</i> }</p>
+		<p><b>Tags</b>@for (const tag of tags; key tag) { <i>{tag}</i> } @empty { <i>none</i> }</p>
+		<p>Tags: @for (const tag of tags; key tag) { <i>{tag}</i> }</p>
+	</main>
+}`,
+	});
+	expect(result.protocolView.keyedRepeats?.map((repeat) => repeat.emptyArm)).toEqual([
+		{ html: '<i>none</i>', afterText: true },
+		{ html: '<i>none</i>', afterText: true },
+		{ html: '<i>none</i>' },
+		undefined,
+	]);
+	const loads = (result.runtimeDemandMap.payloadRecords ?? [])
+		.filter((record) => record.kind === 'keyed-repeat')
+		.map((record) => record.runtimeModuleIds.includes('web/fns/text-beside-rows'));
+	expect(loads).toEqual([true, true, false, false]);
+});

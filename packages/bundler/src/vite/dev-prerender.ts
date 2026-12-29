@@ -1,8 +1,7 @@
 import type { DevEnvironment, ViteDevServer } from 'vite';
 import { createServerModuleRunner } from 'vite';
 import type { SsrRenderable } from '../../../web/src/render-to-string.ts';
-import { assemblePrerenderPageParts } from '../../../web/src/render-to-string.ts';
-import { evaluateBuiltPageClosure } from '../../../web/src/prerender/evaluator.ts';
+import { assemblePrerenderPageParts, renderSsrOutput } from '../../../web/src/render-to-string.ts';
 import { browserGlobalInFile } from '../browser-global.ts';
 import { explainMarklessDevError, renderMarklessDevErrorDocument } from '../dev-error/index.ts';
 import { pageInHtml } from '../build/prerender.ts';
@@ -74,7 +73,7 @@ export function createDevPrerender(input: {
 		runner ??= createServerModuleRunner(environment);
 		const built = (await runner.import(input.entry)) as { readonly default?: SsrRenderable };
 		if (!built.default) throw new Error('MARKLESS_PRERENDER_ENTRY_MISSING');
-		const output = await evaluateBuiltPageClosure(built.default);
+		const output = await renderSsrOutput(built.default, undefined, { prerender: true });
 		return assemblePrerenderPageParts(built.default, output, {});
 	}
 

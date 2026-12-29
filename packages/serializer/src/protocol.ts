@@ -743,6 +743,8 @@ export type ProtocolViewPayload = {
 		 */
 		readonly emptyArm?: {
 			readonly html: string;
+			/** Text of the same parent stands in front of the list. */
+			readonly afterText?: true;
 			readonly textSlots?: ReadonlyArray<ProtocolEmptyArmSlot>;
 			readonly attributeSlots?: ReadonlyArray<ProtocolEmptyArmSlot & { readonly name: string }>;
 		};
