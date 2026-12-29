@@ -85,7 +85,7 @@ export function rowTemplateMintComponents(
 				: flag === 'emptyArmSlots'
 					? emptyArmShowsValues(repeat)
 				: flag === 'textBesideRows'
-					? repeat.textBeside !== undefined || repeat.rowStartSteps !== undefined || repeat.emptyArm?.afterText === true
+					? repeat.textBeside !== undefined || repeat.rowStartMark !== undefined || repeat.emptyArm?.afterText === true
 					: (repeat.rowTemplate ?? repeat.emptyArm) !== undefined,
 	);
 	return withComposingComponents(new Set(owns ? componentNames : []), input, flag);

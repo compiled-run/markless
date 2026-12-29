@@ -61,6 +61,7 @@ import { asyncPlanes } from '../reconcile-plane-slot.ts';
 
 declare const __MARKLESS_LATE_SPREADS__: boolean;
 declare const __MARKLESS_FRESH_SHARED_SEEDS__: boolean;
+declare const __MARKLESS_RELAYED_CALLBACKS__: boolean;
 
 // This evaluator is the seam where a SERIALIZED protocol payload meets the
 // mutable draft the SSR composer works on. They describe the same records; the
@@ -131,6 +132,8 @@ export type PrerenderDataDefinition = {
 			readonly value?: unknown;
 			readonly symbolId?: string;
 			readonly source?: string;
+			/** The received prop a callback the compiler wrote hands on. */
+			readonly relays?: string;
 			readonly excludeNames?: ReadonlyArray<string>;
 			/** The row's item under its key: the child's own prop cell follows it when it changes. */
 			readonly rowItem?: true;
@@ -1753,7 +1756,13 @@ export function evaluatePrerenderDataComponent(input: {
 								} else if (prop.kind === 'callback') {
 									const symbolId =
 										edge.boundSymbols?.[prop.name] ?? prop.symbolId;
-									if (symbolId) {
+									if (
+										symbolId &&
+										((typeof __MARKLESS_RELAYED_CALLBACKS__ !== 'undefined' &&
+											!__MARKLESS_RELAYED_CALLBACKS__) ||
+											!prop.relays ||
+											readPath(input.props.__marklessSsrCallbacks, [prop.relays]))
+									) {
 										callbacks[prop.name] = input.symbolPrefix + symbolId;
 										// Spelled from this render's root, so the slot that holds it is placed with the arm.
 										if (input.symbolPrefix) input.arm?.cellIds.add(callbacks[prop.name]!);

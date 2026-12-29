@@ -44,6 +44,7 @@ import {
 } from './evaluator.ts';
 
 declare const __MARKLESS_ROW_PROP_VALUES__: boolean;
+declare const __MARKLESS_RELAYED_CALLBACKS__: boolean;
 
 export type RepeatRowComponentRender = {
 	readonly html: string;
@@ -267,7 +268,14 @@ function renderRowComponentEdge(
 				childProps[prop.name] = prop.value;
 			} else if (prop.kind === 'callback') {
 				const symbolId = forEdge.boundSymbols?.[prop.name] ?? prop.symbolId;
-				if (symbolId) callbacks[prop.name] = ownerSymbolPrefix + symbolId;
+				if (
+					symbolId &&
+					((typeof __MARKLESS_RELAYED_CALLBACKS__ !== 'undefined' &&
+						!__MARKLESS_RELAYED_CALLBACKS__) ||
+						!prop.relays ||
+						read('prop:props', ['__marklessSsrCallbacks', prop.relays]))
+				)
+					callbacks[prop.name] = ownerSymbolPrefix + symbolId;
 			} else if (prop.source !== undefined && definition.readResidue) {
 				childProps[prop.name] = readDecision(prop.source, context);
 			} else {

@@ -501,6 +501,12 @@ function demandMapOf(
 		...(input.protocolView.keyedRepeats?.some((repeat) => repeat.rowTemplate?.propSlots)
 			? { rowPropValues: true as const }
 			: {}),
+		...(Array.isArray(input.componentEdges) &&
+		(input.componentEdges as ReadonlyArray<SemanticComponentEdge>).some((edge) =>
+			edge.props.some((prop) => prop.kind === 'callback' && prop.relays),
+		)
+			? { relayedCallbacks: true as const }
+			: {}),
 		...((input.behaviors ?? []).some((behavior) => (behavior.keyedRepeatScopeIds?.length ?? 0) > 0)
 			? { rowBehaviors: true as const }
 			: {}),
@@ -1283,7 +1289,7 @@ function payloadDemandRecords(
 				...(record.rowTemplate?.branchSlots ? ROW_BRANCH_MINT : []),
 				...(rowsWriteTextRuns(record) ? ROW_TEXT_RUNS : []),
 				...(emptyArmShowsValues(record) ? EMPTY_ARM_SLOTS : []),
-				...(record.textBeside || record.rowStartSteps !== undefined || record.emptyArm?.afterText ? TEXT_BESIDE_ROWS : []),
+				...(record.textBeside || record.rowStartMark !== undefined || record.emptyArm?.afterText ? TEXT_BESIDE_ROWS : []),
 				...(record.enclosingRow ? NESTED_REPEATS : []),
 				...(nestsPartRows(record, view.keyedRepeats ?? []) ? NESTED_PART_ROWS : []),
 				...(drawsRowArms(record) ? ROW_ARM_MINT : []),
