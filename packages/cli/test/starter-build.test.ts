@@ -92,6 +92,7 @@ function startDevServer(appRoot: string) {
 		root: appRoot,
 		configFile: join(appRoot, 'vite.config.ts'),
 		logLevel: 'silent',
+		server: { watch: null },
 	});
 }
 
