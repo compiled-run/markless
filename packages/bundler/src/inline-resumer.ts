@@ -133,6 +133,7 @@ function compileParts(options: Parameters<typeof authoredInlineResumerParts>[0])
 	return {
 		moduleLoader: compileExpressionSource('markless-module-loader.js', authored.moduleLoader),
 		census: compileExpressionSource('markless-census.js', authored.census),
+		gone: compileExpressionSource('markless-gone-files.js', authored.gone),
 		guard: authored.guard && compileExpressionSource('markless-guard.js', authored.guard),
 	};
 }
@@ -144,6 +145,7 @@ export async function compileInlineResumerSource(
 	const tokens: InlineResumerParts = {
 		moduleLoader: '__MARKLESS_INLINE_PART_LOADER__',
 		census: '__MARKLESS_INLINE_PART_CENSUS__',
+		gone: '__MARKLESS_INLINE_PART_GONE__',
 		guard: parts.guard && '__MARKLESS_INLINE_PART_GUARD__',
 	};
 	const source = createInlineResumerSource({
@@ -173,7 +175,8 @@ export async function compileInlineResumerSource(
 		throw new Error('MARKLESS_INLINE_RESUMER_PAGE_TOKEN_FOLDED');
 	const withParts = code
 		.replace(tokens.moduleLoader, () => parts.moduleLoader)
-		.replace(tokens.census, () => parts.census);
+		.replace(tokens.census, () => parts.census)
+		.replace(tokens.gone, () => parts.gone);
 	return parts.guard ? withParts.replace(tokens.guard!, () => parts.guard!) : withParts;
 }
 

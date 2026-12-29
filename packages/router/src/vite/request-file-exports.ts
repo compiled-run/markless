@@ -1,8 +1,9 @@
 import { normalize, relative } from 'pathe';
-import { withoutLeadingSlash } from 'ufo';
+import { joinURL, withoutLeadingSlash } from 'ufo';
 import type { MemberExpression, Node } from '@markless/yuku/yuku';
 import { is, unwrap } from '@markless/yuku/yuku/utils';
 import { analyzeModule, type AnalyzedModule } from '@markless/compiler';
+import { PAGE_VALUES_PATH_PREFIX } from '@markless/web/fns/page-values-protocol';
 import {
 	HTTP_METHODS,
 	requestFileRoute,
@@ -99,9 +100,10 @@ function requestFileFacts(
 
 /**
  * The module the server imports for a request file: the router's handler around the file's default export, with its
- * cache metadata when the file exports some. A file the router cannot wrap is served as it is.
+ * cache metadata when the file exports some. A file the router cannot wrap is served as it is. `baseURL` is the folder
+ * of the site the app answers in.
  */
-export function requestHandlerModuleSource(request: RequestFileParseResult, file: string): string {
+export function requestHandlerModuleSource(request: RequestFileParseResult, file: string, baseURL = '/'): string {
 	const from = JSON.stringify(file);
 	if (request.kind === 'none' || request.diagnostics.length > 0 || !request.defaultExport)
 		return `export { default } from ${from};\n`;
@@ -109,7 +111,7 @@ export function requestHandlerModuleSource(request: RequestFileParseResult, file
 	if (request.kind === 'middleware')
 		return `import handler from ${from};
 import { middlewareHandler } from ${runtime('request-handler')};
-export default middlewareHandler(handler);
+export default middlewareHandler(handler${baseURL === '/' ? '' : `, ${JSON.stringify(joinURL(baseURL, PAGE_VALUES_PATH_PREFIX))}`});
 `;
 	if (request.cache)
 		return `import handler, { cache } from ${from};
@@ -142,9 +144,10 @@ export async function requestFileModule(
 	file: string,
 	sourceText: string,
 	modules: RequestFileModules,
+	baseURL?: string,
 ): Promise<{ readonly source: string } | { readonly error: string }> {
 	const { request, origin, syntaxError } = parseRequestModule(fileId, sourceText);
-	if (request.kind === 'none') return { source: requestHandlerModuleSource(request, file) };
+	if (request.kind === 'none') return { source: requestHandlerModuleSource(request, file, baseURL) };
 	const handler = await followExport(origin, file, undefined, new Set(), modules);
 	const others = request.diagnostics.filter((entry) => entry.code !== 'missing-default-function');
 	if (others.length > 0)
@@ -169,6 +172,7 @@ export async function requestFileModule(
 				diagnostics: [],
 			},
 			file,
+			baseURL,
 		),
 	};
 }

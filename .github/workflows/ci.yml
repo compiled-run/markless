@@ -24,6 +24,8 @@ permissions:
 
 # Git gives up on a transfer under 1 MB/s for 30 s, and the checkout action then connects again: 9 of 3,179 checkouts
 # on 2026-12-25 crawled for 5 to 10 minutes, the rest took 6 s.
+# Every checkout is followed by a second one that runs only when it failed: three more tries (docs/ci-process.md,
+# "Checkouts that crawl"; scripts/ci/check-workflow.mjs holds it).
 env:
     GIT_HTTP_LOW_SPEED_LIMIT: '1000000'
     GIT_HTTP_LOW_SPEED_TIME: '30'
@@ -34,10 +36,17 @@ jobs:
         timeout-minutes: 10
         steps:
             # Two commits: the source rules check and the release checks below compare with the merge's first parent.
-            - uses: actions/checkout@v4
-              with:
+            - &checkout-two
+              id: checkout
+              uses: actions/checkout@v4
+              continue-on-error: true
+              with: &two-commits
                   persist-credentials: false
                   fetch-depth: 2
+            - &checkout-two-again
+              if: steps.checkout.outcome == 'failure'
+              uses: actions/checkout@v4
+              with: *two-commits
 
             - uses: pnpm/action-setup@v4
               with:
@@ -130,9 +139,16 @@ jobs:
             CHROMEDRIVER_SKIP_DOWNLOAD: 'true'
 
         steps:
-            - uses: actions/checkout@v4
-              with:
+            - &checkout
+              id: checkout
+              uses: actions/checkout@v4
+              continue-on-error: true
+              with: &checkout-with
                   persist-credentials: false
+            - &checkout-again
+              if: steps.checkout.outcome == 'failure'
+              uses: actions/checkout@v4
+              with: *checkout-with
 
             - uses: pnpm/action-setup@v4
               with:
@@ -194,9 +210,8 @@ jobs:
             run_receipts: ${{ steps.unit.outputs.queue_run == '' && steps.receipts.outputs.cache-hit != 'true' }}
 
         steps:
-            - uses: actions/checkout@v4
-              with:
-                  persist-credentials: false
+            - *checkout
+            - *checkout-again
 
             - name: Name the unit lane key
               id: unit
@@ -318,9 +333,8 @@ jobs:
             CHROMEDRIVER_SKIP_DOWNLOAD: 'true'
 
         steps:
-            - uses: actions/checkout@v4
-              with:
-                  persist-credentials: false
+            - *checkout
+            - *checkout-again
 
             - uses: pnpm/action-setup@v4
               with:
@@ -426,9 +440,8 @@ jobs:
             CHROMEDRIVER_SKIP_DOWNLOAD: 'true'
 
         steps:
-            - uses: actions/checkout@v4
-              with:
-                  persist-credentials: false
+            - *checkout
+            - *checkout-again
 
             # Before any install, so the content hash sees a clean checkout.
             - name: Decide whether this lane's inputs already went green
@@ -530,9 +543,8 @@ jobs:
             CHROMEDRIVER_SKIP_DOWNLOAD: 'true'
 
         steps:
-            - uses: actions/checkout@v4
-              with:
-                  persist-credentials: false
+            - *checkout
+            - *checkout-again
 
             # Before any install, so the content hash sees a clean checkout.
             - name: Decide whether this lane's inputs already went green
@@ -618,9 +630,8 @@ jobs:
             CHROMEDRIVER_SKIP_DOWNLOAD: 'true'
 
         steps:
-            - uses: actions/checkout@v4
-              with:
-                  persist-credentials: false
+            - *checkout
+            - *checkout-again
 
             # Before any install, so the content hash sees a clean checkout.
             - name: Decide whether this lane's inputs already went green
@@ -735,9 +746,8 @@ jobs:
             CHROMEDRIVER_SKIP_DOWNLOAD: 'true'
 
         steps:
-            - uses: actions/checkout@v4
-              with:
-                  persist-credentials: false
+            - *checkout
+            - *checkout-again
 
             # Before any install, so the content hash sees a clean checkout.
             - name: Decide whether this lane's inputs already went green
@@ -823,9 +833,8 @@ jobs:
             CHROMEDRIVER_SKIP_DOWNLOAD: 'true'
 
         steps:
-            - uses: actions/checkout@v4
-              with:
-                  persist-credentials: false
+            - *checkout
+            - *checkout-again
 
             # Before any install, so the content hash sees a clean checkout.
             - name: Decide whether this lane's inputs already went green
@@ -915,9 +924,8 @@ jobs:
             CHROMEDRIVER_SKIP_DOWNLOAD: 'true'
 
         steps:
-            - uses: actions/checkout@v4
-              with:
-                  persist-credentials: false
+            - *checkout
+            - *checkout-again
 
             # Before any install, so the content hash sees a clean checkout.
             - name: Decide whether this lane's inputs already went green
@@ -1014,9 +1022,8 @@ jobs:
             CHROMEDRIVER_SKIP_DOWNLOAD: 'true'
 
         steps:
-            - uses: actions/checkout@v4
-              with:
-                  persist-credentials: false
+            - *checkout
+            - *checkout-again
 
             # Before any install, so the content hash sees a clean checkout.
             - name: Decide whether this lane's inputs already went green
@@ -1124,11 +1131,16 @@ jobs:
             CHROMEDRIVER_SKIP_DOWNLOAD: 'true'
 
         steps:
-            - uses: actions/checkout@v4
-              with:
+            - id: checkout
+              uses: actions/checkout@v4
+              continue-on-error: true
+              with: &checkout-history
                   persist-credentials: false
                   # The baseline walks up to 300 first parents for the commit each page's growth is counted from.
                   fetch-depth: 301
+            - if: steps.checkout.outcome == 'failure'
+              uses: actions/checkout@v4
+              with: *checkout-history
 
             # Before any install, so the content hash sees a clean checkout.
             - name: Decide whether this lane's inputs already went green
@@ -1221,9 +1233,8 @@ jobs:
             CHROMEDRIVER_SKIP_DOWNLOAD: 'true'
 
         steps:
-            - uses: actions/checkout@v4
-              with:
-                  persist-credentials: false
+            - *checkout
+            - *checkout-again
 
             # Before any install, so the content hash sees a clean checkout.
             - name: Decide whether this lane's inputs already went green
@@ -1460,11 +1471,16 @@ jobs:
             # Main's push runs warn when main's unit budget median has moved more than half the margin from the
             # committed anchors, so a re-anchor pull request with an attribution table follows.
             - name: Check out main's history for the unit budget drift
+              id: checkout
               uses: actions/checkout@v4
-              with:
+              continue-on-error: true
+              with: &checkout-drift
                   persist-credentials: false
                   fetch-depth: 200
                   path: unit-budget-drift
+            - if: steps.checkout.outcome == 'failure'
+              uses: actions/checkout@v4
+              with: *checkout-drift
 
             - name: Warn when main's unit budget median has moved from the committed anchors
               env:
@@ -1487,9 +1503,8 @@ jobs:
             contents: read
             actions: read
         steps:
-            - uses: actions/checkout@v4
-              with:
-                  persist-credentials: false
+            - *checkout
+            - *checkout-again
 
             # The changed-file list diffs against the changes job's base; the main step walks 200 of main's first parents.
             - name: Fetch main's recent history and the base this change is compared with
@@ -1663,10 +1678,12 @@ jobs:
             # The analyzer receipt set, once the step above found every lane green. As a job of its own it waited
             # for a runner again after the box lanes (9 minutes on 2026-10-27). A skipped box lane's receipts come
             # back out of the cache entry its last green run saved under the key whose hit skipped it.
-            - uses: actions/checkout@v4
+            - id: checkout
               if: env.RUN_RECEIPTS == 'true'
-              with:
-                  persist-credentials: false
+              uses: actions/checkout@v4
+              continue-on-error: true
+              with: *checkout-with
+            - *checkout-again
 
             - uses: pnpm/action-setup@v4
               if: env.RUN_RECEIPTS == 'true'
@@ -1819,10 +1836,8 @@ jobs:
 
         steps:
             # A pull request is checked out as its merge into main, whose first parent is what it is compared with.
-            - uses: actions/checkout@v4
-              with:
-                  persist-credentials: false
-                  fetch-depth: 2
+            - *checkout-two
+            - *checkout-two-again
 
             - name: Decide whether this change can reach a new app
               id: reach
@@ -1918,9 +1933,8 @@ jobs:
             actions: read
         timeout-minutes: 20
         steps:
-            - uses: actions/checkout@v4
-              with:
-                  persist-credentials: false
+            - *checkout
+            - *checkout-again
 
             # Before any install, so the content hash sees a clean checkout.
             - name: Decide whether this lane's inputs already went green
@@ -1974,9 +1988,8 @@ jobs:
             actions: read
         timeout-minutes: 20
         steps:
-            - uses: actions/checkout@v4
-              with:
-                  persist-credentials: false
+            - *checkout
+            - *checkout-again
 
             # Before any install, so the content hash sees a clean checkout.
             - name: Decide whether this lane's inputs already went green
@@ -2027,10 +2040,15 @@ jobs:
             base: ${{ steps.filter.outputs.base }}
         steps:
             # Only a push walks main's history to its last green run; other events read HEAD's parent or one base commit.
-            - uses: actions/checkout@v4
-              with:
+            - id: checkout
+              uses: actions/checkout@v4
+              continue-on-error: true
+              with: &checkout-base
                   persist-credentials: false
                   fetch-depth: ${{ github.event_name == 'push' && '0' || '2' }}
+            - if: steps.checkout.outcome == 'failure'
+              uses: actions/checkout@v4
+              with: *checkout-base
 
             # On main the base is the last commit whose CI run passed, not the previous push: a red or
             # unfinished run before this one leaves commits that still need benchmarking.
@@ -2111,9 +2129,8 @@ jobs:
             CHROMEDRIVER_SKIP_DOWNLOAD: 'true'
 
         steps:
-            - uses: actions/checkout@v4
-              with:
-                  persist-credentials: false
+            - *checkout
+            - *checkout-again
 
             - uses: pnpm/action-setup@v4
               with:
@@ -2150,7 +2167,8 @@ jobs:
                   JSFB_SHA: f2df01a8679de05225c32714ca8cecbea3d78c5d
               run: |
                   git init -q "$JSFB_ROOT"
-                  git -C "$JSFB_ROOT" fetch -q --depth 1 https://github.com/krausest/js-framework-benchmark.git "$JSFB_SHA"
+                  fetch() { git -C "$JSFB_ROOT" fetch -q --depth 1 https://github.com/krausest/js-framework-benchmark.git "$JSFB_SHA"; }
+                  fetch || fetch
                   git -C "$JSFB_ROOT" checkout -q FETCH_HEAD
 
             - name: Cache JS Framework Benchmark npm downloads
@@ -2284,9 +2302,8 @@ jobs:
             MARKLESS_JSFB_BASELINE_RESULTS: ${{ github.workspace }}/.jsfb-merged/markless-jsfb/results-markless-base
             MARKLESS_JSFB_RESULTS: ${{ github.workspace }}/.jsfb-merged/markless-jsfb/results-markless-ci
         steps:
-            - uses: actions/checkout@v4
-              with:
-                  persist-credentials: false
+            - *checkout
+            - *checkout-again
 
             - uses: actions/setup-node@v4
               with:
