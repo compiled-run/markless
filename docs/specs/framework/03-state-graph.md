@@ -348,6 +348,12 @@ const item = computed(() => items[picked.id]);
   arrives (open: start pending, or take the value when it lands). Derive with
   `computed()` and read it inside the `@try`, or keep only the user's edits in
   state and show `computed(() => edited ?? rows)`.
+- A `const` in a component body that names a part of an async computed
+  (`const entry = loaded.entry`, `const { entry } = loaded`) is another name
+  for that part, so it may be written above the `@try` that shows it. A
+  constant worked out from one (`loaded.entry.title.trim()`) fails the compile
+  with `MARKLESS_ASYNC_BOUNDARY_REQUIRED`, because the body runs before the
+  value arrives; write it as a `computed()`.
 - An async computed that no `@try` in its file shows, directly or through
   another computed, never runs. Handing it to a child component outside
   `@try`, or reading it in an event handler, is therefore the same
