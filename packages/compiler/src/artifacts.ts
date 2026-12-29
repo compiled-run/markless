@@ -1803,7 +1803,10 @@ export type CompoundAssignmentOperator = Exclude<AssignmentOperator, '='>;
 export type PlainValue = { readonly value?: string | number | boolean | null };
 
 export type SemanticStateWrite = {
+	/** The path written, without the casts, `!` and parentheses the code may put in it. */
 	readonly target: string;
+	/** The target as the code spells it, where that differs. */
+	readonly authoredTarget?: string;
 	readonly sharedDefinitionId?: string;
 	readonly targetSpan?: SourceSpan;
 	readonly writeScope?: 'component' | 'handler' | 'helper' | 'computed' | 'module';

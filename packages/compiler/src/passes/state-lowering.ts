@@ -325,7 +325,7 @@ export function lowerStateAccess(input: StateLoweringInput): StateLoweringArtifa
 		}
 
 		writes.push({
-			source: write.target,
+			source: write.authoredTarget ?? write.target,
 			sourceSpan: write.targetSpan,
 			graphNodeId: resolved.binding.id,
 			path: resolved.path,
@@ -341,6 +341,7 @@ export function lowerStateAccess(input: StateLoweringInput): StateLoweringArtifa
 		});
 	}
 
+	warnOfRefusedCastWrites(diagnostics, input.semanticGraph);
 	diagnostics.push(...escapedDefaultedPropDiagnostics(input));
 
 	return {
@@ -432,7 +433,7 @@ function lowerWriteThrough(
 	return {
 		kind: 'write',
 		write: {
-			source: write.target,
+			source: write.authoredTarget ?? write.target,
 			sourceSpan: write.targetSpan,
 			graphNodeId: resolved.binding.id,
 			path: through.kind === 'path' ? [...resolved.path, ...through.path] : resolved.path,
@@ -568,7 +569,7 @@ function lowerRowItemWrite(
 	return {
 		kind: 'write',
 		write: {
-			source: write.target,
+			source: write.authoredTarget ?? write.target,
 			sourceSpan: write.targetSpan,
 			graphNodeId: binding.id,
 			path: collection.path,
@@ -893,6 +894,19 @@ function stateElementHandleWriteDiagnostic(
 		],
 		docsUrl: 'https://markless.dev/errors/MARKLESS_STATE_ELEMENT_HANDLE_UNSERIALIZABLE',
 	};
+}
+
+// A write through a cast that cannot be lowered warns; the same write spelled without the cast is refused.
+function warnOfRefusedCastWrites(diagnostics: StateLoweringDiagnostic[], graph: SemanticGraphArtifact): void {
+	const casts = new Map(
+		graph.stateWrites.flatMap((write) =>
+			write.authoredTarget && write.targetSpan && !write.through ? [[write.targetSpan, write] as const] : [],
+		),
+	);
+	diagnostics.forEach((diagnostic, index) => {
+		const write = diagnostic.severity === 'error' && diagnostic.primarySpan && casts.get(diagnostic.primarySpan);
+		if (write) diagnostics[index] = unresolvedWriteDiagnostic({ ...write, target: write.authoredTarget! }, graph.filename);
+	});
 }
 
 function unresolvedWriteDiagnostic(
@@ -1293,8 +1307,9 @@ function elementHandlePropertyWrite(
 	if (write.writeScope !== 'handler' || !write.targetSpan) return null;
 	if (write.operation !== 'assign' && write.operation !== 'update') return null;
 	const tail = `.${resolved.path.join('.')}`;
-	if (!write.target.endsWith(tail)) return null;
-	const source = write.target.slice(0, -tail.length);
+	const authored = write.authoredTarget ?? write.target;
+	if (!authored.endsWith(tail)) return null;
+	const source = authored.slice(0, -tail.length);
 	return {
 		source,
 		sourceSpan: { ...write.targetSpan, end: write.targetSpan.start + source.length },

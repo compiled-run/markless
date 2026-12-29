@@ -1,0 +1,34 @@
+import { element, state } from '@markless/core';
+
+type Box = { name: string; cells: number[]; size?: number };
+
+export default function TypedWrites() @{
+	let boxes = state<Box[]>([
+		{ name: 'a', cells: [1] },
+		{ name: 'b', cells: [1, 2], size: 1 },
+	]);
+	let rows = state<Box[]>([{ name: 'a', cells: [] }]);
+	const field = element<HTMLInputElement | undefined>();
+
+	<main>
+		<p data-shows-pushed data-shows-cast>{boxes[1].cells.join(' ')}</p>
+		<p data-shows-named>{boxes[0].name}</p>
+		<p data-shows-counted>{boxes[1].size}</p>
+		<p data-shows-assigned>{boxes[1].name}</p>
+		<input el={field} data-field />
+		<button data-press-pushed onClick={() => boxes[1]!.cells.push(3)}>push</button>
+		<button data-press-cast onClick={() => (boxes[1] as Box).cells.push(4)}>cast</button>
+		<button data-press-named onClick={() => { (boxes[0]).name = 'zed'; }}>name</button>
+		<button data-press-counted onClick={() => { boxes[1]!.size!++; }}>count</button>
+		<button data-press-assigned onClick={() => { Object.assign(boxes[1]!, { name: 'last' }); }}>assign</button>
+		<button data-press-field onClick={() => { field!.value = 'typed'; }}>field</button>
+		<ul>
+			@for (const row of rows; key row.cells.length) {
+				<li>
+					<span data-shows-row>{row.name}</span>
+					<button data-press-row onClick={() => { (row as Box).name += '!'; }}>row</button>
+				</li>
+			}
+		</ul>
+	</main>
+}
