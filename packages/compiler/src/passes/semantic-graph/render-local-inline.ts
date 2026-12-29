@@ -152,11 +152,14 @@ export function inlineRenderLocals(
 	const parameters = options.namesApart && isFunctionNode(node) ? node.params.flatMap(patternIdentifiers) : [];
 	const apart: NamesApart | undefined = options.namesApart
 		? {
+				handler: node,
 				keeps: ({ declarations }) => parameters.some(({ start }) => start === declarations[0]!.start),
 				parameterNames: new Set(parameters.map(({ name }) => name)),
 				declared: new Set(),
 				ownNames,
 				stateNames: new Map(),
+				fileNames: new Map(),
+				carriedFileNames: new Set(),
 				places: new Map(),
 			}
 		: undefined;
@@ -173,7 +176,9 @@ export function inlineRenderLocals(
 		forScript: false,
 	});
 	if (apart && 'source' in result && ownNames.size === 0) {
-		const shared = [...apart.declared].filter((name) => result.freeNames.has(name) && readsGraph(name, state));
+		const shared = [...apart.declared].filter(
+			(name) => apart.carriedFileNames.has(name) || (result.freeNames.has(name) && readsGraph(name, state)),
+		);
 		if (shared.length > 0)
 			return inlineRenderLocals(node, state, options, new Map(shared.map((name) => [name, unusedName(`${name}$own`, state)])));
 	}
@@ -186,16 +191,12 @@ export function inlineRenderLocals(
 				definitions,
 				names,
 				...catches,
-				...(apart && apart.stateNames.size + ownNames.size > 0
+				...(apart && apart.stateNames.size + apart.fileNames.size + ownNames.size > 0
 					? {
 							spellings: [
-								...[...apart.stateNames].map(([name, spelling]) => ({ name, spelling, at: placesOf(apart, spelling) })),
-								...[...ownNames].map(([name, spelling]) => ({
-									name,
-									spelling,
-									own: true as const,
-									at: placesOf(apart, spelling),
-								})),
+								...spellingsOf(apart, apart.stateNames, 'state'),
+								...spellingsOf(apart, apart.fileNames, 'file'),
+								...spellingsOf(apart, ownNames, 'handler'),
 							],
 						}
 					: {}),
@@ -204,6 +205,7 @@ export function inlineRenderLocals(
 }
 
 type NamesApart = {
+	readonly handler: Node;
 	/** The handler's own parameters keep their names: the emitted module binds them by name. */
 	readonly keeps: (binding: ModuleBinding) => boolean;
 	readonly parameterNames: ReadonlySet<string>;
@@ -211,12 +213,20 @@ type NamesApart = {
 	readonly declared: Set<string>;
 	readonly ownNames: ReadonlyMap<string, string>;
 	readonly stateNames: Map<string, string>;
+	readonly fileNames: Map<string, string>;
+	/** Names of the file that the functions spliced into the handler read. */
+	readonly carriedFileNames: Set<string>;
 	/** The spelling of each name that got another one, by where the file has it. */
 	readonly places: Map<number, string>;
 };
 
-const placesOf = ({ places }: NamesApart, spelling: string): number[] =>
-	[...places].flatMap(([start, given]) => (given === spelling ? [start] : []));
+const spellingsOf = ({ places }: NamesApart, names: ReadonlyMap<string, string>, of: HandlerSpelling['of']): HandlerSpelling[] =>
+	[...names].map(([name, spelling]) => ({
+		name,
+		spelling,
+		of,
+		at: [...places].flatMap(([start, given]) => (given === spelling ? [start] : [])),
+	}));
 
 // The props object is found by its own name, so it keeps it.
 const namesWholeProps = (name: string, state: WalkState): boolean => {
@@ -337,7 +347,7 @@ function inlineWithin(
 	};
 	const visit = (candidate: Node, parent: Node | null): void => {
 		if (refusal) return;
-		if (apart && 'id' in candidate && candidate.id && candidate !== node) {
+		if (apart && 'id' in candidate && candidate.id && candidate !== apart.handler) {
 			ancestors.push(candidate);
 			visitDeclared(candidate.id, candidate);
 			ancestors.pop();
@@ -363,6 +373,7 @@ function inlineWithin(
 				const declaredAt = declarations[0]?.start ?? -1;
 				const hides = readsHidingName(candidate, state);
 				const renamesRead = scope.kind !== 'module' && !hides && readsGraph(name, state);
+				if (scope.kind === 'module' && apart && node !== apart.handler) apart.carriedFileNames.add(name);
 				if (
 					script.has(symbolId) ||
 					(scope.node.start >= region.start && scope.node.end <= region.end)
@@ -405,10 +416,17 @@ function inlineWithin(
 					apart.stateNames.set(name, spelling);
 					respell(candidate, parent, spelling);
 					freeNames.add(spelling);
+				} else if (apart && scope.kind === 'module' && repeatItemBindsName(name, state)) {
+					const spelling = apart.fileNames.get(name) ?? unusedName(`${name}$file`, state);
+					apart.fileNames.set(name, spelling);
+					respell(candidate, parent, spelling);
+					freeNames.add(spelling);
+					// The emitted module binds the handler's parameters by name, so one of this name still has to refuse.
+					if (apart.parameterNames.has(name)) freeNames.add(name);
 				} else if (
 					!hides &&
 					repeatItemBindsName(name, state) &&
-					(!apart || scope.kind === 'module' || classifyLocal(symbolId, name, state).kind === 'row-binding')
+					(!apart || classifyLocal(symbolId, name, state).kind === 'row-binding')
 				) {
 					if (options.leaveRowItems) freeNames.add(name);
 					else refusal = { kind: 'row-item', name };
@@ -522,7 +540,14 @@ function inlineWithin(
 	if (refusal) return refusal;
 	// A spliced definition must not have its names captured by a binding inside this expression.
 	for (const name of splicedNames)
-		if (boundInside.has(name) && !(apart && !apart.parameterNames.has(name) && readsGraph(name, state)))
+		if (
+			boundInside.has(name) &&
+			!(
+				apart &&
+				!apart.parameterNames.has(name) &&
+				(apart.carriedFileNames.has(name) || readsGraph(name, state))
+			)
+		)
 			return { kind: 'render-local', name };
 
 	let text = '';

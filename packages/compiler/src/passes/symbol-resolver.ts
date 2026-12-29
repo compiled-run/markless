@@ -66,6 +66,7 @@ import {
 	componentSharedSeedWrite,
 	resolveSharedInstanceGraphPath,
 	sharedCallbackSlotGraphNodeId,
+	sharedInstanceVisibleFrom,
 } from './semantic-graph/collect-shared.ts';
 import { isUpdateMomentEvent } from '@markless/web/fns/update-moment-names';
 import { asyncKeyInputs, asyncReach } from './paired-async-values.ts';
@@ -170,9 +171,15 @@ export function planSymbolResolver(input: SymbolResolverInput): SymbolResolverPl
 			event.handlerSource,
 			input.semanticGraph,
 			semanticsReader,
+			instancesUsedIn(
+				input.semanticGraph.sharedInstances,
+				[sourceSpan, ...(event.handlerDefinitionSpans ?? [])],
+				event.componentName,
+			),
 		);
 		const source = inlined.source;
-		const moduleImports = referencedModuleImports(input.semanticGraph.moduleImports, source);
+		const fileNames = fileNamesOf(event.handlerSpellings);
+		const moduleImports = referencedModuleImports(input.semanticGraph.moduleImports, source, fileNames);
 		const crossModuleInline = crossModuleInlineMark(
 			inlined.foreignBodies,
 			input.semanticGraph.moduleImports,
@@ -207,6 +214,7 @@ export function planSymbolResolver(input: SymbolResolverInput): SymbolResolverPl
 			source,
 			sourceSpan,
 			parameters: event.handlerParameters,
+			...(fileNames ? { fileNames } : {}),
 			...(moduleImports.length > 0 ? { moduleImports } : {}),
 			...(crossModuleInline ? { crossModuleInline } : {}),
 			...respelledCallbacks(inlined.renames, input.semanticGraph.sharedCallbackInvocations, semanticsReader),
@@ -249,11 +257,18 @@ export function planSymbolResolver(input: SymbolResolverInput): SymbolResolverPl
 				prop.source,
 				input.semanticGraph,
 				semanticsReader,
+				instancesUsedIn(
+					input.semanticGraph.sharedInstances,
+					[prop.sourceSpan, ...(prop.definitionSpans ?? [])],
+					edge.parentComponentName,
+				),
 			);
 			const source = inlined.source;
+			const fileNames = fileNamesOf(prop.spellings);
 			const moduleImports = referencedModuleImports(
 				input.semanticGraph.moduleImports,
 				source,
+				fileNames,
 			);
 			const crossModuleInline = crossModuleInlineMark(
 				inlined.foreignBodies,
@@ -294,6 +309,7 @@ export function planSymbolResolver(input: SymbolResolverInput): SymbolResolverPl
 				source,
 				sourceSpan: prop.sourceSpan,
 				parameters: prop.parameters ?? [],
+				...(fileNames ? { fileNames } : {}),
 				...(moduleImports.length > 0 ? { moduleImports } : {}),
 				...(crossModuleInline ? { crossModuleInline } : {}),
 			...respelledCallbacks(inlined.renames, input.semanticGraph.sharedCallbackInvocations, semanticsReader),
@@ -859,6 +875,21 @@ function boundSymbolId(baseSymbolId: string, ancestry: BoundSymbolResolverRow['a
 		.join('/')}`;
 }
 
+function instancesUsedIn(
+	instances: ReadonlyArray<SemanticSharedInstance>,
+	spans: ReadonlyArray<SourceSpan | undefined>,
+	componentName: string | undefined,
+): ReadonlyArray<SemanticSharedInstance> {
+	const usedHere = ({ uses }: SemanticSharedInstance) =>
+		uses?.some((use) => spans.some((span) => span && use >= span.start && use < span.end)) ?? false;
+	const named = new Set(instances.filter(usedHere).map(({ localName }) => localName));
+	return instances.filter(
+		(instance) =>
+			!instance.uses ||
+			(named.has(instance.localName) ? usedHere(instance) : sharedInstanceVisibleFrom(instance, componentName)),
+	);
+}
+
 // A shared() definition returns methods that close over its factory graph. A
 // handler that calls one carries no runtime instance, so the call is replaced
 // by the method's own body; the method's declaration span travels with it so
@@ -867,6 +898,7 @@ function inlineSharedMethodCalls(
 	source: string,
 	semanticGraph: SymbolResolverInput['semanticGraph'],
 	semanticsReader: SymbolSourceSemanticsReader,
+	sharedInstances: ReadonlyArray<SemanticSharedInstance>,
 ): {
 	readonly source: string;
 	readonly spans: ReadonlyArray<SourceSpan>;
@@ -874,23 +906,23 @@ function inlineSharedMethodCalls(
 	readonly renames: ReadonlyArray<InlinedNames>;
 	readonly factoryLocals: ReadonlyArray<string>;
 } {
-	if (!source || semanticGraph.sharedInstances.length === 0)
+	if (!source || sharedInstances.length === 0)
 		return { source, spans: [], foreignBodies: [], renames: [], factoryLocals: [] };
 
 	const spans: SourceSpan[] = [];
 	const foreignBodies: ForeignInlinedBody[] = [];
 	const renames: InlinedNames[] = [];
 	const factoryLocals = new Set<string>();
-	const instances = new Map(semanticGraph.sharedInstances.map(({ localName, definitionId }) => [localName, definitionId]));
+	const instances = new Map(sharedInstances.map(({ localName, definitionId }) => [localName, definitionId]));
 	const owners = new Map(
-		[...semanticsReader.read(withoutMethodCalls(source, semanticGraph, semanticsReader)).freeNames].map((name) => [
+		[...semanticsReader.read(withoutMethodCalls(source, sharedInstances, semanticGraph, semanticsReader)).freeNames].map((name) => [
 			name,
 			instances.get(name) ?? '',
 		]),
 	);
 	const emitted = inlineInstanceMethodCalls(
 		source,
-		semanticGraph.sharedInstances,
+		sharedInstances,
 		{ semanticGraph, semanticsReader, spans, foreignBodies, renames, owners, factoryLocals },
 		[],
 	);
@@ -900,7 +932,8 @@ function inlineSharedMethodCalls(
 // A local that only calls the store's methods is gone once they are inlined, so its name is free for a store's state.
 function withoutMethodCalls(
 	source: string,
-	{ sharedInstances, sharedDefinitions }: SymbolResolverInput['semanticGraph'],
+	sharedInstances: ReadonlyArray<SemanticSharedInstance>,
+	{ sharedDefinitions }: SymbolResolverInput['semanticGraph'],
 	semanticsReader: SymbolSourceSemanticsReader,
 ): string {
 	let rest = source;
@@ -967,9 +1000,9 @@ function handlerRenames(
 	return spans.flatMap((span) => {
 		if (!span) return [];
 		const here = spellings.filter(({ at }) => at.some((start) => start >= span.start && start < span.end));
-		const spelled = (own: boolean) =>
-			new Map(here.filter((item) => (item.own ?? false) === own).map(({ name, spelling }) => [name, spelling]));
-		return [{ span, names: spelled(false), ownNames: spelled(true), spellings: here }];
+		const spelled = (of: HandlerSpelling['of']) =>
+			new Map(here.filter((item) => item.of === of).map(({ name, spelling }) => [name, spelling]));
+		return [{ span, names: spelled('state'), ownNames: spelled('handler'), spellings: here }];
 	});
 }
 
@@ -1430,9 +1463,14 @@ function behaviorGraphAccess(
 	const sourceSpan = authored?.functionSpan;
 	if (!authored || !sourceSpan) return {};
 	// An inline attach function carries no runtime shared instance either, so a method it calls is inlined as a handler's is.
-	const inlined = inlineSharedMethodCalls(authored.functionSource, input.semanticGraph, semanticsReader);
-	const source = inlined.source;
 	const ownSpans = [sourceSpan, ...(authored.functionDefinitionSpans ?? [])];
+	const inlined = inlineSharedMethodCalls(
+		authored.functionSource,
+		input.semanticGraph,
+		semanticsReader,
+		instancesUsedIn(input.semanticGraph.sharedInstances, ownSpans, authored.componentName),
+	);
+	const source = inlined.source;
 	const spans = [...ownSpans, ...inlined.spans];
 	const renames = [...inlined.renames, ...handlerRenames(authored.functionSpellings, ownSpans)];
 	const named = <T extends LoweredStateRead | LoweredStateWrite>(records: ReadonlyArray<T> | undefined) =>
@@ -1447,7 +1485,8 @@ function behaviorGraphAccess(
 	// An inline attach in a @for row may read the row's names, which only this emission lowers to the runtime's locals.
 	const inRow = (authored.keyedRepeatScopeIds?.length ?? 0) > 0;
 	if (!changed && !inRow && reads.length === 0 && writes.length === 0 && catchResets.length === 0) return {};
-	const moduleImports = referencedModuleImports(input.semanticGraph.moduleImports, source);
+	const fileNames = fileNamesOf(authored.functionSpellings);
+	const moduleImports = referencedModuleImports(input.semanticGraph.moduleImports, source, fileNames);
 	const crossModuleInline = crossModuleInlineMark(inlined.foreignBodies, input.semanticGraph.moduleImports);
 	const elementHandleReads = handleReadsOf(reads);
 	return {
@@ -1455,6 +1494,7 @@ function behaviorGraphAccess(
 			sourceSpan,
 			parameters: authored.functionParameters ?? [],
 			...(changed ? { source } : {}),
+			...(fileNames ? { fileNames } : {}),
 			...(moduleImports.length > 0 ? { moduleImports } : {}),
 			...(crossModuleInline ? { crossModuleInline } : {}),
 			...respelledCallbacks(inlined.renames, input.semanticGraph.sharedCallbackInvocations, semanticsReader),
@@ -1694,11 +1734,20 @@ function escapeRegExp(value: string): string {
 function referencedModuleImports(
 	imports: ReadonlyArray<SemanticModuleImport>,
 	source: string,
+	fileNames: ReadonlyArray<HandlerSpelling> = [],
 ): ReadonlyArray<SemanticModuleImport> {
 	if (!source || imports.length === 0) return [];
 
 	const searchableSource = sourceWithoutStringOrCommentText(source);
-	return imports.filter((item) => sourceReferencesIdentifier(searchableSource, item.localName));
+	return imports.filter(
+		({ localName }) =>
+			fileNames.some(({ name }) => name === localName) || sourceReferencesIdentifier(searchableSource, localName),
+	);
+}
+
+function fileNamesOf(spellings: ReadonlyArray<HandlerSpelling> = []): ReadonlyArray<HandlerSpelling> | undefined {
+	const names = spellings.filter((spelling) => spelling.of === 'file');
+	return names.length > 0 ? names : undefined;
 }
 
 function sourceReferencesIdentifier(source: string, name: string): boolean {

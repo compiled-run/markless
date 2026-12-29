@@ -5,10 +5,11 @@ import { parseURL, withoutBase } from 'ufo';
 import { isPageModuleFile, normalizeRequestPathname } from '../route-manifest.ts';
 import { FRAGMENT_PATH_PREFIX } from './fragment-navigation.ts';
 
-/** A system reports a new or deleted file seconds late, or never, so a request for a page looks in `pages` first. */
+/** A system reports a new, deleted or saved file seconds late, or never, so a request for a page looks at the files first. */
 export function devAddedPagesPlugin(): Plugin {
 	let fileAdded: ((file: string) => Promise<void>) | undefined;
 	let fileRemoved: ((file: string) => Promise<void>) | undefined;
+	let refreshEdits: (() => Promise<void>) | undefined;
 	return {
 		name: 'markless-router:dev-added-pages',
 		apply: 'serve',
@@ -16,6 +17,7 @@ export function devAddedPagesPlugin(): Plugin {
 			for (const plugin of config.plugins) {
 				fileAdded ??= plugin.api?.devFileAdded;
 				fileRemoved ??= plugin.api?.devFileRemoved;
+				refreshEdits ??= plugin.api?.devRefreshEdits;
 			}
 		},
 		async configureServer({ config, middlewares, watcher }) {
@@ -38,6 +40,7 @@ export function devAddedPagesPlugin(): Plugin {
 					if (listed.has(file) || !known.delete(file)) continue;
 					await fileRemoved?.(join(config.root, file));
 				}
+				await refreshEdits?.();
 			};
 			for (const file of await pages()) known.add(file);
 			const fromRoot = (path: string) => relative(config.root, normalize(path));
