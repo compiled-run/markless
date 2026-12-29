@@ -209,3 +209,38 @@ for (const type of [chromium, webkit, ...(existsSync(firefox.executablePath()) ?
 			expect(errors).toEqual([]);
 			await own.close();
 		}, 60_000);
+
+// The comments around a block carry the name its record has, so the first press finds them: in the block itself and in one its component places.
+for (const [path, blocks] of [
+	['/try-arm', 2],
+	['/try-arm-host', 2],
+] as const)
+	test(`MDX islands: an @if inside a @try opens, and the island beside it works: ${path}`, async () => {
+		const page = await browser!.newPage();
+		const errors: string[] = [];
+		page.on('pageerror', (error) => errors.push(error.message));
+		page.on('console', (message) => void (message.type() === 'error' && errors.push(message.text())));
+		await page.goto(`${server!.origin}${path}`);
+		const arms = page.locator('.try-arm');
+		const counts = () => shownText(page, '[data-count]');
+		expect(await arms.count()).toBe(blocks);
+		await arms.nth(0).locator('[data-toggle]').click();
+		await expect.poll(counts).toBe('10');
+		await arms.nth(0).locator('[data-count]').click();
+		await expect.poll(counts).toBe('9');
+		await arms.nth(1).locator('[data-toggle]').click();
+		await expect.poll(counts).toBe('9|10');
+		await arms.nth(0).locator('[data-toggle]').click();
+		await expect.poll(counts).toBe('10');
+		await arms.nth(1).locator('[data-count]').click();
+		await expect.poll(counts).toBe('9');
+		if (path === '/try-arm-host') {
+			const presses = page.locator('.presses');
+			await presses.nth(0).locator('[data-open]').click();
+			await presses.nth(1).locator('[data-open]').click();
+			await presses.nth(1).locator('[data-press]').click();
+			await expect.poll(() => shownText(page, '[data-press]')).toBe('0|1');
+		}
+		expect(errors).toEqual([]);
+		await page.close();
+	}, 60_000);
