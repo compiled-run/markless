@@ -1,0 +1,11 @@
+import { element, state } from '@markless/core';
+
+export function Far({ name }: { readonly name: string }) @{
+	let said = state('');
+	const mark = element<HTMLElement>();
+	<div data-copy={name}>
+		<b el={mark}>{name}1</b>
+		<button onClick={() => (said = mark.textContent ?? '')}>read</button>
+		<output>{said}</output>
+	</div>
+}

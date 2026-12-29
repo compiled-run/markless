@@ -1937,10 +1937,10 @@ import { marklessSsrRowPlacement, marklessSsrRowSegment, marklessAssertPresentat
 import { marklessSsrComposeState, marklessSsrSeedPropCells } from '@markless/web/fns/ssr-compose';
 import { marklessCloneState, marklessSelectStateNodes, marklessStateValue } from '@markless/web/fns/state';
 import { marklessSsrReadPublicPath } from '@markless/web/fns/html';
+const __marklessSsrComponent0 = { renderSsr: marklessRenderSsrCard };
 const marklessSsrStateValuesCard = new Map([
 	["state:seen", 0]
 ]);
-const __marklessSsrComponent0 = { renderSsr: marklessRenderSsrCard };
 async function marklessRenderSsrCard(marklessSsrProps = {}, marklessSsrRenderContext) {
 	const { title } = marklessSsrProps ?? {};
 	const marklessSsrPayloadState = marklessSelectStateNodes(marklessCloneState(payloadState), [0], [0]);
@@ -4859,9 +4859,9 @@ import { marklessAssertPresentationalRowChild, marklessSsrAttachSnapshots, markl
 import { marklessSsrComposeState } from '@markless/web/fns/ssr-compose';
 import { marklessCloneState, marklessSelectStateNodes, marklessStateValue } from '@markless/web/fns/state';
 import { marklessSsrReadPublicPath } from '@markless/web/fns/html';
+const __marklessSsrComponent0 = { renderSsr: marklessRenderSsrBadge };
 const marklessSsrStateValuesBadge = new Map([
 ]);
-const __marklessSsrComponent0 = { renderSsr: marklessRenderSsrBadge };
 async function marklessRenderSsrBadge(marklessSsrProps = {}, marklessSsrRenderContext) {
 	const { active } = marklessSsrProps ?? {};
 	const marklessSsrPayloadState = marklessSelectStateNodes(marklessCloneState(payloadState), [], []);
