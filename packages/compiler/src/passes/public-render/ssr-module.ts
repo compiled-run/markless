@@ -397,7 +397,13 @@ export function emitPublicSsrRenderModule(
 		// (T107): renderToStream threads it through child renders and async
 		// runners. Omitted = exact blocking behavior.
 		'async function marklessRenderSsr(marklessSsrProps = {}, marklessSsrRenderContext) {',
-		destructureProps(rootInfo.propNames, rootInfo.component, input.source.source, input.source.filename),
+		destructureProps(
+			rootInfo.propNames,
+			rootInfo.component,
+			input.source.source,
+			input.source.filename,
+			input.semanticGraph.callbackTests?.[rootInfo.componentName],
+		),
 		...sharedSeedPassLines(
 			componentSharedSeeds(input, rootInfo.componentName),
 			'marklessSsrStateValues',
@@ -1293,7 +1299,12 @@ function emitSsrDataLines(
 		const hasProjection = projectionChunkId !== undefined;
 		const callbackEntries = edge.props.flatMap((prop) => {
 			const symbolId = callbacks.get(`${edge.id}:${prop.name}`);
-			if (symbolId) return [`${JSON.stringify(prop.name)}:${JSON.stringify(symbolId)}`];
+			// One written to hand on a received callback stands for none when none was received.
+			const given =
+				prop.kind === 'callback' && prop.relays
+					? `marklessSsrCallbackSymbol(marklessSsrProps,${JSON.stringify([prop.relays])})&&`
+					: '';
+			if (symbolId) return [`${JSON.stringify(prop.name)}:${given}${JSON.stringify(symbolId)}`];
 			if (prop.kind !== 'graph-reference') return [];
 			if (prop.graphNodeId === 'prop:props')
 				return [
