@@ -66,6 +66,12 @@ test('an endpoint of an app served from a folder is routed at the first request'
 	expect(await server.routes('/shop/api/new')).toEqual(['/api/new']);
 });
 
+test('an endpoint is routed at the first request when Vite serves browser files from /api/', async () => {
+	const server = await devServer({ base: '/api/' });
+	await server.add('api/new.ts');
+	expect(await server.routes('/api/new')).toEqual(['/api/new']);
+});
+
 test('an app that leaves files out of the scan waits for the scan', async () => {
 	const server = await devServer({ ignore: ['api/private/**'] });
 	await server.add('api/new.ts');

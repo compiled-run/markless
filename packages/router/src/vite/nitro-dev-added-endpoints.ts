@@ -64,7 +64,8 @@ export function devAddedEndpointsPlugin(state: PageServerHandlersState): Plugin 
 			let looked = Promise.resolve();
 			middlewares.use((req, _res, next) => {
 				const folder = state.nitro?.options?.baseURL ?? '/';
-				const path = withoutBase(withoutBase(parseURL(req.url).pathname, config.base), folder);
+				// Vite's `base` moves browser files only.
+				const path = withoutBase(parseURL(req.url).pathname, folder);
 				if (path !== API_BASE && !path.startsWith(`${API_BASE}/`)) return next();
 				looked = looked
 					.then(lookForChanges)
