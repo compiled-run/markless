@@ -72,7 +72,7 @@ async function seedWith(shown: boolean) {
 	const context = {
 		surface: surfaceWithArmHeldPart(),
 		symbolPrefix: '',
-		idPrefix: '',
+		instancePath: '',
 		loadSymbol(symbolId: string) {
 			loadedIds.push(symbolId);
 			return (seedContext: { readonly read: (id: string) => unknown }) => ({

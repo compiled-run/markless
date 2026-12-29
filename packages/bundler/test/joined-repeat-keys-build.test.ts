@@ -7,7 +7,9 @@ import {
 	builtOnce,
 	cancelling,
 	closedLists,
+	heldRows,
 	lateRest,
+	mixedRows,
 	notedPanel,
 	page,
 	picks,
@@ -29,15 +31,17 @@ const decidedAndTold = (source: string, parts: readonly RuntimePart[]) =>
 	});
 const joinedKeysApp = decidedAndTold(joined, ['joinedRepeatKeys']);
 const boardApp = decidedAndTold(board, ['nestedRowCollections']);
-const seededApp = decidedAndTold(seeded, ['freshSharedSeeds']);
+const seededApp = decidedAndTold(seeded, ['freshSharedSeeds', 'widgets']);
 const attachedApp = decidedAndTold(attached, ['rowBehaviors']);
 const unbuildableApp = decidedAndTold(unbuildable, ['unbuiltRows']);
-const followedPanelApp = decidedAndTold(notedPanel('Tally', 'open'), ['armWidgets']);
+const followedPanelApp = decidedAndTold(notedPanel('Tally', 'open'), ['armWidgets', 'widgets']);
 const cancellingApp = decidedAndTold(cancelling, ['blockCancels']);
 const pickedRowApp = decidedAndTold(pickedRow, ['rowPropValues']);
+const heldRowsApp = decidedAndTold(heldRows, ['rowHandles']);
 const relayedCallbackApp = decidedAndTold(relayedCallback, ['relayedCallbacks']);
 const closedListsApp = decidedAndTold(closedLists, ['closedRowLists']);
 const lateRestApp = decidedAndTold(lateRest, ['lateSpreads']);
+const mixedRowsApp = decidedAndTold(mixedRows, ['elementProperties']);
 const unbuildableUntold = builtOnce(async () => build(unbuildable, { root: (await unbuildableApp()).decided.root, told: [] }));
 
 test.each([
@@ -47,10 +51,12 @@ test.each([
 	['attach on an element in a @for row', attachedApp],
 	['a list that cannot build a new row', unbuildableApp],
 	['a row component handed a value of page state and the row', pickedRowApp],
+	['an element handle on the rows of a @for', heldRowsApp],
 	['a received callback handed on to a component that tests it', relayedCallbackApp],
 	['a handler that cancels in an @if', cancellingApp],
 	['a list row whose component holds a list in an @if', closedListsApp],
 	['a rest of props handed on to a part an @if draws', lateRestApp],
+	['a list row whose checkbox binds indeterminate', mixedRowsApp],
 	['an @if holding a component with shared() state, whose owner is handed a value it follows', followedPanelApp],
 ])('an app with %s builds its client once, with the runtime part for it and no other', async (_shape, app) => {
 	const pair = await app();

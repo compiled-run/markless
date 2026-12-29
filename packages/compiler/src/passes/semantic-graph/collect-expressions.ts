@@ -31,6 +31,7 @@ import {
 } from './diagnostics.ts';
 import { memberReadPath } from './composite-reads.ts';
 import { repeatRowBindsName } from './collect-repeat.ts';
+import { readsPastRow } from './render-local-inline.ts';
 import { callsSharedInstanceMethod, resolveSharedInstanceGraphPath } from './collect-shared.ts';
 import { getFrameworkApiForCall } from './imports.ts';
 import { assignedInstanceMethodCall, stateClassInstanceAt } from './state-class-instance.ts';
@@ -182,6 +183,7 @@ export function collectPassedStateWrites(
 					callee: calleeSource,
 					...(write.assumed ? { assumed: true as const } : {}),
 				},
+				passedAt: { argument: argument.start, callee: node.callee.start },
 			});
 		// A function of the component may only ever run while it renders, where the warning would be wrong.
 		if (site === 'handler' && (shifted || !callee.quiet) && writes.some((write) => write.assumed))
@@ -433,6 +435,7 @@ export function collectCollectionCall(node: CallExpression, state: WalkState): v
 	if (!method || !isMutatingCollectionMethod(method)) return;
 
 	const target = unwrapChainExpression(callee.object);
+	if (namesWholeModule(target, state)) return;
 	if (callsSharedInstanceMethod(unwrapPassedValue(target), method, state)) return;
 	if (isFreshValue(target, state)) return;
 	if (diagnoseBannedWriteSite(node, target, state)) return;
@@ -653,6 +656,7 @@ function collectReadsIn(node: Node, state: WalkState, region: ReadRegion): void 
 			if (
 				method &&
 				((isMutatingCollectionMethod(method) &&
+					!namesWholeModule(callee.object, state) &&
 					!callsSharedInstanceMethod(
 						unwrapChainExpression(callee.object),
 						method,
@@ -958,7 +962,7 @@ function addStateRead(node: Node, state: WalkState, region: ReadRegion): void {
 	if (rootBindsInsideRegion(node, state, region)) return;
 	// An enclosing @for owns this name for the row, so no component-level or
 	// module-level node answers for it however the two happen to be spelled.
-	if (repeatRowBindsName(source, state)) return;
+	if (repeatRowBindsName(source, state) && !readsPastRow(node, state)) return;
 
 	const resolved = graphPathOf(node, state);
 
@@ -1276,6 +1280,15 @@ function isFreshValue(node: Node | undefined, state: WalkState): boolean {
 
 function isGlobalReference(identifier: Identifier, state: WalkState): boolean {
 	return resolvedSymbolAt(state.semantic(), identifier.start) === null;
+}
+
+/** `till` of `import * as till`: what is called on it is a function the module exports, whatever its name. */
+function namesWholeModule(node: Node, state: WalkState): boolean {
+	const name = unwrapPassedValue(node);
+	if (name.type !== 'Identifier') return false;
+	const semantic = state.semantic();
+	const symbolId = resolvedSymbolAt(semantic, name.start);
+	return symbolId !== null && semantic.bindings[symbolId]?.import?.kind === 'namespace';
 }
 
 export function isMutatingCollectionMethod(name: string): boolean {

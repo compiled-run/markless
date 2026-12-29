@@ -362,7 +362,8 @@ function componentScopeLocalBindings(
 			(owner) =>
 				owner.filename === span.filename &&
 				owner.start < span.start &&
-				span.end < owner.end,
+				span.end < owner.end &&
+				owner.start !== binding.functionSpan?.start,
 		);
 	});
 }
@@ -2556,7 +2557,7 @@ function suggestionForBinding(
 	if (symbolKind === 'event-handler' || symbolKind === 'callback-prop')
 		return 'Declare the function with `function` or `const` so the handler can run its definition, or represent durable data with state()/computed().';
 	if (symbolKind === 'behavior')
-		return 'Declare the function with `function` or `const`, and pass the state() and prop values a behavior factory or the functions it calls read as arguments, as in attach={setup(value)}.';
+		return 'Declare the function with `function` or `const`, and pass the state() and prop values a behavior factory or the functions it calls read as arguments, as in attach={setup(value)}. A function written in the attribute may call one that reads or writes them: attach={(element) => setup(element)}.';
 	return 'Move the helper to module scope, inline the derivation, or represent durable data with state()/computed().';
 }
 

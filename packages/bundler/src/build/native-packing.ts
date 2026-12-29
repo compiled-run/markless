@@ -4,7 +4,8 @@ import { isAbsolute, relative } from 'pathe';
 import { isRecordsWriter, recordsOwner } from './compiled-records.ts';
 import { isStartupPack, MARKLESS_RECORDS_PACK, planRoutePackGroups } from './route-pack-groups.ts';
 import { isAppModule } from './byte-attribution.ts';
-import { entryReachableModuleIds } from './bundle-graph.ts';
+import { PARTS_DRAWN_LATER } from '@markless/compiler';
+import { entryReachableModuleIds, runtimeModuleIdsOf } from './bundle-graph.ts';
 import { lazyModuleFacadesPlugin } from './lazy-module-facades.ts';
 import { isPageOwnRuntime } from './page-own-runtime.ts';
 import { withoutMachinePaths } from './machine-paths.ts';
@@ -258,6 +259,9 @@ export function nativePackingPlugins(
 					routeStyleOrders,
 					pagesLoadOneRoute: routeSources.size > 0,
 					closures: partitioned ? closures : [],
+					partModules: new Set(
+						[...modules.keys()].filter((id) => runtimeModuleIdsOf(id.split('?')[0]!).some((runtimeId) => PARTS_DRAWN_LATER.includes(runtimeId))),
+					),
 					undemandedDynamicTargets: withUndemandedReExportDoors(
 						modules,
 						new Set([

@@ -1,0 +1,7 @@
+import type { Children } from '@markless/core';
+import { Tally } from './tally.tsui';
+
+/** Keeps the widget to itself: what is written into it is not written into the widget by name. */
+export function Boxed({ name, children }: { name: string; children: Children }) @{
+	<div><Tally name={name}>{children}</Tally></div>
+}

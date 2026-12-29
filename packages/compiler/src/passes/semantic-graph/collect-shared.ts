@@ -2015,7 +2015,7 @@ function reportUnresolvedSharedSeeds(input: {
 			const fieldName = propertyKey(property);
 			if (fieldName === null) continue;
 
-			const freeName = unbindableSeedName(value, bindable);
+			const freeName = unbindableSeedName(value, bindable, input.state);
 			if (freeName === null) continue;
 
 			input.state.graph.diagnostics.push(
@@ -2048,41 +2048,14 @@ function bindableSeedNames(factory: Factory | undefined,state: WalkState): Reado
 	return names;
 }
 
-/** The first name in a seed value that nothing would bind, or null when every name resolves. */
-function unbindableSeedName(value: Node, bindable: ReadonlySet<string>): string | null {
-	let free: string | null = null;
-	const visit = (node: Node) => {
-		if (free !== null) return;
-
-		// A type annotation names types, not values: `null as { x: number } | null`
-		// spells `x` and binds nothing at runtime.
-		if (node.type.startsWith('TSType')) return;
-		if (is.Wrapper(node)) {
-			visit(node.expression);
-			return;
-		}
-		if (node.type === 'MemberExpression' && !node.computed) {
-			// `Number.POSITIVE_INFINITY` binds on `Number`; the property name is not a reference.
-			visit(node.object);
-			return;
-		}
-		if (node.type === 'Property' && !node.computed) {
-			visit(node.value);
-			return;
-		}
-		if (node.type === 'Identifier') {
-			const { name } = node;
-			if (name === 'undefined' || bindable.has(name)) return;
-			if (Object.hasOwn(globalThis, name)) return;
-			free = name;
-			return;
-		}
-
-		for (const child of childNodes(node)) visit(child);
-	};
-	visit(value);
-
-	return free;
+/** The first name in a seed value that nothing would bind, or null when every name resolves. A name the value declares itself, as the parameter of an arrow function, travels with it. */
+function unbindableSeedName(value: Node, bindable: ReadonlySet<string>, state: WalkState): string | null {
+	const free = state.semantic().references.find(({ binding, inTypePosition, name, node }) => {
+		if (inTypePosition || !startsWithin(node, value)) return false;
+		if (binding) return !bindable.has(name) && !binding.declarations.some((at) => startsWithin(at, value));
+		return name !== 'undefined' && !Object.hasOwn(globalThis, name);
+	});
+	return free?.name ?? null;
 }
 
 /** The value names read inside `node` that resolve to no binding anywhere in this file, from yuku's reference table. */

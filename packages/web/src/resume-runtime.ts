@@ -655,8 +655,8 @@ export function createResumeRuntime(
 			const wiring = await getEvents();
 			if (phase !== 2) await wiring.dispatch(event, options);
 		},
-		activateBehaviors: async (hostNodeId: string) =>
-			(await loadBehaviorRuntime()).activateBehaviors(hostNodeId),
+		activateBehaviors: async (hostNodeId, options) =>
+			(await loadBehaviorRuntime()).activateBehaviors(hostNodeId, options),
 		whenAsyncBoundariesSettled: async () => {
 			// Content still being set up can hold a @try, which joins the page's others once that is done.
 			for (const arm of (input.root as ArmRegisteringRoot).__marklessArmRegistering ?? []) await arm.settled;

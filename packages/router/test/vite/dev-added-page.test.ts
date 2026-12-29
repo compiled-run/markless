@@ -111,6 +111,34 @@ test('a page whose deletion the watcher has not reported answers 404 from the ne
 	expect(await status('/')).toBe(200);
 });
 
+test('an endpoint the watcher has not reported answers from the first request, by its name, method and params', async () => {
+	const answer = async (path: string, method = 'GET') => {
+		const response = await fetch(dev.origin + path, { method });
+		return [response.status, response.ok ? await response.json() : await response.text().then(() => '')];
+	};
+	const endpoint = (read: string) => `export default ({ params }) => ({ ${read} });\n`;
+	expect((await answer('/api/unreported'))[0]).toBe(404);
+
+	await writeFile(join(root, 'api/unreported.ts'), endpoint("is: 'new'"));
+	expect(await Promise.all([answer('/api/unreported'), answer('/api/unreported')]), dev.output()).toEqual([
+		[200, { is: 'new' }],
+		[200, { is: 'new' }],
+	]);
+
+	await mkdir(join(root, 'api/teas'));
+	await writeFile(join(root, 'api/teas/[id].post.ts'), endpoint('id: params.id'));
+	await writeFile(join(root, 'api/teas/[...rest].get.ts'), endpoint('rest: params.rest'));
+	expect(await answer('/api/teas/7', 'POST'), dev.output()).toEqual([200, { id: '7' }]);
+	expect(await answer('/api/teas/green/cups'), dev.output()).toEqual([200, { rest: 'green/cups' }]);
+
+	// Renamed: one file is gone and another is there.
+	await rm(join(root, 'api/unreported.ts'));
+	await writeFile(join(root, 'api/renamed.ts'), endpoint("is: 'renamed'"));
+	expect(await answer('/api/renamed'), dev.output()).toEqual([200, { is: 'renamed' }]);
+	expect((await answer('/api/unreported'))[0]).toBe(404);
+	expect(await status('/api/staying')).toBe(200);
+});
+
 test.each([
 	['an endpoint', 'api/leaving.ts', '/api/leaving'],
 	['a page', 'pages/leaving.tsui', '/leaving'],

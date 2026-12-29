@@ -9,6 +9,7 @@ import type { ResumeEventWiring } from './resume-events.ts';
 import type { BuiltRowRepeats, RowBehaviorsRoot } from './fns/row-behaviors.ts';
 
 declare const __MARKLESS_ROW_BEHAVIORS__: boolean;
+declare const __MARKLESS_ROW_HANDLES__: boolean;
 
 // An arm's rows adopt the served ones only once the computed they read from holds the served value.
 export async function wireArmKeyedRepeats(
@@ -54,6 +55,8 @@ export async function wireArmKeyedRepeats(
 			getElementHandle: host.elementHandles.get,
 		};
 	}
+	if (typeof __MARKLESS_ROW_HANDLES__ === 'undefined' || __MARKLESS_ROW_HANDLES__)
+		host.elementHandles.registerRows?.(records);
 	for (const record of records)
 		await wireKeyedRepeats(
 			{

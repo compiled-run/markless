@@ -466,6 +466,6 @@ test('a rejecting subscription still ends the pass: the next write flushes on it
 	graph.write({ graphNodeId: 'state:b', value: 1 });
 	await macrotask();
 
-	expect(log).toEqual(['run:state:a=1', 'run:state:b=1', 'journal:1,1']);
+	expect(log).toEqual(['run:state:a=1', 'journal:1', 'run:state:b=1', 'journal:1']);
 });
 

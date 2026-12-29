@@ -18,11 +18,12 @@ import type { WalkState } from './types.ts';
  * Records, for each component-body local a @for row value names, the graph reads
  * behind it: its definition's reads plus those of every local that definition
  * names, so a helper, a helper chain or a factory's closure wakes the row.
+ * A condition leaves a local it cannot follow unrecorded: the row still draws its branch once.
  */
 export function collectRowLocalReads(
 	expression: Node,
 	state: WalkState,
-	report = true,
+	position: 'value' | 'condition' | 'component-prop' = 'value',
 	followed = new Set<number>(),
 ): void {
 	const componentName = state.currentComponentName;
@@ -37,19 +38,36 @@ export function collectRowLocalReads(
 		const [declared] = semantic.bindings[symbolId]!.declarations;
 		const definition = declared && definitionOf(declared, semantic);
 		const spliced = definition && definition !== 'row' && insideRowBody(definition, semantic);
-		if (spliced) collectRowLocalReads(definition, state, report, followed);
-		if (entries.some((entry) => entry.componentName === componentName && entry.name === name))
-			continue;
+		if (spliced) collectRowLocalReads(definition, state, position, followed);
+		const recorded = (state.recordedRowLocals ??= new Map());
+		if (recorded.has(symbolId)) continue;
 		const reads: SemanticGraphDependency[] = [];
 		const unfollowed = followLocal(symbolId, state, new Set([symbolId]), reads);
-		entries.push({
-			componentName,
-			name,
-			reads: unique(reads),
-			...(unfollowed ? { unfollowed: true as const } : {}),
-			...(spliced ? { inRow: true as const } : {}),
-		});
-		if (unfollowed && report && !spliced)
+		if (!unfollowed || position !== 'condition') {
+			recorded.set(symbolId, {
+				componentName,
+				name,
+				reads,
+				...(unfollowed ? { unfollowed: true as const } : {}),
+				...(spliced ? { inRow: true as const } : {}),
+			});
+			// Rows look names up by text; a row's own const is written out in place, so a local outside the row decides for both.
+			const alike = [...recorded.values()].filter(
+				(local) => local.componentName === componentName && local.name === name,
+			);
+			const outside = alike.filter((local) => !local.inRow);
+			const at = entries.findIndex((entry) => entry.componentName === componentName && entry.name === name);
+			entries.splice(at < 0 ? entries.length : at, 1, {
+				componentName,
+				name,
+				reads: unique(alike.flatMap((local) => local.reads)),
+				...((outside.length > 0 ? outside : alike).some((local) => local.unfollowed)
+					? { unfollowed: true as const }
+					: {}),
+				...(outside.length < alike.length ? { inRow: true as const } : {}),
+			});
+		}
+		if (unfollowed && position !== 'component-prop' && !spliced)
 			state.graph.diagnostics.push(
 				rowValueLocalUnfollowedDiagnostic({
 					localName: unfollowed,
