@@ -19,6 +19,7 @@ import {
 	type RowMintInput,
 } from './row-mint.ts';
 import { childRootIsOneElement } from './row-range.ts';
+import { slotsInWriteOrder } from './select-value-order.ts';
 import { elementAddress } from './semantic-graph/projection-placement.ts';
 
 type RowTemplate = NonNullable<
@@ -281,7 +282,7 @@ function liveContent(
 	const textSlots: Array<NonNullable<LiveSlots['textSlots']>[number]> = [];
 	const attributeSlots: Array<NonNullable<LiveSlots['attributeSlots']>[number]> = [];
 	let holdsNestedList = false;
-	for (const slot of chunk.slots) {
+	for (const slot of slotsInWriteOrder(chunk)) {
 		if (slot.kind === 'text' || slot.kind === 'attribute') {
 			if (slot.kind === 'attribute' && slot.selectedOption) continue;
 			const value =
