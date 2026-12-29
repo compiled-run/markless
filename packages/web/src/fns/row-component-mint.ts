@@ -203,7 +203,7 @@ export type RowComponentMintApi = {
 		parent: ResumeDomElement,
 		live: Map<unknown, ResumeRowRoot>,
 		servedItems?: Map<unknown, readonly [unknown, number, unknown?]>,
-		registerRow?: (rowRoot: ResumeRowRoot, rowKey: unknown, arms?: true) => void,
+		registerRow?: (rowRoot: ResumeRowRoot, rowKey: unknown, arms?: true, built?: true) => void,
 		/** What the served rows' `propSlots` read when those rows were painted. */
 		painted?: PaintedReads,
 		tries?: number,
@@ -943,7 +943,7 @@ function replaceRow(
 	row: MintedRow,
 	rowKey: unknown,
 	live: Map<unknown, ResumeRowRoot>,
-	registerRow: ((rowRoot: ResumeRowRoot, rowKey: unknown) => void) | undefined,
+	registerRow: ((rowRoot: ResumeRowRoot, rowKey: unknown, arms?: true, built?: true) => void) | undefined,
 ): void {
 	const path = liveRow.nodeType === 1 && focusPath(liveRow);
 	const outgoing = liveRow.nodeType === 1 ? [liveRow] : rowRangeNodes(liveRow);
@@ -959,7 +959,7 @@ function replaceRow(
 	(liveRow as { __marklessRowParent?: ResumeDomElement }).__marklessRowParent = parent;
 	row.replaced = outgoing;
 	live.set(rowKey, row.rowRoot);
-	registerRow?.(row.rowRoot, rowKey);
+	registerRow?.(row.rowRoot, rowKey, undefined, true);
 	if (path && path.length && row.rowRoot.nodeType === 1) refocus(parent, [[row.rowRoot, path]]);
 }
 

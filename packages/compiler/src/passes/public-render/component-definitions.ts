@@ -160,6 +160,7 @@ export function collectPublicRenderComponentDefinitions(
 							? {
 									symbolId: callbacks.get(`${edge.id}:${prop.name}`),
 									...(prop.syncPolicy ? { syncPolicy: prop.syncPolicy } : {}),
+									...(prop.relays ? { relays: prop.relays } : {}),
 								}
 							: {}),
 						...(prop.kind === 'callback' ? {} : { source: prop.source }),

@@ -3,6 +3,7 @@ export const RUNTIME_PARTS = {
 	joinedRepeatKeys: '__MARKLESS_JOINED_KEYS__',
 	nestedRowCollections: '__MARKLESS_ROW_COLLECTIONS__',
 	rowPropValues: '__MARKLESS_ROW_PROP_VALUES__',
+	relayedCallbacks: '__MARKLESS_RELAYED_CALLBACKS__',
 	rowBehaviors: '__MARKLESS_ROW_BEHAVIORS__',
 	freshSharedSeeds: '__MARKLESS_FRESH_SHARED_SEEDS__',
 	unbuiltRows: '__MARKLESS_UNBUILT_ROWS__',

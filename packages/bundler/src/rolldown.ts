@@ -181,6 +181,12 @@ export function createMarklessRolldownPlugin(input: {
 		return false;
 	}
 
+	// Some compiled module of this build hands on a callback it may not have received to a component that tells the difference.
+	function relayedCallbacks() {
+		for (const map of runtimeDemandMaps()) if (map?.relayedCallbacks) return true;
+		return false;
+	}
+
 	// Some compiled module of this build has attach on an element in a @for row.
 	function rowBehaviors() {
 		for (const manifest of state.moduleMetadata.symbolClaimManifests())
@@ -325,6 +331,7 @@ export function createMarklessRolldownPlugin(input: {
 			joinedRepeatKeys,
 			nestedRowCollections,
 			rowPropValues,
+			relayedCallbacks,
 			rowBehaviors,
 			freshSharedSeeds,
 			unbuiltRows,

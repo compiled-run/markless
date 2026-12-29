@@ -1,0 +1,88 @@
+{
+	"changes": [
+		{
+			"surface": "perf-guards",
+			"path": [
+				"loadWeight",
+				"linux-x64",
+				"bench /",
+				"jsGzipBytes"
+			],
+			"delta": 68,
+			"reason": "after a failed press in Firefox and WebKit the event code reads the browser's record of scripts, so a file a deploy removed reloads the page and a visitor who is leaving is not called back",
+			"date": "2026-12-29"
+		},
+		{
+			"surface": "perf-guards",
+			"path": [
+				"loadWeight",
+				"linux-x64",
+				"bench /records",
+				"jsGzipBytes"
+			],
+			"delta": 68,
+			"reason": "after a failed press in Firefox and WebKit the event code reads the browser's record of scripts, so a file a deploy removed reloads the page and a visitor who is leaving is not called back",
+			"date": "2026-12-29"
+		},
+		{
+			"surface": "perf-guards",
+			"path": [
+				"loadWeight",
+				"linux-x64",
+				"bench /settings",
+				"jsGzipBytes"
+			],
+			"delta": 68,
+			"reason": "after a failed press in Firefox and WebKit the event code reads the browser's record of scripts, so a file a deploy removed reloads the page and a visitor who is leaving is not called back",
+			"date": "2026-12-29"
+		},
+		{
+			"surface": "perf-guards",
+			"path": [
+				"loadWeight",
+				"linux-x64",
+				"docs /",
+				"jsGzipBytes"
+			],
+			"delta": 64,
+			"reason": "after a failed press in Firefox and WebKit the event code reads the browser's record of scripts, so a file a deploy removed reloads the page and a visitor who is leaving is not called back",
+			"date": "2026-12-29"
+		},
+		{
+			"surface": "perf-guards",
+			"path": [
+				"loadWeight",
+				"linux-x64",
+				"docs /concepts/state",
+				"jsGzipBytes"
+			],
+			"delta": 64,
+			"reason": "after a failed press in Firefox and WebKit the event code reads the browser's record of scripts, so a file a deploy removed reloads the page and a visitor who is leaving is not called back",
+			"date": "2026-12-29"
+		},
+		{
+			"surface": "perf-guards",
+			"path": [
+				"loadWeight",
+				"linux-x64",
+				"docs /ui/accordion",
+				"jsGzipBytes"
+			],
+			"delta": 64,
+			"reason": "after a failed press in Firefox and WebKit the event code reads the browser's record of scripts, so a file a deploy removed reloads the page and a visitor who is leaving is not called back",
+			"date": "2026-12-29"
+		},
+		{
+			"surface": "perf-guards",
+			"path": [
+				"loadWeight",
+				"linux-x64",
+				"mdx /docs/getting-started",
+				"jsGzipBytes"
+			],
+			"delta": 63,
+			"reason": "after a failed press in Firefox and WebKit the event code reads the browser's record of scripts, so a file a deploy removed reloads the page and a visitor who is leaving is not called back",
+			"date": "2026-12-29"
+		}
+	]
+}

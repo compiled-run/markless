@@ -171,6 +171,7 @@
 		"packages/router/test/vite/dev-edit-shared-helper.test.ts",
 		"packages/router/test/vite/dev-error-lines.test.ts",
 		"packages/router/test/vite/dev-late-file.test.ts",
+		"packages/router/test/vite/dev-late-vite-client.test.ts",
 		"packages/router/test/vite/dev-mdx-save.test.ts",
 		"packages/router/test/vite/dev-missing-import.test.ts",
 		"packages/router/test/vite/dev-worker-gap.test.ts",
