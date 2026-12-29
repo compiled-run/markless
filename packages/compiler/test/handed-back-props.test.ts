@@ -35,6 +35,8 @@ test.each([
 	['stores it as it is, and a computed shows it', `<Part value={big} onChange={(next) => { text = next; }} />`, '', ['state:text']],
 	['shortens its own parameter first', `<Part value={text} onChange={(next) => { next = next.slice(0, 5); text = next; }} />`, '', ['state:text']],
 	['limits it on the way to a function that stores it', `<Part value={text} onChange={(next) => { store(next.slice(0, 5)); }} />`, 'const store = (value: string) => { text = value; };', ['state:text']],
+	['limits it in a function it calls by a second name', `<Part value={text} onChange={(next) => { const run = store; run(next); }} />`, 'const store = (value: string) => { text = value.slice(0, 5); };', ['state:text']],
+	['limits it in a function given a second name outside', `<Part value={text} onChange={(next) => { run(next); }} />`, 'const store = (value: string) => { text = value.slice(0, 5); }; const run = store;', ['state:text']],
 	['limits it in a function with a name of its own', `<Part value={text} onChange={(next) => { store(next); }} />`, 'const store = function limit(value: string) { text = value.slice(0, 5); };', ['state:text']],
 	['is a function by name', `<Part value={text} onChange={limit} />`, 'const limit = (next: string) => { text = next.trim(); };', ['state:text']],
 ])('a callback that writes the handed state hands it back when it %s', async (_, use, setup, states) => {
@@ -48,6 +50,7 @@ test.each([
 	['waits first, so may answer older text,', `<Part value={text} onChange={async (next) => { await null; text = next.trim(); }} />`],
 	['writes later, so may answer older text,', `<Part value={text} onChange={(next) => { setTimeout(() => { text = next.trim(); }, 300); }} />`],
 	['has a function write later', `<Part value={text} onChange={(next) => { waiting = next; setTimeout(store, 300); }} />`, 'let waiting = ""; const store = () => { text = waiting.trim(); };'],
+	['has a function write later by a second name', `<Part value={text} onChange={(next) => { waiting = next; const run = store; setTimeout(run, 300); }} />`, 'let waiting = ""; const store = () => { text = waiting.trim(); };'],
 	['has an async function write', `<Part value={text} onChange={(next) => { void store(next); }} />`, 'const store = async (value: string) => { await null; text = value.trim(); };'],
 	['is a function by name and stores its argument', `<Part value={text} onChange={store} />`, 'const store = (value: string) => { text = value; };'],
 	['writes nothing', `<Part value={text} onChange={(next) => console.log(next)} />`],

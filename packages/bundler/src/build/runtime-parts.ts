@@ -13,6 +13,7 @@ export const RUNTIME_PARTS = {
 	closedRowLists: '__MARKLESS_CLOSED_ROW_LISTS__',
 	widgets: '__MARKLESS_WIDGETS__',
 	lateSpreads: '__MARKLESS_LATE_SPREADS__',
+	elementProperties: '__MARKLESS_ELEMENT_PROPERTIES__',
 } as const;
 
 export type RuntimePart = keyof typeof RUNTIME_PARTS;

@@ -1,0 +1,40 @@
+{
+	"changes": [
+		{
+			"surface": "perf-guards",
+			"path": [
+				"loadWeight",
+				"linux-x64",
+				"docs /",
+				"jsGzipBytes"
+			],
+			"delta": 18,
+			"reason": "The parts of a widget now find each other when a component holds one and is handed the others as children. The browser names a widget by the place the build gives the component, also in a block that opens later, where that place is read off the page. The code that translated between two ways of counting is gone from the file that loads with such a block.",
+			"date": "2026-12-29"
+		},
+		{
+			"surface": "perf-guards",
+			"path": [
+				"loadWeight",
+				"linux-x64",
+				"docs /concepts/state",
+				"jsGzipBytes"
+			],
+			"delta": 18,
+			"reason": "The parts of a widget now find each other when a component holds one and is handed the others as children. The browser names a widget by the place the build gives the component, also in a block that opens later, where that place is read off the page. The code that translated between two ways of counting is gone from the file that loads with such a block.",
+			"date": "2026-12-29"
+		},
+		{
+			"surface": "perf-guards",
+			"path": [
+				"loadWeight",
+				"linux-x64",
+				"docs /ui/accordion",
+				"jsGzipBytes"
+			],
+			"delta": 18,
+			"reason": "The parts of a widget now find each other when a component holds one and is handed the others as children. The browser names a widget by the place the build gives the component, also in a block that opens later, where that place is read off the page. The code that translated between two ways of counting is gone from the file that loads with such a block.",
+			"date": "2026-12-29"
+		}
+	]
+}

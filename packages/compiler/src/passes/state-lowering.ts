@@ -379,7 +379,7 @@ function lowerPassedStateWrite(
 	if (write.rowRepeatId) {
 		const row = lowerRowItemWrite(write, input);
 		if (row?.kind === 'write')
-			return { kind: 'write', write: { ...row.write, source: passedTo.argument, passedTo } };
+			return { kind: 'write', write: { ...row.write, source: passedTo.argument, passedTo, passedAt: write.passedAt } };
 		return row && !passedTo.assumed ? row : null;
 	}
 	const resolved = resolveStateGraphPath(input, write.target, lookup, null, write.componentName);
@@ -397,6 +397,7 @@ function lowerPassedStateWrite(
 			path: resolved.path,
 			operation: 'call',
 			passedTo,
+			passedAt: write.passedAt,
 		},
 	};
 }

@@ -248,6 +248,8 @@ export type WalkState = {
 	currentBranchSiteIds: string[];
 	currentBranchArms: SemanticBranchArm[];
 	currentKeyedRepeatScopeIds: string[];
+	/** Whether an element binds a name only its property follows, such as `indeterminate`. */
+	bindsElementProperty?: boolean;
 	recordedRowLocals?: Map<number, SemanticRowLocalReads>;
 	/** Source span of each keyed repeat's item declaration, by repeat id. */
 	readonly keyedRepeatItemSpans: Map<string, { readonly start: number; readonly end: number }>;
