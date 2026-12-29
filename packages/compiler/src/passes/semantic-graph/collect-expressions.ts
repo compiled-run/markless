@@ -229,13 +229,16 @@ function unwrapPassedValue(node: Node): Node {
 
 // `boxes[1]!.cells` and `(boxes[1] as Box).cells` write `boxes[1].cells`; a link that may stop short stays as authored.
 function writtenTarget(
-	target: Node,
+	written: Node,
 	state: WalkState,
 ): Pick<SemanticStateWrite, 'target' | 'authoredTarget'> {
+	let target = written;
+	// The emitted handler holds the target without parentheses around the whole of it.
+	while (target.type === 'ParenthesizedExpression') target = target.expression;
 	const authored = expressionSource(target, state.source);
 	if (state.currentCreationSite === 'computed') return { target: authored };
 	let wrapped = false;
-	for (let cursor = target; ; ) {
+	for (let cursor: Node = target; ; ) {
 		const inner = unwrapPassedValue(cursor);
 		wrapped ||= inner !== cursor;
 		if (inner.type !== 'MemberExpression') break;

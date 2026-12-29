@@ -905,7 +905,11 @@ function warnOfRefusedCastWrites(diagnostics: StateLoweringDiagnostic[], graph: 
 	);
 	diagnostics.forEach((diagnostic, index) => {
 		const write = diagnostic.severity === 'error' && diagnostic.primarySpan && casts.get(diagnostic.primarySpan);
-		if (write) diagnostics[index] = unresolvedWriteDiagnostic({ ...write, target: write.authoredTarget! }, graph.filename);
+		if (!write) return;
+		const authored = { ...write, target: write.authoredTarget! };
+		// What the spelling itself already refuses stays refused.
+		if (moduleScopeWriteTarget(authored, graph) || staleLocalWriteTarget(authored, graph)) return;
+		diagnostics[index] = unresolvedWriteDiagnostic(authored, graph.filename);
 	});
 }
 

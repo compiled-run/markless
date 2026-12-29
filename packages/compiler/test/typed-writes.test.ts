@@ -71,6 +71,10 @@ test.each([
 	[`(count as number)++`, `count++`],
 	[`delete boxes[1]!.size`, `delete boxes[1].size`],
 	[`Object.assign(boxes[1]!, { name: 'z' })`, `Object.assign(boxes[1], { name: 'z' })`],
+	[`Object.assign((boxes[1]), { name: 'z' })`, `Object.assign(boxes[1], { name: 'z' })`],
+	[`Object.assign((boxes[1] as Box), { name: 'z' })`, `Object.assign(boxes[1], { name: 'z' })`],
+	[`(boxes[1].name) = 'z'`, `boxes[1].name = 'z'`],
+	[`((boxes[1]!).name) = 'z'`, `boxes[1].name = 'z'`],
 ])('%s writes what %s writes', async (typed, plain) => {
 	const written = await compile(component(typed));
 	expect(written.diagnostics).toEqual([]);
@@ -103,4 +107,15 @@ test.each([
 	[`(doubled as number[]).push(1)`, 'MARKLESS_STATE_UNRESOLVED_WRITE'],
 ])('%s, which cannot be written, is reported', async (handler, code) => {
 	expect((await compile(component(handler))).diagnostics).toContain(code);
+});
+
+test.each([[`cache.name = 'z'`], [`cache!.name = 'z'`]])('%s, on a constant of the file, stays an error', async (handler) => {
+	const { stateLowering } = await compileTsrxModule({
+		filename: 'src/Boxes.tsui',
+		source: `const cache = { name: '' };\n${component(handler)}`,
+		symbols: [],
+	});
+	expect(stateLowering.diagnostics).toEqual([
+		expect.objectContaining({ severity: 'error', code: 'MARKLESS_STATE_MODULE_ESCAPE' }),
+	]);
 });
