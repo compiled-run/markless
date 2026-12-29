@@ -2674,6 +2674,8 @@ export type SemanticMarkupArtifact = {
 	readonly topLevelNodes?: Readonly<Record<string, ReadonlyArray<SemanticTopLevelNode>>>;
 	/** The lists whose element holds more than the list: an element, text or another list; absent when none. */
 	readonly listsBesideNodes?: ReadonlyArray<string>;
+	/** The elements written with a `tabindex`, by host; absent when none. Kept beside the chunks, which ship to the browser. */
+	readonly focusableHosts?: ReadonlyArray<string>;
 };
 
 /** Fixed text, text showing a value, an element, or anything else. */
@@ -2698,9 +2700,10 @@ export type SemanticTextRun = {
 	readonly end: { readonly staticIndex: number; readonly offset: number };
 };
 
-/** A child beside a run of text: an element, a component, or anything whose nodes are not one element. */
+/** A child beside a run of text: an element, an @if or @switch, a component, or anything whose nodes are not one element. */
 export type SemanticTextNeighbor =
 	| 'element'
+	| 'branch'
 	| 'other'
 	| { readonly componentEdgeId: string; readonly childTemplateId: string };
 
