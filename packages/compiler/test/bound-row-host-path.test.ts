@@ -1,7 +1,7 @@
 import { expect, test } from 'vitest';
 import { compileTsrxModule, emitSymbolResolverModule } from '../src/index.ts';
 
-// Host ids number a component's edges per parent; a bound row's instance path numbers them per module.
+// Host ids and a bound row's instance path number a component by the same module edge; only a part passed as children has a longer instance path.
 const source = (inner: string) => `import { element, state } from '@markless/core';
 
 function Note({ children }) @{
@@ -38,8 +38,8 @@ test('a bound row of a component that binds a handle carries its host path', asy
 	const result = await compile('const mark = element<HTMLSpanElement>();');
 	const rows = result.boundSymbolResolver.rows.filter((row) => row.instancePath);
 	expect(rows.map((row) => [row.instancePath, row.hostPath])).toEqual([
-		['c1:', 'c0:'],
-		['c2:', 'c1:'],
+		['c1:', 'c1:'],
+		['c2:', 'c2:'],
 	]);
 });
 
@@ -97,7 +97,7 @@ async function handleScopeOf(row: { readonly id: string; readonly baseSymbolId: 
 test('the resolver reads a bound instance handle under that instance host path', async () => {
 	const result = await compile('const mark = element<HTMLSpanElement>();');
 	const second = result.boundSymbolResolver.rows.find((row) => row.instancePath === 'c2:')!;
-	expect(await handleScopeOf(second)).toEqual(['element:mark', 'c1:']);
+	expect(await handleScopeOf(second)).toEqual(['element:mark', 'c2:']);
 });
 
 test('a resolver with no host path emits no handle reader of its own', async () => {

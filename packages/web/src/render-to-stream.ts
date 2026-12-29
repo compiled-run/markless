@@ -28,7 +28,7 @@ import {
 	artifactInlineResumerSources,
 	armEventNames,
 	armFieldCaptureSource,
-	armDragDataSource,
+	armDragSources,
 	armGlobalRelaySource,
 	artifactResumeModuleUrl,
 	assembleSsrContainer,
@@ -563,7 +563,7 @@ function renderArmAppend(
 		`<template m:arm="${escapeAttribute(arm.boundaryId)}">${withArmEventHostMarks(armEvents, armHtml, rowMarks, refills)}</template>` +
 		`<script type="${PROTOCOL_STREAMED_ARM_SCRIPT_TYPE}" data-boundary="${escapeAttribute(arm.boundaryId)}"${nonceAttribute}>${escapeScriptJson(JSON.stringify(armPatch))}</script>` +
 		`<script type="${PROTOCOL_STATE_PATCH_SCRIPT_TYPE}" data-graph-node="${escapeAttribute(arm.graphNodeId)}"${nonceAttribute}>${escapeScriptJson(JSON.stringify(patch))}</script>` +
-		`<script${nonceAttribute}>${escapeInlineScript(inPlaceFormChecksSource(servedArmRecords, sources) + armGlobalRelaySource(servedArmRecords, sources) + armDragDataSource(servedArmRecords, sources) + armFieldCaptureSource(servedArmRecords, sources))}__mArm(${escapeScriptJson(revealArguments)})</script>`
+		`<script${nonceAttribute}>${escapeInlineScript(inPlaceFormChecksSource(servedArmRecords, sources) + armGlobalRelaySource(servedArmRecords, sources) + armDragSources(servedArmRecords, sources) + armFieldCaptureSource(servedArmRecords, sources))}__mArm(${escapeScriptJson(revealArguments)})</script>`
 	);
 }
 
