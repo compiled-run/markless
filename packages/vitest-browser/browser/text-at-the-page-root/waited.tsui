@@ -1,0 +1,7 @@
+import { computed, state } from '@markless/core';
+
+export default function Waited() @{
+	let taps = state(0);
+	const value = computed(async () => await Promise.resolve(taps));
+	<>@try { <>{value} {taps}</> } @pending { <>wait</> } @catch { <>failed</> }<button data-tap onClick={() => taps++}>tap</button></>
+}

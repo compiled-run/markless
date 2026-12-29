@@ -1,0 +1,6 @@
+import { state } from '@markless/core';
+
+export default function Late() @{
+	let taps = state(0);
+	<>{taps > 1 ? 'big' : ''}<button data-tap onClick={() => taps++}>tap</button></>
+}

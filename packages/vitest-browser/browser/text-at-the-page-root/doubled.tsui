@@ -1,0 +1,7 @@
+import { computed, state } from '@markless/core';
+
+export default function Doubled() @{
+	let taps = state(0);
+	const twice = computed(() => taps * 2);
+	<>{twice}<button data-tap onClick={() => taps++}>tap</button></>
+}

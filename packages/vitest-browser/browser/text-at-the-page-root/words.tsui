@@ -1,0 +1,6 @@
+import { state } from '@markless/core';
+
+export default function Words() @{
+	let taps = state(0);
+	<>{taps} of {taps + 1} taps<button data-tap onClick={() => taps++}>tap</button></>
+}

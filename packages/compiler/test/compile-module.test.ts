@@ -2961,10 +2961,19 @@ test('compileTsrxModule renders a fragment root holding only text', async () => 
 	}
 });
 
-test('compileTsrxModule refuses text that can change placed directly in a fragment root', async () => {
+test('compileTsrxModule builds a page whose root is text that can change', async () => {
 	const result = await compileTsrxModule({
 		filename: 'pages/ChangingText.tsui',
 		source: `import { state } from '@markless/core';\nexport default function ChangingText() @{\n\tlet taps = state(0);\n\t<>Tapped {taps}</>\n}\n`,
+		symbols: [],
+	});
+	expect(result.publicRenderModule.diagnostics).toEqual([]);
+});
+
+test('compileTsrxModule refuses passed-in children placed directly in the only fragment root', async () => {
+	const result = await compileTsrxModule({
+		filename: 'pages/OnlyChildren.tsui',
+		source: `export default function OnlyChildren({ children }) @{\n\t<>{children}</>\n}\n`,
 		symbols: [],
 	});
 	expect(result.publicRenderModule.diagnostics).toEqual(
@@ -2972,7 +2981,7 @@ test('compileTsrxModule refuses text that can change placed directly in a fragme
 			expect.objectContaining({
 				code: 'MARKLESS_PUBLIC_RENDER_ROOT_UNSUPPORTED',
 				severity: 'error',
-				message: expect.stringContaining('a {expression} that can change'),
+				message: expect.stringContaining('shows passed-in children'),
 			}),
 		]),
 	);

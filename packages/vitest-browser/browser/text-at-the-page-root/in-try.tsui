@@ -1,0 +1,6 @@
+import { state } from '@markless/core';
+
+export default function InTry() @{
+	let taps = state(0);
+	<>@try { <>{taps}</> } @catch { <>failed</> }<button data-tap onClick={() => taps++}>tap</button></>
+}

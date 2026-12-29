@@ -157,7 +157,7 @@ export function componentRootDiagnostics(ast: Program, filename: string) {
 			return [
 				unsupportedRenderRootDiagnostic({
 					message: offender
-						? `This component's root is a fragment (<>...</>). Directly inside a fragment root, Markless renders elements, components, constant text and @if/@for/@switch/@try blocks. This fragment contains ${offender}, which has no element to be written into.`
+						? `This component's root is a fragment (<>...</>). Directly inside a fragment root, Markless renders elements, components, constant text, text that reads the component's own values, and @if/@for/@switch/@try blocks. This fragment contains ${offender}, which has no element to be written into.`
 						: `This component's root is an empty fragment (<>...</>), so there is nothing to render.`,
 					node: fragment,
 					filename,

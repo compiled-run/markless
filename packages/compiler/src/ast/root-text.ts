@@ -84,15 +84,10 @@ function holdsMarkup(expression: Node): boolean {
 	return found;
 }
 
-const placed = new WeakSet<Node>();
-
-/** Whether a node is the block this step put around text, and so text to whoever asks what the author wrote. */
-export const isPlacedText = (node: Node): boolean => placed.has(node);
-
 function alwaysShown(children: Node[]): JSXIfExpression {
 	const { start } = children[0]!;
 	const { end } = children[children.length - 1]!;
-	const block: JSXIfExpression = {
+	return {
 		type: 'JSXIfExpression',
 		start,
 		end,
@@ -101,6 +96,4 @@ function alwaysShown(children: Node[]): JSXIfExpression {
 		consequent: { type: 'BlockStatement', start, end, body: [tsrxNode(fragmentAround(children)) as Statement] },
 		alternate: null,
 	};
-	placed.add(block);
-	return block;
 }

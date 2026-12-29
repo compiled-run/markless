@@ -1,0 +1,6 @@
+import { state } from '@markless/core';
+
+export default function InIf() @{
+	let taps = state(0);
+	<>@if (taps < 9) { <>{taps}</> }<button data-tap onClick={() => taps++}>tap</button></>
+}
