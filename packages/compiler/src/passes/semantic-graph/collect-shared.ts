@@ -248,6 +248,20 @@ function recordInstanceDeclaration(
 	byStart.set(start, instance);
 }
 
+// Later passes find an instance by its variable's name, which several components may give to different ones.
+export function markSameNamedInstanceUses(state: WalkState): void {
+	const { sharedInstances } = state.graph;
+	const starts = new Map([...(sharedInstancesByDeclarationStart.get(state) ?? [])].map(([start, instance]) => [instance, start]));
+	state.graph.sharedInstances = sharedInstances.map((instance) => {
+		const { localName, definitionId } = instance;
+		if (!sharedInstances.some((other) => other.localName === localName && other.definitionId !== definitionId))
+			return instance;
+		const start = starts.get(instance);
+		const binding = state.semantic().bindings.find(({ declarations }) => declarations[0]?.start === start);
+		return { ...instance, uses: binding?.references.map(({ node }) => node.start) ?? [] };
+	});
+}
+
 export function collectSharedInstance(input: {
 	readonly localName: string;
 	readonly declaration: Node;
