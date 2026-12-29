@@ -173,6 +173,21 @@ export function App() @{
 }
 `;
 
+export const heldRows = `import { element, state } from '@markless/core';
+
+export function App() @{
+	let open = state(true);
+	let tags = state(['x', 'y']);
+	let count = state(0);
+	const rows = element<HTMLElement[]>();
+	<main>
+		@if (open) { <ul>@for (const tag of tags; key tag) { <li el={rows}>{tag}</li> }</ul> }
+		<button onClick={() => (count = rows.length)}>count</button>
+		<button onClick={() => (open = !open)}>{count}</button>
+	</main>
+}
+`;
+
 const picksFamily = `import { shared, state } from '@markless/core';
 
 export const picksState = shared(

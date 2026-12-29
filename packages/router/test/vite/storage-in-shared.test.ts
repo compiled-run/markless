@@ -209,14 +209,19 @@ export default function Page() @{
 	</main>
 }
 `,
-	'lib/Gauge.tsui': `import { shared, state } from '@markless/core';
+	'lib/Gauge.tsui': `import { computed, shared, state } from '@markless/core';
 
 export const gauge = shared(() => {
 	const box = state({ level: 1 });
+	const twice = computed(() => box.level * 2);
 	return {
 		...box,
+		twice,
 		up() {
 			box.level = box.level + 1;
+		},
+		add() {
+			box.level = box.level + twice;
 		},
 	};
 });
@@ -240,6 +245,26 @@ export function Panel() @{
 
 export default function Up() @{
 	<button type="button" data-first onClick={() => gauge.up()}>Up</button>
+}
+`,
+	'lib/Add.tsui': `import { gauge } from './Gauge.tsui';
+
+export function Heading() @{
+	<h2>Add</h2>
+}
+
+export function Add() @{
+	<button type="button" data-twice onClick={() => gauge.add()}>Add twice</button>
+}
+`,
+	'pages/gauge-twice.tsui': `import { Panel } from '../lib/Gauge.tsui';
+import { Add } from '../lib/Add.tsui';
+
+export default function Page() @{
+	<main>
+		<Add />
+		<Panel />
+	</main>
 }
 `,
 	'pages/gauge.tsui': `import { Panel } from '../lib/Gauge.tsui';
@@ -509,6 +534,16 @@ test('a handler of a later component of a file reads a shared computed worked ou
 		for (const size of ['2', '3', '3']) {
 			await page.locator('[data-mark]').click();
 			await expect.poll(() => text(page, '[data-size]')).toBe(size);
+		}
+	});
+});
+
+test('a handler reads a shared computed worked out from the value another component set, from its first press', async () => {
+	await withPage(async (page) => {
+		await load(page, '/gauge-twice');
+		for (const level of ['15', '45']) {
+			await page.locator('[data-twice]').click();
+			await expect.poll(() => text(page, '[data-level]')).toBe(level);
 		}
 	});
 });

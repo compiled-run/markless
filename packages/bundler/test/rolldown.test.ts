@@ -124,7 +124,7 @@ describe('TSUI Rolldown plugin structure', () => {
 		).toMatchObject({
 			preserveEntrySignatures: 'strict',
 		});
-		// The server serves every page, so it always joins row keys, works out nested lists read from an expression, runs row attach, reads a fresh widget's seeds, skips rows it cannot build and cancels in time from a block.
+		// The server serves every page, so it always joins row keys, works out nested lists read from an expression, runs row attach, reads a fresh widget's seeds, skips rows it cannot build, cancels in time from a block and reads what stands around a row's part.
 		const serverDefine = {
 			transform: {
 				define: {
@@ -132,12 +132,14 @@ describe('TSUI Rolldown plugin structure', () => {
 					__MARKLESS_ROW_COLLECTIONS__: 'true',
 					__MARKLESS_ROW_PROP_VALUES__: 'true',
 					__MARKLESS_RELAYED_CALLBACKS__: 'true',
+					__MARKLESS_ROW_HANDLES__: 'true',
 					__MARKLESS_ROW_BEHAVIORS__: 'true',
 					__MARKLESS_FRESH_SHARED_SEEDS__: 'true',
 					__MARKLESS_UNBUILT_ROWS__: 'true',
 					__MARKLESS_ARM_WIDGETS__: 'true',
 					__MARKLESS_BLOCK_CANCELS__: 'true',
 					__MARKLESS_CLOSED_ROW_LISTS__: 'true',
+					__MARKLESS_WIDGETS__: 'true',
 					__MARKLESS_LATE_SPREADS__: 'true',
 				},
 			},
@@ -159,12 +161,14 @@ describe('TSUI Rolldown plugin structure', () => {
 					__MARKLESS_ROW_COLLECTIONS__: 'false',
 					__MARKLESS_ROW_PROP_VALUES__: 'false',
 					__MARKLESS_RELAYED_CALLBACKS__: 'false',
+					__MARKLESS_ROW_HANDLES__: 'false',
 					__MARKLESS_ROW_BEHAVIORS__: 'false',
 					__MARKLESS_FRESH_SHARED_SEEDS__: 'false',
 					__MARKLESS_UNBUILT_ROWS__: 'false',
 					__MARKLESS_ARM_WIDGETS__: 'false',
 					__MARKLESS_BLOCK_CANCELS__: 'false',
 					__MARKLESS_CLOSED_ROW_LISTS__: 'false',
+					__MARKLESS_WIDGETS__: 'false',
 					__MARKLESS_LATE_SPREADS__: 'false',
 				},
 			},

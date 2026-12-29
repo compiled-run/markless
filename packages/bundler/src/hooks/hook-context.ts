@@ -41,12 +41,14 @@ export type InternalMarklessRolldownOptions = MarklessRolldownOptions & {
 	nestedRowCollections?: boolean;
 	rowPropValues?: boolean;
 	relayedCallbacks?: boolean;
+	rowHandles?: boolean;
 	rowBehaviors?: boolean;
 	freshSharedSeeds?: boolean;
 	unbuiltRows?: boolean;
 	armWidgets?: boolean;
 	blockCancels?: boolean;
 	closedRowLists?: boolean;
+	widgets?: boolean;
 	lateSpreads?: boolean;
 	// By file, the props some caller changes that decide an @if only the browser can render; the client build finds them.
 	changingProps?: ReadonlyMap<string, ChangingProps>;

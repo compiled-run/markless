@@ -470,6 +470,9 @@ export type SemanticComponentPropDeclaration = {
 	readonly sourceSpan: SourceSpan;
 };
 
+/** What a callback prop hands back to its component: the states it writes, and the computeds over them that it is handed, each with the path handed. */
+export type HandsBack = { readonly states: ReadonlyArray<string>; readonly computeds: ReadonlyArray<ReadonlyArray<string>> };
+
 export type SemanticComponentPropBinding =
 	| {
 			readonly name: string;
@@ -499,6 +502,8 @@ export type SemanticComponentPropBinding =
 			readonly nativeParameters?: ReadonlyArray<string>;
 			/** An opaque prop's value as a tree, collected for native builds only (`nativeFacts`). */
 			readonly nativeExpression?: SemanticExpression;
+			/** The states this callback writes that its component is also handed, where it may store something else than its argument. */
+			readonly handsBack?: HandsBack;
 			// `@catch (error, reset)` reset names a callback prop's own source calls, with the boundary each resets.
 			readonly catchResets?: ReadonlyArray<{
 				readonly name: string;
@@ -970,6 +975,8 @@ export type ModuleGraphInterfaceArtifact = {
 			readonly ownIds?: ReadonlyArray<ModuleGraphInterfaceOwnId>;
 			/** The elements a shared() handle names that it puts a made-up id on, whatever its caller hands it. */
 			readonly withoutOwnId?: ReadonlyArray<string>;
+			/** The elements of a widget around it that it, or a child it places, carries or names by a shared() handle. */
+			readonly namesElements?: ReadonlyArray<string>;
 			/** The subtree shared() definitions every rendered instance of this component starts anew. */
 			readonly startsWidgets?: ReadonlyArray<string>;
 			/** This component or one it renders has a `@pending`. */
@@ -3399,6 +3406,8 @@ export type PlannedSymbol =
 			readonly seesFieldAtEvent?: true;
 			/** And notes its event on the states it writes. */
 			readonly notesFieldWrites?: true;
+			/** A write to one of these states counts as a change to what its component was handed, even one that leaves it as it was. */
+			readonly handsBack?: HandsBack;
 			/** `ExtractedCaptureSymbol.levelRows`. */
 			readonly levelRows?: LevelRows;
 	  }
@@ -4115,6 +4124,8 @@ export type RuntimeDemandMapArtifact = {
 	readonly rowPropValues?: true;
 	/** A component of this module hands on a callback it may not have received to one that tells the difference; absent otherwise. */
 	readonly relayedCallbacks?: true;
+	/** An element in a `@for` row of this module has `el`, so the app's browser runtime must also find the rows of a list an arm shows; absent otherwise. */
+	readonly rowHandles?: true;
 	/** An element in a `@for` row of this module has `attach`, so the app's browser runtime must run row behaviors; absent otherwise. */
 	readonly rowBehaviors?: true;
 	/** An `@if`, `@switch` or `@try` arm of this module that the browser renders holds a component that seeds a `shared()` instance, so the parts rendered with it must read that seed; absent otherwise. */
@@ -4127,6 +4138,8 @@ export type RuntimeDemandMapArtifact = {
 	readonly blockCancels?: true;
 	/** A list of this module draws for its rows a component with a `@for` inside an `@if`, or that renders one with it, so a new row must leave such a list to its `@if`; absent otherwise. */
 	readonly closedRowLists?: true;
+	/** A component of this module starts a widget, so what the app's browser runtime draws by itself must ask which one it stands in; absent otherwise. */
+	readonly widgets?: true;
 	/** A component of this module hands `{...rest}` on into a block or a list row, so the app's browser runtime must keep what its callers stated for the element there; absent otherwise. */
 	readonly lateSpreads?: true;
 	/** Component rows whose list only props decide: `map` holds in place of this one while no caller changes the props `owners` name, which the build checks across every caller. Only the build-time pack planner reads it; absent otherwise. */
