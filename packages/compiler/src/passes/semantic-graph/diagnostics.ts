@@ -242,14 +242,14 @@ export function handlerReadsRenderLocalDiagnostic(input: {
 	readonly handler: SourceNode;
 	readonly filename: string;
 	// A handler named by the local itself, with the reason its function cannot be rebuilt.
-	readonly unroutable?: { readonly message?: string; readonly why: string; readonly rewrite: string };
+	readonly unroutable?: { readonly why: string; readonly rewrite: string };
 	/** `let count = state(0)` when the handler's variable is one that changes. */
 	readonly asState?: string | null;
 }): SemanticGraphDiagnostic {
 	return semanticGraphDiagnostic({
 		code: 'MARKLESS_HANDLER_READS_RENDER_LOCAL',
 		title: 'A handler reads a component-body local the browser cannot recompute',
-		message: input.unroutable?.message ?? `The \`${input.handlerLabel}\` handler reads \`${input.localName}\`, a local of the component body. The body runs only during the initial render, so the browser copy of this handler would name a variable that does not exist there.`,
+		message: `The \`${input.handlerLabel}\` handler reads \`${input.localName}\`, a local of the component body. The body runs only during the initial render, so the browser copy of this handler would name a variable that does not exist there.`,
 		why:
 			input.unroutable?.why ??
 			'A handler runs in the browser from graph reads, props, and module values. A `const` local built only from those is recomputed in place; any other local has no value the browser can reach.',
@@ -2454,6 +2454,8 @@ export function repeatKeyRequiredDiagnostic(input: {
 	readonly node: SourceNode;
 	readonly itemName: string;
 	readonly collectionSource: string;
+	/** The list is not state, such as a constant of the file. */
+	readonly plain: boolean;
 	readonly filename: string;
 }): SemanticGraphDiagnostic {
 	return {
@@ -2461,7 +2463,9 @@ export function repeatKeyRequiredDiagnostic(input: {
 		severity: 'error',
 		phase: 'semantic-graph',
 		title: 'This @for needs a key',
-		message: `@for (const ${input.itemName} of ${input.collectionSource}) repeats reactive state without a key. When ${input.collectionSource} changes, the rows of this list have no identity to update, reorder, or resume by.`,
+		message: !input.plain
+			? `@for (const ${input.itemName} of ${input.collectionSource}) repeats reactive state without a key. When ${input.collectionSource} changes, the rows of this list have no identity to update, reorder, or resume by.`
+			: `@for (const ${input.itemName} of ${input.collectionSource}) has no key. Every @for needs one, also over a list that is not state.`,
 		why: 'A keyed loop item keeps its state, events, and DOM attached to the same logical item across reorder, insert, and delete; without a key there is no stable identity root.',
 		primarySpan: sourceSpan(input.node, input.filename),
 		passId: 'tsrx-semantic-graph',

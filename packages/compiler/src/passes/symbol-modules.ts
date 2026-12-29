@@ -1891,7 +1891,25 @@ function renderBranchArms(
 			...(branch.declaredEmptyArms ? { declaredEmptyArms: branch.declaredEmptyArms } : {}),
 		});
 	}
-	return { armsBySite, diagnostics, escalationCandidates, propDecided };
+	const flips = new Set(escalationCandidates.map((candidate) => candidate.branchSiteId));
+	return {
+		armsBySite,
+		diagnostics,
+		escalationCandidates: escalationCandidates.map((candidate) =>
+			armHoldsFlips(input, candidate.branchSiteId, flips) ? { ...candidate, holdsFlips: true as const } : candidate,
+		),
+		propDecided,
+	};
+}
+
+function armHoldsFlips(input: SymbolModulesInput, branchSiteId: string, flips: ReadonlySet<string>): boolean {
+	const chunks = input.renderData?.chunks ?? [];
+	const armChunkIds = input.renderData?.branches.find((branch) => branch.branchSiteId === branchSiteId)?.armChunkIds ?? [];
+	const owner = chunks.find((chunk) => chunk.id === armChunkIds[0])?.componentName;
+	return (
+		input.semanticGraph?.graphBindings.some((binding) => binding.kind === 'prop' && binding.componentName === owner) === true &&
+		[...armSlots(chunks, armChunkIds)].some((slot) => slot.kind === 'branch' && flips.has(slot.branchSiteId))
+	);
 }
 
 // Whether some caller of the component changes one of these props, as far as the build told this compile.

@@ -56,12 +56,13 @@ import {
 import { emitCatalogHelperImports, stateRuntimeImports } from './runtime-helpers.ts';
 import {
 	emitSameModuleSsrComponents,
+	sameModuleSsrBindingLines,
 	sameModuleSsrComponentNames,
-	selfComposedSsrBindingLines,
 	ssrComponentFunctionName,
 } from './same-module.ts';
 import {
 	callbackSymbolIds,
+	componentEdgeHostSegment,
 	componentEdgeInstanceSegment,
 	componentEdgesFor,
 	componentReferenceKey,
@@ -376,9 +377,16 @@ export function emitPublicSsrRenderModule(
 	const remapsGraphProps = hasPropDependentComputed(input);
 	const rootDataLines = emitSsrDataLines(input, rootInfo.componentName, references);
 	const dataRenderLines = rootDataLines.render;
+	const functionNames = new Map([
+		[rootInfo.componentName, 'marklessRenderSsr'],
+		...sameModuleSsrComponentNames(
+			input,
+			parseModule(input.source.source, input.source.filename),
+			rootInfo.componentName,
+		).map((name): [string, string] => [name, ssrComponentFunctionName(name)]),
+	]);
 	const sameModuleComponents = emitSameModuleSsrComponents(
 		input,
-		references,
 		rootInfo.componentName,
 		(componentName) => emitSsrDataLines(input, componentName, references),
 	);
@@ -499,21 +507,9 @@ export function emitPublicSsrRenderModule(
 			'marklessRenderSsr',
 			rootDataLines.importedChildSurfaceArgs,
 		),
-		...childrenWidgetRootMarkerLines(input, references, [
-			[rootInfo.componentName, 'marklessRenderSsr'],
-			...sameModuleSsrComponentNames(
-				input,
-				parseModule(input.source.source, input.source.filename),
-				rootInfo.componentName,
-			).map((name) => [name, ssrComponentFunctionName(name)] as [string, string]),
-		]),
+		...childrenWidgetRootMarkerLines(input, references, functionNames),
 		'',
 	];
-	const selfBindings = selfComposedSsrBindingLines(
-		references,
-		rootInfo.componentName,
-		'marklessRenderSsr',
-	);
 	const bodySource = body
 		.filter((part): part is string => part !== null && part !== '')
 		.join('\n')
@@ -598,8 +594,8 @@ export function emitPublicSsrRenderModule(
 		]),
 		...moduleScope,
 		...foreignScope.declarations,
+		...sameModuleSsrBindingLines(references, functionNames),
 		...sameModuleComponents,
-		...selfBindings,
 		placedBody,
 	]
 		.filter((part): part is string => part !== null && part !== '')
@@ -696,13 +692,12 @@ function childrenWidgetRootMarkerLines(
 		readonly importSource?: string;
 		readonly localName: string;
 	}>,
-	components: ReadonlyArray<readonly [string, string]>,
+	functionNames: ReadonlyMap<string, string>,
 ): string[] {
 	const referenceByName = new Map(
 		references.map((entry) => [componentReferenceKey(entry.componentName, entry.importSource), entry.localName]),
 	);
 	const edgeById = new Map(input.semanticGraph.componentEdges.map((edge) => [edge.id, edge]));
-	const functionNames = new Map(components);
 	// A marker asks the ones of the components it places its children in, so those are written first.
 	const ordered = new Set<string>();
 	const order = (componentName: string, within: ReadonlyArray<string>) => {
@@ -714,7 +709,7 @@ function childrenWidgetRootMarkerLines(
 		}
 		ordered.add(componentName);
 	};
-	for (const [componentName] of components) order(componentName, []);
+	for (const componentName of functionNames.keys()) order(componentName, []);
 	return [...ordered].flatMap((componentName) => {
 		const functionName = functionNames.get(componentName)!;
 		const chain = childrenProjectionChain(input.renderData.chunks, componentName, (edgeId) =>
@@ -1280,7 +1275,7 @@ function emitSsrDataLines(
 			? `marklessSsrWidgetPlaces(marklessSsrRenderContext,[${places.reverse().join(',')}])`
 			: 'marklessSsrRenderContext';
 	};
-	const childCases = edges.flatMap((edge, index) => {
+	const childCases = edges.flatMap((edge) => {
 		const component = referenceByName.get(edgeReferenceKey(edge));
 		if (!component) return [];
 		const propSource = (prop: (typeof edge.props)[number]): string[] => {
@@ -1358,7 +1353,7 @@ function emitSsrDataLines(
 				seedProps.push(`${PROJECTION_PROP_NAME}:${JSON.stringify(staticChildren)}`);
 		}
 		const child = {
-			hostPrefix: `c${index}:`,
+			hostPrefix: componentEdgeHostSegment(edge, input.semanticGraph.componentEdges),
 			symbolPrefix: componentEdgeInstanceSegment(edge, input.semanticGraph.componentEdges),
 			graphProps: componentEdgeGraphRoutes(
 				edge,
@@ -1424,7 +1419,7 @@ function emitSsrDataLines(
 			const surfaceArgs = childSurfaceArgsByEdgeId.get(edge.id) ?? `${component},undefined`;
 			const registerInstance = `marklessSsrSeeds.set(${JSON.stringify(
 				MARKLESS_WIDGET_INSTANCE_KEY,
-			)},marklessSsrIdPrefix+${
+			)},(marklessSsrRenderContext?.instancePath??'')+${
 				// A widget rooted per row is one instance per row, so the token its
 				// parts mint ids from names the row as well as the edge.
 				rowScopedEdges.has(edge.id)
@@ -1736,17 +1731,16 @@ function emitSsrDataLines(
 	// file declares: a wrapper that binds no handle itself still renders an
 	// imported part that binds one, and gating on local declarations reported an
 	// empty roster and dropped that part's IDREF.
-	const importedChildSurfaceArgs = [
-		...new Set(
-			[...childSurfaceArgsByEdgeId].flatMap(([edgeId, args]) =>
-				input.semanticGraph.componentEdges.some(
-					(edge) => edge.id === edgeId && edge.importSource,
-				)
-					? [args]
-					: [],
-			),
-		),
-	];
+	// A component of this file it places renders its own imported parts as well.
+	const importedChildSurfaceArgs = new Set<string>();
+	const placedHere = new Set([componentName]);
+	for (const name of placedHere)
+		for (const edge of input.semanticGraph.componentEdges) {
+			if (edge.parentComponentName !== name) continue;
+			const args = edge.importSource && childSurfaceArgs(edge, referenceByName);
+			if (args) importedChildSurfaceArgs.add(args);
+			if (!edge.importSource) placedHere.add(edge.childComponentName);
+		}
 	const servedComputedIds = [...new Set(derivedComputedIds)].filter((graphNodeId) =>
 		servedComputedGraphNodeIds.has(graphNodeId),
 	);
@@ -1764,7 +1758,7 @@ function emitSsrDataLines(
 			readByComputed: hoistsSharedComputed,
 		},
 		composedRootSurfaceArgs,
-		importedChildSurfaceArgs,
+		importedChildSurfaceArgs: [...importedChildSurfaceArgs],
 		serveComputed:
 			servedComputedIds.length === 0
 				? []

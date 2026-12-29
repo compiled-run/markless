@@ -1141,7 +1141,10 @@ inside one `.tsui` module:
   an expression over state, a list or object some code changes) stops the build when
   a method or computed the page runs uses it. A start value of `state()` inside the
   factory stops the build for any plain local of it
-  (`packages/compiler/test/shared-factory-local.test.ts`). It may return one of them by name, a function of the
+  (`packages/compiler/test/shared-factory-local.test.ts`). It may be any other expression over
+  the file's own constants, imports and globals, with functions that have parameters and
+  locals of their own (`[1, 2].map((spot) => ({ spot }))`); each page gets its own copy
+  (`packages/compiler/test/seed-module-const/seed-module-const.test.ts`). It may return one of them by name, a function of the
   file by name, or a local object holding them. A getter, or an expression over
   state in the returned object, is a computed; an expression over nothing that
   changes is a constant. These forms have no meaning a page could follow and stop

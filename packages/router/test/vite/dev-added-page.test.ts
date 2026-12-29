@@ -111,6 +111,56 @@ test('a page whose deletion the watcher has not reported answers 404 from the ne
 	expect(await status('/')).toBe(200);
 });
 
+test('a save the watcher has not reported shows at the next request, in the page and in what it imports', async () => {
+	const files = (name: string): Record<string, string> => ({
+		'pages/edited.tsui': `import { Card } from '../components/card.tsui';
+import { word } from '../components/word.ts';
+import '../components/look.css';
+export default function Page() @{\n\t<main><h1>${name} page</h1><Card /><i>{word}</i></main>\n}\n`,
+		'components/card.tsui': `export function Card() @{\n\t<b>${name} card</b>\n}\n`,
+		'components/word.ts': `export const word = '${name} word';\n`,
+		'components/look.css': `main { --look: ${name.toLowerCase()}; }\n`,
+		'pages/edited-text.mdx': `# ${name} text\n`,
+	});
+	const save = (file: string, name: string) => writeFile(join(root, file), files(name)[file]!);
+	await mkdir(join(root, 'components'));
+	for (const file of Object.keys(files(''))) await save(file, 'First');
+	const text = async (path: string, accept = 'text/html') =>
+		(await fetch(dev.origin + path, { headers: { accept } })).text();
+	expect(await text('/edited')).toContain('First card');
+	expect(await text('/edited-text')).toContain('First text');
+	expect(await text('/components/look.css', 'text/css')).toContain('first');
+
+	for (const name of ['Second', 'First']) {
+		for (const [file, path, shown] of [
+			['pages/edited.tsui', '/edited', 'page'],
+			['components/card.tsui', '/edited', 'card'],
+			['components/word.ts', '/edited', 'word'],
+			['pages/edited-text.mdx', '/edited-text', 'text'],
+		] as const) {
+			await save(file, name);
+			expect(await text(path), dev.output()).toContain(`${name} ${shown}`);
+		}
+		await save('components/look.css', name);
+		await text('/edited');
+		expect(await text('/components/look.css', 'text/css')).toContain(name.toLowerCase());
+	}
+
+	const browser = await launchBrowser(chromium);
+	try {
+		const [open, asking] = [await browser.newPage(), await browser.newPage()];
+		await open.goto(`${dev.origin}/edited`);
+		await save('components/card.tsui', 'Third');
+		await asking.goto(`${dev.origin}/edited`);
+		expect(await asking.locator('b').textContent()).toBe('Third card');
+		// The report that comes later still reaches the tab that was open all along.
+		dev.changed(join(root, 'components/card.tsui'));
+		await open.getByText('Third card').waitFor();
+	} finally {
+		await browser.close();
+	}
+});
+
 test('an endpoint the watcher has not reported answers from the first request, by its name, method and params', async () => {
 	const answer = async (path: string, method = 'GET') => {
 		const response = await fetch(dev.origin + path, { method });

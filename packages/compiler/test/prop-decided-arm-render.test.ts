@@ -163,3 +163,30 @@ test('content that starts a shared widget renders in the browser, and says so be
 	const plain = await compile();
 	expect(plain.symbolModules.propDecidedBranches?.[0]).not.toHaveProperty('rootsWidgets');
 });
+
+const NESTED = (params: string, content: string) => `
+import { state } from '@markless/core';
+
+function Tally({ label }) @{
+	let hits = state(0);
+	<em onClick={() => hits = hits + 1}>{label}{hits}</em>
+}
+
+export function Panel(${params}) @{
+	let open = state(false);
+	let more = state(false);
+	<section>
+		<button onClick={() => { open = true; more = true; }}>open</button>
+		@if (open) { <div>${content}</div> }
+	</section>
+}
+`;
+
+test('a block its own state opens tells the block it holds where the props of the caller are, and only then', async () => {
+	const placed = async (source: string) =>
+		linked(await compile(undefined, source)).map(({ module }) => module.source.includes('marklessPlacedBranchArm('));
+	expect(await placed(NESTED('{ label }', '@if (more) { <Tally label={label} /> }'))).toEqual([true, false]);
+	// Nothing nested, or no props to read.
+	expect(await placed(NESTED('{ label }', '<Tally label={label} />'))).toEqual([false]);
+	expect(await placed(NESTED('', '@if (more) { <Tally label="own" /> }'))).toEqual([false, false]);
+});

@@ -64,15 +64,24 @@ export function wrapRowRange(
 	parent: ResumeDomElement,
 	nodes: ReadonlyArray<ResumeDomNode>,
 ): ResumeDomNode[] {
-	const document = parent.ownerDocument as {
-		createComment?: (data: string) => ResumeDomNode;
-		createDocumentFragment?: () => { append: (...nodes: ResumeDomNode[]) => void };
-	};
+	const document = parent.ownerDocument as { createComment?: (data: string) => ResumeDomNode };
 	const wrapped = [
 		document.createComment!(PROTOCOL_ROW_COMMENT),
 		...nodes,
 		document.createComment!(ROW_END),
 	];
-	document.createDocumentFragment!().append(...wrapped);
+	joinInFragment(parent, wrapped);
 	return wrapped;
+}
+
+/** Takes a row out of the page with its nodes still siblings, so its start comment reaches its end if the row comes back. */
+export function takeOutRowRange(parent: ResumeDomElement, start: ResumeDomNode): void {
+	joinInFragment(parent, rowRangeNodes(start));
+}
+
+function joinInFragment(parent: ResumeDomElement, nodes: ReadonlyArray<ResumeDomNode>): void {
+	const document = parent.ownerDocument as {
+		createDocumentFragment?: () => { append: (...nodes: ResumeDomNode[]) => void };
+	};
+	document.createDocumentFragment!().append(...nodes);
 }

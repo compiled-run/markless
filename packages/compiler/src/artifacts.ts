@@ -502,6 +502,7 @@ export type SemanticComponentPropBinding =
 			readonly sourceSpan?: SourceSpan;
 			// Body-local definitions spliced into a callback `source`; their reads are its too.
 			readonly definitionSpans?: ReadonlyArray<SourceSpan>;
+			readonly spellings?: ReadonlyArray<HandlerSpelling>;
 			/** A callback's body as statements, collected for native builds only (`nativeFacts`). */
 			readonly nativeStatements?: ReadonlyArray<SemanticHandlerStatement>;
 			/** The name each callback parameter binds (`''` for a pattern), where `parameters` holds its source text. */
@@ -534,7 +535,11 @@ export type SemanticComponentPropBinding =
 			// The value is a text made of the row's key alone, the same for as long as the row stands.
 			readonly rowKeyText?: true;
 			/** Set when a handler of the child reads this row value: its code with the body locals written out, for the browser to work it out again. */
-			readonly handlerValue?: { readonly source: string; readonly definitionSpans: ReadonlyArray<SourceSpan> };
+			readonly handlerValue?: {
+				readonly source: string;
+				readonly definitionSpans: ReadonlyArray<SourceSpan>;
+				readonly spellings?: ReadonlyArray<HandlerSpelling>;
+			};
 			// The value reads nothing the browser can change, so the child keeps the one it rendered with.
 			readonly fixedValue?: true;
 			/** What a fixed value reads of the page's props, and its code with the body locals written out. */
@@ -1401,6 +1406,8 @@ export type SemanticSharedInstance = {
 	readonly composedBy?: string;
 	readonly source: string;
 	readonly sourceSpan?: SourceSpan;
+	/** Where the file reads this variable; set when a variable of the same name holds another definition. */
+	readonly uses?: ReadonlyArray<number>;
 };
 
 export type SemanticRowLocalReads = {
@@ -1598,6 +1605,15 @@ export type SemanticSyncPolicy =
 			readonly branches: ReadonlyArray<SemanticSyncPolicyBranch>;
 	  };
 
+/** Another name a handler's source gives a state, or a variable of the handler (`own`), because both have the same one. */
+export type HandlerSpelling = {
+	readonly name: string;
+	readonly spelling: string;
+	readonly own?: true;
+	/** Where the file has the names that got this spelling. */
+	readonly at: ReadonlyArray<number>;
+};
+
 export type SemanticEvent = {
 	readonly id: string;
 	readonly hostNodeId: string;
@@ -1609,6 +1625,7 @@ export type SemanticEvent = {
 	readonly handlerSpan?: SourceSpan;
 	// Body-local definitions spliced into `handlerSource`; their reads are the handler's too.
 	readonly handlerDefinitionSpans?: ReadonlyArray<SourceSpan>;
+	readonly handlerSpellings?: ReadonlyArray<HandlerSpelling>;
 	// `@catch (error, reset)` reset names the handler calls, with the boundary each resets.
 	readonly handlerCatchResets?: ReadonlyArray<{
 		readonly name: string;
@@ -1850,6 +1867,9 @@ export type PassedStateWrite = {
 	readonly assumed?: true;
 };
 
+/** Where the file has the argument and the callee of a `PassedStateWrite`. */
+export type PassedPlace = { readonly argument: number; readonly callee: number };
+
 /** `+=` and the like: an assignment that reads what it replaces. */
 export type CompoundAssignmentOperator = Exclude<AssignmentOperator, '='>;
 
@@ -1886,6 +1906,7 @@ export type SemanticStateWrite = {
 	readonly objectAssign?: true;
 	/** `target` is the path a function call writes below the state passed to it. */
 	readonly passedTo?: PassedStateWrite;
+	readonly passedAt?: PassedPlace;
 	/** The target is in a browser object such as `document`, and nothing that could show it reads it. */
 	readonly unshownBrowserObject?: true;
 };
@@ -2442,6 +2463,7 @@ export type SemanticBehavior = {
 	/** The component-body functions the inline behavior carries; their graph reads and writes are its too. */
 	readonly functionDefinitionSpans?: ReadonlyArray<SourceSpan>;
 	readonly functionParameters?: ReadonlyArray<string>;
+	readonly functionSpellings?: ReadonlyArray<HandlerSpelling>;
 	/** The inline function's body as statements, for hosts that run behaviors as data (native builds only). */
 	readonly statements?: ReadonlyArray<SemanticHandlerStatement>;
 	/** The cleanup function the inline behavior returns last, as statements (native builds only). */
@@ -3094,6 +3116,7 @@ export type LoweredStateWrite = {
 	readonly objectAssign?: true;
 	/** A function call changed this path in place; it is marked changed once the call returns. */
 	readonly passedTo?: PassedStateWrite;
+	readonly passedAt?: PassedPlace;
 };
 
 export type LoweredWriteThrough = {
@@ -3176,6 +3199,7 @@ export type PayloadBehavior = Omit<
 	| 'functionSpan'
 	| 'functionDefinitionSpans'
 	| 'functionParameters'
+	| 'functionSpellings'
 	| 'statements'
 	| 'cleanupStatements'
 > & {
@@ -3940,6 +3964,8 @@ export type ArmEscalationCandidate = {
 	readonly emptyArms?: ReadonlyArray<number>;
 	/** The test reads only props, so the flip runs for whichever instance's caller changed one, in a keyed row included. */
 	readonly decidedByProps?: true;
+	/** An arm of a component that takes props holds a block that flips by a render of its own, which reads those props where this flip does. */
+	readonly holdsFlips?: true;
 };
 
 /**

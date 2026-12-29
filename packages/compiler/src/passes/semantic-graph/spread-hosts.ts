@@ -4,6 +4,7 @@ import type {
 	SemanticComponentEdge,
 	SemanticMarkupChunk,
 } from '../../artifacts.ts';
+import { componentEdgeHostSegment } from '../../component-edge-instance.ts';
 
 /**
  * The elements of one component's markup that spread the component's own props,
@@ -70,11 +71,15 @@ export function reachedSpreadHosts(input: {
 		// A component that places itself hands its props to ever deeper copies; the first copy is where they are read.
 		if (above.has(componentName)) return [];
 		const inside = new Set([...above, componentName]);
-		const written =
-			spreadHostsField(input.chunks.filter((chunk) => chunk.componentName === componentName)).spreadHosts ?? [];
+		const written = input.chunks
+			.filter((chunk) => chunk.componentName === componentName)
+			.flatMap((chunk) => {
+				const hosts = spreadHostsField([chunk]).spreadHosts ?? [];
+				return input.alwaysShown(chunk) ? hosts : hosts.map((host) => (host.carriesProps ? { ...host, late: true as const } : host));
+			});
 		const handedOn = input.componentEdges
 			.filter((edge) => edge.parentComponentName === componentName)
-			.flatMap((edge, index) => {
+			.flatMap((edge) => {
 				const at = edge.props.findLastIndex(
 					(prop) => prop.kind === 'spread' && prop.graphNodeId === 'prop:props' && prop.path.length === 0,
 				);
@@ -90,7 +95,7 @@ export function reachedSpreadHosts(input: {
 						? [
 								{
 									...host,
-									hostNodeId: `c${index}:${host.hostNodeId}`,
+									hostNodeId: componentEdgeHostSegment(edge, input.componentEdges) + host.hostNodeId,
 									destructuredNames: [...new Set([...host.destructuredNames, ...taken])],
 									...(late ? { late: true as const } : {}),
 								},
