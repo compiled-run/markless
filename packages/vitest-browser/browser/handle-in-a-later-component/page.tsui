@@ -1,0 +1,54 @@
+import { element, state } from '@markless/core';
+import { Far } from './far.tsui';
+
+function One({ name }: { readonly name: string }) @{
+	let said = state('');
+	const mark = element<HTMLElement>();
+	<div data-copy={name}>
+		<b el={mark}>{name}1</b>
+		<button onClick={() => (said = mark.textContent ?? '')}>read</button>
+		<output>{said}</output>
+	</div>
+}
+
+function Told({ name, onSaid }: { readonly name: string; readonly onSaid: (text: string) => void }) @{
+	const mark = element<HTMLElement>();
+	<div data-copy={name}>
+		<b el={mark}>{name}1</b>
+		<button onClick={() => onSaid(`${name} ${mark.textContent}`)}>tell</button>
+	</div>
+}
+
+function InIf({ name }: { readonly name: string }) @{
+	let said = state('');
+	let open = state(false);
+	const mark = element<HTMLElement | undefined>();
+	<div data-copy={name}>
+		@if (open) { <b el={mark}>{name}1</b> }
+		<button onClick={() => {
+			if (open) said = mark?.textContent ?? '';
+			open = true;
+		}}>read</button>
+		<output>{said}</output>
+	</div>
+}
+
+function Box({ children }) @{ <section>{children}</section> }
+function Plain({ name }: { readonly name: string }) @{ <i>{name}</i> }
+function Pair() @{ <p><Plain name="x" /><Plain name="y" /></p> }
+function Around() @{ <article><One name="e" /><One name="f" /></article> }
+
+export default function HandleInALaterComponent() @{
+	let told = state('');
+	<main>
+		<Pair />
+		<One name="a" /><One name="b" />
+		<Box><One name="c" /><One name="d" /></Box>
+		<Around />
+		@for (const name of ['g', 'h']; key name) { <One name={name} /> }
+		<Far name="i" /><Far name="j" />
+		<InIf name="k" /><InIf name="l" />
+		<Told name="m" onSaid={(text) => (told = text)} /><Told name="n" onSaid={(text) => (told = text)} />
+		<output data-told>{told}</output>
+	</main>
+}
