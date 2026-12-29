@@ -23,6 +23,7 @@ import {
 	uniqueBy,
 } from '../artifact-helpers/graph-paths.ts';
 import { createRenderData } from './render-data/index.ts';
+import { updatesInWriteOrder } from './select-value-order.ts';
 import { resolveSharedInstanceGraphPath } from './semantic-graph/collect-shared.ts';
 import { propForwardedElementHandle } from './semantic-graph/collect-elements.ts';
 
@@ -367,7 +368,7 @@ export function planPayloadArena(input: PayloadArenaInput): PayloadArenaArtifact
 			keyedRepeats,
 			events: input.semanticGraph.events,
 			domUpdates: uniqueBy(
-				viewDomUpdates,
+				updatesInWriteOrder(viewDomUpdates, renderData.chunks),
 				(domUpdate) =>
 					`${domUpdate.hostNodeId}:${domUpdateTargetKey(domUpdate.target)}:${domUpdate.graphNodeId}:${domUpdate.path.join('.')}`,
 			),
@@ -467,7 +468,9 @@ function payloadBehavior(
 		componentName: _componentName,
 		constantInputs,
 		functionSpan: _functionSpan,
+		functionDefinitionSpans: _functionDefinitionSpans,
 		functionParameters: _functionParameters,
+		functionSpellings: _functionSpellings,
 		statements: _statements,
 		cleanupStatements: _cleanupStatements,
 		readSources: _readSources,

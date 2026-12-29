@@ -503,7 +503,8 @@ export type ResumeDispatchOptions = {
 export type ResumeRuntime = {
 	readonly start: () => Promise<void>;
 	readonly dispatch: (event: ResumeDomEvent, options?: ResumeDispatchOptions) => Promise<void>;
-	readonly activateBehaviors: (hostNodeId: string) => Promise<void>;
+	/** `again: false` leaves a host alone whose behaviors an event already started. */
+	readonly activateBehaviors: (hostNodeId: string, options?: { readonly again?: boolean }) => Promise<void>;
 	readonly getElement: (hostNodeId: string) => ResumeDomElement | undefined;
 	readonly getAsyncBoundary: (boundaryId: string) => ResumeAsyncBoundaryRecord | undefined;
 	readonly getBranch: (branchId: string) => ResumeBranchRecord | undefined;
@@ -531,6 +532,8 @@ export type ElementHandleRegistry = {
 		graph?: unknown,
 	) => void;
 	readonly deleteHost: (hostNodeId: string) => void;
+	/** Takes the row handles of the lists an arm shows; absent from an app that binds none in a row. */
+	readonly registerRows?: (repeats: ReadonlyArray<ResumeKeyedRepeatRecord>) => void;
 };
 export type ResumePreparedCore = {
 	readonly elementsByHostId: Map<string, ResumeDomElement>;

@@ -1,0 +1,31 @@
+import { state } from '@markless/core';
+import { Either, Swapped } from './either.tsui';
+import { Help, Input, Label, Root } from './field.tsui';
+
+export default function Page() @{
+	const ones = state([{ id: 'a', bad: false }]);
+	const twos = state([{ id: 'a', bad: false }, { id: 'b', bad: false }]);
+	const turn = () => {
+		for (const row of ones) row.bad = !row.bad;
+		for (const row of twos) row.bad = !row.bad;
+	};
+
+	<main>
+		<button type="button" data-turn onClick={turn}>Turn</button>
+		<div data-case="one">
+			@for (const row of ones; key row.id) {
+				<section><Root name={`one-${row.id}`}><Label>One</Label><Input />@if (row.bad) { <Help>Wrong</Help> }</Root></section>
+			}
+		</div>
+		<div data-case="two">
+			@for (const row of twos; key row.id) {
+				<section>
+					<Root name={`first-${row.id}`}><Label>First</Label><Input />@if (row.bad) { <Help>Wrong</Help> }</Root>
+					<Root name={`second-${row.id}`}><Label>Second</Label><Input />@if (row.bad) { <Help>Wrong</Help> }</Root>
+				</section>
+			}
+		</div>
+		<div data-case="own"><Root name="own"><Label>Own</Label><Input /><Either /></Root></div>
+		<div data-case="swapped"><Root name="swapped"><Label>Swapped</Label><Swapped /></Root></div>
+	</main>
+}

@@ -2,9 +2,9 @@ import {
 	IN_PLACE_GET_POLICY,
 	IN_PLACE_POST_OR_GET_POLICY,
 	IN_PLACE_SUBMIT_POLICY,
+	isFieldProperty,
 } from '@markless/serializer';
 import type { SemanticGraphArtifact } from '../../artifacts.ts';
-import { isFieldProperty } from '../dom-properties.ts';
 import { formLeavesPageDiagnostic, type NativeFormReason } from './diagnostics.ts';
 import type { ModuleSemantics } from './shared-ast.ts';
 import type { FormCandidate } from './types.ts';

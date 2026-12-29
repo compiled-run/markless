@@ -1,0 +1,9 @@
+import { state } from '@markless/core';
+
+export default function OneRoot() @{
+	let seen = state('unset');
+	<main>
+		<div style="width: 120px" attach={(host) => { seen = `${host.isConnected} ${host.ownerDocument.defaultView !== null} ${(host as HTMLElement).offsetWidth}`; }}>host</div>
+		<p data-seen>{seen}</p>
+	</main>
+}

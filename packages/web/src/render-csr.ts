@@ -25,6 +25,7 @@ import type {
 	ResumeAsyncBoundaryPayload,
 	ResumeDispatchOptions,
 } from './resume-types.ts';
+import type { DrawnPage } from './resume-behaviors.ts';
 import type { ResumeRuntime, ResumeRuntimeInput, ResumeSymbol } from './resume.ts';
 import type { RowBehaviorsRoot } from './fns/row-behaviors.ts';
 import type { BrowserDrawnRoot } from './fns/late-cancel.ts';
@@ -56,6 +57,8 @@ type SharedInstancesHost = {
 export async function renderCsrRuntime(input: {
 	readonly output: CsrRenderOutput;
 	readonly options: CsrRenderOptions;
+	/** Puts the page in place once it can take events; behaviors run after it, or never when it answers false. */
+	readonly mount?: (container: CsrRenderContainer) => Promise<boolean>;
 }): Promise<CsrRenderContainer> {
 	const { output, options } = input;
 	if (typeof __MARKLESS_DEBUG_ENABLED__ !== 'undefined' && __MARKLESS_DEBUG_ENABLED__)
@@ -85,6 +88,7 @@ export async function renderCsrRuntime(input: {
 	let runtime: ResumeRuntime | undefined;
 	let starting: Promise<ResumeRuntime> | undefined;
 	let disposed = false;
+	let rowsMounted: (() => void) | undefined;
 	type CsrDispatch = (
 		event: NonNullable<Parameters<ResumeRuntime['dispatch']>[0]>,
 		options?: Parameters<ResumeRuntime['dispatch']>[1],
@@ -111,8 +115,11 @@ export async function renderCsrRuntime(input: {
 		(typeof __MARKLESS_ROW_BEHAVIORS__ === 'undefined' || __MARKLESS_ROW_BEHAVIORS__) &&
 		view.keyedRepeats?.some((repeat) => repeat.rowBehaviors)
 	)
-		(output.root as typeof output.root & RowBehaviorsRoot).__marklessRowsBuilt = true;
-	const cleanup = await activateBehaviorsOnMount(output, view, output.loadBehaviorSymbol ?? loadSymbol);
+		Object.assign(output.root, {
+			__marklessRowsBuilt: true,
+			__marklessMounted: new Promise<void>((resolve) => (rowsMounted = resolve)),
+		} satisfies RowBehaviorsRoot);
+	const cleanup: Array<() => void> = [];
 	const demandRuntime = async (): Promise<ResumeRuntime> => {
 		if (!starting)
 			starting = (async () => {
@@ -266,13 +273,6 @@ export async function renderCsrRuntime(input: {
 		void import('./fns/visible-trigger.ts').then((trigger) =>
 			trigger.onceMarklessVisible(output.root, () => void deferredRuntime.start()),
 		);
-	for (const hostNodeId of new Set(graphBehaviors.map((behavior) => behavior.hostNodeId)))
-		await (await demandRuntime()).activateBehaviors(hostNodeId);
-	if (
-		(typeof __MARKLESS_ROW_BEHAVIORS__ === 'undefined' || __MARKLESS_ROW_BEHAVIORS__) &&
-		view.keyedRepeats?.some((repeat) => repeat.rowBehaviors)
-	)
-		await demandRuntime();
 	if (hasLiveSharedDefinitions(state))
 		(
 			await (globalThis as SharedInstancesHost).__marklessSharedInstances?.()
@@ -284,7 +284,7 @@ export async function renderCsrRuntime(input: {
 	if (typeof __MARKLESS_DEBUG_ENABLED__ !== 'undefined' && __MARKLESS_DEBUG_ENABLED__)
 		await registerDelegatedTriggerDebug(output, view);
 	if ((globalThis as ExecutionLogGlobal).__mxLog) await marklessLogCsrSummary();
-	return Object.defineProperty(
+	const container = Object.defineProperty(
 		{
 			phase: 'csr' as const,
 			root: output.root,
@@ -299,6 +299,23 @@ export async function renderCsrRuntime(input: {
 			},
 		},
 	) as CsrRenderContainer;
+	if ((await input.mount?.(container)) === false || disposed) return container;
+	rowsMounted?.();
+	await activateBehaviorsOnMount(output, view, output.loadBehaviorSymbol ?? loadSymbol, {
+		cleanup,
+		isGone: () => disposed,
+	});
+	for (const hostNodeId of new Set(graphBehaviors.map((behavior) => behavior.hostNodeId))) {
+		if (disposed) break;
+		await (await demandRuntime()).activateBehaviors(hostNodeId, { again: false });
+	}
+	if (
+		!disposed &&
+		(typeof __MARKLESS_ROW_BEHAVIORS__ === 'undefined' || __MARKLESS_ROW_BEHAVIORS__) &&
+		view.keyedRepeats?.some((repeat) => repeat.rowBehaviors)
+	)
+		await demandRuntime();
+	return container;
 }
 
 async function registerDelegatedTriggerDebug(
@@ -334,11 +351,12 @@ async function activateBehaviorsOnMount(
 	output: CsrRenderOutput,
 	view: ProtocolViewPayload,
 	loadSymbol: ResumeRuntimeInput['loadSymbol'],
-): Promise<Array<() => void>> {
+	page: DrawnPage,
+): Promise<void> {
 	const runsOnce = view.behaviors.some((behavior) => behavior.symbolId && !behavior.usesGraph);
-	if (!runsOnce) return [];
+	if (!runsOnce) return;
 	const behaviors = await (globalThis as BehaviorsHost).__marklessBehaviors!();
-	return behaviors.activateAuthoredBehaviors(output, view, loadSymbol);
+	await behaviors.activateAuthoredBehaviors(output, view, loadSymbol, page);
 }
 
 async function marklessLogCsrSummary(): Promise<void> {

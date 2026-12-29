@@ -7,6 +7,7 @@ import type {
 	SemanticMarkupChunk,
 	SemanticMarkupSlot,
 } from '../../artifacts.ts';
+import { componentEdgeHostSegment } from '../../component-edge-instance.ts';
 import { isRepeatChunkId } from './collect-markup.ts';
 
 /**
@@ -154,26 +155,24 @@ function passedOnPlacement(
 ): ModuleGraphInterfaceProjection | undefined {
 	if (chunk.kind !== 'component-projection' || path.length !== 1) return undefined;
 	const receiver = projectionReceiver(input, chunk);
-	const placement = receiver && childProjection(input, receiver.edge, passing);
+	const placement = receiver && childProjection(input, receiver, passing);
 	return placement?.parentHostNodeId && !isRepeatChunkId(placement.projectionChunkId ?? '')
-		? { ...placement, parentHostNodeId: `c${receiver!.index}:${placement.parentHostNodeId}` }
+		? { ...placement, parentHostNodeId: componentEdgeHostSegment(receiver!, input.componentEdges ?? []) + placement.parentHostNodeId }
 		: undefined;
 }
 
-/** The component whose `{children}` one projection chunk fills, and its place among its parent's components. */
+/** The component whose `{children}` one projection chunk fills. */
 export function projectionReceiver(
 	{ chunks, componentEdges = [] }: ChunkScopeInput,
 	projection: SemanticMarkupChunk,
-): { readonly edge: SemanticComponentEdge; readonly index: number } | undefined {
+): SemanticComponentEdge | undefined {
 	const site = chunks
 		.flatMap(({ slots }) => slots)
 		.find((slot) => slot.kind === 'child-component' && slot.projectionChunkId === projection.id);
 	if (site?.kind !== 'child-component') return undefined;
-	const edges = componentEdges.filter(
-		(edge) => edge.parentComponentName === projection.componentName,
+	return componentEdges.find(
+		(edge) => edge.parentComponentName === projection.componentName && edge.id === site.componentEdgeId,
 	);
-	const index = edges.findIndex((edge) => edge.id === site.componentEdgeId);
-	return index < 0 ? undefined : { edge: edges[index]!, index };
 }
 
 /** Imported and local children expose the same projection placement fact. */
