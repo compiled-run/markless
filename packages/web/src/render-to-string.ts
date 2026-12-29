@@ -113,6 +113,7 @@ import {
 	globalEventNames,
 } from './inline/global-relay.ts';
 import { createInlineDragDataSource } from './inline/drag-data.ts';
+import { createInlineLateCaptureSource, type GestureEvent } from './inline/late-capture.ts';
 import { CONTAINER_REASK_PROPERTY } from './resume-return-reask.ts';
 import {
 	servedElementAt,
@@ -429,7 +430,7 @@ export async function assembleSsrContainer(
 					overlayPrimer,
 					deferredTriggerSource(view) +
 						createInlineGlobalRelaySource(browserEventNames(view), artifactSources?.globalRelay) +
-						dragDataSource(browserEventNames(view), artifactSources) +
+						dragSources(browserEventNames(view), browserEvents(view), artifactSources) +
 						storageWakeSource(state, selectedResumeModuleUrl, artifactSources?.wakes, selfWake ? false : storageWake) +
 						sharedWakeSource(state) +
 						returnWakeSource(view, selectedResumeModuleUrl, artifactSources?.wakes) +
@@ -612,7 +613,7 @@ export async function assemblePrerenderPageParts(
 							eventNames,
 							artifactInlineResumerSources(component)?.globalRelay,
 						) +
-						dragDataSource(eventNames, artifactInlineResumerSources(component)) +
+						dragSources(eventNames, browserEvents(listened), artifactInlineResumerSources(component)) +
 						storageWakeSource(state, resumeModuleUrl, wakes, !selfWake) +
 						sharedWakeSource(state) +
 						returnWakeSource(view, resumeModuleUrl, wakes) +
@@ -1049,7 +1050,7 @@ function hasUnsettledAsyncBoundaryRunner(
 	return false;
 }
 
-type ArmEvent = Pick<ProtocolEventRecord, 'eventName' | 'action' | 'syncPolicy'> & FieldReads & Refill;
+type ArmEvent = Pick<ProtocolEventRecord, 'eventName' | 'action' | 'syncPolicy'> & FieldReads & GestureEvent & Refill;
 type ArmEvents = { readonly events: ArmEvent[]; readonly rowEvents: ArmEvent[] };
 
 // Every event an arm can paint: its own, its rows', and those of each @if and @try block inside it.
@@ -1096,17 +1097,21 @@ export function armGlobalRelaySource(
 	return createInlineGlobalRelaySource(armEventNames(armRecords), sources?.globalRelay);
 }
 
-const dragDataSource = (
+const dragSources = (
 	eventNames: ReadonlyArray<string>,
+	events: ReadonlyArray<ArmEvent>,
 	sources: InlineResumerSourceVariants | undefined,
-) => createInlineDragDataSource(eventNames, sources?.dragData, sources?.wakes?.moduleLoader);
+) =>
+	createInlineDragDataSource(eventNames, sources?.dragData, sources?.wakes?.moduleLoader) +
+	createInlineLateCaptureSource(events, sources?.lateCapture);
 
 // A streamed arm can bring the page's first drag.
-export function armDragDataSource(
+export function armDragSources(
 	armRecords: ProtocolArmRecordSet,
 	sources: InlineResumerSourceVariants | undefined,
 ): string {
-	return dragDataSource(armEventNames(armRecords), sources);
+	const { events, rowEvents } = armEvents(armRecords);
+	return dragSources(armEventNames(armRecords), [...events, ...rowEvents], sources);
 }
 
 // A streamed arm can bring the page's first handler that reads its field.

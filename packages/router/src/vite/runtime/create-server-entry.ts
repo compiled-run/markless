@@ -415,7 +415,7 @@ export function createServerEntry(options: ServerEntryOptions) {
 			return await renderPage(url, match.route.file, match.params, 200, fragment, request);
 		} catch (error) {
 			// Surface the stack: a silent 500 hid the async-renderSsr break.
-			console.error('[markless-router] page render failed:', error);
+			console.error(`[markless-router] page render failed on ${url.pathname}:`, error);
 			if (options.dev) {
 				return renderDevelopmentError(url, error);
 			}
@@ -442,7 +442,7 @@ export function createServerEntry(options: ServerEntryOptions) {
 		}
 	}
 
-	// Every failed load reaches the log once; in dev, one no @catch shows is also kept for the error page.
+	// Every failed load reaches the log once, without the query, which can hold a token; in dev, one no @catch shows is also kept for the error page.
 	function watchLoads(url: URL) {
 		const logged = new Set<unknown>();
 		let uncaught: { readonly error: unknown } | undefined;
@@ -451,7 +451,7 @@ export function createServerEntry(options: ServerEntryOptions) {
 				loadFailed(error: unknown) {
 					if (logged.has(error)) return;
 					logged.add(error);
-					console.error(`[markless-router] a load failed on ${url.pathname}${url.search}:`, error);
+					console.error(`[markless-router] a load failed on ${url.pathname}:`, error);
 				},
 				loadUncaught(error: unknown) {
 					if (options.dev) uncaught ??= { error };
