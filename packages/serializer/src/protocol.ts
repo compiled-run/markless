@@ -31,7 +31,7 @@ export {
 	protocolProjectionSegment,
 	protocolRowSegment,
 } from './protocol/constants.ts';
-export { PROTOCOL_CONTAINER_HOST_NODE_ID } from './protocol/page-markers.ts';
+export { PROTOCOL_CONTAINER_HOST_NODE_ID, PROTOCOL_ROWS_START_COMMENT } from './protocol/page-markers.ts';
 // The comment in front of a text: it keeps `{children}` and the text beside it two text nodes, and one with a name finds its text again.
 export const protocolTextMark = (mark = ''): string => `<!--${mark}-->`;
 export {
@@ -717,11 +717,11 @@ export type ProtocolViewPayload = {
 		 */
 		readonly textBeside?: 'after' | 'around';
 		/**
-		 * A list inside a row with an `@if` or `@try` on both sides of it: the steps of
-		 * an element address (an element, or a whole block) that stand before its rows.
+		 * A list inside a row with an `@if`, `@try`, component or another list on both sides
+		 * of it: which of its parent's rows-start comments stands before its rows, from 0.
 		 * Neither offset is known then, and both are left out.
 		 */
-		readonly rowStartSteps?: number;
+		readonly rowStartMark?: number;
 		/**
 		 * Each row renders between a pair of row comments because its top level is not one element;
 		 * offsets count only elements outside rows, and `hostPath`s start inside the comments.

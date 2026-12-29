@@ -1,6 +1,6 @@
 import { isProjectedChildren } from './attach-start.ts';
 import { PROTOCOL_GLOBAL_EVENT_OWNER_ATTRIBUTE } from '@markless/serializer/protocol-global-events';
-import { PROTOCOL_PROP_GRAPH_NODE_PREFIX, protocolTextMark } from '@markless/serializer';
+import { PROTOCOL_PROP_GRAPH_NODE_PREFIX, PROTOCOL_ROWS_START_COMMENT, protocolTextMark } from '@markless/serializer';
 import {
 	ENUMERATED_BOOLEAN_ATTRIBUTE,
 	marklessAttributeValue as attributeText,
@@ -23,6 +23,7 @@ import type {
 import { is, isIdentifierName } from '@markless/yuku/yuku/utils';
 import { mentionsName } from '../../artifact-helpers/names.ts';
 import { rowsDecidedBy } from '../../artifact-helpers/prop-deciders.ts';
+import { repeatRowsUnplaceable } from '../render-data/row-position.ts';
 import { globalEventAttribute, isEventAttribute, normalizeEventName } from '../../ast/events.ts';
 import { getIdentifierName, ownReturns, type FunctionNode } from '../../ast/nodes.ts';
 import { componentExportNames } from '../../ast/component-exports.ts';
@@ -279,6 +280,8 @@ export function collectSemanticMarkup(input: {
 		emitNode(component.root, [0], builder, context, null);
 		chunks.push(finishChunk(builder));
 	}
+
+	markUncountableRows(chunks, input.graph);
 
 	const rootCandidates = components.filter((component) => component.rootEligible);
 	const selected = rootRenderedByScript(
@@ -1629,6 +1632,33 @@ function noteTextAfterList(builder: ChunkBuilder, { graph }: CollectionContext, 
 	const repeat = graph.keyedRepeats.find((candidate) => candidate.id === slot.repeatId);
 	if (repeat && rowsDecidedBy(repeat, graph)?.length !== 0)
 		builder.slots[builder.slots.length - 1] = { ...slot, textBeside: textBefore ? 'around' : 'after' };
+}
+
+/** The list's placeholder becomes a comment no drawing strips: still one node, so the paths beside it hold. */
+function markUncountableRows(chunks: SemanticMarkupChunk[], graph: MutableSemanticGraphArtifact): void {
+	const marks = new Map<string, number>();
+	for (const repeat of graph.keyedRepeats) {
+		if (!repeat.enclosingRepeatId || !repeatRowsUnplaceable(chunks, repeat)) continue;
+		if (rowsDecidedBy(repeat, graph)?.length === 0) continue;
+		const at = chunks.findIndex(({ slots }) => slots.some((slot) => slot.kind === 'repeat' && slot.repeatId === repeat.id));
+		const chunk = chunks[at]!;
+		const slot = chunk.slots.find((each) => each.kind === 'repeat' && each.repeatId === repeat.id)!;
+		// Straight in an arm or a component the parent belongs to other markup, so its comments cannot be counted here.
+		if (slot.coordinate.path.length < 2) continue;
+		const parent = JSON.stringify([chunk.id, slot.coordinate.path.slice(0, -1)]);
+		const rowStartMark = marks.get(parent) ?? 0;
+		marks.set(parent, rowStartMark + 1);
+		const placeholder = `<!--markless-slot:${chunk.slots.indexOf(slot)}-->`;
+		chunks[at] = {
+			...chunk,
+			statics: chunk.statics.map((text, index) =>
+				index === slot.staticIndex
+					? `${text.slice(0, -placeholder.length)}<!--${PROTOCOL_ROWS_START_COMMENT}-->`
+					: text,
+			),
+			slots: chunk.slots.map((each) => (each === slot ? { ...slot, rowStartMark } : each)) as SemanticMarkupChunk['slots'],
+		};
+	}
 }
 
 function emitNodes(

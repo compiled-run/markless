@@ -20,7 +20,7 @@ export type CallbackProps = {
 };
 
 type ImportedInterfaces = Readonly<Record<string, ModuleGraphInterfaceArtifact>>;
-type Field = 'calledProps' | 'levelCallbackProps';
+type Field = 'calledProps' | 'levelCallbackProps' | 'testedCallbackProps';
 
 export function callbackProps(
 	state: WalkState,
@@ -61,7 +61,21 @@ export function edgeCallbackProps(
 	const child = imported[edge.importSource]?.render.components.find(
 		(component) => component.componentName === edge.childComponentName,
 	);
-	return new Map(Object.entries(child?.[field] ?? {}));
+	const names = child?.[field] ?? {};
+	return new Map(Array.isArray(names) ? names.map((name) => [name, 0]) : Object.entries(names));
+}
+
+/** The callback props whose absence a component tells: one it tests, one its levels find by id, or one it hands to such a component. */
+export function testedCallbackProps(
+	tests: Readonly<Record<string, ReadonlyArray<string>>>,
+	level: CalledProps,
+	edges: ReadonlyArray<SemanticComponentEdge>,
+	imported: ImportedInterfaces,
+): CalledProps {
+	const tested = new Map([...level].map(([name, props]) => [name, new Map(props)] as const));
+	for (const [name, props] of Object.entries(tests)) for (const prop of props) add(tested, name, prop, 0);
+	spread(tested, 'testedCallbackProps', edges, imported, () => []);
+	return tested;
 }
 
 // A component that hands a prop on, or calls it from a callback it hands on, has it too.
@@ -103,6 +117,7 @@ function add(props: Map<string, Map<string, number>>, component: string, prop: s
 
 /** The prop of the parent a child's prop is, handed on as it came. */
 export function receivedPropName(prop: SemanticComponentPropBinding, name: string): string | undefined {
+	if (prop.kind === 'callback') return prop.relays;
 	if (prop.kind !== 'spread' && !(prop.kind === 'graph-reference' && prop.graphBindingKind === 'prop'))
 		return undefined;
 	const path = prop.kind === 'spread' ? [...prop.path, name] : prop.path;
