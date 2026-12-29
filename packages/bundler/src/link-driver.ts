@@ -530,7 +530,7 @@ export async function forceImportedModules(
 			if (options.dev === true) {
 				await Promise.all(
 					plan.claimSources.map((source) =>
-						options.devServer?.transformRequest(source, environment),
+						compileExpectedVariant(metadata, child.source, source, options, environment),
 					),
 				);
 			} else if (typeof context.load === 'function') {
@@ -543,6 +543,28 @@ export async function forceImportedModules(
 		if (plan.seal) await metadata.sealSourceSymbolClaims(environment, child.source);
 	}
 	return await awaitChildClaimPublications(metadata, children, environment);
+}
+
+// Whoever waits for the variant waits until it compiles, so a request that ends without a compile must not leave it expected.
+async function compileExpectedVariant(
+	metadata: ModuleMetadataRegistry,
+	source: string,
+	variant: string,
+	{ devServer }: LinkForceOptions,
+	environment: MarklessEnvironment,
+): Promise<void> {
+	try {
+		await devServer?.transformRequest(variant, environment);
+		// Answered with the compile of the text before a save, whose claims that save dropped.
+		if (metadata.nothingCompiles(environment, source, variant)) {
+			devServer?.invalidateModule?.(variant, environment);
+			await devServer?.transformRequest(variant, environment);
+		}
+	} catch (error) {
+		// A closing server refuses the request, and it closes only once every waiter has ended.
+		metadata.refuseSourceSymbolClaims(environment, source, variant, error);
+		throw error;
+	}
 }
 
 // A component held back for its callers has published what its importers read; waiting for its code would wait for them.

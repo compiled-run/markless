@@ -1,3 +1,4 @@
+import { rowSurroundings } from './row-surroundings.ts';
 import { collectOwnIds } from '../semantic-graph/own-ids.ts';
 import {
 	renderAddressedHostNodeIds,
@@ -307,6 +308,15 @@ export function collectPublicRenderComponentDefinitions(
 			nativeTemplateId: `markless-render-data:${encodeURIComponent(moduleIdOf(input.source))}:${encodeURIComponent(componentName)}:template:${encodeURIComponent(chunk.id)}`,
 		}));
 		const initializerResidues = componentInitializerResidues(input, componentName);
+		const partsDrawnLater = ownIds.partsDrawnLater(componentName);
+		const surroundings = rowSurroundings({
+			chunks,
+			keyedRepeats: input.protocolView.keyedRepeats,
+			edges: componentEdgesFor(input, componentName),
+			startsWidget: (edge) => ownIds.startedByEdge(edge).length > 0,
+			givesOwnId: (edge) => ownIds.ofEdge(edge).length > 0,
+			instanceSegment: (edge) => componentEdgeInstanceSegment(edge, input.semanticGraph.componentEdges),
+		});
 		// Positions resolve a state name two components of one module both
 		// declare; a single-component module needs no partition at all, unless it
 		// adopted a widget family - those nodes belong to the enclosing instance
@@ -421,6 +431,8 @@ export function collectPublicRenderComponentDefinitions(
 					? { boundElementHandles: componentBoundElementHandles(input, componentName) }
 					: {}),
 				...residueReaderFields(),
+				...(surroundings ? { rowSurroundings: surroundings } : {}),
+				...(partsDrawnLater.length > 0 ? { partsDrawnLater } : {}),
 			},
 		];
 

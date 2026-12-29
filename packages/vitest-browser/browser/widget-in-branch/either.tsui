@@ -1,0 +1,21 @@
+import { state } from '@markless/core';
+import { Help, Input } from './field.tsui';
+
+/** The block stands in here, and the widget where this is used. */
+export function Either() @{
+	let open = state(false);
+
+	<div>
+		<button type="button" data-open onClick={() => (open = !open)}>Open</button>
+		@if (open) { <Help>Help</Help> }
+	</div>
+}
+
+export function Swapped() @{
+	let open = state(false);
+
+	<div>
+		<button type="button" data-open onClick={() => (open = !open)}>Open</button>
+		@if (open) { <p><Input /></p> } @else { <Input /> }
+	</div>
+}

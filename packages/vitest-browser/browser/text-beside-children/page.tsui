@@ -1,0 +1,28 @@
+import { state } from '@markless/core';
+
+function Plain({ children }: { children?: unknown }) @{
+	let taps = state(0);
+	<p data-note onClick={() => taps++}>{children} tapped {taps}</p>
+}
+
+function Tagged({ tag, children }: { tag: string; children?: unknown }) @{
+	let taps = state(0);
+	<{tag} data-note onClick={() => taps++}>{children} tapped {taps}</{tag}>
+}
+
+function TaggedBefore({ tag, children }: { tag: string; children?: unknown }) @{
+	let taps = state(0);
+	<{tag} data-note onClick={() => taps++}>{taps} taps on {children}</{tag}>
+}
+
+export default function Page() @{
+	let word = state('live');
+	<main>
+		<Plain>plain</Plain>
+		<Tagged tag="p">tagged</Tagged>
+		<Tagged tag="p">is <b>bold</b></Tagged>
+		<Tagged tag="p">{word}</Tagged>
+		<TaggedBefore tag="p">before</TaggedBefore>
+		<button type="button" onClick={() => (word = `${word}!`)}>word</button>
+	</main>
+}

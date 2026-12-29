@@ -2,6 +2,7 @@ import { rootRelativeId } from '../module-id.ts';
 import { MARKLESS_INTERACTION_CLOSURES } from './chunking.ts';
 import {
 	LEAN_DISPATCH_MARKER_MODULES,
+	PARTS_DRAWN_LATER,
 	REFRESH_MARKS,
 	type RuntimeDemandMapFirstUse,
 	type RuntimeDemandMapFirstUseReach,
@@ -136,6 +137,8 @@ type MergedDemand = {
 			firstUse: RuntimeDemandMapFirstUse[] | null;
 			// Some consequence of the action could not be classified by the compiler.
 			unknown: boolean;
+			// Only content the browser may still have to draw holds the control.
+			inBlock: boolean;
 			// The same, over only the sources that serve it on a lean dispatch path.
 			lean?: { firstUse: RuntimeDemandMapFirstUse[] | null; unknown: boolean };
 		}
@@ -240,6 +243,8 @@ export function computeInteractionClosures(input: {
 
 	// Fetched once the page has settled wherever a control's demand names it, so no other walk follows an import() into it.
 	const refreshModules = new Set(REFRESH_MARKS.flatMap((runtimeId) => byRuntimeId.get(runtimeId) ?? []));
+	// The same, but a press that draws such a part itself has no time to wait, so its own walk names them.
+	const partModules = new Set(PARTS_DRAWN_LATER.flatMap((runtimeId) => byRuntimeId.get(runtimeId) ?? []));
 
 	// Many controls share one closure; holding each list once keeps a large site's closures in memory once.
 	const sharedClosures = new Map<string, string[]>();
@@ -283,6 +288,7 @@ export function computeInteractionClosures(input: {
 			for (const dependency of module.dependencies) pending.push([dependency, inside]);
 			for (const target of module.dynamicDependencies ?? []) {
 				if (refreshModules.has(target) && !entersRefresh) continue;
+				if (partModules.has(target)) continue;
 				if (cut(id, target)) continue;
 				if (routeOf.has(target) && routeOf.get(target) !== (inside ?? route)) continue;
 				if (!routeOf.has(target) && authoredLazy(target)) continue;
@@ -499,6 +505,7 @@ export function computeInteractionClosures(input: {
 					]
 				: []),
 		];
+		const partClosure = () => useClosure(route, reach, [...partModules].filter((id) => reach.has(id)));
 		let unbounded = !bootBounded;
 		for (const file of [...files].sort()) {
 			const merged = demand.get(file)!;
@@ -517,12 +524,15 @@ export function computeInteractionClosures(input: {
 							page,
 						)
 					: null;
+				const drawsPart =
+					canComeFirst(action) &&
+					PARTS_DRAWN_LATER.some((id) => action.runtimeModuleIds.has(id) || (joined !== 'unknown' && joined?.runtimeModuleIds.has(id)));
 				if (served.unknown || joined === 'unknown') {
 					consumers.push({
 						key: `action:${display(file, input.root)}#${actionKey}`,
 						kind: 'action',
 						conservative: 'unknown-first-use',
-						modules: landingReach,
+						modules: drawsPart ? [...new Set([...landingReach, ...partClosure()])].sort() : landingReach,
 					});
 					unbounded = true;
 					continue;
@@ -577,6 +587,7 @@ export function computeInteractionClosures(input: {
 				for (const { replaces, loads } of standIns) if (runtimeIds.has(replaces)) runtimeIds.add(loads);
 				// What a refresh runs is fetched once the page has settled, before a person can cause the first one.
 				const refreshIds = REFRESH_MARKS.filter((id) => runtimeIds.delete(id));
+				for (const id of PARTS_DRAWN_LATER) if (drawsPart) runtimeIds.add(id); else runtimeIds.delete(id);
 				for (const runtimeId of refreshIds)
 					for (const id of byRuntimeId.get(runtimeId) ?? []) reveals.add(id);
 				for (const runtimeId of runtimeIds)
@@ -604,10 +615,16 @@ export function computeInteractionClosures(input: {
 				kind: 'reveal',
 				modules: useClosure(route, reach, reachable),
 			});
+		if (partClosure().length) consumers.push({ key: 'reveal:parts', kind: 'reveal', modules: partClosure() });
 		result.push({ route, consumers });
 	}
 	return result;
 }
+
+// Typing starts once its field has the focus, and a control in a block that opens waits for what opens it.
+const AFTER_ANOTHER_EVENT: ReadonlySet<string> = new Set(['beforeinput', 'input', 'change', 'invalid', 'submit', 'reset', 'blur', 'focusout']);
+const canComeFirst = (action: { readonly eventName: string; readonly inBlock: boolean }) =>
+	!action.inBlock && !AFTER_ANOTHER_EVENT.has(action.eventName);
 
 export function interactionClosuresAsset(input: {
 	readonly root: string;
@@ -830,7 +847,10 @@ function mergeDemand(
 			for (const id of record.symbolIds ?? []) entry.landingSymbols.add(id);
 			for (const id of record.runtimeModuleIds) entry.landingRuntimeModuleIds.add(id);
 		}
-		for (const action of [...map.actions, ...(map.armActions ?? [])]) {
+		for (const [inBlock, action] of [
+			...map.actions.map((action) => [false, action] as const),
+			...(map.armActions ?? []).map((action) => [true, action] as const),
+		]) {
 			const key = `${action.hostNodeId}:${action.eventName}`;
 			const existing = entry.actions.get(key) ?? {
 				hostNodeId: action.hostNodeId,
@@ -840,7 +860,9 @@ function mergeDemand(
 				runtimeModuleIds: new Set<string>(),
 				firstUse: action.firstUse ? [] : null,
 				unknown: false,
+				inBlock,
 			};
+			existing.inBlock &&= inBlock;
 			const views: Array<{ firstUse: RuntimeDemandMapFirstUse[] | null; unknown: boolean }> =
 				[existing];
 			if (isLeanAction(action.runtimeModuleIds))

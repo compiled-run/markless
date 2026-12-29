@@ -17,6 +17,8 @@ export const MARKLESS_RECORDS_PACK = `${MARKLESS_DEFERRED_PACK}-records`;
 export const MARKLESS_NAVIGATION_PACK_PREFIX = 'navigation:';
 // A navigation pack of closed-arm templates: a landing page preloads it after its markup, a navigation with the rest.
 const REVEAL_PACK_MARK = 'reveal:';
+// What only a press that draws a part of a widget needs at once: such a page preloads it, any other fetches it once settled.
+const PARTS_PACK = 'parts';
 
 export function isMarklessDeferredPack(name: string | undefined): boolean {
 	return name === MARKLESS_DEFERRED_PACK || !!name?.startsWith(`${MARKLESS_DEFERRED_PACK}-`);
@@ -56,7 +58,7 @@ export function isMarklessNavigationPack(name: string | undefined): boolean {
 }
 
 export function isRevealPack(name: string | undefined): boolean {
-	return !!name?.startsWith(`${MARKLESS_NAVIGATION_PACK_PREFIX}${REVEAL_PACK_MARK}`);
+	return name === PARTS_PACK || !!name?.startsWith(`${MARKLESS_NAVIGATION_PACK_PREFIX}${REVEAL_PACK_MARK}`);
 }
 
 export function isStartupPack(group: string): boolean {
@@ -93,6 +95,8 @@ export async function planRoutePackGroups(input: {
 	readonly routes: ReadonlyMap<string, readonly string[]>;
 	// Dynamic-import targets no payload record demands; code reachable only through them is deferred.
 	readonly undemandedDynamicTargets?: ReadonlySet<string>;
+	// Keeps a file of its own wherever a page can wait for it, whichever other page lands with it.
+	readonly partModules?: ReadonlySet<string>;
 	// Interaction closures per route. A route without them, or with a fallback, has unknown first use:
 	// everything its landing page can reach is preloaded with that page.
 	readonly closures?: readonly RouteInteractionClosures[];
@@ -271,6 +275,13 @@ export async function planRoutePackGroups(input: {
 	// Only a page the router's server writes preloads that pack; code outside the routes keeps them in its landing.
 	// Code some first use already lands with keeps landing wherever an arm needs it, as when arms rode their actions.
 	const outsidePages = reachedOutsidePages(input.modules, owners, roots);
+	const parts = planned.filter(
+		(id) =>
+			input.partModules?.has(id) &&
+			!outsidePages.has(id) &&
+			[...(reveal.get(id) ?? [])].some((route) => !firstUse.get(id)?.has(route)),
+	);
+	for (const id of parts) for (const tier of [firstUse, reveal]) tier.delete(id);
 	for (const id of planned)
 		if (reveal.has(id) && (firstUse.has(id) || outsidePages.has(id)))
 			for (const route of reveal.get(id)!) add(firstUse, id, route);
@@ -286,11 +297,11 @@ export async function planRoutePackGroups(input: {
 		for (const id of ids) firstUse.set(id, reveal.get(id)!);
 		revealPacks.delete(key);
 	}
-	const renderIds = planned.filter((id) => !firstUse.has(id) && !reveal.has(id) && render.has(id));
+	const renderIds = planned.filter((id) => !parts.includes(id) && !firstUse.has(id) && !reveal.has(id) && render.has(id));
 	const deferRender = deferralPays(gzipKb(renderIds));
 	if (!deferRender) for (const id of renderIds) firstUse.set(id, render.get(id)!);
 	let idleIds = planned.filter(
-		(id) => !firstUse.has(id) && !reveal.has(id) && !render.has(id),
+		(id) => !parts.includes(id) && !firstUse.has(id) && !reveal.has(id) && !render.has(id),
 	);
 	if (!deferralPays(gzipKb(idleIds))) {
 		// The author's import() is a request to load later, so its code stays out of the landing at any size.
@@ -342,6 +353,7 @@ export async function planRoutePackGroups(input: {
 		for (const id of ids)
 			groups.set(id, `${MARKLESS_NAVIGATION_PACK_PREFIX}${REVEAL_PACK_MARK}${label}`);
 	}
+	for (const id of parts) groups.set(id, PARTS_PACK);
 	if (deferRender) {
 		const rendered = new Map<string, string[]>();
 		for (const id of renderIds) push(rendered, ownKey(id, render.get(id)!), id);
