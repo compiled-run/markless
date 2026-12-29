@@ -1,0 +1,23 @@
+import { computed, state } from '@markless/core';
+
+export default function AsyncStreamedList() @{
+	const names = computed(async () => {
+		await new Promise((resolve) => setTimeout(resolve, 300));
+		return ['Ada', 'Bob'];
+	});
+	let presses = state(0);
+	<main>
+		@try {
+			<ul>
+				@for (const name of names; key name) {
+					<li>
+						<button type="button" data-press onClick={() => presses++}>{name}</button>
+					</li>
+				}
+			</ul>
+		} @pending {
+			<p>Loading</p>
+		}
+		<span data-presses>{presses}</span>
+	</main>
+}
