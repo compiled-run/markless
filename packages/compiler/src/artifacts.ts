@@ -1439,7 +1439,7 @@ export type SemanticKeyedRepeat = {
 	readonly collectionPath: ReadonlyArray<string>;
 	/** The collection as a tree (native builds only). */
 	readonly collectionExpression?: SemanticExpression;
-	/** Where the collection is written, which finds it when no row element does (native builds only). */
+	/** Where the collection is written, which finds it when no row element does (native builds, and pages with server-only props). */
 	readonly collectionSpan?: SourceSpan;
 	readonly keySource: string;
 	// Empty means the item ITSELF is the key (`key row`), which a list of scalars
