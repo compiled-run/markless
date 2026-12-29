@@ -317,6 +317,11 @@ Rules:
   replay the headers the page set. Nitro writes no file for a route that
   answers with an error status such as 404, and lists it as a failed route
   (the build stops only with `prerender.failOnError`).
+- Where the server sends its own files, as on Node, an HTML file goes out with
+  `cache-control: no-cache` beside the `etag` and `last-modified` Nitro sets,
+  so a browser asks again and gets a 304 until a deploy changes the page. A
+  `cache-control` from a route rule is kept. On a host that serves the files
+  itself, its own rules apply.
 - In the dev server, a request whose URL matches a key of Vite's
   `server.proxy` goes to that proxy before the router or Nitro sees it,
   matched as Vite matches it: a key starting with `^` is a regular expression,

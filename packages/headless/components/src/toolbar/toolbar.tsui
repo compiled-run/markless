@@ -84,6 +84,11 @@ function ToolbarBar({ children, onKeydown, onFocusin, ...rest }: ToolbarBarProps
 		onFocusin={(event) => {
 			const roster = orderedRoster(toolbar.itemEls);
 			const landed = event.target;
+			// This code can arrive after the reader has already moved on. Focus is then theirs: the bar stays the tab stop.
+			if (landed === toolbar.barEl && !toolbar.barEl.matches(':focus')) {
+				onFocusin?.(event);
+				return;
+			}
 			toolbar.entered = true;
 			if (landed === toolbar.barEl) {
 				// The bar was the tab stop. It never keeps focus: it hands it to the
