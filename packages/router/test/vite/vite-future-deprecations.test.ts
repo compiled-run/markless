@@ -19,7 +19,7 @@ test("a routed app's dev server calls no Vite API that Vite's future flags depre
 		configFile: `${fixture}vite.config.ts`,
 		customLogger: logger,
 		future: 'warn',
-		server: { port: 0, strictPort: false, ws: false },
+		server: { port: 0, strictPort: false, ws: false, watch: null },
 	});
 	await server.listen();
 	const url = server.resolvedUrls?.local[0];

@@ -36,6 +36,10 @@ type BehaviorRuntime = ReturnType<
 type BranchRuntime = ReturnType<(typeof import('./resume-branches.ts'))['wireBranches']>;
 type EventWiring = ReturnType<(typeof import('./resume-events.ts'))['createEventWiring']>;
 
+// False when no component of the app hands its rest props on into a block or a list row.
+declare const __MARKLESS_LATE_SPREADS__: boolean;
+declare const __MARKLESS_DEV_ENABLED__: boolean;
+
 export function createResumeRuntime(
 	input: ResumeRuntimeInput,
 	prepared: ResumePreparedCore,
@@ -98,6 +102,7 @@ export function createResumeRuntime(
 	let asyncBoundaryWiring:
 		| (() => Promise<import('./resume-async-wiring.ts').AsyncBoundaryWiring>)
 		| undefined;
+	let lateSpreads: ArmRegistrationDeps['lateSpreads'];
 	let behaviorRuntime: BehaviorRuntime | undefined, branchRuntime: BranchRuntime | undefined;
 	let events: EventWiring | undefined, runtimeShared: RuntimeShared | undefined;
 	const behaviorHostIds = new Set(input.view.behaviors.map((behavior) => behavior.hostNodeId));
@@ -355,6 +360,19 @@ export function createResumeRuntime(
 			sets.flatMap((set) => set.events),
 			[],
 		);
+		if (typeof __MARKLESS_LATE_SPREADS__ === 'undefined' || __MARKLESS_LATE_SPREADS__) {
+			// Each wait here is time in which a press can change what this content was drawn from, so without such records there is none.
+			const stated = [...sets, input.view].flatMap((set) => set.lateSpreads ?? []);
+			if (stated.length && !lateSpreads) {
+				const module = await import('./late-spreads.ts');
+				if (!lateSpreads) {
+					lateSpreads = { ...module, kept: new Map() };
+					module.keepLateSpreads(lateSpreads.kept, input.view.lateSpreads);
+				}
+			}
+			const events = stated.flatMap((late) => late.events);
+			if (events.some((event) => event.syncPolicy)) await eventWiring.prepareSyncPolicy(events, []);
+		}
 		const behaviors = sets.some((set) => set.behaviors.length)
 			? await loadBehaviorRuntime()
 			: undefined;
@@ -363,6 +381,7 @@ export function createResumeRuntime(
 			elementsByHostId,
 			disposedHosts,
 			disposeHost,
+			...((typeof __MARKLESS_LATE_SPREADS__ === 'undefined' || __MARKLESS_LATE_SPREADS__) && lateSpreads && { lateSpreads }),
 			addEventRecord: eventWiring.addEventRecord,
 			registerElementHandle: elementHandles.register,
 			graph: input.graph,
@@ -486,6 +505,15 @@ export function createResumeRuntime(
 		}
 		return ids;
 	}
+	async function warnOfSavedKeys(error: unknown): Promise<void> {
+		try {
+			// A starting value nobody changed is never written there.
+			const keys = (input.state?.storage ?? [])
+				.map((record) => record.key)
+				.filter((key) => localStorage.getItem(key) !== null);
+			if (keys.length > 0) console.warn((await import('./saved-value-hint.ts')).savedValueHint(error, keys));
+		} catch {}
+	}
 	async function start(): Promise<void> {
 		if (hasStorageCells && !storagePlane)
 			storagePlane = (await (globalThis as StoragePlaneHost).__marklessStoragePlane!()).createStoragePlane({
@@ -528,7 +556,12 @@ export function createResumeRuntime(
 		// Each storage cell's first read commits its saved value; only now is every computed, branch and list subscribed to follow it.
 		if (storagePlane) {
 			for (const record of input.state!.storage!) input.graph.read(record.graphNodeId);
-			await input.graph.flush();
+			if (typeof __MARKLESS_DEV_ENABLED__ === 'undefined' || __MARKLESS_DEV_ENABLED__)
+				await input.graph.flush().catch(async (error: unknown) => {
+					await warnOfSavedKeys(error);
+					throw error;
+				});
+			else await input.graph.flush();
 		}
 		// After the journal listener exists, or what a served arm's attach writes never reaches the page.
 		for (const hostNodeId of servedBehaviors) await behaviorRuntime?.activateBehaviors(hostNodeId);

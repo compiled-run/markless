@@ -1,0 +1,35 @@
+import { state } from '@markless/core';
+
+function Card({ children }: { children: unknown }) @{ <section>{children}</section> }
+
+export default function Page() @{
+	let post = state({ title: 'Boats', hot: true, tags: [] as string[] });
+	let posts = state([{ id: 1, hot: true, tags: [] as string[] }]);
+	let orders = state([{ id: 1, items: ['oars'] }]);
+	let seats = state([{ id: 1, sold: false }]);
+	<main>
+		<button data-sell onClick={() => { for (const seat of seats) seat.sold = !seat.sold; }}>Sell</button>
+		<button data-seat onClick={() => { seats.push({ id: seats.length + 1, sold: false }); }}>Seat</button>
+		<button data-other onClick={() => { seats = [{ id: 7, sold: true }]; }}>Other</button>
+		<button data-none onClick={() => { seats = []; }}>None</button>
+		<button data-add onClick={() => { post.tags.push('oars'); posts[0].tags.push('oars'); }}>Add</button>
+		<button data-rename onClick={() => { post.title += '!'; }}>Rename</button>
+		<button data-empty onClick={() => { post.tags = []; posts[0].tags = []; }}>Empty</button>
+		<button data-order onClick={() => { orders.push({ id: orders.length + 1, items: [] }); }}>Order</button>
+		<button data-item onClick={() => { for (const order of orders) order.items.push('rope'); }}>Item</button>
+		<button data-clear onClick={() => { for (const order of orders) order.items = []; }}>Clear</button>
+		<p data-fixed>@for (const tag of post.tags; key tag) { <b>{tag}</b> } and more</p>
+		<p data-around>Tags: @for (const tag of post.tags; key tag) { <b>{tag}</b> } of {post.title}</p>
+		<p data-element><i>Tags</i>@for (const tag of post.tags; key tag) { <b>{tag}</b> }{post.title}</p>
+		<p data-hot>@if (post.hot) { <i>Hot</i> }@for (const tag of post.tags; key tag) { <b>{tag}</b> } and more</p>
+		<Card>Tags: @for (const tag of post.tags; key tag) { <b>{tag}</b> } and more</Card>
+		<h2>Seats: @for (const seat of seats; key seat.id) { @if (seat.sold) { <s>{seat.id}</s> } @else { <b>{seat.id}</b> } } left</h2>
+		<h3>@if (post.hot) { <i>Hot</i> }@for (const seat of seats; key seat.id) { @if (seat.sold) { <s>{seat.id}</s> } @else { <b>{seat.id}</b> } } left</h3>
+		<ul>@for (const item of posts; key item.id) {
+			<li>@if (item.hot) { <i>Hot</i> }@for (const tag of item.tags; key tag) { <b>{tag}</b> } and more</li>
+		}</ul>
+		<ol>@for (const order of orders; key order.id) {
+			<li>Order {order.id}: @for (const item of order.items; key item) { <b>{item}</b> } to pack</li>
+		}</ol>
+	</main>
+}

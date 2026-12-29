@@ -1,11 +1,15 @@
 import { afterEach, expect, test } from 'vitest';
 import { cleanup, render, renderSSR } from '../src/index.ts';
 import AddedPage from './nested-row-components/added.tsui';
+import AnsweredCardsPage from './nested-row-components/answered-cards.tsui';
 import BesidePage from './nested-row-components/beside-page.tsui';
 import FamilyRowsPage from './nested-row-components/family-page.tsui';
 import FlatPage from './nested-row-components/flat.tsui';
 import ImportedPage from './nested-row-components/imported.tsui';
 import InnerListPage from './nested-row-components/inner-list.tsui';
+import LateCardsPage from './nested-row-components/late-cards.tsui';
+import NamedCardsPage from './nested-row-components/named-cards.tsui';
+import CardsPage from './nested-row-components/one-list-of-cards.tsui';
 import OuterReadsPage from './nested-row-components/outer-reads.tsui';
 import RowedChainPage from './nested-row-components/rowed-chain.tsui';
 import WrappedPage from './nested-row-components/wrapped.tsui';
@@ -174,3 +178,47 @@ test('CSR: a list inside a component in a row reads that row in its handlers and
 test('SSR: a list inside a component in a row reads that row in its handlers and callbacks', async () => {
 	await innerListReadsItsRow((await renderSSR(InnerListPage)).container);
 });
+
+// A card's own list reads the card, which is the item of the row it stands in, and what the page passes beside it.
+async function eachBarOpens(root: ParentNode, bars: readonly string[]) {
+	await expect.poll(() => [...root.querySelectorAll<HTMLElement>('[data-bar]')].map((bar) => bar.dataset.bar)).toEqual(bars);
+	for (const name of bars) {
+		root.querySelector<HTMLElement>(`[data-bar="${name}"]`)!.click();
+		await expect.poll(() => root.querySelector('output')!.textContent).toBe(name);
+		await expect.poll(() => [...root.querySelectorAll<HTMLElement>('[aria-pressed=true]')].map((bar) => bar.dataset.bar)).toEqual([name]);
+	}
+}
+
+for (const mode of ['CSR', 'SSR'] as const) {
+	test(`${mode}: the rows of a component in a list row follow a value passed beside the row's item`, async () => {
+		const root = await (mode === 'CSR' ? render(CardsPage) : renderSSR(CardsPage)).then(({ container }) => container);
+		await eachBarOpens(root, ['a1', 'a2', 'aleft', 'aright', 'b1', 'bleft', 'bright']);
+		root.querySelector<HTMLElement>('[data-more]')!.click();
+		await eachBarOpens(root, ['a1', 'a2', 'a3', 'aleft', 'aright', 'b1', 'bleft', 'bright']);
+	});
+
+	test(`${mode}: the rows of a component in a list row show a member the component gave a name of its own`, async () => {
+		const root = await (mode === 'CSR' ? render(NamedCardsPage) : renderSSR(NamedCardsPage)).then(({ container }) => container);
+		await eachBarOpens(root, ['a1!', 'b1!']);
+		root.querySelector<HTMLElement>('[data-more]')!.click();
+		await eachBarOpens(root, ['a1!', 'a2!', 'b1!']);
+		root.querySelector<HTMLElement>('[data-add]')!.click();
+		await eachBarOpens(root, ['a1!', 'a2!', 'b1!', 'c1!']);
+	});
+
+	test(`${mode}: components in the nested rows of a computed list appear with it`, async () => {
+		const root = await (mode === 'CSR' ? render(LateCardsPage) : renderSSR(LateCardsPage)).then(({ container }) => container);
+		root.querySelector<HTMLElement>('[data-show]')!.click();
+		await eachBarOpens(root, ['a1', 'a2', 'aleft', 'aright', 'b1', 'bleft', 'bright', 'c1', 'cleft', 'cright']);
+	});
+
+	test(`${mode}: the rows of a component in a list row still follow after the list is answered again`, async () => {
+		const root = await (mode === 'CSR' ? render(AnsweredCardsPage) : renderSSR(AnsweredCardsPage)).then(({ container }) => container);
+		const bars = ['a1', 'a2', 'b1', 'c1'];
+		root.querySelector<HTMLElement>('[data-ask]')!.click();
+		await expect.poll(() => root.querySelectorAll('[data-bar]').length).toBe(bars.length);
+		root.querySelector<HTMLElement>('[data-ask]')!.click();
+		await expect.poll(() => [...root.querySelectorAll('i')].map((note) => note.textContent)).toEqual(['again', 'again', 'again']);
+		await eachBarOpens(root, bars);
+	});
+}

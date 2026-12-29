@@ -1,0 +1,64 @@
+{
+	"changes": [
+		{
+			"surface": "perf-guards",
+			"path": [
+				"loadWeight",
+				"linux-x64",
+				"docs /",
+				"jsGzipBytes"
+			],
+			"delta": 25,
+			"reason": "A part that looks up an element in a list row, such as a menu item, now leaves alone an element whose place a callback brings with it; before, the callback of a component in a list row found no element or the wrong one. Its generated code carries one condition for that, because its module cannot know who hands it a callback: 25 B more at load on home and State and 17 B on Accordion, all in generated code. The docs playground compiles in the browser, so the compiler's own growth of 22 B shows when a reader scrolls to it.",
+			"date": "2026-12-28"
+		},
+		{
+			"surface": "perf-guards",
+			"path": [
+				"loadWeight",
+				"linux-x64",
+				"docs /concepts/state",
+				"jsGzipBytes"
+			],
+			"delta": 25,
+			"reason": "A part that looks up an element in a list row, such as a menu item, now leaves alone an element whose place a callback brings with it; before, the callback of a component in a list row found no element or the wrong one. Its generated code carries one condition for that, because its module cannot know who hands it a callback: 25 B more at load on home and State and 17 B on Accordion, all in generated code. The docs playground compiles in the browser, so the compiler's own growth of 22 B shows when a reader scrolls to it.",
+			"date": "2026-12-28"
+		},
+		{
+			"surface": "perf-guards",
+			"path": [
+				"loadWeight",
+				"linux-x64",
+				"docs /ui/accordion",
+				"jsGzipBytes"
+			],
+			"delta": 17,
+			"reason": "A part that looks up an element in a list row, such as a menu item, now leaves alone an element whose place a callback brings with it; before, the callback of a component in a list row found no element or the wrong one. Its generated code carries one condition for that, because its module cannot know who hands it a callback: 25 B more at load on home and State and 17 B on Accordion, all in generated code. The docs playground compiles in the browser, so the compiler's own growth of 22 B shows when a reader scrolls to it.",
+			"date": "2026-12-28"
+		},
+		{
+			"surface": "perf-guards",
+			"path": [
+				"loadWeight",
+				"linux-x64",
+				"docs / scroll",
+				"jsGzipBytes"
+			],
+			"delta": 22,
+			"reason": "A part that looks up an element in a list row, such as a menu item, now leaves alone an element whose place a callback brings with it; before, the callback of a component in a list row found no element or the wrong one. Its generated code carries one condition for that, because its module cannot know who hands it a callback: 25 B more at load on home and State and 17 B on Accordion, all in generated code. The docs playground compiles in the browser, so the compiler's own growth of 22 B shows when a reader scrolls to it.",
+			"date": "2026-12-28"
+		},
+		{
+			"surface": "perf-guards",
+			"path": [
+				"loadWeight",
+				"linux-x64",
+				"docs /concepts/state scroll",
+				"jsGzipBytes"
+			],
+			"delta": 22,
+			"reason": "A part that looks up an element in a list row, such as a menu item, now leaves alone an element whose place a callback brings with it; before, the callback of a component in a list row found no element or the wrong one. Its generated code carries one condition for that, because its module cannot know who hands it a callback: 25 B more at load on home and State and 17 B on Accordion, all in generated code. The docs playground compiles in the browser, so the compiler's own growth of 22 B shows when a reader scrolls to it.",
+			"date": "2026-12-28"
+		}
+	]
+}

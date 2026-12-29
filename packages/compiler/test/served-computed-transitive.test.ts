@@ -18,9 +18,9 @@ export const slider = shared(() => {
 `;
 
 const START_DERIVE =
-	'marklessSsrRenderStateValues.set("shared:src/slider.tsui#slider/computed:start",(({read})';
+	'marklessSsrRenderStateValues.set("shared:src/slider.tsui#slider/computed:start",((marklessRun)';
 const SPAN_DERIVE =
-	'marklessSsrRenderStateValues.set("shared:src/slider.tsui#slider/computed:span",(({read})';
+	'marklessSsrRenderStateValues.set("shared:src/slider.tsui#slider/computed:span",((marklessRun)';
 const START_SERVE =
 	'marklessSsrServeComputed(marklessSsrPayloadState, marklessSsrRenderStateValues, ["shared:src/slider.tsui#slider/computed:start"]);';
 
@@ -109,8 +109,8 @@ export function Thumb() @{
 }
 `);
 
-	const span = source.indexOf('"shared:src/slider.tsui#slider/computed:span",(({read})');
-	const fraction = source.indexOf('"shared:src/slider.tsui#slider/computed:fraction",(({read})');
+	const span = source.indexOf('"shared:src/slider.tsui#slider/computed:span",((marklessRun)');
+	const fraction = source.indexOf('"shared:src/slider.tsui#slider/computed:fraction",((marklessRun)');
 
 	expect(span).toBeGreaterThan(-1);
 	expect(fraction).toBeGreaterThan(span);

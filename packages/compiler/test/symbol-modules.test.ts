@@ -647,12 +647,9 @@ test('emitSymbolModules emits async computed runner modules from planned sources
 	expect(artifact.modules[0].source).toContain(
 		'export const authoredSource = "async ({ signal }) => fetch(\\"/api/user/\\" + query, { signal })";',
 	);
-	expect(artifact.modules[0].source).toContain('const query = read("state:query");');
+	expect(artifact.modules[0].source).toContain('const query = marklessRead("state:query");');
 	expect(artifact.modules[0].source).toContain(
-		'const run = async ({ signal }) => fetch("/api/user/" + query, { signal });',
-	);
-	expect(artifact.modules[0].source).toContain(
-		'return run({ key: context.key, signal: context.signal, read });',
+		'return (async ({ signal }) => fetch("/api/user/" + query, { signal }))({ key: context.key, signal: context.signal, read: marklessRead });',
 	);
 });
 

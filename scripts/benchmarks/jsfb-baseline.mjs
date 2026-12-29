@@ -94,32 +94,68 @@ export async function readJson(filePath) {
 	return JSON.parse(await readFile(filePath, 'utf8'));
 }
 
+function median(values) {
+	const sorted = [...values].sort((left, right) => left - right);
+	const middle = Math.floor(sorted.length / 2);
+	return sorted.length % 2 === 1 ? sorted[middle] : (sorted[middle - 1] + sorted[middle]) / 2;
+}
+
+// JSFB lists every sample it took next to the summary of them.
+function extractSamples(result) {
+	const metric = result?.values?.[result.type === 'cpu' ? 'total' : 'DEFAULT'];
+	return Array.isArray(metric?.values) ? metric.values : undefined;
+}
+
+// A results directory holds one file per benchmark, or one `round-<n>` directory of such files per
+// round. The samples of all rounds count together, as if one run had taken them.
 export async function readJsfbResultsDirectory(resultsDir, options = {}) {
 	const framework = options.framework ?? DEFAULT_FRAMEWORK;
 	const entries = await readdir(resultsDir, { withFileTypes: true });
+	const rounds = entries
+		.filter((entry) => entry.isDirectory() && /^round-\d+$/.test(entry.name))
+		.map((entry) => join(resultsDir, entry.name));
+	const found = new Map();
+
+	for (const directory of rounds.length > 0 ? rounds : [resultsDir]) {
+		for (const fileName of await readdir(directory)) {
+			if (!fileName.endsWith('.json')) continue;
+
+			const result = await readJson(join(directory, fileName));
+			const actualFramework =
+				isObject(result) && typeof result.framework === 'string'
+					? result.framework
+					: extractFrameworkFromFileName(fileName);
+
+			if (!frameworkMatches(actualFramework, framework)) continue;
+
+			const benchmark =
+				isObject(result) && typeof result.benchmark === 'string'
+					? result.benchmark
+					: extractBenchmarkFromFileName(fileName);
+			if (!benchmark) continue;
+
+			const key = normalizeBenchmarkId(benchmark);
+			found.set(key, [...(found.get(key) ?? []), result]);
+		}
+	}
+
 	const results = {};
-
-	for (const entry of entries) {
-		if (!entry.isFile() || !entry.name.endsWith('.json')) continue;
-
-		const filePath = join(resultsDir, entry.name);
-		const result = await readJson(filePath);
-		const actualFramework =
-			isObject(result) && typeof result.framework === 'string'
-				? result.framework
-				: extractFrameworkFromFileName(entry.name);
-
-		if (!frameworkMatches(actualFramework, framework)) continue;
-
-		const benchmark =
-			isObject(result) && typeof result.benchmark === 'string'
-				? result.benchmark
-				: extractBenchmarkFromFileName(entry.name);
-		if (!benchmark) continue;
-
-		const value = extractMetricValue(result);
-		if (value === undefined) continue;
-		results[normalizeBenchmarkId(benchmark)] = value;
+	for (const [key, files] of found) {
+		if (rounds.length > 0 && files.length !== rounds.length) {
+			throw new Error(
+				`${key} has results in ${files.length} of ${rounds.length} rounds in ${resultsDir}.`,
+			);
+		}
+		if (files.length === 1) {
+			const value = extractMetricValue(files[0]);
+			if (value !== undefined) results[key] = value;
+			continue;
+		}
+		const samples = files.map(extractSamples);
+		if (samples.includes(undefined)) {
+			throw new Error(`A round of ${key} in ${resultsDir} lists no samples.`);
+		}
+		results[key] = median(samples.flat());
 	}
 
 	return results;

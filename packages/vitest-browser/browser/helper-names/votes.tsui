@@ -1,0 +1,25 @@
+import { computed, shared, state } from '@markless/core';
+import { derive, load, read, run } from './helpers.ts';
+
+const ballot = shared(() => {
+	let votes = state(1);
+	const said = computed(() => read(votes));
+	const size = computed(() => derive(votes));
+	return { votes, said, size, vote: () => { votes++; } };
+});
+
+export default function Votes() @{
+	const box = ballot();
+	const total = computed(async () => run(box.votes));
+	const spoken = computed(async () => load(read(box.votes)));
+
+	<main>
+		<button data-vote="" onClick={() => box.vote()}>Vote</button>
+		<p data-plain="">{`${box.said}, ${box.size}`}</p>
+		@try {
+			<p data-loaded="">{`${total.total}, ${spoken.text}`}</p>
+		} @pending {
+			<p>Counting</p>
+		}
+	</main>
+}

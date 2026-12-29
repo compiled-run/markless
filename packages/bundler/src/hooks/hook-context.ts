@@ -34,6 +34,7 @@ export type InternalMarklessRolldownOptions = MarklessRolldownOptions & {
 	/** The target-constant analysis for `@markless/device`; set by the build plugin, left out by the docs pages' compiler. */
 	deviceTargetFacts?: SemanticGraphInput['deviceTargetFacts'];
 	routeModules?: (moduleId: string) => boolean;
+	titledDocumentPages?: (moduleId: string) => boolean;
 	// The optional runtime parts a client build ships when it is told them up front; a first build decides them itself.
 	joinedRepeatKeys?: boolean;
 	nestedRowCollections?: boolean;
@@ -44,6 +45,7 @@ export type InternalMarklessRolldownOptions = MarklessRolldownOptions & {
 	armWidgets?: boolean;
 	blockCancels?: boolean;
 	closedRowLists?: boolean;
+	lateSpreads?: boolean;
 	// By file, the props some caller changes that decide an @if only the browser can render; the client build finds them.
 	changingProps?: ReadonlyMap<string, ChangingProps>;
 	// What this build already said about rows a changing prop leaves stale.
@@ -68,6 +70,10 @@ export type InternalMarklessRolldownOptions = MarklessRolldownOptions & {
 	graphChunkEmitted?: (id: string) => void;
 	/** Builds only: the calls in a module the build ran ahead of time, each with the module that reads its result. */
 	buildResults?: BuildResultsFor;
+	/** The text of a file at its last save the dev server heard of. */
+	lastSavedText?: (file: string) => string | undefined;
+	/** The text of a file on disk now. Handed in, because this code also runs in the browser. */
+	readSavedText?: (file: string) => Promise<string | undefined>;
 	/** Builds only: the exports of a `.tsui` source that the plain scripts importing it render. */
 	scriptRenderedExports?: ScriptRenderedExportsFor;
 	// Set by the Vite plugin: the page imports that reach server-only code; without it every page is drawn in the browser.

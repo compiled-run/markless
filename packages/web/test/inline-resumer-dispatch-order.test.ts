@@ -26,7 +26,7 @@ import {
 // order, and the capture listener registers them synchronously as each event
 // fires, so arrival order is fire order.
 
-const BOOT_TAIL = `(${INLINE_MODULE_LOADER_SOURCE},${INLINE_RESUMER_PAGE_TOKEN});`;
+const BOOT_HEAD = `(${INLINE_MODULE_LOADER_SOURCE},${INLINE_RESUMER_PAGE_TOKEN}`;
 
 // How many microtask hops the "cold" load costs. Any value above the number of
 // events in the burst is enough to sort a scrambled run from an ordered one.
@@ -66,7 +66,7 @@ function bootResumer() {
 		syncPolicy: false,
 	});
 	// Fail closed rather than silently testing a shape that no longer exists.
-	expect(source).toContain(BOOT_TAIL);
+	expect(source).toContain(BOOT_HEAD);
 
 	const arrivals: string[] = [];
 	const module = {
@@ -120,7 +120,7 @@ function bootResumer() {
 	};
 
 	const runnable = renderInlineResumerPageSource(
-		source.replace(BOOT_TAIL, `(__load,${INLINE_RESUMER_PAGE_TOKEN});`),
+		source.replace(BOOT_HEAD, `(__load,${INLINE_RESUMER_PAGE_TOKEN}`),
 		inlineResumerPage(view as never),
 	);
 	// eslint-disable-next-line @typescript-eslint/no-implied-eval

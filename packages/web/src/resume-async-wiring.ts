@@ -172,6 +172,9 @@ export function wireAsyncBoundariesWithoutLoadingCapability(input: {
 		if (boundary.initiallyServedArm === ASYNC_BOUNDARY_ARM.catch && read && !shownArms.has(boundary))
 			shownArms.set(boundary, shownFor(boundaryGateSnapshot(input.graph, boundary, read.graphNodeId, input.graph.read(read.graphNodeId, []))));
 		const painted = new Map(shown);
+		// The answer the page came with is drawn already: a save that puts it back must not redraw content a press is on.
+		if (boundary.rerendersOnRefresh && !shown && showsTry(boundary))
+			for (const { graphNodeId } of boundary.asyncReads) painted.set(graphNodeId, input.graph.read(graphNodeId, ['version']));
 		// A settle that resolves after disposal claims nothing, so it commits nothing.
 		const claimFor = (graphNodeId: string, snapshot: unknown) => {
 			const claim = claimSettle(painted, graphNodeId, snapshot);

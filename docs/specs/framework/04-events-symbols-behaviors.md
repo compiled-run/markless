@@ -962,6 +962,17 @@ policy and run it before the event returns. The policy is never found by the
 element's position, so a script that changed the page before Markless woke
 cannot make a form submit natively.
 
+Because that walk stops at one element, the server writes into its entry what
+the hosts around it would do as well: a plain `onClick` inside a link whose own
+handler calls `preventDefault()` is served with `p`. Two policies join into one,
+in which the outer one counts only where the inner one let the event through. An
+event host inside a streamed arm gets the policy of a host around the arm in its
+own event record. So a page without such nesting is served unchanged, and no
+script on any page knows about it. Not joined: the check of a form sent in
+place, a host another system owns, and an event that never reaches the outer
+element (`cancel`, `invalid`, `beforetoggle`). Validated by
+`packages/web/test/enclosing-policies.test.ts` and the test named below.
+
 The inline boot is the last thing in the document, so a press can come while the
 parser is still above it. A capture script in the head keeps such events for the
 boot, which dispatches them in order, and applies the same `m:on` policy while
@@ -993,6 +1004,18 @@ On a slow connection a drag can still start before its handler has arrived; that
 drag carries no data, and the next one does. The handler must use the data before
 its first `await`. Validated in three browsers by
 `packages/router/test/vite/drag-data.test.ts`.
+
+A build packs a page's handlers together and keeps what it loaded, so a repeated
+`import()` there costs nothing. A dev server serves every module as its own file
+and each `import()` costs a task, so in development the runtime loads the code of
+`dragstart` and `drop` handlers, and the callbacks they call, when it registers
+them, and keeps it. Builds contain none of this. The first drag right after the
+dev server started can still be too early, since the server compiles the handler
+only then.
+
+A page drawn only in the browser reads `event.dataTransfer` in its own listener,
+for the same Firefox reason. Validated by
+`packages/web/test/pointer-primed-csr-preload.test.ts`.
 
 For `attach`, behavior entries install in authored order and clean up in reverse
 order. Each behavior has its own serialized input and code reference, so one

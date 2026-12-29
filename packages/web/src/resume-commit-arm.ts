@@ -2,6 +2,7 @@ import { savedEdits } from './control-edit-hold.ts';
 import { runtimeResumeError } from './inline/resume-errors.ts';
 import { isUncountedComment } from './resume-anchor-census.ts';
 import { boundaryArmRecordSet, materializeArmRecords } from './resume-arm-records.ts';
+import type { LateSpreads } from './late-spreads.ts';
 import type { AsyncBoundaryWiring } from './resume-async-wiring.ts';
 import {
 	containsElement,
@@ -35,6 +36,9 @@ import { armRows, drawnRows } from './resume-drawn-rows.ts';
 // through this one primitive. Range replacement is destructive, so the commit
 // captures focus/selection/scroll first and restores what survives.
 
+// False when no component of the app hands its rest props on into a block or a list row.
+declare const __MARKLESS_LATE_SPREADS__: boolean;
+
 export type ArmCommitUpdate = {
 	readonly html?: string;
 	readonly nodes?: ReadonlyArray<ResumeDomNode>;
@@ -57,7 +61,7 @@ export type ArmCommitUpdate = {
 };
 
 /** The records of an arm that decide what its registration loads first. */
-export type ArmRegistrationRecords = Pick<ResumeArmRecordSet, 'events' | 'behaviors' | 'branches'>;
+export type ArmRegistrationRecords = Pick<ResumeArmRecordSet, 'events' | 'behaviors' | 'branches' | 'lateSpreads'>;
 export type ArmRegistrationDeps = Parameters<typeof createArmCommitter>[0];
 
 type CommitParent = {
@@ -114,6 +118,7 @@ export function createArmCommitter(
 		readonly elementsByHostId: Map<string, ResumeDomElement>;
 		readonly disposedHosts: Set<string>;
 		readonly disposeHost: (hostNodeId: string, options?: { readonly ignoreFutureEvents?: boolean }) => void;
+		readonly lateSpreads?: typeof import('./late-spreads.ts') & { readonly kept: LateSpreads };
 		readonly addEventRecord: (element: ResumeDomElement, record: ResumeEventRecord) => void;
 		readonly registerElementHandle: (
 			hostNodeId: string,
@@ -270,6 +275,7 @@ function registerArmNow(
 		keyedRepeats: true,
 		branches: true,
 		asyncBoundaries: true,
+		lateSpreads: true,
 	} satisfies Record<keyof ResumeArmRecordSet, true>;
 	void exhaustive;
 	if (update.elementsByHostId) assertNativeArmRecordHosts(update);
@@ -293,6 +299,9 @@ function registerArmNow(
 		if (!element) throw armRecordHostMissingError(record.hostNodeId, 'event');
 		deps.addEventRecord(element, record);
 	}
+	const lateUpdates =
+		(typeof __MARKLESS_LATE_SPREADS__ === 'undefined' || __MARKLESS_LATE_SPREADS__) &&
+		registerLateSpreads(deps, update.armRecords, materialized, installEventType);
 	deferred.repeats.push(...materialized.keyedRepeats);
 	for (const branch of materialized.branches)
 		if (branch.servedArmRecords && branch.startAnchor && 'nodeType' in branch.startAnchor)
@@ -325,8 +334,29 @@ function registerArmNow(
 			);
 		// Last: text this arm writes outside a nested @try reads the async values that registration defined.
 		registerArmDomUpdates(deps, materialized.domUpdates);
+		if ((typeof __MARKLESS_LATE_SPREADS__ === 'undefined' || __MARKLESS_LATE_SPREADS__) && lateUpdates) registerArmDomUpdates(deps, lateUpdates);
 	});
 	return materialized;
+}
+
+// What a caller stated for an element inside this content, which only now is on the page. Its values are written last.
+function registerLateSpreads(
+	deps: ArmRegistrationDeps,
+	armRecords: ResumeArmRecordSet,
+	{ elementsByHostId, events, domUpdates, elementHandles }: ReturnType<typeof materializeArmRecords>,
+	installEventType: (eventType: string) => void,
+) {
+	const { lateSpreads } = deps;
+	if (!lateSpreads) return undefined;
+	lateSpreads.keepLateSpreads(lateSpreads.kept, armRecords.lateSpreads);
+	const late = lateSpreads.lateSpreadsOf(lateSpreads.kept, elementsByHostId, { events, domUpdates, elementHandles });
+	for (const record of late.events) {
+		installEventType(record.eventName);
+		deps.addEventRecord(elementsByHostId.get(record.hostNodeId)!, record);
+	}
+	for (const handle of late.elementHandles)
+		deps.registerElementHandle(handle.hostNodeId, handle, elementsByHostId.get(handle.hostNodeId)!);
+	return late.domUpdates;
 }
 
 function installArmEventTypes(

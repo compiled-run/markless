@@ -37,6 +37,7 @@ import {
 	marklessGraphWidgetRegistry,
 	marklessInstancePath,
 	marklessInstanceSegments,
+	marklessPageSpaceId,
 	marklessRecordRowScope,
 	marklessRowFreeSymbolId,
 	marklessRowPath,
@@ -58,6 +59,7 @@ import {
 import { branchArmIdrefResolution } from '../ssr-data/branch-arm-idrefs.ts';
 import { asyncPlanes } from '../reconcile-plane-slot.ts';
 
+declare const __MARKLESS_LATE_SPREADS__: boolean;
 declare const __MARKLESS_FRESH_SHARED_SEEDS__: boolean;
 
 // This evaluator is the seam where a SERIALIZED protocol payload meets the
@@ -604,6 +606,8 @@ export async function renderPrerenderBranch(
 		...arm,
 		armRecords: {
 			...armRecords,
+			...((typeof __MARKLESS_LATE_SPREADS__ === 'undefined' || __MARKLESS_LATE_SPREADS__) &&
+				output.view?.lateSpreads && { lateSpreads: output.view.lateSpreads as ResumeArmRecordSet['lateSpreads'] }),
 			...(lists.length > 0 && { keyedRepeats: lists }),
 			...(flips.length > 0 && { branches: [...(armRecords.branches ?? []), ...flips] }),
 			...(nested.length > 0 && { asyncBoundaries: nested }),
@@ -1090,7 +1094,12 @@ export function armRender(
 			for (const id of ownCellIds) cellIds.add(pageCellIds.has(id) ? id : symbolPrefix + id);
 			// A sync value it works out replaces the one the last showing left, or a change back to that one looks like no change.
 			for (const computed of ownedComputed(definition))
-				if (computed.async === false) cellIds.add(symbolPrefix + computed.graphNodeId);
+				if (computed.async === false) {
+					cellIds.add(symbolPrefix + computed.graphNodeId);
+					// A shared one keeps its page id, and the page may hold it without a value.
+					if (marklessPageSpaceId(computed.graphNodeId) && graph.read(computed.graphNodeId) === undefined)
+						cellIds.add(computed.graphNodeId);
+				}
 			// Its derives read props off the graph, where nothing has written them yet.
 			if (definition.propCellId) cellIds.add(symbolPrefix + definition.propCellId);
 		},

@@ -1,0 +1,20 @@
+import { state } from '@markless/core';
+
+type Row = { readonly id: number; readonly name: string };
+
+export function Page() @{
+	let current = state(1);
+	let rows = state<ReadonlyArray<Row>>([{ id: 1, name: 'ann' }, { id: 2, name: 'bob' }]);
+	<main>
+		<output>{current}</output>
+		<button data-rename onClick={() => { rows = rows.map((row) => ({ ...row, name: row.name + '!' })); }}>rename</button>
+		<button data-clear onClick={() => { rows = rows.map((row) => ({ ...row, name: '' })); }}>clear</button>
+		<button data-add onClick={() => { rows = [{ id: 3, name: 'cat' }, ...rows]; }}>add</button>
+		<section data-at="attribute">@for (const row of rows; key row.id) { <><button onClick={() => { current = row.id; }}>Pick</button><input class={row.id === current ? 'on' : ''} /></> }</section>
+		<section data-at="text-first">@for (const row of rows; key row.id) { <>{row.name}: {row.id === current ? '*' : ''}<button onClick={() => { current = row.id; }}>Pick</button><input /></> }</section>
+		<section data-at="text-between">@for (const row of rows; key row.id) { <><button onClick={() => { current = row.id; }}>Pick</button>{row.name}<input />{row.id === current ? ' now' : ''}</> }</section>
+		<section data-at="inside">@for (const row of rows; key row.id) { <><button onClick={() => { current = row.id; }}>Pick</button><p><b title={row.name}>{row.name}</b><input class={row.id === current ? 'on' : ''} /></p></> }</section>
+		<section data-at="space-before">@for (const row of rows; key row.id) { <>{' '}<p class={row.id === current ? 'on' : ''}><button onClick={() => { current = row.id; }}>Pick</button><input /></p></> }</section>
+		<section data-at="space-arm">@for (const row of rows; key row.id) { @if (row.id === 2) { <>{' '}<p><button onClick={() => { current = row.id; }}>Pick</button><input class={row.id === current ? 'on' : ''} /></p></> } @else { <p><button onClick={() => { current = row.id; }}>Pick</button><input class={row.id === current ? 'on' : ''} /></p> } }</section>
+	</main>
+}

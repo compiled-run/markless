@@ -22,6 +22,7 @@ import type {
 } from '@markless/yuku/yuku';
 import { is, isIdentifierName } from '@markless/yuku/yuku/utils';
 import { mentionsName } from '../../artifact-helpers/names.ts';
+import { rowsDecidedBy } from '../../artifact-helpers/prop-deciders.ts';
 import { globalEventAttribute, isEventAttribute, normalizeEventName } from '../../ast/events.ts';
 import { getIdentifierName, ownReturns, type FunctionNode } from '../../ast/nodes.ts';
 import { componentExportNames } from '../../ast/component-exports.ts';
@@ -62,6 +63,7 @@ import type {
 	SelectedOptionOperands,
 	SemanticTextNeighbor,
 	SemanticTextRun,
+	SemanticTopLevelNode,
 	SourceSpan,
 } from '../../artifacts.ts';
 import { resolveSharedInstanceGraphPath, sharedInstanceVisibleFrom } from './collect-shared.ts';
@@ -82,7 +84,7 @@ import {
 	type StyleObjectLowering,
 } from './style-object.ts';
 import { componentMarkupRoot } from '../public-render/component-markup-root.ts';
-import { fragmentChildren, hostChildren, isTextSeparator, textMark } from './collect-elements.ts';
+import { fragmentChildren, hostChildren, isTextChild, isTextSeparator, textMark } from './collect-elements.ts';
 import { collectStyleScopes, takesStyleScopeClass } from '../public-render/style-scopes.ts';
 import { PROJECTION_PROP_NAME } from '../public-render/shared-seed-pass.ts';
 import { propsRestSignature } from './spread-event-guard.ts';
@@ -130,6 +132,7 @@ type CollectionContext = {
 	readonly usedRepeatIds: Set<string>;
 	readonly loneTextPaths: Record<string, ReadonlyArray<number>[]>;
 	readonly rowTextRuns: Record<string, SemanticTextRun[]>;
+	readonly topLevelNodes: Record<string, ReadonlyArray<SemanticTopLevelNode>>;
 	readonly listsBesideNodes: string[];
 	branchIndex: number;
 	boundaryIndex: number;
@@ -174,6 +177,8 @@ type ChunkBuilder = {
 type TextPiece = Pick<SemanticTextRun, 'source' | 'start' | 'end'> & {
 	readonly index: number;
 	readonly value: boolean;
+	/** The text itself, when it is fixed. */
+	readonly text?: string;
 };
 type ChildPiece = TextPiece | SemanticTextNeighbor;
 
@@ -217,6 +222,7 @@ export function collectSemanticMarkup(input: {
 		usedRepeatIds: new Set(),
 		loneTextPaths: {},
 		rowTextRuns: {},
+		topLevelNodes: {},
 		listsBesideNodes: [],
 		branchIndex: 0,
 		boundaryIndex: 0,
@@ -291,6 +297,9 @@ export function collectSemanticMarkup(input: {
 			: {}),
 		...(Object.keys(context.rowTextRuns).length > 0
 			? { rowTextRuns: context.rowTextRuns }
+			: {}),
+		...(Object.keys(context.topLevelNodes).length > 0
+			? { topLevelNodes: context.topLevelNodes }
 			: {}),
 		...(context.listsBesideNodes.length > 0
 			? { listsBesideNodes: context.listsBesideNodes }
@@ -370,6 +379,7 @@ function appendText(builder: ChunkBuilder, path: ReadonlyArray<number>, text: st
 		builder.pieces[builder.pieces.length - 1] = {
 			...before,
 			source: `${before.source}+${JSON.stringify(text)}`,
+			text: before.text + text,
 			end: writtenTo(builder),
 		};
 		const own = NATIVE_FACTS ? builder.texts?.pop() : undefined;
@@ -380,11 +390,26 @@ function appendText(builder: ChunkBuilder, path: ReadonlyArray<number>, text: st
 	builder.pieces.push({
 		index: path.at(-1)!,
 		value: false,
+		text,
 		source: JSON.stringify(text),
 		start,
 		end: writtenTo(builder),
 	});
 	return 1;
+}
+
+// Each child is one piece, unless something wrote a number of nodes this pass does not know.
+function recordTopLevel(nodes: number, builder: ChunkBuilder, context: CollectionContext): void {
+	if (nodes < 2 || builder.pieces.length !== nodes) return;
+	context.topLevelNodes[builder.id] = builder.pieces.map((piece) =>
+		typeof piece === 'string'
+			? piece
+			: !('source' in piece)
+				? 'other'
+				: piece.value
+					? 'value'
+					: { text: piece.text! },
+	);
 }
 
 // The runs of text in an element whose children are all written.
@@ -448,10 +473,20 @@ function emitTextSlot(
 	context: CollectionContext,
 	repeat: { readonly id: string; readonly itemName: string } | null,
 ): number {
-	const residue = expressionResidue(expression, context, repeat, builder.componentName);
+	const direct = expressionResidue(expression, context, repeat, builder.componentName);
 	const raw =
 		getIdentifierName(expression) === PROJECTION_PROP_NAME ||
-		readsOwnChildrenProp(residue, context, builder.componentName);
+		readsOwnChildrenProp(direct, context, builder.componentName);
+	// Text a row hands a component has no element of its own to update, so its row is drawn again by what this source reads.
+	const residue: SemanticMarkupResidue =
+		repeat &&
+		!raw &&
+		direct.kind === 'graph-read' &&
+		builder.kind === 'component-projection' &&
+		path.length === 1 &&
+		!(NATIVE_FACTS && context.nativeFacts)
+			? { kind: 'authored-expression', source: expressionSource(expression, context.source) }
+			: direct;
 	const source =
 		residue.kind === 'authored-expression'
 			? residue.source
@@ -564,7 +599,7 @@ function emitNode(
 		const armTemplateIds = branchArms(node).map((arm, armIndex) => {
 			const id = `branch:${branchSiteId}:arm:${armIndex}`;
 			const armBuilder = createChunk(id, 'branch-arm', builder.componentName, NATIVE_FACTS && builder.texts != null);
-			emitNodes(arm, [0], armBuilder, context, repeat);
+			recordTopLevel(emitNodes(arm, [0], armBuilder, context, repeat), armBuilder, context);
 			context.chunks.push(finishChunk(armBuilder));
 			return id;
 		});
@@ -590,7 +625,7 @@ function emitNode(
 		const rowTemplateId = `repeat:${repeatId}:row`;
 		const rowBuilder = createChunk(rowTemplateId, 'repeat-row', builder.componentName, NATIVE_FACTS && builder.texts != null);
 		const row: RowNames = { id: repeatId, itemName, aliases: binding?.aliases ?? [] };
-		emitNodes(node.body.body, [0], rowBuilder, context, row);
+		recordTopLevel(emitNodes(node.body.body, [0], rowBuilder, context, row), rowBuilder, context);
 		context.chunks.push(finishChunk(rowBuilder));
 
 		const emptyNodes = node.empty?.body ?? [];
@@ -1584,6 +1619,15 @@ function emitDynamicHost(
 	);
 }
 
+// An empty list leaves nothing on the page, so its record says where text stands beside it.
+function noteTextAfterList(builder: ChunkBuilder, { graph }: CollectionContext, textBefore: boolean): void {
+	const slot = builder.slots.at(-1);
+	if (slot?.kind !== 'repeat') return;
+	const repeat = graph.keyedRepeats.find((candidate) => candidate.id === slot.repeatId);
+	if (repeat && rowsDecidedBy(repeat, graph)?.length !== 0)
+		builder.slots[builder.slots.length - 1] = { ...slot, textBeside: textBefore ? 'around' : 'after' };
+}
+
 function emitNodes(
 	nodes: ReadonlyArray<Node>,
 	startPath: ReadonlyArray<number>,
@@ -1595,6 +1639,7 @@ function emitNodes(
 	const startIndex = startPath[startPath.length - 1] ?? 0;
 	let childIndex = startIndex;
 	let previous: Node | null = null;
+	let beforePrevious: Node | null = null;
 	for (const [at, node] of nodes.entries()) {
 		if (isIgnorableStaticTextNode(node)) continue;
 		if (isCatchWithoutTry(node, nodes[at + 1])) {
@@ -1612,8 +1657,14 @@ function emitNodes(
 				asyncArmOrderDiagnostic({ node, filename: context.filename }),
 			);
 		}
+		if (previous?.type === 'JSXForExpression' && isTextChild(node))
+			noteTextAfterList(builder, context, beforePrevious !== null && isTextChild(beforePrevious));
+		beforePrevious = previous;
 		previous = node;
 		childIndex += emitNode(node, [...prefix, childIndex], builder, context, repeat);
+		const list = builder.slots.at(-1);
+		if (node.type === 'JSXForExpression' && list?.kind === 'repeat' && list.emptyTemplateId && beforePrevious && isTextChild(beforePrevious))
+			builder.slots[builder.slots.length - 1] = { ...list, emptyAfterText: true };
 	}
 	return childIndex - startIndex;
 }

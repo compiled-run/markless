@@ -1,6 +1,6 @@
 import { readFile } from 'node:fs/promises';
 import { dirname, relative, resolve } from 'pathe';
-import { describe, expect, test } from 'vitest';
+import { beforeAll, describe, expect, test } from 'vitest';
 import { build as viteBuild, type Plugin } from 'vite';
 import { rewriteGeneratedSymbolFacadeImports } from '../src/build/symbol-facade-cleanup.ts';
 import {
@@ -19,6 +19,11 @@ if (!fixtureRoot) throw new Error('bundle-size benchmark has no todomvc definiti
 let pendingBuild: ReturnType<typeof captureBundleSizeTodoMvcBuild> | undefined;
 
 describe('bundle-size generated symbol tables', () => {
+	// Every case reads this one build; the first one does not pay for it.
+	beforeAll(async () => {
+		await buildBundleSizeTodoMvc();
+	}, 30_000);
+
 	test('captures rewritten routes when Rolldown dynamic-import edges do not reach symbol facades', async () => {
 		const result = await buildBundleSizeTodoMvc();
 		const chunks = generatedChunks(result.bundle);

@@ -94,6 +94,7 @@ export type SsrDataSlot = LocatedSlot &
 				readonly repeatId: string;
 				readonly rowTemplateId: string;
 				readonly emptyTemplateId?: string;
+				readonly textBeside?: 'after' | 'around';
 		  }
 		| {
 				readonly kind: 'async';
@@ -921,7 +922,7 @@ export function renderSsrData(input: RenderSsrDataInput): Awaitable<RenderSsrDat
 										enclosingBoundaryIds: context.enclosingBoundaryIds,
 										freshInstances: context.freshInstances,
 									})
-								: { html: '', tokens: [] };
+								: { html: slot.textBeside === 'around' ? '<!---->' : '', tokens: [] };
 						const keyPath = record?.keyPath;
 						// `key row` reads the item itself, so an empty path is still a key.
 						const keyed = record?.itemKey === true || (keyPath?.length ?? 0) > 0;
