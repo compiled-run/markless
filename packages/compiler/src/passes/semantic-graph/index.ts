@@ -1192,13 +1192,15 @@ function withCreationSite(
 	state.currentCreationSite = previous;
 }
 
-function collectBodyFunctionDeclaration({ id }: FunctionDeclaration, state: WalkState): void {
+function collectBodyFunctionDeclaration(declaration: FunctionDeclaration, state: WalkState): void {
+	const { id } = declaration;
 	if (!id) return;
 	state.graph.localBindings.push({
 		name: id.name,
 		...(state.currentComponentName ? { componentName: state.currentComponentName } : {}),
 		kind: 'function',
 		sourceSpan: sourceSpan(id, state.filename),
+		functionSpan: sourceSpan(declaration, state.filename),
 	});
 }
 

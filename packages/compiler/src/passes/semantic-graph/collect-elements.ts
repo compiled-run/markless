@@ -3137,6 +3137,9 @@ function behaviorSourceParts(
 			...(span ? { functionSpan: span, functionParameters: handlerParameterNames(fn!) } : {}),
 			...(NATIVE_FACTS && span ? behaviorStatementsField(fn, state) : {}),
 			...(carried ? { carriesBodyFunctions: true as const } : {}),
+			...(carried && carried.definitionSpans.length > 0
+				? { functionDefinitionSpans: carried.definitionSpans }
+				: {}),
 			...(carried && carried.catchResets.length > 0 ? { catchResets: carried.catchResets } : {}),
 		};
 	}
@@ -3222,7 +3225,7 @@ function behaviorRowItemInputs(
 }
 
 // A behavior runs as a browser symbol with no component body, so the body functions it calls travel inside it, as a handler's do.
-// Graph reads are lowered only in the behavior's own span, so a factory or a spliced definition that reads the graph stays the capture pass's to refuse.
+// Graph reads are lowered in an inline behavior and the functions it calls; a factory, or any other spliced definition, that reads the graph stays the capture pass's to refuse.
 function carriedBehaviorFunction(
 	fn: FunctionNode,
 	state: WalkState,
@@ -3230,6 +3233,7 @@ function carriedBehaviorFunction(
 ): {
 	readonly source: string;
 	readonly catchResets: ReadonlyArray<{ readonly name: string; readonly boundaryId: string }>;
+	readonly definitionSpans: ReadonlyArray<SourceSpan>;
 } | null {
 	if (state.currentSharedDefinitionId) return null;
 	const inlined = inlineRenderLocals(fn, state, {
@@ -3244,7 +3248,10 @@ function carriedBehaviorFunction(
 	}
 	// A reset binds only through a lowered span, which a factory does not have.
 	if (!ownReadsLower && inlined.catchResets.size > 0) return null;
-	const unlowered = ownReadsLower ? inlined.definitions : [fn, ...inlined.definitions];
+	const called = ownReadsLower ? inlined.definitions.filter(isFunctionNode) : [];
+	const unlowered = ownReadsLower
+		? inlined.definitions.filter((definition) => !isFunctionNode(definition))
+		: [fn, ...inlined.definitions];
 	if (unlowered.some((definition) => collectGraphDependencies(definition, state).length > 0)) {
 		const derived = [...new Set(inlined.definitions)].findIndex(
 			(definition) =>
@@ -3262,8 +3269,10 @@ function carriedBehaviorFunction(
 			: []),
 	];
 	if (unloweredSources.some((source) => namesGraphBinding(source, state))) return null;
+	for (const definition of called) collectDefinitionReads(definition, state);
 	return {
 		source: inlined.source,
+		definitionSpans: called.map((definition) => sourceSpan(definition, state.filename)),
 		catchResets: [...inlined.catchResets].map(([name, boundaryId]) => ({ name, boundaryId })),
 	};
 }

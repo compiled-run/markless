@@ -2425,6 +2425,8 @@ export type SemanticBehavior = {
 	}>;
 	/** Set when the behavior is a function written inline, whose graph reads and writes lower like a handler's. */
 	readonly functionSpan?: SourceSpan;
+	/** The component-body functions the inline behavior carries; their graph reads and writes are its too. */
+	readonly functionDefinitionSpans?: ReadonlyArray<SourceSpan>;
 	readonly functionParameters?: ReadonlyArray<string>;
 	/** The inline function's body as statements, for hosts that run behaviors as data (native builds only). */
 	readonly statements?: ReadonlyArray<SemanticHandlerStatement>;
@@ -2471,6 +2473,8 @@ export type SemanticLocalBinding = {
 	readonly kind: 'function' | 'class-instance' | 'dom-node' | 'non-serializable-constant';
 	readonly declarationKind?: SemanticGraphBinding['declarationKind'];
 	readonly sourceSpan?: SourceSpan;
+	/** The whole `function` declaration: a handler that is this function holds its name without owning it. */
+	readonly functionSpan?: SourceSpan;
 };
 
 export type SemanticLocalDeclaration = {
@@ -3152,7 +3156,12 @@ export type PayloadAsyncBoundary = {
 
 export type PayloadBehavior = Omit<
 	SemanticBehavior,
-	'constantInputs' | 'functionSpan' | 'functionParameters' | 'statements' | 'cleanupStatements'
+	| 'constantInputs'
+	| 'functionSpan'
+	| 'functionDefinitionSpans'
+	| 'functionParameters'
+	| 'statements'
+	| 'cleanupStatements'
 > & {
 	readonly inputValues?: ReadonlyArray<unknown>;
 	readonly inputGraphReads?: ReadonlyArray<{
