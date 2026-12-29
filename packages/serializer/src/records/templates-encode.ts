@@ -211,6 +211,7 @@ export function encodeProtocolPayloadLists<T extends object>(
 }
 
 type ArmRecords = {
+	readonly eventNames?: ReadonlyArray<string>;
 	readonly events?: ReadonlyArray<{ readonly eventName: string; readonly syncPolicy?: unknown }>;
 };
 
@@ -229,7 +230,7 @@ export function encodeStreamedArmRecords<T extends ArmRecords>(records: T): T {
 	const served = encodeProtocolPayloadLists('markless/view', records) as T & {
 		readonly inRows?: { readonly events?: unknown };
 	};
-	return served.inRows?.events
+	return served.inRows?.events && !records.eventNames
 		? { ...served, eventNames: [...new Set(events.map((event) => event.eventName))] }
 		: served;
 }

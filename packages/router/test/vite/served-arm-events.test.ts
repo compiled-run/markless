@@ -18,6 +18,7 @@ const counters = [
 	'/async-nested',
 	'/async-beside-child',
 	'/async-streamed',
+	'/async-streamed-list',
 	'/prop-inline',
 	'/prop-child',
 	'/shared-inline',
@@ -115,6 +116,21 @@ for (const [way, load] of Object.entries(ways))
 			await page.close();
 		});
 	});
+
+test('a press on a row of a streamed list runs its handler when it lands before any script', async () => {
+	const page = await browser!.newPage();
+	let release = () => {};
+	const scripts = new Promise<void>((resolve) => (release = resolve));
+	await page.route('**/*.js', async (route) => {
+		await scripts;
+		await route.continue();
+	});
+	await page.goto(`${server!.origin}/async-streamed-list`, { waitUntil: 'commit' });
+	await page.click('[data-press]', { noWaitAfter: true });
+	release();
+	await expect.poll(() => page.textContent('[data-presses]')).toBe('1');
+	await page.close();
+});
 
 // The browser reads whether a press was cancelled the moment it returns, long before a handler's file has loaded.
 const rowWays = {

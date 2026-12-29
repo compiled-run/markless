@@ -486,6 +486,8 @@ export type SemanticComponentPropBinding =
 			readonly name: string;
 			readonly source: string;
 			readonly kind: 'callback' | 'serializable' | 'opaque';
+			/** A callback the levels of a component that renders itself find by id. */
+			readonly levelCallback?: true;
 			readonly parameters?: ReadonlyArray<string>;
 			readonly value?: unknown;
 			readonly sourceSpan?: SourceSpan;
@@ -507,6 +509,8 @@ export type SemanticComponentPropBinding =
 			readonly returnsPromise?: true;
 			// A callback the compiler wrote around a prop its composer received through a props spread: the read no authored span holds.
 			readonly relayedRead?: LoweredStateRead;
+			/** The received prop such a callback hands on. */
+			readonly relays?: string;
 			// An opaque prop that is plain constant data: the render still runs the
 			// expression, and browser code reads this value instead.
 			readonly buildTimeValue?: { readonly value: unknown };
@@ -922,6 +926,10 @@ export type ModuleGraphInterfaceArtifact = {
 			readonly relayedProps?: ReadonlyArray<string>;
 			/** Props this component files into a widget callback slot. */
 			readonly callbackSlotProps?: ReadonlyArray<string>;
+			/** Props this component calls, or hands to one that does, each with the most arguments a call passes. */
+			readonly calledProps?: Readonly<Record<string, number>>;
+			/** Callback props found by id, by a component that renders itself or one that hands them to it, each with the most arguments a call passes. */
+			readonly levelCallbackProps?: Readonly<Record<string, number>>;
 			readonly armMaterial?: ModuleGraphInterfaceArmMaterial;
 			/** The paths any code reads of each prop (an empty path reads it whole; a prop not listed is never read); absent when unknown. */
 			readonly propReads?: Readonly<Record<string, ReadonlyArray<ReadonlyArray<string>>>>;
@@ -3321,6 +3329,8 @@ export type PlannedSymbol =
 			readonly kind: 'callback-prop';
 			readonly componentEdgeId: string;
 			readonly propName: string;
+			/** The received prop a callback the compiler wrote hands on. */
+			readonly relays?: string;
 			/** Planned for a prop's `handlerValue`, not a function the author passed. */
 			readonly answersValue?: true;
 			readonly source: string;
@@ -3347,6 +3357,8 @@ export type PlannedSymbol =
 			readonly seesFieldAtEvent?: true;
 			/** And notes its event on the states it writes. */
 			readonly notesFieldWrites?: true;
+			/** `ExtractedCaptureSymbol.levelRows`. */
+			readonly levelRows?: LevelRows;
 	  }
 	| {
 			readonly id: string;
@@ -3483,6 +3495,8 @@ export type RowLocalStep = {
 	readonly collectionPath?: ReadonlyArray<string>;
 	readonly itemPath?: ReadonlyArray<string>;
 };
+
+export type LevelRows = ReadonlyArray<{ readonly name: string; readonly rows: ReadonlyArray<RowLocalStep> }>;
 
 export type BoundSymbolCaptureRoute = Exclude<
 	CaptureSlotRoute,
@@ -3712,6 +3726,8 @@ export type CaptureSlot = {
 	readonly propName?: string;
 	/** An attach behavior calls this prop, or passes it to a call that may. */
 	readonly mayCall?: true;
+	/** A callback prop of a component that renders itself: each level finds the one it was given in its own props. */
+	readonly levelCallback?: true;
 	/** The slot's component is exported: its uses in this file are not all of them, and another module's passes its own value. */
 	readonly exportedOwner?: true;
 	readonly path: ReadonlyArray<string>;
@@ -3752,6 +3768,8 @@ export type ExtractedCaptureSymbol = {
 	readonly readsElementHandle?: 'own' | 'shared';
 	/** A handler or callback in a keyed row of its own component, or a callback its component's child calls from such a row: its event brings that row's item, and no item of a row around the component. */
 	readonly inOwnRow?: true;
+	/** The row items a callback given to a component that renders itself reads, each with the way to find it by key. */
+	readonly levelRows?: LevelRows;
 	/** Where the symbol's component sits below the edge that binds it, for a claim a child republished from its own child. */
 	readonly innerInstancePath?: string;
 	/** The same place as a bound row's pieces, for a composer whose edge sits in a keyed repeat. */

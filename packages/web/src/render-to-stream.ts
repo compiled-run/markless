@@ -26,6 +26,7 @@ import { IN_PLACE_CHECK, type InlineResumerSourceVariants } from './inline/resum
 import { IN_PLACE_NAVIGATION } from './inline/in-place-navigation.ts';
 import {
 	artifactInlineResumerSources,
+	armEventNames,
 	armFieldCaptureSource,
 	armDragDataSource,
 	armGlobalRelaySource,
@@ -542,12 +543,13 @@ function renderArmAppend(
 		nested.length > 0 ? ({ ...armEvents, asyncBoundaries: nested } satisfies ProtocolArmRecordSet) : armEvents,
 		output,
 	) as ProtocolArmRecordSet;
+	const heardArmRecords = withHeardEventNames(servedArmRecords);
 	// The debug boot registers each arm event against its locator, so a debug page serves both plain.
 	const armPatch: ProtocolStreamedArmPatch = [
 		boundary.initiallyServedArm,
 		typeof __MARKLESS_DEBUG_ENABLED__ !== 'undefined' && __MARKLESS_DEBUG_ENABLED__
-			? servedArmRecords
-			: encodeStreamedArmRecords(servedArmRecords),
+			? heardArmRecords
+			: encodeStreamedArmRecords(heardArmRecords),
 	];
 	const nonceAttribute = nonce ? ` nonce="${escapeAttribute(nonce)}"` : '';
 
@@ -609,6 +611,13 @@ function withPaintedBlockEvents(
 		}
 	}
 	return { ...armRecords, locators, events };
+}
+
+// The stream boot listens for the arm's own events; names only a list's rows bring travel beside them.
+function withHeardEventNames(armRecords: ProtocolArmRecordSet): ProtocolArmRecordSet {
+	const own = new Set(armRecords.events.map((event) => event.eventName));
+	const inRows = armEventNames(armRecords).filter((name) => !own.has(name));
+	return inRows.length ? { ...armRecords, eventNames: [...new Set([...own, ...inRows])] } : armRecords;
 }
 
 // A streamed arm can land after the page changed state, so its branches name the arm this render painted.
