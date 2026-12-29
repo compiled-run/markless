@@ -137,6 +137,7 @@ Every job in `ci.yml` runs in the merge queue and on pushes to `main`; all but t
 | `ecosystem-ci.yml`                      | the migrated sites build and check against Markless (never blocks)                                                           | `/ecosystem-ci run` comment                              | no                                          | every 3 hours when `main` moved; the release commit; every route nightly in the ecosystem repository |
 | `vite-range.yml`                        | a starter made from the packed packages builds, opens and answers presses on the lowest and the newest Vite of the peer range | dispatch only                                            | no                                          | nightly; the release commit, never waited for                                                        |
 | `runtime-builds.yml`                    | three apps build under Node, Bun and Deno with the same browser files and pages (never blocks)                               | no                                                       | no                                          | nightly; the release commit                                                                          |
+| `page-sizes.yml`                        | only measures what a branch's pages download and run, so growth is recorded before the pull request runs (never blocks)      | dispatch only; or when it changes the workflow           | no                                          | no                                                                                                   |
 
 ## 4. Flake policy
 
@@ -252,9 +253,9 @@ The measurements come from the `perf-guards-measurement` artifacts (kept 14 days
 
 **Accepting a cost, in plain words.**
 
-1. Your pull request grows a page's download. The perf-guards job says which page and by how much.
-2. Download two measurements: your pull request's run and the merge-queue run of your merge-base (`gh run download <run> -n perf-guards-measurement`).
-3. Run `pnpm perf:guard:accept load "*" --from <yours> --base <merge-base's> --reason "<what the bytes buy>"`. It records the difference for every page that moved.
+1. Your change can grow a page's download. Before you open the pull request, merge `main`, push the branch and run `gh workflow run page-sizes.yml --ref <branch>`. It takes one machine about 12 minutes, where a pull request run that goes red on a page size takes all of `ci.yml`'s machines for nothing. Its last step prints what grew and by how much.
+2. Download its two measurements: `gh run download <run> -n page-sizes` gives `branch.json` and `base.json`, the merge queue's measurement of the commit your branch left `main` at. On an open pull request you can also take your own run's and the merge-base's merge-queue run's (`gh run download <run> -n perf-guards-measurement`). When that queue run skipped `perf-guards`, use the last run before it that measured.
+3. Run `pnpm perf:guard:accept load "*" --from branch.json --base base.json --reason "<what the bytes buy>"`, and the same with `runtime` in place of `load`. Each records the difference for everything that moved.
 4. Record every page your change grows, even by a few bytes. A page you leave out counts against the 48 B shared with every other change that left it out.
 5. You do not need to accept again when another pull request lands first, unless both change the same code: your recorded change is added to the measurement of the last change recorded ahead of it.
 

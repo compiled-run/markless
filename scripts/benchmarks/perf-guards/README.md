@@ -69,7 +69,7 @@ Anchors live in `anchors.json` as of the last fold, plus one change file per pul
     pnpm perf:guard:accept execution dialog --reason "dialog now validates on open"
     pnpm perf:guard:accept lean "/" --reason "toggle reads an element handle, which lean dispatch cannot serve"
     pnpm perf:guard:accept resume "keyed rows" --reason "rows carry their sort key"
-    pnpm perf:guard:accept load "*" --from pr.json --base merge-base.json --reason "..."   # Linux numbers: both CI runs' perf-guards-measurement artifacts
+    pnpm perf:guard:accept load "*" --from branch.json --base base.json --reason "..."   # Linux numbers: both files come from `gh workflow run page-sizes.yml --ref <branch>`
     ```
     Guards: `runtime`, `construct`, `execution`, `lean`, `resume`, `load`, or `all`. Use `"*"` as the subject for every subject of that guard. `--from-last` reuses the measurement the last `pnpm perf:guard` run saved instead of measuring again; `--from <file>` reads one, and the platform it was taken on decides which `load` anchors it moves. What it records is this tree's measurement minus its merge-base's, both on this machine: without `--base <file>` it measures the merge-base in a throwaway checkout first (one more full measurement). Running accept again after a rebase replaces the branch's entries; it never adds to them. Set `MARKLESS_ANCHOR_CHANGE=<name>` when the branch name is not the change's name.
 3. Commit the change file with the change that caused the move. Never edit `anchors.json` by hand: `pnpm anchors:fold`, in its own pull request, writes every change file into it with a `history` line each and deletes them, and moves no limit.
