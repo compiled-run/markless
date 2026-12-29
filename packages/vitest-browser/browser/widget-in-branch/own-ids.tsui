@@ -1,0 +1,22 @@
+import { state } from '@markless/core';
+import { Help, Input, Label, Root } from './field.tsui';
+
+export default function OwnIds() @{
+	const rows = state([{ id: 'a', bad: false }, { id: 'b', bad: false }]);
+	let open = state(false);
+	const turn = () => {
+		open = !open;
+		for (const row of rows) row.bad = !row.bad;
+	};
+
+	<main>
+		<button type="button" data-turn onClick={turn}>Turn</button>
+		@for (const row of rows; key row.id) {
+			<section>
+				<Root name={`first-${row.id}`}><Label>First</Label><Input id={`in-${row.id}`} />@if (row.bad) { <Help id={`help-${row.id}`}>Wrong</Help> }</Root>
+				<Root name={`second-${row.id}`}><Input id={`late-${row.id}`} />@if (row.bad) { <p><Label>Second</Label><Help>Wrong</Help></p> }</Root>
+			</section>
+		}
+		<Root name="plain"><Label>Plain</Label><Input id="plain" />@if (open) { <Help id="plain-help">Help</Help> }</Root>
+	</main>
+}
