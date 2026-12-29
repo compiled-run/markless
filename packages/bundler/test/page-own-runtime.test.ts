@@ -17,3 +17,8 @@ test('form field code belongs to its page in the repository and in an installed 
 	expect(isPageOwnRuntime(`${dist}/field-at-event-CZz5-W4C.js`)).toBe(true);
 	expect(isPageOwnRuntime(`${dist}/fns/arm-gate.js`)).toBe(false);
 });
+
+test('storage() code belongs to the pages that use it', () => {
+	expect(isPageOwnRuntime('/repo/packages/web/src/fns/storage-plane.ts')).toBe(true);
+	expect(isPageOwnRuntime('/repo/packages/web/src/fns/storage-cookie-limit.ts')).toBe(true);
+});

@@ -326,10 +326,14 @@ export async function planRoutePackGroups(input: {
 		push(critical, `${ownKey(id, routes)}${foreign ? SHARED_MARK : ''}`, id);
 	}
 	const landingRoutes = new Set([...critical.keys()].flatMap(routesOf));
+	// Code first used on these routes that another route loads later would hand it a page-own module of the same pack.
+	const loadedElsewhere = (key: string, routes: readonly string[]) =>
+		(critical.get(key) ?? []).some((id) => owners.get(id)!.size > routes.length);
 	// A wider pack than the routes that reach it would charge the others.
 	for (const [marked, ids] of critical) {
 		const routes = routesOf(marked);
 		const key = routes.join(ROUTE_KEY_SEPARATOR);
+		const ownFile = marked.includes(OWN_MARK) && loadedElsewhere(key, routes);
 		const name =
 			routes.length === 1 && !marked.includes(SHARED_MARK)
 				? `route:${routes[0]}`
@@ -343,7 +347,7 @@ export async function planRoutePackGroups(input: {
 								msPerGzipKb: PACK_COST_MODEL.bootMsPerGzipKb,
 							}))
 					? 'shared'
-					: `shared:${routeSetId(key)}`;
+					: `shared:${routeSetId(ownFile ? marked : key)}`;
 		if (name.startsWith('shared:')) input.routeSets?.set(name, routes);
 		for (const id of ids) groups.set(id, name);
 	}

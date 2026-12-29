@@ -37,3 +37,10 @@ test('an island whose attach calls a callback prop answers the runtime that can 
 		"globalThis.__marklessBehaviors = () => import('@markless/web/fns/behavior-callbacks');",
 	);
 });
+
+test('an island with storage() answers the storage loader and nothing else', async () => {
+	const source = `import { storage } from '@markless/core'; export default function Lamp() @{ let lamp = storage('lamp', 'off'); <button onClick={() => (lamp = 'on')}>{lamp}</button> }`;
+	expect(await behaviorsModule('Lamp', source)).toBe(
+		"globalThis.__marklessStoragePlane ??= () => import('@markless/web/fns/storage-plane');",
+	);
+});

@@ -91,6 +91,46 @@ export default function None() @{
 	</main>
 }
 `,
+	'src/counter.tsui': `import { state } from '@markless/core';
+
+export default function Counter() @{
+	let count = state(0);
+
+	<section>
+		<button type="button" data-set onClick={() => (count += 1)}>Add</button>
+		<p data-text>{count}</p>
+	</section>
+}
+`,
+	'pages/plain.mdx': `import Counter from '../src/counter.tsui';
+
+# Plain
+
+<Counter />
+`,
+	'src/lamp.tsui': `import { storage } from '@markless/core';
+
+export default function Lamp() @{
+	let lamp = storage('lamp', 'off');
+
+	<section>
+		${setter('lamp')}
+		<p data-text>{lamp}</p>
+	</section>
+}
+`,
+	'src/room.tsui': `import Lamp from './lamp.tsui';
+
+export default function Room() @{
+	<div><Lamp /></div>
+}
+`,
+	'pages/room.mdx': `import Room from '../src/room.tsui';
+
+# Room
+
+<Room />
+`,
 };
 
 beforeAll(async () => {
@@ -112,7 +152,7 @@ beforeAll(async () => {
 			root,
 			nitro: {
 				routeRules: Object.fromEntries(
-					['/mood', '/note', '/none'].map((path) => [path, { prerender: true }]),
+					['/mood', '/note', '/none', '/plain', '/room'].map((path) => [path, { prerender: true }]),
 				),
 			},
 		});
@@ -392,7 +432,7 @@ for (const [name, type] of [
 		});
 	});
 
-test('a page without storage() fetches no storage code and keeps no saved-value slot', async () => {
+test.each(['/none', '/plain'])('%s, a page without storage(), fetches no storage code and keeps no saved-value slot', async (path) => {
 	const attribution = JSON.parse(
 		await readFile(
 			marklessBuildManifestPath(join(root, '.output/public'), MARKLESS_BYTE_ATTRIBUTION),
@@ -402,17 +442,36 @@ test('a page without storage() fetches no storage code and keeps no saved-value 
 	const browser = await launchBrowser(chromium);
 	try {
 		const context = await browser.newContext({ baseURL: app.origin });
-		const [tab] = await openTabs(context, '/none', 1);
+		const [tab] = await openTabs(context, path, 1);
 		await set(tab!, '');
 		await expect.poll(() => text(tab!)).toBe('1');
 		const fetched = tab!.modules.map((url) => new URL(url).pathname.split('/').pop()!);
 		expect(fetched.length).toBeGreaterThan(0);
 		const modules = fetched.flatMap((file) => attribution.chunks[file]?.modules.map(([, id]) => id) ?? []);
 		expect(modules.length).toBeGreaterThan(0);
-		expect(modules.filter((id) => id.includes('storage-plane') || id === 'serializer/storage/slot')).toEqual([]);
+		// The cookie-name helper sits in a file MDX pages share; the storage runtime does not.
+		const storage = ['web/fns/storage-plane', 'web/fns/storage-cookie-limit', ...(path === '/none' ? ['serializer/storage/slot'] : [])];
+		expect(modules.filter((id) => storage.includes(id))).toEqual([]);
 		expect(
 			await tab!.page.evaluate((key) => (globalThis as Record<symbol, unknown>)[Symbol.for(key)] === undefined, STORAGE_SLOT_SYMBOL_KEY),
 		).toBe(true);
+	} finally {
+		await browser.close();
+	}
+});
+
+test('an .mdx page saves and shows a storage() value that only a child of its component has', async () => {
+	const browser = await launchBrowser(chromium);
+	try {
+		const context = await browser.newContext({ baseURL: app.origin });
+		const [tab, other] = await openTabs(context, '/room', 2);
+		await write(tab!, 'lamp', 'on');
+		await expect.poll(() => text(tab!)).toBe('on');
+		await tab!.page.reload();
+		await expect.poll(() => text(tab!)).toBe('on');
+		await write(other!, 'lamp', 'dim');
+		await expect.poll(() => text(tab!)).toBe('dim');
+		expect([...tab!.errors, ...other!.errors]).toEqual([]);
 	} finally {
 		await browser.close();
 	}

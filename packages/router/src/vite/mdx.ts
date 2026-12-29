@@ -24,7 +24,6 @@ import {
 	emitRosterResumeLoaderInstall,
 	emitSharedInstancesLoaderInstall,
 	emitSharedPlaneInstall,
-	emitStoragePlaneLoaderInstall,
 } from '../../../bundler/src/source-module.ts';
 import { behaviorsSourceReference } from '../../../bundler/src/behaviors-source.ts';
 import { scalarPlanSourceReference } from '../../../bundler/src/scalar-plan-source.ts';
@@ -173,8 +172,7 @@ function emitMdxClientRoute(route: MdxRoute, id: string, resume: boolean): strin
 		emitRosterResumeLoaderInstall(),
 		emitSharedInstancesLoaderInstall(),
 		emitSharedPlaneInstall(),
-		// An MDX page composes its islands' storage cells at run time, so every resumed MDX page can serve one.
-		...(resume ? [emitAsyncPlanesLoaderInstall(), emitStoragePlaneLoaderInstall()] : []),
+		...(resume ? [emitAsyncPlanesLoaderInstall()] : []),
 		'const marklessMdxPage = {',
 		'  renderData: marklessMdxRenderData,',
 		'  loadSymbol: marklessMdxLoadSymbol,',
@@ -208,7 +206,6 @@ function emitComposedMdxRoute(route: MdxRoute, id: string): string {
 		emitSharedInstancesLoaderInstall(),
 		emitSharedPlaneInstall(),
 		emitAsyncPlanesLoaderInstall(),
-		emitStoragePlaneLoaderInstall(),
 		'',
 		'const marklessMdxPage = {',
 		'  renderData: marklessMdxRenderData,',

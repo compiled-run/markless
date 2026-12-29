@@ -1193,6 +1193,40 @@ test("a page's own runtime never joins a pack the other pages load, however litt
 	expect((await plan(['field'])).groups.get('field')).toBe('shared');
 });
 
+test("a page's own runtime shares no file with first-use code another page loads later", async () => {
+	const plan = async (threeReachesCore: boolean) => {
+		const routes = ['/one', '/two', '/three', '/four'];
+		return planRoutePackGroups({
+			routeSets: new Map(),
+			pagesLoadOneRoute: true,
+			modules: new Map([
+				['/one', { dependencies: ['core', 'own'] }],
+				['/two', { dependencies: ['core', 'own'] }],
+				['/three', { dependencies: threeReachesCore ? ['core'] : [] }],
+				['/four', { dependencies: [] }],
+				['core', { dependencies: [], size: 100_000 }],
+				['own', { dependencies: [], size: 8_000, pageOwn: true }],
+			]),
+			routes: new Map(routes.map((route) => [route, [route]])),
+			closures: routes.map((route) => ({
+				route,
+				consumers: [
+					{
+						key: 'boot',
+						kind: 'boot' as const,
+						modules: route === '/one' || route === '/two' ? [route, 'core', 'own'] : [route],
+					},
+				],
+			})),
+		});
+	};
+	const later = await plan(true);
+	expect(later.get('own')).toMatch(/^shared:/);
+	expect(later.get('own')).not.toBe(later.get('core'));
+	const never = await plan(false);
+	expect(never.get('own')).toBe(never.get('core'));
+});
+
 // Code outside the routes runs on navigation, so what it imports is preloaded only where a landing needs it.
 test('a module code outside the routes imports rides only the landings that need it', async () => {
 	const routeSets = new Map<string, ReadonlyArray<string>>();
