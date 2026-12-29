@@ -31,6 +31,7 @@ import {
 } from './diagnostics.ts';
 import { memberReadPath } from './composite-reads.ts';
 import { repeatRowBindsName } from './collect-repeat.ts';
+import { readsPastRow } from './render-local-inline.ts';
 import { callsSharedInstanceMethod, resolveSharedInstanceGraphPath } from './collect-shared.ts';
 import { getFrameworkApiForCall } from './imports.ts';
 import { assignedInstanceMethodCall, stateClassInstanceAt } from './state-class-instance.ts';
@@ -958,7 +959,7 @@ function addStateRead(node: Node, state: WalkState, region: ReadRegion): void {
 	if (rootBindsInsideRegion(node, state, region)) return;
 	// An enclosing @for owns this name for the row, so no component-level or
 	// module-level node answers for it however the two happen to be spelled.
-	if (repeatRowBindsName(source, state)) return;
+	if (repeatRowBindsName(source, state) && !readsPastRow(node, state)) return;
 
 	const resolved = graphPathOf(node, state);
 

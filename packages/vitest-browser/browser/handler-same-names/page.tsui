@@ -1,0 +1,24 @@
+import { state } from '@markless/core';
+
+export default function SameNames() @{
+	let count = state(5);
+	let shown = state('');
+	const rows = [{ id: 'a' }, { id: 'b' }];
+
+	function tick(count: number) {
+		count++;
+		shown = `tick ${count}`;
+	}
+	function sample() {
+		return count;
+	}
+
+	<main>
+		<p data-count>{count}</p>
+		<p data-shown>{shown}</p>
+		<button data-tick onClick={() => { count++; tick(10); }}>tick</button>
+		@for (const count of rows; key count.id) {
+			<button data-row={count.id} onClick={() => { shown = `${count.id} ${sample()}`; }}>{count.id}</button>
+		}
+	</main>
+}

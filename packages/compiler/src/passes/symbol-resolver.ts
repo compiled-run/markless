@@ -9,9 +9,11 @@ import type {
 	BoundSymbolCaptureRoute,
 	RowLocalStep,
 	ExtractedCaptureSymbol,
+	HandlerSpelling,
 	LoweredElementHandleRead,
 	LoweredStateRead,
 	LoweredStateWrite,
+	LoweredWriteThrough,
 	PlannedSymbol,
 	StateLoweringDiagnostic,
 	PlannedSymbolCrossModuleInline,
@@ -175,14 +177,18 @@ export function planSymbolResolver(input: SymbolResolverInput): SymbolResolverPl
 			inlined.foreignBodies,
 			input.semanticGraph.moduleImports,
 		);
+		const renames = [
+			...inlined.renames,
+			...handlerRenames(event.handlerSpellings, [sourceSpan, ...(event.handlerDefinitionSpans ?? [])]),
+		];
 		const reads = eventReads(
-			withInlinedNames(input.stateLowering?.reads, inlined.renames, semanticsReader),
+			withInlinedNames(input.stateLowering?.reads, renames, semanticsReader),
 			[sourceSpan, ...inlined.spans, ...(event.handlerDefinitionSpans ?? [])],
 			source,
 			semanticsReader,
 		);
 
-		const loweredWrites = withInlinedNames(input.stateLowering?.writes, inlined.renames, semanticsReader);
+		const loweredWrites = withInlinedNames(input.stateLowering?.writes, renames, semanticsReader);
 		const writes = eventWrites(source, loweredWrites, [
 			sourceSpan,
 			...inlined.spans,
@@ -253,10 +259,14 @@ export function planSymbolResolver(input: SymbolResolverInput): SymbolResolverPl
 				inlined.foreignBodies,
 				input.semanticGraph.moduleImports,
 			);
+			const renames = [
+				...inlined.renames,
+				...handlerRenames(prop.spellings, [prop.sourceSpan, ...(prop.definitionSpans ?? [])]),
+			];
 			const reads = prop.relayedRead
 				? [prop.relayedRead]
 				: eventReads(
-						withInlinedNames(input.stateLowering?.reads, inlined.renames, semanticsReader),
+						withInlinedNames(input.stateLowering?.reads, renames, semanticsReader),
 						[
 							prop.sourceSpan,
 							...inlined.spans,
@@ -265,7 +275,7 @@ export function planSymbolResolver(input: SymbolResolverInput): SymbolResolverPl
 						source,
 						semanticsReader,
 					);
-			const loweredWrites = withInlinedNames(input.stateLowering?.writes, inlined.renames, semanticsReader);
+			const loweredWrites = withInlinedNames(input.stateLowering?.writes, renames, semanticsReader);
 			const callbackWrites = eventWrites(source, loweredWrites, [
 				prop.sourceSpan,
 				...inlined.spans,
@@ -943,18 +953,49 @@ function ownNamesTaken(
 	return names;
 }
 
+type Renames = Pick<InlinedNames, 'span' | 'names'> & {
+	/** What a variable of the handler that holds state is called; its writes are found by that name. */
+	readonly ownNames?: ReadonlyMap<string, string>;
+};
+
+function handlerRenames(
+	spellings: ReadonlyArray<HandlerSpelling> | undefined,
+	spans: ReadonlyArray<SourceSpan | undefined>,
+): ReadonlyArray<Renames> {
+	if (!spellings) return [];
+	const spelled = (own: boolean) =>
+		new Map(spellings.filter((item) => (item.own ?? false) === own).map(({ name, spelling }) => [name, spelling]));
+	const [names, ownNames] = [spelled(false), spelled(true)];
+	return spans.flatMap((span) => (span ? [{ span, names, ownNames }] : []));
+}
+
+function withLocalNames(through: LoweredWriteThrough, names: ReadonlyMap<string, string>): LoweredWriteThrough {
+	const named = <Holder extends { readonly local: string }>(holder: Holder): Holder => ({
+		...holder,
+		local: names.get(holder.local) ?? holder.local,
+	});
+	return { ...named(through), ...(through.enclosing && { enclosing: through.enclosing.map(named) }) };
+}
+
 function withInlinedNames<T extends { readonly source: string; readonly sourceSpan?: SourceSpan }>(
 	records: ReadonlyArray<T> | undefined,
-	renames: ReadonlyArray<InlinedNames>,
+	renames: ReadonlyArray<Renames>,
 	semanticsReader: SymbolSourceSemanticsReader,
 ): ReadonlyArray<T> | undefined {
 	if (renames.length === 0) return records;
 	return records?.map((record) => {
 		const at = record.sourceSpan;
-		const names = at && renames.find(({ span }) => spanContains(span, at))?.names;
-		if (!names) return record;
+		const rename = at && renames.find(({ span }) => spanContains(span, at));
+		if (!rename) return record;
+		const write = record as T & Pick<LoweredStateWrite, 'valueSource' | 'argumentSources' | 'through'>;
+		if (write.through && rename.ownNames)
+			return {
+				...record,
+				source: semanticsReader.read(record.source).renamed(rename.ownNames) ?? record.source,
+				through: withLocalNames(write.through, rename.ownNames),
+			};
+		const { names } = rename;
 		const respelled = (source: string) => semanticsReader.read(source).renamed(names) ?? source;
-		const write = record as T & Pick<LoweredStateWrite, 'valueSource' | 'argumentSources'>;
 		const inlinedName = names.get(rootIdentifierName(record.source));
 		return {
 			...record,
@@ -1372,9 +1413,11 @@ function behaviorGraphAccess(
 	// An inline attach function carries no runtime shared instance either, so a method it calls is inlined as a handler's is.
 	const inlined = inlineSharedMethodCalls(authored.functionSource, input.semanticGraph, semanticsReader);
 	const source = inlined.source;
-	const spans = [sourceSpan, ...inlined.spans, ...(authored.functionDefinitionSpans ?? [])];
+	const ownSpans = [sourceSpan, ...(authored.functionDefinitionSpans ?? [])];
+	const spans = [...ownSpans, ...inlined.spans];
+	const renames = [...inlined.renames, ...handlerRenames(authored.functionSpellings, ownSpans)];
 	const named = <T extends LoweredStateRead | LoweredStateWrite>(records: ReadonlyArray<T> | undefined) =>
-		withInlinedNames(records, inlined.renames, semanticsReader);
+		withInlinedNames(records, renames, semanticsReader);
 	const reads = eventReads(named(input.stateLowering?.reads), spans, source, semanticsReader);
 	const writes = eventWrites(source, named(input.stateLowering?.writes), spans);
 	const catchResets = (authored.catchResets ?? []).map((reset) => ({
@@ -1516,6 +1559,7 @@ function plannedCallback(
 		kind: 'callback',
 		source: `() => (${handlerValue.source})`,
 		definitionSpans: handlerValue.definitionSpans,
+		...(handlerValue.spellings ? { spellings: handlerValue.spellings } : {}),
 		sourceSpan,
 		parameters: [],
 		answersValue: true,

@@ -496,6 +496,7 @@ export type SemanticComponentPropBinding =
 			readonly sourceSpan?: SourceSpan;
 			// Body-local definitions spliced into a callback `source`; their reads are its too.
 			readonly definitionSpans?: ReadonlyArray<SourceSpan>;
+			readonly spellings?: ReadonlyArray<HandlerSpelling>;
 			/** A callback's body as statements, collected for native builds only (`nativeFacts`). */
 			readonly nativeStatements?: ReadonlyArray<SemanticHandlerStatement>;
 			/** The name each callback parameter binds (`''` for a pattern), where `parameters` holds its source text. */
@@ -528,7 +529,11 @@ export type SemanticComponentPropBinding =
 			// The value is a text made of the row's key alone, the same for as long as the row stands.
 			readonly rowKeyText?: true;
 			/** Set when a handler of the child reads this row value: its code with the body locals written out, for the browser to work it out again. */
-			readonly handlerValue?: { readonly source: string; readonly definitionSpans: ReadonlyArray<SourceSpan> };
+			readonly handlerValue?: {
+				readonly source: string;
+				readonly definitionSpans: ReadonlyArray<SourceSpan>;
+				readonly spellings?: ReadonlyArray<HandlerSpelling>;
+			};
 			// The value reads nothing the browser can change, so the child keeps the one it rendered with.
 			readonly fixedValue?: true;
 			/** What a fixed value reads of the page's props, and its code with the body locals written out. */
@@ -1588,6 +1593,9 @@ export type SemanticSyncPolicy =
 			readonly branches: ReadonlyArray<SemanticSyncPolicyBranch>;
 	  };
 
+/** Another name a handler's source gives a state, or a variable of the handler (`own`), because both have the same one. */
+export type HandlerSpelling = { readonly name: string; readonly spelling: string; readonly own?: true };
+
 export type SemanticEvent = {
 	readonly id: string;
 	readonly hostNodeId: string;
@@ -1599,6 +1607,7 @@ export type SemanticEvent = {
 	readonly handlerSpan?: SourceSpan;
 	// Body-local definitions spliced into `handlerSource`; their reads are the handler's too.
 	readonly handlerDefinitionSpans?: ReadonlyArray<SourceSpan>;
+	readonly handlerSpellings?: ReadonlyArray<HandlerSpelling>;
 	// `@catch (error, reset)` reset names the handler calls, with the boundary each resets.
 	readonly handlerCatchResets?: ReadonlyArray<{
 		readonly name: string;
@@ -2430,6 +2439,7 @@ export type SemanticBehavior = {
 	/** The component-body functions the inline behavior carries; their graph reads and writes are its too. */
 	readonly functionDefinitionSpans?: ReadonlyArray<SourceSpan>;
 	readonly functionParameters?: ReadonlyArray<string>;
+	readonly functionSpellings?: ReadonlyArray<HandlerSpelling>;
 	/** The inline function's body as statements, for hosts that run behaviors as data (native builds only). */
 	readonly statements?: ReadonlyArray<SemanticHandlerStatement>;
 	/** The cleanup function the inline behavior returns last, as statements (native builds only). */
@@ -3162,6 +3172,7 @@ export type PayloadBehavior = Omit<
 	| 'functionSpan'
 	| 'functionDefinitionSpans'
 	| 'functionParameters'
+	| 'functionSpellings'
 	| 'statements'
 	| 'cleanupStatements'
 > & {

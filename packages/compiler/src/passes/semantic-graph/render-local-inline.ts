@@ -17,9 +17,10 @@ import {
 } from '../../ast/nodes.ts';
 import { GLOBAL_CONVERSION_FUNCTIONS } from '../../ast/globals.ts';
 import { plainValue } from '../../ast/markup-values.ts';
+import { patternIdentifiers } from '../../ast/patterns.ts';
 import { tsrxNode } from '../../ast/tsrx.ts';
 import { expressionSource, sourceSpan } from '../../ast/source.ts';
-import type { SemanticGraphDependency } from '../../artifacts.ts';
+import type { HandlerSpelling, SemanticGraphDependency } from '../../artifacts.ts';
 import { markAuthored, rememberAuthored } from '../../authored-positions.ts';
 import type { SourceSpan } from '../../diagnostics.ts';
 import {
@@ -88,6 +89,8 @@ export type RenderLocalInline =
 			// `error instanceof X` tests on such a binding.
 			readonly catchErrorInstanceofs: ReadonlyArray<BinaryExpression>;
 			readonly catchErrorFields: CatchErrorFields;
+			// Set when `source` gives a name another spelling than the one written.
+			readonly spellings?: ReadonlyArray<HandlerSpelling>;
 	  }
 	| { readonly kind: 'row-item'; readonly name: string }
 	| { readonly kind: 'render-local'; readonly name: string }
@@ -134,7 +137,10 @@ export function inlineRenderLocals(
 		readonly refuseLets?: boolean;
 		// A `@catch (error)` binding is left free, for the caller to read from the boundary's error cell.
 		readonly catchErrors?: boolean;
+		// Later passes find graph reads by name, so two variables of one name get a name each.
+		readonly namesApart?: boolean;
 	} = {},
+	ownNames: ReadonlyMap<string, string> = new Map(),
 ): RenderLocalInline {
 	const definitions: Node[] = [];
 	const names = new Set<string>();
@@ -143,7 +149,18 @@ export function inlineRenderLocals(
 	const catchErrorInstanceofs: BinaryExpression[] = [];
 	const catchErrorFields = new Map<string, Array<string | null>>();
 	const catches = { catchResets, catchErrors, catchErrorInstanceofs, catchErrorFields };
+	const parameters = options.namesApart && isFunctionNode(node) ? node.params.flatMap(patternIdentifiers) : [];
+	const apart: NamesApart | undefined = options.namesApart
+		? {
+				keeps: ({ declarations }) => parameters.some(({ start }) => start === declarations[0]!.start),
+				parameterNames: new Set(parameters.map(({ name }) => name)),
+				declared: new Set(),
+				ownNames,
+				stateNames: new Map(),
+			}
+		: undefined;
 	const result = inlineWithin(node, state, definitions, names, catches, new Set(), {
+		apart,
 		leaveCaptureOwned: options.leaveCaptureOwned === true,
 		leaveRowItems: options.leaveRowItems === true,
 		inlineFunctions: options.inlineFunctions === true,
@@ -154,11 +171,81 @@ export function inlineRenderLocals(
 		catchErrors: options.catchErrors === true,
 		forScript: false,
 	});
+	if (apart && 'source' in result && ownNames.size === 0) {
+		const shared = [...apart.declared].filter((name) => result.freeNames.has(name) && readsGraph(name, state));
+		if (shared.length > 0)
+			return inlineRenderLocals(node, state, options, new Map(shared.map((name) => [name, unusedName(`${name}$own`, state)])));
+	}
 	if ('source' in result && state.graph.authoredTexts)
 		rememberAuthored(state.graph.authoredTexts, result.source, node.start, result.marked);
 	return 'source' in result
-		? { kind: 'inlined', source: result.source, definitions, names, ...catches }
+		? {
+				kind: 'inlined',
+				source: result.source,
+				definitions,
+				names,
+				...catches,
+				...(apart && apart.stateNames.size + ownNames.size > 0
+					? {
+							spellings: [
+								...[...apart.stateNames].map(([name, spelling]) => ({ name, spelling })),
+								...[...ownNames].map(([name, spelling]) => ({ name, spelling, own: true as const })),
+							],
+						}
+					: {}),
+			}
 		: result;
+}
+
+type NamesApart = {
+	/** The handler's own parameters keep their names: the emitted module binds them by name. */
+	readonly keeps: (binding: ModuleBinding) => boolean;
+	readonly parameterNames: ReadonlySet<string>;
+	/** Names the handler and the functions spliced into it declare. */
+	readonly declared: Set<string>;
+	readonly ownNames: ReadonlyMap<string, string>;
+	readonly stateNames: Map<string, string>;
+};
+
+// The props object is found by its own name, so it keeps it.
+const namesWholeProps = (name: string, state: WalkState): boolean => {
+	const target = graphPathOfName(name, state);
+	return target?.binding.id === PROTOCOL_PROPS_GRAPH_NODE_ID && target.path.length === 0;
+};
+
+/** Whether what `node` reads starts at a value of the component whose name an enclosing row also has. */
+export function readsPastRow(node: Node, state: WalkState): boolean {
+	const root = readRoot(node);
+	if (root.type !== 'Identifier') return false;
+	const semantic = state.semantic();
+	const symbolId = resolvedSymbolAt(semantic, root.start);
+	if (symbolId === null || semantic.bindings[symbolId]!.scope.kind === 'module') return false;
+	return (
+		repeatItemBindsName(root.name, state) &&
+		!readsHidingName(root, state) &&
+		readsGraph(root.name, state) &&
+		classifyLocal(symbolId, root.name, state).kind !== 'row-binding'
+	);
+}
+
+function unusedName(wanted: string, state: WalkState): string {
+	const { bindings, references } = state.semantic();
+	let name = wanted;
+	while (bindings.some((binding) => binding.name === name) || references.some(({ node }) => node.name === name)) name += '$';
+	return name;
+}
+
+const bindingsByDeclaration = new WeakMap<ModuleSemantics, ReadonlyMap<number, ModuleBinding>>();
+
+function bindingDeclaredAt(start: number, semantic: ModuleSemantics): ModuleBinding | undefined {
+	let bindings = bindingsByDeclaration.get(semantic);
+	if (!bindings) {
+		bindings = new Map(
+			semantic.bindings.flatMap((binding) => binding.declarations.map((id) => [id.start, binding] as const)),
+		);
+		bindingsByDeclaration.set(semantic, bindings);
+	}
+	return bindings.get(start);
 }
 
 type ScriptArguments = Parameters<typeof inlineWithin> extends [Node, WalkState, ...infer Rest] ? Rest : never;
@@ -186,6 +273,7 @@ function inlineWithin(
 		readonly catchErrors: boolean;
 		// Everything a body script needs has to come with it: an instance, a handle or an await cannot.
 		readonly forScript: boolean;
+		readonly apart?: NamesApart;
 	},
 	// The locals of the body script `node` is a statement of.
 	script: ReadonlySet<number> = new Set(),
@@ -203,9 +291,51 @@ function inlineWithin(
 	let stateful: { readonly why: string; readonly rewrite: string } | null = null;
 	let write: RebuiltLocalWrite | null = null;
 
+	const apart = script.size === 0 ? options.apart : undefined;
 	const ancestors: Node[] = [];
+	const respell = ({ start, name }: Identifier, parent: Node | null, spelling: string) => {
+		const holder = parent?.type === 'AssignmentPattern' ? ancestors.at(-2) : parent;
+		const shorthand = holder?.type === 'Property' && holder.shorthand && holder.start === start;
+		replacements.push({ start, end: start + name.length, text: shorthand ? `${name}: ${spelling}` : spelling });
+	};
+	// Whether `candidate` is a variable of this code, which then has its own name in it.
+	const isOwn = (candidate: Identifier, parent: Node | null): boolean => {
+		if (!apart) return false;
+		const { name, start } = candidate;
+		const symbolId = resolvedSymbolAt(semantic, start);
+		const binding = symbolId === null ? bindingDeclaredAt(start, semantic) : semantic.bindings[symbolId]!;
+		const declared = binding?.declarations[0];
+		if (!binding || !declared || !contains(node, declared) || apart.keeps(binding)) return false;
+		apart.declared.add(name);
+		const spelling = apart.ownNames.get(name);
+		if (spelling !== undefined) {
+			respell(candidate, parent, spelling);
+			boundInside.add(spelling);
+		}
+		return true;
+	};
+	// `childNodes` leaves out what a declaration names.
+	const visitDeclared = (candidate: Node, parent: Node): void => {
+		if (candidate.type === 'Identifier' && !isOwn(candidate, parent) && readsGraph(candidate.name, state))
+			visit(candidate, parent);
+		ancestors.push(candidate);
+		if (candidate.type === 'Property' && candidate.shorthand) visitDeclared(candidate.value, candidate);
+		else for (const child of childNodes(candidate)) visitDeclared(child, candidate);
+		ancestors.pop();
+	};
 	const visit = (candidate: Node, parent: Node | null): void => {
 		if (refusal) return;
+		if (apart && 'id' in candidate && candidate.id && candidate !== node) {
+			ancestors.push(candidate);
+			visitDeclared(candidate.id, candidate);
+			ancestors.pop();
+		}
+		if (candidate.type === 'Identifier' && isOwn(candidate, parent) && apart?.ownNames.has(candidate.name)) {
+			ancestors.push(candidate);
+			for (const child of childNodes(candidate)) visit(child, candidate);
+			ancestors.pop();
+			return;
+		}
 		if (options.forScript && candidate.type === 'CallExpression' && getFrameworkApiForCall(candidate, state.frameworkApiImports) === 'state') {
 			const [initial] = candidate.arguments;
 			const end = initial ? (candidate.typeArguments ?? candidate.callee).end : candidate.end;
@@ -250,7 +380,24 @@ function inlineWithin(
 						if (parent?.type === 'BinaryExpression' && parent.operator === 'instanceof' && parent.left === candidate)
 							catches.catchErrorInstanceofs.push(parent);
 					}
-				} else if (!hides && repeatItemBindsName(name, state)) {
+				} else if (
+					apart &&
+					renamesRead &&
+					graphPathOfName(name, state) &&
+					!namesWholeProps(name, state) &&
+					(repeatItemBindsName(name, state)
+						? readsPastRow(candidate, state)
+						: apart.parameterNames.has(name) && classifyLocal(symbolId, name, state).kind !== 'row-binding')
+				) {
+					const spelling = apart.stateNames.get(name) ?? unusedName(`${name}$state`, state);
+					apart.stateNames.set(name, spelling);
+					respell(candidate, parent, spelling);
+					freeNames.add(spelling);
+				} else if (
+					!hides &&
+					repeatItemBindsName(name, state) &&
+					(!apart || scope.kind === 'module' || classifyLocal(symbolId, name, state).kind === 'row-binding')
+				) {
 					if (options.leaveRowItems) freeNames.add(name);
 					else refusal = { kind: 'row-item', name };
 				} else if (
@@ -363,7 +510,8 @@ function inlineWithin(
 	if (refusal) return refusal;
 	// A spliced definition must not have its names captured by a binding inside this expression.
 	for (const name of splicedNames)
-		if (boundInside.has(name)) return { kind: 'render-local', name };
+		if (boundInside.has(name) && !(apart && !apart.parameterNames.has(name) && readsGraph(name, state)))
+			return { kind: 'render-local', name };
 
 	let text = '';
 	let marked = '';
@@ -881,12 +1029,14 @@ export function inlineHandlerRenderLocals(
 	readonly source: string;
 	readonly definitionSpans: ReadonlyArray<SourceSpan>;
 	readonly catchResets: ReadonlyMap<string, string>;
+	readonly spellings?: ReadonlyArray<HandlerSpelling>;
 } | null {
 	if (state.currentSharedDefinitionId) return null;
 	const inlined = inlineRenderLocals(node, state, {
 		leaveCaptureOwned: true,
 		leaveRowItems: true,
 		inlineFunctions: true,
+		namesApart: true,
 	});
 	if (inlined.kind === 'writes-render-local') {
 		state.graph.diagnostics.push(
@@ -933,6 +1083,7 @@ export function inlineHandlerRenderLocals(
 			sourceSpan(definition, state.filename),
 		),
 		catchResets: inlined.catchResets,
+		...(inlined.spellings ? { spellings: inlined.spellings } : {}),
 	};
 }
 
@@ -940,16 +1091,22 @@ export function inlineHandlerRenderLocals(
 export function rowHandlerValue(
 	expression: Node,
 	state: WalkState,
-): { readonly source: string; readonly definitionSpans: ReadonlyArray<SourceSpan> } | null {
+): {
+	readonly source: string;
+	readonly definitionSpans: ReadonlyArray<SourceSpan>;
+	readonly spellings?: ReadonlyArray<HandlerSpelling>;
+} | null {
 	const inlined = inlineRenderLocals(expression, state, {
 		leaveCaptureOwned: true,
 		leaveRowItems: true,
 		inlineFunctions: true,
+		namesApart: true,
 	});
 	if (inlined.kind !== 'inlined') return null;
 	for (const definition of inlined.definitions) collectDefinitionReads(definition, state);
 	return {
 		source: inlined.source,
+		...(inlined.spellings ? { spellings: inlined.spellings } : {}),
 		definitionSpans: inlined.definitions.map((definition) => sourceSpan(definition, state.filename)),
 	};
 }

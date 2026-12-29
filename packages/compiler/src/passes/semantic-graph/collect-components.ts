@@ -464,6 +464,7 @@ function componentPropBindings(
 				...(inlined?.definitionSpans.length
 					? { definitionSpans: inlined.definitionSpans }
 					: {}),
+				...(inlined?.spellings ? { spellings: inlined.spellings } : {}),
 				parameters: (factory ?? moduleCall)
 					? (factory ?? moduleCall)!.parameters
 					: parameterNodes.map((parameter) => parameterBindingSource(parameter, state.source)),
