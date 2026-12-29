@@ -1,4 +1,11 @@
-import { state } from '@markless/core';
+import { shared, state } from '@markless/core';
+
+const SPOTS = [1, 2];
+
+const box = shared(() => {
+	let open = state(true);
+	return { open };
+});
 
 function Direct() @{
 	let s = state({ open: true, list: [1, 2] });
@@ -54,6 +61,24 @@ function Outside() @{
 	</div>
 }
 
+function Fixed() @{
+	let s = state({ open: true });
+	function up(spot: number) { return s.open && spot > 1; }
+	<div>
+		<ul data-fixed>@for (const spot of SPOTS; key spot) { <li>@if (up(spot)) { <b>up</b> } @else { <i>down</i> }</li> }</ul>
+		<button data-press-fixed onClick={() => { s.open = !s.open; }}>fixed</button>
+	</div>
+}
+
+function Family() @{
+	const lid = box();
+	function up(spot: number) { return lid.open && spot > 1; }
+	<div>
+		<ul data-family>@for (const spot of SPOTS; key spot) { <li>@if (up(spot)) { <b>up</b> } @else { <i>down</i> }</li> }</ul>
+		<button data-press-family onClick={() => { lid.open = !lid.open; }}>family</button>
+	</div>
+}
+
 export default function RowIfCalls() @{
 	<main>
 		<Direct />
@@ -62,5 +87,7 @@ export default function RowIfCalls() @{
 		<Chained />
 		<Switched />
 		<Outside />
+		<Fixed />
+		<Family />
 	</main>
 }

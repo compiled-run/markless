@@ -11,6 +11,8 @@ const shown = {
 	chained: ['low mid', 'mid big'],
 	switched: ['first none', 'none second'],
 	outside: ['up', 'down'],
+	fixed: ['down up', 'down down'],
+	family: ['down up', 'down down'],
 };
 
 async function pressEach(root: ParentNode) {
