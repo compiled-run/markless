@@ -147,7 +147,8 @@ function GridListGrid({ children, onClick, onFocusin, onKeydown, ...rest }: Grid
 			if (target === grid) {
 				const rows = reachableRows(rowEls);
 				const remembered = rows.find((one) => one.getAttribute('tabindex') === '0');
-				(remembered ?? rows[0])?.focus();
+				// Only while focus is still here: this code can arrive after the reader has already moved on.
+				if (grid.matches(':focus')) (remembered ?? rows[0])?.focus();
 				onFocusin?.(event);
 				return;
 			}

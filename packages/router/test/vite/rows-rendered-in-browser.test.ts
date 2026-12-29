@@ -417,7 +417,7 @@ let dev: FixtureDevServer;
 let buildOutput = '';
 const browsers: Partial<Record<BrowserName, Browser>> = {};
 
-// Each browser keeps one profile per mode and reuses its tab, so the app's modules load and compile once, not once a test.
+// Each browser keeps one profile per mode, and its tab while the built app runs, so the app's modules load and compile once, not once a test.
 const profiles = new Map<string, { context: BrowserContext; idle: Page[] }>();
 
 async function profileOf(browserName: BrowserName, mode: Mode) {
@@ -457,6 +457,8 @@ async function visit(
 			throw new Error(`${String(error)}\npage errors: ${errors.join('\n')}`);
 		}
 		expect(errors).toEqual([]);
+		// A reused tab keeps memory of the pages it showed, which does not fit beside the dev server.
+		if (mode === 'dev') return await page.close();
 		await page.goto('about:blank');
 		for (const event of ['pageerror', 'console', 'request']) page.removeAllListeners(event);
 		idle.push(page);
@@ -614,6 +616,12 @@ for (const mode of ['build', 'dev'] as const) describe(mode, { timeout: mode ===
 	if (mode === 'dev') serveDev();
 
 	describe.each(['chromium', 'webkit'] as const)('%s', (browserName) => {
+		afterAll(async () => {
+			const key = `${browserName} ${mode}`;
+			await profiles.get(key)?.context.close();
+			profiles.delete(key);
+		});
+
 		const runsAll = browserName === 'chromium' && mode === 'build';
 
 		test.each(runsAll ? Object.keys(shapes) : everywhere)(

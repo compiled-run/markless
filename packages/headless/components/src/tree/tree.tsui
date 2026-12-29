@@ -87,7 +87,8 @@ export function TreeRoot({
 			if (target === root) {
 				const visible = visibleRows(tree.rowEls, tree.groupEls);
 				const remembered = visible.find((one) => one.getAttribute('tabindex') === '0');
-				(remembered ?? visible[0])?.focus();
+				// Only while focus is still here: this code can arrive after the reader has already moved on.
+				if (root.matches(':focus')) (remembered ?? visible[0])?.focus();
 				onFocusin?.(event);
 				return;
 			}
