@@ -4,14 +4,19 @@ import {
 	type ArrowFunctionExpression,
 	type CallExpression,
 	type Node,
+	type Program,
 } from '@markless/yuku/yuku';
 import { is } from '@markless/yuku/yuku/utils';
 import type { SemanticGraphDiagnostic } from '../../artifacts.ts';
 import { isFunctionNode, memberKey } from '../../ast/nodes.ts';
 import { expressionSource } from '../../ast/source.ts';
-import { isIgnorableStaticTextNode, isStaticTextNode } from '../../ast/tsrx.ts';
+import { isIgnorableStaticTextNode, isStaticTextNode, moduleComponents } from '../../ast/tsrx.ts';
 import { findAll } from '../../js-ast.ts';
-import { controlFlowSpellingDiagnostic, templateAsValueDiagnostic } from './diagnostics.ts';
+import {
+	controlFlowSpellingDiagnostic,
+	markupOutsideComponentDiagnostic,
+	templateAsValueDiagnostic,
+} from './diagnostics.ts';
 
 type Place = { readonly parent: Node | null; ancestors(): Node[]; skip(): void };
 
@@ -56,6 +61,45 @@ export function collectMarkupInCode(input: {
 		);
 	};
 	walk(input.block, { JSXElement: visit, JSXFragment: visit, JSXStyleElement: visit });
+	return diagnostics;
+}
+
+/** Markup in the file's own code, outside every component: one report for each constant or statement that holds some. */
+export function collectMarkupOutsideComponents(input: {
+	readonly program: Program;
+	readonly source: string;
+	readonly filename: string;
+}): SemanticGraphDiagnostic[] {
+	const { filename, program, source } = input;
+	const components = new Set<Node>(moduleComponents(program).map(({ block }) => block));
+	const diagnostics: SemanticGraphDiagnostic[] = [];
+	const holders = new Set<Node>();
+	const visit = (markup: Node, place: Place): void => {
+		place.skip();
+		if (components.has(markup)) return;
+		const above = place.ancestors();
+		const constant = above.find((node) => node.type === 'VariableDeclarator');
+		const holder = constant ?? above[1];
+		// Elements that stand alone as a statement are in no value.
+		if (!holder || holder.type === 'ExpressionStatement' || holders.has(holder)) return;
+		holders.add(holder);
+		const id = constant?.type === 'VariableDeclarator' ? constant.id : undefined;
+		diagnostics.push(
+			markupOutsideComponentDiagnostic({
+				...(id?.type === 'Identifier' ? { name: id.name } : {}),
+				whole: constant?.type === 'VariableDeclarator' && !!constant.init && bareMarkup(constant.init),
+				elements: brief(markup, source),
+				node: markup,
+				filename,
+			}),
+		);
+	};
+	walk(program, {
+		JSXElement: visit,
+		JSXFragment: visit,
+		JSXStyleElement: visit,
+		JSXCodeBlock: visit,
+	});
 	return diagnostics;
 }
 

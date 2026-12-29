@@ -1604,6 +1604,10 @@ function emitSsrDataLines(
 		)
 			return [];
 		if (binding.kind === 'computed') derivedComputedIds.push(binding.id);
+		if (binding.followsProps) {
+			const props = binding.followsProps.map((name) => `${JSON.stringify(name)}:marklessSsrProps?.[${JSON.stringify(name)}]`);
+			return [`marklessSsrRenderStateValues.set(${JSON.stringify(binding.id)},{${props.join(',')}});`];
+		}
 		// Resume never runs the body again, so the served cell has to hold what the body left there.
 		if (binding.componentName === componentName && setInBody.has(binding.id))
 			return [`marklessStateValue(marklessSsrRenderStateValues,marklessSsrPayloadState,${JSON.stringify(binding.id)},${binding.name});`];

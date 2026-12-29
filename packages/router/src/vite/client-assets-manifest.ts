@@ -123,12 +123,13 @@ function renameUrls<Value>(value: Value, rename: (url: string) => string): Value
 export async function writeClientAssetsManifest(
 	clientOutDir: string,
 	manifest: MarklessRouterClientAssetsManifest,
+	factsBeside = clientOutDir,
 ): Promise<string> {
 	const clientFiles = new Set(await listFiles(clientOutDir));
 	const validated = validateClientAssetsManifest(manifest, manifest.base, clientFiles);
 	const text = `${JSON.stringify(validated, null, 2)}\n`;
 	await writeBuildFacts(
-		clientOutDir,
+		factsBeside,
 		new Map([[MARKLESS_ROUTER_CLIENT_ASSETS_MANIFEST, text]]),
 	);
 	return text;
@@ -139,8 +140,9 @@ export async function readClientAssetsManifest(
 	clientOutDir: string,
 	base: string,
 	handedOn?: string,
+	factsBeside = clientOutDir,
 ): Promise<MarklessRouterClientAssetsManifest> {
-	const path = clientAssetsManifestPath(clientOutDir);
+	const path = clientAssetsManifestPath(factsBeside);
 	const source = handedOn ?? (await readTextFiles([path])).get(path);
 	if (source === undefined)
 		throw clientAssetsManifestError(

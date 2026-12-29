@@ -1,41 +1,26 @@
-import { execFile } from 'node:child_process';
 import { createServer } from 'node:http';
 import type { AddressInfo } from 'node:net';
-import { readFile, rm } from 'node:fs/promises';
-import { promisify } from 'node:util';
+import { readFile } from 'node:fs/promises';
 import { resolve } from 'pathe';
-import { afterAll, expect, test } from 'vitest';
+import { expect, test } from 'vitest';
 import { launchBrowser } from '../../../scripts/test-utils/browser.ts';
+import { prerenderPages } from './helpers/prerender-pages.ts';
 
 // A prerendered page's startup script lists only the event types its served
 // markup needs. An element an @if inside @try commits after resume can ask for
 // a type the list never had (dblclick here), and the runtime hands that type
 // back to the startup script, which must start listening for it.
 
-const exec = promisify(execFile);
-const fixture = resolve(import.meta.dirname, '../fixtures/vite-prerender-multi-child');
-const buildScript = resolve(import.meta.dirname, 'helpers/build-packing-fixture.ts');
-const outRoots: string[] = [];
-afterAll(() => Promise.all(outRoots.map((path) => rm(path, { force: true, recursive: true }))));
-
 const pages = [
 	{ page: 'late-mount/TryIf.tsui', script: 'data-markless-self-wake' },
 	{ page: 'late-mount/SettleTryIf.tsui', script: 'data-markless-settle-module' },
 ] as const;
+const dist = prerenderPages('.markless-late-events', pages.map(({ page }) => ({ page, wake: true })));
 
 for (const { page, script } of pages) {
 	test(`${page}: a chip mounted after resume takes an event type the startup script never listed`, async () => {
-		const dist = resolve(
-			fixture,
-			'node_modules/.markless-late-events',
-			page.replace(/\W/g, '-'),
-		);
-		outRoots.push(dist);
-		await exec(process.execPath, [buildScript, 'vite-prerender-multi-child', dist, '0'], {
-			cwd: fixture,
-			env: { ...process.env, MARKLESS_FIXTURE_PAGE: page, MARKLESS_PRERENDER_WAKE: '1' },
-		});
-		const html = await readFile(resolve(dist, 'index.html'), 'utf8');
+		const root = await dist(page);
+		const html = await readFile(resolve(root, 'index.html'), 'utf8');
 		expect(html).toContain(script);
 		expect(html).not.toMatch(/\(\[[^\]]*"dblclick"/);
 
@@ -43,7 +28,7 @@ for (const { page, script } of pages) {
 			const path = new URL(request.url ?? '/', 'http://fixture.local').pathname;
 			try {
 				const body = await readFile(
-					resolve(dist, `.${path === '/' ? '/index.html' : path}`),
+					resolve(root, `.${path === '/' ? '/index.html' : path}`),
 				);
 				response.setHeader(
 					'Content-Type',
