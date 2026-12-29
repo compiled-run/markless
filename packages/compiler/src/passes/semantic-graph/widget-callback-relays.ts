@@ -7,7 +7,7 @@ import type {
 	SemanticSharedCallbackBinding,
 } from '../../artifacts.ts';
 import { composesItself } from '../../component-edge-instance.ts';
-import { type CallbackProps, edgeCallbackProps, receivedPropName } from './level-callbacks.ts';
+import { type CallbackProps, type CalledProps, edgeCallbackProps, receivedPropName } from './level-callbacks.ts';
 
 /** The props a component files into a widget callback slot, published so a composing module can see them. */
 export function callbackSlotPropsField(
@@ -27,14 +27,18 @@ export function callbackSlotPropsField(
 /** The callback props a component calls and those its levels find by id, published so a composing module knows which it hands on. */
 export function callbackPropsFields(
 	{ called, level }: CallbackProps,
+	tested: CalledProps,
 	componentName: string,
 ): {
+	readonly testedCallbackProps?: ReadonlyArray<string>;
 	readonly calledProps?: Readonly<Record<string, number>>;
 	readonly levelCallbackProps?: Readonly<Record<string, number>>;
 } {
 	const calls = called.get(componentName);
 	const levels = level.get(componentName);
+	const tests = tested.get(componentName);
 	return {
+		...(tests ? { testedCallbackProps: [...tests.keys()].sort() } : {}),
 		...(calls ? { calledProps: Object.fromEntries(calls) } : {}),
 		...(levels ? { levelCallbackProps: Object.fromEntries(levels) } : {}),
 	};
@@ -67,33 +71,69 @@ export function relayWidgetCallbackProps(input: {
 				? relayCallback(prop.name, prop.source, prop.sourceSpan, count, receivedPropName(prop, prop.name))
 				: prop;
 		});
-		for (const [name, count] of slotProps) {
-			if (props.some((prop) => prop.name === name)) continue;
-			const spread = props.findLast(
-				(prop) => prop.kind === 'spread' && !prop.excludeNames.includes(name),
-			);
-			if (spread?.kind !== 'spread') continue;
-			const bindingId = input.componentPropBindings.find(
-				(binding) =>
-					binding.componentName === edge.parentComponentName &&
-					binding.localName === spread.source,
-			)?.bindingId;
-			const read: LoweredStateRead = {
-				source: `${spread.source}.${name}`,
-				...(spread.sourceSpan ? { sourceSpan: spread.sourceSpan } : {}),
-				...(bindingId ? { bindingId } : {}),
-				componentName: edge.parentComponentName,
-				graphNodeId: spread.graphNodeId,
-				path: [...spread.path, name],
-			};
-			props.push(relayCallback(name, read.source, spread.sourceSpan, count, receivedPropName(spread, name), read));
-		}
+		props.push(...spreadRelays({ ...edge, props }, slotProps, input.componentPropBindings));
 		input.componentEdges[index] = {
 			...edge,
 			props: props.map((prop) =>
 				prop.kind === 'callback' && levels.has(prop.name) ? { ...prop, levelCallback: true as const } : prop,
 			),
 		};
+	});
+}
+
+// The callbacks among these props that reach the child in a spread, each written out so the child finds it by id.
+function spreadRelays(
+	edge: SemanticComponentEdge,
+	names: ReadonlyMap<string, number>,
+	bindings: ReadonlyArray<SemanticComponentPropDeclaration>,
+): SemanticComponentPropBinding[] {
+	return [...names].flatMap(([name, count]) => {
+		if (edge.props.some((prop) => prop.name === name)) return [];
+		const spread = edge.props.findLast((prop) => prop.kind === 'spread' && !prop.excludeNames.includes(name));
+		if (spread?.kind !== 'spread') return [];
+		const bindingId = bindings.find(
+			(binding) =>
+				binding.componentName === edge.parentComponentName && binding.localName === spread.source,
+		)?.bindingId;
+		const read: LoweredStateRead = {
+			source: `${spread.source}.${name}`,
+			...(spread.sourceSpan ? { sourceSpan: spread.sourceSpan } : {}),
+			...(bindingId ? { bindingId } : {}),
+			componentName: edge.parentComponentName,
+			graphNodeId: spread.graphNodeId,
+			path: [...spread.path, name],
+		};
+		return [relayCallback(name, read.source, spread.sourceSpan, count, receivedPropName(spread, name), read)];
+	});
+}
+
+/** What an edge hands to a child that tells a callback it was given from none: only there does a relay name the prop it hands on. */
+export function handTestedCallbacks(input: {
+	readonly componentEdges: SemanticComponentEdge[];
+	readonly componentPropBindings: ReadonlyArray<SemanticComponentPropDeclaration>;
+	readonly importedModuleInterfaces: Readonly<Record<string, ModuleGraphInterfaceArtifact>>;
+	readonly called: CalledProps;
+	readonly tested: CalledProps;
+}): void {
+	const imported = input.importedModuleInterfaces;
+	input.componentEdges.forEach((edge, index) => {
+		const tested = edgeCallbackProps(edge, input.tested, 'testedCallbackProps', imported);
+		if (tested.size === 0 && !edge.props.some((prop) => prop.kind === 'callback' && prop.relays)) return;
+		const calls = edgeCallbackProps(edge, input.called, 'calledProps', imported);
+		const counts = new Map([...tested.keys()].map((name) => [name, calls.get(name) ?? 0]));
+		// Only a received callback has an id to hand on; one inside an object has none.
+		const received = spreadRelays(edge, counts, input.componentPropBindings).filter(
+			(prop) => prop.kind === 'callback' && prop.relays,
+		);
+		const props = [...edge.props, ...received].map((prop) => {
+			if (prop.kind !== 'callback' || !prop.relays || tested.has(prop.name)) return prop;
+			const { relays: _relays, ...plain } = prop;
+			return plain;
+		});
+		const handsReceived = props.some(
+			(prop) => tested.has(prop.name) && receivedPropName(prop, prop.name) !== undefined,
+		);
+		input.componentEdges[index] = { ...edge, props, ...(handsReceived ? { handsTestedCallback: true as const } : {}) };
 	});
 }
 

@@ -20,8 +20,7 @@ export function collectRenderPropCallDiagnostics(state: WalkState): SemanticGrap
 	for (const statement of semantic.program.body) {
 		const component = getComponentFunction(statement);
 		if (!component) continue;
-		for (const { local, prop, call } of propCalls(component.node, semantic)) {
-			if (!rendersAt(call, component.node, state)) continue;
+		for (const { local, prop, call } of renderPropCalls(component.node, state)) {
 			diagnostics.push(
 				renderPropCallDiagnostic({
 					componentName: component.name,
@@ -36,15 +35,41 @@ export function collectRenderPropCallDiagnostics(state: WalkState): SemanticGrap
 	return diagnostics;
 }
 
+/** The calls of a prop a component makes while it renders, which the build refuses. */
+export const renderPropCalls = (component: FunctionNode, state: WalkState) =>
+	propCalls(component, state.semantic()).filter(({ call }) => rendersAt(call, component, state));
+
 /** Every call of a prop in a component, with the name it is called through. */
 export function propCalls(
 	component: FunctionNode,
 	semantic: ModuleSemantics,
 ): ReadonlyArray<{ readonly local: string; readonly prop: string; readonly call: CallExpression }> {
+	return propReads(component, semantic).flatMap(({ local, prop, read }) => {
+		const call = callOf(read, semantic);
+		return call ? [{ local, prop, call }] : [];
+	});
+}
+
+/** The props a component's body reads while it renders without calling them: `const has = Boolean(onPick)`. */
+export function bodyPropReads(component: FunctionNode, semantic: ModuleSemantics): ReadonlyArray<string> {
+	return propReads(component, semantic).flatMap(({ prop, read }) => {
+		if (callOf(read, semantic)) return [];
+		for (const node of semantic.ancestors(read)) {
+			if (node.type === 'VariableDeclarator') return [prop];
+			if (isFunctionNode(node)) return [];
+		}
+		return [];
+	});
+}
+
+function propReads(
+	component: FunctionNode,
+	semantic: ModuleSemantics,
+): ReadonlyArray<{ readonly local: string; readonly prop: string; readonly read: Node }> {
 	return [...propBindings(component, semantic)].flatMap(([bindingId, prop]) =>
 		(semantic.bindings[bindingId]?.references ?? []).flatMap((reference) => {
 			if (reference.isWrite || reference.inTypePosition) return [];
-			const called = calledProp(
+			const read = readProp(
 				reference.node,
 				wholeProps(bindingId, component, semantic)
 					? EVERY_PROP
@@ -53,28 +78,23 @@ export function propCalls(
 						: prop,
 				semantic,
 			);
-			return called ? [{ local: reference.name, ...called }] : [];
+			return read ? [{ local: reference.name, ...read }] : [];
 		}),
 	);
 }
 
-// `isPicked(ink)` calls the prop a local holds; `props.isPicked(ink)` calls one member of the props object.
-function calledProp(
+// `isPicked` reads the prop a local holds; `props.isPicked` reads one member of the props object.
+function readProp(
 	reference: Node,
 	prop: string,
 	semantic: ModuleSemantics,
-): { readonly call: CallExpression; readonly prop: string } | null {
-	if (prop !== EVERY_PROP) {
-		const call = callOf(reference, semantic);
-		return call && { call, prop };
-	}
+): { readonly read: Node; readonly prop: string } | null {
+	if (prop !== EVERY_PROP) return { read: reference, prop };
 	const { value, parent } = usedAs(semantic, reference);
 	if (parent?.type !== 'MemberExpression' || parent.object !== value) return null;
 	const member = staticKey(parent.property, parent.computed);
 	// `props.hasOwnProperty('label')` is the object's own method, not a prop.
-	if (!member || member in Object.prototype) return null;
-	const call = callOf(parent, semantic);
-	return call && { call, prop: member };
+	return member && !(member in Object.prototype) ? { read: parent, prop: member } : null;
 }
 
 // The call whose callee a node is: `(isPicked)` and `isPicked!` are still `isPicked`.
