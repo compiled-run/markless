@@ -1449,7 +1449,7 @@ function captureSlot(
 			...(componentName ? { componentName } : {}),
 			...(declaration?.sourceSpan ? { declarationSpan: declaration.sourceSpan } : {}),
 		},
-		...(propName ? { propName } : {}),
+		...((propName ?? read.followedProp) ? { propName: propName ?? read.followedProp } : {}),
 		...(behaviorMayCall ? { mayCall: true as const } : {}),
 		...(propName &&
 		routePath.length === 0 &&
@@ -1605,6 +1605,22 @@ function resolvePropCaptureRoute(
 					...(edgeIndex < componentEdgePath.length - 1
 						? { ownerEdgeCount: edgeIndex }
 						: {}),
+				};
+			}
+			const follows = upstreamPropName && !deriveRead
+				? input.semanticGraph.graphBindings.find(
+						(binding) =>
+							binding.componentName === edge.parentComponentName && binding.followsProps?.includes(upstreamPropName),
+					)
+				: undefined;
+			if (follows) {
+				return {
+					kind: 'graph-reference',
+					componentEdgeId: terminalEdgeId,
+					componentEdgePath: edgePathIds,
+					graphNodeId: follows.id,
+					path: [...scoped.path, ...forwardedPath, ...readPath],
+					...(edgeIndex < componentEdgePath.length - 1 ? { ownerEdgeCount: edgeIndex } : {}),
 				};
 			}
 			if (upstreamPropName && scoped.bindingId) {

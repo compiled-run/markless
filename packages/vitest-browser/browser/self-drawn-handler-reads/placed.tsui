@@ -1,0 +1,41 @@
+import { state } from '@markless/core';
+import { Say } from './say.tsui';
+
+type Leaf = { id: string; kids: Leaf[] };
+const LEAVES: Leaf[] = [{ id: 'a', kids: [{ id: 'b', kids: [] }] }];
+
+function Here({ id, count, onSay }: { id: string; count: number; onSay: (text: string) => void }) @{
+	<button type="button" data-here={id} onClick={() => onSay(`here ${id} ${count}`)}>here</button>
+}
+
+function Between({ id, n, onSay }: { id: string; n: number; onSay: (text: string) => void }) @{
+	<Here id={id} count={n} onSay={onSay} />
+}
+
+// Its levels hold components of this file, one inside another, and one of another file.
+function Tree(props: { leaf: Leaf; count: number; onSay: (text: string) => void }) @{
+	<li>
+		<Say id={props.leaf.id} count={props.count} onSay={props.onSay} />
+		<Between id={props.leaf.id} n={props.count} onSay={props.onSay} />
+		<button type="button" data-own={props.leaf.id} onClick={() => props.onSay(`own ${props.leaf.id} ${props.count}`)}>own</button>
+		<ul>
+			@for (const kid of props.leaf.kids; key kid.id) {
+				<Tree leaf={kid} count={props.count} onSay={props.onSay} />
+			}
+		</ul>
+	</li>
+}
+
+export default function Placed() @{
+	let count = state(1);
+	let said = state('');
+	<main>
+		<button type="button" data-add onClick={() => count++}>add</button>
+		<ul>
+			@for (const leaf of LEAVES; key leaf.id) {
+				<Tree leaf={leaf} count={count} onSay={(text) => (said = text)} />
+			}
+		</ul>
+		<output>{said}</output>
+	</main>
+}

@@ -70,6 +70,7 @@ export type MutableSemanticGraphArtifact = {
 	authoredTexts?: import('../../authored-positions.ts').AuthoredTexts;
 	responseStatements?: ReadonlyArray<import('../../artifacts.ts').SemanticResponseStatement>;
 	awaitedInBody?: ReadonlyArray<import('../../artifacts.ts').AwaitedInBody>;
+	markupOutsideComponents?: ReadonlyArray<import('../../artifacts.ts').SemanticGraphDiagnostic>;
 	bodyStateChanges?: import('../../artifacts.ts').SemanticGraphArtifact['bodyStateChanges'];
 	componentEdges: SemanticComponentEdge[];
 	moduleImports: SemanticModuleImport[];
