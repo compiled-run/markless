@@ -4,15 +4,15 @@ import Pair from './pair.tsui';
 
 export default function Page() @{
 	let orders = state([
-		{ id: 1, paid: false, name: 'ann', notes: ['n1'], items: [] as string[] },
-		{ id: 2, paid: true, name: 'bob', notes: [] as string[], items: ['oil'] },
+		{ id: 1, paid: false, name: 'ann', mark: 'markless:rows', notes: ['n1'], items: [] as string[] },
+		{ id: 2, paid: true, name: 'bob', mark: 'markless:rows', notes: [] as string[], items: ['oil'] },
 	]);
 	<main>
 		<button data-item onClick={() => { orders[0].items.push('tea' + orders[0].items.length); orders[1].items.unshift('salt' + orders[1].items.length); }}>Item</button>
 		<button data-note onClick={() => { orders[0].notes.push('n2'); orders[1].notes.push('n3'); }}>Note</button>
 		<button data-paid onClick={() => { for (const order of orders) order.paid = !order.paid; }}>Paid</button>
 		<button data-empty onClick={() => { orders[1].items = []; }}>Empty</button>
-		<button data-row onClick={() => { orders.push({ id: 3, paid: true, name: 'cat', notes: ['n4'], items: ['rice'] }); }}>Row</button>
+		<button data-row onClick={() => { orders.push({ id: 3, paid: true, name: 'cat', mark: 'markless:rows', notes: ['n4'], items: ['rice'] }); }}>Row</button>
 		<ul>@for (const order of orders; key order.id) {
 			<li><Tag text={order.name} />@for (const item of order.items; key item) { <i>{item}</i> }@if (order.paid) { <s>paid</s> }</li>
 		}</ul>
@@ -40,5 +40,8 @@ export default function Page() @{
 		<aside>@for (const order of orders; key order.id) {
 			<p>@for (const item of order.items; key item) { <i>{item}</i> }@if (order.paid) { <s>paid</s> }</p>
 		}</aside>
+		<figure>@for (const order of orders; key order.id) {
+			<p>{order.mark}<Tag text={order.name} />@for (const item of order.items; key item) { <i>{item}</i> }@if (order.paid) { <s>paid</s> }</p>
+		}</figure>
 	</main>
 }

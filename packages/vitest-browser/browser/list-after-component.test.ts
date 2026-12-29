@@ -20,6 +20,8 @@ const lists: Record<string, (order: Orders[number]) => string> = {
 	section: ({ name, items }) => line(name, items, name),
 	nav: ({ name, items, paid }) => line(items, paid && 'paid', name),
 	aside: ({ items, paid }) => line(items, paid && 'paid'),
+	// Its rows start with a text spelled like the comment that marks where the list starts.
+	figure: ({ name, items, paid }) => line(name, items, paid && 'paid'),
 };
 const presses: Record<string, (orders: Orders) => void> = {
 	item: ([first, second]) => {

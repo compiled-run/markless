@@ -20,7 +20,7 @@ function countBefore(repeat: ResumeKeyedRepeatRecord, parent: ResumeDomElement):
 /** The nodes up to the comment right before the rows. */
 function beforeRows(parent: ResumeDomElement, { rowStartMark }: ResumeKeyedRepeatRecord): ResumeDomNode[] {
 	const nodes = Array.from(parent.childNodes ?? []),
-		marks = nodes.filter((node) => (node as { data?: string }).data === PROTOCOL_ROWS_START_COMMENT);
+		marks = nodes.filter((node) => node.nodeType === 8 && (node as { data?: string }).data === PROTOCOL_ROWS_START_COMMENT);
 	return nodes.slice(0, nodes.indexOf(marks[rowStartMark!]!) + 1);
 }
 
