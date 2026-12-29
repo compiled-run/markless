@@ -1,0 +1,47 @@
+import { state } from '@markless/core';
+import Tag from './tag.tsui';
+import Pair from './pair.tsui';
+
+export default function Page() @{
+	let orders = state([
+		{ id: 1, paid: false, name: 'ann', mark: 'markless:rows', notes: ['n1'], items: [] as string[] },
+		{ id: 2, paid: true, name: 'bob', mark: 'markless:rows', notes: [] as string[], items: ['oil'] },
+	]);
+	<main>
+		<button data-item onClick={() => { orders[0].items.push('tea' + orders[0].items.length); orders[1].items.unshift('salt' + orders[1].items.length); }}>Item</button>
+		<button data-note onClick={() => { orders[0].notes.push('n2'); orders[1].notes.push('n3'); }}>Note</button>
+		<button data-paid onClick={() => { for (const order of orders) order.paid = !order.paid; }}>Paid</button>
+		<button data-empty onClick={() => { orders[1].items = []; }}>Empty</button>
+		<button data-row onClick={() => { orders.push({ id: 3, paid: true, name: 'cat', mark: 'markless:rows', notes: ['n4'], items: ['rice'] }); }}>Row</button>
+		<ul>@for (const order of orders; key order.id) {
+			<li><Tag text={order.name} />@for (const item of order.items; key item) { <i>{item}</i> }@if (order.paid) { <s>paid</s> }</li>
+		}</ul>
+		<ol>@for (const order of orders; key order.id) {
+			<li><Pair text={order.name} on={order.paid} />@for (const item of order.items; key item) { <i>{item}</i> }@if (order.paid) { <s>paid</s> }</li>
+		}</ol>
+		<dl>@for (const order of orders; key order.id) {
+			<dd>@for (const note of order.notes; key note) { <em>{note}</em> }@for (const item of order.items; key item) { <i>{item}</i> }@if (order.paid) { <s>paid</s> }</dd>
+		}</dl>
+		<menu>@for (const order of orders; key order.id) {
+			<li>@for (const note of order.notes; key note) { <em>{note}</em> }<hr />@for (const item of order.items; key item) { <i>{item}</i> }<Tag text={order.name} /></li>
+		}</menu>
+		<section>@for (const order of orders; key order.id) {
+			<p><Tag text={order.name} />@for (const item of order.items; key item) { <i>{item}</i> }<Tag text={order.name} /></p>
+		}</section>
+		<table>@for (const order of orders; key order.id) {
+			<tbody>@for (const note of order.notes; key note) { <tr><td>{note}</td></tr> }@for (const item of order.items; key item) { <tr><td>{item}</td></tr> } @empty { <tr><td>none</td></tr> }@if (order.paid) { <tr><td>paid</td></tr> }</tbody>
+		}</table>
+		<article>@for (const order of orders; key order.id) {
+			<p><Tag text={order.name} />@for (const note of order.notes; key note) { <em>{note}</em> }<Tag text={order.name} />@for (const item of order.items; key item) { <i>{item}</i> }@if (order.paid) { <s>paid</s> }</p>
+		}</article>
+		<nav>@for (const order of orders; key order.id) {
+			<p>@for (const item of order.items; key item) { <i>{item}</i> }@if (order.paid) { <s>paid</s> }<Tag text={order.name} /></p>
+		}</nav>
+		<aside>@for (const order of orders; key order.id) {
+			<p>@for (const item of order.items; key item) { <i>{item}</i> }@if (order.paid) { <s>paid</s> }</p>
+		}</aside>
+		<figure>@for (const order of orders; key order.id) {
+			<p>{order.mark}<Tag text={order.name} />@for (const item of order.items; key item) { <i>{item}</i> }@if (order.paid) { <s>paid</s> }</p>
+		}</figure>
+	</main>
+}

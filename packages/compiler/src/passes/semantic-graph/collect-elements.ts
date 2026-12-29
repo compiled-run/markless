@@ -176,6 +176,7 @@ import {
 } from './render-local-inline.ts';
 import { collectGraphDependencies } from './collect-async.ts';
 import { statementFreeNames } from '../capture-semantics.ts';
+import { isDomPropertyBinding } from '../dom-properties.ts';
 import { readsShadowingRowItem, repeatRowBindsName } from './collect-repeat.ts';
 import {
 	createStyleConstResolver,
@@ -484,7 +485,7 @@ function writesItsText(host: JSXElement, hostNodeId: string, state: WalkState): 
 	const within = (at: number, span: { readonly start: number; readonly end: number }) => at >= span.start && at < span.end;
 	const written = state.graph.stateWrites.flatMap(({ target, targetSpan }) => {
 		if (!targetSpan || !spans.some((span) => within(targetSpan.start, span))) return [];
-		const binding = semantic.references.find(({ node }) => node.start === targetSpan.start)?.binding;
+		const binding = semantic.references.find(({ node }) => within(node.start, targetSpan))?.binding;
 		return binding ? [{ binding, path: splitStaticGraphPath(target).slice(1) }] : [];
 	});
 	return semantic.references.some(({ node, binding }) => {
@@ -2250,7 +2251,7 @@ function collectAttribute(
 			...templateReadSource(composite, expressionValue, state),
 			...(NATIVE_FACTS ? expressionField(expressionValue, state) : {}),
 			sourceSpan: sourceSpan(expressionValue, state.filename),
-			target: bindingTargetForAttribute(attributeName, state.currentStyleScopeClass),
+			target: bindingTargetForAttribute(attributeName, state.currentStyleScopeClass, ownerTagName ?? ''),
 			asyncBoundaryId: state.currentAsyncBoundaryId ?? undefined,
 			computedGraphNodeId: composite?.graphNodeId,
 			...unroutedReadNames(expressionValue, composite, state),
@@ -2322,7 +2323,7 @@ function collectStyleObjectAttribute(
 			hostNodeId,
 			source: expressionSource(usageNode, state.source),
 			sourceSpan: sourceSpan(usageNode, state.filename),
-			target: bindingTargetForAttribute('style', state.currentStyleScopeClass),
+			target: bindingTargetForAttribute('style', state.currentStyleScopeClass, ''),
 			asyncBoundaryId: state.currentAsyncBoundaryId ?? undefined,
 			computedGraphNodeId: composite?.graphNodeId,
 			...unroutedReadNames(usageNode, composite, state),
@@ -3010,6 +3011,7 @@ function staticAttributeKey(node: JSXElement): string | null {
 function bindingTargetForAttribute(
 	attributeName: string,
 	styleScopeClass: string | null,
+	tagName: string,
 ): SemanticTemplateBindingTarget {
 	// The runtime writes the whole class attribute, so a scoped module hands the
 	// writers its scope class to compose back in.
@@ -3019,7 +3021,7 @@ function bindingTargetForAttribute(
 			: { kind: 'class' };
 	if (attributeName === 'style') return { kind: 'style' };
 
-	if (isDomPropertyBindingName(attributeName)) {
+	if (isDomPropertyBinding(attributeName, tagName)) {
 		return {
 			kind: 'property',
 			name: attributeName,
@@ -3030,11 +3032,6 @@ function bindingTargetForAttribute(
 		kind: 'attribute',
 		name: attributeName,
 	};
-}
-
-/** A name whose attribute only sets where a control starts: what it shows later is its property. */
-export function isDomPropertyBindingName(attributeName: string): boolean {
-	return attributeName === 'value' || attributeName === 'checked' || attributeName === 'selected';
 }
 
 /**

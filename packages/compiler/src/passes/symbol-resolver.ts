@@ -280,7 +280,6 @@ export function planSymbolResolver(input: SymbolResolverInput): SymbolResolverPl
 				kind: 'callback-prop',
 				componentEdgeId: edge.id,
 				propName: prop.name,
-				...('relays' in prop && prop.relays ? { relays: prop.relays } : {}),
 				...(prop.answersValue ? { answersValue: true as const } : {}),
 				source,
 				sourceSpan: prop.sourceSpan,
@@ -304,6 +303,7 @@ export function planSymbolResolver(input: SymbolResolverInput): SymbolResolverPl
 				...(catchRunnerGraphNodeId ? { catchRunnerGraphNodeId } : {}),
 				// The field a callback hears of is another file's, so what it shows is unknown.
 				...(prop.fieldReads ? { seesFieldAtEvent: true as const, notesFieldWrites: true as const } : {}),
+				...(prop.handsBack ? { handsBack: prop.handsBack } : {}),
 			});
 		}
 	}

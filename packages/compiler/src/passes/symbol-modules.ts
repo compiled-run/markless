@@ -4486,7 +4486,7 @@ function rewriteDeriveReads(
 		const dependency = matchingDependency(node, dependencies, wrappedSource);
 		if (!dependency) return null;
 		bound ??= localNameStarts(wrappedSource);
-		return bound.has(readRoot(node).start) ? null : deriveReadNode(dependency, captureSlots);
+		return bound.has(readRoot(node).start) ? null : deriveReadNode(dependency, dependencies, captureSlots);
 	};
 
 	for (const statement of statements)
@@ -4629,8 +4629,19 @@ function captureSlotReadNode(slot: CaptureSlot): Expression {
 
 function deriveReadNode(
 	dependency: SemanticGraphDependency,
+	dependencies: ReadonlyArray<SemanticGraphDependency>,
 	captureSlots: ReadonlyArray<CaptureSlot>,
 ): Expression {
+	if (dependency.path[0] === SSR_CALLBACKS_PROP_NAME) {
+		const others = dependencies.filter((other) => other !== dependency);
+		const itself = others.find((other) => other.source === dependency.source)!;
+		// One value for every read, so a callback equals itself.
+		return conditionalNode(
+			graphReadCall({ callee: 'context.graph.read', graphNodeId: dependency.graphNodeId, path: dependency.path }),
+			memberChainNode('Function.prototype'),
+			deriveReadNode(itself, others, captureSlots),
+		);
+	}
 	const slot = captureSlots.find((candidate) => captureSlotMatchesRead(candidate, dependency));
 	if (slot) {
 		return captureSlotReadNode(slot);
@@ -6689,6 +6700,15 @@ export function buildEventHandlerEmission(
 						}),
 					]
 				: []),
+			...(symbol.kind === 'callback-prop' && symbol.handsBack
+				? [
+						moduleImportNode({
+							kind: 'named' as const,
+							localName: HANDS_BACK_FN,
+							source: '@markless/web/fns/hands-back',
+						}),
+					]
+				: []),
 			...(symbol.kind === 'event-handler' && symbol.fieldFollows
 				? [
 						moduleImportNode({
@@ -6735,7 +6755,6 @@ export function buildEventHandlerEmission(
 					? callNode(identifierNode(LEVEL_CALLS_FN), [
 							stringArrayNode(levelCalls),
 							identifierNode(LEVEL_RUN),
-							...(symbol.kind === 'callback-prop' && symbol.relays ? [literalNode(symbol.relays)] : []),
 						])
 					: undefined,
 				exportName,
@@ -6967,7 +6986,8 @@ function wrappedHandlerFunctionNode(
 ): FunctionDeclaration {
 	const submitsOnce = symbol.kind === 'event-handler' && symbol.submitsOnce;
 	const follows = symbol.kind === 'event-handler' ? symbol.fieldFollows : undefined;
-	if (!symbol.seesFieldAtEvent && !submitsOnce && !follows)
+	const handsBack = symbol.kind === 'callback-prop' ? symbol.handsBack : undefined;
+	if (!symbol.seesFieldAtEvent && !submitsOnce && !follows && !handsBack)
 		return eventHandlerFunctionNode(name, isAsync, statements, symbol);
 	const context = identifierNode('context');
 	const followed = follows
@@ -6976,7 +6996,9 @@ function wrappedHandlerFunctionNode(
 				literalNode(follows.property),
 				jsonValueNode(follows.graphNodeIds),
 			])
-		: context;
+		: handsBack
+			? callNode(identifierNode(HANDS_BACK_FN), [context, jsonValueNode(handsBack.states), ...(handsBack.computeds.length ? [jsonValueNode(handsBack.computeds)] : [])])
+			: context;
 	const typed =
 		symbol.kind === 'event-handler' && symbol.rowNumberField
 			? callNode(identifierNode(ROW_NUMBER_FIELD_FN), [followed])
@@ -8332,6 +8354,7 @@ const ROW_ITEM_PATH_FN = 'marklessRowItemPath';
 const WRITE_THROUGH_FN = 'marklessWriteThrough';
 const OBJECT_ASSIGN_FN = 'marklessObjectAssign';
 const ELEMENT_PATH_FN = 'marklessElementPath';
+const HANDS_BACK_FN = 'marklessHandsBack';
 const CHANGED_FN = 'marklessChanged';
 const AFTER_NAVIGATE_FN = 'marklessAfterNavigate';
 const ROUTER_NAVIGATE_FN = 'marklessRouterNavigate';

@@ -91,6 +91,8 @@ function createEarlyPolicy(hostAttribute: string): EarlyPolicy {
 		};
 		return () => {
 			if (kept) return;
+			// The repeat leaves the page, so whoever reads this press later must not take it for cancelled.
+			Object.defineProperty(event, 'defaultPrevented', { value: false });
 			// The handlers have this press already; only the browser's own action is still due.
 			const unseen = (again: Event) => again.stopImmediatePropagation();
 			addEventListener(type, unseen, true);

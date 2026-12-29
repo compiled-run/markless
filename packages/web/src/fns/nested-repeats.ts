@@ -61,7 +61,7 @@ export function wireNestedRepeats(
 	for (const repeat of new Map([...(input.pageRepeats ?? []), ...repeats].map((each) => [each.id, each])).values()) {
 		const at = repeat.enclosingRow;
 		if (!at) continue;
-		if (!countBefore && repeat.rowStartSteps !== undefined)
+		if (!countBefore && repeat.rowStartMark !== undefined)
 			return (globalThis as typeof globalThis & { readonly __marklessRowParts: { readonly textBeside: () => Promise<TextBeside> } })
 				.__marklessRowParts.textBeside()
 				.then((rows) => ((countBefore = rows.countBefore), wireNestedRepeats(input, rowComponentHost)));

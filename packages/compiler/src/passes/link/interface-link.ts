@@ -144,7 +144,8 @@ function interfaceHashOf(value: ModuleGraphInterfaceArtifact | undefined): strin
  * left out, so an edit inside a child's own markup keeps reusing the parent the
  * way it always has. A parent that inlined that markup into an `@if` flip picks
  * the new markup up when it next compiles. The first-use reach is planner-only
- * build data, so it is left out for the same reason.
+ * build data, so it is left out for the same reason, and so are the lines a
+ * nesting warning names.
  */
 function hashedInterface(value: ModuleGraphInterfaceArtifact | undefined): unknown {
 	if (!value) return null;
@@ -153,7 +154,7 @@ function hashedInterface(value: ModuleGraphInterfaceArtifact | undefined): unkno
 		render: {
 			...value.render,
 			components: value.render.components.map(
-				({ armMaterial: _armMaterial, firstUseReach: _firstUseReach, ...rest }) => rest,
+				({ armMaterial: _armMaterial, firstUseReach: _firstUseReach, nestingPlaces: _nestingPlaces, ...rest }) => rest,
 			),
 		},
 	};

@@ -765,6 +765,18 @@ marks such handlers (`fieldFollows`), and only they load
 button's own value, cannot refuse and is not marked. Validated by
 `packages/vitest-browser/browser/field-follows`.
 
+A component may keep a copy of a value it is handed and change that copy before it
+calls back, as the field and box parts of `@markless/ui` do. When the callback
+writes the state its component is handed and leaves it as it was, the write still
+counts as a change to that state, so the component takes the page's value again.
+The build marks such callbacks (`handsBack`), and only they load
+`@markless/web/fns/hands-back`; one that stores its argument as it is cannot
+refuse and is not marked. Neither is a write made after the callback returned, in an
+async function or one it only hands on (to `setTimeout`, say), which may answer older
+text; in a marked callback such a write changes the state and announces nothing more. A computed the component is handed is told again only when the write left the
+part it is handed as it was. A callback that writes nothing leaves the component's copy. Validated by `packages/web/test/hands-back.test.ts` and
+`packages/router/test/vite/typing-into-fields.test.ts`.
+
 Choosing a radio button unchecks the one before it without an event, and that
 one's handler still finds it checked.
 
@@ -977,7 +989,9 @@ the hosts around it would do as well: a plain `onClick` inside a link whose own
 handler calls `preventDefault()` is served with `p`. Two policies join into one,
 in which the outer one counts only where the inner one let the event through. An
 event host inside a streamed arm gets the policy of a host around the arm in its
-own event record. So a page without such nesting is served unchanged, and no
+own event record, and the rows of its lists get theirs as marks beside a table the
+arm brings (`rowPolicies`). A guard that reads state is answered in a streamed arm
+only when the page around it serves one too. So a page without such nesting is served unchanged, and no
 script on any page knows about it. Not joined: the check of a form sent in
 place, a host another system owns, and an event that never reaches the outer
 element (`cancel`, `invalid`, `beforetoggle`). Validated by

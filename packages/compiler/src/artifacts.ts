@@ -470,6 +470,9 @@ export type SemanticComponentPropDeclaration = {
 	readonly sourceSpan: SourceSpan;
 };
 
+/** What a callback prop hands back to its component: the states it writes, and the computeds over them that it is handed, each with the path handed. */
+export type HandsBack = { readonly states: ReadonlyArray<string>; readonly computeds: ReadonlyArray<ReadonlyArray<string>> };
+
 export type SemanticComponentPropBinding =
 	| {
 			readonly name: string;
@@ -499,6 +502,8 @@ export type SemanticComponentPropBinding =
 			readonly nativeParameters?: ReadonlyArray<string>;
 			/** An opaque prop's value as a tree, collected for native builds only (`nativeFacts`). */
 			readonly nativeExpression?: SemanticExpression;
+			/** The states this callback writes that its component is also handed, where it may store something else than its argument. */
+			readonly handsBack?: HandsBack;
 			// `@catch (error, reset)` reset names a callback prop's own source calls, with the boundary each resets.
 			readonly catchResets?: ReadonlyArray<{
 				readonly name: string;
@@ -509,7 +514,7 @@ export type SemanticComponentPropBinding =
 			readonly returnsPromise?: true;
 			// A callback the compiler wrote around a prop its composer received through a props spread: the read no authored span holds.
 			readonly relayedRead?: LoweredStateRead;
-			/** The received prop such a callback hands on. */
+			/** The received prop such a callback hands on, where a component below tells whether it was given: with none received, none is handed on. */
 			readonly relays?: string;
 			// An opaque prop that is plain constant data: the render still runs the
 			// expression, and browser code reads this value instead.
@@ -625,6 +630,8 @@ export type SemanticComponentEdge = SemanticAsyncArmPlacement & {
 	/** Which arm of each enclosing @if/@switch the edge sits in, outermost first. */
 	readonly branchArms?: ReadonlyArray<SemanticBranchArm>;
 	readonly keyedRepeatScopeIds: ReadonlyArray<string>;
+	/** It hands on a callback its parent received to a child that tells whether one was given. */
+	readonly handsTestedCallback?: true;
 };
 
 // Present when the component renders inside an @try: its graph-reference props are boundary
@@ -854,6 +861,22 @@ export type ModuleGraphInterfaceOwnId = readonly [
 	redrawn?: true,
 ];
 
+/** The line an element is written on, and its file when that is not the interface's own. */
+export type ModuleGraphInterfaceElementPlace = readonly [line: number, filename?: string];
+
+/** The elements of a component that decide whether a browser keeps it, or its `{children}`, where they are placed. */
+export type ModuleGraphInterfaceNesting = {
+	/** By a kind of outer element: the first element a browser would take out of it, and whether that is a top level one. */
+	readonly breaksIn?: Readonly<Record<string, readonly [tag: string, root?: true]>>;
+	/** The elements around `{children}`, nearest first; absent when they have no one place that is always drawn. */
+	readonly childrenIn?: ReadonlyArray<string>;
+};
+
+export type ModuleGraphInterfaceNestingPlaces = {
+	readonly breaksIn?: Readonly<Record<string, ModuleGraphInterfaceElementPlace>>;
+	readonly childrenIn?: ReadonlyArray<ModuleGraphInterfaceElementPlace>;
+};
+
 export type ModuleGraphInterfaceArtifact = {
 	readonly passId: 'module-graph-interface';
 	readonly filename: string;
@@ -923,6 +946,9 @@ export type ModuleGraphInterfaceArtifact = {
 			readonly projection?: ModuleGraphInterfaceProjection;
 			/** The component renders its `{children}` whenever it renders; absent reads as not always. */
 			readonly childrenAlwaysRendered?: true;
+			readonly nesting?: ModuleGraphInterfaceNesting;
+			/** Where the elements of `nesting` are written; an importer is not compiled again when only this changes. */
+			readonly nestingPlaces?: ModuleGraphInterfaceNestingPlaces;
 			readonly spreadHosts?: ReadonlyArray<ModuleGraphInterfaceSpreadHost>;
 			/** Props the component hands to an event as is, in its own markup or through a child it passes them on to. */
 			readonly relayedProps?: ReadonlyArray<string>;
@@ -932,6 +958,8 @@ export type ModuleGraphInterfaceArtifact = {
 			readonly calledProps?: Readonly<Record<string, number>>;
 			/** Callback props found by id, by a component that renders itself or one that hands them to it, each with the most arguments a call passes. */
 			readonly levelCallbackProps?: Readonly<Record<string, number>>;
+			/** Callback props whose absence matters, to a test or to a level's call, in this component or one it hands them to. */
+			readonly testedCallbackProps?: ReadonlyArray<string>;
 			readonly armMaterial?: ModuleGraphInterfaceArmMaterial;
 			/** The paths any code reads of each prop (an empty path reads it whole; a prop not listed is never read); absent when unknown. */
 			readonly propReads?: Readonly<Record<string, ReadonlyArray<ReadonlyArray<string>>>>;
@@ -1732,6 +1760,7 @@ export type SemanticGraphDiagnostic = CompilerDiagnostic & {
 		| 'MARKLESS_CATCH_ERROR_FIELD_LOST'
 		| 'MARKLESS_BARE_ARM_INTERPOLATION'
 		| 'MARKLESS_TEMPLATE_AS_VALUE'
+		| 'MARKLESS_ELEMENTS_OUTSIDE_COMPONENT'
 		| 'MARKLESS_SUBMODULE_UNSUPPORTED'
 		| 'MARKLESS_COMPONENT_BLOCK_SPELLING'
 		| 'MARKLESS_COMPONENT_TAG_UNRESOLVED'
@@ -1744,6 +1773,7 @@ export type SemanticGraphDiagnostic = CompilerDiagnostic & {
 		| 'MARKLESS_BODY_CHANGE_NOT_REPEATED'
 		| 'MARKLESS_TIMER_IN_BODY'
 		| 'MARKLESS_PAGE_TITLE_IGNORED'
+		| 'MARKLESS_ELEMENT_NESTING_BROKEN'
 		| 'MARKLESS_SHARED_SETTER_UNSUPPORTED'
 		| 'MARKLESS_SHARED_THIS_UNSUPPORTED'
 		| 'MARKLESS_SHARED_IMPORT_UNKNOWN'
@@ -1813,7 +1843,10 @@ export type CompoundAssignmentOperator = Exclude<AssignmentOperator, '='>;
 export type PlainValue = { readonly value?: string | number | boolean | null };
 
 export type SemanticStateWrite = {
+	/** The path written, without the casts, `!` and parentheses the code may put in it. */
 	readonly target: string;
+	/** The target as the code spells it, where that differs. */
+	readonly authoredTarget?: string;
 	readonly sharedDefinitionId?: string;
 	readonly targetSpan?: SourceSpan;
 	readonly writeScope?: 'component' | 'handler' | 'helper' | 'computed' | 'module';
@@ -2591,6 +2624,8 @@ export type SemanticMarkupSlot = SemanticMarkupLocatedSlot &
 				readonly textBeside?: 'after' | 'around';
 				/** Text stands in front of the list and its `@empty` content. */
 				readonly emptyAfterText?: true;
+				/** Which of its parent's rows-start comments stands before a list whose rows no count of elements finds. */
+				readonly rowStartMark?: number;
 		  }
 		| {
 				readonly kind: 'async';
@@ -2816,6 +2851,8 @@ export type SemanticGraphArtifact = {
 		readonly keywordSpan?: SourceSpan;
 	}>;
 	readonly branchSites: ReadonlyArray<SemanticBranchSite>;
+	/** Per component, the callback props its tests and computeds read as values: each reads the id its caller handed it. */
+	readonly callbackTests?: Readonly<Record<string, ReadonlyArray<string>>>;
 	/** What code can read of each async value a component settles; the served payload carries only that. Omitted when the module has none. */
 	readonly servedValueReads?: ReadonlyArray<SemanticServedValueRead>;
 	readonly markup: SemanticMarkupArtifact;
@@ -2882,8 +2919,8 @@ export type RenderDataRepeat = {
 	// Set only when the start is unknown: how many element children of the parent follow the rows.
 	readonly rowEndOffset?: number;
 	readonly textBeside?: 'after' | 'around';
-	// Set only for a list inside a row with both of those unknown: the elements and @if or @try blocks before its rows.
-	readonly rowStartSteps?: number;
+	// Set only for a list inside a row with both of those unknown: which of its parent's rows-start comments is its own.
+	readonly rowStartMark?: number;
 	readonly emptyAfterText?: true;
 	readonly parentPath?: ReadonlyArray<number>;
 	readonly classWrites?: ReadonlyArray<PublicRenderPlanClassWrite>;
@@ -3341,8 +3378,6 @@ export type PlannedSymbol =
 			readonly kind: 'callback-prop';
 			readonly componentEdgeId: string;
 			readonly propName: string;
-			/** The received prop a callback the compiler wrote hands on. */
-			readonly relays?: string;
 			/** Planned for a prop's `handlerValue`, not a function the author passed. */
 			readonly answersValue?: true;
 			readonly source: string;
@@ -3369,6 +3404,8 @@ export type PlannedSymbol =
 			readonly seesFieldAtEvent?: true;
 			/** And notes its event on the states it writes. */
 			readonly notesFieldWrites?: true;
+			/** A write to one of these states counts as a change to what its component was handed, even one that leaves it as it was. */
+			readonly handsBack?: HandsBack;
 			/** `ExtractedCaptureSymbol.levelRows`. */
 			readonly levelRows?: LevelRows;
 	  }
@@ -3738,6 +3775,8 @@ export type CaptureSlot = {
 	readonly propName?: string;
 	/** An attach behavior calls this prop, or passes it to a call that may. */
 	readonly mayCall?: true;
+	/** A computed finds a callback here by its id, and reads the prop itself for a plain value alone. */
+	readonly toldById?: true;
 	/** A callback prop of a component that renders itself: each level finds the one it was given in its own props. */
 	readonly levelCallback?: true;
 	/** The slot's component is exported: its uses in this file are not all of them, and another module's passes its own value. */
@@ -4081,6 +4120,8 @@ export type RuntimeDemandMapArtifact = {
 	readonly nestedRowCollections?: true;
 	/** A component in a `@for` row of this module is handed a value that also reads page state, so the app's browser runtime must compare such values; absent otherwise. */
 	readonly rowPropValues?: true;
+	/** A component of this module hands on a callback it may not have received to one that tells the difference; absent otherwise. */
+	readonly relayedCallbacks?: true;
 	/** An element in a `@for` row of this module has `attach`, so the app's browser runtime must run row behaviors; absent otherwise. */
 	readonly rowBehaviors?: true;
 	/** An `@if`, `@switch` or `@try` arm of this module that the browser renders holds a component that seeds a `shared()` instance, so the parts rendered with it must read that seed; absent otherwise. */

@@ -313,17 +313,32 @@ function lowerModuleStorageDeclaration(
 		);
 }
 
+/** The props a component's tests see: a callback prop is a function there exactly when its caller handed one. */
+export function propsWithGivenCallbacks(
+	props: string,
+	callbackTests: ReadonlyArray<string> | undefined,
+): string | undefined {
+	if (!callbackTests?.length) return undefined;
+	const given = callbackTests.map((name) => {
+		const key = JSON.stringify(name);
+		return `...(${props}?.${SSR_CALLBACKS_PROP_NAME}?.[${key}] && { ${key}: Function.prototype })`;
+	});
+	return `{ ...${props}, ${given.join(', ')} }`;
+}
+
 export function destructureProps(
 	propNames: ReadonlyArray<string>,
 	component: FunctionNode,
 	source: string,
 	filename = 'module.tsui',
+	callbackTests: ReadonlyArray<string> = [],
 ): string | null {
 	if (propNames.length === 0) return null;
 	const param = component.params[0];
-	if (param?.type === 'Identifier') return `	const ${param.name} = marklessSsrProps ?? {};`;
+	const props = propsWithGivenCallbacks('marklessSsrProps', callbackTests) ?? 'marklessSsrProps ?? {}';
+	if (param?.type === 'Identifier') return `	const ${param.name} = ${props};`;
 	if (param?.type !== 'ObjectPattern') {
-		return `	const { ${propNames.join(', ')} } = marklessSsrProps ?? {};`;
+		return `	const { ${propNames.join(', ')} } = ${props};`;
 	}
 
 	const bindings = param.properties.flatMap((property) => {
@@ -357,7 +372,7 @@ export function destructureProps(
 			return [`${key.name}: ${local.name}${defaultSource}`];
 		return [`${fallback}${defaultSource}`];
 	});
-	return `	const { ${bindings.join(', ')} } = marklessSsrProps ?? {};`;
+	return `	const { ${bindings.join(', ')} } = ${props};`;
 }
 
 // Page props live in the runtime graph under one cell, `prop:props`, however the
@@ -656,6 +671,20 @@ export function isPageSpaceGraphNodeId(graphNodeId: string): boolean {
 	return graphNodeId.startsWith('shared:') || graphNodeId.startsWith('storage:');
 }
 
+/** Whether a node is one for the whole page: shared() or storage(), but not a widget's own. */
+export function sharedPageNodes(
+	input: PublicRenderModuleInput,
+): (graphNodeId: string) => boolean {
+	const subtreeDefinitionIds = new Set(
+		input.semanticGraph.sharedDefinitions.flatMap((definition) =>
+			definition.scope === 'subtree' ? [definition.id] : [],
+		),
+	);
+	return (graphNodeId) =>
+		isPageSpaceGraphNodeId(graphNodeId) &&
+		!subtreeDefinitionIds.has(graphNodeId.slice(0, graphNodeId.lastIndexOf('/')));
+}
+
 /**
  * The collection every `@for` in a set of chunks reads.
  *
@@ -770,14 +799,7 @@ export function componentOwnedStateNodes(
 		input.semanticGraph,
 	);
 	// The module root may not be on the page, so a component reading a node no widget roots carries it too.
-	const subtreeDefinitionIds = new Set(
-		input.semanticGraph.sharedDefinitions.flatMap((definition) =>
-			definition.scope === 'subtree' ? [definition.id] : [],
-		),
-	);
-	const isSharedPageNode = (graphNodeId: string) =>
-		isPageSpaceGraphNodeId(graphNodeId) &&
-		!subtreeDefinitionIds.has(graphNodeId.slice(0, graphNodeId.lastIndexOf('/')));
+	const isSharedPageNode = sharedPageNodes(input);
 	const usedGraphNodeIds = graphReadClosure(
 		exportedComponentUses(input, componentName),
 		input.semanticGraph,
