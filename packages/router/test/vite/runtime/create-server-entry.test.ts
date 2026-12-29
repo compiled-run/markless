@@ -1161,6 +1161,28 @@ describe('server entry rendering', () => {
 		errorSpy.mockRestore();
 	});
 
+	it('names the address of a page that failed to render in the log', async () => {
+		const errorSpy = vi.spyOn(console, 'error').mockImplementation(() => {});
+		const failure = new Error('primary render failed');
+		const entry = createServerEntry({
+			dev: false,
+			documentModuleLoader: undefined,
+			pageModuleLoaders: {
+				'pages/shop/[id].tsui': async () => {
+					throw failure;
+				},
+			},
+			routeFileIds: ['/pages/shop/[id].tsui'],
+		});
+
+		await entry.fetch(new Request('http://markless-router.test/shop/7?sort=name'));
+
+		expect(errorSpy.mock.calls).toEqual([
+			['[markless-router] page render failed on /shop/7?sort=name:', failure],
+		]);
+		errorSpy.mockRestore();
+	});
+
 	it('returns a useful 500 body when a matched page is not a Markless artifact', async () => {
 		const entry = createServerEntry({
 			documentModuleLoader: undefined,

@@ -415,7 +415,7 @@ export function createServerEntry(options: ServerEntryOptions) {
 			return await renderPage(url, match.route.file, match.params, 200, fragment, request);
 		} catch (error) {
 			// Surface the stack: a silent 500 hid the async-renderSsr break.
-			console.error('[markless-router] page render failed:', error);
+			console.error(`[markless-router] page render failed on ${url.pathname}${url.search}:`, error);
 			if (options.dev) {
 				return renderDevelopmentError(url, error);
 			}
