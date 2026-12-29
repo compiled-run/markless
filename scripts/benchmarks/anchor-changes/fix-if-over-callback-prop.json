@@ -1,0 +1,28 @@
+{
+	"changes": [
+		{
+			"surface": "perf-guards",
+			"path": [
+				"loadWeight",
+				"linux-x64",
+				"docs / scroll",
+				"jsGzipBytes"
+			],
+			"delta": 1300,
+			"reason": "the playground's compiler gives a component that renders itself one computed for the props its handlers read",
+			"date": "2026-12-29"
+		},
+		{
+			"surface": "perf-guards",
+			"path": [
+				"loadWeight",
+				"linux-x64",
+				"docs /concepts/state scroll",
+				"jsGzipBytes"
+			],
+			"delta": 1300,
+			"reason": "the playground's compiler gives a component that renders itself one computed for the props its handlers read",
+			"date": "2026-12-29"
+		}
+	]
+}

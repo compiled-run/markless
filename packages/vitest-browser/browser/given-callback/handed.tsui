@@ -1,0 +1,58 @@
+import { state } from '@markless/core';
+import { Negated, Plain, Whole, type Card } from './cards.tsui';
+
+export function Handed({ name, onPick }: Card) @{
+	<section>
+		@if (onPick) {
+			<em data-says={name}>given</em>
+		} @else {
+			<em data-says={name}>missing</em>
+		}
+		<Whole name={`handed ${name}`} onPick={onPick} />
+	</section>
+}
+
+export function Untested({ name, onPick }: Card) @{
+	<section>
+		<Handed name={`through ${name}`} onPick={onPick} />
+	</section>
+}
+
+export function Spread(props: Card) @{
+	<section>
+		<Whole {...props} name={`spread ${props.name}`} />
+	</section>
+}
+
+export function Rest({ name, ...rest }: Card) @{
+	<section>
+		<Plain name={`rest ${name}`} {...rest} />
+	</section>
+}
+
+export function Late({ name, onPick }: Card) @{
+	let open = state(false);
+	<section>
+		<b data-late={name} onClick={() => (open = true)}></b>
+		@if (open) {
+			<Negated name={`late ${name}`} onPick={onPick} />
+		}
+	</section>
+}
+
+export type Leaf = { id: string; kids: Leaf[] };
+
+export function Tree({ leaf, onPick }: { leaf: Leaf; onPick?: (id: string) => void }) @{
+	<div>
+		<p data-card={`tree ${leaf.id}`}>
+			@if (onPick) {
+				<button type="button" onClick={() => onPick?.(leaf.id)}>pick</button>
+			} @else {
+				<i>none</i>
+			}
+		</p>
+		@for (const kid of leaf.kids; key kid.id) {
+			<Tree leaf={kid} onPick={onPick} />
+		}
+	</div>
+}

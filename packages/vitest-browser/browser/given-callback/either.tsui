@@ -1,0 +1,61 @@
+import { computed, state } from '@markless/core';
+import { Plain, type Card } from './cards.tsui';
+
+type Action = string | ((name: string) => void);
+const describe = (props: Card) => `${props.name} ${'onPick' in props ? 'has one' : 'has none'}`;
+
+export function Either({ name, action, count }: { name: string; action: Action; count: number }) @{
+	const label = computed(() => {
+		const saved = action;
+		return `${typeof action === 'string' ? action : typeof action} ${saved === action} ${count}`;
+	});
+	<p data-either={name}>
+		<button type="button" title={action ? 'some' : 'none'} onClick={() => { if (typeof action === 'function') action(name); }}>{label}</button>
+		@if (action) {
+			<b>some</b>
+		} @else {
+			<b>none</b>
+		}
+	</p>
+}
+
+export function Described(props: Card) @{
+	const has = Boolean(props.onPick);
+	const text = describe(props);
+	<p data-described={props.name}>
+		<b>{text}</b>
+		<i>{has ? 'given' : 'not given'}</i>
+		<button type="button" onClick={() => props.onPick?.(props.name)}>pick</button>
+	</p>
+}
+
+function Boxed({ card }: { card: Card }) @{
+	<section>
+		<Plain {...card} />
+	</section>
+}
+
+export default function EitherPage() @{
+	let on = state(true);
+	let count = state(1);
+	let late = state(false);
+	let said = state('');
+	<main>
+		<button type="button" data-flip onClick={() => { on = !on; count++; }}>flip</button>
+		<button type="button" data-late onClick={() => (late = true)}>late</button>
+		<Either name="text" action="Delete" count={count} />
+		<Either name="callback" action={(name) => (said = name)} count={count} />
+		<Either name="state" action={on ? 'Delete' : ''} count={count} />
+		<Described name="given" onPick={(name) => (said = name)} />
+		<Described name="none" />
+		<Boxed card={{ name: 'boxed' }} />
+		@if (late) {
+			<div>
+				<Either name="late state" action={on ? 'Delete' : ''} count={count} />
+				<Described name="late given" onPick={(name) => (said = name)} />
+				<Described name="late none" />
+			</div>
+		}
+		<output>{said}</output>
+	</main>
+}

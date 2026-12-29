@@ -1,0 +1,6 @@
+export default function Pair({ text, on }: { text: string; on: boolean }) @{
+	<>
+		<b>{text}</b>
+		@if (on) { <u>on</u> }
+	</>
+}
