@@ -310,7 +310,8 @@ export function wireKeyedRepeats(
 		input.storeContainerSubscription(() => shown.get(repeat.id) === onScreen && shown.delete(repeat.id));
 		if (!repeat.collectionGraphNodeId || repeat.fixed) continue;
 		const apply = (mint: RowMint | undefined): void => {
-			if (hidden()) return;
+			// Row code can arrive after a swap kept the parent for the next page.
+			if (hidden() || shown.get(repeat.id) !== onScreen) return;
 			const graph = mint?.shownRowGraph?.(input.graph, repeat, rowSlotReads(repeat)) ?? input.graph;
 			if (!graph) return;
 			applyKeyedRepeatRowOrder(
@@ -582,9 +583,7 @@ function applyKeyedRepeatRowOrder(
 		spliceDomOrderCensus(census, placed ? currentNodes : left, placed ? nextRows.flatMap(rowNodes) : []);
 	if (nextRows.length > 0 || arm.mounted || !repeat.emptyArm || !mint) return;
 	const nodes = mint.renderEmptyArm(parent, repeat, graph, arm);
-	const armAnchor =
-		rangeEnd ?? rowsAnchor(parent, repeat) ?? elementChildren(parent).slice(rowsFrom(parent, repeat))[0];
-	for (const node of nodes) insertRepeatNode(mutableParent, node, armAnchor);
+	for (const node of nodes) insertRepeatNode(mutableParent, node, anchor);
 	arm.mounted = true;
 	arm.nodes = nodes;
 	if (census) spliceDomOrderCensus(census, [], nodes);

@@ -91,7 +91,7 @@ test('a page in a pnpm-strict app loads the runtime helpers a dependency compone
 			logLevel: 'error',
 			plugins: [markless({ executionLog: 'never' })],
 			resolve: { alias: aliasesWithBareRuntimeHelpers() },
-			server: { middlewareMode: true, ws: false },
+			server: { middlewareMode: true, ws: false, watch: null },
 		});
 		const ssr = server.environments.ssr;
 

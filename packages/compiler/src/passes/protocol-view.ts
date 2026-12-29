@@ -695,7 +695,7 @@ function keyedRepeatRecords(input: ProtocolViewPayloadInput) {
 		if (
 			!render ||
 			(positionKeyed && liveRowComponentMint(input, repeat, render) !== null) ||
-			(render.rowStartOffset === 'unknown' && render.rowEndOffset === undefined) ||
+			rowsUnplaced(render) ||
 			!(render.rowRange || rowRootsOneElement(input, render)) ||
 			enclosingRow === null
 		)
@@ -830,6 +830,7 @@ function keyedRepeatRecords(input: ProtocolViewPayloadInput) {
 					: {}),
 				...(render.rowEndOffset !== undefined ? { rowEndOffset: render.rowEndOffset } : {}),
 				...(render.textBeside ? { textBeside: render.textBeside } : {}),
+				...(render.rowStartSteps !== undefined ? { rowStartSteps: render.rowStartSteps } : {}),
 				...(render.rowRange ? { rowRange: true as const } : {}),
 				...built,
 				...(indexName &&
@@ -847,6 +848,14 @@ function keyedRepeatRecords(input: ProtocolViewPayloadInput) {
 			},
 		];
 	});
+}
+
+function rowsUnplaced(render: RenderDataArtifact['repeats'][number]): boolean {
+	return (
+		render.rowStartOffset === 'unknown' &&
+		render.rowEndOffset === undefined &&
+		render.rowStartSteps === undefined
+	);
 }
 
 // A served page marks every row host whose event carries a policy, which needs the rows' end as well as their start.
@@ -1149,6 +1158,7 @@ function mintableEmptyArm(
 		? {
 				emptyArm: {
 					html,
+					...(render.emptyAfterText ? { afterText: true as const } : {}),
 					...(textSlots.length > 0 ? { textSlots } : {}),
 					...(attributeSlots.length > 0 ? { attributeSlots } : {}),
 				},
@@ -1248,15 +1258,24 @@ function mintableRowTemplate(
 				)
 			: null);
 	const branchSlots: Array<RowTemplateBranchSlot> = [];
-	// A component row is only ever patched, and a patch writes a whole run of text.
+	const servedOnlyRows = (slot: SemanticMarkupSlot): boolean =>
+		slot.kind === 'repeat' &&
+		!nestedRepeatMints(input, render, slot.repeatId) &&
+		servedOnlyNestedRepeat(input, chunk, semanticRepeat, slot.repeatId);
+	// A patch writes a whole run of text. A component row is only ever patched, and a row with a field must be.
+	const patchesText =
+		wrappedComponentSlot !== undefined ||
+		(!!input.semanticGraph &&
+			rowHoldsUserState(input.semanticGraph, render.rowChunkId) &&
+			!chunk.slots.some(servedOnlyRows));
 	const textRuns = new Map<SemanticTextRun, ProtocolRowTemplateSlotValue>();
 	const reach = rowReachInput(input);
 	const wholeTextOf = (slot: SemanticMarkupSlot): SemanticTextRun | undefined => {
-		if (!wrappedComponentSlot || !expressionScope || !semanticRepeat || slot.kind !== 'text')
+		if (!patchesText || !expressionScope || !semanticRepeat || slot.kind !== 'text')
 			return undefined;
 		const graph = expressionScope.graph;
 		const run = textRunOf(graph, chunk, slot);
-		if (!run || (run.nodes < 2 && !run.beside) || !textRunIsPlaced(reach, run)) return undefined;
+		if (!run || (run.nodes < 2 && !run.beside) || !textRunIsPlaced(reach, run, !mint)) return undefined;
 		if (textRuns.has(run)) return run;
 		const value =
 			run.nodes === 1 ? slotValue(slot) : textRunValue(graph, chunk, semanticRepeat, run);
@@ -1268,10 +1287,7 @@ function mintableRowTemplate(
 	for (const slot of chunk.slots) {
 		if (slot === wrappedComponentSlot) continue;
 		if (slot.kind === 'repeat' && nestedRepeatMints(input, render, slot.repeatId)) continue;
-		if (
-			slot.kind === 'repeat' &&
-			servedOnlyNestedRepeat(input, chunk, semanticRepeat, slot.repeatId)
-		) {
+		if (servedOnlyRows(slot)) {
 			holdsServedOnlyRows = true;
 			continue;
 		}
@@ -1332,7 +1348,7 @@ function mintableRowTemplate(
 			...(readsExpressions ? { componentName: chunk.componentName! } : {}),
 			...(textSlots.length > 0 ? { textSlots: placed(textSlots) } : {}),
 			...(attributeSlots.length > 0 ? { attributeSlots: placed(attributeSlots) } : {}),
-			...(branchSlots.length > 0 ? { branchSlots } : {}),
+			...(branchSlots.length > 0 ? { branchSlots: placed(branchSlots) } : {}),
 			...(parts && textSlots.length + attributeSlots.length > 0 ? { parts } : {}),
 		},
 	};
@@ -1513,7 +1529,7 @@ function nestedRepeatMints(
 	if (
 		!nested ||
 		!render ||
-		(render.rowStartOffset === 'unknown' && render.rowEndOffset === undefined) ||
+		rowsUnplaced(render) ||
 		!rowRootsOneElement(input, render)
 	)
 		return false;

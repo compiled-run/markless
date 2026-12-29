@@ -9,6 +9,7 @@ import type {
 	SemanticKeyedRepeat,
 	SemanticLocalDeclaration,
 	SemanticStateWrite,
+	SemanticTemplateRead,
 	SemanticWriteThrough,
 	SourceSpan,
 	StateLoweringArtifact,
@@ -29,6 +30,7 @@ import {
 } from '@markless/serializer';
 import { leadingName, mentionsName, rootNamesIn } from '../artifact-helpers/names.ts';
 import { sourceWithoutStringOrCommentText } from '../artifact-helpers/source-text.ts';
+import { rowValueAdvice } from './row-value-advice.ts';
 import { findLast, resolveSharedInstanceGraphPath } from './semantic-graph/collect-shared.ts';
 
 export function lowerStateAccess(input: StateLoweringInput): StateLoweringArtifact {
@@ -77,6 +79,7 @@ export function lowerStateAccess(input: StateLoweringInput): StateLoweringArtifa
 						read.source,
 						read.sourceSpan,
 						input.semanticGraph.filename,
+						rowLookupAdvice(read, input.semanticGraph),
 					),
 				);
 				continue;
@@ -143,6 +146,16 @@ export function lowerStateAccess(input: StateLoweringInput): StateLoweringArtifa
 					filename: input.semanticGraph.filename,
 				}),
 			);
+			continue;
+		}
+
+		if (read.followed) {
+			reads.push({
+				source: read.source,
+				sourceSpan: read.sourceSpan,
+				componentName: read.componentName,
+				...read.followed,
+			});
 			continue;
 		}
 
@@ -991,29 +1004,36 @@ function moduleEscapeDiagnostic(
 	};
 }
 
+function rowLookupAdvice(read: SemanticTemplateRead, graph: SemanticGraphArtifact): string | undefined {
+	if (!read.keyedRepeatId) return undefined;
+	const repeat = graph.keyedRepeats.find(({ id }) => id === read.keyedRepeatId);
+	return repeat && rowValueAdvice(repeat, graph, { source: read.authoredSource ?? read.source, name: 'shown' });
+}
+
 function dynamicGraphPathReadDiagnostic(
 	source: string,
 	sourceSpan: SourceSpan | undefined,
 	filename: string,
+	rowAdvice?: string,
+	advice = rowAdvice ?? 'Use a statically named property path, a literal array index, or model the dynamic lookup as a computed() with explicit compiler support.',
 ): StateLoweringDiagnostic {
 	return {
 		code: 'MARKLESS_STATE_DYNAMIC_PATH_READ',
 		severity: 'error',
 		phase: 'state-lowering',
 		title: 'Cannot read from a dynamic graph path',
-		message: `Cannot read "${source}" because graph read paths must be statically resolvable.`,
-		why: 'The resumable state graph records path-level subscriptions in the payload. A dynamic property expression cannot be represented as a stable graph subscription by the current compiler pass.',
+		message: rowAdvice
+			? `This row shows \`${source}\`, which looks up state with a name that differs in every row. The browser cannot update that value for one row.`
+			: `Cannot read "${source}" because graph read paths must be statically resolvable.`,
+		why: rowAdvice
+			? 'Each piece of the page is tied to the exact state it shows, or to its row in the list. Which part of the state this value reads is known only when the row is drawn, so it is tied to neither.'
+			: 'The resumable state graph records path-level subscriptions in the payload. A dynamic property expression cannot be represented as a stable graph subscription by the current compiler pass.',
 		primarySpan: sourceSpan ?? fallbackSpan(filename),
 		passId: 'state-lowering',
 		artifactKeys: ['semanticGraph', 'stateLowering'],
 		statePath: source,
 		source,
-		suggestions: [
-			{
-				message:
-					'Use a statically named property path, a literal array index, or model the dynamic lookup as a computed() with explicit compiler support.',
-			},
-		],
+		suggestions: [{ message: advice }],
 		docsUrl: 'https://markless.dev/errors/MARKLESS_STATE_DYNAMIC_PATH_READ',
 	};
 }

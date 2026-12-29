@@ -83,7 +83,7 @@ test(
 			configFile: false,
 			logLevel: 'silent',
 			plugins: [markless()],
-			server: { middlewareMode: true, hmr: false, ws: false },
+			server: { middlewareMode: true, hmr: false, ws: false, watch: null },
 		});
 		try {
 			const outcome = await settle(server.transformRequest('/components/page.tsui'));

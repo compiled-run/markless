@@ -1,0 +1,30 @@
+import { state } from '@markless/core';
+
+export default function Page() @{
+	let orders = state([
+		{ id: 1, late: false, paid: false, count: 1, items: [] as string[] },
+		{ id: 2, late: true, paid: true, count: 5, items: ['oil'] },
+	]);
+	<main>
+		<button data-item onClick={() => { orders[0].items.push('tea' + (orders[0].items.length || '')); orders[1].items.unshift('salt'); }}>Item</button>
+		<button data-flip onClick={() => { for (const order of orders) { order.late = !order.late; order.paid = !order.paid; } }}>Flip</button>
+		<button data-count onClick={() => { orders[0].count = 9; }}>Count</button>
+		<button data-empty onClick={() => { orders[1].items = []; }}>Empty</button>
+		<button data-row onClick={() => { orders.push({ id: 3, late: true, paid: false, count: 2, items: ['rice', 'corn'] }); }}>Row</button>
+		<ul>@for (const order of orders; key order.id) {
+			<li>@if (order.late) { <b>late</b> } of: @for (const item of order.items; key item) { <i>{item}</i> } by @if (order.paid) { <b>paid</b> }</li>
+		}</ul>
+		<ol>@for (const order of orders; key order.id) {
+			<li>@if (order.late) { <b>late</b> }<u>{order.count}</u>@for (const item of order.items; key item) { <i>{item}</i> }<s>{order.count}</s>@if (order.paid) { <b>paid</b> }</li>
+		}</ol>
+		<dl>@for (const order of orders; key order.id) {
+			<dd>@if (order.late) { <b>late</b> }@for (const item of order.items; key item) { <i>{item}</i> } by @if (order.paid) { <b>paid</b> }</dd>
+		}</dl>
+		<menu>@for (const order of orders; key order.id) {
+			<li>@if (order.late) { <b>late</b> } of: @for (const item of order.items; key item) { <i>{item}</i> }@if (order.paid) { <b>paid</b> }</li>
+		}</menu>
+		<table>@for (const order of orders; key order.id) {
+			<tbody>@if (order.late) { <tr><td>late</td></tr> }@for (const item of order.items; key item) { @if (order.paid) { <tr><td>{item}!</td></tr> } @else { <tr><td>{item}</td></tr> } }@if (order.paid) { <tr><td>paid</td></tr> }</tbody>
+		}</table>
+	</main>
+}

@@ -207,6 +207,11 @@ export type ProtocolStatePayload = {
 			readonly path: ReadonlyArray<string>;
 			// Text only: the element showing it writes this state from its own handler, so it reads as written while the rest stays matched.
 			readonly writtenByControl?: true;
+			// Only in a component that renders itself, whose symbols no edge binds: the read of its own prop this dependency answers.
+			readonly reads?: {
+				readonly graphNodeId: string;
+				readonly path: ReadonlyArray<string>;
+			};
 		}>;
 		readonly snapshot?:
 			| {
@@ -712,6 +717,12 @@ export type ProtocolViewPayload = {
 		 */
 		readonly textBeside?: 'after' | 'around';
 		/**
+		 * A list inside a row with an `@if` or `@try` on both sides of it: the steps of
+		 * an element address (an element, or a whole block) that stand before its rows.
+		 * Neither offset is known then, and both are left out.
+		 */
+		readonly rowStartSteps?: number;
+		/**
 		 * Each row renders between a pair of row comments because its top level is not one element;
 		 * offsets count only elements outside rows, and `hostPath`s start inside the comments.
 		 */
@@ -743,6 +754,8 @@ export type ProtocolViewPayload = {
 		 */
 		readonly emptyArm?: {
 			readonly html: string;
+			/** Text of the same parent stands in front of the list. */
+			readonly afterText?: true;
 			readonly textSlots?: ReadonlyArray<ProtocolEmptyArmSlot>;
 			readonly attributeSlots?: ReadonlyArray<ProtocolEmptyArmSlot & { readonly name: string }>;
 		};

@@ -3,22 +3,190 @@ import type { ErrorEntry } from '../types.ts';
 
 export const entry: ErrorEntry = {
 	code: 'MARKLESS_SHARED_METHOD_IN_MARKUP',
-	title: 'Markup cannot call a method of a shared() value',
+	title: 'A method that changes a shared() value cannot run while the page is drawn',
 	area: 'state',
 	packageName: '@markless/compiler',
 	stage: 'compile',
 	severity: 'error',
-	description: 'Markup cannot call a method of a shared() value: a Markless build error.',
+	description: 'A component body or its markup calls a method of a shared() value.',
 	printed: [
-		'MARKLESS_SHARED_METHOD_IN_MARKUP: <value> calls `<instance>.<method>(<value>)`, but a method of a shared() value runs only from a handler.',
-		'The page has to know which state a value in its markup reads, so it can update that value alone. A call to a method does not say.',
-		'Declare `<method>` as a function outside shared() that takes the state it reads as well, and call that: `<method>(<instance>.items, …)`, with your own state for `items`.',
+		'MARKLESS_SHARED_METHOD_IN_MARKUP: <value> calls `<instance>.<method>`, which does something instead of giving a value to show. It can run only in the browser.',
+		'The body and markup of a component describe what the page shows, and a server or a build may draw it before anyone opens it. A change belongs to the moment something happens in the browser.',
+		'To run it when the page opens, put `attach={() => <runs>}` on an element here. To run it on a press, call it in an event handler such as `onClick`.',
 		'https://markless.dev/errors/MARKLESS_SHARED_METHOD_IN_MARKUP',
 	],
 	structured: true,
-	why: 'The page has to know which state a value in its markup reads, so it can update that value alone. A call to a method does not say.',
+	why: 'The body and markup of a component describe what the page shows, and a server or a build may draw it before anyone opens it. A change belongs to the moment something happens in the browser.',
 	suggestion:
-		'Declare `<method>` as a function outside shared() that takes the state it reads as well, and call that: `<method>(<instance>.items, …)`, with your own state for `items`.',
+		'To run it when the page opens, put `attach={() => <runs>}` on an element here. To run it on a press, call it in an event handler such as `onClick`.',
+	guide: {
+		summary: 'A component body or its markup calls a method of a shared() value.',
+		what: [
+			{
+				id: 's0',
+				text: 'The body and markup describe what the page shows. A method that changes the shared value, like ',
+			},
+			{
+				id: 's1',
+				text: 'cart.clear()',
+				code: true,
+			},
+			{
+				id: 's2',
+				text: ', belongs to a moment in the browser instead. A method that only gives back a value is not followed by the page, so what it shows would stay old.',
+			},
+		],
+		how: [
+			{
+				id: 's0',
+				text: 'Call a method that changes something from an event handler. To run it when the page opens, put ',
+			},
+			{
+				id: 's1',
+				text: 'attach',
+				code: true,
+			},
+			{
+				id: 's2',
+				text: ' on an element. For a value to show, write a ',
+			},
+			{
+				id: 's3',
+				text: 'get',
+				code: true,
+			},
+			{
+				id: 's4',
+				text: ' in the ',
+			},
+			{
+				id: 's5',
+				text: 'shared()',
+				code: true,
+			},
+			{
+				id: 's6',
+				text: ' or a ',
+			},
+			{
+				id: 's7',
+				text: 'computed()',
+				code: true,
+			},
+			{
+				id: 's8',
+				text: '.',
+			},
+		],
+		example: [
+			{
+				id: 'l0',
+				runs: [
+					{
+						id: 'r0',
+						text: '<',
+						style: 'color:var(--ink);--shiki-dark:var(--ink)',
+					},
+					{
+						id: 'r1',
+						text: 'main',
+						style: 'color:#22863a;--shiki-dark:var(--syntax-tag)',
+					},
+					{
+						id: 'r2',
+						text: ' ',
+						style: 'color:var(--ink);--shiki-dark:var(--ink)',
+					},
+					{
+						id: 'r3',
+						text: 'attach',
+						style: 'color:#6f42c1;--shiki-dark:var(--syntax-fn)',
+					},
+					{
+						id: 'r4',
+						text: '=',
+						style: 'color:#d73a49;--shiki-dark:var(--syntax-kw)',
+					},
+					{
+						id: 'r5',
+						text: '{() ',
+						style: 'color:var(--ink);--shiki-dark:var(--ink)',
+					},
+					{
+						id: 'r6',
+						text: '=>',
+						style: 'color:#d73a49;--shiki-dark:var(--syntax-kw)',
+					},
+					{
+						id: 'r7',
+						text: ' cart.',
+						style: 'color:var(--ink);--shiki-dark:var(--ink)',
+					},
+					{
+						id: 'r8',
+						text: 'clear',
+						style: 'color:#6f42c1;--shiki-dark:var(--syntax-fn)',
+					},
+					{
+						id: 'r9',
+						text: '()}>',
+						style: 'color:var(--ink);--shiki-dark:var(--ink)',
+					},
+				],
+			},
+			{
+				id: 'l1',
+				runs: [
+					{
+						id: 'r0',
+						text: '\t<',
+						style: 'color:var(--ink);--shiki-dark:var(--ink)',
+					},
+					{
+						id: 'r1',
+						text: 'h1',
+						style: 'color:#22863a;--shiki-dark:var(--syntax-tag)',
+					},
+					{
+						id: 'r2',
+						text: '>Thank you for your order</',
+						style: 'color:var(--ink);--shiki-dark:var(--ink)',
+					},
+					{
+						id: 'r3',
+						text: 'h1',
+						style: 'color:#22863a;--shiki-dark:var(--syntax-tag)',
+					},
+					{
+						id: 'r4',
+						text: '>',
+						style: 'color:var(--ink);--shiki-dark:var(--ink)',
+					},
+				],
+			},
+			{
+				id: 'l2',
+				runs: [
+					{
+						id: 'r0',
+						text: '</',
+						style: 'color:var(--ink);--shiki-dark:var(--ink)',
+					},
+					{
+						id: 'r1',
+						text: 'main',
+						style: 'color:#22863a;--shiki-dark:var(--syntax-tag)',
+					},
+					{
+						id: 'r2',
+						text: '>',
+						style: 'color:var(--ink);--shiki-dark:var(--ink)',
+					},
+				],
+			},
+		],
+		before: [],
+	},
 	sources: [
 		{
 			id: 'f0',

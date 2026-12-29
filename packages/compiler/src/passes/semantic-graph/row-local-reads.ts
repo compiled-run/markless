@@ -47,6 +47,7 @@ export function collectRowLocalReads(
 			name,
 			reads: unique(reads),
 			...(unfollowed ? { unfollowed: true as const } : {}),
+			...(spliced ? { inRow: true as const } : {}),
 		});
 		if (unfollowed && report && !spliced)
 			state.graph.diagnostics.push(

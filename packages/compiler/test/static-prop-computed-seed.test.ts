@@ -1,6 +1,9 @@
 import { expect, test } from 'vitest';
 import { compileTsrxModule } from '../src/compile-module.ts';
-import { marklessSsrComposeState, marklessSsrSeedPropCells } from '../../web/src/fns/ssr.ts';
+import {
+	marklessSsrComposeState,
+	marklessSsrSeedPropCells,
+} from '../../web/src/fns/ssr-compose.ts';
 
 function componentSsrSource(source: string, functionName: string) {
 	const start = source.indexOf(`async function ${functionName}(`);

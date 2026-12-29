@@ -134,6 +134,7 @@ type CollectionContext = {
 	readonly rowTextRuns: Record<string, SemanticTextRun[]>;
 	readonly topLevelNodes: Record<string, ReadonlyArray<SemanticTopLevelNode>>;
 	readonly listsBesideNodes: string[];
+	readonly focusableHosts: string[];
 	branchIndex: number;
 	boundaryIndex: number;
 	styleScopeClass: string | null;
@@ -224,6 +225,7 @@ export function collectSemanticMarkup(input: {
 		rowTextRuns: {},
 		topLevelNodes: {},
 		listsBesideNodes: [],
+		focusableHosts: [],
 		branchIndex: 0,
 		boundaryIndex: 0,
 		styleScopeClass: null,
@@ -304,6 +306,7 @@ export function collectSemanticMarkup(input: {
 		...(context.listsBesideNodes.length > 0
 			? { listsBesideNodes: context.listsBesideNodes }
 			: {}),
+		...(context.focusableHosts.length > 0 ? { focusableHosts: context.focusableHosts } : {}),
 	};
 }
 
@@ -402,9 +405,9 @@ function appendText(builder: ChunkBuilder, path: ReadonlyArray<number>, text: st
 function recordTopLevel(nodes: number, builder: ChunkBuilder, context: CollectionContext): void {
 	if (nodes < 2 || builder.pieces.length !== nodes) return;
 	context.topLevelNodes[builder.id] = builder.pieces.map((piece) =>
-		typeof piece === 'string'
+		piece === 'element'
 			? piece
-			: !('source' in piece)
+			: typeof piece === 'string' || !('source' in piece)
 				? 'other'
 				: piece.value
 					? 'value'
@@ -604,7 +607,7 @@ function emitNode(
 			return id;
 		});
 		addAnchorSlot(builder, { kind: 'branch', branchSiteId, armTemplateIds }, path);
-		builder.pieces.push('other');
+		builder.pieces.push('branch');
 		return 1;
 	}
 
@@ -754,13 +757,13 @@ function emitNode(
 	const hostNodeId = context.hostIds.get(node);
 	if (hostNodeId) {
 		const hostSpan = NATIVE_FACTS && context.nativeFacts ? sourceSpan(node, context.filename) : undefined;
+		const names = attributeNames(getElementAttributes(node)).map((name) => name.toLowerCase());
+		if (names.includes('tabindex')) context.focusableHosts.push(hostNodeId);
 		builder.hosts.push({
 			hostNodeId,
 			tagName,
 			coordinate: { kind: 'child-index', path },
-			...(attributeNames(getElementAttributes(node)).some((name) => name.toLowerCase() === 'contenteditable')
-				? { editable: true as const }
-				: {}),
+			...(names.includes('contenteditable') ? { editable: true as const } : {}),
 			...(hostSpan ? { sourceSpan: hostSpan } : {}),
 		});
 	}
@@ -1662,6 +1665,9 @@ function emitNodes(
 		beforePrevious = previous;
 		previous = node;
 		childIndex += emitNode(node, [...prefix, childIndex], builder, context, repeat);
+		const list = builder.slots.at(-1);
+		if (node.type === 'JSXForExpression' && list?.kind === 'repeat' && list.emptyTemplateId && beforePrevious && isTextChild(beforePrevious))
+			builder.slots[builder.slots.length - 1] = { ...list, emptyAfterText: true };
 	}
 	return childIndex - startIndex;
 }
