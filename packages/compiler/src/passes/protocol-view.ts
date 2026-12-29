@@ -830,7 +830,7 @@ function keyedRepeatRecords(input: ProtocolViewPayloadInput) {
 					: {}),
 				...(render.rowEndOffset !== undefined ? { rowEndOffset: render.rowEndOffset } : {}),
 				...(render.textBeside ? { textBeside: render.textBeside } : {}),
-				...(render.rowStartSteps !== undefined ? { rowStartSteps: render.rowStartSteps } : {}),
+				...(render.rowStartMark !== undefined ? { rowStartMark: render.rowStartMark } : {}),
 				...(render.rowRange ? { rowRange: true as const } : {}),
 				...built,
 				...(indexName &&
@@ -854,7 +854,7 @@ function rowsUnplaced(render: RenderDataArtifact['repeats'][number]): boolean {
 	return (
 		render.rowStartOffset === 'unknown' &&
 		render.rowEndOffset === undefined &&
-		render.rowStartSteps === undefined
+		render.rowStartMark === undefined
 	);
 }
 

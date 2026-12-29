@@ -1,31 +1,32 @@
-import { addressSteps, elementsOf, pageNodes } from '../resume-anchor-census.ts';
+import { PROTOCOL_ROWS_START_COMMENT } from '../../../serializer/src/protocol/page-markers.ts';
+import { elementsOf, pageNodes } from '../resume-anchor-census.ts';
 import { renderEmptyArm, servedEmptyArm } from './row-mint.ts';
 import type { ResumeDomElement, ResumeDomNode, ResumeKeyedRepeatRecord } from '../resume-types.ts';
 
-/** Keeps a list that text follows, or that stands between two @ifs of a row, in its place once it has no rows; only a page with such a list loads this. */
+/** Keeps a list that text follows, or that no count of elements finds in its row, in its place once it has no rows; only a page with such a list loads this. */
 export function marklessTextBesideRows() {
 	return { servedEmptyArm: servedBesideText, firstRowPlace, countBefore };
 }
 
-/** Between two @ifs only: the first one can show another number of elements at every read. */
+/** What stands before the rows can show another number of elements at every read. */
 function countBefore(repeat: ResumeKeyedRepeatRecord, parent: ResumeDomElement): void {
-	if (repeat.rowStartSteps === undefined) return;
+	if (repeat.rowStartMark === undefined) return;
 	Object.defineProperty(repeat, 'rowStartOffset', {
 		enumerable: true,
 		get: () => elementsOf(beforeRows(parent, repeat)).length,
 	});
 }
 
-/** The nodes before the first row, or before whatever stands in its place: past the steps, and past text unless that stands after the list. */
-function beforeRows(parent: ResumeDomElement, { rowStartSteps = 0, textBeside }: ResumeKeyedRepeatRecord): ResumeDomNode[] {
-	const nodes = Array.from(parent.childNodes ?? []);
-	let at = nodes.indexOf(addressSteps(parent)[rowStartSteps - 1]!) + 1;
-	while (textBeside !== 'after' && nodes[at]?.nodeType === 3) at++;
-	return nodes.slice(0, at);
+/** The nodes up to the comment right before the rows. */
+function beforeRows(parent: ResumeDomElement, { rowStartMark }: ResumeKeyedRepeatRecord): ResumeDomNode[] {
+	const nodes = Array.from(parent.childNodes ?? []),
+		marks = nodes.filter((node) => (node as { data?: string }).data === PROTOCOL_ROWS_START_COMMENT);
+	return nodes.slice(0, nodes.indexOf(marks[rowStartMark!]!) + 1);
 }
 
 /** Text around the list shares its parent, so `@empty` content with an element is found by that element. */
 function servedBesideText(parent: ResumeDomElement, repeat: ResumeKeyedRepeatRecord): ReadonlyArray<ResumeDomNode> {
+	if (repeat.rowStartMark !== undefined) return servedEmptyArm(parent, repeat, beforeRows(parent, repeat).length);
 	const shape = renderEmptyArm(parent, repeat),
 		lead = shape.findIndex((node) => node.nodeType === 1),
 		nodes = pageNodes(parent),
@@ -45,8 +46,8 @@ function firstRowPlace(
 	last: ResumeDomNode | undefined,
 	staying: unknown,
 ): ResumeDomNode | undefined {
-	const { rowEndOffset, rowStartSteps, textBeside } = repeat;
-	if (!textBeside && rowStartSteps === undefined) return undefined;
+	const { rowEndOffset, rowStartMark, textBeside } = repeat;
+	if (!textBeside && rowStartMark === undefined) return undefined;
 	if (last) {
 		const next = (last as { readonly nextSibling?: ResumeDomNode | null }).nextSibling;
 		if (staying || textBeside !== 'around' || next?.nodeType !== 3) return next ?? undefined;
@@ -54,7 +55,7 @@ function firstRowPlace(
 		(parent as MarkedParent).insertBefore(mark, next);
 		return mark;
 	}
-	if (rowStartSteps !== undefined) return parent.childNodes?.[beforeRows(parent, repeat).length];
+	if (rowStartMark !== undefined) return parent.childNodes?.[beforeRows(parent, repeat).length];
 	const nodes = pageNodes(parent);
 	let at = nodes.length;
 	if (rowEndOffset === undefined) {
