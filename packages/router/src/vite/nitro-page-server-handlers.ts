@@ -23,6 +23,7 @@ interface HandlerScanningNitro {
 		readonly baseURL?: string;
 		readonly apiDir?: string;
 		readonly apiBaseURL?: string;
+		readonly ignore?: readonly string[];
 	};
 	scannedHandlers: readonly RoutedHandler[];
 	readonly routing: {

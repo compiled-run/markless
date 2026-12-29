@@ -6,6 +6,7 @@ import { API_DIR, requestFileRoute } from '../request-files.ts';
 import type { PageServerHandlersState } from './nitro-page-server-handlers.ts';
 import { routeHandlers } from './nitro-removed-handlers.ts';
 
+const API_BASE = '/api';
 // Nitro reads more from other names, such as `(group)/` and `.dev`; those wait for its own scan.
 const PLAIN_ADDRESS = /^(?:\/(?:[\w$-]+|\[(?:\.\.\.)?[\w$]+\]))+$/;
 
@@ -33,22 +34,19 @@ export function devAddedEndpointsPlugin(state: PageServerHandlersState): Plugin 
 			const { root } = config;
 			const endpoints = async () =>
 				(await listFiles(join(root, API_DIR))).map((file) => join(API_DIR, file));
-			// The endpoint files the server knows.
-			const known = new Set(await endpoints());
-			const fromRoot = (path: string) => relative(root, normalize(path));
-			watcher.on('add', (path) => known.add(fromRoot(path)));
-			watcher.on('unlink', (path) => known.delete(fromRoot(path)));
+			// The endpoint files of the last look. A reported new file is not among them: Nitro routes it a moment later.
+			let known = new Set(await endpoints());
+			watcher.on('unlink', (path) => known.delete(relative(root, normalize(path))));
 
 			const lookForChanges = async () => {
-				const { apiDir = API_DIR, apiBaseURL = '/api' } = state.nitro?.options ?? {};
-				if (apiDir !== API_DIR || apiBaseURL !== '/api') return;
-				// An endpoint reported while the listing is made may be missing from it.
-				const before = [...known];
+				const { apiDir = API_DIR, apiBaseURL = API_BASE, ignore = [] } = state.nitro?.options ?? {};
+				// Which files these leave out or move is for Nitro's own scan to say.
+				if (apiDir !== API_DIR || apiBaseURL !== API_BASE || ignore.length > 0) return;
+				const before = new Set(known);
 				const listed = new Set(await endpoints());
-				const added = [...listed].filter((file) => !known.has(file));
-				const removed = before.filter((file) => known.has(file) && !listed.has(file));
-				for (const file of added) known.add(file);
-				for (const file of removed) known.delete(file);
+				known = listed;
+				const added = [...listed].filter((file) => !before.has(file));
+				const removed = [...before].filter((file) => !listed.has(file));
 				if (added.length === 0 && removed.length === 0) return;
 				const gone = new Set(removed.map((file) => join(root, file)));
 				routeHandlers(server, state, (handlers) => {
@@ -65,8 +63,9 @@ export function devAddedEndpointsPlugin(state: PageServerHandlersState): Plugin 
 
 			let looked = Promise.resolve();
 			middlewares.use((req, _res, next) => {
-				const { pathname } = parseURL(req.url);
-				if (!withoutBase(pathname, config.base).startsWith(`/${API_DIR}/`)) return next();
+				const folder = state.nitro?.options?.baseURL ?? '/';
+				const path = withoutBase(withoutBase(parseURL(req.url).pathname, config.base), folder);
+				if (path !== API_BASE && !path.startsWith(`${API_BASE}/`)) return next();
 				looked = looked
 					.then(lookForChanges)
 					.catch((error) => config.logger.error(String(error), { timestamp: true }));
