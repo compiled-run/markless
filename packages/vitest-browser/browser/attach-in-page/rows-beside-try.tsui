@@ -1,0 +1,14 @@
+import { computed, state } from '@markless/core';
+
+export default function RowsBesideTry() @{
+	let seen = state('unset');
+	const names = state(['first']);
+	const late = computed(async () => await Promise.resolve('loaded'));
+	<main>
+		<ul>@for (const name of names; key name) {
+			<li style="width: 120px" attach={(host) => { seen = `${host.isConnected} ${host.ownerDocument.defaultView !== null} ${(host as HTMLElement).offsetWidth}`; }}>{name}</li>
+		}</ul>
+		@try { <b>{late}</b> } @pending { <i>loading</i> }
+		<p data-seen>{seen}</p>
+	</main>
+}

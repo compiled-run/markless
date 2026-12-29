@@ -56,6 +56,8 @@ type SharedInstancesHost = {
 export async function renderCsrRuntime(input: {
 	readonly output: CsrRenderOutput;
 	readonly options: CsrRenderOptions;
+	/** Puts the page in place once it can take events; behaviors run after it, or never when it answers false. */
+	readonly mount?: (container: CsrRenderContainer) => Promise<boolean>;
 }): Promise<CsrRenderContainer> {
 	const { output, options } = input;
 	if (typeof __MARKLESS_DEBUG_ENABLED__ !== 'undefined' && __MARKLESS_DEBUG_ENABLED__)
@@ -85,6 +87,7 @@ export async function renderCsrRuntime(input: {
 	let runtime: ResumeRuntime | undefined;
 	let starting: Promise<ResumeRuntime> | undefined;
 	let disposed = false;
+	let rowsMounted: (() => void) | undefined;
 	type CsrDispatch = (
 		event: NonNullable<Parameters<ResumeRuntime['dispatch']>[0]>,
 		options?: Parameters<ResumeRuntime['dispatch']>[1],
@@ -111,8 +114,11 @@ export async function renderCsrRuntime(input: {
 		(typeof __MARKLESS_ROW_BEHAVIORS__ === 'undefined' || __MARKLESS_ROW_BEHAVIORS__) &&
 		view.keyedRepeats?.some((repeat) => repeat.rowBehaviors)
 	)
-		(output.root as typeof output.root & RowBehaviorsRoot).__marklessRowsBuilt = true;
-	const cleanup = await activateBehaviorsOnMount(output, view, output.loadBehaviorSymbol ?? loadSymbol);
+		Object.assign(output.root, {
+			__marklessRowsBuilt: true,
+			__marklessMounted: new Promise<void>((resolve) => (rowsMounted = resolve)),
+		} satisfies RowBehaviorsRoot);
+	const cleanup: Array<() => void> = [];
 	const demandRuntime = async (): Promise<ResumeRuntime> => {
 		if (!starting)
 			starting = (async () => {
@@ -266,13 +272,6 @@ export async function renderCsrRuntime(input: {
 		void import('./fns/visible-trigger.ts').then((trigger) =>
 			trigger.onceMarklessVisible(output.root, () => void deferredRuntime.start()),
 		);
-	for (const hostNodeId of new Set(graphBehaviors.map((behavior) => behavior.hostNodeId)))
-		await (await demandRuntime()).activateBehaviors(hostNodeId);
-	if (
-		(typeof __MARKLESS_ROW_BEHAVIORS__ === 'undefined' || __MARKLESS_ROW_BEHAVIORS__) &&
-		view.keyedRepeats?.some((repeat) => repeat.rowBehaviors)
-	)
-		await demandRuntime();
 	if (hasLiveSharedDefinitions(state))
 		(
 			await (globalThis as SharedInstancesHost).__marklessSharedInstances?.()
@@ -284,7 +283,7 @@ export async function renderCsrRuntime(input: {
 	if (typeof __MARKLESS_DEBUG_ENABLED__ !== 'undefined' && __MARKLESS_DEBUG_ENABLED__)
 		await registerDelegatedTriggerDebug(output, view);
 	if ((globalThis as ExecutionLogGlobal).__mxLog) await marklessLogCsrSummary();
-	return Object.defineProperty(
+	const container = Object.defineProperty(
 		{
 			phase: 'csr' as const,
 			root: output.root,
@@ -299,6 +298,21 @@ export async function renderCsrRuntime(input: {
 			},
 		},
 	) as CsrRenderContainer;
+	if ((await input.mount?.(container)) === false || disposed) return container;
+	rowsMounted?.();
+	cleanup.push(...(await activateBehaviorsOnMount(output, view, output.loadBehaviorSymbol ?? loadSymbol)));
+	// Taken away while they started.
+	if (disposed) for (const release of cleanup.splice(0).reverse()) release();
+	else {
+		for (const hostNodeId of new Set(graphBehaviors.map((behavior) => behavior.hostNodeId)))
+			await (await demandRuntime()).activateBehaviors(hostNodeId);
+		if (
+			(typeof __MARKLESS_ROW_BEHAVIORS__ === 'undefined' || __MARKLESS_ROW_BEHAVIORS__) &&
+			view.keyedRepeats?.some((repeat) => repeat.rowBehaviors)
+		)
+			await demandRuntime();
+	}
+	return container;
 }
 
 async function registerDelegatedTriggerDebug(
