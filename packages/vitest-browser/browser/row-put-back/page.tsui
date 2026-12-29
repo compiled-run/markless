@@ -1,0 +1,62 @@
+import { state } from '@markless/core';
+
+type Fruit = { id: number; name: string; kind: string };
+
+function Row({ fruit }: { readonly fruit: Fruit }) @{
+	let taps = state(0);
+	<li><input /><button onClick={() => taps++}>{taps}</button>{fruit.name}</li>
+}
+
+export default function RowPutBack() @{
+	let fruits = state<Fruit[]>([
+		{ id: 1, name: 'Apple', kind: 'red' },
+		{ id: 2, name: 'Banana', kind: 'yellow' },
+		{ id: 3, name: 'Cherry', kind: 'red' },
+	]);
+	function rotate() {
+		const first = fruits.shift();
+		if (first) fruits.push(first);
+	}
+	function drag() {
+		const [last] = fruits.splice(2, 1);
+		if (last) fruits.splice(1, 0, last);
+	}
+	function filtered() {
+		const first = fruits[0]!;
+		fruits = fruits.filter((fruit) => fruit !== first);
+		fruits = [...fruits, first];
+	}
+	function replace() {
+		const first = fruits.shift()!;
+		fruits.push({ ...first, name: first.name + '!' });
+	}
+	<main>
+		<button data-rotate onClick={rotate}>rotate</button>
+		<button data-drag onClick={drag}>drag</button>
+		<button data-filtered onClick={filtered}>filtered</button>
+		<button data-replace onClick={replace}>replace</button>
+		<button data-remove onClick={() => fruits.shift()}>remove</button>
+		<ul data-list="plain">
+			@for (const fruit of fruits; key fruit.id) { <li><input />{fruit.name}</li> }
+		</ul>
+		<ul data-list="parts">
+			@for (const fruit of fruits; key fruit.id) { <Row {fruit} /> }
+		</ul>
+		<ul data-list="paired">
+			@for (const fruit of fruits; key fruit.id) { <><li><input />{fruit.name}</li><b>{fruit.kind}</b></> }
+		</ul>
+		<ul data-list="chosen">
+			@for (const fruit of fruits; key fruit.id) {
+				@if (fruit.kind === 'red') { <li><input />{fruit.name}</li> } @else { <li><i>{fruit.name}</i><input /></li> }
+			}
+		</ul>
+		<ul data-list="watched">
+			@for (const fruit of fruits; key fruit.id) {
+				<li attach={(row) => { row.dataset.on = 'yes'; return () => (row.dataset.on = 'no'); }}><input />{fruit.name}</li>
+			}
+		</ul>
+		<ul data-list="numbered">
+			@for (const fruit of fruits; index at; key fruit.id) { <li><input />{at + 1}. {fruit.name}</li> }
+		</ul>
+	</main>
+}
