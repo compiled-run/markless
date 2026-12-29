@@ -305,11 +305,11 @@ export function wireKeyedRepeats(
 		if (typeof __MARKLESS_ROW_BEHAVIORS__ === 'undefined' || __MARKLESS_ROW_BEHAVIORS__) rowBehaviors?.sealed(input, repeat);
 		// A DOM property, as __marklessRowLocals: the handle registry's closure stays lean.
 		const hidden = () => follow && !follow.showing(),
-			onScreen = () => (hidden() ? [] : [...rowRootsByKey.values()]);
+			onScreen = () => (hidden() ? [] : [...rowRootsByKey.values()].filter((row) => !(row as DisposedRepeatRow).__marklessRowParent));
 		const shown = (parent.__marklessRepeatRows ??= new Map()).set(repeat.id, onScreen);
 		input.storeContainerSubscription(() => shown.get(repeat.id) === onScreen && shown.delete(repeat.id));
 		if (!repeat.collectionGraphNodeId || repeat.fixed) continue;
-		const apply = (mint: RowMint | undefined): void => {
+		const place = (mint: RowMint | undefined): void => {
 			// Row code can arrive after a swap kept the parent for the next page.
 			if (hidden() || shown.get(repeat.id) !== onScreen) return;
 			const graph = mint?.shownRowGraph?.(input.graph, repeat, rowSlotReads(repeat)) ?? input.graph;
@@ -324,6 +324,13 @@ export function wireKeyedRepeats(
 				registerRowEvents,
 				slots,
 				follow?.end(mint),
+			);
+		};
+		// Past the handler's writes: a row its item did not come back to is let go.
+		const apply = (mint: RowMint | undefined): void => {
+			place(mint);
+			mint?.letGoRows(repeat, rowRootsByKey, slots.values, (rowKeys) =>
+				asyncPlanes.dropRows?.(input.graph, repeat.id, (repeat as RowScopedRepeat).rowPath ?? '', rowKeys),
 			);
 			if (typeof __MARKLESS_ROW_BEHAVIORS__ === 'undefined' || __MARKLESS_ROW_BEHAVIORS__)
 				rowBehaviors?.sync(input, repeat, rowRootsByKey);
@@ -405,7 +412,7 @@ export function wireKeyedRepeats(
 					// Rows still being drawn hold an earlier write.
 					if (typeof pending === 'object') pending = pending.then(() => drawRows(cell!.mint!)!);
 					const settled = settledMint();
-					if (settled && !firstDuplicateRepeatKey(repeat, latest())) apply(settled.mint);
+					if (settled && !firstDuplicateRepeatKey(repeat, latest())) place(settled.mint);
 				} catch {}
 			},
 		});
@@ -520,24 +527,10 @@ function applyKeyedRepeatRowOrder(
 		return;
 	// Every attach and detach is reported to the pinned census, or later indexes shift.
 	const census = censusRoot(parent);
-	// A key that left returns as a fresh row where one can be built; the old row keeps its parent for an in-flight dispatch.
+	// A row that left keeps its parent, for an in-flight dispatch and for its item to come back to in the same handler.
 	const staying = new Set(nextRows),
 		leaving = new Set(currentRows.filter((row) => !staying.has(row))),
 		lastStaying = currentRows.findLast((row) => staying.has(row));
-	if (leaving.size)
-		asyncPlanes.dropRows?.(
-			graph,
-			repeat.id,
-			(repeat as RowScopedRepeat).rowPath ?? '',
-			[...rowRootsByKey].flatMap(([rowKey, row]) => (leaving.has(row) ? [rowKey] : [])),
-		);
-	mint?.releaseRows?.(leaving, staying);
-	if (mint && rowSource)
-		for (const [rowKey, rowRoot] of rowRootsByKey)
-			if (!staying.has(rowRoot)) {
-				rowRootsByKey.delete(rowKey);
-				slots.values.delete(rowKey);
-			}
 	const left = [...leaving].flatMap(rowNodes);
 	for (const row of leaving) if (row.nodeType === 1) mint?.dropRow?.(row, repeat);
 	const place = mint?.firstRowPlace?.(parent, repeat, currentNodes.at(-1) ?? arm.nodes.at(-1), lastStaying);
@@ -549,9 +542,10 @@ function applyKeyedRepeatRowOrder(
 	}
 	for (const row of leaving) {
 		mint?.leaveRow?.(row);
-		for (const node of rowNodes(row)) mutableParent.removeChild?.(node);
-		(row as DisposedRepeatRow).__marklessRowParent = parent;
+		if (row.nodeType === 1) mutableParent.removeChild?.(row);
+		else rowRanges!.takeOutRowRange(parent, row);
 	}
+	for (const row of knownRows) if (!staying.has(row)) (row as DisposedRepeatRow).__marklessRowParent = parent;
 	const anchor =
 		rangeEnd ??
 		place ??
@@ -575,6 +569,7 @@ function applyKeyedRepeatRowOrder(
 		if ((nextRows[at] as ResumeDomElement).parentElement !== parent || next != after) {
 			placed = true;
 			for (const node of nodes) insertRepeatNode(mutableParent, node, after);
+			(nextRows[at] as DisposedRepeatRow).__marklessRowParent = undefined;
 		}
 	}
 	mint?.refocus?.(parent, focused);

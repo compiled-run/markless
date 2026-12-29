@@ -1,0 +1,119 @@
+{
+	"changes": [
+		{
+			"surface": "resume-closure",
+			"path": [
+				"largestClosure"
+			],
+			"delta": 25,
+			"reason": "a row taken out and put back in one handler keeps its element: the list lets go of a removed row only after the handler's writes",
+			"date": "2026-12-29"
+		},
+		{
+			"surface": "perf-guards",
+			"path": [
+				"loadWeight",
+				"linux-x64",
+				"docs /",
+				"jsGzipBytes"
+			],
+			"delta": 150,
+			"reason": "a row that leaves its list waits until the handler's writes are done, so an item taken out and put back keeps its row; the code sits in what builds rows",
+			"date": "2026-12-29"
+		},
+		{
+			"surface": "perf-guards",
+			"path": [
+				"loadWeight",
+				"linux-x64",
+				"docs / scroll",
+				"jsGzipBytes"
+			],
+			"delta": -2,
+			"reason": "a row that leaves its list waits until the handler's writes are done, so an item taken out and put back keeps its row; the code sits in what builds rows",
+			"date": "2026-12-29"
+		},
+		{
+			"surface": "perf-guards",
+			"path": [
+				"loadWeight",
+				"linux-x64",
+				"docs /concepts/state",
+				"jsGzipBytes"
+			],
+			"delta": 144,
+			"reason": "a row that leaves its list waits until the handler's writes are done, so an item taken out and put back keeps its row; the code sits in what builds rows",
+			"date": "2026-12-29"
+		},
+		{
+			"surface": "perf-guards",
+			"path": [
+				"loadWeight",
+				"linux-x64",
+				"docs /concepts/state scroll",
+				"jsGzipBytes"
+			],
+			"delta": -1,
+			"reason": "a row that leaves its list waits until the handler's writes are done, so an item taken out and put back keeps its row; the code sits in what builds rows",
+			"date": "2026-12-29"
+		},
+		{
+			"surface": "perf-guards",
+			"path": [
+				"loadWeight",
+				"linux-x64",
+				"docs /ui/accordion",
+				"jsGzipBytes"
+			],
+			"delta": 155,
+			"reason": "a row that leaves its list waits until the handler's writes are done, so an item taken out and put back keeps its row; the code sits in what builds rows",
+			"date": "2026-12-29"
+		},
+		{
+			"surface": "perf-guards",
+			"path": [
+				"loadWeight",
+				"linux-x64",
+				"bench /",
+				"jsGzipBytes"
+			],
+			"delta": 81,
+			"reason": "a row that leaves its list waits until the handler's writes are done, so an item taken out and put back keeps its row; the code sits in what builds rows",
+			"date": "2026-12-29"
+		},
+		{
+			"surface": "perf-guards",
+			"path": [
+				"loadWeight",
+				"linux-x64",
+				"bench /records",
+				"jsGzipBytes"
+			],
+			"delta": 81,
+			"reason": "a row that leaves its list waits until the handler's writes are done, so an item taken out and put back keeps its row; the code sits in what builds rows",
+			"date": "2026-12-29"
+		},
+		{
+			"surface": "perf-guards",
+			"path": [
+				"loadWeight",
+				"linux-x64",
+				"bench /settings",
+				"jsGzipBytes"
+			],
+			"delta": 81,
+			"reason": "a row that leaves its list waits until the handler's writes are done, so an item taken out and put back keeps its row; the code sits in what builds rows",
+			"date": "2026-12-29"
+		},
+		{
+			"surface": "perf-guards",
+			"path": [
+				"runtimeModules",
+				"web/fns/row-mint"
+			],
+			"delta": 439,
+			"reason": "a row that leaves its list waits until the handler's writes are done, so an item taken out and put back keeps its row; the code sits in what builds rows",
+			"date": "2026-12-29"
+		}
+	]
+}
