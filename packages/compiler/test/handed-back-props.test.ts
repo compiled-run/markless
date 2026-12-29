@@ -35,6 +35,7 @@ test.each([
 	['stores it as it is, and a computed shows it', `<Part value={big} onChange={(next) => { text = next; }} />`, '', ['state:text']],
 	['shortens its own parameter first', `<Part value={text} onChange={(next) => { next = next.slice(0, 5); text = next; }} />`, '', ['state:text']],
 	['limits it on the way to a function that stores it', `<Part value={text} onChange={(next) => { store(next.slice(0, 5)); }} />`, 'const store = (value: string) => { text = value; };', ['state:text']],
+	['limits it in a function with a name of its own', `<Part value={text} onChange={(next) => { store(next); }} />`, 'const store = function limit(value: string) { text = value.slice(0, 5); };', ['state:text']],
 	['is a function by name', `<Part value={text} onChange={limit} />`, 'const limit = (next: string) => { text = next.trim(); };', ['state:text']],
 ])('a callback that writes the handed state hands it back when it %s', async (_, use, setup, states) => {
 	expect((await handsBack(use, setup))?.states).toEqual(states);

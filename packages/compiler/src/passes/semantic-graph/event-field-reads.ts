@@ -277,9 +277,9 @@ export function writesInRun(semantic: ModuleSemantics, target: number, callback:
 		seen.add(holder);
 		const { value, parent } = usedAs(semantic, holder);
 		if (parent?.type === 'CallExpression' && parent.callee === value) return runs(parent);
-		const name = holder.id ?? (parent?.type === 'VariableDeclarator' ? parent.id : undefined);
-		const called = name && bindingDeclaredAt(semantic, name.start)?.references;
-		return !!called?.some((reference) => {
+		const names = [holder.id, parent?.type === 'VariableDeclarator' ? parent.id : undefined];
+		const called = names.flatMap((name) => (name && bindingDeclaredAt(semantic, name.start)?.references) ?? []);
+		return called.some((reference) => {
 			const use = usedAs(semantic, reference.node, true);
 			return use.parent?.type === 'CallExpression' && use.parent.callee === use.value && runs(use.parent);
 		});

@@ -773,7 +773,7 @@ The build marks such callbacks (`handsBack`), and only they load
 `@markless/web/fns/hands-back`; one that stores its argument as it is cannot
 refuse and is not marked. Neither is a write made after the callback returned, in an
 async function or one it only hands on (to `setTimeout`, say), which may answer older
-text. A computed the component is handed is told again only when the write left the
+text; in a marked callback such a write changes the state and announces nothing more. A computed the component is handed is told again only when the write left the
 part it is handed as it was. A callback that writes nothing leaves the component's copy. Validated by `packages/web/test/hands-back.test.ts` and
 `packages/router/test/vite/typing-into-fields.test.ts`.
 

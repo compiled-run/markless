@@ -28,6 +28,44 @@ test('a write that changes the state announces itself, and another state is none
 	expect(announced).toEqual([]);
 });
 
+test('a write made after the callback returned announces nothing', async () => {
+	const values = { 'state:v': 'abcde' };
+	const announced: unknown[] = [];
+	const graph = {
+		read: (id: keyof typeof values) => values[id],
+		write: ({ value }: Write) => void (values['state:v'] = value as string),
+		changed: (change: unknown) => void announced.push(change),
+	};
+	const context = marklessHandsBack({ graph }, ['state:v'], [['computed:clean']]);
+	await Promise.resolve();
+	context.graph.write({ graphNodeId: 'state:v', value: 'abcde' });
+	await new Promise((resolve) => setTimeout(resolve));
+	expect(announced).toEqual([]);
+});
+
+test('an update that fails is left to the dispatcher, and the next run is still told', async () => {
+	const announced: unknown[] = [];
+	const heard = new Set<object>();
+	let pass: Promise<void> | undefined = Promise.reject(new Error('a commit failed'));
+	pass.catch(() => {});
+	const graph = {
+		read: () => 'abc',
+		write: () => {},
+		changed: ({ graphNodeId }: Write) => void announced.push(graphNodeId),
+		pendingFlush: () => pass,
+		subscribe: (subscription: object) => (heard.add(subscription), () => heard.delete(subscription)),
+	};
+	const write = () => marklessHandsBack({ graph }, ['state:v'], [['computed:clean']]).graph.write({ graphNodeId: 'state:v', value: 'abc' });
+	write();
+	await new Promise((resolve) => setTimeout(resolve));
+	expect(announced).toEqual(['state:v']);
+	expect(heard.size).toBe(0);
+	pass = undefined;
+	write();
+	await new Promise((resolve) => setTimeout(resolve));
+	expect(announced).toEqual(['state:v', 'state:v', 'computed:clean']);
+});
+
 // Raw text in the state, and a computed without its digits handed to the component, which reads one part of it.
 function computedPage() {
 	const told: unknown[] = [];
