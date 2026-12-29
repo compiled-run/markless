@@ -92,7 +92,7 @@ const RUNTIME_MOUNT_SCAN_ALLOWLIST: Readonly<Record<string, string>> = {
 		'The deferred-trigger helper finds the hosts of its lane by the m:on event host attribute the server wrote, one native attribute query in place of a census walk.',
 	'packages/web/src/fns/global-relay.ts :: for (const owner of current.querySelectorAll(selector(name))) {':
 		'The document and window relay finds the owners of its record name by the owner attribute the compiler wrote on them, the same native attribute query the deferred-trigger helper makes.',
-	[`packages/web/src/fns/field-follows.ts :: for (const other of ownerDocument.querySelectorAll<HTMLInputElement>('input[type="radio"]'))`]:
+	[`packages/web/src/fns/field-follows.ts :: for (const other of (field.getRootNode() as ParentNode).querySelectorAll<HTMLInputElement>('input[type="radio"]'))`]:
 		'A refused radio button gives the mark back to the button of its own group that had it, and only the live inputs say which share its name and form; it looks for no component.',
 	'packages/web/src/inline/resumer.ts :: for (const element of input.root.querySelectorAll(':
 		'Debug builds only: the inline debug registration finds event hosts by their m:on attribute to record them for explainInteraction.',
