@@ -26,8 +26,9 @@ const importedFunctionWrites = {
 
 async function run(
 	source: string,
-	kind: 'event-handler' | 'behavior',
+	kind: 'event-handler' | 'behavior' | 'callback-prop',
 	locals: Values,
+	more: Values = {},
 ): Promise<Values> {
 	const compiled = await compileTsrxModule({
 		filename: 'src/Page.tsui',
@@ -50,10 +51,12 @@ async function run(
 					(_, name: string) =>
 						new URL(`../../web/src/fns/${name}.ts`, import.meta.url).href,
 				)
+				.replaceAll('./labels.ts', 'data:text/javascript,export%20const%20label=%22L%22')
 				.replaceAll('./change.ts', `data:text/javascript,${encodeURIComponent(change)}`),
 		)}`
 	)) as Record<string, unknown>;
 	const values: Values = {
+		...more,
 		'state:count': 5,
 		'state:out': 0,
 		'state:box': { n: 1 },
@@ -407,3 +410,211 @@ test('an imported function changes the state beside a variable of the handler wi
 		changed: ['state:box.n'],
 	});
 });
+
+// [what the file has under the row's name, the file, the row, functions of the component, the handler, out afterwards]
+const fileNames: ReadonlyArray<readonly [string, string, string, string, string, unknown]> = [
+	[
+		'a constant',
+		'const label = "L";',
+		'const label of rows; key label.id',
+		'function read() { return label; }',
+		'() => { out = [read(), label.id]; }',
+		['L', 1],
+	],
+	[
+		'a constant only the function reads',
+		'const label = "L";',
+		'const label of rows; key label.id',
+		'function read() { return label; }',
+		'() => { out = read(); }',
+		'L',
+	],
+	[
+		'an object',
+		'const label = { n: 3 };',
+		'const label of rows; key label.id',
+		'function read() { return label.n; }',
+		'() => { out = [read(), label.n]; }',
+		[3, 7],
+	],
+	[
+		'a constant put in an object',
+		'const label = "L";',
+		'const label of rows; key label.id',
+		'function read() { return { label }; }',
+		'() => { out = [read(), { label: label.id }]; }',
+		[{ label: 'L' }, { label: 1 }],
+	],
+	[
+		'a function given as a value',
+		'function label() { return "L"; }',
+		'const label of rows; key label.id',
+		'function read() { return [1].map(label); }',
+		'() => { out = [read(), label.id]; }',
+		[['L'], 1],
+	],
+	[
+		'an import',
+		'import { label } from "./labels.ts";',
+		'const label of rows; key label.id',
+		'function read() { return label; }',
+		'() => { out = [read(), label.id]; }',
+		['L', 1],
+	],
+	[
+		'a constant with the name of the row index',
+		'const place = "L";',
+		'const row of rows; index place; key row.id',
+		'function read() { return place; }',
+		'() => { out = [read(), place]; }',
+		['L', 0],
+	],
+	[
+		'a constant with the name of a part of the row item',
+		'const n = "L";',
+		'const { id, n } of rows; key id',
+		'function read() { return n; }',
+		'() => { out = [read(), n]; }',
+		['L', 7],
+	],
+	[
+		'a constant that a value of the component reads',
+		'const label = "L";',
+		'const label of rows; key label.id',
+		'const text = label + "!"; function read() { return text; }',
+		'() => { out = [read(), label.id]; }',
+		['L!', 1],
+	],
+	[
+		'a constant, beside a parameter with the same name',
+		'const label = "L";',
+		'const label of rows; key label.id',
+		'function read() { const twice = (label: string) => label + label; return twice(label); }',
+		'() => { out = [read(), label.id]; }',
+		['LL', 1],
+	],
+	[
+		'a constant with the longer spelling already taken',
+		'const label = "L"; const label$file = "M";',
+		'const label of rows; key label.id',
+		'function read() { return label + label$file; }',
+		'() => { out = [read(), label.id]; }',
+		['LM', 1],
+	],
+];
+
+test.each(
+	(['onClick', 'attach', 'onPick'] as const).flatMap((attribute) =>
+		fileNames.map((shape) => [attribute, ...shape] as const),
+	),
+)(
+	'%s: a function reads the value of the file when a row has its name: %s',
+	async (attribute, _, file, row, functions, handler, out) => {
+		const element =
+			attribute === 'onPick'
+				? `<Child onPick={${handler}} />`
+				: `<button ${attribute}={${handler}}>x</button>`;
+		const child =
+			'function Child({ onPick }: { onPick: () => void }) @{ <button onClick={() => onPick()}>c</button> }';
+		const source = `${file}\n${attribute === 'onPick' ? child : ''}\n${page(
+			functions,
+			`<ul>@for (${row}) { <li>${element}</li> }</ul>`,
+		)}`;
+		const item = { id: 1, n: 7 };
+		const anyName: Values = new Proxy({}, { get: () => item });
+		const locals = row.includes('index')
+			? { row: item, place: 0 }
+			: row.includes('{')
+				? anyName
+				: { label: item };
+		const kind = (
+			{ attach: 'behavior', onClick: 'event-handler', onPick: 'callback-prop' } as const
+		)[attribute];
+		expect(await run(source, kind, locals)).toMatchObject({ out });
+	},
+);
+
+test('a handler named by itself reads the value of the file, not the row', async () => {
+	const source = `const label = "L";\n${page(
+		'function read() { out = label; }',
+		'<ul>@for (const label of rows; key label.id) { <li><button onClick={read}>x</button></li> }</ul>',
+	)}`;
+	expect(await run(source, 'event-handler', { label: { id: 1 } })).toMatchObject({ out: 'L' });
+});
+
+test('a function of the file that has the name of a row and changes a state tells the page', async () => {
+	const source = `function change(target: { n: number }) { target.n = 9; }\n${page(
+		'function set() { change(box); }',
+		'<ul>@for (const change of rows; key change.id) { <li><button onClick={() => { set(); out = change.id; }}>x</button></li> }</ul>',
+	)}`;
+	expect(await run(source, 'event-handler', { change: { id: 1 } })).toMatchObject({
+		box: { n: 9 },
+		out: 1,
+		changed: ['state:box.n'],
+	});
+});
+
+// [the handler, functions of the component, out afterwards]
+const ownBesideFile: ReadonlyArray<readonly [string, string, string, unknown]> = [
+	['an unread variable', '() => { const label = 1; out = read(); }', '', 'L'],
+	['a variable', '() => { const label = 1; out = [read(), label]; }', '', ['L', 1]],
+	['a variable of a block', '() => { { let label = 1; label++; } out = read(); }', '', 'L'],
+	[
+		'a parameter of a nested function',
+		'() => { const pair = (label: number) => [label, read()]; out = pair(2); }',
+		'',
+		[2, 'L'],
+	],
+	[
+		'a variable of another function',
+		'() => { out = [two(), read()]; }',
+		'function two() { const label = 2; return label; }',
+		[2, 'L'],
+	],
+	[
+		'a field with the longer spelling',
+		'() => { out = [read(), { label$file: 1, label: 2 }.label$file]; }',
+		'',
+		['L', 1],
+	],
+];
+
+test.each(
+	(['onClick', 'attach'] as const).flatMap((attribute) =>
+		[true, false].flatMap((inRow) =>
+			ownBesideFile.map((shape) => [attribute, inRow, ...shape] as const),
+		),
+	),
+)(
+	'%s, in a row of that name %s: a function reads the constant beside %s with its name',
+	async (attribute, inRow, _, handler, functions, out) => {
+		const button = `<button ${attribute}={${handler}}>x</button>`;
+		const source = `const label = "L";\n${page(
+			`function read() { return label; } ${functions}`,
+			inRow
+				? `<ul>@for (const label of rows; key label.id) { <li>${button}</li> }</ul>`
+				: button,
+		)}`;
+		const kind = attribute === 'attach' ? 'behavior' : 'event-handler';
+		expect(await run(source, kind, { label: { id: 1 } })).toMatchObject({ out });
+	},
+);
+
+test.each([
+	['a constant of the file', 'const label = "L";', '', 'L'],
+	['a state', '', 'let label = state(5);', 5],
+])(
+	'a function that calls itself by a name of its own runs beside %s of that name',
+	async (_, file, body, read) => {
+		const values = await run(
+			`${file}\n${page(
+				`${body} const down = function label(n: number): number { return n > 0 ? label(n - 1) : 7; }; function read() { return label; }`,
+				'<button onClick={() => { out = [down(2), read()]; }}>x</button>',
+			)}`,
+			'event-handler',
+			{},
+			{ 'state:label': 5 },
+		);
+		expect(values).toMatchObject({ out: [7, read] });
+	},
+);

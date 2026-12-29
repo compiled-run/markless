@@ -1,0 +1,76 @@
+{
+	"changes": [
+		{
+			"surface": "perf-guards",
+			"path": [
+				"loadWeight",
+				"linux-x64",
+				"docs /",
+				"jsGzipBytes"
+			],
+			"delta": 131,
+			"reason": "a storage() value is saved inside the write, so the next request carries it; 131 B measured on CI, and the start-up fix after that run adds about 15 B",
+			"date": "2026-12-29"
+		},
+		{
+			"surface": "perf-guards",
+			"path": [
+				"loadWeight",
+				"linux-x64",
+				"docs / scroll",
+				"jsGzipBytes"
+			],
+			"delta": -2,
+			"reason": "a storage() value is saved inside the write, so the next request carries it; 131 B measured on CI, and the start-up fix after that run adds about 15 B",
+			"date": "2026-12-29"
+		},
+		{
+			"surface": "perf-guards",
+			"path": [
+				"loadWeight",
+				"linux-x64",
+				"docs /concepts/state",
+				"jsGzipBytes"
+			],
+			"delta": 131,
+			"reason": "a storage() value is saved inside the write, so the next request carries it; 131 B measured on CI, and the start-up fix after that run adds about 15 B",
+			"date": "2026-12-29"
+		},
+		{
+			"surface": "perf-guards",
+			"path": [
+				"loadWeight",
+				"linux-x64",
+				"docs /concepts/state scroll",
+				"jsGzipBytes"
+			],
+			"delta": -2,
+			"reason": "a storage() value is saved inside the write, so the next request carries it; 131 B measured on CI, and the start-up fix after that run adds about 15 B",
+			"date": "2026-12-29"
+		},
+		{
+			"surface": "perf-guards",
+			"path": [
+				"loadWeight",
+				"linux-x64",
+				"docs /ui/accordion",
+				"jsGzipBytes"
+			],
+			"delta": 131,
+			"reason": "a storage() value is saved inside the write, so the next request carries it; 131 B measured on CI, and the start-up fix after that run adds about 15 B",
+			"date": "2026-12-29"
+		},
+		{
+			"surface": "perf-guards",
+			"path": [
+				"loadWeight",
+				"linux-x64",
+				"mdx /docs/getting-started",
+				"jsGzipBytes"
+			],
+			"delta": 145,
+			"reason": "a storage() value is saved inside the write; every MDX page already downloads the storage file, used or not, and the next pull request stops that and takes this back",
+			"date": "2026-12-29"
+		}
+	]
+}

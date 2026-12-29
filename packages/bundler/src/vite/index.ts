@@ -88,6 +88,7 @@ import {
 import { buildSetting } from './build-settings.ts';
 import { handlerFrames } from './handler-frames.ts';
 import { createViteHmr } from './hmr.ts';
+import { unreportedEdits } from './unreported-edits.ts';
 import { installDevRuntimeImportResolution } from './dev-runtime-imports.ts';
 import { buildTimeSetup, type BuildResultsFor } from '../build-time-setup/plugin.ts';
 import {
@@ -315,6 +316,7 @@ export function markless(options: MarklessViteOptions = {}): Plugin[] {
 	const packOwnership = packingPlugins?.[0]?.api;
 	if (packOwnership) basePlugin.api.declarePackOwnership(packOwnership);
 	const hmr = createViteHmr(hmrOptions);
+	const edits = unreportedEdits(hmr.fileEdited);
 	const setupAtBuildTime = buildTimeSetup(sources);
 	/** Derives what the client build reads of the prerendered entry; returns that entry. */
 	const prepareClientBuild = async (): Promise<string | undefined> => {
@@ -444,6 +446,7 @@ export function markless(options: MarklessViteOptions = {}): Plugin[] {
 			},
 			devFileAdded: hmr.fileAdded,
 			devFileRemoved: hmr.fileRemoved,
+			devRefreshEdits: edits.look,
 			registerBundleGraphAdder: (adder: BundleGraphAdder) => bundleGraphAdders.add(adder),
 			registerDevInjection: (injection: GlobalInjections) => devTags.register(injection),
 			registerPreloadGraphEntries: (adder: PreloadGraphEntriesAdder) =>
@@ -795,6 +798,7 @@ export function markless(options: MarklessViteOptions = {}): Plugin[] {
 		marklessPlugin,
 		supportedVite(),
 		sources.plugin,
+		edits.plugin,
 		appPluginTimingsPlugin(),
 		noPreloadHelper(),
 		browserSourceMaps(),
@@ -1186,6 +1190,8 @@ type MarklessVitePluginApi = {
 	devFileAdded: (file: string) => Promise<void>;
 	/** The same for a file that is gone. */
 	devFileRemoved: (file: string) => Promise<void>;
+	/** Refreshes every compiled file that was saved without a report. */
+	devRefreshEdits: () => Promise<void>;
 	registerBundleGraphAdder?: (adder: BundleGraphAdder) => void;
 	registerDevInjection?: (injection: GlobalInjections) => void;
 	registerPreloadGraphEntries?: (adder: PreloadGraphEntriesAdder) => void;
