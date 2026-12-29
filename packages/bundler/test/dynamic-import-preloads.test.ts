@@ -94,10 +94,10 @@ describe('preloadDynamicImportDependencies', () => {
 
 	test('a chunk that binds a global the helper reads keeps its bytes', () => {
 		for (const binding of [
-			'class Set{}',
+			'class globalThis{}',
 			'const {globalThis}=o',
-			'function f(...[Set]){}',
-			'import{x as Set}from"./s.js"',
+			'function f(...[globalThis]){}',
+			'import{x as globalThis}from"./s.js"',
 		]) {
 			const page = chunk(
 				'build/page.js',
@@ -117,6 +117,40 @@ describe('preloadDynamicImportDependencies', () => {
 			preloadDynamicImportDependencies(chunks);
 			expect(page.code).toBe(before);
 		}
+	});
+
+	test('a chunk the document already preloads gets no second link, and nothing is kept on globalThis', () => {
+		const page = chunk('build/page.js', 'export const go=()=>import("./engine.js");');
+		preloadDynamicImportDependencies([
+			page,
+			chunk(
+				'build/engine.js',
+				'import"./shared.js";import"./sent.js";',
+				['build/shared.js', 'build/sent.js'],
+				'/app/lib/engine.ts',
+			),
+			chunk('build/shared.js', 'export const s=1;'),
+			chunk('build/sent.js', 'export const t=1;'),
+		]);
+		const links = [{ href: 'https://app.test/build/sent.js' }];
+		const document = {
+			querySelectorAll: () => links,
+			createElement: () => ({ href: '' }),
+			head: { appendChild: (link: { href: string }) => links.push(link) },
+		};
+		const scope = { document };
+		const preload = new Function(
+			'globalThis',
+			'resolve',
+			`${page.code.split('\n').at(-1)!.replaceAll('import.meta.resolve', 'resolve')};return ${PRELOAD_DEPENDENCIES}`,
+		)(scope, (path: string) => new URL(path, 'https://app.test/build/page.js').href);
+		for (let press = 0; press < 2; press++)
+			expect(preload('loading', ['./sent.js', './shared.js'])).toBe('loading');
+		expect(links.map((link) => link.href)).toEqual([
+			'https://app.test/build/sent.js',
+			'https://app.test/build/shared.js',
+		]);
+		expect(Object.keys(scope)).toEqual(['document']);
 	});
 
 	test('chunks whose import() needs nothing new, or loads framework code, keep their bytes', () => {
