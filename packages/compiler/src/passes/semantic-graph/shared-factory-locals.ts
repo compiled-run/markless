@@ -1,8 +1,10 @@
 // What a shared() factory declares beside its state: functions and fixed values its methods and returned object use.
 import type { Expression, Node, ObjectExpression, VariableDeclarator } from '@markless/yuku/yuku';
-import { asNodes, childNodes, getIdentifierName, isFunctionExpressionNode, isFunctionNode, type FunctionNode } from '../../ast/nodes.ts';
+import { asNodes, childNodes, getIdentifierName, isFunctionExpressionNode, isFunctionNode, memberKey, propertyKey, unwrapTypeAssertion, type FunctionNode } from '../../ast/nodes.ts';
 import { expressionSource } from '../../ast/source.ts';
-import { moduleFunctionWrites } from './collect-expressions.ts';
+import { moduleFunctionWrites, resolvedSymbolAt } from './collect-expressions.ts';
+import { FunctionWritesAnalysis, type PlainParts } from './parameter-writes.ts';
+import { soleDefinition } from './shared-ast.ts';
 import type { WalkState } from './types.ts';
 
 type FactoryLocalValue =
@@ -71,6 +73,34 @@ function localValue(node: Expression, copies: boolean): FactoryLocalValue {
 	return isFunctionExpressionNode(node) ? { kind: 'function', node } : { kind: 'value', node };
 }
 
+const NO_LOCALS: ReadonlyMap<string, FactoryLocal> = new Map();
+
+/** Every copy of a module declaration holds the same value for good: it is written out, and no code changes it. */
+export function isFixedModuleValue(declarator: VariableDeclarator, init: Expression, state: WalkState): boolean {
+	return (
+		(isConstantValue(init, NO_LOCALS, state) || isWrittenOutCollection(init, state)) &&
+		!isChanged(declarator, init, state, keptWrites(state))
+	);
+}
+
+// `new Set([...])`, `new Map([...])` and `Object.freeze([...])` of fixed values.
+function isWrittenOutCollection(init: Expression, state: WalkState): boolean {
+	const made = unwrapTypeAssertion(init);
+	if (made.type !== 'NewExpression' && made.type !== 'CallExpression') return false;
+	const callee = unwrapTypeAssertion(made.callee);
+	const root = callee.type === 'MemberExpression' ? callee.object : callee;
+	const name = getIdentifierName(root);
+	const platform =
+		made.type === 'NewExpression'
+			? root === callee && (name === 'Set' || name === 'Map')
+			: callee.type === 'MemberExpression' && name === 'Object' && memberKey(callee) === 'freeze';
+	return (
+		platform &&
+		resolvedSymbolAt(state.semantic(), root.start) === null &&
+		made.arguments.every((argument) => isConstantValue(argument, NO_LOCALS, state))
+	);
+}
+
 function isReassigned({ id }: VariableDeclarator, state: WalkState): boolean {
 	return state
 		.semantic()
@@ -80,17 +110,69 @@ function isReassigned({ id }: VariableDeclarator, state: WalkState): boolean {
 const PRIMITIVE_RESULTS: ReadonlySet<Node['type']> = new Set(['Literal', 'TemplateLiteral', 'UnaryExpression', 'BinaryExpression']);
 
 // A list or object that is changed in one place would keep its old content in the copies.
-function isChanged({ id }: VariableDeclarator, init: Expression, state: WalkState): boolean {
-	if (PRIMITIVE_RESULTS.has(init.type) || isFunctionExpressionNode(init)) return false;
+function isChanged({ id }: VariableDeclarator, init: Expression, state: WalkState, writes = moduleFunctionWrites(state)): boolean {
+	const value = unwrapTypeAssertion(init);
+	if (PRIMITIVE_RESULTS.has(value.type) || isFunctionExpressionNode(value)) return false;
 	const binding = state.semantic().bindings.find(({ declarations }) => declarations[0]?.start === id.start);
-	const held =
-		init.type === 'ArrayExpression'
-			? asNodes(init.elements)
-			: init.type === 'ObjectExpression'
-				? init.properties.map((property) => (property.type === 'Property' ? property.value : property))
-				: [init];
-	const flat = held.every((value) => PRIMITIVE_RESULTS.has(value.type));
-	return !!binding && moduleFunctionWrites(state).changesValue(binding, flat);
+	if (isPlainValue(value, state)) return false;
+	const plain = plainParts(value, state);
+	return !!binding && writes.changesValue(binding, plain.depth <= 1, false, plain);
+}
+
+const keptWritesByState = new WeakMap<WalkState, FunctionWritesAnalysis>();
+
+// A module value lives as long as the page, so one stored in state counts as changed: any file may change that state.
+function keptWrites(state: WalkState): FunctionWritesAnalysis {
+	let writes = keptWritesByState.get(state);
+	if (!writes) keptWritesByState.set(state, (writes = new FunctionWritesAnalysis(state.semantic(), true)));
+	return writes;
+}
+
+/** What the lists and objects written out in `value` hold that cannot change. */
+function plainParts(value: Node, state: WalkState): PlainParts {
+	const plain = new Set(['length', 'size']);
+	const other = new Set<string>();
+	// How many levels of lists and objects there are above the last string or number.
+	const depthOf = (node: Node): number => {
+		const at = unwrapTypeAssertion(node);
+		if (isPlainValue(at, state)) return 0;
+		let parts: ReadonlyArray<Node>;
+		if (at.type === 'ArrayExpression') parts = asNodes(at.elements);
+		else if (at.type === 'ObjectExpression') {
+			const values: Node[] = [];
+			for (const property of at.properties) {
+				const key = property.type === 'Property' ? propertyKey(property) : null;
+				if (property.type !== 'Property' || key === null) return Infinity;
+				(isPlainValue(property.value, state) ? plain : other).add(key);
+				values.push(property.value);
+			}
+			parts = values;
+		} else if (at.type === 'NewExpression' || at.type === 'CallExpression') {
+			// The list handed to `new Set` or `Object.freeze` is the content of what that makes, and the pairs of a map are its entries.
+			const content = at.arguments[0] ? depthOf(at.arguments[0]) : 1;
+			return Math.max(1, getIdentifierName(at.callee) === 'Map' ? content - 1 : content);
+		} else return Infinity;
+		return 1 + Math.max(0, ...parts.map(depthOf));
+	};
+	const depth = depthOf(value);
+	for (const key of other) plain.delete(key);
+	return { keys: depth === Infinity ? new Set() : plain, depth };
+}
+
+// A string, a number or the like, also one read by name from a value written out in the file.
+function isPlainValue(node: Node, state: WalkState, reading: ReadonlyArray<object> = []): boolean {
+	const at = unwrapTypeAssertion(node);
+	if (PRIMITIVE_RESULTS.has(at.type)) return !('regex' in at);
+	const object = at.type === 'MemberExpression' ? unwrapTypeAssertion(at.object) : at;
+	if (object.type !== 'Identifier') return false;
+	const module = state.semantic();
+	const binding = module.references.find(({ node: reference }) => reference.start === object.start)?.binding;
+	if (!binding) return at === object && getIdentifierName(at) === 'undefined';
+	const init = reading.includes(binding) ? null : soleDefinition(binding, module);
+	if (!init) return false;
+	if (at === object) return isPlainValue(init, state, [...reading, binding]);
+	const held = unwrapTypeAssertion(init);
+	return held.type === 'ArrayExpression' && asNodes(held.elements).every((entry) => isPlainValue(entry, state, [...reading, binding]));
 }
 
 /** A value every copy of the expression gives again: written out, or made of the file's own values and `locals` that are. */

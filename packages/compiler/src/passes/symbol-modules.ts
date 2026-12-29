@@ -691,10 +691,10 @@ function foreignMethodScopeDiagnostic(
 	const reason = held
 		? `This file already binds it as ${held.text}, and one module cannot hold both.`
 		: stateful
-			? `It is a module value that can change, and a copy per handler would give each its own.`
+			? `It is a module value that can change, directly or through the state it is put in, and a copy per handler would give each its own.`
 			: `Nothing at module scope there supplies it.`;
 	const advice = stateful
-		? `Move "${name}" out of ${body.definedIn} into a module of its own, and import it there.`
+		? `Move "${name}" out of ${body.definedIn} into a module of its own, and import it there. Code that only puts it in state can store a copy: \`[...${name}]\` for a list, \`{ ...one }\` for one of its objects.`
 		: `Rename this file's "${name}", or import it under another name.`;
 	return methodCarryRefusal({ symbolId: module.symbolId, methods, files: body.definedIn, name, reason, advice });
 }

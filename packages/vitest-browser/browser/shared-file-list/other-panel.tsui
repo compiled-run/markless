@@ -1,0 +1,17 @@
+import { forge } from './forge.tsui';
+
+export function OtherPanel() @{
+	<div>
+		<button data-second onClick={() => forge.choose(1)}>second</button>
+		<button data-change onClick={() => forge.change()}>change</button>
+		<button
+			data-write
+			onClick={() => {
+				forge.parts.push('zinc');
+				forge.current.name = 'other';
+			}}
+		>
+			write
+		</button>
+	</div>
+}

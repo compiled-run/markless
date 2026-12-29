@@ -1124,9 +1124,16 @@ inside one `.tsui` module:
   with `authClient` imported beside the definition works from any page. When
   the calling file binds that name to something else, one module cannot hold
   both, and the compile fails with `MARKLESS_SHARED_METHOD_CROSS_MODULE`; it
-  also fails for a module-scope value that can change (a `let`, or a `const`
-  holding an object), because a copy in each handler module would give every
-  handler its own.
+  also fails for a module-scope value that can change, because a copy in each
+  handler module would give every handler its own. A `let` can change. A `const`
+  list, object, `Set` or `Map` travels when it is written out from fixed values
+  and no code of its file changes it, or hands it to code that may. Putting the
+  list, or an object in it, in state counts as handing it on: state keeps the
+  value itself, so a later write to that state would change the constant. Store
+  a copy (`[...names]`, `{ ...entry }`); a start value in `state({ ... })` is
+  copied for each page already. A value the file makes while it loads
+  (`names.map(...)`, `[Math.random()]`) does not travel
+  (`packages/compiler/test/cross-module-shared-method.test.ts`).
 - **A factory is written like any other function.** Its functions and its
   constant data (written-out values, arrays and objects, and expressions over
   those and over the file's own constants) travel inside each method or computed

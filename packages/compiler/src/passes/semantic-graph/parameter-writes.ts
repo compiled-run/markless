@@ -7,6 +7,7 @@ import {
 	propertyKey,
 	type FunctionNode,
 } from '../../ast/nodes.ts';
+import { isHostTagName } from '../../ast/tsrx.ts';
 import { patternIdentifiers } from '../../ast/patterns.ts';
 import type {
 	FunctionParameterWrites,
@@ -29,6 +30,17 @@ import { changingMethods, classOfBinding, type ClassNode } from './state-class-i
 
 type Path = ReadonlyArray<string>;
 
+/** Where a written-out value holds only strings, numbers and the like, which nothing can change. */
+export type PlainParts = {
+	/** The property names that hold only those, at any level. */
+	readonly keys: ReadonlySet<string>;
+	/** So many levels down there is nothing else: 1 for a list of strings, 2 for a list of objects of strings. */
+	readonly depth: number;
+};
+
+const NO_PARTS: PlainParts = { keys: new Set(), depth: Infinity };
+// How far a value may be packed into new lists and objects before its place in them is no longer counted.
+const DEEPEST_HOLDER = -8;
 const WHOLE_ASSUMED: ReadonlyArray<ParameterWrite> = [{ path: [], assumed: true }];
 
 // Methods that read their receiver and never change it.
@@ -125,6 +137,8 @@ const READING_PARENTS: ReadonlySet<Node['type']> = new Set([
 	'ThrowStatement',
 	'TemplateLiteral',
 	'ArrowFunctionExpression',
+	'JSXIfExpression',
+	'JSXSwitchExpression',
 ]);
 
 export function isReadingGlobalCallName(name: string): boolean {
@@ -253,9 +267,12 @@ export class FunctionWritesAnalysis {
 	readonly #module: ModuleSemantics;
 	readonly #memo = new Map<object, FunctionParameterWrites>();
 	readonly #visiting = new Set<object>();
+	readonly #kept: boolean;
 
-	constructor(module: ModuleSemantics) {
+	/** `kept` counts a value as written once it is stored where other code may change it, such as in state. */
+	constructor(module: ModuleSemantics, kept = false) {
 		this.#module = module;
+		this.#kept = kept;
 	}
 
 	/** Facts for a binding that names a function declared once and never reassigned; `null` otherwise. */
@@ -278,14 +295,15 @@ export class FunctionWritesAnalysis {
 		}
 	}
 
-	/** Whether any code of the module changes, or may change, the value `binding` is declared with; `flat` when nothing it holds can change; `certain` leaves out what only may. */
-	changesValue(binding: Binding, flat: boolean, certain = false): boolean {
-		const out = new WriteSet(certain);
+	/** Whether any code of the module changes, or may change, the value `binding` is declared with; `flat` when nothing it holds can change; `certain` leaves out what only may; `plain` is what it holds that cannot change. */
+	changesValue(binding: Binding, flat: boolean, certain = false, plain: PlainParts = NO_PARTS): boolean {
+		const out = new WriteSet(certain, this.#kept ? plain : NO_PARTS);
 		const seen = new Set<string>();
 		for (const { inTypePosition, isWrite, node } of binding.references) {
 			if (inTypePosition || isWrite) continue;
-			if (flat && this.#readsMember(node)) continue;
-			this.#use(node, [], true, out, seen);
+			if (flat && (this.#readsMember(node) || this.#readsEntries(node))) continue;
+			if (this.#startsState(node)) continue;
+			this.#use(node, [], true, 0, out, seen);
 		}
 		return out.list().length > 0;
 	}
@@ -302,6 +320,41 @@ export class FunctionWritesAnalysis {
 		);
 	}
 
+	// `[...list]` and `@for (const one of list)` hand on the entries, not the list.
+	#readsEntries(node: Node): boolean {
+		const parent = this.#module.parentOf(node);
+		return (
+			parent?.type === 'SpreadElement' ||
+			((parent?.type === 'JSXForExpression' || parent?.type === 'ForOfStatement') && parent.right === node)
+		);
+	}
+
+	// A start value of `state()` is copied into each page, so what changes that state never reaches it.
+	#startsState(node: Node): boolean {
+		let top = node;
+		let parent = this.#module.parentOf(top);
+		while (
+			parent &&
+			(parent.type === 'ArrayExpression' ||
+				parent.type === 'ObjectExpression' ||
+				isValueWrapper(parent) ||
+				(parent.type === 'Property' && parent.value === top))
+		) {
+			top = parent;
+			parent = this.#module.parentOf(top);
+		}
+		return parent?.type === 'CallExpression' && parent.arguments[0] === top && this.#isFrameworkCall(parent, 'state');
+	}
+
+	// What a component of this file writes into the prop; `true` when the tag names anything else.
+	#componentWrites(opening: Node | null): boolean {
+		if (opening?.type !== 'JSXOpeningElement' || opening.name.type !== 'JSXIdentifier') return true;
+		if (isHostTagName(opening.name.name)) return false;
+		const binding = this.#module.referenceOf(opening.name)?.binding;
+		const facts = binding ? this.ofBinding(binding) : null;
+		return !facts || argumentWrites(facts, 0).length > 0;
+	}
+
 	#analyze(fn: FunctionNode): FunctionParameterWrites {
 		const { params } = fn;
 		if (usesArguments(fn, this.#module)) {
@@ -310,10 +363,10 @@ export class FunctionWritesAnalysis {
 		const parameters: ParameterWrite[][] = [];
 		let rest: ParameterWrite[] | undefined;
 		for (const param of params) {
-			const out = new WriteSet();
+			const out = new WriteSet(false, NO_PARTS, fn);
 			if (param.type === 'RestElement') {
 				for (const binding of patternBindings(param.argument, this.#module))
-					this.#track(binding, [], false, out, new Set());
+					this.#track(binding, [], false, 0, out, new Set());
 				rest = out.list().length > 0 ? [...WHOLE_ASSUMED] : [];
 				continue;
 			}
@@ -328,7 +381,7 @@ export class FunctionWritesAnalysis {
 			}
 			const plain = target.type === 'Identifier';
 			for (const binding of patternBindings(target, this.#module))
-				this.#track(binding, [], plain, out, new Set());
+				this.#track(binding, [], plain, 0, out, new Set());
 			parameters.push(out.list());
 		}
 		return rest ? { parameters, rest } : { parameters };
@@ -338,24 +391,29 @@ export class FunctionWritesAnalysis {
 		binding: Binding,
 		base: Path,
 		exact: boolean,
+		level: number,
 		out: WriteSet,
 		seen: Set<string>,
 		skip?: object,
 	): void {
-		const key = `${binding.id}:${exact}:${JSON.stringify(base)}`;
+		const key = `${binding.id}:${exact}:${level}:${JSON.stringify(base)}`;
 		if (seen.has(key)) return;
 		seen.add(key);
 		for (const reference of binding.references) {
 			if (reference.inTypePosition || reference.isWrite || reference.node === skip) continue;
-			this.#use(reference.node, base, exact, out, seen);
+			this.#use(reference.node, base, exact, level, out, seen);
 		}
 	}
 
 	// Follows one use of a tracked value up to the expression that decides what happens to it.
-	#use(node: Node, base: Path, exactBase: boolean, out: WriteSet, seen: Set<string>): void {
+	// `level` is how many levels into the tracked value `node` is at least, below 0 when the value was packed into another.
+	#use(node: Node, base: Path, exactBase: boolean, from: number, out: WriteSet, seen: Set<string>): void {
+		if (from >= out.plain.depth) return;
 		const module = this.#module;
 		const path = [...base];
 		let exact = exactBase;
+		let level = out.level(from);
+		let receiverLevel = level;
 		let receiver: Path = path.slice();
 		let method: string | null = null;
 		let top = node;
@@ -373,6 +431,10 @@ export class FunctionWritesAnalysis {
 			if (parent.type === 'MemberExpression' && parent.object === top) {
 				receiver = path.slice();
 				method = memberKey(parent);
+				if (method !== null && level >= 0 && out.plain.keys.has(method) && this.#readsMember(top)) return;
+				receiverLevel = level;
+				level = out.level(level + 1);
+				if (level >= out.plain.depth && this.#readsMember(top)) return;
 				if (exact && method !== null) path.push(method);
 				else exact = false;
 				member = true;
@@ -387,6 +449,7 @@ export class FunctionWritesAnalysis {
 				top = parent;
 				continue;
 			}
+			if (parent.type === 'SpreadElement' && level + 1 >= out.plain.depth) return;
 			// A new object or array holding the value is followed in its place, at no finer path.
 			const holder = module.parentOf(parent);
 			if (
@@ -398,13 +461,15 @@ export class FunctionWritesAnalysis {
 					(holder?.type === 'ObjectExpression' || holder?.type === 'ArrayExpression'))
 			) {
 				top = parent.type === 'ArrayExpression' ? parent : holder!;
+				// Spreading hands on the entries, which stay as deep as they were.
+				if (parent.type !== 'SpreadElement') level = out.level(level - 1);
 				exact = false;
 				member = false;
 				method = null;
 				receiver = path.slice();
 				continue;
 			}
-			this.#decide(parent, top, { path, exact, receiver, method, member }, out, seen);
+			this.#decide(parent, top, { path, exact, level, receiver, receiverLevel, method, member }, out, seen);
 			return;
 		}
 	}
@@ -415,14 +480,16 @@ export class FunctionWritesAnalysis {
 		use: {
 			readonly path: Path;
 			readonly exact: boolean;
+			readonly level: number;
 			readonly receiver: Path;
+			readonly receiverLevel: number;
 			readonly method: string | null;
 			readonly member: boolean;
 		},
 		out: WriteSet,
 		seen: Set<string>,
 	): void {
-		const { path, exact, receiver, method, member } = use;
+		const { path, exact, level, receiver, receiverLevel, method, member } = use;
 		switch (parent.type) {
 			case 'AssignmentExpression':
 				if (parent.left === top) {
@@ -430,7 +497,7 @@ export class FunctionWritesAnalysis {
 					return;
 				}
 				// Storing changes nothing; whatever it is stored in is followed, or assumed written when unnamed.
-				this.#store(parent.left, path, out, seen);
+				this.#store(parent.left, path, level, out, seen);
 				return;
 			case 'UpdateExpression':
 				if (member) out.add(path);
@@ -443,12 +510,12 @@ export class FunctionWritesAnalysis {
 			case 'VariableDeclarator':
 				if (parent.init !== top) return;
 				for (const alias of patternBindings(parent.id, this.#module))
-					this.#track(alias, path, exact && parent.id.type === 'Identifier', out, seen);
+					this.#track(alias, path, exact && parent.id.type === 'Identifier', patternLevel(parent.id, level), out, seen);
 				return;
 			case 'AssignmentPattern':
 				if (parent.right !== top) return;
 				for (const alias of patternBindings(parent.left, this.#module))
-					this.#track(alias, path, exact && parent.left.type === 'Identifier', out, seen);
+					this.#track(alias, path, exact && parent.left.type === 'Identifier', patternLevel(parent.left, level), out, seen);
 				return;
 			case 'ForOfStatement':
 			case 'ForInStatement':
@@ -458,18 +525,30 @@ export class FunctionWritesAnalysis {
 				}
 				if (parent.type === 'ForInStatement' || parent.right !== top) return;
 				for (const alias of declaredBindings(parent.left, this.#module))
-					this.#track(alias, path, false, out, seen);
+					this.#track(alias, path, false, level + 1, out, seen);
 				return;
+			case 'JSXForExpression':
+				if (parent.right === top)
+					for (const alias of declaredBindings(parent.left, this.#module))
+						this.#track(alias, path, false, level + 1, out, seen);
+				return;
+			case 'JSXExpressionContainer': {
+				const attribute = this.#module.parentOf(parent);
+				if (attribute?.type === 'JSXAttribute' && this.#componentWrites(this.#module.parentOf(attribute)))
+					out.add(path, true);
+				return;
+			}
 			case 'CallExpression': {
 				if (parent.callee === top) {
-					if (member) this.#methodCall(parent, receiver, method, out, seen);
+					if (member) this.#methodCall(parent, receiver, receiverLevel, method, out, seen);
 					return;
 				}
 				const index = parent.arguments.findIndex((argument) => argument === top);
 				if (index >= 0) {
+					if (this.#kept && this.#followsArgument(parent, index, path, exact, level, out, seen)) return;
 					this.#argument(parent, index, path, exact, out);
 					// What the call returns may be the value it was handed.
-					this.#use(parent, path, false, out, seen);
+					this.#use(parent, path, false, this.#kept ? -Infinity : level, out, seen);
 				}
 				return;
 			}
@@ -479,15 +558,91 @@ export class FunctionWritesAnalysis {
 				if (parent.type === 'Property' && parent.key === top && parent.computed) return;
 				out.add(path, true);
 				return;
+			case 'ReturnStatement':
+			case 'ArrowFunctionExpression':
+				if (this.#kept) this.#returned(parent, path, level, out, seen);
+				return;
 			default:
 				if (!READING_PARENTS.has(parent.type)) out.add(path, true);
 		}
 	}
 
-	#store(target: Node, path: Path, out: WriteSet, seen: Set<string>): void {
+	// A function of this file is followed from the parameter on, and a platform reader by what its result holds; `false` for any other.
+	#followsArgument(
+		call: CallExpression,
+		index: number,
+		path: Path,
+		exact: boolean,
+		level: number,
+		out: WriteSet,
+		seen: Set<string>,
+	): boolean {
+		const callee = unwrap(call.callee);
+		if (call.arguments.slice(0, index + 1).some((arg) => arg.type === 'SpreadElement')) return false;
+		if (callee.type === 'MemberExpression' && isGlobalReadingCall(callee, this.#module)) {
+			const method = memberKey(callee);
+			if (method === 'values' && level + 1 < out.plain.depth) this.#use(call, path, false, level, out, seen);
+			if (method === 'entries') this.#use(call, path, false, level - 1, out, seen);
+			return true;
+		}
+		const binding = callee.type === 'Identifier' ? this.#module.referenceOf(callee)?.binding : null;
+		const fn = binding && functionOfBinding(binding, this.#module);
+		const param = fn?.params[index];
+		if (!fn || !param || param.type === 'RestElement' || usesArguments(fn, this.#module)) return false;
+		const target = param.type === 'AssignmentPattern' ? param.left : param;
+		for (const alias of patternBindings(target, this.#module))
+			this.#track(alias, path, exact && target.type === 'Identifier', patternLevel(target, level), out, seen);
+		return true;
+	}
+
+	// A returned value is what the calls of its function are; a function whose calls are not known may hand it anywhere.
+	#returned(from: Node, path: Path, level: number, out: WriteSet, seen: Set<string>): void {
+		let fn: Node | null = from;
+		while (fn && !isFunctionNode(fn)) fn = this.#module.parentOf(fn);
+		if (!fn || fn === out.within) return;
+		const parent = this.#module.parentOf(fn);
+		if (parent?.type === 'CallExpression' && parent.callee !== fn) {
+			const callee = unwrap(parent.callee);
+			const method = callee.type === 'MemberExpression' ? memberKey(callee) : null;
+			if (method === 'map' || method === 'flatMap') {
+				this.#use(parent, path, false, level - 1, out, seen);
+				return;
+			}
+			// The result of another list method is followed where it is called; a computed cannot be written.
+			if (method !== null && READING_METHODS.has(method)) return;
+			if (this.#isFrameworkCall(parent, 'computed')) return;
+		}
+		const name = 'id' in fn && fn.id ? fn.id : parent?.type === 'VariableDeclarator' ? parent.id : null;
+		const binding = name && this.#module.bindings.find(({ declarations }) => declarations[0]?.start === name.start);
+		if (!binding || this.#module.exports.some(({ local }) => local === binding)) {
+			out.add(path, true);
+			return;
+		}
+		const key = `returned:${binding.id}:${level}:${JSON.stringify(path)}`;
+		if (seen.has(key)) return;
+		seen.add(key);
+		for (const { inTypePosition, node } of binding.references) {
+			const call = this.#module.parentOf(node);
+			if (inTypePosition) continue;
+			if (call?.type === 'CallExpression' && call.callee === node) this.#use(call, path, false, level, out, seen);
+			else out.add(path, true);
+		}
+	}
+
+	#isFrameworkCall(call: CallExpression, name: string): boolean {
+		const binding = this.#module.referenceOf(unwrap(call.callee))?.binding;
+		const from = binding && importOrigin(binding, this.#module);
+		return !!from && from.specifier === '@markless/core' && from.name === name;
+	}
+
+	#store(target: Node, path: Path, level: number, out: WriteSet, seen: Set<string>): void {
 		if (target.type !== 'MemberExpression') {
 			for (const alias of patternBindings(target, this.#module))
-				this.#track(alias, path, false, out, seen);
+				this.#track(alias, path, false, patternLevel(target, level), out, seen);
+			return;
+		}
+		if (this.#kept) {
+			out.add(path, true);
 			return;
 		}
 		let root = unwrap(target);
@@ -500,13 +655,14 @@ export class FunctionWritesAnalysis {
 		}
 		// A write through the holder may or may not reach the stored value.
 		const through = new WriteSet();
-		this.#track(binding, path, false, through, seen, root);
+		this.#track(binding, path, false, level, through, seen, root);
 		for (const write of through.list()) out.add(write.path, true);
 	}
 
 	#methodCall(
 		call: CallExpression,
 		receiver: Path,
+		level: number,
 		method: string | null,
 		out: WriteSet,
 		seen: Set<string>,
@@ -526,18 +682,25 @@ export class FunctionWritesAnalysis {
 		const args = call.arguments;
 		if (method.startsWith('reduce'))
 			// A reduce with no seed starts its accumulator at the first element.
-			this.#callback(call, receiver, args.length < 2 ? [0, 1, 3] : [1, 3], out, seen);
+			this.#callback(call, receiver, level, args.length < 2 ? [0, 1, 3] : [1, 3], out, seen);
 		else if (method === 'toSorted') {
-			if (args.length > 0) this.#callback(call, receiver, [0, 1], out, seen);
+			if (args.length > 0) this.#callback(call, receiver, level, [0, 1], out, seen);
 		} else if (ELEMENT_CALLBACK_METHODS.has(method))
-			this.#callback(call, receiver, [0, 2], out, seen);
-		if (ELEMENT_RESULT_METHODS.has(method)) this.#use(call, receiver, false, out, seen);
+			this.#callback(call, receiver, level, [0, 2], out, seen);
+		// What `map` gives is what its callback returns, followed there.
+		if (this.#kept && (method === 'map' || method === 'flatMap') && isFunctionExpressionNode(unwrap(args[0] ?? call)))
+			return;
+		// A copy of a list of strings shares nothing with it.
+		if (COPYING_METHODS.has(method) && level + 1 >= out.plain.depth) return;
+		if (ELEMENT_RESULT_METHODS.has(method))
+			this.#use(call, receiver, false, resultLevel(method, level), out, seen);
 	}
 
 	// `indexes` are the callback parameters handed an element or the array itself.
 	#callback(
 		call: CallExpression,
 		receiver: Path,
+		level: number,
 		indexes: ReadonlyArray<number>,
 		out: WriteSet,
 		seen: Set<string>,
@@ -546,7 +709,7 @@ export class FunctionWritesAnalysis {
 		if (isFunctionExpressionNode(callback)) {
 			for (const index of indexes)
 				for (const alias of patternBindings(callback.params[index], this.#module))
-					this.#track(alias, receiver, false, out, seen);
+					this.#track(alias, receiver, false, callbackLevel(call, index, level), out, seen);
 			return;
 		}
 		const binding =
@@ -598,10 +761,21 @@ class WriteSet {
 	readonly #writes = new Map<string, ParameterWrite>();
 
 	readonly #certain: boolean;
+	readonly plain: PlainParts;
+	/** The function whose parameter is followed; what it returns is followed where it is called. */
+	readonly within: FunctionNode | undefined;
 
 	/** `certain` keeps only what surely is written. */
-	constructor(certain = false) {
+	constructor(certain = false, plain: PlainParts = NO_PARTS, within?: FunctionNode) {
 		this.#certain = certain;
+		this.plain = plain;
+		this.within = within;
+	}
+
+	/** The level to count on: one place for all when no level is free of what can change. */
+	level(level: number): number {
+		if (this.plain.depth === Infinity) return 0;
+		return level < DEEPEST_HOLDER ? -Infinity : level;
 	}
 
 	add(path: Path, assumed?: true | boolean): void {
@@ -642,6 +816,30 @@ function functionOfBinding(binding: Binding, module: ModuleSemantics): FunctionN
 	const definition = soleDefinition(binding, module);
 	const fn = definition && unwrap(definition);
 	return isFunctionNode(fn) ? fn : null;
+}
+
+// Taking a value apart reaches at least one level in, unless a rest collects entries again.
+function patternLevel(pattern: Node, level: number): number {
+	if (pattern.type === 'ArrayPattern')
+		return pattern.elements.some((element) => element?.type === 'RestElement') ? level : level + 1;
+	if (pattern.type === 'ObjectPattern')
+		return pattern.properties.some((property) => property.type === 'RestElement') ? level : level + 1;
+	return level;
+}
+
+function resultLevel(method: string, level: number): number {
+	// A named callback may pack what it is handed in any number of lists and objects.
+	if (method.startsWith('reduce') || method === 'map' || method === 'flatMap') return -Infinity;
+	if (method === 'get' || ELEMENT_RETURNING_METHODS.has(method)) return level + 1;
+	return method === 'entries' ? level - 1 : level;
+}
+
+// A callback gets one element, and last the list itself; an accumulator may hold anything.
+function callbackLevel(call: CallExpression, index: number, level: number): number {
+	const callee = unwrap(call.callee);
+	const method = callee.type === 'MemberExpression' ? memberKey(callee) : null;
+	if (method?.startsWith('reduce')) return index === 0 ? -Infinity : index === 1 ? level + 1 : level;
+	return index === 0 || method === 'toSorted' ? level + 1 : level;
 }
 
 function patternBindings(pattern: Node | undefined, module: ModuleSemantics): Binding[] {
