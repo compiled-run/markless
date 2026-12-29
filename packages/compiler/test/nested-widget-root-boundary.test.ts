@@ -111,7 +111,7 @@ test("the outer root's seed pass guards every part against a nested root of the 
 	);
 	// The nested root has a seed case of its own, with its own instance token.
 	expect(seedChild).toContain('case "component-edge:2"');
-	expect(seedChild).toContain('marklessSsrIdPrefix+"c0:p2:"');
+	expect(seedChild).toContain(`(marklessSsrRenderContext?.instancePath??'')+"c0:p2:"`);
 });
 
 // A projecting PART roots nothing, so asking only ITS families answered an empty

@@ -66,10 +66,12 @@ import {
 import { forwardedSpreadViewRecords } from './spread-forwarding.ts';
 import { addressedHostNodeIds } from '../artifact-helpers/addressed-hosts.ts';
 import { armEscalationCandidateSiteIds, callerOpenedSymbolIds } from './symbol-modules.ts';
+import { undoesRefill } from './semantic-graph/page-only-handlers.ts';
 import { rowBoundNames } from './semantic-graph/repeat-item-binding.ts';
 import { handlerCatchBoundaryIds } from './public-render/boundary-runner.ts';
 import { mentionsName } from '../artifact-helpers/names.ts';
 import { showsAsyncChain } from './paired-async-values.ts';
+import { slotsInWriteOrder } from './select-value-order.ts';
 import { componentEdgeInstanceSegment, placedBoundSymbolIds } from '../component-edge-instance.ts';
 
 function renderDataOf(input: ProtocolViewPayloadInput): RenderDataArtifact {
@@ -868,13 +870,13 @@ function rowsUnplaced(render: RenderDataArtifact['repeats'][number]): boolean {
 	);
 }
 
-// A served page marks every row host whose event carries a policy, which needs the rows' end as well as their start.
+// A served page marks every row host whose event carries a policy or undoes a refilled choice, which needs the rows' end as well as their start.
 function rowSuffixField(
 	input: ProtocolViewPayloadInput,
 	repeatId: string,
 	render: { readonly rowStartOffset?: number | 'unknown'; readonly rowEndOffset?: number },
 	enclosingRow: unknown,
-	rowEvents: ReadonlyArray<{ readonly syncPolicy?: unknown; readonly relayedProp?: string }>,
+	rowEvents: ReadonlyArray<{ readonly eventName: string; readonly syncPolicy?: unknown; readonly relayedProp?: string; readonly refill?: boolean }>,
 ): { readonly rowEndOffset?: number } {
 	const chunks = input.semanticGraph?.markup.chunks;
 	if (
@@ -882,7 +884,7 @@ function rowSuffixField(
 		enclosingRow ||
 		render.rowEndOffset !== undefined ||
 		render.rowStartOffset === 'unknown' ||
-		!rowEvents.some((event) => event.syncPolicy || event.relayedProp)
+		!rowEvents.some((event) => event.syncPolicy || event.relayedProp || undoesRefill(event))
 	)
 		return {};
 	const after = repeatRowSiblingElements(chunks, { id: repeatId }, 'after');
@@ -1149,7 +1151,7 @@ function mintableEmptyArm(
 	if (!chunk) return {};
 	const textSlots: Array<NonNullable<MintableEmptyArm['textSlots']>[number]> = [];
 	const attributeSlots: Array<NonNullable<MintableEmptyArm['attributeSlots']>[number]> = [];
-	for (const slot of chunk.slots) {
+	for (const slot of slotsInWriteOrder(chunk)) {
 		const value = mintableSlotValue(slot);
 		if (!value || !('graphNodeId' in value)) return {};
 		if (slot.kind === 'text') textSlots.push({ path: slot.coordinate.path, ...value });
@@ -1294,7 +1296,7 @@ function mintableRowTemplate(
 		return run;
 	};
 	let holdsServedOnlyRows = false;
-	for (const slot of chunk.slots) {
+	for (const slot of slotsInWriteOrder(chunk)) {
 		if (slot === wrappedComponentSlot) continue;
 		if (slot.kind === 'repeat' && nestedRepeatMints(input, render, slot.repeatId)) continue;
 		if (servedOnlyRows(slot)) {
@@ -1419,7 +1421,7 @@ function rowBranchSlot(
 		if (chunk.hosts.some((host) => unwired.has(host.hostNodeId))) return null;
 		const textSlots: Array<RowTemplateTextSlot> = [];
 		const attributeSlots: Array<RowTemplateAttributeSlot> = [];
-		for (const armSlot of chunk.slots) {
+		for (const armSlot of slotsInWriteOrder(chunk)) {
 			if (armSlot.kind === 'repeat' && nestedRepeatMints(input, render, armSlot.repeatId, chunkId))
 				continue;
 			if (armSlot.kind !== 'text' && armSlot.kind !== 'attribute') return null;
@@ -2299,12 +2301,14 @@ function mergeForwardedEvents<
 		readonly eventName: string;
 		readonly symbolIds: ReadonlyArray<string>;
 		readonly fieldReads?: FieldReads['fieldReads'];
+		readonly refill?: boolean;
 	},
 	F extends {
 		readonly hostNodeId: string;
 		readonly eventName: string;
 		readonly symbolIds: ReadonlyArray<string>;
 		readonly fieldReads?: FieldReads['fieldReads'];
+		readonly refill?: boolean;
 	},
 >(own: ReadonlyArray<T>, forwarded: ReadonlyArray<F>): ReadonlyArray<T | F> {
 	if (forwarded.length === 0) return own;
@@ -2320,10 +2324,13 @@ function mergeForwardedEvents<
 			appended.push(event);
 			continue;
 		}
+		const own = merged[at]!;
 		merged[at] = {
-			...merged[at]!,
-			symbolIds: [...merged[at]!.symbolIds, ...event.symbolIds],
-			...protocolFieldReads([merged[at]!.fieldReads, event.fieldReads]),
+			...own,
+			refill: undefined,
+			symbolIds: [...own.symbolIds, ...event.symbolIds],
+			...protocolFieldReads([own.fieldReads, event.fieldReads]),
+			...protocolRefill([own, event]),
 		};
 	}
 	return [...merged, ...appended];
@@ -2423,6 +2430,12 @@ function withBehaviorSymbols<Behavior extends { readonly hostNodeId: string }>(
 	});
 }
 
+// Every handler of the record has to allow it.
+function protocolRefill(events: ReadonlyArray<{ readonly refill?: boolean }> = []): { readonly refill?: boolean } {
+	if (events.some(({ refill }) => refill === false)) return { refill: false };
+	return events.length && events.every(({ refill }) => refill) ? { refill: true } : {};
+}
+
 function protocolFieldReads(
 	lists: ReadonlyArray<FieldReads['fieldReads']> = [],
 ): FieldReads {
@@ -2435,7 +2448,7 @@ function protocolFieldReads(
 function submitEventFacts(
 	input: Pick<ProtocolViewPayloadInput, 'semanticGraph'>,
 	event: { readonly hostNodeId: string; readonly eventName: string },
-): ProtocolSubmitEventFacts & FieldReads & { readonly relayedProp?: string } {
+): ProtocolSubmitEventFacts & FieldReads & { readonly refill?: boolean; readonly relayedProp?: string } {
 	const same = input.semanticGraph?.events.filter(
 		(candidate) =>
 			candidate.hostNodeId === event.hostNodeId && candidate.eventName === event.eventName,
@@ -2449,5 +2462,6 @@ function submitEventFacts(
 		}),
 		...(inPlace && { inPlaceSubmit: inPlace }),
 		...protocolFieldReads(same?.map((candidate) => candidate.fieldReads)),
+		...protocolRefill(same),
 	};
 }

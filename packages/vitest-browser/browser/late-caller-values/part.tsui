@@ -1,0 +1,9 @@
+export function Part({ near, children, ...rest }) @{
+	<b {...rest} data-near={near}>{children}</b>
+}
+export function Box({ children }) @{
+	<div>{children}</div>
+}
+export function Call({ onPress, children }) @{
+	<button type="button" data-call onClick={() => onPress()}>{children}</button>
+}

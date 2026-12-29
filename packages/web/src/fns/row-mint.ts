@@ -2,6 +2,10 @@ import { markupNodes, type MarkupParent } from '../markup-nodes.ts';
 import type { ProtocolRowTemplateSlotValue } from '@markless/serializer';
 import type { RuntimeGraph } from '@markless/runtime';
 import { marklessAttributeValue, marklessWriteAttribute } from '../dom-attribute.ts';
+import {
+	elementPropertyOf,
+	type ElementPropertyName,
+} from '../../../serializer/src/protocol/dom-properties.ts';
 import { pageNodes } from '../resume-anchor-census.ts';
 import type {
 	ResumeDomElement,
@@ -9,6 +13,8 @@ import type {
 	ResumeKeyedRepeatRecord,
 	ResumeRowRoot,
 } from '../resume-types.ts';
+
+declare const __MARKLESS_ELEMENT_PROPERTIES__: boolean;
 
 /**
  * The nodes a resumed client BUILDS for a keyed repeat, and nothing else.
@@ -330,6 +336,52 @@ export function writeAttribute(
 	);
 	if ((name === 'checked' || name === 'selected' || name === 'value') && name in element)
 		element[name] = name === 'value' ? (text ?? '') : text !== null;
+	if (typeof __MARKLESS_ELEMENT_PROPERTIES__ === 'undefined' || __MARKLESS_ELEMENT_PROPERTIES__)
+		writeElementProperty(element, name, value, text);
+}
+
+type PropertyElement = Partial<
+	Pick<HTMLInputElement & HTMLMediaElement, ElementPropertyName | 'tagName'>
+>;
+
+/** Sets a name only the element's property follows, such as `indeterminate`; its attribute alone shows nothing. */
+function writeElementProperty(
+	node: object,
+	name: string,
+	value: unknown,
+	text: string | null,
+): void {
+	const element: PropertyElement = node;
+	const property = elementPropertyOf(name, element.tagName ?? '');
+	if (!property) return;
+	const shown = element[property];
+	if (typeof shown === 'boolean') Object.assign(element, { [property]: text !== null });
+	// A row compared by its markup has only the text of an object.
+	else if (
+		value == null
+			? property === 'srcObject'
+			: typeof value !== 'string' || typeof shown !== 'object'
+	) {
+		Object.assign(element, { [property]: value });
+		if (property === 'scrollTop' || property === 'scrollLeft') scrollOnceShown(node, property, value);
+	}
+}
+
+const scrollsToCome = new WeakMap<object, Map<string, unknown>>();
+
+// Nothing scrolls before it has a box, and a new row is filled before it is in the page.
+function scrollOnceShown(node: object, property: string, value: unknown): void {
+	const waiting = scrollsToCome.get(node);
+	if (waiting) return void waiting.set(property, value);
+	const element = node as Element;
+	if (element.isConnected) return;
+	const scrolls = new Map([[property, value]]);
+	scrollsToCome.set(node, scrolls);
+	new ResizeObserver((_, observer) => {
+		observer.disconnect();
+		scrollsToCome.delete(node);
+		Object.assign(element, Object.fromEntries(scrolls));
+	}).observe(element);
 }
 
 /** Where focus sits inside a row about to be rebuilt, as element indexes under the row root. */

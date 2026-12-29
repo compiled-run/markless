@@ -502,6 +502,7 @@ export type SemanticComponentPropBinding =
 			readonly sourceSpan?: SourceSpan;
 			// Body-local definitions spliced into a callback `source`; their reads are its too.
 			readonly definitionSpans?: ReadonlyArray<SourceSpan>;
+			readonly spellings?: ReadonlyArray<HandlerSpelling>;
 			/** A callback's body as statements, collected for native builds only (`nativeFacts`). */
 			readonly nativeStatements?: ReadonlyArray<SemanticHandlerStatement>;
 			/** The name each callback parameter binds (`''` for a pattern), where `parameters` holds its source text. */
@@ -534,7 +535,11 @@ export type SemanticComponentPropBinding =
 			// The value is a text made of the row's key alone, the same for as long as the row stands.
 			readonly rowKeyText?: true;
 			/** Set when a handler of the child reads this row value: its code with the body locals written out, for the browser to work it out again. */
-			readonly handlerValue?: { readonly source: string; readonly definitionSpans: ReadonlyArray<SourceSpan> };
+			readonly handlerValue?: {
+				readonly source: string;
+				readonly definitionSpans: ReadonlyArray<SourceSpan>;
+				readonly spellings?: ReadonlyArray<HandlerSpelling>;
+			};
 			// The value reads nothing the browser can change, so the child keeps the one it rendered with.
 			readonly fixedValue?: true;
 			/** What a fixed value reads of the page's props, and its code with the body locals written out. */
@@ -559,6 +564,8 @@ export type SemanticComponentPropBinding =
 			readonly syncPolicy?: SemanticSyncPolicy;
 			/** The properties of the event's form field this callback reads or writes. */
 			readonly fieldReads?: ReadonlyArray<FieldProperty>;
+			/** As on an event record. */
+			readonly refill?: boolean;
 	  }
 	// An element() handle written into an IDREF attribute on a CHILD COMPONENT
 	// tag. The value that crosses the edge is the id minted for the referenced
@@ -919,6 +926,8 @@ export type ModuleGraphInterfaceArtifact = {
 	readonly closedRowLists?: true;
 	/** This module or one it renders hands props to an element that can appear after its component does. */
 	readonly lateSpreads?: true;
+	/** An element of this module binds a name only its property follows, such as `indeterminate`; a form field's own three do not count. */
+	readonly elementProperties?: true;
 	/** A component of this module resolves a shared() instance that outlives the page, itself or through a component it renders. */
 	readonly liveShared?: true;
 	/** A page of this module can hold a shared() definition: of this module, or of one it renders a component of. */
@@ -1594,6 +1603,15 @@ export type SemanticSyncPolicy =
 			readonly branches: ReadonlyArray<SemanticSyncPolicyBranch>;
 	  };
 
+/** Another name a handler's source gives a state, or a variable of the handler (`own`), because both have the same one. */
+export type HandlerSpelling = {
+	readonly name: string;
+	readonly spelling: string;
+	readonly own?: true;
+	/** Where the file has the names that got this spelling. */
+	readonly at: ReadonlyArray<number>;
+};
+
 export type SemanticEvent = {
 	readonly id: string;
 	readonly hostNodeId: string;
@@ -1605,6 +1623,7 @@ export type SemanticEvent = {
 	readonly handlerSpan?: SourceSpan;
 	// Body-local definitions spliced into `handlerSource`; their reads are the handler's too.
 	readonly handlerDefinitionSpans?: ReadonlyArray<SourceSpan>;
+	readonly handlerSpellings?: ReadonlyArray<HandlerSpelling>;
 	// `@catch (error, reset)` reset names the handler calls, with the boundary each resets.
 	readonly handlerCatchResets?: ReadonlyArray<{
 		readonly name: string;
@@ -1638,6 +1657,8 @@ export type SemanticEvent = {
 	readonly inPlaceSubmit?: 'reset' | 'keep' | 'navigate';
 	/** The properties of the event's form field this handler reads or writes. */
 	readonly fieldReads?: ReadonlyArray<FieldProperty>;
+	/** Whether the handler may run for what a browser put back in a field; absent when the build cannot tell. */
+	readonly refill?: boolean;
 	/** This handler may write a state that field shows after its own run or only at times, so whose write it paints has to be noted. */
 	readonly notesFieldWrites?: true;
 	/** This handler writes states its own field shows, though perhaps not as typed: once it has, the field shows them again. */
@@ -1844,6 +1865,9 @@ export type PassedStateWrite = {
 	readonly assumed?: true;
 };
 
+/** Where the file has the argument and the callee of a `PassedStateWrite`. */
+export type PassedPlace = { readonly argument: number; readonly callee: number };
+
 /** `+=` and the like: an assignment that reads what it replaces. */
 export type CompoundAssignmentOperator = Exclude<AssignmentOperator, '='>;
 
@@ -1880,6 +1904,7 @@ export type SemanticStateWrite = {
 	readonly objectAssign?: true;
 	/** `target` is the path a function call writes below the state passed to it. */
 	readonly passedTo?: PassedStateWrite;
+	readonly passedAt?: PassedPlace;
 	/** The target is in a browser object such as `document`, and nothing that could show it reads it. */
 	readonly unshownBrowserObject?: true;
 };
@@ -2436,6 +2461,7 @@ export type SemanticBehavior = {
 	/** The component-body functions the inline behavior carries; their graph reads and writes are its too. */
 	readonly functionDefinitionSpans?: ReadonlyArray<SourceSpan>;
 	readonly functionParameters?: ReadonlyArray<string>;
+	readonly functionSpellings?: ReadonlyArray<HandlerSpelling>;
 	/** The inline function's body as statements, for hosts that run behaviors as data (native builds only). */
 	readonly statements?: ReadonlyArray<SemanticHandlerStatement>;
 	/** The cleanup function the inline behavior returns last, as statements (native builds only). */
@@ -3088,6 +3114,7 @@ export type LoweredStateWrite = {
 	readonly objectAssign?: true;
 	/** A function call changed this path in place; it is marked changed once the call returns. */
 	readonly passedTo?: PassedStateWrite;
+	readonly passedAt?: PassedPlace;
 };
 
 export type LoweredWriteThrough = {
@@ -3170,6 +3197,7 @@ export type PayloadBehavior = Omit<
 	| 'functionSpan'
 	| 'functionDefinitionSpans'
 	| 'functionParameters'
+	| 'functionSpellings'
 	| 'statements'
 	| 'cleanupStatements'
 > & {
@@ -3934,6 +3962,8 @@ export type ArmEscalationCandidate = {
 	readonly emptyArms?: ReadonlyArray<number>;
 	/** The test reads only props, so the flip runs for whichever instance's caller changed one, in a keyed row included. */
 	readonly decidedByProps?: true;
+	/** An arm of a component that takes props holds a block that flips by a render of its own, which reads those props where this flip does. */
+	readonly holdsFlips?: true;
 };
 
 /**
@@ -4159,6 +4189,8 @@ export type RuntimeDemandMapArtifact = {
 	readonly widgets?: true;
 	/** A component of this module hands `{...rest}` on into a block or a list row, so the app's browser runtime must keep what its callers stated for the element there; absent otherwise. */
 	readonly lateSpreads?: true;
+	/** An element of this module binds a name only its property follows, such as `indeterminate`, so the app's browser runtime must set it in list rows too; absent otherwise. */
+	readonly elementProperties?: true;
 	/** Component rows whose list only props decide: `map` holds in place of this one while no caller changes the props `owners` name, which the build checks across every caller. Only the build-time pack planner reads it; absent otherwise. */
 	readonly propDecidedRows?: {
 		readonly owners: ReadonlyArray<{ readonly componentName: string; readonly props: ReadonlyArray<string> }>;

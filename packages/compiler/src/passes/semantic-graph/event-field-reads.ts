@@ -277,11 +277,15 @@ export function writesInRun(semantic: ModuleSemantics, target: number, callback:
 		seen.add(holder);
 		const { value, parent } = usedAs(semantic, holder);
 		if (parent?.type === 'CallExpression' && parent.callee === value) return runs(parent);
-		const names = [holder.id, parent?.type === 'VariableDeclarator' ? parent.id : undefined];
-		const called = names.flatMap((name) => (name && bindingDeclaredAt(semantic, name.start)?.references) ?? []);
-		return called.some((reference) => {
-			const use = usedAs(semantic, reference.node, true);
-			return use.parent?.type === 'CallExpression' && use.parent.callee === use.value && runs(use.parent);
+		return isCalled(holder.id) || (parent?.type === 'VariableDeclarator' && isCalled(parent.id));
+	};
+	const isCalled = (name: Node | null | undefined): boolean => {
+		if (!name || seen.has(name)) return false;
+		seen.add(name);
+		return !!bindingDeclaredAt(semantic, name.start)?.references.some((reference) => {
+			const { value, parent } = usedAs(semantic, reference.node, true);
+			if (parent?.type === 'VariableDeclarator') return parent.init === value && isCalled(parent.id);
+			return parent?.type === 'CallExpression' && parent.callee === value && runs(parent);
 		});
 	};
 	return runs(semantic.references.find((reference) => reference.node.start === target)?.node);
@@ -310,8 +314,8 @@ export function writesWhatIsCompared(semantic: ModuleSemantics, target: number, 
 	});
 }
 
-// The function a name stands for: declared once in this file and never given another value.
-function functionNamed(semantic: ModuleSemantics, name: Node): FunctionNode | null {
+// The function a name stands for, by way of other names too: each declared once in this file and never given another value.
+export function functionNamed(semantic: ModuleSemantics, name: Node, seen: ReadonlySet<Node> = new Set()): FunctionNode | null {
 	if (name.type !== 'Identifier') return null;
 	const binding = semantic.referenceOf(name)?.binding;
 	const [declared, ...others] = binding?.declarations ?? [];
@@ -320,7 +324,8 @@ function functionNamed(semantic: ModuleSemantics, name: Node): FunctionNode | nu
 	const parent = semantic.parentOf(declared);
 	if (parent?.type === 'VariableDeclarator') {
 		const held = unwrapTypeAssertion(parent.init);
-		return isFunctionNode(held) ? held : null;
+		if (!held || isFunctionNode(held)) return held ?? null;
+		return parent.id === declared && !seen.has(declared) ? functionNamed(semantic, held, new Set([...seen, declared])) : null;
 	}
 	return isFunctionNode(parent) && parent.id === declared ? parent : null;
 }

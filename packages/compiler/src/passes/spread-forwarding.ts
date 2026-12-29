@@ -1,4 +1,4 @@
-import type { ProtocolViewPayload } from '@markless/serializer';
+import { isDomPropertyBinding, type ProtocolViewPayload } from '@markless/serializer';
 import { limitsBeforeValue } from '../ast/tsrx.ts';
 import { isEventAttribute, normalizeEventName } from '../ast/events.ts';
 import type {
@@ -11,7 +11,6 @@ import type {
 	SymbolResolverInput,
 } from '../artifacts.ts';
 import { componentEdgeHostSegment } from '../component-edge-instance.ts';
-import { isDomPropertyBinding } from './dom-properties.ts';
 
 /**
  * Owned by the `protocol-view` pass; the `symbol-resolver` pass reads the same
@@ -96,6 +95,12 @@ export function forwardedSpreadViewRecords(input: ProtocolViewPayloadInput): {
 					// a forwarded onSubmit navigates the page.
 					...(prop.syncPolicy ? { syncPolicy: prop.syncPolicy } : {}),
 					...(prop.fieldReads ? { fieldReads: prop.fieldReads } : {}),
+					// The input may be a tick box, by its own type or by one among these props, and a press of it is not made again.
+					...(spread.tagName === 'input' && normalizeEventName(prop.name) === 'click'
+						? { refill: false }
+						: prop.refill === undefined
+							? {}
+							: { refill: prop.refill }),
 				});
 				continue;
 			}
