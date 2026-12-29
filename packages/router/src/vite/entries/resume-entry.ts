@@ -1,8 +1,4 @@
-import { buildFileGone } from '@markless/web/fns/build-file-gone';
 import { mdxResumeModules, tsrxResumeModules } from 'virtual:markless-router/dev-resume-modules';
-
-// A press whose file fails looks it up in the browser's record of files, which by default takes no more after 250.
-performance.setResourceTimingBufferSize(10_000);
 
 const routeResumeModules = new Map<unknown, Promise<unknown>>();
 
@@ -35,11 +31,25 @@ export async function resumeContainerEvent(input: {
 		) {
 			throw error;
 		}
-		// Firefox and WebKit also fail every file still loading once the visitor leaves by a link or a form, and a reload would cancel that: there the browser's record of files tells a gone one from a dropped one.
-		// WebKit names no file, so any recorded file of the build can be the gone one: a file only a handler loads can be gone alone.
-		const named = /error loading .*: (\S+)$/.exec(failure)?.[1];
-		const url = named ?? (/script failed/.test(failure) ? route?.resume?.[0] : undefined);
-		if (url && !(await buildFileGone(url, !!named))) throw error;
+		// Firefox and WebKit also fail every file still loading once the visitor leaves by a link or a form, and a reload would cancel that. There the browser's record of files tells: a file the server answered 404 is in it, one dropped on leaving has status 0 (Firefox) or no entry (WebKit).
+		// WebKit gives no status, so there the server is asked about every script; no answer counts as still there. A full record (250 files) has no entry of a failed file, and the page stays as it is.
+		if (
+			/error loading|script failed/.test(failure) &&
+			!(
+				await Promise.all(
+					(performance.getEntriesByType('resource') as PerformanceResourceTiming[]).map(
+						({ name, responseStatus = 400 }) =>
+							!name.endsWith('.js') ||
+							responseStatus < 400 ||
+							fetch(name, { method: 'HEAD', cache: 'no-store' }).then(
+								(answer) => answer.ok,
+								() => true,
+							),
+					),
+				)
+			).includes(false)
+		)
+			throw error;
 		sessionStorage.mlChunkReload = failure;
 		location.reload();
 	}
