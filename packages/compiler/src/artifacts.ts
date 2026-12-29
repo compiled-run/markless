@@ -2730,6 +2730,8 @@ export type SemanticGraphArtifact = {
 	/** Body statements that read async values and write a server-only prop: the server runs each once those values settle, before the response starts. */
 	readonly responseStatements?: ReadonlyArray<SemanticResponseStatement>;
 	readonly awaitedInBody?: ReadonlyArray<AwaitedInBody>;
+	/** Elements in the file's own code, outside every component; reported only where that code has to run. */
+	readonly markupOutsideComponents?: ReadonlyArray<SemanticGraphDiagnostic>;
 	/** The component-body statements that change a state as they run, by where each starts. */
 	readonly bodyStateChanges?: ReadonlyArray<{
 		readonly componentName?: string;
@@ -3897,7 +3899,7 @@ export type PropDecidedBranch = {
 export type SymbolModulesArtifact = {
 	readonly passId: 'symbol-modules';
 	readonly modules: ReadonlyArray<GeneratedSymbolModule>;
-	readonly diagnostics: ReadonlyArray<CaptureAnalysisDiagnostic | SymbolModulesDiagnostic>;
+	readonly diagnostics: ReadonlyArray<CaptureAnalysisDiagnostic | SymbolModulesDiagnostic | SemanticGraphDiagnostic>;
 	readonly armEscalationCandidates?: ReadonlyArray<ArmEscalationCandidate>;
 	readonly propDecidedBranches?: ReadonlyArray<PropDecidedBranch>;
 };
