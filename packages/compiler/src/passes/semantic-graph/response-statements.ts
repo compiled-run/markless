@@ -6,11 +6,7 @@ import { expressionSource, sourceSpan } from '../../ast/source.ts';
 import { codeBlockOf } from '../../ast/tsrx.ts';
 import type { SemanticGraphDependency } from '../../artifacts.ts';
 import type { SourceSpan } from '../../diagnostics.ts';
-import {
-	graphBindingMap,
-	resolveGraphPath,
-	semanticAliasMap,
-} from '../../artifact-helpers/graph-paths.ts';
+import { asyncPartNamed } from '../../artifact-helpers/graph-paths.ts';
 import { leadingName } from '../../artifact-helpers/names.ts';
 import { collectGraphDependencies } from './collect-async.ts';
 import { asyncBodyStatementReadDiagnostic } from './diagnostics.ts';
@@ -29,7 +25,7 @@ type BodyReads = {
 export type BodyStatementReads = BodyReads &
 	(
 		| { readonly kind: 'statement'; readonly readsServerOnlyProp: boolean }
-		| { readonly kind: 'constant'; readonly start: number; readonly names: ReadonlyArray<string>; readonly init: string }
+		| { readonly kind: 'constant'; readonly start: number; readonly names: ReadonlyArray<string>; readonly init?: string }
 	);
 
 // Statements the render runs in place; declarations and the template are lowered elsewhere.
@@ -76,7 +72,7 @@ export function collectBodyStatementReads(component: FunctionNode, state: WalkSt
 						...(serverOnlyPropName ? { serverOnlyPropName } : {}),
 						start: declarator.start,
 						names: patternIdentifiers(declarator.id).map(({ name }) => name),
-						init: expressionSource(init, state.source),
+						...(declarator.id.type === 'Identifier' ? { init: expressionSource(init, state.source) } : {}),
 					},
 				];
 			});
@@ -109,13 +105,6 @@ export function collectResponseStatements(
 			binding.kind === 'computed' && binding.asyncCapable === true ? [[binding.id, binding] as const] : [],
 		),
 	);
-	// The part of an async value a body constant names, as `const entry = loaded.entry` does.
-	const asyncPart = (name: string, componentName: string) => {
-		const aliases = semanticAliasMap(graph, null, componentName);
-		if (!aliases.has(name)) return undefined;
-		const resolved = resolveGraphPath(name, graphBindingMap(graph, null, componentName), aliases);
-		return resolved && asyncCapable.has(resolved.binding.id) ? resolved : undefined;
-	};
 	for (const read of reads) {
 		const asyncBindings = [
 			...new Map(
@@ -130,7 +119,7 @@ export function collectResponseStatements(
 			// A shared() value is read through its instance, which the body does have.
 			const own = asyncBindings.find(({ sharedDefinitionId }) => sharedDefinitionId === undefined);
 			if (!own) continue;
-			if (read.names.every((name) => asyncPart(name, read.componentName))) {
+			if (read.names.every((name) => asyncPartNamed(graph, name, read.componentName))) {
 				graph.asyncPartDeclarators = [...(graph.asyncPartDeclarators ?? []), read.start];
 				continue;
 			}
@@ -141,7 +130,7 @@ export function collectResponseStatements(
 			const asyncParts = [
 				...new Set(read.dependencies.flatMap(({ source }) => leadingName(source) ?? [])),
 			].flatMap((name) => {
-				const part = asyncPart(name, read.componentName);
+				const part = asyncPartNamed(graph, name, read.componentName);
 				return part ? [{ name, graphNodeId: part.binding.id, path: part.path }] : [];
 			});
 			graph.responseStatements = [

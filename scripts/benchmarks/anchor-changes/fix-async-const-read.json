@@ -1,0 +1,28 @@
+{
+	"changes": [
+		{
+			"surface": "perf-guards",
+			"path": [
+				"loadWeight",
+				"linux-x64",
+				"docs / scroll",
+				"jsGzipBytes"
+			],
+			"delta": 627,
+			"reason": "The playground, fetched on scroll, carries the compiler, which now decides for each body const over an async computed whether it names a part of the value or is worked out from it; no page loads more at start",
+			"date": "2026-12-29"
+		},
+		{
+			"surface": "perf-guards",
+			"path": [
+				"loadWeight",
+				"linux-x64",
+				"docs /concepts/state scroll",
+				"jsGzipBytes"
+			],
+			"delta": 627,
+			"reason": "The playground, fetched on scroll, carries the compiler, which now decides for each body const over an async computed whether it names a part of the value or is worked out from it; no page loads more at start",
+			"date": "2026-12-29"
+		}
+	]
+}

@@ -119,12 +119,7 @@ import { collectSsrPropEvents, composerCallbackNames } from './component-wiring.
 import { boundSymbolsForEdge, componentEdgeGraphRoutes } from './component-wiring.ts';
 import { collectOwnIds } from '../semantic-graph/own-ids.ts';
 import type { ComponentEdge, PublicRenderRoot } from './types.ts';
-import {
-	asyncComputedGraphNodeIds,
-	graphBindingMap,
-	resolveGraphPath,
-	semanticAliasMap,
-} from '../../artifact-helpers/graph-paths.ts';
+import { asyncComputedGraphNodeIds, asyncPartNamed } from '../../artifact-helpers/graph-paths.ts';
 
 const ssrPathRead = (graphNodeId: string, path: ReadonlyArray<string>): string =>
 	`marklessSsrReadPublicPath(marklessSsrRenderStateValues.get(${JSON.stringify(graphNodeId)}),${JSON.stringify(path)})`;
@@ -885,37 +880,21 @@ function asyncValueLocalLines(
 				]
 			: [],
 	);
-	return [...values, ...asyncPartLines(input.semanticGraph, componentName, taken, (name) =>
-		read.some((dependencies) => residueReferences(dependencies, name)),
-	)];
-}
-
-/** The names that stand for a part of an async value, as `const entry = loaded.entry` does; one that means two values in two places is left out. */
-function asyncPartLines(
-	graph: PublicRenderModuleInput['semanticGraph'],
-	componentName: string,
-	taken: ReadonlyArray<string>,
-	reads: (name: string) => boolean,
-): string[] {
-	const aliases = semanticAliasMap(graph, null, componentName);
-	const bindings = graphBindingMap(graph, null, componentName);
-	return [...aliases.values()].flatMap((alias) => {
-		if (alias.componentName !== componentName || taken.includes(alias.name) || bindings.has(alias.name)) return [];
-		if (!reads(alias.name)) return [];
-		const twice = graph.aliases.some(
-			(other) =>
-				other.name === alias.name &&
-				other.componentName === componentName &&
-				other.sharedDefinitionId === undefined &&
-				other.target !== alias.target,
-		);
-		const part = twice ? null : resolveGraphPath(alias.name, bindings, aliases);
-		return part?.binding.kind === 'computed' && part.binding.asyncCapable === true
-			? [
-					`const ${alias.name}=marklessSsrReadPublicPath(marklessSsrRenderStateValues.get(${JSON.stringify(part.binding.id)}),${JSON.stringify(part.path)});`,
-				]
-			: [];
+	const names = new Map<string, string>();
+	const twice = new Set<string>();
+	for (const { name, target, componentName: owner, sharedDefinitionId } of input.semanticGraph.aliases) {
+		if (owner !== componentName || sharedDefinitionId !== undefined || taken.includes(name)) continue;
+		if ((names.get(name) ?? target) !== target) twice.add(name);
+		names.set(name, target);
+	}
+	// A name that stands for two values in two places is left as it is.
+	const parts = [...names.keys()].flatMap((name) => {
+		if (twice.has(name) || ownedGraphBinding(input, componentName, name)) return [];
+		if (!read.some((dependencies) => residueReferences(dependencies, name))) return [];
+		const part = asyncPartNamed(input.semanticGraph, name, componentName);
+		return part ? [`const ${name}=${ssrPathRead(part.binding.id, part.path)};`] : [];
 	});
+	return [...values, ...parts];
 }
 
 function ownedGraphBinding(input: PublicRenderModuleInput, componentName: string, name: string) {

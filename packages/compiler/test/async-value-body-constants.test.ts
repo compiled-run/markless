@@ -122,6 +122,44 @@ test.each([
 	},
 );
 
+test('a body constant declared beside one that reads a shared value keeps that value', async () => {
+	const source = page(
+		'const box = basket(); const count = box.count, entry = loaded.entry; const next = count + 1;',
+		'<p>{entry.title}</p>',
+	)
+		.replace('{ computed, state }', '{ computed, shared, state }')
+		.replace(
+			'export default',
+			'const basket = shared(() => { const s = state({ count: 4 }); return { get count() { return s.count; } }; });\nexport default',
+		)
+		.replace('<main>', '<main class={String(next)}>');
+	expect((await serve(source)).html).toBe('<main class="5"><p>a!</p></main>');
+});
+
+test('the rest of an async value is refused, since no part of it is what the rest means', async () => {
+	const { errors } = await compile(
+		page(
+			'const { entry, ...rest } = loaded; if ("entry" in rest) http.response.status = 403;',
+			'<p>{entry.title}</p>',
+		),
+	);
+	expect(errors[0]).toMatchObject({
+		code: 'MARKLESS_ASYNC_BOUNDARY_REQUIRED',
+		suggestions: [{ message: expect.stringContaining('into a computed() that reads it') }],
+	});
+});
+
+test.each([
+	['const { title } = Object.assign({}, loaded.entry);', 'into a computed() that reads it'],
+	[
+		'const both = { title: loaded.entry.title };',
+		'const both = computed(() => ({ title: loaded.entry.title }));',
+	],
+])('the computed suggested for a body constant gives the same value: %s', async (body, advice) => {
+	const { errors } = await compile(page(body, '<p>{loaded.entry.title}</p>'));
+	expect(errors[0]!.suggestions![0]!.message).toContain(advice);
+});
+
 test.each([
 	['a function that reads it later', 'const read = () => loaded.entry.title;', '<p>{read()}</p>'],
 	[

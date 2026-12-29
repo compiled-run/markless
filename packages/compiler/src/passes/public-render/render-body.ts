@@ -117,8 +117,10 @@ export function renderBodyLines(
 			statement.componentName === rootInfo.componentName ? [statement.sourceSpan.start] : [],
 		),
 	);
-	for (const statement of childNodes(body)) {
-		if (isIgnorableTextNode(statement)) continue;
+	const asyncParts = input.semanticGraph.asyncPartDeclarators ?? [];
+	for (const written of childNodes(body)) {
+		const statement = withoutAsyncParts(written, asyncParts);
+		if (!statement || isIgnorableTextNode(statement)) continue;
 		if (responseStatementStarts.has(statement.start)) continue;
 		if (rootStatements.includes(statement)) {
 			if (statement !== rootStatements.at(-1)) continue;
@@ -178,11 +180,6 @@ export function renderBodyLines(
 			continue;
 		}
 		if (isLoweredFrameworkDeclaration(statement)) continue;
-		const kept = withoutAsyncParts(statement, input);
-		if (kept) {
-			lines.push(...kept);
-			continue;
-		}
 		if (
 			isSharedInstanceDeclaration(statement, sharedInstanceNames) ||
 			isSharedInstancePathAliasDeclaration(
@@ -211,7 +208,10 @@ export function renderBodyLines(
 		// The instance local is gone here; state-lowering already failed the compile.
 		if (isSharedInstanceAssignment(statement, input, sharedInstanceNames)) continue;
 
-		const source = expressionSource(statement, input.source.source);
+		const source =
+			statement === written || statement.type !== 'VariableDeclaration'
+				? expressionSource(statement, input.source.source)
+				: `${statement.kind} ${statement.declarations.map((each) => expressionSource(each, input.source.source)).join(', ')};`;
 		if (source) {
 			carried.push(statement);
 			lines.push(
@@ -260,18 +260,12 @@ export function renderBodyLines(
 	return indentLines(lines);
 }
 
-// The rest of a declaration that also names a part of an async value; `null` where it names none.
-function withoutAsyncParts(statement: Node, input: PublicRenderModuleInput): string[] | null {
-	const parts = input.semanticGraph.asyncPartDeclarators;
-	if (!parts || statement.type !== 'VariableDeclaration') return null;
-	const kept = statement.declarations.filter(({ start }) => !parts.includes(start));
-	if (kept.length === statement.declarations.length) return null;
-	return kept.map((declarator) =>
-		stripAuthoredStatements(`${statement.kind} ${expressionSource(declarator, input.source.source)};`, {
-			filename: input.source.filename,
-			what: 'a component-body constant carried into the SSR module',
-		}),
-	);
+// A body constant that names a part of an async value has nothing to name while the body runs.
+function withoutAsyncParts(statement: Node, parts: ReadonlyArray<number>): Node | null {
+	if (statement.type !== 'VariableDeclaration') return statement;
+	const declarations = statement.declarations.filter(({ start }) => !parts.includes(start));
+	if (declarations.length === statement.declarations.length) return statement;
+	return declarations.length > 0 ? { ...statement, declarations } : null;
 }
 
 function boundNames(statement: Node): string[] {

@@ -1116,7 +1116,6 @@ export function asyncBodyStatementReadDiagnostic(
 	binding: SemanticGraphBinding,
 ): SemanticGraphDiagnostic {
 	const computedLabel = binding.async === true ? 'async computed' : 'async-capable computed';
-	const name = read.names?.length === 1 ? read.names[0] : undefined;
 	const responseUse = read.serverOnlyPropName
 		? ` A statement that also sets "${read.serverOnlyPropName}" (such as its response status) is the one exception: the server runs it once "${binding.name}" has arrived, before the response starts.`
 		: '';
@@ -1133,8 +1132,8 @@ export function asyncBodyStatementReadDiagnostic(
 		suggestions: [
 			{
 				message:
-					name && read.init
-						? `Write \`const ${name} = computed(() => ${read.init});\` and read "${name}" inside @try.`
+					read.init
+						? `Write \`const ${read.names![0]} = computed(() => ${read.init.startsWith('{') ? `(${read.init})` : read.init});\` and read "${read.names![0]}" inside @try.`
 						: `Move what depends on "${binding.name}" into the markup inside @try, or into a computed() that reads it.`,
 			},
 		],
