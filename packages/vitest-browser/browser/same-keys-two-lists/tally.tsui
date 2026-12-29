@@ -1,0 +1,23 @@
+import { shared, state } from '@markless/core';
+import type { Children } from '@markless/core';
+
+const tally = shared(
+	() => {
+		const s = state({ name: '', last: 'none' });
+		return { ...s };
+	},
+	{ scope: 'subtree' },
+);
+
+export function Tally({ name, children }: { name: string; children: Children }) @{
+	const own = tally();
+	own.name = name;
+
+	<section data-tally={name}><output>{own.last}</output>{children}</section>
+}
+
+export function Pick({ id }: { id: string }) @{
+	const own = tally();
+
+	<button type="button" data-pick={id} data-of={own.name} data-on={own.last === id ? 'yes' : 'no'} onClick={() => (own.last = id)}>{id}</button>
+}
