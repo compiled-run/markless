@@ -69,7 +69,8 @@ test('SSR: a same-file row child reads a nested field of its row item after resu
 
 async function eachHelperSettlesOnItsOwn() {
 	await expect.poll(() => texts('[data-total]'), LOADS).toEqual(['Rent#3', 'Food#3']);
-	expect(texts('[data-total-failed]')).toEqual(['failed']);
+	// The three loads settle in any order, so the failed one is waited for as well.
+	await expect.poll(() => texts('[data-total-failed]'), LOADS).toEqual(['failed']);
 	expect(texts('main > *').length).toBe(3);
 }
 
