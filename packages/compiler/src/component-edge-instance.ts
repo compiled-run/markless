@@ -580,14 +580,10 @@ export function importedSymbolRoutes(
 	);
 }
 
-// Where a composed child's elements sit, as its composer's render spells their host ids: the edge's position among its parent component's own edges.
+// Where a composed child's elements sit, as its composer's render spells their host ids: the number its instance path carries, so a handler finds its own element from its own path.
 export function componentEdgeHostSegment(
 	edge: SemanticComponentEdge,
 	edges: ReadonlyArray<SemanticComponentEdge>,
 ): string {
-	return protocolInstanceSegment(
-		edges
-			.filter((candidate) => candidate.parentComponentName === edge.parentComponentName)
-			.findIndex((candidate) => candidate.id === edge.id),
-	);
+	return protocolInstanceSegment(componentEdgeIndex(edge, edges));
 }
