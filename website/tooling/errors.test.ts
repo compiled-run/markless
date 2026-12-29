@@ -1,17 +1,21 @@
 import { execFileSync } from 'node:child_process';
-import { readFileSync } from 'node:fs';
-import { describe, expect, it } from 'vitest';
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { beforeAll, describe, expect, it } from 'vitest';
 import { collectTsrxModuleDiagnostics, compileTsrxModule } from '../../packages/compiler/src/index.ts';
 import { errorIndex } from '../components/docs/errors/errors-index.ts';
 import { guides } from '../components/docs/errors/guides.ts';
 import { AREA_ORDER, TITLES } from '../components/docs/errors/titles.ts';
 import {
 	buildErrorData,
+	entryProblems,
 	orphanGuides,
-	readErrorData,
+	readEntryFiles,
 	readSourceFiles,
 	scanCodes,
 	segments,
+	writeErrorLists,
 	type Highlight,
 	type SourceFile,
 } from './errors.ts';
@@ -186,7 +190,52 @@ describe('buildErrorData', () => {
 	});
 });
 
+describe('entries/ and the two lists made from it', () => {
+	const scan = (...codes: string[]) =>
+		buildErrorData(
+			scanCodes(codes.map((code) => file(`packages/web/src/${code}.ts`, `throw new Error('${code}: it failed.');`, '@markless/web'))),
+			plain,
+			{},
+		);
+
+	it('names a missing, a left over, a doubled and an out of date entry', async () => {
+		const { entries } = await scan('MARKLESS_A', 'MARKLESS_B', 'MARKLESS_C');
+		const [a, b, c] = entries;
+		const files = { MARKLESS_A: a, MARKLESS_B: b, MARKLESS_C: c };
+		const problems = (changed: Record<string, typeof a>) => entryProblems(new Map(Object.entries(changed)), entries);
+		expect(problems(files)).toEqual([]);
+		expect(problems({ MARKLESS_A: a, MARKLESS_B: b })).toEqual(['MARKLESS_C has no file in entries/']);
+		expect(problems({ ...files, MARKLESS_D: { ...a!, code: 'MARKLESS_D' } })).toEqual(['entries/MARKLESS_D.ts is for a code nothing raises']);
+		expect(problems({ ...files, MARKLESS_B: a })).toEqual(['entries/MARKLESS_B.ts holds MARKLESS_A']);
+		expect(problems({ ...files, MARKLESS_B: { ...b!, title: 'Old' } })).toEqual(['entries/MARKLESS_B.ts is out of date']);
+	});
+
+	it('writes both lists from the entry files, and refuses two files with one code', async () => {
+		const dir = mkdtempSync(join(tmpdir(), 'error-lists-'));
+		try {
+			mkdirSync(join(dir, 'entries'));
+			const { entries, index } = await scan('MARKLESS_A', 'MARKLESS_A_B', 'MARKLESS_AB');
+			const write = (name: string, entry: unknown) =>
+				writeFileSync(join(dir, 'entries', `${name}.ts`), `export const entry = ${JSON.stringify(entry)};`);
+			for (const entry of entries) write(entry.code, entry);
+			expect(await writeErrorLists(dir)).toBe(true);
+			expect(await writeErrorLists(dir)).toBe(false);
+			expect((await import(join(dir, 'errors-index.ts'))).errorIndex).toEqual(index);
+			expect(Object.keys((await import(join(dir, 'errors-codes.ts'))).errorCodes)).toEqual(entries.map((entry) => entry.code));
+			write('MARKLESS_C', entries[0]);
+			await expect(writeErrorLists(dir)).rejects.toThrow('entries/MARKLESS_C.ts holds MARKLESS_A');
+		} finally {
+			rmSync(dir, { recursive: true, force: true });
+		}
+	});
+});
+
 describe('the committed error data', () => {
+	let raisedCodes: ReturnType<typeof scanCodes>;
+	beforeAll(() => {
+		raisedCodes = scanCodes(readSourceFiles());
+	});
+
 	// A child process, because shiki's wasm engine loads under Node but not under Vite's module runner.
 	it('matches a fresh scan of packages/*/src, so a new or changed code fails here until it is regenerated', () => {
 		const script = new URL('./errors.ts', import.meta.url).pathname;
@@ -196,15 +245,16 @@ describe('the committed error data', () => {
 	}, 60_000);
 
 	it('has a raised code behind every hand-written guide', () => {
-		expect(orphanGuides(scanCodes(readSourceFiles()))).toEqual([]);
+		expect(orphanGuides(raisedCodes)).toEqual([]);
 	});
 
 	it('gives every code a plain title and an area, and names no code that is not raised', async () => {
-		const errorEntries = (await readErrorData())!.entries;
+		const errorEntries = [...(await readEntryFiles()).values()].map((entry) => entry!);
 		expect(errorEntries.filter((entry) => entry.title.trim() === '').map((entry) => entry.code)).toEqual([]);
 		expect(errorEntries.filter((entry) => !AREA_ORDER.includes(entry.area)).map((entry) => entry.code)).toEqual([]);
 		const known = new Set(errorEntries.map((entry) => entry.code));
 		expect(Object.keys(TITLES).filter((code) => !known.has(code))).toEqual([]);
+		expect(errorIndex.total).toBe(errorEntries.length);
 		expect(errorIndex.groups.reduce((n, group) => n + group.codes.length, 0)).toBe(errorIndex.total);
 	});
 
@@ -226,7 +276,7 @@ describe('the committed error data', () => {
 	});
 
 	it('serves every code the diagnostics page links to', () => {
-		const known = new Set(scanCodes(readSourceFiles()).map((entry) => entry.code));
+		const known = new Set(raisedCodes.map((entry) => entry.code));
 		const page = readFileSync(
 			new URL('../pages/tooling/diagnostics.mdx', import.meta.url),
 			'utf8',

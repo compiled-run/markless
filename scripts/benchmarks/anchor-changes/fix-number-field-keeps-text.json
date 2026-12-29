@@ -1,0 +1,28 @@
+{
+	"changes": [
+		{
+			"surface": "perf-guards",
+			"path": [
+				"loadWeight",
+				"linux-x64",
+				"docs / scroll",
+				"jsGzipBytes"
+			],
+			"delta": 1762,
+			"reason": "#2300: the build decides which inputs may show a number, so typing a decimal keeps it; the compiler ships in the playground, which these pages fetch on scroll",
+			"date": "2026-12-28"
+		},
+		{
+			"surface": "perf-guards",
+			"path": [
+				"loadWeight",
+				"linux-x64",
+				"docs /concepts/state scroll",
+				"jsGzipBytes"
+			],
+			"delta": 1762,
+			"reason": "#2300: the build decides which inputs may show a number, so typing a decimal keeps it; the compiler ships in the playground, which these pages fetch on scroll",
+			"date": "2026-12-28"
+		}
+	]
+}

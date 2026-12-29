@@ -1,0 +1,14 @@
+import { desk } from './desk.tsui';
+import OpenTalk from './open-talk.tsui';
+
+export default function OpenTalksPage() @{
+	const store = desk();
+
+	<main>
+		<button data-more onClick={() => store.more()}>more</button>
+		<button data-renew onClick={() => store.renew()}>renew</button>
+		@for (const talk of store.shown; key talk.id) {
+			<OpenTalk talk={talk} />
+		}
+	</main>
+}

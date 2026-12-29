@@ -67,6 +67,16 @@ const dragCamper = async (page: Page, by: { readonly x: number; readonly y: numb
 	});
 	const camper = scene.locator('.islander[data-mode="rest"] .body[aria-label="Pip"]');
 	await camper.waitFor({ timeout: 10_000 });
+	// In a result frame the scene puts everyone back in place some time after it is on screen, and a throw it interrupts is lost. A hop that has come and gone means that is over.
+	if (await scene.evaluate((element) => element.ownerDocument.defaultView?.frameElement != null)) {
+		const hopping = scene.locator('.islander[data-mode="hop"] .body[aria-label="Pip"]');
+		// He may be put back before the hop is ever drawn; then he is asked again.
+		await expect(async () => {
+			await scene.locator('.body[aria-label="Pip"]').press('Enter');
+			await hopping.waitFor({ timeout: 1000 });
+		}).toPass({ timeout: 10_000 });
+		await camper.waitFor({ timeout: 10_000 });
+	}
 	const width = (await scene.boundingBox())!.width;
 	const at = (await camper.boundingBox())!;
 	const from = { x: at.x + at.width / 2, y: at.y + at.height / 2 };
@@ -295,9 +305,13 @@ const beatsOf = (page: Page, control: string) => page.evaluate((selector) => (wi
 
 const heardSoFar = (page: Page) => page.evaluate(() => (window as Window & { __heard?: Heard[] }).__heard?.length ?? 0);
 
-/** Presses and releases each control with a pointer and returns every sound it started, its delayed release sounds included. */
-const pressAll = (page: Page, selectors: readonly (readonly [string, string | undefined])[]) =>
-	page.evaluate(async (list) => {
+/** Presses and releases each control with a pointer and returns every sound it started. `late` names the sounds that come some time after a press on a control, so none is missed or heard as the next press's. */
+const pressAll = (
+	page: Page,
+	selectors: readonly (readonly [string, string | undefined])[],
+	late: readonly { readonly control: string; readonly name: string }[] = [],
+) =>
+	page.evaluate(async ([list, late]) => {
 		const frames = [...document.querySelectorAll<HTMLIFrameElement>('iframe.code-frame:not([hidden])')].flatMap((frame) => frame.contentDocument ?? []);
 		const stages = [...document.querySelectorAll('[data-code-stage], figure:not(.code-block)'), ...frames];
 		const results: (string[] | string)[] = [];
@@ -330,16 +344,18 @@ const pressAll = (page: Page, selectors: readonly (readonly [string, string | un
 				if (phase === 'press') heard.push(fx ? `${fx}:${take}` : String(sound));
 			};
 			document.addEventListener('soundpress', hear);
+			const owed = late.filter((each) => control.matches(each.control));
 			const view = control.ownerDocument.defaultView as Window & typeof globalThis;
 			control.dispatchEvent(new view.PointerEvent('pointerdown', { bubbles: true, button: 0 }));
 			view.dispatchEvent(new view.PointerEvent('pointerup'));
 			await new Promise((done) => setTimeout(done, 400));
+			for (let tries = 0; tries < 50 && !owed.every(({ name }) => heard.includes(name)); tries++) await new Promise((done) => setTimeout(done, 100));
 			document.removeEventListener('soundpress', hear);
 			results.push(heard);
 		}
 		for (const each of [document, ...frames]) each.removeEventListener('pointerdown', stop, true);
 		return results;
-	}, selectors);
+	}, [selectors, late] as const);
 
 /** The moments the box can make happen, by the event and take they sound, with how many sounds each group expects; a group with an entry it cannot drive is left out with a warning. */
 function groupsOf(path: string, moments: readonly SoundEntry[]) {
@@ -469,7 +485,7 @@ async function roundTrip(page: Page, path: string) {
 }
 
 /** Each section of the site with a box of its own; `others` is every published page outside them, so no page is left out. */
-const SECTIONS = ['/concepts/', '/build/', '/router/'] as const;
+const SECTIONS = ['/concepts/', '/build/', '/router/', '/how-it-works/'] as const;
 type Section = (typeof SECTIONS)[number] | 'others';
 const sectionOf = (path: string): Section => SECTIONS.find((section) => path.startsWith(section)) ?? 'others';
 
@@ -508,6 +524,7 @@ export async function checkSounds(browser: Browser, base: string, visited: reado
 				const skip = [...('undo' in entry && entry.undo ? [entry.undo.when] : []), ...earlier].join(', ');
 				return [entry.control, skip || undefined] as const;
 			}),
+			pressed.flatMap((entry) => ('fx' in entry && entry.when?.after && takeOf(entry) ? [{ control: entry.control, name: `${entry.fx}:${takeOf(entry)}` }] : [])),
 		);
 		for (const [at, entry] of pressed.entries()) {
 			if (heard[at] !== 'takes typing' || !('ui' in entry) || !entry.keys) continue;

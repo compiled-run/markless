@@ -6,6 +6,7 @@ export default function Page() @{
 	let on = state(false);
 	let size = state('m');
 	let picked = state('a');
+	let kept = state('c');
 	let rows = state([{ id: 'one', done: false }, { id: 'two', done: false }]);
 	<main>
 		<input data-id="box" type="checkbox" checked={on} onChange={() => { on = false; }} />
@@ -14,6 +15,9 @@ export default function Page() @{
 		</select>
 		<input data-id="a" type="radio" name="picked" checked={picked === 'a'} onChange={() => { picked = 'a'; }} />
 		<input data-id="b" type="radio" name="picked" checked={picked === 'b'} onChange={() => { picked = 'a'; }} />
+		<input data-id="c" type="radio" name="kept" checked={kept === 'c'} onChange={() => { kept = 'c'; }} />
+		<input data-id="d" type="radio" name="kept" checked={kept === 'd'} onChange={() => { kept = 'd'; }} />
+		<input data-id="e" type="radio" name="kept" checked={kept === 'e'} onChange={() => { kept = kept === 'd' ? 'd' : 'c'; }} />
 		@for (const row of rows; key row.id) {
 			<input data-id={row.id} type="checkbox" checked={row.done} onChange={(event) => { row.done = event.currentTarget.checked && row.id === 'two'; }} />
 		}
@@ -48,6 +52,15 @@ export const refusedChoices: FoundDefects = {
 				await at('size').selectOption('s');
 				await at('two').click();
 				await expect.poll(shown).toEqual([false, 's', true, false, false, true, 'false s a false true']);
+			});
+		});
+		test('a refused radio button gives the mark back to the last one chosen, not to the first', async () => {
+			await visit('/refused-choices', async (page) => {
+				const chosen = () => page.locator('[name=kept]:checked').evaluateAll((inputs) => inputs.map((input) => (input as HTMLElement).dataset.id));
+				await page.click('[data-id=d]');
+				await expect.poll(chosen).toEqual(['d']);
+				await page.click('[data-id=e]');
+				await expect.poll(chosen).toEqual(['d']);
 			});
 		});
 	},

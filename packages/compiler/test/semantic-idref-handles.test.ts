@@ -571,15 +571,16 @@ export function Lab() @{
 	expect(idSlots(graph)).toEqual([]);
 });
 
-test('an authored id on the element an IDREF names is refused', async () => {
+test('an id worked out on the element an IDREF names is refused', async () => {
 	const graph = await graphOf(
 		'IdConflict',
 		`import { element } from '@markless/core';
 export function App() @{
 	const trigger = element<HTMLButtonElement>();
+	const mine = Math.random();
 	<div>
 		<label for={trigger}>Name</label>
-		<button id="mine" el={trigger}>go</button>
+		<button id={'mine-' + mine} el={trigger}>go</button>
 	</div>
 }`,
 	);
@@ -590,8 +591,7 @@ export function App() @{
 			(diagnostic) => diagnostic.code === 'MARKLESS_ELEMENT_HANDLE_IDREF_ID_CONFLICT',
 		)?.severity,
 	).toBe('error');
-	// The authored id stands; the minted one is not written beside it.
-	expect(statics(graph)).toContain('id="mine"');
+	// The minted id is not written beside the authored one.
 	expect(idSlots(graph).map(([name]) => name)).toEqual(['for']);
 });
 

@@ -1,0 +1,39 @@
+import { element, state } from '@markless/core';
+import { desk, type NoteView } from './desk.tsui';
+import Editor from './editor.tsui';
+import Words from './words.tsui';
+
+export default function Note({ note }: { readonly note: NoteView }) @{
+	const store = desk();
+	const pencil = element<HTMLButtonElement | undefined>();
+	let isOpen = state(false);
+
+	<article data-note={note.id}>
+		@if (note.words.length > 0 || note.mayEdit) {
+			<div>
+				@if (isOpen) {
+					<Editor
+						onDone={() => {
+							isOpen = false;
+							pencil?.focus();
+						}}
+						onLater={async () => {
+							const isSaved = await store.save(note.id);
+							if (!isSaved) return;
+							isOpen = false;
+							pencil?.focus();
+						}}
+					/>
+				}
+				<div hidden={isOpen}>
+					<Words words={note.words} />
+					@if (note.mayEdit) {
+						<button data-edit el={pencil} onClick={() => {
+							isOpen = true;
+						}}>edit</button>
+					}
+				</div>
+			</div>
+		}
+	</article>
+}

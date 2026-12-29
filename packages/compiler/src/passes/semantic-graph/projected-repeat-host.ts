@@ -1,16 +1,15 @@
 import type {
 	ModuleGraphInterfaceArtifact,
-	ModuleGraphInterfaceProjection,
 	SemanticBranchSite,
 	SemanticComponentEdge,
 	SemanticGraphArtifact,
 	SemanticGraphDiagnostic,
 	SemanticKeyedRepeat,
-	SemanticMarkupChunk,
 } from '../../artifacts.ts';
 import { isRepeatChunkId } from './collect-markup.ts';
 import { projectedRepeatHoleRepeatedDiagnostic } from './diagnostics.ts';
-import { projectionPlacementFields } from './projection-placement.ts';
+import { childProjection, projectionReceiver } from './projection-placement.ts';
+import { writtenCollection } from './repeat-item-binding.ts';
 
 /** Retarget a projected `@for` to the child element that renders its rows. */
 export function retargetProjectedRepeatHosts(input: {
@@ -27,7 +26,7 @@ export function retargetProjectedRepeatHosts(input: {
 			diagnostics.push(
 				projectedRepeatHoleRepeatedDiagnostic({
 					childComponentName: placement.childComponentName,
-					collectionSource: repeat.collectionSource,
+					collectionSource: writtenCollection(repeat),
 					span: placement.span,
 				}),
 			);
@@ -82,16 +81,17 @@ function projectedRepeatPlacement(
 	if (anchor?.coordinate.kind !== 'comment-anchor' || anchor.coordinate.path.length !== 1)
 		return undefined;
 
-	const site = projectionSlotFor(chunks, owner.id);
-	if (!site) return undefined;
-	const edges = input.graph.componentEdges.filter(
-		(edge) => edge.parentComponentName === owner.componentName,
-	);
-	const edgeIndex = edges.findIndex((edge) => edge.id === site.componentEdgeId);
-	const edge = edges[edgeIndex];
-	if (!edge) return undefined;
+	const placed = {
+		chunks,
+		branchSites: input.graph.branchSites as ReadonlyArray<SemanticBranchSite>,
+		componentEdges: input.graph.componentEdges,
+		importedModuleInterfaces: input.importedModuleInterfaces,
+	};
+	const receiver = projectionReceiver(placed, owner);
+	if (!receiver) return undefined;
+	const { edge, index: edgeIndex } = receiver;
 
-	const projection = childProjection(input, edge);
+	const projection = childProjection(placed, edge);
 	if (projection?.projectionChunkId && isRepeatChunkId(projection.projectionChunkId))
 		return {
 			kind: 'repeated-hole',
@@ -105,37 +105,4 @@ function projectedRepeatPlacement(
 		elementsBefore: projection.elementsBeforeProjection,
 		elementsAfter: projection.elementsAfterProjection,
 	};
-}
-
-function projectionSlotFor(
-	chunks: ReadonlyArray<SemanticMarkupChunk>,
-	projectionChunkId: string,
-): { readonly componentEdgeId: string } | undefined {
-	for (const chunk of chunks)
-		for (const slot of chunk.slots)
-			if (slot.kind === 'child-component' && slot.projectionChunkId === projectionChunkId)
-				return { componentEdgeId: slot.componentEdgeId };
-	return undefined;
-}
-
-// Imported and local children expose the same projection placement fact.
-function childProjection(
-	input: {
-		readonly graph: SemanticGraphArtifact;
-		readonly importedModuleInterfaces?: Readonly<Record<string, ModuleGraphInterfaceArtifact>>;
-	},
-	edge: SemanticComponentEdge,
-): ModuleGraphInterfaceProjection | undefined {
-	if (edge.importSource !== undefined)
-		return input.importedModuleInterfaces?.[edge.importSource]?.render.components.find(
-			(candidate) => candidate.componentName === edge.childComponentName,
-		)?.projection;
-	const rootChunkId = `template:${edge.childComponentName}`;
-	if (!input.graph.markup.chunks.some((chunk) => chunk.id === rootChunkId)) return undefined;
-	return projectionPlacementFields({
-		chunks: input.graph.markup.chunks,
-		branchSites: input.graph.branchSites as ReadonlyArray<SemanticBranchSite>,
-		componentName: edge.childComponentName,
-		rootChunkId,
-	}).projection;
 }

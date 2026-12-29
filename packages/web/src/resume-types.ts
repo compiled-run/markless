@@ -170,7 +170,10 @@ export type RowBehaviorsLoader = {
 export type SlotRead = { readonly graphNodeId: string; readonly path?: ReadonlyArray<string> };
 /** The state a list's rows were painted from. */
 export type PaintSnapshot = {
-	readonly moved: (read: SlotRead) => boolean;
+	readonly moved: ((read: SlotRead) => boolean) & {
+		/** What the values rows hand their components read, as the rows were painted. */
+		values?: ReadonlyArray<readonly [SlotRead, unknown]>;
+	};
 	readonly collections?: Map<string, ReadonlyArray<unknown>>;
 };
 export type ResumeNestedRepeatsHost = {
@@ -313,6 +316,7 @@ export type ComposedArmRecordQualifier = ((
 };
 
 export type ResumeArmRecordSet = {
+	readonly lateSpreads?: ProtocolViewPayload['lateSpreads'];
 	readonly locators: ReadonlyArray<ResumeArmLocator>;
 	readonly events: ProtocolViewPayload['events'];
 	readonly domUpdates?: ProtocolViewPayload['domUpdates'];
@@ -340,6 +344,7 @@ export type ResumeViewRecord = Pick<
 	| 'branches'
 	| 'keyedRepeats'
 	| 'asyncRunners'
+	| 'lateSpreads'
 > & {
 	readonly asyncBoundaries: ReadonlyArray<ResumeAsyncBoundaryPayload>;
 };

@@ -44,6 +44,8 @@ import { marklessSerializeGraphValue } from './state-serialize.ts';
 import type { SsrDataStructure } from '../ssr-data/renderer.ts';
 
 declare const __MARKLESS_ROW_BEHAVIORS__: boolean;
+// False when no component of the app hands its rest props on into a block or a list row, so what keeps their records folds away.
+declare const __MARKLESS_LATE_SPREADS__: boolean;
 import { ASYNC_BOUNDARY_ARM, serializeGraphValue, valueAlongPaths } from '@markless/serializer';
 import type {
 	ProtocolBranchArmSeed,
@@ -143,7 +145,9 @@ type SsrViewDraft = SsrRecord & {
 	readonly branches?: ReadonlyArray<SsrBranchRecord>;
 	readonly asyncBoundaries?: ReadonlyArray<SsrBoundaryRecord>;
 	readonly asyncRunners?: Readonly<Record<string, string>>;
+	readonly lateSpreads?: SsrLateSpreads;
 };
+type SsrLateSpreads = Pick<SsrViewDraft, 'events' | 'domUpdates' | 'elementHandles'>;
 type SsrPropEvent = {
 	readonly hostNodeId: string;
 	readonly eventName: string;
@@ -999,16 +1003,18 @@ export function marklessSsrSeedPropCells(
 		readonly deriveKeys?: ReadonlyArray<string>;
 		readonly derivePaths?: Readonly<Record<string, ReadonlyArray<ReadonlyArray<string>>>>;
 		readonly rowKeys?: ReadonlyArray<string>;
+		readonly restWithout?: ReadonlyArray<string>;
 	}>,
 	renderContext?: Pick<SsrRenderContext, 'prerenderSettle'>,
 ) {
 	const seeded = cells.flatMap((cell) => {
 		const name = cell.graphNodeId.slice('prop:'.length);
 		const derived = new Map<string, unknown>();
-		for (const key of cell.deriveKeys ?? []) {
+		const spread = cell.restWithout ? Object.keys(marklessSsrSpreadProps(props, cell.restWithout)) : [];
+		for (const key of new Set([...(cell.deriveKeys ?? []), ...spread])) {
 			const raw = props?.[key];
 			const paths =
-				cell.derivePaths && Object.hasOwn(cell.derivePaths, key)
+				!spread.includes(key) && cell.derivePaths && Object.hasOwn(cell.derivePaths, key)
 					? cell.derivePaths[key]
 					: undefined;
 			const value = paths ? valueAlongPaths(raw, paths) : raw;
@@ -1346,6 +1352,8 @@ function marklessSsrComposedView(
 	);
 	const composedView: SsrViewDraft = {
 		...view,
+		...((typeof __MARKLESS_LATE_SPREADS__ === 'undefined' || __MARKLESS_LATE_SPREADS__) &&
+			composedLateSpreads(view, childData, externalSymbolIds)),
 		locators,
 		events,
 		domUpdates,
@@ -1362,6 +1370,39 @@ function marklessSsrComposedView(
 		elementCount: structure.elementCount,
 		externalSymbolIds: [...externalSymbolIds],
 	};
+}
+
+// The records a caller stated for an element that is not drawn yet, or is drawn anew each time its block opens.
+function composedLateSpreads(
+	view: SsrViewDraft,
+	children: ReadonlyArray<SsrChildData>,
+	externalSymbolIds: Set<string>,
+): { readonly lateSpreads?: SsrLateSpreads } {
+	const late = { events: [] as SsrEventRecord[], domUpdates: [] as SsrDomUpdateRecord[], elementHandles: [] as SsrHostedRecord[] };
+	for (const child of children)
+		if (child.view.lateSpreads)
+			marklessSsrAppendChildView({
+				child: { ...child, view: { locators: [], behaviors: [], ...child.view.lateSpreads } as SsrViewDraft },
+				baseIndex: 0,
+				locators: [],
+				keyedRepeats: [],
+				behaviors: [],
+				branches: [],
+				asyncBoundaries: [],
+				asyncRunners: {},
+				externalSymbolIds,
+				boundaryArmBranches: new Map(),
+				...late,
+			});
+	for (const kind of ['events', 'domUpdates', 'elementHandles'] as const)
+		for (const record of view[kind])
+			if (record.late) {
+				const { late: _late, ...stated } = record;
+				(late[kind] as SsrRecord[]).push(stated);
+			}
+	return late.events.length + late.domUpdates.length + late.elementHandles.length > 0
+		? { lateSpreads: late }
+		: {};
 }
 
 // D3 arm-relative coordinates: renderData structure is the truth for which arm
@@ -2034,6 +2075,8 @@ export function marklessSsrPrefixBoundaryArmRecords(
 		branches: true,
 		// Only a client settle render nests boundaries in an arm set; served sets list them flat.
 		asyncBoundaries: true,
+		// Kept on the view, which every arm set of a served page is part of.
+		lateSpreads: true,
 	} satisfies Record<keyof import('../resume-types.ts').ResumeArmRecordSet, true>;
 	void exhaustive;
 	return {

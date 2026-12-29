@@ -93,9 +93,9 @@ export function adoptStreamedArmPatches(
 	return {
 		state: {
 			...decoded.state,
-			cells: [...cells.values()],
-			computed: [...computed.values()],
-			...(sharedSeeds.size ? { sharedSeeds: [...sharedSeeds.values()] } : {}),
+			cells,
+			computed,
+			...(sharedSeeds.length ? { sharedSeeds } : {}),
 			...(sharedDefinitions.size ? { sharedDefinitions: [...sharedDefinitions.values()] } : {}),
 		},
 		view: {
@@ -125,12 +125,18 @@ function mergeStateRecords<
 	base: ReadonlyArray<T>,
 	deltas: Iterable<StreamedStateDelta>,
 	key: K,
-): Map<string, T> {
-	const records = new Map(base.map((record) => [record.graphNodeId, record]));
+): T[] {
+	// The page and each component in it list a shared value of their own, and only one of those records carries what was served.
+	const records = [...base];
+	const places = new Map<string, number[]>();
+	const place = (id: string, at: number) =>
+		(places.get(id) ?? places.set(id, []).get(id)!).push(at);
+	records.forEach((record, at) => place(record.graphNodeId, at));
 	for (const delta of deltas)
 		for (const addition of (delta[key] ?? []) as ReadonlyArray<T>) {
-			const current = records.get(addition.graphNodeId);
-			records.set(addition.graphNodeId, current ? { ...current, ...addition } : addition);
+			const held = places.get(addition.graphNodeId);
+			if (held) for (const at of held) records[at] = { ...records[at]!, ...addition };
+			else place(addition.graphNodeId, records.push(addition) - 1);
 		}
 	return records;
 }

@@ -95,7 +95,7 @@ test('SSR derives the factory computed above the body computed that reads it', a
 	const source = compiled.publicRenderModule.ssrModuleSource ?? '';
 	const render = source.slice(source.indexOf('const marklessSsrPayloadState ='));
 	const seed = render.indexOf('const marklessSharedSeed');
-	const derive = render.indexOf('"shared:src/spike.tsui#spike/computed:total",(({read})');
+	const derive = render.indexOf('"shared:src/spike.tsui#spike/computed:total",((marklessRun)');
 	const local = render.indexOf('const label = (() =>');
 
 	// Seed, then derive, then the local that reads the derived value.
@@ -112,7 +112,7 @@ test('a family with no body computed over the instance emits the derive unmoved'
 	// Still after the render preamble, byte for byte what this family emitted
 	// before the hoist existed.
 	expect(render.indexOf("marklessSsrRenderStateValues.set('prop:props',props);")).toBeLessThan(
-		render.indexOf('"shared:src/spike.tsui#spike/computed:total",(({read})'),
+		render.indexOf('"shared:src/spike.tsui#spike/computed:total",((marklessRun)'),
 	);
 });
 
@@ -154,7 +154,7 @@ export function Panel() @{
 	const source = compiled.publicRenderModule.ssrModuleSource ?? '';
 	const render = source.slice(source.indexOf('const marklessSsrPayloadState ='));
 
-	expect(render.indexOf('#gate/computed:badge",(({read})')).toBeLessThan(
+	expect(render.indexOf('#gate/computed:badge",((marklessRun)')).toBeLessThan(
 		render.indexOf('const shout = (() =>'),
 	);
 	expect(errors(compiled)).toEqual([]);

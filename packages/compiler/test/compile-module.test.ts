@@ -5796,7 +5796,7 @@ test('compileTsrxModule emits async computed runner modules without serializing 
 		kind: 'async-computed-runner',
 		symbolId: 'symbol:1',
 	});
-	expect(runnerModule?.source).toContain('const query = read("state:query");');
+	expect(runnerModule?.source).toContain('const query = marklessRead("state:query");');
 	expect(runnerModule?.source).toContain(
 		"const response = await fetch('/api/details/' + q, { signal });",
 	);
@@ -6438,6 +6438,29 @@ export default function Page() @{
 	expect(handler?.source).toContain('nextIssueId');
 	expect(handler?.source).toContain('import { sendJson }');
 	expect(handler?.source).toContain('import { currentActor }');
+});
+
+test('only a list that has its element to itself is drawn by the module that replaces everything in it', async () => {
+	const list = '@for (const tag of tags; key tag) { <b>{tag}</b> }';
+	const drawnDirectly = async (children: string) => {
+		const result = await compileTsrxModule({
+			filename: 'src/Tags.tsui',
+			source: `import { state } from '@markless/core';
+export function Tags() @{
+	let tags = state(['wood']);
+	<main><button onClick={() => { tags = ['sail']; }}>Swap</button><p>${children}</p></main>
+}`,
+			symbols: [],
+		});
+		expect(result.semanticGraph.diagnostics).toEqual([]);
+		return result.publicRenderModule.moduleSource.includes('createMarklessDirectChunkRenderer');
+	};
+
+	expect(await drawnDirectly(list)).toBe(true);
+	expect(await drawnDirectly(`Tags: ${list}`)).toBe(false);
+	expect(await drawnDirectly(`${list} and more`)).toBe(false);
+	expect(await drawnDirectly(`${list}<i>more</i>`)).toBe(false);
+	expect(await drawnDirectly(`${list}${list}`)).toBe(false);
 });
 
 test('compiled CSR keyed row behaviors attach once per key and clean removed records once', async () => {

@@ -142,7 +142,7 @@ function ssrAsyncKeySource(
 	const reads: string[] = [];
 	for (const { graphNodeId, path = [] } of recordDependencies) {
 		if (registeredGraphNodeIds.has(graphNodeId)) {
-			reads.push(`read(${JSON.stringify(graphNodeId)},${JSON.stringify(path)})`);
+			reads.push(`marklessRun.read(${JSON.stringify(graphNodeId)},${JSON.stringify(path)})`);
 			continue;
 		}
 		if (stateGraphNodeIds.has(graphNodeId)) {
@@ -162,9 +162,10 @@ function ssrAsyncKeySource(
 		reads.push(name + members.map((member) => `?.[${JSON.stringify(member)}]`).join(''));
 	}
 	// The browser's key shape (web async-plane.ts): one value as itself unless it is an object, else the list.
-	return reads.length > 1 ? `({read})=>[${reads.join(',')}]` : `({read})=>{const k=${reads[0]};return Object(k)===k?[k]:k}`;
+	return reads.length > 1 ? `(marklessRun)=>[${reads.join(',')}]` : `(marklessRun)=>{const marklessKey=${reads[0]};return Object(marklessKey)===marklessKey?[marklessKey]:marklessKey}`;
 }
 
+// The author's code stands inside these functions, so the one name they add is the framework's: a plain `read` hid a helper called that.
 function ssrAsyncRunnerSource(
 	symbol: Extract<
 		PublicRenderModuleInput['symbolResolver']['symbols'][number],
@@ -187,7 +188,7 @@ function ssrAsyncRunnerSource(
 		roots.set(name, entry);
 		const read = (path: ReadonlyArray<string>) =>
 			registered
-				? `read(${JSON.stringify(dependency.graphNodeId)},${JSON.stringify(path)})`
+				? `marklessRun.read(${JSON.stringify(dependency.graphNodeId)},${JSON.stringify(path)})`
 				: `marklessSsrReadPublicPath(marklessSsrRenderStateValues.get(${JSON.stringify(dependency.graphNodeId)}),${JSON.stringify(path)})`;
 		// An async computed's read starts at its snapshot's `value`, which no authored member names.
 		const snapshotSegments =
@@ -219,10 +220,10 @@ function ssrAsyncRunnerSource(
 		...definitionPlace(input, symbol.graphNodeId),
 	});
 	if (symbol.kind === 'sync-computed-derive') {
-		return `({read})=>{${declarations.join('')}const derive=${authored};return derive()}`;
+		return `(marklessRun)=>{${declarations.join('')}return (${authored})()}`;
 	}
 	if (declarations.length === 0) return authored;
-	return `({key,signal,read})=>{${declarations.join('')}const run=${authored};return run({key,signal,read})}`;
+	return `(marklessRun)=>{${declarations.join('')}return (${authored})({key:marklessRun.key,signal:marklessRun.signal,read:marklessRun.read})}`;
 }
 
 // A shared() computed lives in the factory, so SSR has no render-body local to

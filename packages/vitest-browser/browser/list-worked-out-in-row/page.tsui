@@ -1,0 +1,23 @@
+import { computed, state } from '@markless/core';
+
+export default function Page() @{
+	let items = state([{ id: 1, name: 'a', done: true }, { id: 2, name: 'b', done: false }, { id: 3, name: 'c', done: true }]);
+	let rows = state([{ id: 1 }, { id: 2 }]);
+	const sliced = computed(() => items.filter((it) => it.done));
+	const counted = computed(() => items.filter((it) => it.done));
+	const names = computed(() => new Set(items.filter((it) => it.done).map((it) => it.name)));
+	const inner = computed(() => items.filter((it) => it.done));
+	const chained = computed(() => inner.map((it) => it.name));
+	const inArm = computed(() => items.filter((it) => it.done));
+	const fixed = computed(() => ['x', 'y']);
+	<main>
+		<button data-change onClick={() => { items = items.map((it) => ({ ...it, done: it.id > 1 })); }}>change</button>
+		<button data-add onClick={() => { rows = [...rows, { id: 3 }]; }}>add</button>
+		<ul data-at="sliced">@for (const row of rows; key row.id) { <li>@for (const it of sliced.slice(0, 1); key it.id) { <b>{it.name}</b> }</li> }</ul>
+		<ul data-at="counted">@for (const row of rows; key row.id) { <li>@for (const it of counted.slice(0, row.id); key it.id) { <b>{it.name}</b> }</li> }</ul>
+		<ul data-at="names">@for (const row of rows; key row.id) { <li>@for (const name of [...names].reverse(); key name) { <b>{name}</b> }</li> }</ul>
+		<ul data-at="chained">@for (const row of rows; key row.id) { <li>@for (const name of chained.slice(0, 1); key name) { <b>{name}</b> }</li> }</ul>
+		<ul data-at="arm">@for (const row of rows; key row.id) { <li>@if (row.id > 0) { <p>@for (const it of inArm.slice(0, 1); key it.id) { <b>{it.name}</b> }</p> }</li> }</ul>
+		<ul data-at="fixed">@for (const row of rows; key row.id) { <li>@for (const name of fixed.slice(0, row.id); key name) { <b>{name}</b> }</li> }</ul>
+	</main>
+}

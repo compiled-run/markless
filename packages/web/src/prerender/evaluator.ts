@@ -37,6 +37,7 @@ import {
 	marklessGraphWidgetRegistry,
 	marklessInstancePath,
 	marklessInstanceSegments,
+	marklessPageSpaceId,
 	marklessRecordRowScope,
 	marklessRowFreeSymbolId,
 	marklessRowPath,
@@ -53,10 +54,12 @@ import {
 	marklessRosterRenderContext,
 	marklessRosterSeedPass,
 	sharedSeedPass,
+	type SharedSeedPass,
 } from './shared-seed-slot.ts';
 import { branchArmIdrefResolution } from '../ssr-data/branch-arm-idrefs.ts';
 import { asyncPlanes } from '../reconcile-plane-slot.ts';
 
+declare const __MARKLESS_LATE_SPREADS__: boolean;
 declare const __MARKLESS_FRESH_SHARED_SEEDS__: boolean;
 
 // This evaluator is the seam where a SERIALIZED protocol payload meets the
@@ -118,6 +121,8 @@ export type PrerenderDataDefinition = {
 		readonly hostPrefix: string;
 		readonly symbolPrefix: string;
 		readonly boundSymbols?: Readonly<Record<string, string>>;
+		// The ids this placement gives its elements: each shared() handle with the text, or where the child's props hold it.
+		readonly ownIds?: ReadonlyArray<readonly [handle: string, from: string | ReadonlyArray<string>]>;
 		readonly props: ReadonlyArray<{
 			readonly name: string;
 			readonly kind: string;
@@ -140,6 +145,13 @@ export type PrerenderDataDefinition = {
 	// The same-module edge chains that place this component, from a component nothing in the module places.
 	readonly placements?: ReadonlyArray<ReadonlyArray<OwnerPlacementStep>>;
 	readonly propCellId?: string | null;
+	// Files the ids its `edges` give, ahead of the roster; only where one of them gives any.
+	readonly fileOwnIds?: (
+		context: Pick<Parameters<SharedSeedPass>[0], 'surface' | 'readEdgeProp'>,
+		edges: ReadonlyArray<NonNullable<PrerenderDataDefinition['edges']>[number]>,
+		read: PrerenderRead,
+		seeds: Map<string, unknown>,
+	) => void;
 	// The shared() element() handles a rendered instance of this component binds,
 	// published by the compiler so a widget's seed phase can file them before any
 	// part renders. Absent when it binds none.
@@ -590,6 +602,8 @@ export async function renderPrerenderBranch(
 		...arm,
 		armRecords: {
 			...armRecords,
+			...((typeof __MARKLESS_LATE_SPREADS__ === 'undefined' || __MARKLESS_LATE_SPREADS__) &&
+				output.view?.lateSpreads && { lateSpreads: output.view.lateSpreads as ResumeArmRecordSet['lateSpreads'] }),
 			...(lists.length > 0 && { keyedRepeats: lists }),
 			...(flips.length > 0 && { branches: [...(armRecords.branches ?? []), ...flips] }),
 			...(nested.length > 0 && { asyncBoundaries: nested }),
@@ -1073,7 +1087,12 @@ export function armRender(
 			for (const id of ownCellIds) cellIds.add(pageCellIds.has(id) ? id : symbolPrefix + id);
 			// A sync value it works out replaces the one the last showing left, or a change back to that one looks like no change.
 			for (const computed of ownedComputed(definition))
-				if (computed.async === false) cellIds.add(symbolPrefix + computed.graphNodeId);
+				if (computed.async === false) {
+					cellIds.add(symbolPrefix + computed.graphNodeId);
+					// A shared one keeps its page id, and the page may hold it without a value.
+					if (marklessPageSpaceId(computed.graphNodeId) && graph.read(computed.graphNodeId) === undefined)
+						cellIds.add(computed.graphNodeId);
+				}
 			// Its derives read props off the graph, where nothing has written them yet.
 			if (definition.propCellId) cellIds.add(symbolPrefix + definition.propCellId);
 		},

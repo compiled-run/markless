@@ -1,0 +1,17 @@
+import { state } from '@markless/core';
+type RowProps = { readonly name: string; readonly on: boolean; readonly onOpen: () => void };
+function Edit({ name }: { readonly name: string }) @{ let count = state(0); <button type="button" data-edit onClick={() => { count = count + 1; }}>{name}{count}</button> }
+function Row({ name, on, onOpen }: RowProps) @{ <li><button type="button" data-open onClick={() => onOpen()}>{name}</button>@if (on) { <Edit name={name} /> }</li> }
+function Wrapped({ name, on, onOpen }: RowProps) @{ <li><button type="button" data-open onClick={() => onOpen()}>{name}</button><div>@if (on) { <Edit name={name} /> }</div></li> }
+function Either({ name, on, onOpen }: RowProps) @{ <li><button type="button" data-open onClick={() => onOpen()}>{name}</button>@if (on) { <Edit name={name} /> } @else { <i>-</i> }</li> }
+export default function Page() @{
+	let rows = state([{ id: 1, name: 'ann' }, { id: 2, name: 'bob' }]);
+	let open = state(0);
+	<main>
+		<button type="button" data-turn onClick={() => { rows = [...rows].reverse(); }}>turn</button>
+		<ul data-at="plain">@for (const row of rows; key row.id) { <Row name={row.name} on={open === row.id} onOpen={() => { open = row.id; }} /> }</ul>
+		<ul data-at="wrapped">@for (const row of rows; key row.id) { <Wrapped name={row.name} on={open === row.id} onOpen={() => { open = row.id; }} /> }</ul>
+		<ul data-at="either">@for (const row of rows; key row.id) { <Either name={row.name} on={open === row.id} onOpen={() => { open = row.id; }} /> }</ul>
+		<ul data-at="first">@for (const row of rows; index at; key row.id) { <Row name={row.name} on={at === 0} onOpen={() => { open = row.id; }} /> }</ul>
+	</main>
+}

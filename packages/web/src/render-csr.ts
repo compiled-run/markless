@@ -36,7 +36,6 @@ import {
 	marklessControlEditsRead,
 	marklessNoteArrivingControlEdits,
 } from './control-edit-hold.ts';
-import type { MarklessIdleHost } from './fns/idle-trigger.ts';
 // Installed by a compiled module whose analysis found attach or onVisible.
 type BehaviorsHost = { readonly __marklessBehaviors?: () => Promise<typeof import('./fns/behaviors.ts')> };
 
@@ -127,10 +126,10 @@ export async function renderCsrRuntime(input: {
 						hasAuthoredState: !!output.state,
 					}));
 				const { createResumeRuntime } = await import('./resume.ts');
-				const runtimeView = {
-					...view,
-					behaviors: graphBehaviors,
-				};
+				// A page taken away while this code loaded has no element left to find.
+				const runtimeView = disposed
+					? emptyViewPayload()
+					: { ...view, behaviors: graphBehaviors };
 				const applyDomJournal =
 					options.applyDomJournal ??
 					((entries: ReadonlyArray<DomJournalEntry>) =>
@@ -150,11 +149,15 @@ export async function renderCsrRuntime(input: {
 					delegatedTriggers,
 					renderData: output.renderData,
 				});
-				await runtime.start();
+				if (disposed) runtime.dispose();
+				// Taken away during the start, the page has no elements left for it to find.
+				await runtime.start().catch((error: unknown) => {
+					if (!disposed) throw error;
+				});
 				dispatchHandler = (event, dispatchOptions) =>
 					runtime!.dispatch(event, dispatchOptions);
-				if (disposed) runtime.dispose();
-				else if (typeof __MARKLESS_BLOCK_CANCELS__ === 'undefined' || __MARKLESS_BLOCK_CANCELS__)
+				if (disposed) return runtime;
+				if (typeof __MARKLESS_BLOCK_CANCELS__ === 'undefined' || __MARKLESS_BLOCK_CANCELS__)
 					(output.root as BrowserDrawnRoot).__marklessDrawn = {
 						view,
 						graph,
@@ -221,6 +224,19 @@ export async function renderCsrRuntime(input: {
 		syncPolicyGraph,
 		loadSymbol,
 	);
+	// A dev server serves the runtime as many files, too slow to start it on the drag itself: a build has it in time.
+	if (
+		import.meta.env?.DEV &&
+		[...view.events, ...rowEventRepeats(view).flatMap((repeat) => repeat.rowEvents)].some(
+			({ eventName }) => eventName === 'dragstart',
+		)
+	)
+		output.root.addEventListener?.(
+			'pointerover',
+			// The dispatch that needs the runtime reports a failed start.
+			() => void demandRuntime().catch(() => {}),
+			{ capture: true, once: true },
+		);
 	if (typeof __MARKLESS_BLOCK_CANCELS__ === 'undefined' || __MARKLESS_BLOCK_CANCELS__)
 		(output.root as BrowserDrawnRoot).__marklessDrawn = {
 			view,
@@ -257,8 +273,6 @@ export async function renderCsrRuntime(input: {
 		view.keyedRepeats?.some((repeat) => repeat.rowBehaviors)
 	)
 		await demandRuntime();
-	// Set only by an app module with an `onIdle` record; the runtime it starts at idle queues the hosts.
-	(globalThis as MarklessIdleHost).__mIdle?.wake(output.root, demandRuntime);
 	if (hasLiveSharedDefinitions(state))
 		(
 			await (globalThis as SharedInstancesHost).__marklessSharedInstances?.()
@@ -500,6 +514,8 @@ function installDelegatedTriggers(
 		// addEventListener drops the returned promise, so a rejection would escape
 		// the flush unhandled: contain it here and report it instead.
 		const listener = (event: DelegatedEvent) => {
+			// Read now: Firefox answers null to a handler that is the first to read it once this listener has returned.
+			void (event as { readonly dataTransfer?: unknown }).dataTransfer;
 			// A row placed before its records register takes edits a waiting route has not dispatched yet.
 			const releaseControlEdits = marklessNoteArrivingControlEdits(event);
 			return route(event)

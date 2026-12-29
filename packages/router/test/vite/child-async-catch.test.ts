@@ -1,7 +1,7 @@
 import { cp, mkdir, mkdtemp, rm, symlink } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'pathe';
-import { chromium, type Browser, type Page } from '@playwright/test';
+import { chromium, type Browser, type CDPSession, type Page } from '@playwright/test';
 import { afterAll, beforeAll, describe, expect, test, vi } from 'vitest';
 import { startBuiltServer, type BuiltServer } from '../../../../scripts/test-utils/built-server.ts';
 import { launchBrowser } from '../../../../scripts/test-utils/browser.ts';
@@ -113,13 +113,36 @@ const arrivals = [
 	['reached through a link', failures.slice(0, 1)],
 ] as const;
 
-async function openSaver(name: string, arrival: string, failure: string) {
-	const { page, errors } = await open();
-	await page.route('**/api/save', (route) =>
-		failure === 'a failed connection'
-			? route.abort('connectionfailed')
-			: route.fulfill({ status: 500, body: 'nope' }),
-	);
+// The saves share one tab: each loads a new document with the cache off, and only the save itself is intercepted.
+let tab: { page: Page; session: CDPSession } | undefined;
+let failure = '';
+
+async function openTab() {
+	const page = await browser!.newPage();
+	const session = await page.context().newCDPSession(page);
+	await session.send('Network.enable');
+	await session.send('Network.setCacheDisabled', { cacheDisabled: true });
+	session.on('Fetch.requestPaused', ({ requestId }) => {
+		void (failure === 'a failed connection'
+			? session.send('Fetch.failRequest', { requestId, errorReason: 'ConnectionFailed' })
+			: session.send('Fetch.fulfillRequest', {
+					requestId,
+					responseCode: 500,
+					body: Buffer.from('nope').toString('base64'),
+				}));
+	});
+	await session.send('Fetch.enable', { patterns: [{ urlPattern: '*/api/save' }] });
+	return { page, session };
+}
+
+async function openSaver(name: string, arrival: string, failing: string) {
+	tab ??= await openTab();
+	const { page } = tab;
+	failure = failing;
+	await page.goto('about:blank');
+	page.removeAllListeners('pageerror');
+	const errors: string[] = [];
+	page.on('pageerror', (error) => errors.push(error.message));
 	const path = `/handler/${name}`;
 	if (arrival === 'loaded as a document') await page.goto(`${server!.origin}${path}`);
 	else {
@@ -185,7 +208,6 @@ for (const [arrival, failing] of arrivals)
 							]).toEqual([ranBefore, shown]);
 						}
 						expect(errors).toEqual([]);
-						await page.close();
 					});
 		for (const name of uncaught)
 			for (const [handler, selector] of handlers)
@@ -200,7 +222,6 @@ for (const [arrival, failing] of arrivals)
 						await expect.poll(() => page.locator('[aria-busy="true"]').count()).toBe(0);
 						await expect.poll(async () => (await said()).at(-1)).toBe('Update failed');
 						expect(await said()).not.toContain('Updated');
-						await page.close();
 					});
 	});
 
@@ -216,6 +237,5 @@ describe('a failing save in a prop-fed later export', () => {
 				.poll(() => page.locator('.caught').textContent())
 				.toBe('caught: Saving failed (500) for Invoice 8');
 			expect(errors).toEqual([]);
-			await page.close();
 		});
 });

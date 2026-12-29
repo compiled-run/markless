@@ -10,6 +10,7 @@ import Form from './scenarios/form.tsui';
 import ItemsFromData from './scenarios/items-from-data.tsui';
 import Multiple from './scenarios/multiple.tsui';
 import Required from './scenarios/required.tsui';
+import RootFollows from './scenarios/root-follows.tsui';
 import Vertical from './scenarios/vertical.tsui';
 import WithOnChange from './scenarios/with-onchange.tsui';
 
@@ -541,3 +542,13 @@ test('SSR: an arrow after the first press walks from where the press left focus'
 	await expect.poll(() => document.activeElement).toBe(el(Right));
 	expect(el(Right).getAttribute('aria-pressed')).toBe('false');
 });
+
+for (const mode of ['CSR', 'SSR'])
+	test(`${mode}: a handler and a changing attribute on the root reach the group`, async () => {
+		await (mode === 'CSR' ? render(RootFollows) : renderSSR(RootFollows));
+		el(Grid).click();
+		await expect.poll(() => el(Root).title).toBe('Pressed 1');
+		await expect.poll(() => el(Grid).getAttribute('aria-pressed')).toBe('true');
+		el(Grid).click();
+		await expect.poll(() => el(Root).title).toBe('Pressed 2');
+	});

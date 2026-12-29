@@ -93,8 +93,6 @@ export type ShortNameChunkFacts =
 	  };
 
 const MIN_LENGTH = 2;
-// Later bundle passes find the Vite preload helper by these export names in importers.
-const READ_BY_LATER_PASSES = /^(?:__vitePreload|init_preload_helper)$/;
 // A symbol init a runtime import() may call once a later pass gives it its canonical name.
 const SYMBOL_INIT = /^init__virtual_markless_symbol/;
 const START = 'abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ_$';
@@ -281,7 +279,6 @@ export function planShortExportNames(
 		for (const name of ownNames) {
 			if (
 				keep.has(name) ||
-				READ_BY_LATER_PASSES.test(name) ||
 				(escaping.has(chunk.fileName) && (words.has(name) || SYMBOL_INIT.test(name)))
 			)
 				keep.add(name);

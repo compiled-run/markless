@@ -211,7 +211,10 @@ test('a shared pack’s sheet is linked only on the routes that render its style
 				stylesheetRoutes: {
 					'assets/nav.css': ['pages/dial.tsui', 'pages/home.tsui'],
 					'assets/study.css': ['pages/dial.tsui'],
+					// Code pages load late and share sits in a chunk no route's preloads name.
+					'assets/late.css': ['pages/dial.tsui'],
 				},
+				stylesheetsOutsideRoutes: ['assets/script.css', 'assets/vendor.css'],
 			}),
 		},
 	};
@@ -228,6 +231,8 @@ test('a shared pack’s sheet is linked only on the routes that render its style
 			'assets/nav.css',
 			'assets/study.css',
 			'assets/vendor.css',
+			'assets/late.css',
+			'assets/script.css',
 		]) {
 			const path = join(clientOutDir, fileName);
 			await mkdir(join(path, '..'), { recursive: true });
@@ -242,10 +247,13 @@ test('a shared pack’s sheet is linked only on the routes that render its style
 			'/assets/nav.css',
 			'/assets/study.css',
 			'/assets/vendor.css',
+			'/assets/late.css',
+			'/assets/script.css',
 		]);
 		expect(persisted.routes.styles['pages/home.tsui']).toEqual([
 			'/assets/nav.css',
 			'/assets/vendor.css',
+			'/assets/script.css',
 		]);
 	} finally {
 		await rm(workspace, { force: true, recursive: true });

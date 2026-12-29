@@ -5,6 +5,7 @@ import {
 	PROTOCOL_PROPS_GRAPH_NODE_ID as PROPS,
 } from '../../../serializer/src/protocol/constants.ts';
 import { marklessReboundSymbolId } from '../fns/bound-symbol.ts';
+import { marklessSsrSpreadProps } from '../fns/ssr.ts';
 import { marklessIsThenable, type Awaitable } from '../ssr-data/awaitable.ts';
 import type { PrerenderBoundComposer, PrerenderDataSurface, PrerenderRead } from './evaluator.ts';
 import { childEdgeSurface } from './owning-surface.ts';
@@ -19,6 +20,8 @@ export type OwnerPlacedBy = {
 	/** Where the files declaring the holder and the placed component are rooted. */
 	readonly holderRoot: string;
 	readonly root: string;
+	/** The surface declaring the placed component. */
+	readonly surface: PrerenderDataSurface;
 	readonly parent?: OwnerPlacedBy;
 };
 
@@ -51,7 +54,7 @@ export function ownerPlacedBy(
 				if (!child) continue;
 				const path = segments.slice(0, next).join('');
 				const root = child === within ? holderRoot : path;
-				const placed = { edge, holder, path, holderRoot, root, ...(parent && { parent }) };
+				const placed = { edge, holder, path, holderRoot, root, surface: child, ...(parent && { parent }) };
 				const found =
 					next < segments.length
 						? from(child, [edge.childComponentName], next, root, placed)
@@ -92,6 +95,27 @@ export function ownerProp(
 			),
 		};
 	return { graphNodeId: path + PROPS, path: name === undefined ? rest : [name, ...rest] };
+}
+
+/** Every prop the placed instance was handed: its own copy leaves out those that follow a value of a composer's. */
+export function ownerProps(
+	placed: OwnerPlacedBy | undefined,
+	path: string,
+	read: PrerenderRead,
+	pageNode: (graphNodeId: string, prefix: string) => string,
+): object {
+	const props = Object.assign({}, read(path + PROPS, []));
+	for (const prop of placed?.edge.props ?? []) {
+		if (prop.kind === 'spread') {
+			if (prop.graphNodeId === PROPS && !prop.path?.length)
+				Object.assign(props, marklessSsrSpreadProps(ownerProps(placed!.parent, placed!.holder, read, pageNode), prop.excludeNames));
+			continue;
+		}
+		const from = ownerProp(placed, path, prop.name, [], pageNode),
+			value = 'graphNodeId' in from ? read(from.graphNodeId, from.path) : from.value;
+		if (value !== undefined) Object.assign(props, { [prop.name]: value });
+	}
+	return props;
 }
 
 /** The composers standing above the placed instance, so a symbol its child bound rebinds through each edge as in a whole render. */

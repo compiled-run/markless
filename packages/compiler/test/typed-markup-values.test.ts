@@ -85,12 +85,13 @@ test.each(PLACES)('%s means the same with a type or parentheses around it', asyn
 test('two values joined by a comma keep the parentheses that make them one', async () => {
 	const { diagnostics } = await compiled(page('<Badge label={(on, count) as number} />'));
 	expect(diagnostics).toEqual([]);
-	const { publicRenderModule } = await compileTsrxModule({
+	const { publicRenderModule, semanticGraph } = await compileTsrxModule({
 		filename: 'src/Page.tsui',
 		source: page('<Badge label={(on, count) as number} />'),
 		symbols: [],
 	});
 	expect(JSON.stringify(publicRenderModule)).toMatch(/\(on, count\)/);
+	expect(semanticGraph.componentEdges[0]!.props[0]).toMatchObject({ kind: 'graph-reference' });
 });
 
 test('the type checker still sees the type', () => {

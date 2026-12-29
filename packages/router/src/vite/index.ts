@@ -19,6 +19,7 @@ import {
 	parseURL,
 	stringifyQuery,
 	withoutLeadingSlash,
+	withTrailingSlash,
 } from 'ufo';
 import {
 	walk,
@@ -44,6 +45,7 @@ import {
 	plannedRevealFiles,
 	plannedStylesheetOrder,
 	plannedStylesheetRoutes,
+	stylesheetsOutsideRoutes,
 	isRecordsWriter,
 	recordsOwner,
 	resolverVirtualModuleSourceFile,
@@ -61,9 +63,11 @@ import {
 	MARKLESS_COMPILED_RECORDS,
 	marklessBuildManifestPath,
 	MARKLESS_IMPORT_MAP_ASSET,
+	browserGlobalInFile,
 	importMapScript,
 	listFiles,
 	readTextFiles,
+	throwIfBlocked,
 	writeFiles,
 } from '@markless/bundler/rolldown';
 import { markFrameworkPlugins } from '@markless/bundler/vite';
@@ -89,7 +93,12 @@ import { parseSource } from './tsrx-ast.ts';
 import { LINK_ATTRIBUTE, PREFETCH_ATTRIBUTE } from '../link-attributes.ts';
 import { NAVIGATION_POLYFILL_MODULE } from '../navigation-polyfill.ts';
 import { listenForLinkIntent } from './link-intent.ts';
-import { documentHandlerError, documentHeadCarriesText, documentNavigationFor } from './document-navigation.ts';
+import {
+	documentHandlerError,
+	documentHasTitle,
+	documentHeadCarriesText,
+	documentNavigationFor,
+} from './document-navigation.ts';
 import {
 	STYLESHEET_KEY_ATTRIBUTE,
 	runFragmentNavigation,
@@ -102,6 +111,7 @@ import { updateQueryInPlace } from './query-in-place.ts';
 import { fetchFilesAtIdle } from './runtime/idle-files.ts';
 import { nitroPackagePaths } from './nitro-packages.ts';
 import { endpointMethodsModule } from './nitro-endpoint-methods.ts';
+import { responseTypeModule } from './nitro-response-type.ts';
 import { fragmentRequestModule } from './nitro-fragment-requests.ts';
 import {
 	PAGE_FETCH_ID,
@@ -122,11 +132,13 @@ import { pageErrorsModule } from './nitro-page-errors.ts';
 import { removedHandlersPlugin } from './nitro-removed-handlers.ts';
 import { devServerModulesModule, devServerModulesPlugin } from './nitro-dev-server-modules.ts';
 import { devProxyPrecedencePlugin } from './nitro-dev-proxy.ts';
+import { devAddedPagesPlugin } from './nitro-dev-added-pages.ts';
 import { devPageHintPlugin } from './nitro-dev-page-hint.ts';
 import { withoutDeprecatedSsrOption } from './nitro-vite-future.ts';
 import {
 	prerenderedFilesModule,
 } from './nitro-prerender.ts';
+import { publicHtmlCacheModule } from './nitro-public-html-cache.ts';
 import { missingBuildFilesModule } from './nitro-missing-build-files.ts';
 import {
 	PAGE_SERVER_HANDLERS_ID,
@@ -226,8 +238,10 @@ const STYLESHEET_TEXT_ID = 'virtual:markless-router/stylesheet-text';
 const SERVER_ENTRY_ID = 'virtual:markless-router/server-entry';
 const ROUTE_HREF_ID = 'virtual:markless-router/route-href';
 const ROUTER_OPTIONS_ID = 'virtual:markless-router/options';
+// The browser global that code reads at a place of the app, asked by the dev server's error page.
+const BROWSER_GLOBAL_ID = 'virtual:markless-router/browser-global';
 const PUBLIC_VIRTUAL_MODULE_ID_RE =
-	/^virtual:markless-router\/(?:routes|client-entry|resume-entry|resume-entry-path|resume-modules|dev-resume-modules|prerender-wake-entry|prerender-wake-entry-path|navigation-entry|navigation-entry-path|fragment-entry|fragment-entry-path|route-preloads|compiled-records|server-entry|route-href|options)(?:\?.*)?$/;
+	/^virtual:markless-router\/(?:routes|client-entry|resume-entry|resume-entry-path|resume-modules|dev-resume-modules|prerender-wake-entry|prerender-wake-entry-path|navigation-entry|navigation-entry-path|fragment-entry|fragment-entry-path|route-preloads|compiled-records|server-entry|route-href|options|browser-global)(?:\?.*)?$/;
 const VITE_PLUGIN_FILE = decodePath(parseURL(import.meta.url).pathname);
 // The app-context entry files ship as SOURCE at src/vite/entries (see the
 // `files` field): running from src, they sit next to this file; running from
@@ -282,7 +296,7 @@ export function router(options: MarklessRouterOptions = {}): PluginOption[] {
 			pageServerOnlyPropsPlugin(),
 			mdxTransformPlugin(),
 			routeTypegenPlugin(),
-			anchorTransformPlugin(discoverPageFiles),
+			anchorTransformPlugin(discoverPageFiles, throwIfBlocked),
 			htmlTransformPlugin(),
 			virtualModulesPlugin(undefined, undefined, undefined, undefined, options),
 		]);
@@ -317,11 +331,12 @@ export function router(options: MarklessRouterOptions = {}): PluginOption[] {
 		devSourceModuleRequestPlugin(),
 		outsideVitest(devProxyPrecedencePlugin()),
 		outsideVitest(devPageHintPlugin()),
+		outsideVitest(devAddedPagesPlugin()),
 		devPageForUrlPlugin(options),
 		pageServerOnlyPropsPlugin(),
 		mdxTransformPlugin(),
 		routeTypegenPlugin(),
-		anchorTransformPlugin(discoverPageFiles),
+		anchorTransformPlugin(discoverPageFiles, throwIfBlocked),
 		htmlTransformPlugin(),
 		virtualModulesPlugin(
 			resumeEntry,
@@ -344,9 +359,18 @@ export function router(options: MarklessRouterOptions = {}): PluginOption[] {
 }
 
 function pageServerOnlyPropsPlugin(): Plugin {
+	let documentFile = '';
+	let titledDocument = false;
+	const readDocument = async () => {
+		titledDocument = documentHasTitle(await textOf(documentFile));
+	};
 	return {
 		name: 'markless-router:page-server-only-props',
+		async watchChange(id) {
+			if (normalize(id) === documentFile) await readDocument();
+		},
 		configResolved(config) {
+			documentFile = `${config.root}/${DOCUMENT_FILE}`;
 			const markless = config.plugins.find(
 				(plugin) =>
 					typeof (plugin as { api?: { declareServerOnlyProps?: unknown } }).api
@@ -363,6 +387,7 @@ function pageServerOnlyPropsPlugin(): Plugin {
 								resolve: (moduleId: string) => typeof PAGE_ADDRESS_PROPS | undefined,
 							): void;
 							declareRouteModules?(isRoute: (moduleId: string) => boolean): void;
+							declareTitledDocumentPages?(isTitled: (moduleId: string) => boolean): void;
 							declareElementOnlyAttributes?(
 								attributes: ReadonlyArray<{
 									readonly name: string;
@@ -384,10 +409,14 @@ function pageServerOnlyPropsPlugin(): Plugin {
 			markless?.api.declareRouteModules?.((moduleId) =>
 				isPageModuleFile(normalizeRouteFileId(moduleId)),
 			);
+			markless?.api.declareTitledDocumentPages?.(
+				(moduleId) => titledDocument && isPageModuleFile(normalizeRouteFileId(moduleId)),
+			);
 			// The anchor transform lowers `prefetch={false}` on a component to this attribute; only an <a> acts on it.
 			markless?.api.declareElementOnlyAttributes?.([
 				{ name: PREFETCH_ATTRIBUTE, tagName: 'a', authored: 'prefetch={false}' },
 			]);
+			return readDocument();
 		},
 	};
 }
@@ -961,6 +990,7 @@ function createNitroConfig(
 			fragmentRequestModule(),
 			requestContextModule(),
 			endpointMethodsModule(),
+			responseTypeModule(),
 			compressedAssetsModule(
 				nitroConfig?.compressPublicAssets !== undefined,
 				compressedAssets,
@@ -971,7 +1001,8 @@ function createNitroConfig(
 				},
 				cloudflare,
 			),
-			...(isBuild ? [buildFileCacheModule(), pageErrorsModule()] : []),
+			...(isBuild ? [buildFileCacheModule(), publicHtmlCacheModule()] : []),
+			pageErrorsModule(isBuild),
 			pageServerHandlersModule(pageServerHandlers),
 			...(isBuild
 				? [
@@ -1214,6 +1245,7 @@ function virtualModulesPlugin(
 			},
 			handler(id) {
 				const baseId = virtualModuleBaseId(id);
+				if (baseId === BROWSER_GLOBAL_ID) return serving ? `\0${id}` : undefined;
 				if (baseId === ROUTER_OPTIONS_ID) {
 					return {
 						id: `\0${baseId}${rootScopeQuery(root, id)}`,
@@ -1245,6 +1277,12 @@ function virtualModulesPlugin(
 		load: {
 			filter: { id: /^\0/ },
 			handler(id) {
+				if (id.startsWith(`\0${BROWSER_GLOBAL_ID}?`)) {
+					const place = JSON.parse(decodeURIComponent(id.slice(id.indexOf('?') + 1)));
+					if (!place.filename.startsWith(withTrailingSlash(root))) return 'export default undefined;';
+					this.addWatchFile(place.filename);
+					return browserGlobalInFile(place).then((name) => `export default ${JSON.stringify(name)};`);
+				}
 				if (id.startsWith(`\0${SERVER_ENTRY_ID}`)) {
 					return serverEntrySource(root, options, serving);
 				}
@@ -1560,7 +1598,13 @@ function serverEntrySource(
 		`const entry = createServerEntry({`,
 		// The dev server's own entry shows error details; a build never does, whatever NODE_ENV says.
 		`  dev: ${serving},`,
-		...(serving ? [`  root: ${JSON.stringify(root)},`] : []),
+		...(serving
+			? [
+					`  root: ${JSON.stringify(root)},`,
+					// `/@id/`, or Vite looks the id up as a package; no dots, or a plugin that claims ids by their ending takes the file.
+					`  browserGlobalAt: (place) => import(/* @vite-ignore */ ${JSON.stringify(`/@id/${BROWSER_GLOBAL_ID}?`)} + encodeURIComponent(JSON.stringify(place)).replaceAll('.', '%2E')).then((module) => module.default),`,
+				]
+			: []),
 		`  linkBridgePaths: linkBridge?.paths,`,
 		`  cookiePages: linkBridge?.cookiePages,`,
 		`  base: import.meta.env.BASE_URL,`,
@@ -2120,8 +2164,17 @@ function routeModulePreloadsFromBundle(input: {
 			input.base,
 			(stylesheet) => stylesheetRoutes.get(stylesheet)?.has(routeFile) ?? true,
 			stylesheetOrder.get(routeFile),
+			[...stylesheetRoutes].flatMap(([sheet, routes]) => (routes.has(routeFile) ? [sheet] : [])),
 		);
 	}
+	// An import() waits for no stylesheet, so one no route's code reaches, a plain script's for example, is on every page.
+	const linked = new Set(Object.values(styles).flat());
+	const unlinked = stylesheetsOutsideRoutes(input.bundle)
+		.map((sheet) => joinURL(input.base, sheet))
+		.filter((href) => !linked.has(href));
+	if (unlinked.length)
+		for (const routeFile of Object.keys(styles))
+			styles[routeFile] = [...styles[routeFile]!, ...unlinked];
 	const record = trackedFilesFromBundle(input.bundle);
 	const files = routeFilePreloads(record, input.base);
 	const idleFiles = routeIdleFiles(record, input.base);
@@ -2149,6 +2202,8 @@ function routeStylesheetsForChunks(
 	rendered: (stylesheet: string) => boolean = () => true,
 	// The planner's order for this route's planned stylesheets; the rest keep discovery order ahead of them.
 	plannedOrder: readonly string[] = [],
+	// Every stylesheet the planner says this route reaches: a chunk the walk skips, deferred code pages share, may hold it.
+	reached: readonly string[] = [],
 ): readonly string[] {
 	const styles = new Set<string>();
 	const visited = new Set<string>();
@@ -2170,6 +2225,7 @@ function routeStylesheetsForChunks(
 	// Route-owned chunks the preload closure skips (the symbols-only chunk)
 	// still carry the route's scoped styles.
 	for (const chunk of routeFileChunks) visit(chunk);
+	for (const stylesheet of reached) styles.add(joinURL(base, stylesheet));
 	const planned = plannedOrder.map((stylesheet) => joinURL(base, stylesheet));
 	const ranked = new Set(planned);
 	return [
@@ -2312,7 +2368,7 @@ function routeResumeModulesFromBundle(
 	return modules;
 }
 
-// `"/pages/x.tsui":()=>import("./c.js")`, maybe inside Vite's CSS preload helper: a served page links its stylesheets.
+// `"/pages/x.tsui":()=>import("./c.js")`.
 function routeResumeLoaders(code: string) {
 	const found: { routeFile: string; specifier: string; evaluate?: readonly string[] }[] = [];
 	let imports = 0;

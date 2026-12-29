@@ -2,9 +2,10 @@
 import type { CallExpression, Node } from '@markless/yuku/yuku';
 import { childNodes, getIdentifierName, isFunctionNode } from '../../ast/nodes.ts';
 import { expressionSource, sourceSpan } from '../../ast/source.ts';
-import { getComponentFunction } from '../../ast/tsrx.ts';
+import { getComponentFunction, getElementAttributes } from '../../ast/tsrx.ts';
 import { findSharedInstance, resolveSharedCall } from './collect-shared.ts';
 import { sharedCallUnnamedDiagnostic, sharedMethodInMarkupDiagnostic } from './diagnostics.ts';
+import { methodWritesState } from './method-writes.ts';
 import type { WalkState } from './types.ts';
 
 const KEEPS_VALUE: ReadonlySet<Node['type']> = new Set(['TSAsExpression', 'TSSatisfiesExpression', 'TSNonNullExpression']);
@@ -43,14 +44,18 @@ function visit(
 					),
 				);
 		}
-		if (rendersHere) reportMethodWhileRendering(node, componentName, rendersHere, state);
+		if (rendersHere) reportMethodWhileRendering(node, parent, componentName, rendersHere, state);
 	}
 	const within = KEEPS_VALUE.has(node.type) ? parent : node;
 	for (const child of childNodes(node)) visit(child, within, componentName, rendersHere, state);
+	if ('openingElement' in node)
+		for (const attribute of getElementAttributes(node))
+			visit(attribute.type === 'JSXSpreadAttribute' ? attribute.argument : attribute.value, attribute, componentName, 'markup', state);
 }
 
 function reportMethodWhileRendering(
 	call: CallExpression,
+	parent: Node,
 	componentName: string,
 	where: 'body' | 'markup',
 	state: WalkState,
@@ -61,13 +66,15 @@ function reportMethodWhileRendering(
 	const method = getIdentifierName(callee.property);
 	if (!instance || !method) return;
 	const found = findSharedInstance(instance, state.graph, componentName);
-	if (!found?.definition.returnProperties?.some(({ kind, name }) => kind === 'method' && name === method)) return;
+	const called = found?.definition.returnProperties?.find(({ kind, name }) => kind === 'method' && name === method);
+	if (called?.kind !== 'method') return;
+	const action = parent.type === 'ExpressionStatement' || methodWritesState(called);
 	state.graph.diagnostics.push(
 		sharedMethodInMarkupDiagnostic(
 			instance,
 			method,
 			where,
-			call.arguments.length > 0,
+			action ? { runs: expressionSource(call, state.source) } : { takesValues: call.arguments.length > 0 },
 			sourceSpan(call, state.filename),
 		),
 	);

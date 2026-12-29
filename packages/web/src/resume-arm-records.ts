@@ -187,6 +187,8 @@ export function materializeArmRecords(input: ArmMaterializeInput) {
 		branches: true,
 		// Nested boundaries resolve their own anchors when they register.
 		asyncBoundaries: true,
+		// Kept by the registration, for this arm's elements and for later ones.
+		lateSpreads: true,
 	} satisfies Record<keyof ResumeArmRecordSet, true>;
 	void exhaustive;
 	const byHostId = new Map<string, ResumeDomElement>(input.elementsByHostId);

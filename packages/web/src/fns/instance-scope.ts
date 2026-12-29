@@ -12,6 +12,8 @@ import {
 import { marklessSettled, marklessThen, type Awaitable } from '../ssr-data/awaitable.ts';
 
 declare const __MARKLESS_ROW_BEHAVIORS__: boolean;
+declare const __MARKLESS_LATE_SPREADS__: boolean;
+declare const __MARKLESS_ROW_PROP_VALUES__: boolean;
 import type {
 	ComposedArmRecordQualifier,
 	ResumeAsyncBoundaryRecord,
@@ -28,6 +30,7 @@ type RowTemplate = MarklessRowTemplate;
 type RowTemplateSlot =
 	| NonNullable<RowTemplate['textSlots']>[number]
 	| NonNullable<RowTemplate['attributeSlots']>[number]
+	| NonNullable<RowTemplate['propSlots']>[number]
 	| NonNullable<RowTemplate['branchSlots']>[number];
 
 // A composed child's compiled symbols spell the child module's own graph node
@@ -1111,6 +1114,57 @@ type BehaviorReads = {
 	readonly symbolId?: string;
 };
 
+/** What a list's collection, rows and `@empty` arm read, each named by `route`: a record spells them in its own component's ids. */
+export function marklessRoutedListReads(
+	repeat: Pick<ResumeKeyedRepeatRecord, 'collectionGraphNodeId' | 'collectionPath' | 'rowTemplate' | 'emptyArm'>,
+	route: <R extends { readonly graphNodeId: string; readonly path?: ReadonlyArray<string> }>(read: R) => R,
+): Partial<Pick<ResumeKeyedRepeatRecord, 'collectionGraphNodeId' | 'collectionPath' | 'rowTemplate' | 'emptyArm'>> {
+	// A slot reading the item carries no graph id and rides through untouched.
+	const slot = <S extends RowTemplateSlot>(own: S): S => {
+		const loose = own as S & {
+			graphNodeId?: string;
+			reads?: ReadonlyArray<{ graphNodeId: string; path: ReadonlyArray<string> }>;
+			graphPath?: ReadonlyArray<string>;
+		};
+		if (loose.reads) return { ...loose, reads: loose.reads.map(route) };
+		if (typeof loose.graphNodeId !== 'string') return own;
+		const read = route({ graphNodeId: loose.graphNodeId, path: loose.graphPath ?? [] });
+		return { ...loose, graphNodeId: read.graphNodeId, graphPath: read.path };
+	};
+	const slots = <
+		T extends {
+			readonly textSlots?: ReadonlyArray<RowTemplateSlot>;
+			readonly attributeSlots?: ReadonlyArray<RowTemplateSlot>;
+		},
+	>(
+		owner: T,
+	): T => ({
+		...owner,
+		...(owner.textSlots && { textSlots: owner.textSlots.map(slot) }),
+		...(owner.attributeSlots && { attributeSlots: owner.attributeSlots.map(slot) }),
+	});
+	const { collectionGraphNodeId, collectionPath, rowTemplate, emptyArm } = repeat;
+	const collection = collectionGraphNodeId && route({ graphNodeId: collectionGraphNodeId, path: collectionPath });
+	return {
+		...(collection && { collectionGraphNodeId: collection.graphNodeId, collectionPath: collection.path }),
+		...(rowTemplate && {
+			rowTemplate: {
+				...slots(rowTemplate),
+				...((typeof __MARKLESS_ROW_PROP_VALUES__ === 'undefined' || __MARKLESS_ROW_PROP_VALUES__) &&
+					rowTemplate.propSlots && { propSlots: rowTemplate.propSlots.map(slot) }),
+				...(rowTemplate.branchSlots && {
+					branchSlots: rowTemplate.branchSlots.map((branch) => ({ ...slot(branch), arms: branch.arms.map(slots) })),
+				}),
+			},
+		}),
+		...(emptyArm && { emptyArm: slots(emptyArm) }),
+	};
+}
+
+function composedLateSpreads({ events, domUpdates = [], elementHandles }: ResumeArmRecordSet): ResumeArmRecordSet['lateSpreads'] {
+	return { events, domUpdates, elementHandles };
+}
+
 // Composed child-owned boundaries load their update symbol through the
 // instance prefix riding boundary.id (c0:boundary:1 -> prefix "c0:"). The
 // arm-render module mints records in the child module's own id space, so
@@ -1137,6 +1191,7 @@ function composedBoundaryArmRecords(
 		keyedRepeats: true,
 		branches: true,
 		asyncBoundaries: true,
+		lateSpreads: true,
 	} satisfies Record<keyof ResumeArmRecordSet, true>;
 	void exhaustive;
 	const prefixes = composedBoundaryPrefixes(boundary, symbolPrefix);
@@ -1186,41 +1241,6 @@ function composedBoundaryArmRecords(
 		typeof record.graphNodeId === 'string'
 			? qualifyRead(record as { readonly graphNodeId: string })
 			: record;
-	// A row slot naming a graph node crosses the wire in the child module's own id
-	// space, exactly as the repeat's collection id does; a slot reading the item
-	// carries no graph id and rides through untouched.
-	const qualifyRowSlot = <S extends RowTemplateSlot>(slot: S): S => {
-		const loose = slot as S & {
-			graphNodeId?: string;
-			reads?: ReadonlyArray<{ graphNodeId: string; path: ReadonlyArray<string> }>;
-			graphPath?: ReadonlyArray<string>;
-		};
-		if (loose.reads) return { ...loose, reads: loose.reads.map(qualifyRead) };
-		if (typeof loose.graphNodeId !== 'string') return slot;
-		const read = qualifyRead({ graphNodeId: loose.graphNodeId, path: loose.graphPath ?? [] });
-		return { ...loose, graphNodeId: read.graphNodeId, graphPath: read.path };
-	};
-	const qualifySlots = <
-		T extends {
-			readonly textSlots?: ReadonlyArray<RowTemplateSlot>;
-			readonly attributeSlots?: ReadonlyArray<RowTemplateSlot>;
-		},
-	>(
-		owner: T,
-	): T => ({
-		...owner,
-		...(owner.textSlots && { textSlots: owner.textSlots.map(qualifyRowSlot) }),
-		...(owner.attributeSlots && { attributeSlots: owner.attributeSlots.map(qualifyRowSlot) }),
-	});
-	const qualifyRowTemplate = (rowTemplate: RowTemplate): RowTemplate => ({
-		...qualifySlots(rowTemplate),
-		...(rowTemplate.branchSlots && {
-			branchSlots: rowTemplate.branchSlots.map((branch) => ({
-				...qualifyRowSlot(branch),
-				arms: branch.arms.map(qualifySlots),
-			})),
-		}),
-	});
 	if (typeof __MARKLESS_ROW_BEHAVIORS__ === 'undefined' || __MARKLESS_ROW_BEHAVIORS__)
 		set = {
 			...set,
@@ -1234,6 +1254,18 @@ function composedBoundaryArmRecords(
 			),
 		};
 	return {
+		...((typeof __MARKLESS_LATE_SPREADS__ === 'undefined' || __MARKLESS_LATE_SPREADS__) &&
+			set.lateSpreads && {
+				lateSpreads: composedLateSpreads(
+					composedBoundaryArmRecords(
+						boundary,
+						{ locators: [], behaviors: [], ...set.lateSpreads },
+						graph,
+						symbolPrefix,
+						moduleRootPath,
+					),
+				),
+			}),
 		locators: set.locators.map(prefixHost),
 		events: set.events.map((event) => ({
 			...prefixHost(event),
@@ -1250,18 +1282,13 @@ function composedBoundaryArmRecords(
 			...marklessPrefixedRepeatId(repeat, prefix),
 			parentHostNodeId: prefix + repeat.parentHostNodeId,
 			...(repeat.ownerHostNodeId ? { ownerHostNodeId: prefix + repeat.ownerHostNodeId } : {}),
-			...(repeat.collectionGraphNodeId &&
-				(({ graphNodeId, path }) => ({ collectionGraphNodeId: graphNodeId, collectionPath: path }))(
-					qualifyRead({ graphNodeId: repeat.collectionGraphNodeId, path: repeat.collectionPath }),
-				)),
+			...marklessRoutedListReads(repeat, qualifyRead),
 			instancePath: instancePath + (repeat.instancePath ?? ''),
 			rowElementHandles: repeat.rowElementHandles?.map(ownHandle),
 			// A list inside a row's component has routes of its own, which name nodes of this module.
 			propRoutes:
 				repeat.propRoutes?.map(qualifyRead) ??
 				(routes[0] && routes.map((route) => ({ ...route, path: route.path ?? [] }))),
-			...(repeat.rowTemplate && { rowTemplate: qualifyRowTemplate(repeat.rowTemplate) }),
-			...(repeat.emptyArm && { emptyArm: qualifySlots(repeat.emptyArm) }),
 			rowEvents: repeat.rowEvents.map((event) => ({
 				...event,
 				symbolIds: event.symbolIds.map(symbol),

@@ -89,3 +89,17 @@ test('dev: the error itself shows, with its file', async () => {
 	expect(html).toContain(SECRET);
 	expect(html).toContain('2-guard.ts');
 });
+
+test('an endpoint that throws gives the same answer on a dev server and in a build, which leaves its message out', async () => {
+	const answers = await Promise.all(
+		[built!, dev!].map(async ({ origin }) => {
+			const response = await fetch(`${origin}/api/throws`, { method: 'POST' });
+			return { status: response.status, statusText: response.statusText, body: (await response.json()) as Record<string, unknown> };
+		}),
+	);
+	const [inBuild, { body: { stack, ...inDev }, ...rest }] = answers as [(typeof answers)[0], (typeof answers)[0]];
+	expect(inBuild.body).toEqual({ error: true, status: 500, unhandled: true });
+	expect({ ...rest, body: inDev }).toEqual(inBuild);
+	expect(String(stack)).toContain('throws.ts');
+	await built!.waitForOutput(SECRET);
+});

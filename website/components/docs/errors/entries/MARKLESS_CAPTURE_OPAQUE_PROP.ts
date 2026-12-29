@@ -54,7 +54,25 @@ export const entry: ErrorEntry = {
 			},
 			{
 				id: 's6',
-				text: '.',
+				text: '. It also stops when a row of an ',
+			},
+			{
+				id: 's7',
+				text: '@for',
+				code: true,
+			},
+			{
+				id: 's8',
+				text: ' passes state it looks up with its own item, like ',
+			},
+			{
+				id: 's9',
+				text: 'errors[field.name]',
+				code: true,
+			},
+			{
+				id: 's10',
+				text: ': the browser cannot update that value for one row.',
 			},
 		],
 		how: [
@@ -78,7 +96,25 @@ export const entry: ErrorEntry = {
 			},
 			{
 				id: 's4',
-				text: '.',
+				text: '. For a value a row looks up, make a list that already holds it with ',
+			},
+			{
+				id: 's5',
+				text: 'computed()',
+				code: true,
+			},
+			{
+				id: 's6',
+				text: ', such as ',
+			},
+			{
+				id: 's7',
+				text: 'fields.map((field) => ({ ...field, error: errors[field.name] }))',
+				code: true,
+			},
+			{
+				id: 's8',
+				text: ', and loop over that list.',
 			},
 		],
 		example: [

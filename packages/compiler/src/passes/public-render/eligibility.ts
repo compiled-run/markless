@@ -3,7 +3,10 @@ import type { PublicRenderModuleInput, RenderDataArtifact } from '../../artifact
 type ProtocolState = PublicRenderModuleInput['protocolState'];
 type ProtocolView = PublicRenderModuleInput['protocolView'];
 
-export function canEmitPublicRenderModule(renderData: RenderDataArtifact): boolean {
+export function canEmitPublicRenderModule(
+	renderData: RenderDataArtifact,
+	listsBesideNodes: ReadonlyArray<string> = [],
+): boolean {
 	if (!renderData.root) return false;
 	const root = renderData.chunks.find((chunk) => chunk.id === renderData.root?.templateId);
 	if (!root) return false;
@@ -14,14 +17,14 @@ export function canEmitPublicRenderModule(renderData: RenderDataArtifact): boole
 			...(repeat.emptyChunkId ? [repeat.emptyChunkId] : []),
 		]),
 	]);
-	const rootHosts = root.hosts.map((host) => host.coordinate.path[0] === 0 ? host.coordinate.path.slice(1) : host.coordinate.path);
-	const repeatsSupported = renderData.repeats.every((repeat) => {
-		if (!repeat.directSupported || repeat.collectionGraphNodeId === undefined || !repeat.parentPath) return false;
-		return !rootHosts.some((path) =>
-			path.length > repeat.parentPath!.length &&
-			repeat.parentPath!.every((segment, index) => path[index] === segment),
-		);
-	});
+	const repeatsSupported = renderData.repeats.every(
+		(repeat) =>
+			repeat.directSupported &&
+			repeat.collectionGraphNodeId !== undefined &&
+			repeat.parentPath &&
+			// The direct module replaces everything in the list's element.
+			!listsBesideNodes.includes(repeat.repeatId),
+	);
 	return repeatsSupported &&
 		renderData.chunks
 			.filter((chunk) => directChunkIds.has(chunk.id))

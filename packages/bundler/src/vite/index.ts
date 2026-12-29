@@ -10,6 +10,7 @@ import type {
 	ViteBuilder,
 	ViteDevServer,
 } from 'vite';
+import { bundledFile } from '../bundled-file.ts';
 import { isCSSRequest } from 'vite';
 import type { OutputOptions } from 'rolldown';
 import { resolve } from 'pathe';
@@ -36,18 +37,19 @@ import {
 	type CompileWorkerPool,
 } from '../build-workers.ts';
 import { outputDefaults } from '../build/chunking.ts';
-import { unwrapAsyncImportWrappers } from '../build/async-import-wrappers.ts';
 import { collapseInitFacadeImports } from '../build/init-facade-imports.ts';
 import { runtimePartNames, type RuntimeParts } from '../build/runtime-parts.ts';
 import { deferredRuntimePlugin } from '../build/deferred-runtime.ts';
 import { clearChunkFactCaches } from '../build/chunk-ast.ts';
+import { type ChunkStylesheets, chunkStylesheets, settleLazyStylesheets } from '../build/lazy-stylesheets.ts';
 import { dropRepeatedStylesheetRules } from '../build/stylesheet-repeats.ts';
 import { prefetchChunkDynamicImports } from '../build/chunk-workers.ts';
 import { nativePackingPlugins } from '../build/native-packing.ts';
 import { fileModulesPlugins, isViteAssetModule } from './tracked-files-plugin.ts';
+import { mixedVersionsPlugin } from '../mixed-versions.ts';
 import { DEPRECATED_NATIVE_PACKING_WARNING, nativePackingEnabled } from '../packing-option.ts';
 import {
-	excludeSourceShippedDeps,
+	prepareInstalledPackages,
 	includeOptimizedDeps,
 	runtimeFunctionSpecifiers,
 } from '../optimized-deps.ts';
@@ -97,6 +99,7 @@ import { type CallerDecided, createCallerDecided } from '../hooks/caller-decided
 import { mergeChangingProps, mergeRefusals } from '../hooks/caller-relink.ts';
 import { browserNodeGuard } from './browser-node-guard.ts';
 import { callReachResolver } from './call-reach-resolver.ts';
+import { dependencyScan } from './dependency-scan.ts';
 import { serverModuleImports } from '../hooks/server-module-imports.ts';
 import { moduleServerReads } from '../server-read-branches.ts';
 import { lateRuntimeParts } from './late-runtime-parts.ts';
@@ -105,8 +108,10 @@ import { emptyClosedServer } from './closed-server.ts';
 import { constantSlicesPlugin } from '../constant-slices.ts';
 import { createModuleSources, type ModuleSources } from '../module-sources.ts';
 import { buildTextLoader } from './text-loader.ts';
+import { noPreloadHelper } from './no-preload-helper.ts';
 import {
 	buildClientInChildProcess,
+	readableBuildFailure,
 	clientBuildRequest,
 	clientConfigDiffersMessage,
 } from './separate-client-build.ts';
@@ -139,7 +144,10 @@ export interface MarklessViteOptions extends MarklessRolldownOptions {
 
 type MarklessOutputOptions = OutputOptions | OutputOptions[] | undefined;
 type InternalMarklessRolldownOptions = MarklessRolldownOptions & {
+	lastSavedText?: (file: string) => string | undefined;
+	readSavedText?: (file: string) => Promise<string | undefined>;
 	chunkImportMap?: boolean;
+	documentStylesheets?: boolean;
 	emitResumeModules?: boolean;
 	inlineResumerDebug?: boolean;
 	prerender?: boolean;
@@ -150,12 +158,14 @@ type InternalMarklessRolldownOptions = MarklessRolldownOptions & {
 	updateDevPrerenderHashes?: (hashes: ReadonlyMap<string, string>) => void;
 	joinedRepeatKeys?: boolean;
 	nestedRowCollections?: boolean;
+	rowPropValues?: boolean;
 	rowBehaviors?: boolean;
 	freshSharedSeeds?: boolean;
 	unbuiltRows?: boolean;
 	armWidgets?: boolean;
 	blockCancels?: boolean;
 	closedRowLists?: boolean;
+	lateSpreads?: boolean;
 	changingProps?: ReadonlyMap<string, ChangingProps>;
 	joinedKeysRebuild?: boolean;
 	graphChunkEmitted?: (id: string) => void;
@@ -176,6 +186,8 @@ const LATE_CANCEL_REBUILD_WARNING =
 	'MARKLESS_BLOCK_CANCELS_REBUILD_UNAVAILABLE: a handler here cancels an event from inside an @if, a @try or a list row. In a page the browser draws itself, a press that comes right after the block opens is cancelled too late, unless a second client build adds the runtime that cancels it in time, and this build ran without the builder that runs it. Build with `vite build` (or createBuilder().buildApp()).';
 const CLOSED_LIST_REBUILD_WARNING =
 	'MARKLESS_CLOSED_ROW_LISTS_REBUILD_UNAVAILABLE: a @for here draws its rows with a component that has another @for inside an @if. The build goes on, but where that @if also holds a component, a row added on the page while the @if is closed shows up with buttons and inputs that do nothing. A second client build adds the runtime that prevents this, and this build ran without the builder that runs it. Build with `vite build` (or createBuilder().buildApp()).';
+const LATE_SPREAD_REBUILD_WARNING =
+	'MARKLESS_LATE_SPREADS_REBUILD_UNAVAILABLE: a component here hands its rest props on to a component inside an @if, a @try or a list row. The build goes on, but handlers a caller passes that way do nothing once that block opens in the browser. A second client build adds the runtime that connects them, and this build ran without the builder that runs it. Build with `vite build` (or createBuilder().buildApp()).';
 const MARKLESS_SKIP_DUPLICATE_BUILDS = Symbol('markless-skip-duplicate-builds');
 
 export function markless(options: MarklessViteOptions = {}): Plugin[] {
@@ -188,6 +200,11 @@ export function markless(options: MarklessViteOptions = {}): Plugin[] {
 		...rest,
 		packing: nativePackingEnabled(options),
 		chunkImportMap: options.experimentalNativePacking === true,
+		lastSavedText(file) {
+			const accepted = acceptedTsrxSources.get(file);
+			return accepted?.timestamp === undefined ? undefined : accepted.sources[0];
+		},
+		readSavedText: (file) => bundledFile(file, 'text'),
 	};
 	const sources = createModuleSources(buildTextLoader);
 	rolldownOptions.sources = sources;
@@ -317,12 +334,14 @@ export function markless(options: MarklessViteOptions = {}): Plugin[] {
 	const neededRuntimeParts = (): RuntimeParts => ({
 		joinedRepeatKeys: basePlugin.api.joinedRepeatKeys(),
 		nestedRowCollections: basePlugin.api.nestedRowCollections(),
+		rowPropValues: basePlugin.api.rowPropValues(),
 		rowBehaviors: basePlugin.api.rowBehaviors(),
 		freshSharedSeeds: basePlugin.api.freshSharedSeeds(true),
 		unbuiltRows: basePlugin.api.unbuiltRows(),
 		armWidgets: basePlugin.api.armWidgets(true),
 		blockCancels: basePlugin.api.blockCancels(),
 		closedRowLists: basePlugin.api.closedRowLists(),
+		lateSpreads: basePlugin.api.lateSpreads(),
 	});
 	const lateParts = lateRuntimeParts(
 		neededRuntimeParts,
@@ -410,6 +429,7 @@ export function markless(options: MarklessViteOptions = {}): Plugin[] {
 			) => {
 				hmrOptions.pageForUrl = pageForUrl;
 			},
+			devFileAdded: hmr.fileAdded,
 			registerBundleGraphAdder: (adder: BundleGraphAdder) => bundleGraphAdders.add(adder),
 			registerDevInjection: (injection: GlobalInjections) => devTags.register(injection),
 			registerPreloadGraphEntries: (adder: PreloadGraphEntriesAdder) =>
@@ -501,6 +521,10 @@ export function markless(options: MarklessViteOptions = {}): Plugin[] {
 				this.error(
 					'MARKLESS_ROW_COLLECTIONS_REBUILD_UNAVAILABLE: a @for here sits in another @for\'s rows and reads its list from an expression over them, which needs a second client build with the runtime that works such lists out, and this build ran without the builder that runs it. Build with `vite build` (or createBuilder().buildApp()).',
 				);
+			if (rebuildMissing && !rolldownOptions.rowPropValues && basePlugin.api.rowPropValues())
+				this.error(
+					'MARKLESS_ROW_PROP_VALUES_REBUILD_UNAVAILABLE: a component in a @for row here is handed a value that reads the row and page state together, which needs a second client build with the runtime that keeps such values current, and this build ran without the builder that runs it. Build with `vite build` (or createBuilder().buildApp()).',
+				);
 			if (rebuildMissing && !rolldownOptions.armWidgets && basePlugin.api.armWidgets())
 				this.error(
 					'MARKLESS_ARM_WIDGETS_REBUILD_UNAVAILABLE: an @if here that opens in the browser holds a component with shared() state, which needs a second client build with the runtime that gives each opened component its own state, and this build ran without the builder that runs it. Build with `vite build` (or createBuilder().buildApp()).',
@@ -513,6 +537,8 @@ export function markless(options: MarklessViteOptions = {}): Plugin[] {
 				this.warn(LATE_CANCEL_REBUILD_WARNING);
 			if (rebuildMissing && !rolldownOptions.closedRowLists && basePlugin.api.closedRowLists())
 				this.warn(CLOSED_LIST_REBUILD_WARNING);
+			if (rebuildMissing && !rolldownOptions.lateSpreads && basePlugin.api.lateSpreads())
+				this.warn(LATE_SPREAD_REBUILD_WARNING);
 			if (rebuildMissing && !rolldownOptions.unbuiltRows && basePlugin.api.unbuiltRows())
 				this.warn(ROW_SKIP_REBUILD_WARNING);
 		},
@@ -612,7 +638,7 @@ export function markless(options: MarklessViteOptions = {}): Plugin[] {
 				} catch (error) {
 					// A failed build still has compile results landing in the store; resolving first races whoever removes it.
 					await flushCompileCache().catch(() => {});
-					throw error;
+					throw readableBuildFailure(error);
 				}
 				await flushCompileCache();
 				if (prerender && prerenderEntry) {
@@ -746,18 +772,22 @@ export function markless(options: MarklessViteOptions = {}): Plugin[] {
 		configureVitest(context: VitestCacheKeyContext): void;
 	};
 
+	let writtenStylesheets: ChunkStylesheets = new Map();
 	return markFrameworkPlugins([
 		marklessPlugin,
 		sources.plugin,
 		appPluginTimingsPlugin(),
+		noPreloadHelper(),
 		browserSourceMaps(),
 		emptyClosedServer(),
 		...fileModulesPlugins(),
+		mixedVersionsPlugin(),
 		browserNodeGuard(
 			() => brokenChildReads.length > 0,
 			(error) => hmr.reportError(undefined, error),
 		),
 		callReachResolver(),
+		dependencyScan(basePlugin.api),
 		lateParts.plugin,
 		constantSlicesPlugin(sources),
 		setupAtBuildTime,
@@ -777,10 +807,14 @@ export function markless(options: MarklessViteOptions = {}): Plugin[] {
 		{
 			name: 'markless:stylesheet-repeats',
 			apply: 'build',
+			// One closure with markless:init-facade-imports and the router's calls to the base plugin.
+			sharedDuringBuild: true,
 			// Before any plugin reads the stylesheets, the router's inlined copies among them.
 			generateBundle: {
 				order: 'pre',
 				handler(_options, bundle) {
+					if (this.environment.config.consumer === 'client')
+						writtenStylesheets = chunkStylesheets(bundle);
 					dropRepeatedStylesheetRules(bundle);
 				},
 			},
@@ -790,19 +824,24 @@ export function markless(options: MarklessViteOptions = {}): Plugin[] {
 			apply: 'build',
 			// Ahead of every plugin that lists the bundle's chunks, the router's preloads among them.
 			enforce: 'pre',
+			sharedDuringBuild: true,
 			applyToEnvironment(environment) {
 				return environment.config.consumer === 'client';
 			},
 			generateBundle: {
 				order: 'post',
 				async handler(_options, bundle) {
+					settleLazyStylesheets(
+						bundle,
+						writtenStylesheets,
+						rolldownOptions.documentStylesheets === true,
+					);
 					await prefetchChunkDynamicImports(
 						Object.values(bundle).filter(
 							(output) => output.type === 'chunk' && output.code.includes('import('),
 						) as Array<{ readonly fileName: string; readonly code: string }>,
 					);
 					collapseInitFacadeImports(bundle);
-					await unwrapAsyncImportWrappers(bundle);
 					// Held to finalize, one entry per chunk with an import() grew with page count; finalize reads its own.
 					clearChunkFactCaches();
 				},
@@ -826,6 +865,7 @@ export function markless(options: MarklessViteOptions = {}): Plugin[] {
 						) as Plugin),
 						apply: 'build' as const,
 						enforce: 'post' as const,
+						sharedDuringBuild: true,
 						applyToEnvironment(environment: { config: { consumer: string } }) {
 							return environment.config.consumer === 'client';
 						},
@@ -854,7 +894,7 @@ async function prepareDevDependencies(config: UserConfig): Promise<void> {
 		STORAGE_FREE_RESUME_ENTRY_SPECIFIER,
 		...(await runtimeFunctionSpecifiers()),
 	]);
-	await excludeSourceShippedDeps(config);
+	await prepareInstalledPackages(config);
 }
 
 async function buildMarklessEnvironments(builder: ViteBuilder, options: MarklessViteOptions) {
@@ -1123,6 +1163,8 @@ type MarklessVitePluginApi = {
 	declarePageForUrl: (
 		pageForUrl: (url: string) => string | undefined | Promise<string | undefined>,
 	) => void;
+	/** Handles a file the watcher has not reported, or not yet, as added; done once the next request sees it. */
+	devFileAdded: (file: string) => Promise<void>;
 	registerBundleGraphAdder?: (adder: BundleGraphAdder) => void;
 	registerDevInjection?: (injection: GlobalInjections) => void;
 	registerPreloadGraphEntries?: (adder: PreloadGraphEntriesAdder) => void;

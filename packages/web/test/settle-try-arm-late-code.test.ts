@@ -110,3 +110,49 @@ test('a settle held behind a pending arm commit yields to an async value that we
 	await settle();
 	expect(commits.map((update) => update.arm)).toEqual([ASYNC_BOUNDARY_ARM.try]);
 });
+
+test('a draw whose code arrives after a newer value gives way to the draw of that value', async () => {
+	const boundary = {
+		id: 'stock',
+		runnerGraphNodeId: 'computed:stock',
+		initiallyServedArm: ASYNC_BOUNDARY_ARM.pending,
+		updateSymbolId: 'symbol:arm',
+		asyncReads: [{ source: 'stock', graphNodeId: 'computed:stock', path: [], runnerSymbolId: 'symbol:run' }],
+	} as unknown as ResumeAsyncBoundaryRecord;
+	let stock = { status: 'fulfilled', version: 2, at: 'north' };
+	const landed: unknown[] = [];
+	let codeArrives!: () => void;
+	const code = new Promise<void>((resolve) => (codeArrives = resolve));
+	let preparing = 0;
+	const settle = () =>
+		settleAsyncBoundaryRange(
+			{
+				graph: { read: (_: string, path: ReadonlyArray<string>) => (path.length ? stock[path[0] as keyof typeof stock] : stock) } as never,
+				root: {} as never,
+				loadSymbol: async () =>
+					(async () => ({
+						arm: ASYNC_BOUNDARY_ARM.try,
+						html: stock.at,
+						armRecords: { locators: [], events: [], behaviors: [], elementHandles: [] },
+					})) as never,
+				renderBranchHtml: undefined,
+				elementHandles: { get: () => undefined } as never,
+				commitArm: async () => {},
+				prepareArmCommit: async (_, update) => {
+					preparing++;
+					await code;
+					return async () => void landed.push(update.html);
+				},
+			},
+			boundary,
+			stock,
+		);
+	const older = settle();
+	await expect.poll(() => preparing).toBe(1);
+	stock = { status: 'fulfilled', version: 4, at: 'south' };
+	const newer = settle();
+	await expect.poll(() => preparing).toBe(2);
+	codeArrives();
+	await Promise.all([older, newer]);
+	expect(landed).toEqual(['south']);
+});

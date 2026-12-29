@@ -17,6 +17,13 @@ beforeAll(async () => {
 		'@markless/ui': join(repoRoot, 'packages/headless/components'),
 	});
 	server = await TypeScript7LanguageServer.start(project);
+	// The first answer waits until the server has read the whole project and @markless/ui.
+	const file = join(project, 'first.tsui');
+	const { text, position } = cursorAt(
+		page(`import { select } from '@markless/ui';`, '\t\t<select.§'),
+	);
+	server.show(file, text);
+	await server.completionLabels(file, position, '.');
 }, 30_000);
 
 afterAll(async () => {

@@ -62,7 +62,7 @@ describe('SSR browser HMR', () => {
 				},
 				plugins: [markless({ executionLog: 'never' })],
 				resolve: { alias: marklessSourceAliases(root) },
-				server: { hmr: true, middlewareMode: true, ws: false },
+				server: { hmr: true, middlewareMode: true, ws: false, watch: null },
 			});
 
 			const html = await server.transformIndexHtml(

@@ -43,10 +43,13 @@ import {
 	constantInBrowser,
 	expressionSlotValue,
 	markupWithTextRuns,
+	rowHoldsUserState,
 	mintableSlotValue,
 	payloadRecordHosts,
 	readsChangingItem,
 	resolveRowComponentMint,
+	rowFollowedProps,
+	rowFollowedText,
 	rowPlaceNames,
 	rowReadsBesidePatches,
 	rowValueDecidedBy,
@@ -61,7 +64,7 @@ import {
 } from './row-mint.ts';
 import { forwardedSpreadViewRecords } from './spread-forwarding.ts';
 import { addressedHostNodeIds } from '../artifact-helpers/addressed-hosts.ts';
-import { armEscalationCandidateSiteIds, callerOpenedBranches } from './symbol-modules.ts';
+import { armEscalationCandidateSiteIds, callerOpenedSymbolIds } from './symbol-modules.ts';
 import { rowBoundNames } from './semantic-graph/repeat-item-binding.ts';
 import { handlerCatchBoundaryIds } from './public-render/boundary-runner.ts';
 import { mentionsName } from '../artifact-helpers/names.ts';
@@ -385,13 +388,8 @@ function escalatingBranchIds(input: ProtocolViewPayloadInput): ReadonlySet<strin
 		source: input.source,
 		semanticGraph: input.semanticGraph,
 		symbolResolver: input.symbolResolver,
-		captureAnalysis: input.captureAnalysis ?? {
-			passId: 'capture-analysis',
-			extractedSymbols: [],
-			diagnostics: [],
-		},
 		renderData: input.renderData,
-	} as Parameters<typeof armEscalationCandidateSiteIds>[0]);
+	});
 }
 
 // A render hands each escalating branch the records in its range in list order, so a nested one is listed before the branch holding it.
@@ -431,7 +429,7 @@ function nestedEscalationsFirst<Branch extends { readonly id: string; readonly e
 function supportedBranchRecords(input: ProtocolViewPayloadInput) {
 	const branchIds = supportedBranchIds(input);
 	const escalatingIds = escalatingBranchIds(input);
-	const callerOpened = callerOpenedBranches(input).symbolIds;
+	const callerOpened = callerOpenedSymbolIds(input);
 	const branchSymbols = new Map(
 		input.symbolResolver.symbols.flatMap((symbol) =>
 			symbol.kind === 'branch-update' ? [[symbol.branchSiteId, symbol] as const] : [],
@@ -500,8 +498,12 @@ function browserTestReads<Read extends { readonly graphNodeId: string; readonly 
 }
 
 function branchContentReadsField(input: ProtocolViewPayloadInput, branchSiteId: string) {
-	const reads = (input.payloadArena.view.branchContentReads ?? []).filter(
+	const inArm = (input.payloadArena.view.branchContentReads ?? []).filter(
 		(read) => read.branchSiteId === branchSiteId,
+	);
+	const byRow = inArm.length > 0 ? readsTheRowFollows(input, branchSiteId) : [];
+	const reads = inArm.filter(
+		(read) => !byRow.some((own) => own.graphNodeId === read.graphNodeId && JSON.stringify(own.path) === JSON.stringify(read.path)),
 	);
 	return reads.length > 0
 		? {
@@ -512,6 +514,18 @@ function branchContentReadsField(input: ProtocolViewPayloadInput, branchSiteId: 
 				})),
 			}
 		: {};
+}
+
+function readsTheRowFollows(input: ProtocolViewPayloadInput, branchSiteId: string) {
+	const graph = input.semanticGraph;
+	if (!graph) return [];
+	return renderDataOf(input).repeats.flatMap((render) => {
+		const given = rowFollowedTextOf(input, graph, render.repeatId, render.rowChunkId).filter((text) =>
+			text.branchSiteIds.includes(branchSiteId),
+		);
+		const repeat = given.length > 0 && input.payloadArena.view.keyedRepeats.find(({ id }) => id === render.repeatId);
+		return repeat && liveRowComponentMint(input, repeat, render) ? given.flatMap(({ reads }) => reads) : [];
+	});
 }
 
 // State cells declared in an arm body, or in a branch nested in it, written back to their starting value each time that arm opens.
@@ -550,7 +564,7 @@ function treeOwnsComputed(input: ProtocolViewPayloadInput, edge: SemanticCompone
 				candidate.componentName === edge.childComponentName ||
 				(edge.importedName !== undefined && candidate.exportName === edge.importedName),
 		);
-		return !component || !!component.derivedProps?.length || !!moduleInterface?.asyncPlanes;
+		return !component || !!component.derivedProps?.length || !!component.derivedRestWithout || !!moduleInterface?.asyncPlanes;
 	}
 	if (seen.has(edge.childComponentName)) return false;
 	seen.add(edge.childComponentName);
@@ -715,6 +729,7 @@ function keyedRepeatRecords(input: ProtocolViewPayloadInput) {
 					...mintableEmptyArm(input, render),
 					...served,
 					...template,
+					...(mint ? rowPropSlots(input, repeat.id, render.rowChunkId, mint.componentName, template.rowTemplate) : {}),
 					...mintableRowComponent(template.rowComponent ?? mint),
 				};
 		const rowEvent = (
@@ -814,6 +829,7 @@ function keyedRepeatRecords(input: ProtocolViewPayloadInput) {
 					? { rowStartOffset: render.rowStartOffset }
 					: {}),
 				...(render.rowEndOffset !== undefined ? { rowEndOffset: render.rowEndOffset } : {}),
+				...(render.textBeside ? { textBeside: render.textBeside } : {}),
 				...(render.rowRange ? { rowRange: true as const } : {}),
 				...built,
 				...(indexName &&
@@ -871,17 +887,25 @@ function handlersRead(
 	);
 }
 
+type ArmOfRows = Pick<NonNullable<ProtocolViewPayload['keyedRepeats']>[number], 'branchArm'>;
+
+function besideRows(chunk: RenderDataArtifact['chunks'][number]): { readonly beside?: true } {
+	const onlyTheRows =
+		chunk.slots.length === 1 &&
+		chunk.statics.every((text) => text.replace(/<!--markless-slot:\d+-->/g, '').trim() === '');
+	return onlyTheRows ? {} : { beside: true };
+}
+
 // Rows written straight into a branch arm stand between its anchors only while that arm is shown.
 function branchArmField(
 	input: ProtocolViewPayloadInput,
 	repeat: PayloadKeyedRepeat,
-): { readonly branchArm?: { readonly branchId: string; readonly arm: number } } {
+): ArmOfRows {
 	if (repeat.enclosingRepeatId) return {};
 	const flips = supportedBranchIds(input);
-	const escalating = escalatingBranchIds(input);
 	const chunks = renderDataOf(input).chunks;
 	for (const branch of renderDataOf(input).branches) {
-		if (!flips.has(branch.branchSiteId) || escalating.has(branch.branchSiteId)) continue;
+		if (!flips.has(branch.branchSiteId)) continue;
 		const hasSymbol = input.symbolResolver.symbols.some(
 			(symbol) =>
 				symbol.kind === 'branch-update' && symbol.branchSiteId === branch.branchSiteId,
@@ -893,13 +917,8 @@ function branchArmField(
 			);
 			if (!chunk || !holdsRepeat) continue;
 			if (chunk.hosts.some((host) => host.hostNodeId === repeat.parentHostNodeId)) return {};
-			const onlyTheRows =
-				chunk.slots.length === 1 &&
-				chunk.statics.every(
-					(text) => text.replace(/<!--markless-slot:\d+-->/g, '').trim() === '',
-				);
-			return hasSymbol && onlyTheRows
-				? { branchArm: { branchId: branch.branchSiteId, arm } }
+			return hasSymbol
+				? { branchArm: { branchId: branch.branchSiteId, arm, ...besideRows(chunk) } }
 				: {};
 		}
 	}
@@ -910,7 +929,7 @@ function branchArmField(
 function asyncArmField(
 	input: ProtocolViewPayloadInput,
 	repeat: PayloadKeyedRepeat,
-): { readonly branchArm?: { readonly branchId: string; readonly arm: number } } {
+): ArmOfRows {
 	if (repeat.enclosingRepeatId) return {};
 	const chunks = renderDataOf(input).chunks;
 	for (const boundary of renderDataOf(input).boundaries) {
@@ -923,7 +942,9 @@ function asyncArmField(
 			);
 			if (!chunk || !holdsRepeat) continue;
 			if (chunk.hosts.some((host) => host.hostNodeId === repeat.parentHostNodeId)) return {};
-			return { branchArm: { branchId: boundary.boundaryId, arm: ASYNC_BOUNDARY_ARM[name] } };
+			return {
+				branchArm: { branchId: boundary.boundaryId, arm: ASYNC_BOUNDARY_ARM[name], ...besideRows(chunk) },
+			};
 		}
 	}
 	return {};
@@ -1128,6 +1149,7 @@ function mintableEmptyArm(
 		? {
 				emptyArm: {
 					html,
+					...(render.emptyAfterText ? { afterText: true as const } : {}),
 					...(textSlots.length > 0 ? { textSlots } : {}),
 					...(attributeSlots.length > 0 ? { attributeSlots } : {}),
 				},
@@ -1301,6 +1323,7 @@ function mintableRowTemplate(
 	].some((slot) => 'source' in slot);
 	const placed = <S extends { readonly path: ReadonlyArray<number> }>(slots: ReadonlyArray<S>): S[] =>
 		slots.map((slot) => ({ ...slot, path: pathWithTextRuns(slot.path, [...textRuns.keys()]) }));
+	const parts = rowTemplateParts(input, render, textSlots);
 	return {
 		...(mint?.slotPath && textRuns.size > 0
 			? { rowComponent: { ...mint, slotPath: pathWithTextRuns(mint.slotPath, [...textRuns.keys()]) } }
@@ -1311,6 +1334,7 @@ function mintableRowTemplate(
 			...(textSlots.length > 0 ? { textSlots: placed(textSlots) } : {}),
 			...(attributeSlots.length > 0 ? { attributeSlots: placed(attributeSlots) } : {}),
 			...(branchSlots.length > 0 ? { branchSlots } : {}),
+			...(parts && textSlots.length + attributeSlots.length > 0 ? { parts } : {}),
 		},
 	};
 }
@@ -1366,7 +1390,7 @@ function rowBranchSlot(
 	for (const chunkId of slot.armTemplateIds) {
 		const chunk = renderDataOf(input).chunks.find((candidate) => candidate.id === chunkId);
 		if (!chunk) return null;
-		if (root && !armRootsOneElement(chunk)) return null;
+		if (root && !armRootsOneElement(input, chunk)) return null;
 		if (chunk.hosts.some((host) => unwired.has(host.hostNodeId))) return null;
 		const textSlots: Array<RowTemplateTextSlot> = [];
 		const attributeSlots: Array<RowTemplateAttributeSlot> = [];
@@ -1376,14 +1400,11 @@ function rowBranchSlot(
 			if (armSlot.kind !== 'text' && armSlot.kind !== 'attribute') return null;
 			const value = slotValue(armSlot);
 			if (!value) return null;
-			if (armSlot.kind === 'text')
-				textSlots.push({ path: armSlot.coordinate.path, ...value });
-			else
-				attributeSlots.push({
-					path: armSlot.coordinate.path,
-					name: armSlot.name,
-					...value,
-				});
+			const { path } = armSlot.coordinate,
+				fromEnd = stepsAfterNestedRows(chunk, path, armSlot.kind === 'text'),
+				at = { path, ...(fromEnd?.length ? { fromEnd } : {}) };
+			if (armSlot.kind === 'text') textSlots.push({ ...at, ...value });
+			else attributeSlots.push({ ...at, name: armSlot.name, ...value });
 		}
 		arms.push({
 			html: chunk.statics.join(''),
@@ -1436,13 +1457,45 @@ function rowBranchIsRow(chunk: SemanticMarkupChunk, slot: SemanticMarkupSlot): b
 	);
 }
 
-// An arm that is a whole row renders exactly one element, first, and nothing beside it.
-function armRootsOneElement(chunk: SemanticMarkupChunk): boolean {
+// An arm that is a whole row renders exactly one element, with nothing but blank text beside it.
+function armRootsOneElement(input: ProtocolViewPayloadInput, chunk: SemanticMarkupChunk): boolean {
+	const roots = chunk.hosts.filter((host) => host.coordinate.path.length === 1);
+	const root = roots[0]?.coordinate.path[0];
+	const first = input.semanticGraph?.markup.topLevelNodes?.[chunk.id]?.[0];
+	const afterBlankText = root === 1 && typeof first === 'object' && first.text.trim() === '';
 	return (
-		chunk.hosts.filter((host) => host.coordinate.path.length === 1).length === 1 &&
-		chunk.hosts.every((host) => host.coordinate.path[0] === 0) &&
-		chunk.slots.every((slot) => slot.coordinate.path[0] === 0)
+		roots.length === 1 &&
+		(root === 0 || afterBlankText) &&
+		chunk.hosts.every((host) => host.coordinate.path[0] === root) &&
+		chunk.slots.every((slot) => slot.coordinate.path[0] === root)
 	);
+}
+
+// What a live row of several parts is patched by: an element by its place in the markup, and text showing a value by its pieces, a number naming the text slot.
+function rowTemplateParts(
+	input: ProtocolViewPayloadInput,
+	render: RenderDataArtifact['repeats'][number],
+	textSlots: ReadonlyArray<RowTemplateTextSlot>,
+): NonNullable<MintableRowTemplate['parts']> | undefined {
+	const nodes = input.semanticGraph?.markup.topLevelNodes?.[render.rowChunkId];
+	if (!render.rowRange || !nodes || nodes.includes('other')) return undefined;
+	// Building the row again loses nothing of the reader's.
+	if (!rowHoldsUserState(input.semanticGraph!, render.rowChunkId)) return undefined;
+	const parts: Array<number | Array<string | number>> = [];
+	let text: Array<string | number> = [];
+	const endText = () => {
+		if (text.some((piece) => typeof piece === 'number')) parts.push(text);
+		text = [];
+	};
+	for (const [index, node] of nodes.entries()) {
+		if (node === 'element') {
+			endText();
+			parts.push(index);
+		} else if (typeof node === 'object') text.push(node.text);
+		else text.push(textSlots.findIndex(({ path }) => path.length === 1 && path[0] === index));
+	}
+	endText();
+	return parts;
 }
 
 // A nested repeat in a minted row builds its own rows once the row is wired, so the row
@@ -1566,6 +1619,36 @@ function mintableRowComponent(rowComponent: RowComponentMint | null): {
 	return rowComponent ? { rowComponent } : {};
 }
 
+// The values a row hands its components that page state changes too; one whose reads cannot be named is left out, and refused.
+function rowPropSlots(
+	input: ProtocolViewPayloadInput,
+	repeatId: string,
+	rowChunkId: string,
+	componentName: string,
+	rowTemplate: MintableRowTemplate | undefined,
+): { readonly rowTemplate?: MintableRowTemplate } {
+	const graph = input.semanticGraph;
+	if (!graph) return {};
+	const slots = new Map(
+		[
+			...rowFollowedProps(graph, repeatId).map(({ prop: { source }, reads }) => ({ source, reads })),
+			...rowFollowedTextOf(input, graph, repeatId, rowChunkId),
+		].flatMap(({ source, reads }) => (reads ? [[source, { source, reads }] as const] : [])),
+	);
+	return slots.size > 0
+		? { rowTemplate: { html: '', ...rowTemplate, componentName, propSlots: [...slots.values()] } }
+		: {};
+}
+
+function rowFollowedTextOf(input: ProtocolViewPayloadInput, graph: SemanticGraphArtifact, repeatId: string, rowChunkId: string) {
+	return rowFollowedText(
+		{ chunks: renderDataOf(input).chunks, ...payloadRecordHosts(input.payloadArena.view) },
+		graph,
+		repeatId,
+		rowChunkId,
+	);
+}
+
 function rowReachInput(input: ProtocolViewPayloadInput) {
 	return {
 		chunks: renderDataOf(input).chunks,
@@ -1599,7 +1682,9 @@ function rowComponentMint(
 		...(semanticRepeat?.indexName ? { indexName: semanticRepeat.indexName } : {}),
 	});
 	const swapsContent = (owner: string) =>
-		semanticRepeat?.rowHolds && rowsCanChange(semanticRepeat, owner, input.semanticGraph!, input.source?.changingProps)
+		semanticRepeat?.rowHolds &&
+		(rowFollowedProps(input.semanticGraph!, semanticRepeat.id).length > 0 ||
+			rowsCanChange(semanticRepeat, owner, input.semanticGraph!, input.source?.changingProps))
 			? { swapsContent: true as const }
 			: {};
 	if (componentRow) return { ...componentRow, ...swapsContent(componentRow.componentName) };
@@ -1708,7 +1793,13 @@ function rowChunkPlan(
 		},
 	});
 	// Nothing ever adds a row to a constant list, so only an arm its rows draw again needs the plan.
-	return rowsDeciding?.length === 0 && !servedRowsOnly && !drawsRowArms(plan ?? {}) ? null : plan;
+	return rowsDeciding?.length === 0 &&
+		!servedRowsOnly &&
+		!drawsRowArms(plan ?? {}) &&
+		rowFollowedProps(graph, render.repeatId).length === 0 &&
+		rowFollowedTextOf(input, graph, render.repeatId, render.rowChunkId).length === 0
+		? null
+		: plan;
 }
 
 function hostIdsOfChunk(input: ProtocolViewPayloadInput, chunkId: string): ReadonlySet<string> {
@@ -1860,7 +1951,7 @@ function rowRootsOneElement(
 	const chunk = renderDataOf(input).chunks.find(
 		(candidate) => candidate.id === render.rowChunkId,
 	);
-	if (render.rowElementCount > 0) return chunk !== undefined && armRootsOneElement(chunk);
+	if (render.rowElementCount > 0) return chunk !== undefined && armRootsOneElement(input, chunk);
 	if ((chunk?.slots ?? []).some((slot) => slot.kind === 'child-component')) return true;
 	// A row that is one @if or @switch is the one element its shown arm renders.
 	const slot = chunk?.slots[0];
@@ -1877,7 +1968,7 @@ function rowRootsOneElement(
 		rowBranchIsRow(chunk!, slot) &&
 		slot.armTemplateIds.every((chunkId) => {
 			const arm = renderDataOf(input).chunks.find((candidate) => candidate.id === chunkId);
-			return arm !== undefined && armRootsOneElement(arm);
+			return arm !== undefined && armRootsOneElement(input, arm);
 		})
 	);
 }
@@ -1910,7 +2001,7 @@ function hostPathsForChunk(
 			return [
 				[
 					host.hostNodeId,
-					relativeToRoot && host.coordinate.path[0] === 0 ? address.slice(1) : address,
+					relativeToRoot && address[0] === 0 ? address.slice(1) : address,
 				] as const,
 			];
 		}),
@@ -2224,9 +2315,27 @@ function boundEventSymbolIds(input: ProtocolViewPayloadInput): ReadonlyMap<strin
 		if (baseSymbolIds.has(row.baseSymbolId))
 			rows.set(row.baseSymbolId, [...(rows.get(row.baseSymbolId) ?? []), row.id]);
 	// A symbol bound once per instance keeps its own id: each instance's composition binds it to that instance's row.
+	// So does one of an exported component, whose other instances are in other files.
+	const elsewhere = exportedEventSymbolIds(input);
 	return new Map(
 		[...rows].flatMap(([baseSymbolId, ids]) =>
-			ids.length === 1 ? [[baseSymbolId, ids[0]!] as const] : [],
+			ids.length === 1 && !elsewhere.has(baseSymbolId) ? [[baseSymbolId, ids[0]!] as const] : [],
+		),
+	);
+}
+
+/** The handlers of components other files can use. */
+function exportedEventSymbolIds(input: ProtocolViewPayloadInput): ReadonlySet<string> {
+	const { components = [], events = [] } = input.semanticGraph ?? {};
+	const exported = new Set(components.flatMap(({ name, exportName }) => (exportName ? [name] : [])));
+	const hosts = new Set(
+		events.flatMap((event) =>
+			event.componentName && exported.has(event.componentName) ? [`${event.hostNodeId}:${event.eventName}`] : [],
+		),
+	);
+	return new Set(
+		input.symbolResolver.symbols.flatMap((symbol) =>
+			symbol.kind === 'event-handler' && hosts.has(`${symbol.hostNodeId}:${symbol.eventName}`) ? [symbol.id] : [],
 		),
 	);
 }

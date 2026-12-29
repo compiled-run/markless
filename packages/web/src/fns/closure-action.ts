@@ -100,19 +100,34 @@ const readPath = (value: unknown, path: ReadonlyArray<string> = []): unknown => 
 const isThenable = (value: unknown): value is PromiseLike<unknown> =>
 	!!value && typeof (value as { then?: unknown }).then === 'function';
 
+// A build keeps the code it has loaded; on a dev server a repeat import() costs a task, too late for a drag's data.
+// Kept by loader, so a page an edit reloaded starts over.
+const devHeld = import.meta.env?.DEV ? new WeakMap<LoadSymbol, Map<string, ClosureSymbol>>() : undefined;
+const devHeldLoader = (loadSymbol: LoadSymbol): LoadSymbol => {
+	const held = devHeld!.get(loadSymbol) ?? new Map<string, ClosureSymbol>();
+	devHeld!.set(loadSymbol, held);
+	return (id) =>
+		held.get(id) ??
+		Promise.resolve(loadSymbol(id) as ClosureSymbol | Promise<ClosureSymbol>).then(
+			(symbol) => (held.set(id, symbol), symbol),
+		);
+};
+
 // Every symbol a closure runs, loaded together so a primed host's first click takes no module hop.
 export const marklessPrimeClosure = (
 	plan: MarklessClosurePlan,
 	scope: string,
 	loadSymbol: LoadSymbol,
-): Promise<ReadonlyArray<ClosureSymbol>> =>
-	Promise.all(
+): Promise<ReadonlyArray<ClosureSymbol>> => {
+	const load = devHeld ? devHeldLoader(loadSymbol) : loadSymbol;
+	return Promise.all(
 		[
 			plan.symbolId,
 			...plan.computed.map((node) => node.deriveSymbolId),
 			...plan.updates.map((update) => update.symbolId),
-		].map((id) => loadSymbol(scope + id) as ClosureSymbol | Promise<ClosureSymbol>),
+		].map((id) => load(scope + id) as ClosureSymbol | Promise<ClosureSymbol>),
 	);
+};
 
 /**
  * Runs the action's real handler against a store of exactly its closure's cells,

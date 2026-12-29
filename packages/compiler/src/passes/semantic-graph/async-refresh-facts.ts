@@ -19,6 +19,7 @@ import { asyncKeyInputs, asyncReach } from '../paired-async-values.ts';
 import { TEMPLATE_EXPRESSION_GRAPH_NODE_PREFIX } from '../public-render/boundary-runner.ts';
 import { asyncInputBesideValueDiagnostic, managedAriaBusyDiagnostic } from './diagnostics.ts';
 import { FIELD_TAGS, FOCUSED_FIELD_EVENTS, reachedFunctionSpans, writesArgument, writesEachRun, writesFieldAsTyped, writesNumber, writesWhatIsCompared } from './event-field-reads.ts';
+import { resolveSharedInstanceGraphPath, type SharedInstanceGraph } from './collect-shared.ts';
 import { spreadHostsField } from './spread-hosts.ts';
 import type { ModuleSemantics } from './shared-ast.ts';
 import { answersText, expressionAt } from './text-answers.ts';
@@ -535,7 +536,8 @@ export function markFieldFollows(
 	graph.events = graph.events.map((event) => {
 		if (event.handlerIsAsync || event.handlerReturnsPromise) return event;
 		if (!event.handlerSpan || !FOLLOWED_EVENTS.has(event.eventName)) return event;
-		if (!FIELD_TAGS.has(hostsById.get(event.hostNodeId)?.tagName ?? '')) return event;
+		const host = hostsById.get(event.hostNodeId);
+		if (!FIELD_TAGS.has(host?.tagName ?? '')) return event;
 		const writes = writesWithin(event.handlerSpan);
 		for (const read of graph.templateReads) {
 			if (read.hostNodeId !== event.hostNodeId || read.target.kind !== 'property') continue;
@@ -547,7 +549,7 @@ export function markFieldFollows(
 			if (
 				shown.every(
 					({ write, at }) =>
-						(write.target === read.source && writesFieldAsTyped(semantic(), at)) || (sourceSpan && writesWhatIsCompared(semantic(), at, sourceSpan)),
+						(write.target === read.source && writesFieldAsTyped(semantic(), at)) || (host?.inputType === 'radio' && sourceSpan && writesWhatIsCompared(semantic(), at, sourceSpan)),
 				)
 			)
 				continue;
@@ -564,31 +566,37 @@ type ShownPart = { readonly node: string; readonly path: ReadonlyArray<string> }
 
 /** An input shows a number when its type says so, or when what it shows is not known to be text. */
 export function markNumberFields(
-	graph: Omit<RefreshGraph, 'templateReads'> & Pick<MutableSemanticGraphArtifact, 'templateReads'>,
+	graph: Omit<RefreshGraph, 'templateReads'> & Pick<MutableSemanticGraphArtifact, 'templateReads'> & SharedInstanceGraph,
 	semantic: () => ModuleSemantics,
 ): void {
 	const isValue = (read: SemanticTemplateRead) => read.target.kind === 'property' && read.target.name === 'value';
 	if (!graph.templateReads.some(isValue)) return;
 	const hostsById = new Map(graph.hostNodes.map((host) => [host.id, host]));
-	const showsText = (read: SemanticTemplateRead): boolean => {
-		const named = graphBindingMap(graph, null, read.componentName);
-		return (
-			!!read.sourceSpan &&
-			answersText(semantic(), expressionAt(semantic(), read.sourceSpan), ([root, ...path]) => {
-				const binding = named.get(root!);
-				return (
-					binding?.kind === 'state' &&
-					typeof valueAtPath(binding.initialValue, path) === 'string' &&
-					!graph.stateWrites.some(
-						(write) => writtenNode(graph, write) === binding.id && write.targetSpan && writesNumber(semantic(), write.targetSpan.start),
-					)
-				);
-			})
-		);
+	const resolve = (source: string, componentName: string | undefined, definitionId?: string) => {
+		const [root, ...path] = splitStaticGraphPath(source);
+		const binding = root && graphBindingMap(graph, definitionId ?? null, componentName).get(root);
+		return binding ? { binding, path } : definitionId ? null : resolveSharedInstanceGraphPath(source, graph, componentName);
 	};
+	const written = graph.stateWrites.map((write) => ({ write, to: resolve(write.target, write.componentName, write.sharedDefinitionId) }));
+	const storesText = ({ valueSpan }: RefreshGraph['stateWrites'][number]) =>
+		!!valueSpan && answersText(semantic(), expressionAt(semantic(), valueSpan), () => false);
+	// Text to start with and never given a number; or from elsewhere, and only given text.
+	const isTextState = (source: string, componentName: string | undefined): boolean => {
+		const shown = resolve(source, componentName);
+		if (shown?.binding.kind !== 'state') return false;
+		const writes = written.flatMap(({ write, to }) =>
+			to?.binding === shown.binding && to.path.every((name, at) => (shown.path[at] ?? name) === name) ? [write] : [],
+		);
+		return typeof valueAtPath(shown.binding.initialValue, shown.path) === 'string'
+			? !writes.some(({ targetSpan }) => targetSpan && writesNumber(semantic(), targetSpan.start))
+			: writes.length > 0 && writes.every(storesText);
+	};
+	const showsText = (read: SemanticTemplateRead): boolean =>
+		!!read.sourceSpan &&
+		answersText(semantic(), expressionAt(semantic(), read.sourceSpan), (path) => isTextState(path.join('.'), read.componentName));
 	graph.templateReads = graph.templateReads.map((read) => {
 		const host = hostsById.get(read.hostNodeId);
-		if (!isValue(read) || host?.tagName !== 'input') return read;
+		if (!isValue(read) || host?.tagName !== 'input' || host.inputReadonly) return read;
 		const { inputType = 'text' } = host;
 		return NUMBER_TYPES.has(inputType) || (NUMBER_TEXT_TYPES.has(inputType) && !showsText(read)) ? { ...read, numberField: true as const } : read;
 	});

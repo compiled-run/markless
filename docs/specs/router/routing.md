@@ -317,6 +317,11 @@ Rules:
   replay the headers the page set. Nitro writes no file for a route that
   answers with an error status such as 404, and lists it as a failed route
   (the build stops only with `prerender.failOnError`).
+- Where the server sends its own files, as on Node, an HTML file goes out with
+  `cache-control: no-cache` beside the `etag` and `last-modified` Nitro sets,
+  so a browser asks again and gets a 304 until a deploy changes the page. A
+  `cache-control` from a route rule is kept. On a host that serves the files
+  itself, its own rules apply.
 - In the dev server, a request whose URL matches a key of Vite's
   `server.proxy` goes to that proxy before the router or Nitro sees it,
   matched as Vite matches it: a key starting with `^` is a regular expression,
@@ -512,7 +517,9 @@ It is measured again at the first idle moment of each page shown, from what
 arrived since the last look, with no request of its own. After the landing only
 code, styles and images can show it slow: a streamed page or an app's own
 request takes the server's time too. Under 64 KB, a later page's downloads show
-it fast only when they reach that speed with their wait for the server counted.
+it fast only when at least 4 KB came after each answer's first 1,500 bytes, and
+came at that speed: a first packet arrives at once on any link. The wait for an
+answer never counts, since a busy server or a long way there takes it too.
 With too few bytes to tell, the last measured answer stands.
 `prefetch: false` (or `'none'`) fetches nothing early.
 

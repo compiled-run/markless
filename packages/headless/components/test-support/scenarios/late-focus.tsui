@@ -1,0 +1,48 @@
+import { state } from '@markless/core';
+import { gridlist, menu, menubar, table, toolbar, tree } from '../../src/index.ts';
+
+// Every part that is its own tab stop until focus arrives, and then hands focus to
+// something inside it. Each says when its focus code has run.
+export default function LateFocus() @{
+	const heard = state({ by: '' });
+
+	<section>
+		<button type="button" data-testid="elsewhere">Elsewhere</button>
+		<p data-testid="heard">{heard.by}</p>
+		<toolbar.root data-testid="toolbar" onFocusin={() => { heard.by = 'toolbar'; }}>
+			<toolbar.label>Text formatting</toolbar.label>
+			<toolbar.item>Copy</toolbar.item>
+			<toolbar.item>Cut</toolbar.item>
+		</toolbar.root>
+		<menubar.root data-testid="menubar" onFocusin={() => { heard.by = 'menubar'; }}>
+			<menubar.label>Application</menubar.label>
+			<menubar.item>
+				File <menubar.itemcontent>
+					<menu.item value="new">New</menu.item>
+				</menubar.itemcontent>
+			</menubar.item>
+		</menubar.root>
+		<gridlist.root data-testid="gridlist" onFocusin={() => { heard.by = 'gridlist'; }}>
+			<gridlist.label>Files</gridlist.label>
+			<gridlist.item value="readme">
+				<gridlist.itemcontent>
+					<gridlist.itemlabel>README.md</gridlist.itemlabel>
+				</gridlist.itemcontent>
+			</gridlist.item>
+		</gridlist.root>
+		<table.root multiple data-testid="table" onFocusin={() => { heard.by = 'table'; }}>
+			<caption>Files</caption>
+			<tbody>
+				<table.item value="readme">
+					<td>README.md</td>
+				</table.item>
+			</tbody>
+		</table.root>
+		<tree.root aria-label="Project files" data-testid="tree" onFocusin={() => { heard.by = 'tree'; }}>
+			<tree.label>Project files</tree.label>
+			<tree.item leaf>
+				<tree.itemlabel>README.md</tree.itemlabel>
+			</tree.item>
+		</tree.root>
+	</section>
+}

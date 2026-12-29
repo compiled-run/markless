@@ -76,12 +76,14 @@ import type {
 } from '../artifacts.ts';
 import { rowsDecidedBy } from '../artifact-helpers/prop-deciders.ts';
 import {
+	protocolTextMark,
 	PROTOCOL_PROP_GRAPH_NODE_PREFIX,
 	PROTOCOL_PROPS_GRAPH_NODE_ID,
 	protocolElementHandleReadId,
 } from '@markless/serializer';
 import { marklessAttributeValue as attributeText } from '@markless/web/dom-attribute';
 import { isUpdateMomentEvent } from '@markless/web/fns/update-moment-names';
+import { bodyValueWriteDiagnostics } from './body-value-writes.ts';
 import { unaddressableElementDiagnostics } from './element-address-diagnostics.ts';
 import type { SourceSpan } from '../diagnostics.ts';
 import { boundarySettleRecords, type BoundarySettleRecords } from './boundary-settle-records.ts';
@@ -204,49 +206,58 @@ import { mentionsName } from '../artifact-helpers/names.ts';
 import { callbackCalleeIn, captureSlotReadInContext } from './capture-analysis.ts';
 import { prerenderInterfacesComplete } from './link/interfaces-complete.ts';
 
+type BranchArmsInput = Pick<SymbolModulesInput, 'semanticGraph' | 'symbolResolver' | 'renderData'> & {
+	readonly source?: Pick<SemanticGraphInput, 'importedModuleInterfaces' | 'routeRoot' | 'changingProps'>;
+};
+
 /**
  * The branch sites whose every arm refusal a page re-render can answer. The
  * protocol view runs ahead of this pass, so it asks the same question here
  * rather than restating the rule; a page with no flippable branch answers
  * without walking anything.
  */
-export function armEscalationCandidateSiteIds(input: SymbolModulesInput): ReadonlySet<string> {
+export function armEscalationCandidateSiteIds(input: BranchArmsInput): ReadonlySet<string> {
 	if (!input.renderData?.branches?.length) return new Set();
 	return new Set(
 		renderBranchArms(
-			input,
+			input as SymbolModulesInput,
 			asyncComputedGraphNodeIds(input.semanticGraph),
 		).escalationCandidates.map((candidate) => candidate.branchSiteId),
 	);
 }
 
-/** The `@if`s a caller's changing prop opens in the browser: their flip symbols, and the chunks their arms render. */
-export function callerOpenedBranches(
-	input: Pick<SymbolModulesInput, 'semanticGraph' | 'symbolResolver' | 'renderData'> & {
-		readonly source?: Pick<SemanticGraphInput, 'importedModuleInterfaces' | 'routeRoot' | 'changingProps'>;
-	},
-): {
-	readonly symbolIds: ReadonlySet<string>;
-	readonly armChunks: ReadonlyArray<RenderDataArtifact['chunks'][number]>;
-} {
-	const changing = input.source?.changingProps;
-	if (!changing || (changing !== true && Object.keys(changing).length === 0)) return { symbolIds: new Set(), armChunks: [] };
-	const opened = renderBranchArms(
+/** The branch sites whose arms the browser builds, by a render of the page or from their parts: not those a prop nobody changes decides. */
+export function browserBuiltArmSiteIds(input: BranchArmsInput): ReadonlySet<string> {
+	const { renderData, semanticGraph } = input;
+	if (!renderData?.branches?.length) return new Set();
+	const { armsBySite, escalationCandidates } = renderBranchArms(
 		input as SymbolModulesInput,
-		asyncComputedGraphNodeIds(input.semanticGraph),
-	).escalationCandidates.filter((candidate) => candidate.decidedByProps);
-	const sites = new Set(opened.map((candidate) => candidate.branchSiteId));
-	const armChunks = new Set<RenderDataArtifact['chunks'][number]>();
-	const pending = (input.renderData?.branches ?? []).flatMap((branch) =>
-		sites.has(branch.branchSiteId) ? branch.armChunkIds : [],
+		asyncComputedGraphNodeIds(semanticGraph),
 	);
-	for (const id of pending) {
-		const chunk = input.renderData?.chunks.find((candidate) => candidate.id === id);
-		if (!chunk || armChunks.has(chunk)) continue;
-		armChunks.add(chunk);
-		pending.push(...chunk.slots.flatMap(slotChunkIds));
-	}
-	return { symbolIds: new Set(opened.map((candidate) => candidate.symbolId)), armChunks: [...armChunks] };
+	const opens = (branch: RenderDataBranch): boolean => {
+		if (!armsBySite.has(branch.branchSiteId) || branch.testReads.length === 0) return false;
+		const owner = renderData.chunks.find((chunk) => chunk.id === branch.armChunkIds[0])?.componentName;
+		return (
+			!branch.testReads.every((read) => readsOnlyCallerProps(read, owner, semanticGraph)) ||
+			(owner !== undefined && callerChanges(input as SymbolModulesInput, owner, decidingPropNames(branch, semanticGraph)))
+		);
+	};
+	return new Set([
+		...escalationCandidates.map((candidate) => candidate.branchSiteId),
+		...renderData.branches.flatMap((branch) => (opens(branch) ? [branch.branchSiteId] : [])),
+	]);
+}
+
+/** The flip symbols of the `@if`s a caller's changing prop opens in the browser. */
+export function callerOpenedSymbolIds(input: BranchArmsInput): ReadonlySet<string> {
+	const changing = input.source?.changingProps;
+	if (!changing || (changing !== true && Object.keys(changing).length === 0)) return new Set();
+	return new Set(
+		renderBranchArms(
+			input as SymbolModulesInput,
+			asyncComputedGraphNodeIds(input.semanticGraph),
+		).escalationCandidates.flatMap((candidate) => (candidate.decidedByProps ? [candidate.symbolId] : [])),
+	);
 }
 
 export function emitSymbolModules(input: SymbolModulesInput): SymbolModulesArtifact {
@@ -335,6 +346,7 @@ export function emitSymbolModules(input: SymbolModulesInput): SymbolModulesArtif
 			({ source, start }) => ({ text: source, start }),
 		),
 	};
+	const derivedWrites = new Map<PlannedSymbol, ReadonlyArray<string>>();
 	const emittedModules: GeneratedSymbolModule[] = input.symbolResolver.symbols.flatMap(
 		(symbol) => {
 			if (unsupportedCaptureSymbolIds.has(symbol.id)) return [];
@@ -399,6 +411,7 @@ export function emitSymbolModules(input: SymbolModulesInput): SymbolModulesArtif
 				sourceFileName,
 				timerGlobals,
 				written,
+				derivedWrites,
 			);
 		},
 	);
@@ -427,6 +440,7 @@ export function emitSymbolModules(input: SymbolModulesInput): SymbolModulesArtif
 			...input.captureAnalysis.diagnostics,
 			...withoutAcceptedArmRefusals(branchArms.diagnostics, escalated),
 			...unaddressableElementDiagnostics(input),
+			...bodyValueWriteDiagnostics(derivedWrites, input.semanticGraph, authoredSource),
 			...foreignScope.diagnostics,
 			...divergentModuleInstanceCarries(modules).map(divergentModuleInstanceDiagnostic),
 			...sharedResolvingExportedFunctions(input.source).map(
@@ -1799,14 +1813,7 @@ function renderBranchArms(
 					input.semanticGraph,
 					componentName,
 				);
-				const props = [
-					...new Set([
-						...branch.testReads.flatMap((read) =>
-							readPropNames(read.graphNodeId, read.path, input.semanticGraph),
-						),
-						...(rowListDeciders(branch, input.semanticGraph) ?? []),
-					]),
-				];
+				const props = decidingPropNames(branch, input.semanticGraph);
 				// A row's item can change under its key in a list state holds, so that warning stays printed.
 				const decided =
 					refused.severity === 'warning' &&
@@ -2020,6 +2027,19 @@ function rowListDeciders(
 		? semanticGraph.keyedRepeats.find((candidate) => row.id === `repeat:${candidate.id}:row`)
 		: undefined;
 	return repeat ? rowsDecidedBy(repeat, semanticGraph) : [];
+}
+
+// The props a branch's test and the list around it read.
+function decidingPropNames(
+	branch: RenderDataBranch,
+	semanticGraph: SemanticGraphArtifact | undefined,
+): ReadonlyArray<string> {
+	return [
+		...new Set([
+			...branch.testReads.flatMap((read) => readPropNames(read.graphNodeId, read.path, semanticGraph)),
+			...(rowListDeciders(branch, semanticGraph) ?? []),
+		]),
+	];
 }
 
 function readPropNames(
@@ -2326,7 +2346,9 @@ function renderChunkParts(
 					: undefined;
 				if (emptyChunk && emptyChunk.slots.length > 0)
 					return refuse('its @empty block holds a value that changes');
-				const empty = emptyChunk?.statics.join('');
+				const empty =
+					emptyChunk?.statics.join('') ??
+					(repeat.textBeside === 'around' ? protocolTextMark() : undefined);
 				parts.push({
 					repeat: {
 						read: {
@@ -2810,6 +2832,7 @@ function emitSymbolModule(
 	sourceFileName: string,
 	quietTurnGlobals: ReadonlySet<string>,
 	written: WrittenModule | undefined,
+	derivedWrites: Map<PlannedSymbol, ReadonlyArray<string>>,
 ): GeneratedSymbolModule[] {
 	const placed = (emission: EmissionPrintInput, printed: EmittedModule, above = 0) => {
 		const from = written && symbolPositions(symbol, emission, written);
@@ -2824,6 +2847,7 @@ function emitSymbolModule(
 			moduleImports,
 			semanticGraph?.buildResultCalls,
 		);
+		if (derive.writes.length > 0) derivedWrites.set(symbol, derive.writes);
 		return [
 			{
 				symbolId: symbol.id,
@@ -2906,7 +2930,7 @@ function symbolPositions(
 function callbackCaptureSlot(slot: CaptureSlot): boolean {
 	return slot.routes.some(
 		(route) =>
-			route.kind === 'callback-route' ||
+			(route.kind === 'callback-route' && !route.value) ||
 			route.kind === 'widget-callback-route' ||
 			route.kind === 'callback-slot-route',
 	);
@@ -4203,6 +4227,7 @@ function syncComputedDeriveModuleScopeCarry(
 	readonly wrappedSource: string;
 	readonly statements: ReadonlyArray<BodyStatement>;
 	readonly declarationStatements: ReadonlyArray<ProgramStatement>;
+	readonly writes: ReadonlyArray<string>;
 } {
 	const bare = `${DERIVE_SOURCE_PREFIX}${symbol.source}${DERIVE_SOURCE_SUFFIX}`;
 	const firstPass = syncComputedDeriveStatements(symbol, captureSlots, bare, buildResultCalls);
@@ -4210,6 +4235,7 @@ function syncComputedDeriveModuleScopeCarry(
 		wrappedSource: bare,
 		statements: firstPass.statements,
 		declarationStatements: [] as ReadonlyArray<ProgramStatement>,
+		writes: firstPass.writes,
 	};
 	if (moduleDeclarations.length === 0) return empty;
 
@@ -4241,6 +4267,7 @@ function syncComputedDeriveModuleScopeCarry(
 		wrappedSource: carriedSource,
 		statements: carried.statements,
 		declarationStatements: carried.declarationStatements,
+		writes: firstPass.writes,
 	};
 }
 
@@ -4253,6 +4280,7 @@ function syncComputedDeriveEmission(
 	readonly input: EmissionPrintInput;
 	readonly statements: ReadonlyArray<BodyStatement>;
 	readonly declarationStatements: ReadonlyArray<ProgramStatement>;
+	readonly writes: ReadonlyArray<string>;
 } {
 	const exportName = symbolExportName(symbol.id);
 	const carried = syncComputedDeriveModuleScopeCarry(
@@ -4261,7 +4289,7 @@ function syncComputedDeriveEmission(
 		moduleDeclarations,
 		buildResultCalls,
 	);
-	const { wrappedSource, statements, declarationStatements } = carried;
+	const { wrappedSource, statements, declarationStatements, writes } = carried;
 
 	const input: EmissionPrintInput = {
 		program: moduleProgramNode([
@@ -4280,7 +4308,7 @@ function syncComputedDeriveEmission(
 		},
 	};
 
-	return { input, statements, declarationStatements };
+	return { input, statements, declarationStatements, writes };
 }
 
 function emitSyncComputedDeriveModule(
@@ -4290,7 +4318,12 @@ function emitSyncComputedDeriveModule(
 	moduleDeclarations: readonly string[],
 	moduleImports: readonly SemanticModuleImport[],
 	buildResultCalls: ReadonlyArray<BuildResultCall> = [],
-): { readonly above: string; readonly printed: EmittedModule; readonly emission: EmissionPrintInput } {
+): {
+	readonly above: string;
+	readonly printed: EmittedModule;
+	readonly emission: EmissionPrintInput;
+	readonly writes: ReadonlyArray<string>;
+} {
 	const emission = syncComputedDeriveEmission(
 		symbol,
 		captureSlots,
@@ -4320,7 +4353,7 @@ function emitSyncComputedDeriveModule(
 		'',
 		'',
 	].join('\n');
-	return { above, printed, emission: emission.input };
+	return { above, printed, emission: emission.input, writes: emission.writes };
 }
 
 /** The fields holding a node's types, which name nothing at runtime. */
@@ -4358,17 +4391,18 @@ function syncComputedDeriveStatements(
 ): {
 	readonly statements: ReadonlyArray<BodyStatement>;
 	readonly declarationStatements: ReadonlyArray<ProgramStatement>;
+	readonly writes: ReadonlyArray<string>;
 } {
 	const parsed = parseDeriveProgram(wrappedSource);
 	const body = parsed?.derive.body;
-	if (!body) return { statements: [returnUndefinedStatement()], declarationStatements: [] };
+	if (!body) return { statements: [returnUndefinedStatement()], declarationStatements: [], writes: [] };
 
 	const statements =
 		body.type === 'BlockStatement'
 			? body.body
 			: [returnStatementNode(body)];
 
-	rewriteDeriveReads(
+	const writes = rewriteDeriveReads(
 		statements,
 		symbol.dependencies ?? [],
 		captureSlots,
@@ -4382,6 +4416,7 @@ function syncComputedDeriveStatements(
 	return {
 		statements: statements.length > 0 ? statements : [returnUndefinedStatement()],
 		declarationStatements: parsed?.declarations ?? [],
+		writes,
 	};
 }
 
@@ -4432,8 +4467,9 @@ function rewriteDeriveReads(
 	wrappedSource: string,
 	rosterPosition?: SemanticElementRosterPosition,
 	rosterCount?: SemanticElementRosterCount,
-): void {
-	if (dependencies.length === 0 && !rosterPosition && !rosterCount) return;
+): ReadonlyArray<string> {
+	const writes: string[] = [];
+	if (dependencies.length === 0 && !rosterPosition && !rosterCount) return writes;
 
 	let bound: ReadonlySet<number> | undefined;
 	const readFor = (node: Node): Expression | null => {
@@ -4456,10 +4492,28 @@ function rewriteDeriveReads(
 				if (!read) return;
 				// A shorthand property prints its key alone, which would drop the read.
 				if (path.parent?.type === 'Property') path.parent.shorthand = false;
+				if (isWrittenBy(path.parent, node)) writes.push(nodeText(node, wrappedSource));
 				path.replace(read);
 				path.skip();
 			},
 		});
+	return writes;
+}
+
+function isWrittenBy(parent: Node | null | undefined, target: Node): boolean {
+	switch (parent?.type) {
+		case 'UpdateExpression':
+		case 'ArrayPattern':
+		case 'RestElement':
+			return true;
+		case 'AssignmentExpression':
+		case 'AssignmentPattern':
+		case 'ForOfStatement':
+		case 'ForInStatement':
+			return parent.left === target;
+		default:
+			return false;
+	}
 }
 
 /** Where the derive declares and uses the names it binds itself, which a state of the same name does not reach. */
@@ -4669,13 +4723,12 @@ export function buildAsyncComputedRunnerEmission(
 						input.symbol.dependencies ?? [],
 						input.captureSlots,
 					),
-					constDeclarationNode('run', projection.runnerExpression),
 					returnStatementNode(
-						callNode(identifierNode('run'), [
+						callNode(projection.runnerExpression, [
 							objectNode([
 								propertyNode('key', memberChainNode('context.key')),
 								propertyNode('signal', memberChainNode('context.signal')),
-								shorthandPropertyNode('read'),
+								propertyNode('read', identifierNode(ASYNC_RUNNER_READ)),
 							]),
 						]),
 					),
@@ -4699,8 +4752,11 @@ export function emitAsyncComputedRunnerModuleNodes(
 	return printEmittedModule(buildAsyncComputedRunnerEmission(input));
 }
 
+/** The runner's own name for the graph's read: a plain `read` would hide the author's function or state of that name. */
+const ASYNC_RUNNER_READ = 'marklessRead';
+
 /**
- * `const read = context.graph?.read ? context.graph.read.bind(context.graph) : context.read;`
+ * `const marklessRead = context.graph?.read ? context.graph.read.bind(context.graph) : context.read;`
  *
  * The runner is handed a `read` that works against either shape of context: the
  * compiled graph exposes `context.graph.read`, which has to stay bound to the
@@ -4708,7 +4764,7 @@ export function emitAsyncComputedRunnerModuleNodes(
  */
 function asyncRunnerReadBindingStatement(): Statement {
 	return constDeclarationNode(
-		'read',
+		ASYNC_RUNNER_READ,
 		conditionalNode(
 			optionalMemberNode(memberChainNode('context.graph'), 'read'),
 			callNode(memberChainNode('context.graph.read.bind'), [
@@ -4762,7 +4818,7 @@ function asyncRunnerDependencyStatements(
 					value: read.slot
 						? captureSlotReadNode(read.slot)
 						: graphReadCall({
-								callee: 'read',
+								callee: ASYNC_RUNNER_READ,
 								graphNodeId: read.dependency.graphNodeId,
 								path: read.dependency.path,
 							}),
@@ -4779,7 +4835,7 @@ function asyncRunnerRootRead(read: {
 	return read.slot && read.binding.memberPath.length === 0
 		? captureSlotReadNode(read.slot)
 		: graphReadCall({
-				callee: 'read',
+				callee: ASYNC_RUNNER_READ,
 				graphNodeId: read.binding.graphNodeId,
 				path: read.binding.path,
 			});
@@ -6297,6 +6353,7 @@ const EVENT_SCALAR_LEAF_MARKER = ' scalar leaf marker: context.graph.update({ ';
 
 const FIELD_AT_EVENT_FN = 'marklessFieldAtEvent';
 const SUBMIT_ONCE_FN = 'marklessSubmitOnce';
+const IN_LIST_FN = 'marklessInList';
 const NOTE_FIELD_WRITES_FN = 'marklessNoteFieldWrites';
 const FIELD_FOLLOWS_FN = 'marklessFieldFollows';
 const ROW_NUMBER_FIELD_FN = 'marklessRowNumberField';
@@ -6363,6 +6420,7 @@ export function buildEventHandlerEmission(
 		!readsAfterWrite &&
 		!entryMarks &&
 		!catchRunner &&
+		!(symbol.kind === 'event-handler' && symbol.inList) &&
 		!input.buildResultCalls?.length
 			? eventHandlerScalarLeafStatements(input, projection)
 			: null;
@@ -6403,11 +6461,16 @@ export function buildEventHandlerEmission(
 		!importedReference &&
 		(symbol.source.trimStart().startsWith('async ') ||
 			input.captureSlots.some((slot) => resolvedCallbackSlotRoute(slot) !== undefined));
+	const inList = symbol.kind === 'event-handler' ? symbol.inList : undefined;
+	// Inside the `@catch` wrap, so the list hears of the failure before the `@catch` takes it.
+	const ownStatements = inList
+		? [returnStatementNode(inListNode(inList, isAsync, carried.bodyStatements))]
+		: carried.bodyStatements;
 	const bodyStatements = !catchRunner
-		? carried.bodyStatements
+		? ownStatements
 		: isAsync
-			? [handlerCatchNode(carried.bodyStatements, catchRunner)]
-			: carried.bodyStatements.map((statement) =>
+			? [handlerCatchNode(ownStatements, catchRunner)]
+			: ownStatements.map((statement) =>
 					catchReturnedPromises(statement, catchRunner),
 				);
 	const catchFn = isAsync ? HANDLER_CATCH_FN : HANDLER_CATCH_RETURNED_FN;
@@ -6561,6 +6624,15 @@ export function buildEventHandlerEmission(
 							kind: 'named' as const,
 							localName: FIELD_AT_EVENT_FN,
 							source: '@markless/web/fns/field-at-event',
+						}),
+					]
+				: []),
+			...(inList
+				? [
+						moduleImportNode({
+							kind: 'named' as const,
+							localName: IN_LIST_FN,
+							source: '@markless/web/fns/handler-list',
 						}),
 					]
 				: []),
@@ -8382,6 +8454,14 @@ function handlerCatchNode(
 			]),
 		}),
 	});
+}
+
+function inListNode(list: string, isAsync: boolean, body: ReadonlyArray<BodyStatement>): Expression {
+	return callNode(identifierNode(IN_LIST_FN), [
+		identifierNode('context'),
+		literalNode(list),
+		b.ArrowFunctionExpression({ async: isAsync, params: [], body: blockStatementNode(body) }),
+	]);
 }
 
 // A plain handler's returned promise rejects into its nearest `@catch`; one it only starts does not.

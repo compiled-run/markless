@@ -1,0 +1,19 @@
+import type { Block } from './desk.tsui';
+import Runs from './runs.tsui';
+
+export default function Text({ blocks }: { readonly blocks: readonly Block[] }) @{
+	<div>
+		@for (const block of blocks; key block.key) {
+			<div>
+				@switch (block.kind) {
+					@case 'hr': {
+						<hr />
+					}
+					@default: {
+						<p><Runs runs={block.runs} /></p>
+					}
+				}
+			</div>
+		}
+	</div>
+}

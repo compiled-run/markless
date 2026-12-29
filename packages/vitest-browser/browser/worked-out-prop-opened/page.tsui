@@ -1,0 +1,22 @@
+import { computed, state } from '@markless/core';
+import { Choice } from './choice.tsui';
+
+const NONE = { value: '', label: 'None' };
+
+function Through({ choices, initial }: { choices: { value: string; label: string }[]; initial: string }) @{
+	<section><Choice id="through" options={choices} initial={initial} /></section>
+}
+
+function Aside({ view }: { view: { statuses: { value: string; label: string }[]; status: string } }) @{
+	const byHand = computed(() => [NONE, ...view.statuses]);
+	<div>
+		<Choice id="written" options={[NONE, ...view.statuses]} initial={view.status} />
+		<Choice id="computed" options={byHand} initial={view.status} />
+		<Through choices={[NONE, ...view.statuses]} initial={view.status} />
+	</div>
+}
+
+export default function Page() @{
+	let view = state({ statuses: [{ value: 'cold', label: 'Cold' }, { value: 'warm', label: 'Warm' }], status: 'cold' });
+	<main><Aside view={view} /><button data-more onClick={() => { view.statuses = [...view.statuses, { value: 'hot', label: 'Hot' }]; }}>more</button></main>
+}

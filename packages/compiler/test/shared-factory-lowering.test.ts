@@ -224,7 +224,7 @@ test('a composite over a shared read reads the graph in the SSR module', async (
 	// SSR derive binds the instance from the factory's graph node: the authored
 	// expression evaluates without the factory's local, which does not exist here.
 	expect(compiled.publicRenderModule.ssrModuleSource).toContain(
-		'const s=read("shared:src/spike.tsui#spike/state:s",[])',
+		'const s=marklessRun.read("shared:src/spike.tsui#spike/state:s",[])',
 	);
 	expect(compiled.publicRenderModule.ssrModuleSource).toMatch(
 		/marklessSsrRenderStateValues\.set\("computed:templateExpression:\d+"/,

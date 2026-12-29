@@ -1,0 +1,15 @@
+import { state } from '@markless/core';
+import { Input, Root, Tries } from './field.tsui';
+
+export function Page() @{
+	let rows = state([{ id: 'one', value: '' }, { id: 'two', value: '' }]);
+	<main>
+		<button type="button" data-set onClick={() => { rows = rows.map((row) => ({ ...row, value: row.id })); }}>set</button>
+		@for (const row of rows; key row.id) {
+			<Root value={row.value} hint={row.value.length + ' letters'} onText={(text) => { rows = rows.map((one) => (one.id === row.id ? { ...one, value: text } : one)); }}>
+				<Input id={row.id} /><Tries />
+			</Root>
+		}
+		<output>{rows.map((row) => row.value).join('|')}</output>
+	</main>
+}

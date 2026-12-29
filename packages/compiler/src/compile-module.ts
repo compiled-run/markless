@@ -67,7 +67,7 @@ import { unclosedBrace } from './js-ast.ts';
 import { createMutableSemanticGraphArtifact } from './passes/semantic-graph/types.ts';
 import { moduleIdOf } from './module-id.ts';
 import { lowerStateAccess } from './passes/state-lowering.ts';
-import { callerOpenedBranches, emitSymbolModules } from './passes/symbol-modules.ts';
+import { callerOpenedSymbolIds, emitSymbolModules } from './passes/symbol-modules.ts';
 import { TYPE_STRIP_PARAMETER_PROPERTY_CODE } from './passes/semantic-graph/parameter-properties.ts';
 import {
 	createSymbolResolverModuleManifest,
@@ -660,6 +660,8 @@ function defaultRunnableCompilerPasses(): ReadonlyArray<RunnableCompilerPassDefi
 						closedRowLists:
 							(inputs.semanticGraph as SemanticGraphArtifact).moduleGraphInterface
 								.closedRowLists === true,
+						lateSpreads:
+							(inputs.semanticGraph as SemanticGraphArtifact).moduleGraphInterface.lateSpreads === true,
 						blockingTry:
 							(inputs.semanticGraph as SemanticGraphArtifact).moduleGraphInterface
 								.asyncPlanes?.blocking === true,
@@ -731,7 +733,7 @@ function analyzeModuleCaptures({
 		semanticGraph,
 		symbolResolver,
 		symbols,
-		callerOpened: callerOpenedBranches({ source, semanticGraph, symbolResolver, renderData }).symbolIds,
+		callerOpened: callerOpenedSymbolIds({ source, semanticGraph, symbolResolver, renderData }),
 	});
 	const bound = planBoundSymbolResolver({ semanticGraph, captureAnalysis });
 	return {

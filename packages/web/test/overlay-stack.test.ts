@@ -184,7 +184,7 @@ afterEach(() => {
 	vi.restoreAllMocks();
 });
 
-test('a corpse at the top of the stack is pruned and reported, and the dismissal reaches the live entry below it', () => {
+test('a surface removed from the page is dropped without a word, and the dismissal reaches the live one below it', () => {
 	const owner = fakeDocument();
 	const report = vi.spyOn(console, 'error').mockImplementation(() => {});
 	const live = surface(owner);
@@ -192,16 +192,12 @@ test('a corpse at the top of the stack is pruned and reported, and the dismissal
 	install(root(owner, [live]));
 	install(root(owner, [tornDown]));
 
-	// The documented contract is that an enlisted element is still attached when
-	// it hides. This one was removed while enlisted, so it is topmost and dead.
 	tornDown.isConnected = false;
 	pressEscape(owner);
 
 	expect(tornDown.dismissals).toEqual([]);
 	expect(live.dismissals).toEqual([{ reason: 'escape' }]);
-	// The repair is not silent: whoever tore the element down broke the contract.
-	expect(report).toHaveBeenCalledTimes(1);
-	expect(report.mock.calls[0]?.at(-1)).toBe(tornDown);
+	expect(report).not.toHaveBeenCalled();
 });
 
 test('a keyed replay is consumed by the root it was primed for, never by another root installing first', () => {
@@ -228,7 +224,6 @@ test('a keyed replay is consumed by the root it was primed for, never by another
 
 test('a dismissal with no live top primes itself and the next install replays it', () => {
 	const owner = fakeDocument();
-	vi.spyOn(console, 'error').mockImplementation(() => {});
 	const tornDown = surface(owner);
 	install(root(owner, [tornDown]));
 
@@ -246,7 +241,6 @@ test('a dismissal with no live top primes itself and the next install replays it
 
 test('a root installing with nothing live hands the replay back instead of eating it', () => {
 	const owner = fakeDocument();
-	vi.spyOn(console, 'error').mockImplementation(() => {});
 	globalHost.__marklessOverlayPrimedDismissal = 'escape';
 
 	const corpse = surface(owner);
@@ -262,7 +256,6 @@ test('a root installing with nothing live hands the replay back instead of eatin
 
 test('a primed press is not replayed onto a surface it landed inside of', () => {
 	const owner = fakeDocument();
-	vi.spyOn(console, 'error').mockImplementation(() => {});
 	const tornDown = surface(owner);
 	install(root(owner, [tornDown]));
 	tornDown.isConnected = false;

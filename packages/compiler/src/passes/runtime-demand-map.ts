@@ -47,7 +47,7 @@ import { getIdentifierName, isFunctionNode } from '../ast/nodes.ts';
 import { parseJavaScriptModule, type Program } from '../js-ast.ts';
 import { isUpdateMomentEvent } from '@markless/web/fns/update-moment-names';
 import { LEAN_DISPATCH_MARKER_MODULES } from '../lean-dispatch-modules.ts';
-import { rowsDecidedBy } from '../artifact-helpers/prop-deciders.ts';
+import { joinDeciders, propsDeciding, rowsDecidedBy } from '../artifact-helpers/prop-deciders.ts';
 import { closureActionPlan } from './closure-action-plan.ts';
 import { moduleReachesStorageCells } from './link/storage-cells.ts';
 import { PROJECTION_PROP_NAME } from './public-render/shared-seed-pass.ts';
@@ -158,7 +158,7 @@ const ROW_COMPONENT_MINT = ['web/fns/row-component-mint', ...ARM_COMMIT];
 const ROW_SLOT_MINT = ['web/fns/row-slot-mint'];
 // Per-enclosing-row wiring, folded only into a repeat written inside another's rows.
 const NESTED_REPEATS = ['web/fns/nested-repeats'];
-// The same wiring for component rows nested in a row the browser renders whole, which lands after its write.
+// The same wiring for component rows nested in rows that land after their write.
 const NESTED_PART_ROWS = ['web/fns/nested-part-rows'];
 // Arms of a row's own @if that render a component, drawn when page state picks them.
 const ROW_ARM_MINT = ['web/fns/row-arm-mint'];
@@ -166,14 +166,20 @@ const ROW_ARM_MINT = ['web/fns/row-arm-mint'];
 const NESTED_ROW_COLLECTION = ['web/fns/nested-row-collection'];
 // The per-row @if flip, folded only into a repeat whose row template carries one.
 const ROW_BRANCH_MINT = ['web/fns/row-branch-mint'];
-// Text beside other nodes in a row that is only patched, folded only into a repeat that has some.
+// Text beside other nodes in a row that is only patched, and a row patched part by part, folded only into a repeat that has some.
 const ROW_TEXT_RUNS = ['web/fns/row-text-runs'];
-/** Whether a repeat's rows write text that stands beside other nodes, which only the text run module does. */
+/** Whether a repeat's rows write text that stands beside other nodes, or are patched part by part, which only the text run module does. */
 export const rowsWriteTextRuns = (record: {
-	readonly rowTemplate?: { readonly textSlots?: ReadonlyArray<Parameters<typeof isTextBesideNodes>[0]> };
-}): boolean => !!record.rowTemplate?.textSlots?.some(isTextBesideNodes);
+	readonly rowTemplate?: {
+		readonly textSlots?: ReadonlyArray<Parameters<typeof isTextBesideNodes>[0]>;
+		readonly parts?: unknown;
+	};
+}): boolean =>
+	!!(record.rowTemplate?.parts ?? record.rowTemplate?.textSlots?.some(isTextBesideNodes));
 // An @empty arm's live values, folded only into a repeat whose arm shows any.
 const EMPTY_ARM_SLOTS = ['web/fns/empty-arm-slots'];
+// Where the first row goes ahead of the text after a list, folded only into a repeat that text follows.
+const TEXT_BESIDE_ROWS = ['web/fns/text-beside-rows'];
 // Rows that are comment ranges, and rows an @if arm renders, each wired only for a repeat that has them.
 const ROW_RANGES = ['web/fns/served-row-ranges'];
 const ARM_ROWS = ['web/resume-repeat-branch-arm'];
@@ -187,15 +193,18 @@ type NestingRecord = {
 	readonly id: string;
 	readonly enclosingRow?: { readonly repeatId: string };
 	readonly rowComponent?: { readonly rowChunkId?: string };
+	readonly collectionGraphNodeId?: string;
 };
-/** Whether a repeat's component rows stand in rows the browser renders whole. */
+/** Whether a repeat's component rows stand in rows that land after their write: rows the browser renders whole, or of a list no handler writes itself. */
 export const nestsPartRows = (
 	record: NestingRecord,
 	records: ReadonlyArray<NestingRecord>,
 ): boolean =>
 	!!record.rowComponent &&
 	records.some(
-		(outer) => outer.id === record.enclosingRow?.repeatId && !!outer.rowComponent?.rowChunkId,
+		(outer) =>
+			outer.id === record.enclosingRow?.repeatId &&
+			(!!outer.rowComponent?.rowChunkId || !outer.collectionGraphNodeId?.startsWith('state:')),
 	);
 const armsHoldLists = (branches: ReadonlyArray<Pick<ProtocolArmBranchRecord, 'armRecords'>>) =>
 	branches.some((branch) => branch.armRecords?.some((arm) => arm.repeatParents));
@@ -281,6 +290,8 @@ type RuntimeDemandInput = {
 	readonly blockCancels?: boolean;
 	/** A list draws for its rows a component with a `@for` inside an `@if` (the analyzer's `closedRowLists`). */
 	readonly closedRowLists?: boolean;
+	/** A component of this module hands `{...rest}` on into a block or a list row (the analyzer's `lateSpreads`). */
+	readonly lateSpreads?: boolean;
 	/** A @try of this module or one it imports holds a @try without a `@pending`. */
 	readonly blockingTry?: boolean;
 	/** Whether the handler that starts at this source offset can send a request. */
@@ -333,7 +344,12 @@ function propDecidedRows(input: RuntimeDemandInput): {
 	const records = (input.protocolView.keyedRepeats ?? []).map((record) => {
 		const semantic = keyedRepeats.find((candidate) => candidate.id === record.id);
 		if (!record.rowComponent || !semantic || input.pageQueryInPlace) return record;
-		const props = rowsDecidedBy(semantic, graph);
+		const props = (record.rowTemplate?.propSlots ?? [])
+			.flatMap((slot) => slot.reads)
+			.reduce(
+				(deciding, read) => joinDeciders(deciding, propsDeciding(read.graphNodeId, read.path, graph)),
+				rowsDecidedBy(semantic, graph),
+			);
 		if (!props?.length) return record;
 		owners.push({ componentName: record.rowComponent.componentName, props });
 		const { rowComponent: _rowComponent, ...served } = record;
@@ -482,6 +498,9 @@ function demandMapOf(
 		)
 			? { nestedRowCollections: true as const }
 			: {}),
+		...(input.protocolView.keyedRepeats?.some((repeat) => repeat.rowTemplate?.propSlots)
+			? { rowPropValues: true as const }
+			: {}),
 		...((input.behaviors ?? []).some((behavior) => (behavior.keyedRepeatScopeIds?.length ?? 0) > 0)
 			? { rowBehaviors: true as const }
 			: {}),
@@ -491,6 +510,7 @@ function demandMapOf(
 		...(armWidgets.length > 0 ? { armWidgets } : {}),
 		...(input.blockCancels ? { blockCancels: true as const } : {}),
 		...(input.closedRowLists ? { closedRowLists: true as const } : {}),
+		...(input.lateSpreads ? { lateSpreads: true as const } : {}),
 		recordKinds: recordKindPhases({ scalarEvents, scalarRows }),
 		symbols,
 		payloadRecords,
@@ -1260,6 +1280,7 @@ function payloadDemandRecords(
 				...(record.rowTemplate?.branchSlots ? ROW_BRANCH_MINT : []),
 				...(rowsWriteTextRuns(record) ? ROW_TEXT_RUNS : []),
 				...(emptyArmShowsValues(record) ? EMPTY_ARM_SLOTS : []),
+				...(record.textBeside || record.emptyArm?.afterText ? TEXT_BESIDE_ROWS : []),
 				...(record.enclosingRow ? NESTED_REPEATS : []),
 				...(nestsPartRows(record, view.keyedRepeats ?? []) ? NESTED_PART_ROWS : []),
 				...(drawsRowArms(record) ? ROW_ARM_MINT : []),
@@ -2017,12 +2038,36 @@ function consequenceReach(
 	const staticRow = (edge: SemanticComponentEdge) =>
 		edge.keyedRepeatScopeIds.length > 0 &&
 		edge.keyedRepeatScopeIds.every((id) => scope.staticRepeatIds.has(id));
+	// What a press brings on screen reads its values for the first time, also those the press left alone.
+	const computedById = new Map(state.computed.map((node) => [node.graphNodeId, node]));
+	const shown = new Set<unknown>();
+	const show = (value: unknown): void => {
+		if (shown.has(value)) return;
+		if (typeof value === 'string') {
+			const node = computedById.get(value);
+			if (!node) return;
+			shown.add(value);
+			if (node.deriveSymbolId) symbolIds.add(node.deriveSymbolId);
+			for (const dependency of node.dependencies ?? []) show(dependency.graphNodeId);
+		} else if (typeof value === 'object' && value !== null) {
+			shown.add(value);
+			for (const entry of Object.values(value)) show(entry);
+		}
+	};
 	let mountsLocalChild = false;
 	if (affected.size > 0) {
+		// The state records drop an empty dependency list; the graph keeps it, and such a value reads only module constants.
+		const constant = new Set(
+			scope.graphBindings.flatMap((binding) =>
+				binding.kind === 'computed' && !binding.async && binding.dependencies?.length === 0
+					? [binding.id]
+					: [],
+			),
+		);
 		for (let grew = true; grew;) {
 			grew = false;
 			for (const node of [...state.computed, ...(state.sharedSeeds ?? [])]) {
-				if (affected.has(node.graphNodeId)) continue;
+				if (affected.has(node.graphNodeId) || constant.has(node.graphNodeId)) continue;
 				if (node.dependencies !== undefined && !reads(node.dependencies)) continue;
 				affected.set(node.graphNodeId, null);
 				grew = true;
@@ -2063,6 +2108,7 @@ function consequenceReach(
 		const names =
 			mounts || staticRow(edge) ? new Set<string>() : changedPropNames(edge, affected, reads);
 		if (!mounts && names.size === 0) continue;
+		if (mounts) show(edge);
 		const child = importedChildReach(scope, edge);
 		if (!child) return 'unknown';
 		const { reach, file } = child;
@@ -2088,6 +2134,7 @@ function consequenceReach(
 	}
 	const armSymbols = (set: ArmRecordSetLike | undefined): boolean => {
 		if (!set) return true;
+		show(set);
 		for (const event of set.events ?? [])
 			for (const id of event.symbolIds ?? []) symbolIds.add(id);
 		for (const record of [...(set.domUpdates ?? []), ...(set.behaviors ?? [])]) {
@@ -2104,12 +2151,7 @@ function consequenceReach(
 		}
 		return true;
 	};
-	const readsNothing = (branch: {
-		readonly symbolId?: string;
-		readonly testReads?: ReadonlyArray<unknown>;
-		readonly contentReads?: ReadonlyArray<unknown>;
-	}) => fixed(branch) || (!branch.testReads?.length && !branch.contentReads?.length);
-	// A branch that reads nothing never flips, so its served arm stays wired and a write reaches that arm's records like the page's own.
+	// A branch this write does not flip keeps its arm on screen, so the write reaches that arm's records like the page's own.
 	const liveArmReach = (set: ArmRecordSetLike | undefined): boolean => {
 		if (!set) return true;
 		for (const update of (set.domUpdates ?? []) as NonNullable<
@@ -2122,13 +2164,13 @@ function consequenceReach(
 		for (const repeat of set.keyedRepeats ?? []) {
 			if (!repeatMoves(repeat)) continue;
 			recordIds.add(`keyed-repeat:${repeat.id}`);
+			show(repeat);
 			for (const event of repeat.rowEvents)
 				for (const id of event.symbolIds ?? []) symbolIds.add(id);
 		}
 		for (const branch of set.branches ?? []) {
 			if (fixed(branch) || !(reads(branch.testReads) || reads(branch.contentReads))) {
-				if (readsNothing(branch))
-					for (const arm of branch.armRecords ?? []) if (!liveArmReach(arm)) return false;
+				for (const arm of branch.armRecords ?? []) if (!liveArmReach(arm)) return false;
 				continue;
 			}
 			if (!branch.symbolId) return false;
@@ -2145,8 +2187,7 @@ function consequenceReach(
 				if (typeof symbolId === 'string') symbolIds.add(symbolId);
 			}
 		if (!branchFlips(branch)) {
-			if (readsNothing(branch))
-				for (const arm of branch.armRecords ?? []) if (!liveArmReach(arm)) return 'unknown';
+			for (const arm of branch.armRecords ?? []) if (!liveArmReach(arm)) return 'unknown';
 			continue;
 		}
 		if (branch.escalates || !branch.symbolId) return 'unknown';
@@ -2158,6 +2199,7 @@ function consequenceReach(
 	for (const repeat of view.keyedRepeats ?? []) {
 		if (!recordIds.has(`keyed-repeat:${repeat.id}`) && !repeatMoves(repeat)) continue;
 		recordIds.add(`keyed-repeat:${repeat.id}`);
+		show(repeat);
 		for (const event of repeat.rowEvents)
 			for (const id of event.symbolIds ?? []) symbolIds.add(id);
 	}

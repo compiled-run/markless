@@ -29,8 +29,8 @@ export function marklessFieldFollows<Context extends FollowingContext>(
 		if (field[property] !== typed || later() || (field.type !== 'number' && field.validity?.badInput)) return;
 		const shown = shownIn(field, property) ?? '';
 		if (typed === (property === 'checked' ? !!shown : shown)) return;
-		// Another way to write the number stays while the visitor types.
-		const same = property === 'value' && marklessReadsAs(field, typed as string, number && shown !== '' ? Number(shown) : shown);
+		// Another way to write the number stays while the visitor types; a menu's options are no such spellings.
+		const same = property === 'value' && !('options' in field) && marklessReadsAs(field, typed as string, number && shown !== '' ? Number(shown) : shown);
 		if (same && !(event?.isTrusted && !field.matches(':focus'))) return void marklessSettleOnLeave(field);
 		if (!marklessControlWriteHeld(field, { name: property, value: shown }))
 			(field as { [name in 'value' | 'checked']: unknown })[property] = shown;
