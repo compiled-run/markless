@@ -1,11 +1,9 @@
-import type { RuntimeGraph } from '@markless/runtime';
 import {
 	installSharedSeedPass,
 	MARKLESS_WIDGET_INSTANCE_KEY,
 	marklessRosterPositions,
 	marklessRosterRenderContext,
 	marklessWidgetInstanceKey,
-	type DrawnAlone,
 	type SharedSeedPass,
 } from '../prerender/shared-seed-slot.ts';
 import type { PrerenderDataDefinition, PrerenderDataSurface } from '../prerender/evaluator.ts';
@@ -20,18 +18,9 @@ import {
 	renderedWidgetRootsOf,
 	widgetFallbacksOf,
 } from '../prerender/children-projection.ts';
-import {
-	marklessEnclosingWidgetRoots,
-	marklessGraphWidgetRegistry,
-	marklessInstancePath,
-	marklessInstanceSegments,
-} from './instance-scope.ts';
+import { marklessInstancePath } from './instance-scope.ts';
 import { MARKLESS_SSR_CALLBACKS_PROP, marklessSsrSpreadProps } from './ssr.ts';
-import {
-	fileBoundElementHandles,
-	marklessElementBoundKey,
-	namedElementHandlesOf,
-} from './element-handle-roster.ts';
+import { fileBoundElementHandles } from './element-handle-roster.ts';
 import { marklessThen, marklessWalk, type Awaitable } from '../ssr-data/awaitable.ts';
 
 type SeedEdge = NonNullable<PrerenderDataDefinition['edges']>[number];
@@ -275,7 +264,7 @@ function composedScopeRead(
 }
 
 /** The markup a component writes into one of its placements. */
-function projectionChunkOf(
+export function projectionChunkOf(
 	{ renderData }: PrerenderDataSurface,
 	{ name }: PrerenderDataDefinition,
 	componentEdgeId: string,
@@ -294,7 +283,7 @@ function projectionChunkOf(
 // row or an async arm is not walked: those have their own cardinality and
 // lifecycle. A child that ROOTS one of this root's families is where the walk
 // stops: it starts its own instance and runs its own seed phase.
-function projectedEdges(
+export function projectedEdges(
 	surface: PrerenderDataSurface,
 	definition: PrerenderDataDefinition,
 	componentEdgeId: string,
@@ -327,7 +316,7 @@ function projectedEdges(
 }
 
 /** The components a chunk places, in every arm or the ones this render takes, up to one that starts another widget of these families. */
-function edgesIn(
+export function edgesIn(
 	surface: PrerenderDataSurface,
 	definition: PrerenderDataDefinition,
 	fromChunkId: string,
@@ -656,7 +645,7 @@ function seedFamilyOpen(seeded: ReadonlyMap<string, unknown>, graphNodeId: strin
 
 // Restates the compiler's shared node-id grammar: a node id is its definition id,
 // then `/` and the node's own name; an exported name carries no slash.
-function sharedDefinitionIdOf(graphNodeId: string): string {
+export function sharedDefinitionIdOf(graphNodeId: string): string {
 	const named = graphNodeId.indexOf('#');
 	if (named === -1) return graphNodeId;
 	const end = graphNodeId.indexOf('/', named);
@@ -672,88 +661,6 @@ export function readPath(value: unknown, path: ReadonlyArray<string>): unknown {
 	return current;
 }
 
-/** The token a root's own draw filed: the host spelling of the component that placed it, then the root's path below that. */
-function filedInstanceToken(rootPath: string, { path, hostPath }: DrawnAlone): string {
-	const segments = marklessInstanceSegments(path);
-	let placedBy = '',
-		hosts = 0,
-		at = '',
-		passed = 0;
-	for (const [index, segment] of segments.entries()) {
-		at += segment;
-		// A projected component's path runs through what it was written into, which is not a component above it.
-		if (segments[index + 1]?.startsWith('p')) continue;
-		passed++;
-		if (at.length < rootPath.length && rootPath.startsWith(at)) [placedBy, hosts] = [at, passed];
-	}
-	return marklessInstanceSegments(hostPath).slice(0, hosts).join('') + rootPath.slice(placedBy.length);
-}
-
-/** The ids an author gave what is drawn, and what already stands around it, as the whole widget's draw would file them. */
-function fileOwnIdsAround(
-	{ surface, chunkId, read, readEdgeProp }: DrawnAlone,
-	definition: PrerenderDataDefinition,
-	around: ReadonlyArray<string>,
-	seeds: Map<string, unknown>,
-): void {
-	if (!definition.fileOwnIds) return;
-	const context = { surface, ...(readEdgeProp && { readEdgeProp }) };
-	const families = [...seeds.keys()].flatMap((key) =>
-		key.startsWith(MARKLESS_WIDGET_INSTANCE_KEY + '|') ? [key.slice(MARKLESS_WIDGET_INSTANCE_KEY.length + 1)] : [],
-	);
-	const drawn = chunkId ?? `template:${definition.name}`;
-	definition.fileOwnIds(context, edgesIn(surface, definition, drawn, read, families, true), read, seeds);
-	// Past the root of a family, a part belongs to another widget of it.
-	const passed = new Set<string>();
-	for (const componentEdgeId of around) {
-		const edge = definition.edges!.find((candidate) => candidate.id === componentEdgeId)!;
-		const standing = [edge, ...projectedEdges(surface, definition, componentEdgeId, read, true)].map((part) => ({
-			...part,
-			ownIds: (part.ownIds ?? []).filter(([handle]) => !passed.has(sharedDefinitionIdOf(handle))),
-		}));
-		definition.fileOwnIds(context, standing, read, seeds);
-		for (const family of renderedWidgetRootsOf(surface, edge.childComponentName, undefined, edge.importSource))
-			passed.add(family);
-	}
-}
-
-const standsIn: NonNullable<SharedSeedPass['standsIn']> = (place, seeds) => {
-	const { surface, componentName, chunkId } = place;
-	const roots =
-		place.roots instanceof Map
-			? (place.roots as ReadonlyMap<string, string>)
-			: marklessEnclosingWidgetRoots(place.path, marklessGraphWidgetRegistry(place.roots as RuntimeGraph));
-	const filed = new Map(seeds ?? []);
-	let deepest = '';
-	for (const [definitionId, rootPath] of roots) {
-		if (!rootPath) continue;
-		const token = filedInstanceToken(rootPath, place);
-		filed.set(marklessWidgetInstanceKey(definitionId), token);
-		if (rootPath.length <= deepest.length) continue;
-		deepest = rootPath;
-		filed.set(MARKLESS_WIDGET_INSTANCE_KEY, token);
-	}
-	if (!deepest) return seeds;
-	const definition = surface.components[componentName]!;
-	const around = (chunkId && definition.rowSurroundings?.[chunkId]?.slice(1)) || [];
-	fileOwnIdsAround(place, definition, around, filed);
-	let rostered: ReadonlyMap<string, unknown> = filed;
-	for (const componentEdgeId of around)
-		rostered = fileBoundElementHandles(rostered, undefined, surface, definition, {
-			componentEdgeId,
-			projectionChunkId: projectionChunkOf(surface, definition, componentEdgeId),
-		})!;
-	// A root another file placed does not say here what it binds, so a part keeps the relation it names.
-	const named = new Map(rostered);
-	for (const handle of namedElementHandlesOf(surface, componentName)) {
-		const definitionId = sharedDefinitionIdOf(handle),
-			rootPath = roots.get(definitionId);
-		if (rootPath && !(rootPath.length > place.path.length && rootPath.startsWith(place.path)))
-			named.set(marklessElementBoundKey(named.get(marklessWidgetInstanceKey(definitionId)), handle), true);
-	}
-	return named;
-};
-
 /**
  * Teaches this app's CSR render path to run a projecting component's shared
  * seeds before the components projected into it render. The bundler emits a
@@ -767,6 +674,5 @@ export function installMarklessSharedSeedPass(): void {
 	// widget a part resolves to is one answer given to both.
 	seedProjectingChild.childrenWidgetRoot = childrenWidgetRootPath;
 	seedProjectingChild.widgetFallbacks = widgetFallbacksOf;
-	seedProjectingChild.standsIn = standsIn;
 	installSharedSeedPass(seedProjectingChild);
 }

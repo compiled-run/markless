@@ -306,6 +306,7 @@ export function collectPublicRenderComponentDefinitions(
 			nativeTemplateId: `markless-render-data:${encodeURIComponent(moduleIdOf(input.source))}:${encodeURIComponent(componentName)}:template:${encodeURIComponent(chunk.id)}`,
 		}));
 		const initializerResidues = componentInitializerResidues(input, componentName);
+		const partsDrawnLater = ownIds.partsDrawnLater(componentName);
 		const surroundings = rowSurroundings({
 			chunks,
 			keyedRepeats: input.protocolView.keyedRepeats,
@@ -429,6 +430,7 @@ export function collectPublicRenderComponentDefinitions(
 					: {}),
 				...residueReaderFields(),
 				...(surroundings ? { rowSurroundings: surroundings } : {}),
+				...(partsDrawnLater.length > 0 ? { partsDrawnLater } : {}),
 			},
 		];
 

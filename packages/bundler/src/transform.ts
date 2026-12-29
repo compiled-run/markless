@@ -1537,6 +1537,17 @@ function childRenderData(
 const childRenderDataSources = (...of: Parameters<typeof childRenderData>) =>
 	[...childRenderData(...of).values()].map(({ source }) => source);
 
+type RowSurroundings = Readonly<Record<string, readonly [writtenInto: string, ...edgeIds: string[]]>>;
+const ROOTS_WITHIN = 'rootsWithin:marklessRootsWithin';
+
+/** What a component needs to find the widgets around a part of them that the browser draws later. */
+function laterPartFunctions(partsDrawnLater: ReadonlyArray<string> | undefined, rowSurroundings: RowSurroundings = {}): string[] {
+	return [
+		...(partsDrawnLater ? ["standsIn:()=>import('@markless/web/fns/stands-in')"] : []),
+		...(Object.values(rowSurroundings).some(([writtenInto]) => writtenInto !== '') ? [ROOTS_WITHIN] : []),
+	];
+}
+
 async function prerenderDataModuleSource(
 	compiled: CompileTsrxModuleResult,
 	environment: TransformTsrxModuleInput['environment'],
@@ -1581,6 +1592,7 @@ async function prerenderDataModuleSource(
 	let routesSpreads = false;
 	let filesRowSpreads = false;
 	let filesOwnIds = false;
+	let findsRoots = false;
 	let readsShared = false;
 	for (const definition of compiled.publicRenderModule.componentDefinitions) {
 		const {
@@ -1595,6 +1607,7 @@ async function prerenderDataModuleSource(
 			spreadsAttributes,
 			spreadsProps,
 			spreadsInRows,
+			partsDrawnLater,
 			...record
 		} = definition as Readonly<Record<string, unknown>> & {
 			readonly projectsIntoRows?: boolean;
@@ -1602,6 +1615,7 @@ async function prerenderDataModuleSource(
 			readonly spreadsAttributes?: boolean;
 			readonly spreadsProps?: boolean;
 			readonly spreadsInRows?: boolean;
+			readonly partsDrawnLater?: ReadonlyArray<string>;
 			readonly residueReaderSource?: string;
 			readonly residueReaderImports?: ReadonlyArray<{
 				readonly source: string;
@@ -1610,6 +1624,7 @@ async function prerenderDataModuleSource(
 			readonly residueReaderDeclarations?: ReadonlyArray<string>;
 			readonly rootsWidget?: boolean;
 			readonly edges?: ReadonlyArray<{ readonly ownIds?: unknown }>;
+			readonly rowSurroundings?: RowSurroundings;
 			readonly initialValues?: RenderDataArtifact['initialValues'];
 			readonly initializerResidues?: Readonly<Record<string, string>>;
 		};
@@ -1675,6 +1690,8 @@ async function prerenderDataModuleSource(
 		if (spreadsInRows) filesRowSpreads = true;
 		const givesOwnIds = record.edges?.some((edge) => edge.ownIds) === true;
 		if (givesOwnIds) filesOwnIds = true;
+		const laterParts = environment === 'client' ? laterPartFunctions(partsDrawnLater, record.rowSurroundings) : [];
+		if (laterParts.includes(ROOTS_WITHIN)) findsRoots = true;
 		const functions = [
 			...(place === undefined
 				? []
@@ -1685,6 +1702,7 @@ async function prerenderDataModuleSource(
 			...(spreadsProps ? ['spreadRoutes:marklessSpreadRoutes'] : []),
 			...(spreadsInRows ? ['rowSpreads:marklessRowSpreads'] : []),
 			...(givesOwnIds ? ['fileOwnIds:marklessFileOwnIds'] : []),
+			...laterParts,
 			...(initializers.size
 				? [
 						`initializers:{${[...initializers].map(([id, local]) => `${JSON.stringify(id)}:${local}`).join(',')}}`,
@@ -1753,6 +1771,7 @@ async function prerenderDataModuleSource(
 			: []),
 		...(filesRowSpreads ? ["import { marklessRowSpreads } from '@markless/web/fns/row-spreads';"] : []),
 		...(filesOwnIds ? ["import { marklessFileOwnIds } from '@markless/web/fns/own-ids';"] : []),
+		...(findsRoots ? ["import { marklessRootsWithin } from '@markless/web/fns/roots-within';"] : []),
 		...(routesSpreads
 			? ["import { marklessSpreadRoutes } from '@markless/web/fns/spread-routes';"]
 			: []),

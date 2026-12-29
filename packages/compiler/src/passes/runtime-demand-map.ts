@@ -112,6 +112,8 @@ const ASYNC_BOUNDARY = [
 ];
 // Per-element busy marks, their announcement and an async value's refresh half: no record demands them, so they load on the first refresh.
 export const REFRESH_MARKS: ReadonlyArray<string> = ['web/fns/busy-elements', 'web/fns/refresh-announcer', 'web/fns/async-refresh'];
+// What the widgets around a part of them, drawn later by itself, hand down.
+export const PARTS_DRAWN_LATER: ReadonlyArray<string> = ['web/fns/stands-in'];
 // Matched values load only where a reader pairs an async value with an input of its key.
 const HELD_INPUTS = ['web/fns/held-inputs-plane'];
 // A chain one block shows, kept matched after a failed link.
@@ -139,6 +141,7 @@ export const RUNTIME_CAPABILITY_MODULE_IDS: ReadonlyArray<string> = [
 	...SHARED_INSTANCES,
 	...ARM_GATE,
 	...OWNER_PLACEMENT,
+	...PARTS_DRAWN_LATER,
 ];
 // The overlay behaviour. Recording the demand here is what makes it emittable at
 // all: no module the runtime always loads may write the `import()` specifier, or
@@ -522,6 +525,7 @@ function demandMapOf(
 			...((input.publicRenderModule.componentDefinitions ?? []).some((definition) => definition.placements)
 				? OWNER_PLACEMENT
 				: []),
+			...(partsDrawnLater(input).size > 0 ? PARTS_DRAWN_LATER : []),
 		],
 		...nestedRecords,
 		unknownRecordModuleIds: unique([
@@ -539,6 +543,7 @@ function demandMapOf(
 			...BRANCH,
 			...ARM_GATE,
 			...OWNER_PLACEMENT,
+			...PARTS_DRAWN_LATER,
 			...ASYNC_BOUNDARY,
 			...HELD_INPUTS,
 			...BEHAVIOR,
@@ -568,6 +573,7 @@ function firstUseComposition(
 	| 'sharedCallbackBindings'
 	| 'fixedBranchSymbolIds'
 	| 'staticRepeatIds'
+	| 'partsDrawnLater'
 > {
 	return {
 		componentEdges: Array.isArray(input.componentEdges)
@@ -579,7 +585,13 @@ function firstUseComposition(
 		sharedCallbackBindings: input.sharedCallbackBindings ?? [],
 		fixedBranchSymbolIds: fixedBranchSymbolIds(input.symbolModules),
 		staticRepeatIds: staticRepeatIds(input.keyedRepeats ?? []),
+		partsDrawnLater: partsDrawnLater(input),
 	};
+}
+
+/** The blocks and lists that hold a part of a widget around them. */
+function partsDrawnLater({ publicRenderModule }: RuntimeDemandInput): ReadonlySet<string> {
+	return new Set((publicRenderModule.componentDefinitions ?? []).flatMap((definition) => (definition.partsDrawnLater as ReadonlyArray<string> | undefined) ?? []));
 }
 
 // A @for over a value no graph node holds renders its rows once, as does one over such a row's own items.
@@ -1365,8 +1377,11 @@ function actionDemandRecords(
 	closurePlans: ReadonlyMap<string, RuntimeDemandMapClosurePlan>,
 ): RuntimeDemandMapArtifact['actions'] {
 	const { resolver, view, records, symbolDemand, captureAnalysis } = scope;
-	const firstUse = (symbolIds: ReadonlyArray<string>, ownRecordIds: ReadonlyArray<string>) =>
-		firstUseDemand(scope, symbolIds, ownRecordIds);
+	const firstUse = (symbolIds: ReadonlyArray<string>, ownRecordIds: ReadonlyArray<string>) => {
+		let drawnParts: ReadonlyArray<string> = [];
+		const reach = firstUseDemand(scope, symbolIds, ownRecordIds, () => (drawnParts = PARTS_DRAWN_LATER));
+		return { reach, drawnParts };
+	};
 	const branchDemand = view.branches?.length ? modulesForKind(records, 'branch') : [];
 	const branchKinds: RuntimeDemandMapRecordKind[] = view.branches?.length ? ['branch'] : [];
 	return [
@@ -1391,7 +1406,7 @@ function actionDemandRecords(
 			const plan = scalarEventKeys.has(eventKey(event.hostNodeId, event.eventName))
 				? scalarActionPlan(resolver, event, view, subscriberRecords)
 				: closurePlans.get(eventKey(event.hostNodeId, event.eventName));
-			const reach = firstUse(event.symbolIds ?? [], [
+			const { reach, drawnParts } = firstUse(event.symbolIds ?? [], [
 				`${PROTOCOL_EVENT_ACTION_KIND.event}:${event.hostNodeId}:${event.eventName}`,
 			]);
 			return {
@@ -1415,6 +1430,7 @@ function actionDemandRecords(
 					...branchDemand,
 					...subscriberRecords.flatMap((record) => record.runtimeModuleIds),
 					...(refreshesAsync(scope, event.symbolIds ?? []) ? REFRESH_MARKS : []),
+					...drawnParts,
 				]),
 				...(plan ? { plan } : {}),
 				firstUse: reach,
@@ -1433,7 +1449,7 @@ function actionDemandRecords(
 				const plan = scalarRows
 					? rowActionPlan(resolver, repeat, event, view, subscriberRecords)
 					: undefined;
-				const reach = firstUse(event.symbolIds ?? [], [`keyed-repeat:${repeat.id}`]);
+				const { reach, drawnParts } = firstUse(event.symbolIds ?? [], [`keyed-repeat:${repeat.id}`]);
 				return {
 					hostNodeId: repeat.parentHostNodeId,
 					eventName: event.eventName,
@@ -1454,6 +1470,7 @@ function actionDemandRecords(
 						...eagerBranchDemand,
 						...subscriberRecords.flatMap((record) => record.runtimeModuleIds),
 						...(refreshesAsync(scope, event.symbolIds ?? []) ? REFRESH_MARKS : []),
+						...drawnParts,
 					]),
 					...(plan ? { plan } : {}),
 					firstUse: reach,
@@ -1742,6 +1759,18 @@ type ArmRecordSetLike = {
 	readonly branches?: ReadonlyArray<ProtocolArmBranchRecord>;
 };
 
+/** The blocks and lists of a page, or of an arm of one. */
+type DrawsLater = {
+	readonly events?: unknown;
+	readonly keyedRepeats?: ProtocolViewPayload['keyedRepeats'];
+	readonly branches?: ReadonlyArray<{
+		readonly id?: string;
+		readonly testReads?: ReadonlyArray<AffectedRead>;
+		readonly contentReads?: ReadonlyArray<AffectedRead>;
+		readonly armRecords?: ReadonlyArray<DrawsLater>;
+	}>;
+};
+
 // Resume start wires every record kind the page holds, whichever action dispatches first.
 const RESUME_WIRING = {
 	branch: BRANCH,
@@ -1770,6 +1799,8 @@ export type FirstUseScope = {
 	// Flip symbols of branches that never flip once built.
 	readonly fixedBranchSymbolIds: ReadonlySet<string>;
 	readonly staticRepeatIds: ReadonlySet<string>;
+	/** The blocks and lists that hold a part of a widget around them. */
+	readonly partsDrawnLater: ReadonlySet<string>;
 };
 
 // Written paths per graph node; null when the whole node may have changed.
@@ -1795,6 +1826,7 @@ function firstUseDemand(
 	scope: FirstUseScope,
 	handlerSymbolIds: ReadonlyArray<string>,
 	ownRecordIds: ReadonlyArray<string>,
+	noteDrawnPart?: () => void,
 ): RuntimeDemandMapFirstUseReach {
 	const symbolsById = new Map(scope.resolver.symbols.map((symbol) => [symbol.id, symbol]));
 	const symbolIds = new Set<string>();
@@ -1823,7 +1855,7 @@ function firstUseDemand(
 			affect(affected, write.graphNodeId, write.path);
 		}
 	}
-	return consequenceReach(scope, symbolIds, new Set(ownRecordIds), affected, calls);
+	return consequenceReach(scope, symbolIds, new Set(ownRecordIds), affected, calls, false, noteDrawnPart);
 }
 
 // A field of a row the page serves as data, never code a composing module passes.
@@ -1971,6 +2003,8 @@ function consequenceReach(
 	calls: ReadonlyArray<RuntimeDemandMapFirstUseCall> = [],
 	// The boundaries settle from an arm the server streamed: their own settle and runner code never runs.
 	streamedSettle = false,
+	// Told also where the rest of what the change runs stays unknown.
+	noteDrawnPart?: () => void,
 ): RuntimeDemandMapFirstUseReach {
 	const { view, state } = scope;
 	const reads = (entries: ReadonlyArray<AffectedRead> | undefined) =>
@@ -2091,6 +2125,16 @@ function consequenceReach(
 				symbolIds.add(node.deriveSymbolId);
 	}
 	const parts = emptyParts(symbolIds, recordIds);
+	const drawsPart = (set: DrawsLater): boolean =>
+		(set.branches ?? []).some(
+			(branch) =>
+				(!!branch.id && scope.partsDrawnLater.has(branch.id) && (reads(branch.testReads) || reads(branch.contentReads))) ||
+				(branch.armRecords ?? []).some(drawsPart),
+		) || (set.keyedRepeats ?? []).some((repeat) => scope.partsDrawnLater.has(repeat.id) && !!repeat.collectionGraphNodeId && repeatMoves(repeat));
+	if (affected.size > 0 && scope.partsDrawnLater.size > 0 && drawsPart(view)) {
+		for (const moduleId of PARTS_DRAWN_LATER) parts.runtimeModuleIds.add(moduleId);
+		noteDrawnPart?.();
+	}
 	for (const call of calls) addCall(parts.calls, call);
 	for (const graphNodeId of affected.keys())
 		if (isPageSpaceGraphNodeId(graphNodeId)) parts.pageSpaceWrites.add(graphNodeId);

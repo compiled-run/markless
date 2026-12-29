@@ -931,6 +931,8 @@ export type ModuleGraphInterfaceArtifact = {
 			readonly ownIds?: ReadonlyArray<ModuleGraphInterfaceOwnId>;
 			/** The elements a shared() handle names that it puts a made-up id on, whatever its caller hands it. */
 			readonly withoutOwnId?: ReadonlyArray<string>;
+			/** The elements of a widget around it that it, or a child it places, carries or names by a shared() handle. */
+			readonly namesElements?: ReadonlyArray<string>;
 			/** The subtree shared() definitions every rendered instance of this component starts anew. */
 			readonly startsWidgets?: ReadonlyArray<string>;
 			/** This component or one it renders has a `@pending`. */

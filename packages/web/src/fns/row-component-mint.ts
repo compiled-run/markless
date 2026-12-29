@@ -545,7 +545,7 @@ export function settledSymbol(load: (symbolId: string) => unknown): (symbolId: s
 }
 
 type EvaluatorModule = typeof import('../prerender/row-component-render.ts');
-type InstanceScopeModule = typeof import('./instance-scope.ts');
+export type InstanceScopeModule = typeof import('./instance-scope.ts');
 // Held once loaded: a settled dynamic import still yields the statement a row
 // built at the write does not have.
 let evaluatorModule: EvaluatorModule | undefined;
@@ -628,7 +628,7 @@ function rowPlaceOf({ repeat, outer }: ComponentRowInput) {
 	return rowOuter && { repeatId: authoredId ?? repeat.id, repeatOuter: (outer as SsrDataRow) ?? rowOuter() };
 }
 
-type ComponentRowInput = {
+export type ComponentRowInput = {
 	readonly surface: PrerenderDataSurface;
 	readonly parent: ResumeDomElement;
 	readonly repeat: ResumeKeyedRepeatRecord;
@@ -694,24 +694,6 @@ type RenderedComponentRow = {
 	};
 };
 
-/** Two widgets of one family can stand in a row, so an arm of it asks from its own place. */
-function rootsWithin(
-	{ enclosing, graph, repeat }: ComponentRowInput,
-	owner: PrerenderDataSurface['components'][string] | undefined,
-	rowPath: string,
-): EnclosingWidgets['roots'] {
-	const writtenInto = owner?.rowSurroundings?.[repeat.rowComponent!.rowChunkId ?? '']?.[0];
-	return writtenInto && instanceScopeModule
-		? new Map([
-				...enclosing.roots,
-				...instanceScopeModule.marklessEnclosingWidgetRoots(
-					rowPath + writtenInto,
-					instanceScopeModule.marklessGraphWidgetRegistry(graph),
-				),
-			])
-		: enclosing.roots;
-}
-
 export function renderComponentRow(input: ComponentRowInput): Awaitable<RenderedComponentRow> {
 	const rowComponent = input.repeat.rowComponent!;
 	return marklessThen(
@@ -768,9 +750,10 @@ export function renderComponentRow(input: ComponentRowInput): Awaitable<Rendered
 				}),
 				hostPrefix = ownerIdPrefix(owner.surface, rowComponent.componentName, input.repeat);
 			const roots =
-				(typeof __MARKLESS_WIDGETS__ === 'undefined' || __MARKLESS_WIDGETS__)
-					? rootsWithin(input, owner.surface.components[rowComponent.componentName], ownerPrefix + rowSegment)
-					: input.enclosing.roots;
+				((typeof __MARKLESS_WIDGETS__ === 'undefined' || __MARKLESS_WIDGETS__) &&
+					instanceScopeModule &&
+					owner.surface.components[rowComponent.componentName]?.rootsWithin?.(input, ownerPrefix + rowSegment, instanceScopeModule)) ||
+				input.enclosing.roots;
 			return marklessThen(
 				oneRowRenderAtATime(() =>
 					withOwnerComputeds(input.graph, input.registration.runtimeInput.state?.computed ?? [], deriveUnsent(input), (graphRead) => {

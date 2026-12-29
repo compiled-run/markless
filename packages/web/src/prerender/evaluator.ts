@@ -55,6 +55,7 @@ import {
 	sharedSeedPass,
 	type SharedSeedPass,
 } from './shared-seed-slot.ts';
+import type { ComponentRowInput, InstanceScopeModule } from '../fns/row-component-mint.ts';
 import { branchArmIdrefResolution } from '../ssr-data/branch-arm-idrefs.ts';
 import { asyncPlanes } from '../reconcile-plane-slot.ts';
 
@@ -146,6 +147,14 @@ export type PrerenderDataDefinition = {
 	readonly propCellId?: string | null;
 	// Where each chunk a row draws by itself stands; only where a widget or an author's id is around one.
 	readonly rowSurroundings?: Readonly<Record<string, readonly [writtenInto: string, ...edgeIds: string[]]>>;
+	// What the widgets around content drawn by itself hand down; only where such content holds a part of one.
+	readonly standsIn?: () => Promise<typeof import('../fns/stands-in.ts')>;
+	// The widgets around a row's content; only where one of them is written in the row.
+	readonly rootsWithin?: (
+		row: ComponentRowInput,
+		rowPath: string,
+		scope: InstanceScopeModule,
+	) => ReadonlyMap<string, string> | undefined;
 	// Files the ids its `edges` give, ahead of the roster; only where one of them gives any.
 	readonly fileOwnIds?: (
 		context: Pick<Parameters<SharedSeedPass>[0], 'surface' | 'readEdgeProp'>,
@@ -777,13 +786,8 @@ async function evaluatePrerenderDataSurface(
 	if (!rootName) throw new Error('MARKLESS_PRERENDER_DATA_ROOT_MISSING');
 	let sharedSeeds = marklessRosterPositionSeeds();
 	if (typeof __MARKLESS_WIDGETS__ === 'undefined' || __MARKLESS_WIDGETS__) {
-		const path = arm && graph && onPage(graph, '');
 		sharedSeeds =
-			(path &&
-				sharedSeedPass()?.standsIn?.(
-					{ surface, componentName: rootName, path, hostPath: arm.drawnAt, roots: pageGraphOf(graph!), read: (id, at) => graph!.read(id, at) },
-					sharedSeeds,
-				)) ||
+			(arm && graph && (await surface.components[rootName]?.standsIn?.())?.armStandsIn(surface, rootName, arm.drawnAt, graph, sharedSeeds)) ||
 			sharedSeeds;
 	}
 	const rendered = await evaluatePrerenderDataComponent({
@@ -937,7 +941,7 @@ const mountedInstances = new WeakMap<RuntimeGraph, Set<string>>();
 const drawnThisPass = new WeakMap<RuntimeGraph, Set<string>>();
 // Rows the browser built after the last re-render, by page-space row path: what they hold is on the page too.
 const mintedRows = new WeakMap<RuntimeGraph, Set<string>>();
-const pageGraphOf = (graph: RuntimeGraph) =>
+export const pageGraphOf = (graph: RuntimeGraph) =>
 	(graph as MarklessScopedGraph).marklessPageGraph ?? graph;
 
 export function marklessNoteMintedRow(graph: RuntimeGraph, rowSegment: string): void {
@@ -947,7 +951,7 @@ export function marklessNoteMintedRow(graph: RuntimeGraph, rowSegment: string): 
 	rows.add(rowSegment);
 }
 
-const onPage = (graph: RuntimeGraph, instancePrefix: string) =>
+export const onPage = (graph: RuntimeGraph, instancePrefix: string) =>
 	(graph as MarklessScopedGraph).marklessQualifyGraphNodeId?.(instancePrefix) ?? instancePrefix;
 
 // Per page, the instances an arm placed afresh, by page path, each with its @trys that have settled since: what one shows

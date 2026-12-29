@@ -29,6 +29,8 @@ const POSTURE_CONDITIONAL_ALLOWLIST: Readonly<Record<string, string>> = {
 		'A server build compiles client-only query variants to the plain source module, so it re-exports that module instead of shipping a second copy.',
 	"packages/bundler/src/transform.ts :: ...(environment === 'client' && demandsOverlay(compiled.runtimeDemandMap)":
 		'Client render-data registers the lazy overlay capability before CSR mount; server output excludes browser capability registration.',
+	"packages/bundler/src/transform.ts :: const laterParts = environment === 'client' ? laterPartFunctions(partsDrawnLater, record.rowSurroundings) : [];":
+		'Only the browser draws a part of a widget after the page; a server render writes the whole page, with every widget around its parts, and never looks one up.',
 	"packages/bundler/src/transform.ts :: ...(environment === 'client' ? clientBehaviorsLoader(compiled) : []),":
 		'Client render-data installs the behavior runtime loader for a module whose analysis found attach or onVisible; server output never starts behaviors.',
 	"packages/bundler/src/transform.ts :: return (environment === 'client' && module.browserRenderDataModuleSource) || module.renderDataModuleSource;":

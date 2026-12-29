@@ -60,7 +60,7 @@ export function rowSurroundings(input: {
 const authored = (chunkId: string): string =>
 	chunkId.endsWith(LISTLESS) ? chunkId.slice(0, -LISTLESS.length) : chunkId;
 
-function nestedChunkIds(slot: SemanticMarkupSlot): ReadonlyArray<string> {
+export function nestedChunkIds(slot: SemanticMarkupSlot): ReadonlyArray<string> {
 	const ids: ReadonlyArray<string | undefined> =
 		slot.kind === 'branch'
 			? slot.armTemplateIds

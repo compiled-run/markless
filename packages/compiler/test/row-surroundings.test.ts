@@ -76,3 +76,72 @@ test('a module says it starts a widget, and one that only places a widget or a p
 	const plain = await compile('src/plain.tsui', 'export default function Plain() @{ <p>One</p> }');
 	expect([await field, page, plain].map(({ runtimeDemandMaps }) => runtimeDemandMaps['plain-ssr'].widgets)).toEqual([true, undefined, undefined]);
 });
+
+/** Whether the page's component is told to look for widgets around what it draws later. */
+async function looksAround(body: string, before = '') {
+	const { moduleGraphInterface } = await field;
+	const { publicRenderModule } = await compile(
+		'src/page.tsui',
+		`import { state } from '@markless/core';
+import { Card, Help, Root } from './field.tsui';
+${before}
+export default function Page() @{
+	let open = state(false);
+	const rows = state([{ id: 'a' }]);
+	<main><button onClick={() => { open = !open; rows.push({ id: 'b' }); }}>Go</button>${body}</main>
+}`,
+		{ './field.tsui': moduleGraphInterface },
+	);
+	return publicRenderModule.componentDefinitions
+		.filter((definition) => definition.partsDrawnLater)
+		.map(({ name }) => name);
+}
+
+test.each([
+	['a part in a block, its widget around the block', '<Root>@if (open) { <Help>Bad</Help> }</Root>', ['Page']],
+	['a part in a block, its widget wherever the caller has it', '@if (open) { <Help>Bad</Help> }', ['Page']],
+	['a part in a list row', `<Root><ul>${ROWS} { <li><Help>{row.id}</Help></li> }</ul></Root>`, ['Page']],
+	['a part deeper in a block, in a card', '<Root>@if (open) { <Card><Card><Help>Bad</Help></Card></Card> }</Root>', ['Page']],
+	['a part in a block of a widget that is drawn with a block around both', '@if (open) { <Root>@if (rows.length > 1) { <Help>Bad</Help> }</Root> }', ['Page']],
+	['a widget drawn whole in a block', '@if (open) { <Root><Help>Bad</Help></Root> }', []],
+	['a widget drawn whole in a row', `<ul>${ROWS} { <li><Root><Help>{row.id}</Help></Root></li> }</ul>`, []],
+	['a block in a widget without a part', '<Root><Help>Fine</Help>@if (open) { <Card>Bad</Card> }</Root>', []],
+	['a widget with no block', '<Root><Help>Fine</Help></Root>', []],
+	['a block and no widget', '@if (open) { <Card>Bad</Card> }', []],
+])('of %s, the build says which component must look around', async (_, body, expected) => {
+	expect(await looksAround(body)).toEqual(expected);
+});
+
+test('a component between a block and the part passes the part on, and only the one with the block looks around', async () => {
+	expect(await looksAround('<Root>@if (open) { <Note /> }</Root>', 'function Note() @{ <Card><Help>Bad</Help></Card> }')).toEqual(['Page']);
+	expect(await looksAround('<Root><Note open={open} /></Root>', 'function Note({ open }: { open: boolean }) @{ <div>@if (open) { <Help>Bad</Help> }</div> }')).toEqual(['Note']);
+});
+
+test('a press names what a later part needs only when it draws that part itself', async () => {
+	const { moduleGraphInterface } = await field;
+	const { runtimeDemandMap } = await compile(
+		'src/page.tsui',
+		`import { state } from '@markless/core';
+import { Help, Root } from './field.tsui';
+
+function Note({ shown }: { shown: boolean }) @{ <Root>@if (shown) { <Help>Bad</Help> }</Root> }
+
+export default function Page() @{
+	let open = state(false);
+	let other = state(0);
+	let inner = state(false);
+	const rows = state([{ id: 'a' }]);
+	<main>
+		<button onClick={() => { open = !open; }}>Open</button>
+		<button onClick={() => { other++; }}>{other}</button>
+		<button onClick={() => { rows.push({ id: 'b' }); }}>Add</button>
+		<button onClick={() => { inner = !inner; }}>Inner</button>
+		<Root>@if (open) { <Help>Bad</Help> }<ul>@for (const row of rows; key row.id) { <li><Help>{row.id}</Help></li> }</ul></Root>
+		<Note shown={inner} />
+	</main>
+}`,
+		{ './field.tsui': moduleGraphInterface },
+	);
+	const names = runtimeDemandMap.actions.map(({ runtimeModuleIds }) => runtimeModuleIds.includes('web/fns/stands-in'));
+	expect(names).toEqual([true, false, true, true]);
+});

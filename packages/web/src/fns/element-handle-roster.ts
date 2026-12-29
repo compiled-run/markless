@@ -1,5 +1,4 @@
 import type { PrerenderDataDefinition, PrerenderDataSurface } from '../prerender/evaluator.ts';
-import type { SsrDataResidue } from '../ssr-data/renderer.ts';
 import { childSurfaceOf, placedChildOf, type PlacedChild } from '../prerender/children-projection.ts';
 import {
 	MARKLESS_WIDGET_INSTANCE_KEY,
@@ -149,35 +148,4 @@ export function fileBoundElementHandles(
 		if (!filed.has(key)) filed.set(key, true);
 	}
 	return filed;
-}
-
-/** Every shared() handle an attribute of a component, or of one it places, names. */
-export function namedElementHandlesOf(
-	surface: PrerenderDataSurface,
-	componentName: string,
-	seen: Set<PrerenderDataDefinition> = new Set(),
-	importSource?: string,
-): string[] {
-	const own = childSurfaceOf(surface, importSource);
-	const definition = own?.components[componentName];
-	if (!own || !definition || seen.has(definition)) return [];
-	seen.add(definition);
-	const named: string[] = [];
-	const note = (residue: SsrDataResidue) => {
-		if (residue.kind === 'element-handle-id') named.push(residue.handleGraphNodeId);
-		if (residue.kind === 'element-handle-id-list') named.push(...residue.handleGraphNodeIds);
-	};
-	for (const chunk of own.renderData.chunks) {
-		if (chunk.componentName !== definition.name) continue;
-		for (const slot of chunk.slots) {
-			if (slot.kind === 'attribute') note(slot.residue);
-			if (slot.kind === 'dynamic-host') for (const attribute of slot.attributeSlots) note(attribute.residue);
-		}
-	}
-	return [
-		...named.filter((handle) => handle.startsWith('shared:')),
-		...(definition.edges ?? []).flatMap((edge) =>
-			namedElementHandlesOf(own, edge.childComponentName, seen, edge.importSource),
-		),
-	];
 }

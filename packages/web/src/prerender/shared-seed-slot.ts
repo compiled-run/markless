@@ -1,4 +1,3 @@
-import type { RuntimeGraph } from '@markless/runtime';
 import { marklessSettled, type Awaitable } from '../ssr-data/awaitable.ts';
 import {
 	MARKLESS_DEFERRED_COUNT_CLOSE,
@@ -39,21 +38,6 @@ export function marklessWidgetInstanceKey(definitionId: string): string {
 	return `${MARKLESS_WIDGET_INSTANCE_KEY}|${definitionId}`;
 }
 
-export type DrawnAlone = {
-	readonly surface: PrerenderDataSurface;
-	readonly componentName: string;
-	/** The chunk drawn, when it is not the component's own root. */
-	readonly chunkId?: string;
-	/** Where the drawn content stands: its instance path, and the same place as host ids spell it. */
-	readonly path: string;
-	readonly hostPath: string;
-	/** The live widgets around it by definition id, or the live graph to ask. */
-	readonly roots: ReadonlyMap<string, string> | RuntimeGraph;
-	readonly read: PrerenderRead;
-	/** Answers a prop left as an authored expression, with the row in scope. */
-	readonly readEdgeProp?: (prop: { readonly source?: string }) => unknown;
-};
-
 /**
  * A projecting component's shared-instance seeds, which the components
  * projected into it must read before they render. Answering means running the
@@ -80,8 +64,6 @@ export type SharedSeedPass = {
 		surface: PrerenderDataSurface,
 		componentName: string,
 	) => ReadonlyArray<string> | undefined;
-	/** What the widgets around content drawn by itself would have handed down, for roots this draw does not render. */
-	standsIn?: (place: DrawnAlone, seeds?: ReadonlyMap<string, unknown>) => ReadonlyMap<string, unknown> | undefined;
 } & ((
 	context: {
 		readonly surface: PrerenderDataSurface;
