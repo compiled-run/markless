@@ -40,7 +40,7 @@ test('a custom server environment keeps its own config: the router claims only s
 			edge: { consumer: 'server' },
 			worker: { consumer: 'server', build: { rolldownOptions: { input: 'src/worker.ts' } } },
 		},
-		server: { port: 0, strictPort: false, ws: false },
+		server: { port: 0, strictPort: false, ws: false, watch: null },
 	});
 	try {
 		expectRouterOwnsOnlySsr(server, ['edge']);

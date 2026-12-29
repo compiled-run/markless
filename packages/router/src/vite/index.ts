@@ -111,6 +111,7 @@ import { updateQueryInPlace } from './query-in-place.ts';
 import { fetchFilesAtIdle } from './runtime/idle-files.ts';
 import { nitroPackagePaths } from './nitro-packages.ts';
 import { endpointMethodsModule } from './nitro-endpoint-methods.ts';
+import { responseTypeModule } from './nitro-response-type.ts';
 import { fragmentRequestModule } from './nitro-fragment-requests.ts';
 import {
 	PAGE_FETCH_ID,
@@ -989,6 +990,7 @@ function createNitroConfig(
 			fragmentRequestModule(),
 			requestContextModule(),
 			endpointMethodsModule(),
+			responseTypeModule(),
 			compressedAssetsModule(
 				nitroConfig?.compressPublicAssets !== undefined,
 				compressedAssets,

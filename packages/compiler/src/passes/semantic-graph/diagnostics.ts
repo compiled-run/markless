@@ -3263,9 +3263,20 @@ export function sharedMethodInMarkupDiagnostic(
 	instance: string,
 	method: string,
 	where: 'body' | 'markup',
-	takesValues: boolean,
+	call: { readonly runs: string } | { readonly takesValues: boolean },
 	span: SourceSpan | undefined,
 ): SemanticGraphDiagnostic {
+	const takesValues = 'takesValues' in call && call.takesValues;
+	if ('runs' in call)
+		return semanticGraphDiagnostic({
+			code: 'MARKLESS_SHARED_METHOD_IN_MARKUP',
+			title: 'A method that changes a shared() value cannot run while the page is drawn',
+			message: `${where === 'markup' ? 'Markup' : 'The component body'} calls \`${instance}.${method}\`, which does something instead of giving a value to show. It can run only in the browser.`,
+			why: 'The body and markup of a component describe what the page shows, and a server or a build may draw it before anyone opens it. A change belongs to the moment something happens in the browser.',
+			span,
+			suggestion: `To run it when the page opens, put \`attach={() => ${call.runs}}\` on an element here. To run it on a press, call it in an event handler such as \`onClick\`.`,
+			docsUrl: 'https://markless.dev/errors/MARKLESS_SHARED_METHOD_IN_MARKUP',
+		});
 	return semanticGraphDiagnostic({
 		code: 'MARKLESS_SHARED_METHOD_IN_MARKUP',
 		title: 'Markup cannot call a method of a shared() value',
