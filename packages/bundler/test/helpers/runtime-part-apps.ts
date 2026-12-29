@@ -155,6 +155,24 @@ export function App() @{
 }
 `;
 
+export const relayedCallback = `import { state } from '@markless/core';
+
+function Note({ onPick }: { onPick?: () => void }) @{
+	<p>
+		@if (onPick) { <button onClick={() => onPick?.()}>pick</button> } @else { <i>none</i> }
+	</p>
+}
+
+function Notes({ ...rest }: { onPick?: () => void }) @{
+	<section><Note {...rest} /></section>
+}
+
+export function App() @{
+	let picked = state(0);
+	<main><Notes onPick={() => (picked += 1)} /><Notes /><output>{picked}</output></main>
+}
+`;
+
 const picksFamily = `import { shared, state } from '@markless/core';
 
 export const picksState = shared(

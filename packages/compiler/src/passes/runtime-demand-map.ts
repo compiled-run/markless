@@ -501,6 +501,12 @@ function demandMapOf(
 		...(input.protocolView.keyedRepeats?.some((repeat) => repeat.rowTemplate?.propSlots)
 			? { rowPropValues: true as const }
 			: {}),
+		...(Array.isArray(input.componentEdges) &&
+		(input.componentEdges as ReadonlyArray<SemanticComponentEdge>).some((edge) =>
+			edge.props.some((prop) => prop.kind === 'callback' && prop.relays),
+		)
+			? { relayedCallbacks: true as const }
+			: {}),
 		...((input.behaviors ?? []).some((behavior) => (behavior.keyedRepeatScopeIds?.length ?? 0) > 0)
 			? { rowBehaviors: true as const }
 			: {}),

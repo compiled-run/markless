@@ -509,7 +509,7 @@ export type SemanticComponentPropBinding =
 			readonly returnsPromise?: true;
 			// A callback the compiler wrote around a prop its composer received through a props spread: the read no authored span holds.
 			readonly relayedRead?: LoweredStateRead;
-			/** The received prop such a callback hands on. */
+			/** The received prop such a callback hands on, where a component below tells whether it was given: with none received, none is handed on. */
 			readonly relays?: string;
 			// An opaque prop that is plain constant data: the render still runs the
 			// expression, and browser code reads this value instead.
@@ -625,6 +625,8 @@ export type SemanticComponentEdge = SemanticAsyncArmPlacement & {
 	/** Which arm of each enclosing @if/@switch the edge sits in, outermost first. */
 	readonly branchArms?: ReadonlyArray<SemanticBranchArm>;
 	readonly keyedRepeatScopeIds: ReadonlyArray<string>;
+	/** It hands on a callback its parent received to a child that tells whether one was given. */
+	readonly handsTestedCallback?: true;
 };
 
 // Present when the component renders inside an @try: its graph-reference props are boundary
@@ -932,6 +934,8 @@ export type ModuleGraphInterfaceArtifact = {
 			readonly calledProps?: Readonly<Record<string, number>>;
 			/** Callback props found by id, by a component that renders itself or one that hands them to it, each with the most arguments a call passes. */
 			readonly levelCallbackProps?: Readonly<Record<string, number>>;
+			/** Callback props whose absence matters, to a test or to a level's call, in this component or one it hands them to. */
+			readonly testedCallbackProps?: ReadonlyArray<string>;
 			readonly armMaterial?: ModuleGraphInterfaceArmMaterial;
 			/** The paths any code reads of each prop (an empty path reads it whole; a prop not listed is never read); absent when unknown. */
 			readonly propReads?: Readonly<Record<string, ReadonlyArray<ReadonlyArray<string>>>>;
@@ -2819,6 +2823,8 @@ export type SemanticGraphArtifact = {
 		readonly keywordSpan?: SourceSpan;
 	}>;
 	readonly branchSites: ReadonlyArray<SemanticBranchSite>;
+	/** Per component, the callback props its tests and computeds read as values: each reads the id its caller handed it. */
+	readonly callbackTests?: Readonly<Record<string, ReadonlyArray<string>>>;
 	/** What code can read of each async value a component settles; the served payload carries only that. Omitted when the module has none. */
 	readonly servedValueReads?: ReadonlyArray<SemanticServedValueRead>;
 	readonly markup: SemanticMarkupArtifact;
@@ -3344,8 +3350,6 @@ export type PlannedSymbol =
 			readonly kind: 'callback-prop';
 			readonly componentEdgeId: string;
 			readonly propName: string;
-			/** The received prop a callback the compiler wrote hands on. */
-			readonly relays?: string;
 			/** Planned for a prop's `handlerValue`, not a function the author passed. */
 			readonly answersValue?: true;
 			readonly source: string;
@@ -3741,6 +3745,8 @@ export type CaptureSlot = {
 	readonly propName?: string;
 	/** An attach behavior calls this prop, or passes it to a call that may. */
 	readonly mayCall?: true;
+	/** A computed finds a callback here by its id, and reads the prop itself for a plain value alone. */
+	readonly toldById?: true;
 	/** A callback prop of a component that renders itself: each level finds the one it was given in its own props. */
 	readonly levelCallback?: true;
 	/** The slot's component is exported: its uses in this file are not all of them, and another module's passes its own value. */
@@ -4084,6 +4090,8 @@ export type RuntimeDemandMapArtifact = {
 	readonly nestedRowCollections?: true;
 	/** A component in a `@for` row of this module is handed a value that also reads page state, so the app's browser runtime must compare such values; absent otherwise. */
 	readonly rowPropValues?: true;
+	/** A component of this module hands on a callback it may not have received to one that tells the difference; absent otherwise. */
+	readonly relayedCallbacks?: true;
 	/** An element in a `@for` row of this module has `attach`, so the app's browser runtime must run row behaviors; absent otherwise. */
 	readonly rowBehaviors?: true;
 	/** An `@if`, `@switch` or `@try` arm of this module that the browser renders holds a component that seeds a `shared()` instance, so the parts rendered with it must read that seed; absent otherwise. */
