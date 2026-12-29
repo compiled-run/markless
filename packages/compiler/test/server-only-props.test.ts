@@ -439,3 +439,44 @@ export default function Page({ http }: any) @{
 	expect(advice).toContain('`api/`');
 	expect(advice).not.toContain('state(');
 });
+
+const page = (markup: string, body = '') => `
+import { state } from '@markless/core';
+
+export default function Members({ http }: { http: { locals: { staff?: string } } }) @{
+	${body}
+	<main>${markup}</main>
+}
+`;
+
+test.each([
+	['an @if', '@if (http.locals.staff) { <p>Members only content</p> } @else { <p>Members only</p> }', 'the @if of its markup', 'http.locals.staff', '@if'],
+	['an @if with an operator', '@if (!http.locals.staff) { <p>Sign in</p> }', 'the @if of its markup', '!http.locals.staff', '@if'],
+	['a text', '<p>{http.locals.staff}</p>', 'its markup', 'http.locals.staff', 'http.locals.staff'],
+	['a text with an operator', "<p>{http.locals.staff ?? 'nobody'}</p>", 'its markup', "http.locals.staff ?? 'nobody'", "http.locals.staff ?? 'nobody'"],
+	['a text in an arm that state opens', '@if (open) { <p>{http.locals.staff}</p> }<button onClick={() => (open = !open)}>Open</button>', 'its markup', 'http.locals.staff', 'http.locals.staff', 'let open = state(false);'],
+])('%s that reads a server-only prop gets one error, and its advice compiles', async (_, markup, place, read, at, body = '') => {
+	const source = page(markup, body);
+	const { diagnostics } = await serverOnlyDiagnostics(source);
+
+	expect(diagnostics).toHaveLength(1);
+	const [{ message, primarySpan, suggestions }] = diagnostics as [(typeof diagnostics)[number]];
+	expect(message).toContain(`in ${place}: \`${read}\``);
+	expect(source.slice(primarySpan!.start, primarySpan!.end)).toBe(at);
+
+	const copy = `let value = state(${read});`;
+	expect(suggestions?.[0]?.message).toContain(copy.slice(0, -1));
+	const advised = page(markup.replace(read, 'value'), `${body}${copy}`);
+	const { compiled } = await serverOnlyDiagnostics(advised);
+	expect(collectTsrxModuleDiagnostics(compiled)).toEqual([]);
+});
+
+test('a condition that also reads state is not offered as one copy', async () => {
+	const { diagnostics } = await serverOnlyDiagnostics(
+		page('@if (open && http.locals.staff) { <p>x</p> }<button onClick={() => (open = !open)}>Open</button>', 'let open = state(false);'),
+	);
+
+	expect(diagnostics).toHaveLength(1);
+	expect(diagnostics[0]!.message).toContain('`open && http.locals.staff`');
+	expect(diagnostics[0]!.suggestions?.[0]?.message).toContain('state(http.someField)');
+});
