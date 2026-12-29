@@ -82,7 +82,7 @@ import {
 	linkBridgeModulePath,
 } from './link-bridge-module.ts';
 import { requestFailed } from './failed-request.ts';
-import { documentHandlersMessage } from './document-handlers.ts';
+import { DOCUMENT_STORAGE_ADVICE, documentHandlersMessage } from './document-handlers.ts';
 import { fetchFilesAtIdle } from './idle-files.ts';
 import {
 	answerAskedValues,
@@ -1297,7 +1297,7 @@ function assertDocumentStorageFree(output: RenderOutput | undefined): void {
 	if (storage.length === 0) return;
 	const keys = storage.map((record) => record.key).join(', ');
 	throw new Error(
-		`MARKLESS_ROUTER_DOCUMENT_STORAGE_UNSUPPORTED: the document declares storage cells (${keys}), but the router serves only the document's HTML, so their state payload never reaches the browser and they can never resume. Declare storage() at module scope in a component the page renders instead.`,
+		`MARKLESS_ROUTER_DOCUMENT_STORAGE_UNSUPPORTED: the document uses storage() (${keys}), but the router serves only the document's HTML and never wires it in the browser, so a saved value would never be read there. ${DOCUMENT_STORAGE_ADVICE}`,
 	);
 }
 

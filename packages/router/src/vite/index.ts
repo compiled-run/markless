@@ -98,6 +98,7 @@ import { listenForLinkIntent } from './link-intent.ts';
 import {
 	documentHandlerError,
 	documentHasTitle,
+	documentStorageWarning,
 	documentHeadCarriesText,
 	documentNavigationFor,
 } from './document-navigation.ts';
@@ -1252,6 +1253,7 @@ function virtualModulesPlugin(
 	let scope = '';
 	let serving = false;
 	let pagesBase = '/';
+	let warnedDocument: string | undefined;
 
 	return {
 		name: 'markless-router:routes',
@@ -1365,7 +1367,16 @@ function virtualModulesPlugin(
 				if (id.startsWith(`\0${COMPILED_RECORDS_ID}`))
 					return `export default ${routePreloads.compiledRecords ? `JSON.parse(${JSON.stringify(routePreloads.compiledRecords)})` : 'undefined'};`;
 				if (id.startsWith(`\0${ROUTER_OPTIONS_ID}`)) {
-					return routerOptionsSource(options, root, (file) => this?.addWatchFile?.(file));
+					return routerOptionsSource(
+						options,
+						root,
+						(file) => this?.addWatchFile?.(file),
+						(warning) => {
+							// Every environment loads these options; an edit in dev warns anew.
+							if (warning && warning !== warnedDocument) this?.warn?.(warning);
+							warnedDocument = warning;
+						},
+					);
 				}
 			},
 		},
@@ -1475,6 +1486,7 @@ async function routerOptionsSource(
 	options: MarklessRouterOptions,
 	root: string,
 	watch: (file: string) => void,
+	warn: (warning: string | undefined) => void,
 ): Promise<string> {
 	const documentFile = join(root, DOCUMENT_FILE);
 	const documentSource = await textOf(documentFile);
@@ -1482,6 +1494,7 @@ async function routerOptionsSource(
 	if (documentSource !== undefined) watch(documentFile);
 	const handlerError = documentHandlerError(documentSource, documentFile);
 	if (handlerError) throw new Error(handlerError);
+	warn(documentStorageWarning(documentSource, DOCUMENT_FILE));
 	return [
 		'export const routerMode = "path";',
 		`export const documentNavigation = ${JSON.stringify(documentNavigationFor(documentSource))};`,
