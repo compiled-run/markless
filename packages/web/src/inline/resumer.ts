@@ -155,6 +155,8 @@ export type InlineResumerSourceVariants = {
 	readonly globalRelay?: string;
 	/** The drag data function, minified. */
 	readonly dragData?: string;
+	/** The function that serves a pointer capture asked for after the pointer lifted, minified. */
+	readonly lateCapture?: string;
 	/** The capture of events that land before the boot, minified. */
 	readonly earlyCapture?: string;
 	/** What cancels such an event as its handler would, minified. */

@@ -191,12 +191,12 @@ export function App() @{
 	// `onClick` and `tone` are taken out on the way and `title` is overwritten there.
 	expect(
 		result.protocolView?.events.map(({ hostNodeId, eventName }) => [hostNodeId, eventName]),
-	).toEqual([['c0:c0:c0:h0', 'keydown']]);
+	).toEqual([['c0:c1:c0:h0', 'keydown']]);
 	expect(
 		result.protocolView?.domUpdates.flatMap(({ hostNodeId, target }) =>
 			target && 'name' in target ? [[hostNodeId, target.name]] : [],
 		),
-	).toEqual([['c0:c0:c0:h0', 'aria-label']]);
+	).toEqual([['c0:c1:c0:h0', 'aria-label']]);
 });
 
 test('a spread of another object, and a component that places itself, hand nothing on', async () => {

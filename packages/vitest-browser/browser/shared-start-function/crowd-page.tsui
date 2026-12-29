@@ -1,0 +1,14 @@
+import { crowd } from './crowd.tsui';
+
+export default function CrowdPage() @{
+	<main>
+		<button onClick={() => crowd.join()}>join</button>
+		<p data-folk>{crowd.folk.map((one) => one.spot).join()}</p>
+		<p data-names>{crowd.names.join()}</p>
+		<ul>
+			@for (const one of crowd.folk; key one.spot) {
+				<li>{one.spot}</li>
+			}
+		</ul>
+	</main>
+}

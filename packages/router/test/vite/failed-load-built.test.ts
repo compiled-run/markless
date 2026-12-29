@@ -24,13 +24,13 @@ afterAll(async () => {
 	if (root) await rm(root, { recursive: true, force: true });
 });
 
-test.each(FAILED_LOAD_PAGES)('/%s writes its failure to the log once, with the address and the stack', async (page) => {
+test.each(FAILED_LOAD_PAGES)('/%s writes its failure to the log once, with the page and the stack', async (page) => {
 	const response = await fetch(`${server!.origin}/${page}?from=mail`);
 	expect(response.status).toBe(200);
 	const html = await response.text();
 	expect(html).not.toContain('__MARKLESS_DEV_ERROR__');
 	if (page.startsWith('caught')) expect(html).toContain('<p id="failed">Try later</p>');
 	const [address, stack] = await loggedFailure(server!.output, page);
-	expect(address).toContain(`a load failed on /${page}?from=mail: Error: The orders are gone`);
+	expect(address).toContain(`a load failed on /${page}: Error: The orders are gone`);
 	expect(stack).toMatch(/^\s+at .*:\d+:\d+/);
 });

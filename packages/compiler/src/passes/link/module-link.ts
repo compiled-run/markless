@@ -27,7 +27,7 @@ import type {
 	SymbolResolverModuleInput,
 } from '../../artifacts.ts';
 import { MARKLESS_SOURCE_ID } from '../../source-files.ts';
-import { protocolInstanceSegment } from '@markless/serializer';
+import { componentEdgeHostSegment } from '../../component-edge-instance.ts';
 import { computeLinkedInterfaces } from './interface-link.ts';
 
 export const MODULE_LINK_PASS_ID = 'module-link';
@@ -515,11 +515,10 @@ function rowFreePieces(
 	componentEdgePath: ReadonlyArray<string>,
 	{ componentComposition, componentEdgeInstancePaths }: CaptureAnalysisArtifact,
 ): NonNullable<BoundSymbolResolverRow['rowPieces']> {
-	const parents = componentComposition?.edgeParents ?? {};
+	const edges = Object.keys(componentComposition?.edgeParents ?? {}).map((id) => ({ id }));
 	return componentEdgePath.map((edgeId) => {
-		const siblings = Object.keys(parents).filter((id) => parents[id] === parents[edgeId]);
 		const placed = componentEdgeInstancePaths?.find((edge) => edge.componentEdgeId === edgeId);
-		return [protocolInstanceSegment(siblings.indexOf(edgeId)), placed?.instancePath ?? '', 0] as const;
+		return [componentEdgeHostSegment({ id: edgeId }, edges), placed?.instancePath ?? '', 0] as const;
 	});
 }
 

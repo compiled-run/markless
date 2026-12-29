@@ -20,15 +20,15 @@ export function lowerRouteAnchors(
 	const problems: CodeDiagnostic[] = [];
 	const lowered = files.map((file) => {
 		if (!file.name.endsWith('.tsui')) return file;
-		let ast: ReturnType<typeof parseSource>['program'];
+		let parsed: ReturnType<typeof parseSource>;
 		try {
-			ast = parseSource(file.code, file.name).program;
+			parsed = parseSource(file.code, file.name);
 		} catch {
 			// A file that does not parse is the compiler's to report, with its line.
 			return file;
 		}
 		try {
-			const code = transformAnchorSource(file.code, ast, patterns);
+			const code = transformAnchorSource(file.code, parsed, patterns);
 			return code === file.code ? file : { name: file.name, code };
 		} catch (error) {
 			problems.push({ file: file.name, line: 0, column: 0, message: messageOf(error) });
