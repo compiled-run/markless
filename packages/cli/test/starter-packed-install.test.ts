@@ -1,4 +1,3 @@
-import { spawn } from 'node:child_process';
 import { existsSync } from 'node:fs';
 import {
 	cp,
@@ -12,24 +11,20 @@ import {
 	writeFile,
 } from 'node:fs/promises';
 import { availableParallelism, tmpdir } from 'node:os';
-import { delimiter, dirname, join, resolve } from 'pathe';
+import { join } from 'pathe';
 import { afterAll, beforeAll, expect, test } from 'vitest';
 import { RELEASED_ELSEWHERE, releasePackages } from '../../../scripts/release/release-packages.mjs';
 import { STARTER_CHOICES, type Starter } from '../src/index.ts';
 import { addHostPages, checkEveryHost } from '../../router/test/support/every-host.ts';
 import { startBuiltServer } from '../../../scripts/test-utils/built-server.ts';
-import { servePackedRegistry, type PackedPackage } from './support/packed-registry.ts';
+import { servePackedRegistry } from './support/packed-registry.ts';
+import { pack, repoRoot, run as runWith, STEP_TIMEOUT_MS, succeed, visitorEnv as visitorEnvOf, type Run } from './support/packed-visitor.ts';
 import { startWeight } from './support/start-weight.ts';
 
 // Packs every release package, then follows a visitor: create each starter, install again, add a package, run every script.
 const enabled = process.env.MARKLESS_STARTER_INSTALL === '1';
 
-const repoRoot = resolve(import.meta.dirname, '../../..');
-const pnpm12 = join(repoRoot, 'scripts/pnpm-12/node_modules/.bin/pnpm');
-const STEP_TIMEOUT_MS = 300_000;
-
 type Manager = 'npm' | 'pnpm' | 'bun';
-type Run = { readonly status: number | null; readonly output: string };
 
 const ADD: Record<Manager, string> = { npm: 'install', pnpm: 'add', bun: 'add' };
 
@@ -38,85 +33,9 @@ let version = '';
 let registry: Awaited<ReturnType<typeof servePackedRegistry>> | undefined;
 let releaseDay: Awaited<ReturnType<typeof servePackedRegistry>> | undefined;
 
-// A visitor's shell: none of the variables or binaries this test's own package manager and vitest add.
-function visitorEnv(): NodeJS.ProcessEnv {
-	const env = Object.fromEntries(
-		Object.entries(process.env).filter(
-			([name]) => !/^(npm_|pnpm_|bun_|vp_|vite|node_env$|node_path$|test$|path$)/i.test(name),
-		),
-	);
-	const path = (process.env.PATH ?? '')
-		.split(delimiter)
-		.filter((dir) => !resolve(dir).startsWith(`${repoRoot}/`));
-	return {
-		...env,
-		// pnpm 12 first on PATH, so the app's scripts that call pnpm get the same one.
-		PATH: [dirname(pnpm12), ...path].join(delimiter),
-		CI: '',
-		NO_COLOR: '1',
-		FORCE_COLOR: '0',
-		npm_config_registry: registry!.url,
-		pnpm_config_registry: registry!.url,
-		// npx and bun reuse a cached package by name and version, which would be the published one.
-		npm_config_cache: join(root, 'npm-cache'),
-		pnpm_config_cache_dir: join(root, 'pnpm-cache'),
-		BUN_INSTALL_CACHE_DIR: join(root, 'bun-cache'),
-	};
-}
-
-function run(
-	command: string,
-	args: readonly string[],
-	cwd: string,
-	env: NodeJS.ProcessEnv = visitorEnv(),
-): Promise<Run> {
-	return new Promise((done, fail) => {
-		const child = spawn(command, args, {
-			cwd,
-			env,
-			stdio: ['ignore', 'pipe', 'pipe'],
-			// npm, pnpm and bun are .cmd files on Windows, which only a shell starts.
-			shell: process.platform === 'win32',
-			timeout: STEP_TIMEOUT_MS,
-		});
-		let output = '';
-		child.stdout.on('data', (chunk) => (output += chunk));
-		child.stderr.on('data', (chunk) => (output += chunk));
-		child.on('error', fail);
-		child.on('close', (status) => done({ status, output }));
-	});
-}
-
-async function succeed(step: string, running: Promise<Run>): Promise<Run> {
-	const result = await running;
-	expect(result.status, `${step}\n${result.output}`).toBe(0);
-	return result;
-}
-
-async function pack(destination: string): Promise<PackedPackage[]> {
-	const packed: PackedPackage[] = [];
-	for (const entry of releasePackages()) {
-		await succeed(
-			`pack ${entry.name}`,
-			run('pnpm', ['pack', '--pack-destination', destination], entry.packageDir, process.env),
-		);
-		const file = `${entry.name.replace('@', '').replace('/', '-')}-${entry.version}.tgz`;
-		const files = await readdir(destination);
-		if (!files.includes(file)) throw new Error(`no tarball for ${entry.name} in ${files}`);
-		const tarball = join(destination, file);
-		const { output } = await succeed(
-			`read ${file}`,
-			run('tar', ['-xOzf', tarball, 'package/package.json'], destination, process.env),
-		);
-		packed.push({
-			name: entry.name,
-			version: entry.version,
-			manifest: JSON.parse(output),
-			tarball,
-		});
-	}
-	return packed;
-}
+const visitorEnv = () => visitorEnvOf(registry!.url, root);
+const run = (command: string, args: readonly string[], cwd: string, env = visitorEnv()): Promise<Run> =>
+	runWith(command, args, cwd, env);
 
 beforeAll(async () => {
 	if (!enabled) return;

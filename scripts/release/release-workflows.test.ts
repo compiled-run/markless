@@ -160,6 +160,20 @@ describe('release.yml mode=cut', () => {
 		);
 	});
 
+	test('starts the Vite range check on the release commit, never waits for it, and links it in the release', () => {
+		const start = step(cut, 'Start the Vite range check on the release commit');
+		expect(start.if).toBe("inputs.mode == 'cut' && steps.cut.outputs.resumed != 'true'");
+		expect(start.env!.SHA).toBe('${{ steps.cut.outputs.sha }}');
+		expect(start.run).toContain('gh workflow run vite-range.yml --ref main -f ref="$SHA" -f gate=release');
+		expect(start.run).toContain('Vite range on ${SHA} (release gate)');
+		expect(start.run).not.toMatch(/exit 1|set -e[a-z]*o? pipefail\n/u);
+		expect(cut.steps.map((candidate) => candidate.run ?? '').join('\n')).not.toContain('steps.vite-range');
+		expect(cut.needs).toBeUndefined();
+		const link = step(announce, 'Link the Vite range run in the release notes');
+		expect(link.env!.RUN_ID).toBe('${{ needs.cut.outputs.vite_range_run }}');
+		expect(names(announce).indexOf(link.name)).toBeLessThan(names(announce).indexOf('Create the GitHub Release'));
+	});
+
 	test('reports the nightly screen readers on a commit the release contains before pushing anything', () => {
 		const gate = step(
 			cut,
