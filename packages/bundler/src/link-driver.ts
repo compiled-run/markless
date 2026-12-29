@@ -37,6 +37,7 @@ import {
 	moduleLinkResolutionKey,
 	planDelegateChildren,
 	planLinkedModuleChildren,
+	republishedClaimSources,
 	uniqueLinkedModuleChildren,
 } from '@markless/compiler';
 import { isMarklessSourceFile } from '@markless/compiler/source-files';
@@ -592,26 +593,43 @@ function firstLoadSource(
  * start compiling in. Callers must invoke this with no further await before the
  * read: the registry state it settles is the state the read sees. Returns the
  * child sources that could not be awaited because they are blocked on the parent.
+ *
+ * With `sourceForModuleId` it also covers the files whose claims the children
+ * pass up, which linking imported symbols reads as well.
  */
 export async function awaitChildClaimPublications(
 	metadata: ModuleMetadataRegistry,
 	children: ReadonlyArray<LinkedModuleChildResolution>,
 	environment: MarklessEnvironment,
+	sourceForModuleId?: (moduleId: string) => string,
 ): Promise<Set<string>> {
+	// Asked again on every pass: a child that publishes meanwhile can pass up other claims.
+	const reads = () =>
+		children.flatMap((child) => {
+			const passedUp = sourceForModuleId
+				? republishedClaimSources(child.source, {
+						captureMetadataForSource: (source) => metadata.captureMetadataForSource(source),
+						sourceForModuleId,
+					})
+				: [];
+			return [child.source, ...passedUp].map((source) => ({
+				source,
+				waiter: pathname(child.parent),
+			}));
+		});
 	// Waiting on one child lets a sibling of another start, so the pass repeats until none waits.
 	for (let waited = true; waited;) {
 		waited = false;
-		for (const child of children) {
-			const waiter = pathname(child.parent);
-			if (!metadata.claimsStillPublishing(environment, child.source, waiter)) continue;
+		for (const { source, waiter } of reads()) {
+			if (!metadata.claimsStillPublishing(environment, source, waiter)) continue;
 			waited = true;
-			await metadata.awaitSourceClaimsPublished(environment, child.source, waiter);
+			await metadata.awaitSourceClaimsPublished(environment, source, waiter);
 		}
 	}
 	return new Set(
-		children
-			.filter((child) => metadata.waitsOn(environment, child.source, pathname(child.parent)))
-			.map((child) => child.source),
+		reads()
+			.filter(({ source, waiter }) => metadata.waitsOn(environment, source, waiter))
+			.map(({ source }) => source),
 	);
 }
 
