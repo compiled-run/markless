@@ -443,7 +443,7 @@ export default function Page({ http }: any) @{
 const page = (markup: string, body = '') => `
 import { state } from '@markless/core';
 
-export default function Members({ http }: { http: { locals: { staff?: string } } }) @{
+export default function Members({ http }: { http: { locals: { staff?: string; orders: { id: number; open: boolean }[] } } }) @{
 	${body}
 	<main>${markup}</main>
 }
@@ -454,6 +454,8 @@ test.each([
 	['an @if with an operator', '@if (!http.locals.staff) { <p>Sign in</p> }', 'the @if of its markup', '!http.locals.staff', '@if'],
 	['a text', '<p>{http.locals.staff}</p>', 'its markup', 'http.locals.staff', 'http.locals.staff'],
 	['a text with an operator', "<p>{http.locals.staff ?? 'nobody'}</p>", 'its markup', "http.locals.staff ?? 'nobody'", "http.locals.staff ?? 'nobody'"],
+	['an @for', '<ul>@for (const order of http.locals.orders; key order.id) { <li>{order.id}</li> }</ul>', 'an @for of its markup', 'http.locals.orders', 'http.locals.orders'],
+	['an @for over some of a list', '<ul>@for (const order of http.locals.orders.filter((order) => order.open); key order.id) { <li>{order.id}</li> }</ul>', 'an @for of its markup', 'http.locals.orders.filter((order) => order.open)', 'http.locals.orders.filter((order) => order.open)'],
 	['a text in an arm that state opens', '@if (open) { <p>{http.locals.staff}</p> }<button onClick={() => (open = !open)}>Open</button>', 'its markup', 'http.locals.staff', 'http.locals.staff', 'let open = state(false);'],
 ])('%s that reads a server-only prop gets one error, and its advice compiles', async (_, markup, place, read, at, body = '') => {
 	const source = page(markup, body);

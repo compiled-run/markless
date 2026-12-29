@@ -278,10 +278,10 @@ export function collectKeyedRepeat(node: JSXForExpression, state: WalkState): nu
 		collectionSource: evaluatedSource,
 		...(written?.definitions.length ? { writtenCollectionSource: collectionSource } : {}),
 		...(NATIVE_FACTS && state.nativeFacts
-			? {
-					collectionExpression: nativeCollectors(state.nativeFacts).expression(collectionNode),
-					...(collectionSpan ? { collectionSpan } : {}),
-				}
+			? { collectionExpression: nativeCollectors(state.nativeFacts).expression(collectionNode) }
+			: {}),
+		...(collectionSpan && ((NATIVE_FACTS && state.nativeFacts) || state.serverOnlyProps.length > 0)
+			? { collectionSpan }
 			: {}),
 		...(collection
 			? {

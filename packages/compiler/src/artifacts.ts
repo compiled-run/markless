@@ -1439,7 +1439,7 @@ export type SemanticKeyedRepeat = {
 	readonly collectionPath: ReadonlyArray<string>;
 	/** The collection as a tree (native builds only). */
 	readonly collectionExpression?: SemanticExpression;
-	/** Where the collection is written, which finds it when no row element does (native builds only). */
+	/** Where the collection is written, which finds it when no row element does (native builds, and pages with server-only props). */
 	readonly collectionSpan?: SourceSpan;
 	readonly keySource: string;
 	// Empty means the item ITSELF is the key (`key row`), which a list of scalars
@@ -1813,7 +1813,10 @@ export type CompoundAssignmentOperator = Exclude<AssignmentOperator, '='>;
 export type PlainValue = { readonly value?: string | number | boolean | null };
 
 export type SemanticStateWrite = {
+	/** The path written, without the casts, `!` and parentheses the code may put in it. */
 	readonly target: string;
+	/** The target as the code spells it, where that differs. */
+	readonly authoredTarget?: string;
 	readonly sharedDefinitionId?: string;
 	readonly targetSpan?: SourceSpan;
 	readonly writeScope?: 'component' | 'handler' | 'helper' | 'computed' | 'module';
@@ -1857,7 +1860,8 @@ export type SemanticStateWrite = {
  *   enclosing state array (`row.seats` inside `for (const row of rows)`).
  * - `untracked`: state reached in a way no graph path can name.
  */
-export type SemanticWriteThrough =
+/** `warns`: builds passed over this shape before it was followed, so where it cannot be written the build only warns. */
+export type SemanticWriteThrough = { readonly warns?: true } & (
 	| { readonly kind: 'local'; readonly local: string }
 	| {
 			readonly kind: 'path';
@@ -1885,12 +1889,14 @@ export type SemanticWriteThrough =
 				| 'map-entry'
 				| 'nested-element'
 				| 'nested-unknown'
+				| 'object-member'
 				| 'reassigned'
 				| 'row-item';
 			readonly source: string;
 			/** `enclosing-rebound`: the enclosing loop name that no longer holds its element at the write. */
 			readonly enclosingLocal?: string;
-	  };
+	  }
+);
 
 /** A local holding an element of an enclosing array, and the path from it to the next array in, outermost first. */
 export type EnclosingWriteElement = {
