@@ -5,6 +5,7 @@ export const RUNTIME_PARTS = {
 	rowPropValues: '__MARKLESS_ROW_PROP_VALUES__',
 	relayedCallbacks: '__MARKLESS_RELAYED_CALLBACKS__',
 	rowBehaviors: '__MARKLESS_ROW_BEHAVIORS__',
+	rowHandles: '__MARKLESS_ROW_HANDLES__',
 	freshSharedSeeds: '__MARKLESS_FRESH_SHARED_SEEDS__',
 	unbuiltRows: '__MARKLESS_UNBUILT_ROWS__',
 	armWidgets: '__MARKLESS_ARM_WIDGETS__',
