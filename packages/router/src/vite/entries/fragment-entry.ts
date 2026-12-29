@@ -1766,7 +1766,8 @@ export async function navigate(
 	if (
 		mode !== 'traverse' &&
 		!samePath &&
-		(!focus || focus === d.body || (focus === pressed && !focus.matches(TYPED_IN)))
+		// A link the layout keeps has done its work; any other control it keeps stays in use.
+		(!focus || focus === d.body || (focus === pressed && focus.matches('a')))
 	)
 		startTabAt(d, target);
 	if (state.shown !== leaving.key) announcePage(d, leaving.name);
@@ -1837,8 +1838,6 @@ export function reread(d: Document): void {
 			.catch(reportAsync);
 	}
 }
-
-const TYPED_IN = 'input,textarea,select,[contenteditable]';
 
 function hashTarget(d: Document, url: URL): Element | null {
 	try {
