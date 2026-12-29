@@ -554,20 +554,24 @@ export function createViteHmr(options: ViteHmrOptions) {
 				endHotUpdatePass();
 			}
 		},
-		fileAdded: (file: string) => fileListingChanged(file, 'create'),
-		fileRemoved: (file: string) => fileListingChanged(file, 'delete'),
+		fileAdded: (file: string) => unreportedChange(file, 'create'),
+		fileRemoved: (file: string) => unreportedChange(file, 'delete'),
+		fileEdited: (file: string) => unreportedChange(file, 'update'),
 	};
 
-	// What Vite does once its watcher reports a file added or removed, for one it has not reported.
-	async function fileListingChanged(file: string, event: 'create' | 'delete') {
+	// What Vite does once its watcher reports a file added, removed or saved, for one it has not reported.
+	async function unreportedChange(file: string, event: HotUpdateOptions['type']) {
 		const environment = server?.environments?.[options.clientEnvironment];
 		if (!server || !environment) return;
 		for (const { moduleGraph, pluginContainer } of Object.values(server.environments)) {
 			await pluginContainer.watchChange(file, { event });
 			if (event === 'delete') moduleGraph.onFileDelete(file);
+			if (event === 'update') moduleGraph.onFileChange(file);
 		}
 		// A reload told to the tab that is asking for the page would cancel its request.
-		await followEdit(server, environment, event, file, (target, ctx) => refreshEdit(target, ctx, false));
+		const refresh = (target: DevEnvironment, ctx: HotUpdateOptions) => refreshEdit(target, ctx, false);
+		// The late report of a save still has to tell the other tabs, so it may not pass for a repeat.
+		await followEdit(server, environment, event, file, refresh, event !== 'update');
 	}
 
 	function loadedOrInvalid(environments: Iterable<DevEnvironment>, file: string) {
@@ -655,7 +659,8 @@ export function createViteHmr(options: ViteHmrOptions) {
 		environment: DevEnvironment,
 		type: HotUpdateOptions['type'],
 		path: string,
-		update = runHotUpdate,
+		update: (environment: DevEnvironment, ctx: HotUpdateOptions) => Promise<unknown> = runHotUpdate,
+		skipsRepeats = true,
 	) {
 		const file = normalizePath(path);
 		const ctx: HotUpdateOptions = {
@@ -672,7 +677,7 @@ export function createViteHmr(options: ViteHmrOptions) {
 		};
 		beginHotUpdatePass();
 		try {
-			if (!(await options.repeatsEdit?.(ctx))) await update(environment, ctx);
+			if (!skipsRepeats || !(await options.repeatsEdit?.(ctx))) await update(environment, ctx);
 		} catch (error) {
 			nextServer.config.logger.error(String(error));
 		} finally {

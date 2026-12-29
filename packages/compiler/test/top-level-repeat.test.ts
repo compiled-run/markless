@@ -95,3 +95,29 @@ test('placing a component with top-level rows inside another component is refuse
 		expect(refusals[0]?.primarySpan).toBeDefined();
 	}
 });
+
+const listSource = (module: string, body: string, list: string) => `
+import { state } from '@markless/core';
+${module}
+export default function Days() @{
+	${body}
+	<ul>@for (const day of ${list}) { <li>{day}</li> }</ul>
+}
+`;
+const keyMessage = async (module: string, body: string, list: string) =>
+	errors(await compile('src/days.tsui', listSource(module, body, list))).find((entry) => entry.code === 'MARKLESS_REPEAT_KEY_REQUIRED')?.message;
+
+test.each([
+	['a constant of the file', "const days = ['Mon'];", '', 'days'],
+	['a constant of the component', '', "const days = ['Mon'];", 'days'],
+	['a list written in place', '', '', '[1, 2, 3]'],
+	['an imported list', "import { days } from './days.ts';", '', 'days'],
+])('a @for without a key over %s is not called reactive', async (_name, module, body, list) => {
+	const message = await keyMessage(module, body, list);
+	expect(message).toContain('has no key');
+	expect(message).not.toContain('reactive');
+});
+
+test('a @for without a key over state says that the state changes', async () => {
+	expect(await keyMessage('', "let days = state(['Mon']);", 'days')).toContain('repeats reactive state');
+});

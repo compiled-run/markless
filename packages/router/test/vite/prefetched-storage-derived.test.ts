@@ -51,6 +51,28 @@ export default function Reader() @{
 	</ul>
 }
 `,
+	'pages/made/index.tsui': `import { storage } from '@markless/core';
+import { navigate } from '@markless/router';
+
+export default function Make() @{
+	let made = storage('made', 'nothing');
+
+	<main>
+		<button onClick={() => { made = 'by-navigate'; void navigate('/made/open?by=navigate'); }}>navigate</button>
+		<button onClick={() => { made = 'by-address'; location.href = '/made/open?by=address'; }}>address</button>
+		<button onClick={() => { made = 'by-form'; document.forms[0]!.requestSubmit(); }}>form</button>
+		<form action="/made/open"><input type="hidden" name="by" value="form" /></form>
+	</main>
+}
+`,
+	'pages/made/open.tsui': `import { storage } from '@markless/core';
+
+export default function Open() @{
+	let made = storage('made', 'nothing');
+
+	<h1>{made}</h1>
+}
+`,
 	'pages/bag/index.tsui': `import { storage } from '@markless/core';
 import { Link } from '@markless/router';
 
@@ -189,4 +211,29 @@ test('a page served with the fallback derives its list from the value saved only
 		await page.goto('/prefetched/reader');
 		await expect.poll(() => page.locator('li').allTextContents()).toEqual(['a', 'b']);
 	});
+});
+
+test.each(['navigate', 'address', 'form'])('a value written just before a page is asked for by %s is in the request', async (by) => {
+	const context = await browser.newContext({ baseURL: app.origin });
+	try {
+		const page = await context.newPage();
+		// What the cookies hold as the router's own request leaves: the network reads them a moment later.
+		await page.addInitScript(() => {
+			const send = window.fetch;
+			window.fetch = (...request) => {
+				if (String(request[0]).includes('by=')) document.documentElement.dataset.asked = document.cookie;
+				return send(...request);
+			};
+		});
+		await page.goto('/made');
+		await page.waitForLoadState('networkidle');
+		const asked = page.waitForRequest((request) => request.url().includes(`by=${by}`));
+		await page.getByRole('button', { name: by }).click();
+		expect((await (await asked).allHeaders()).cookie).toContain(`markless-made=by-${by}`);
+		await expect.poll(() => page.locator('h1').textContent()).toBe(`by-${by}`);
+		if (by === 'navigate')
+			expect(await page.evaluate(() => document.documentElement.dataset.asked)).toContain('markless-made=by-navigate');
+	} finally {
+		await context.close();
+	}
 });

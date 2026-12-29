@@ -46,18 +46,42 @@ export function createStoragePlane(input: {
 		adoptedByPage.get(records) ?? new Map(records.map((record) => [record.graphNodeId, null] as const));
 	let phase =
 		records.length > 0 && typeof globalThis.document?.addEventListener === 'function' ? CURRENT : DISPOSED;
+	// Saved inside the write: a request the handler starts next carries the cookie, before the page paints the value.
+	const { graph } = input;
+	const { write, update } = graph;
+	const recordOf = new Map(records.map((record) => [record.graphNodeId, record]));
+	// What code holds, even while the page shows an earlier value; a prerendered page's graph commits the saved value to answer, so never ask at start.
+	const held = (graphNodeId: string) =>
+		String(update({ graphNodeId, update: (value) => value, returnValue: 'previous' }));
+	const saved = new Map<string, string>();
+	const save = ({ graphNodeId, key }: StorageRecords[number]) => {
+		const value = held(graphNodeId);
+		const pending = adopted.get(graphNodeId);
+		if (pending == null && value === saved.get(graphNodeId)) return;
+		if (pending != null) adopted.set(graphNodeId, null);
+		saved.set(graphNodeId, value);
+		saveStorageValue(key, value, pending === value);
+		// A client navigation wakes the next page from this slot, so it must hold the live value.
+		const slot = storageSlot();
+		if (slot) slot[storageSlotEntryKeyFromGraphNodeId(graphNodeId)] = value;
+	};
+	const saving =
+		<Operation extends { readonly graphNodeId: string }>(run: (operation: Operation) => unknown) =>
+		(operation: Operation) => {
+			const record = recordOf.get(operation.graphNodeId);
+			if (record && !saved.has(record.graphNodeId)) saved.set(record.graphNodeId, held(record.graphNodeId));
+			const result = run(operation);
+			if (record) save(record);
+			return result;
+		};
+	if (records.length > 0) Object.assign(graph, { write: saving(write), update: saving(update) });
 	const releases = records.map((record) =>
 		input.graph.subscribe({
 			id: `storage:${record.graphNodeId}`,
 			graphNodeId: record.graphNodeId,
 			run(value) {
-				const pending = adopted.get(record.graphNodeId);
-				if (pending != null) adopted.set(record.graphNodeId, null);
-				saveStorageValue(record.key, String(value), pending === String(value));
+				save(record);
 				setStorageAttribute(record.key, value);
-				// A client navigation wakes the next page from this slot, so it must hold the live value.
-				const slot = storageSlot();
-				if (slot) slot[storageSlotEntryKeyFromGraphNodeId(record.graphNodeId)] = String(value);
 			},
 		}),
 	);
@@ -111,6 +135,8 @@ export function createStoragePlane(input: {
 	return {
 		dispose() {
 			for (const release of releases.splice(0)) release();
+			// A handler still running on the page that was left holds a copy of the graph; it saves nothing over the next page.
+			recordOf.clear();
 			phase = DISPOSED;
 			listening.abort();
 		},
