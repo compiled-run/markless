@@ -10,19 +10,17 @@ export type DynamicImportPreloadChunk = {
 };
 
 export const PRELOAD_DEPENDENCIES = '__marklessPreloadDependencies';
-const PRELOADED = '__marklessPreloaded';
-// The helper's only free names; it reads the document off globalThis so a chunk's `document` cannot shadow it.
-const HELPER_GLOBALS = ['globalThis', 'Set'];
+// `globalThis` is the helper's only free name: it reads the document there so a chunk's `document` cannot shadow it.
 const preloadDependenciesSource = (name: string) =>
-	`function ${name}(loading,dependencies){const page=globalThis.document;if(page?.head){const preloaded=globalThis.${PRELOADED}??=new Set;for(const dependency of dependencies){const href=import.meta.resolve?.(dependency);if(!href||preloaded.has(href))continue;preloaded.add(href);const link=page.createElement("link");link.rel="modulepreload";link.crossOrigin="anonymous";link.href=href;page.head.appendChild(link)}}return loading}`;
+	`function ${name}(loading,dependencies){const page=globalThis.document;if(page?.head){const links=[...page.querySelectorAll('link[rel="modulepreload"]')];for(const dependency of dependencies){const href=import.meta.resolve?.(dependency);if(!href||links.some(link=>link.href===href))continue;const link=page.createElement("link");link.rel="modulepreload";link.crossOrigin="anonymous";link.href=href;page.head.appendChild(link)}}return loading}`;
 
 // A chunk named `.shared.js` is `.shared.js` relative to its importer, which a browser reads as a bare specifier.
 const isRelativeSpecifier = (path: string) => path.startsWith('./') || path.startsWith('../');
 
-/** The helper's name; undefined when the chunk binds one of its globals anywhere, which leaves the chunk as it was. */
+/** The helper's name; undefined when the chunk binds `globalThis` anywhere, which leaves the chunk as it was. */
 function unusedHelperName(fileName: string, code: string): string | undefined {
 	const { bindings } = parseChunkCode(fileName, code).file;
-	return bindings.some((binding) => HELPER_GLOBALS.includes(binding.name))
+	return bindings.some((binding) => binding.name === 'globalThis')
 		? undefined
 		: unusedName(fileName, code, PRELOAD_DEPENDENCIES);
 }

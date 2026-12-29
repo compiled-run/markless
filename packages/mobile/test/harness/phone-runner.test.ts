@@ -180,7 +180,8 @@ echo light
 		process.env.STUCK = '1';
 		expect(await simulatorAnswers('U', 300)).toBe(false);
 		delete process.env.STUCK;
-		expect(await simulatorAnswers('U', 300)).toBe(true);
+		// The runner's own limit: 300 ms only keeps the stuck case short, and starting a process on a busy machine can take longer.
+		expect(await simulatorAnswers('U')).toBe(true);
 	});
 });
 

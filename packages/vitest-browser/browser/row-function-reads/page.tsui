@@ -1,0 +1,137 @@
+import { shared, state } from '@markless/core';
+import { LabelOnly } from './label-only.tsui';
+import { lamp, lantern } from './lamp.tsui';
+
+export const box = shared(() => {
+	const lid = state({ open: true });
+	return lid;
+});
+
+const spots = [1, 2];
+
+function Own() @{
+	let mine = state({ open: true });
+	function read(spot: number) {
+		return `${String(mine.open)} ${spot}`;
+	}
+	<div>
+		<ul data-own>@for (const spot of spots; key spot) { <li>{read(spot)}</li> }</ul>
+		<button data-press-own onClick={() => { mine.open = !mine.open; }}>own</button>
+	</div>
+}
+
+function Named() @{
+	function read(spot: number) {
+		return `${typeof box} ${String(box.open)} ${spot}`;
+	}
+	<ul data-named>@for (const spot of spots; key spot) { <li>{read(spot)}</li> }</ul>
+}
+
+function Called() @{
+	const lid = box();
+	function read(spot: number) {
+		return `${String(lid.open)} ${spot}`;
+	}
+	<ul data-called>@for (const spot of spots; key spot) { <li>{read(spot)}</li> }</ul>
+}
+
+function Picked() @{
+	const { open } = box();
+	const lid = box();
+	const now = lid.open;
+	function read(spot: number) {
+		return `${String(open)} ${String(now)} ${spot}`;
+	}
+	<ul data-picked>@for (const spot of spots; key spot) { <li>{read(spot)}</li> }</ul>
+}
+
+function Nested() @{
+	const groups = [[1], [2]];
+	function read(spot: number) {
+		return `${String(box.open)} ${spot}`;
+	}
+	<div data-nested>
+		@for (const group of groups; key group[0]) {
+			<ul>@for (const spot of group; key spot) { <li>{read(spot)}</li> }</ul>
+		}
+	</div>
+}
+
+function Moving() @{
+	let list = state([1]);
+	function read(spot: number) {
+		return `${String(box.open)} ${spot}`;
+	}
+	<div>
+		<ul data-moving>@for (const spot of list; key spot) { <li>{read(spot)}</li> }</ul>
+		<button data-press-moving onClick={() => { list.push(list.length + 1); }}>add</button>
+	</div>
+}
+
+function Imported() @{
+	const far = lamp();
+	function read(spot: number) {
+		return `${String(far.on)} ${far.label} ${spot}`;
+	}
+	<div>
+		<ul data-imported>@for (const spot of spots; key spot) { <li>{read(spot)}</li> }</ul>
+		<button data-press-imported onClick={() => { far.on = !far.on; }}>lamp</button>
+	</div>
+}
+
+function Label() @{
+	const { label } = lamp();
+	function read(spot: number) {
+		return `${label.toUpperCase()} ${spot}`;
+	}
+	<ul data-label>@for (const spot of spots; key spot) { <li>{read(spot)}</li> }</ul>
+}
+
+function LabelNear() @{
+	const near = lamp();
+	function read(spot: number) {
+		return `${near.label} ${spot}`;
+	}
+	<ul data-label-near>@for (const spot of spots; key spot) { <li>{read(spot)}</li> }</ul>
+}
+
+function Made() @{
+	let mine = state({ open: true });
+	const make = () => (spot: number) => `${String(mine.open)} ${spot}`;
+	const read = make();
+	<div>
+		<ul data-made>@for (const spot of spots; key spot) { <li>{read(spot)}</li> }</ul>
+		<button data-press-made onClick={() => { mine.open = !mine.open; }}>made</button>
+	</div>
+}
+
+function Defaulted() @{
+	let mine = state({ open: true });
+	function read(spot: number, now = mine.open) {
+		return `${String(now)} ${spot}`;
+	}
+	<div>
+		<ul data-defaulted>@for (const spot of spots; key spot) { <li>{read(spot)}</li> }</ul>
+		<button data-press-defaulted onClick={() => { mine.open = !mine.open; }}>defaulted</button>
+	</div>
+}
+
+export default function RowFunctionReads() @{
+	const light = lantern();
+	<main>
+		<Own />
+		<Named />
+		<Called />
+		<Picked />
+		<Nested />
+		<Moving />
+		<Imported />
+		<Label />
+		<LabelNear />
+		<LabelOnly />
+		<Made />
+		<Defaulted />
+		<button data-press-label-only onClick={() => { light.on = !light.on; }}>lantern</button>
+		<button data-press-box onClick={() => { box.open = !box.open; }}>box</button>
+	</main>
+}
