@@ -23,6 +23,8 @@ import { protocolStateVersion } from '../../../serializer/src/protocol/constants
 export type ComposeGraphRead = {
 	readonly graphNodeId: string;
 	readonly path: ReadonlyArray<string>;
+	/** The read of the component's own prop that this one answers. */
+	readonly reads?: { readonly graphNodeId: string; readonly path: ReadonlyArray<string> };
 };
 export type ComposeGraphProp = {
 	readonly name: string;
@@ -266,16 +268,12 @@ export function marklessQualifyChildState(
 		...computed,
 		graphNodeId: marklessComposedGraphNodeId(computed.graphNodeId, instancePath),
 		...(computed.dependencies && {
-			dependencies: computed.dependencies.map(
-				(dependency) =>
-					marklessCsrRemapChildGraph(dependency, graphProps, instancePath) || {
-						...dependency,
-						graphNodeId: marklessComposedGraphNodeId(
-							dependency.graphNodeId,
-							instancePath,
-						),
-					},
-			),
+			dependencies: computed.dependencies.map((dependency) => ({
+				...dependency,
+				...(marklessCsrRemapChildGraph(dependency, graphProps, instancePath) || {
+					graphNodeId: marklessComposedGraphNodeId(dependency.graphNodeId, instancePath),
+				}),
+			})),
 		}),
 	}));
 	// A module's own remap carries no instance path, and a seed follows its component's own props, which only the composer routes.

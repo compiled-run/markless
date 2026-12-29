@@ -378,7 +378,7 @@ function demandMapOf(
 	const renderRuntimeModuleIds = runtimeModuleIdsFromSources([
 		input.publicRenderModule.moduleSource,
 		input.publicRenderModule.ssrModuleSource,
-	]);
+	]).filter((id) => id !== SERVER_COMPOSE);
 	const heldSubmits = new Set(
 		(input.events ?? [])
 			.filter((event) => event.eventName === 'submit' && (event.handlerReturnsPromise || event.handlerMayReject))
@@ -1186,6 +1186,9 @@ function runtimeModuleIdsForSymbol(
 	return runtimeModuleIdsFromSources([module.source]);
 }
 
+// Only the server puts a page's state together this way, so no browser record needs it.
+const SERVER_COMPOSE = 'web/fns/ssr-compose';
+
 function runtimeModuleIdsFromSources(sources: ReadonlyArray<string>): ReadonlyArray<string> {
 	return unique(
 		sources.flatMap((source) =>
@@ -1280,7 +1283,7 @@ function payloadDemandRecords(
 				...(record.rowTemplate?.branchSlots ? ROW_BRANCH_MINT : []),
 				...(rowsWriteTextRuns(record) ? ROW_TEXT_RUNS : []),
 				...(emptyArmShowsValues(record) ? EMPTY_ARM_SLOTS : []),
-				...(record.textBeside || record.emptyArm?.afterText ? TEXT_BESIDE_ROWS : []),
+				...(record.textBeside || record.rowStartSteps !== undefined || record.emptyArm?.afterText ? TEXT_BESIDE_ROWS : []),
 				...(record.enclosingRow ? NESTED_REPEATS : []),
 				...(nestsPartRows(record, view.keyedRepeats ?? []) ? NESTED_PART_ROWS : []),
 				...(drawsRowArms(record) ? ROW_ARM_MINT : []),

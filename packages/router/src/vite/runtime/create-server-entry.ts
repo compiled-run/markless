@@ -132,6 +132,7 @@ import {
 	type PrefetchPolicy,
 	type RouterPrefetch,
 } from '../prefetch-policy.ts';
+import { NOT_FOUND_FILE } from '../not-found-file.ts';
 
 // Nitro marks each request its prerenderer makes with this header.
 const NITRO_PRERENDER_HEADER = 'x-nitro-prerender';
@@ -371,7 +372,12 @@ export function createServerEntry(options: ServerEntryOptions) {
 		if (values && !asksForValues(request)) return visitPage(values.page);
 		const url = values?.page ?? fragmentUrl ?? requestUrl;
 		if (requestFailed(request)) return renderErrorPage(url, fragment, request);
-		const match = matchRouteManifest(url.pathname, manifest);
+		// A page such as `[slug].tsui` would answer for the file itself.
+		const notFoundFile =
+			manifest.statusPages.notFound !== undefined &&
+			url.pathname.endsWith(NOT_FOUND_FILE) &&
+			request.headers.has(NITRO_PRERENDER_HEADER);
+		const match = notFoundFile ? undefined : matchRouteManifest(url.pathname, manifest);
 		// Under the endpoint prefix only a page file in pages/api/ answers; a root catch-all never does.
 		if (
 			isNitroApiPathname(url.pathname) &&

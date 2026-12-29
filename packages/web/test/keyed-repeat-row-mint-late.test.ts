@@ -114,6 +114,7 @@ function servedList(labels: readonly string[], painted = labels.length) {
 			},
 		],
 	} as unknown as ResumeViewRecord;
+	const releases: Array<() => void> = [];
 	wireKeyedRepeats({
 		graph,
 		view,
@@ -121,9 +122,12 @@ function servedList(labels: readonly string[], painted = labels.length) {
 			['h0', list as unknown as ResumeDomElement],
 		]),
 		events: { addRowEvent: () => undefined } as never,
-		storeContainerSubscription: () => undefined,
+		storeContainerSubscription: (release) => releases.push(release),
 	});
-	return { graph, list, rows, labels: () => list.childNodes.map(textOf) };
+	const leave = () => {
+		for (const release of releases.splice(0)) release();
+	};
+	return { graph, list, rows, leave, labels: () => list.childNodes.map(textOf) };
 }
 
 async function rowCodeArrives() {
@@ -167,4 +171,32 @@ test('a page served with fewer rows than its list gets the rest when the row cod
 	await rowCodeArrives();
 
 	expect(labels()).toEqual(['alpha', 'bravo']);
+});
+
+test('a page left before the row code arrived adds no rows to the page that took its place', async () => {
+	const { leave, labels } = servedList(['alpha', 'bravo'], 1);
+
+	leave();
+	await rowCodeArrives();
+
+	expect(labels()).toEqual(['alpha']);
+});
+
+test('a page left while its written rows waited for the row code adds none to the page that took its place', async () => {
+	const { graph, leave, labels } = servedList(['alpha']);
+
+	graph.write({
+		graphNodeId: 'state:rows',
+		value: [
+			{ id: 'alpha', label: 'alpha' },
+			{ id: 'bravo', label: 'bravo' },
+		],
+	});
+	const flushed = graph.flush();
+	await Promise.resolve();
+	leave();
+	await rowCodeArrives();
+	await flushed;
+
+	expect(labels()).toEqual(['alpha']);
 });

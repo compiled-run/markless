@@ -275,7 +275,9 @@ export function emitSymbolModules(input: SymbolModulesInput): SymbolModulesArtif
 				: [
 						[
 							symbol.symbolId,
-							symbol.captureSlots.filter(captureSlotReadInContext),
+							symbol.captureSlots.filter(
+								(slot) => slot.levelCallback || captureSlotReadInContext(slot),
+							),
 						] as const,
 					],
 		),
@@ -398,8 +400,11 @@ export function emitSymbolModules(input: SymbolModulesInput): SymbolModulesArtif
 					},
 				];
 			}
+			const levelRows =
+				symbol.kind === 'callback-prop' &&
+				input.captureAnalysis.extractedSymbols.find((extracted) => extracted.symbolId === symbol.id)?.levelRows;
 			return emitSymbolModule(
-				symbol,
+				levelRows ? { ...symbol, levelRows } : symbol,
 				localNamesBySymbol.get(symbol.id) ?? emptyLocalNames,
 				captureSlotsBySymbol.get(symbol.id) ?? [],
 				boundCallbackSymbolIds.has(symbol.id),
@@ -2807,7 +2812,7 @@ function renderChunkHostIds(
 								(candidate): candidate is string => candidate !== undefined,
 							)
 						: slot.kind === 'child-component'
-							? [slot.childTemplateId, ...(slot.projectionChunkId ? [slot.projectionChunkId] : [])]
+							? (slot.projectionChunkId ? [slot.projectionChunkId] : [])
 							: slot.kind === 'dynamic-host'
 								? [slot.childChunkId]
 								: [];
@@ -6035,7 +6040,7 @@ function graphReadValueNode(
 	const graphRead = graphReads.find((read) => read.source === text);
 	if (!graphRead) return null;
 	const slot = captureSlots.find((candidate) => captureSlotMatchesRead(candidate, graphRead));
-	if (slot) return callNode(memberChainNode('context.capture.read'), [literalNode(slot.id)]);
+	if (slot) return slotReadNode(slot);
 	if (updaterRead && readsUpdated(graphRead, updaterRead)) return identifierNode(updaterRead.name);
 
 	return graphReadCall({
@@ -6281,8 +6286,7 @@ function graphReadsAndLocalsNode(
 	const graphSlot = graphRead
 		? input.captureSlots?.find((candidate) => captureSlotMatchesRead(candidate, graphRead))
 		: undefined;
-	if (graphSlot)
-		return callNode(memberChainNode('context.capture.read'), [literalNode(graphSlot.id)]);
+	if (graphSlot) return slotReadNode(graphSlot);
 	if (graphRead && input.updaterRead && readsUpdated(graphRead, input.updaterRead))
 		return identifierNode(input.updaterRead.name);
 	if (graphRead) {
@@ -6484,6 +6488,10 @@ export function buildEventHandlerEmission(
 		].filter((moduleImport) => referenced.has(moduleImport.localName)),
 	);
 	const navigation = handleReadingNavigate(symbol, imports);
+	const levelRows = symbol.kind === 'callback-prop' ? symbol.levelRows : undefined;
+	const levelCalls = referenced.has(LEVEL_CALLBACK_FN)
+		? [...new Set((input.captureSlots ?? []).flatMap((slot) => (slot.levelCallback && slot.propName ? [slot.propName] : [])))]
+		: [];
 
 	return {
 		program: moduleProgramNode([
@@ -6538,6 +6546,33 @@ export function buildEventHandlerEmission(
 							kind: 'named' as const,
 							localName: CALLBACK_SLOT_FN,
 							source: '@markless/web/fns/callback-slot',
+						}),
+					]
+				: []),
+			...(levelCalls.length > 0
+				? [
+						moduleImportNode({
+							kind: 'named' as const,
+							localName: LEVEL_CALLS_FN,
+							source: '@markless/web/fns/level-callback',
+						}),
+					]
+				: []),
+			...(referenced.has(LEVEL_CALLBACK_FN)
+				? [
+						moduleImportNode({
+							kind: 'named' as const,
+							localName: LEVEL_CALLBACK_FN,
+							source: '@markless/web/fns/level-callback',
+						}),
+					]
+				: []),
+			...(levelRows
+				? [
+						moduleImportNode({
+							kind: 'named' as const,
+							localName: LEVEL_ROWS_FN,
+							source: '@markless/web/fns/level-rows',
 						}),
 					]
 				: []),
@@ -6681,9 +6716,16 @@ export function buildEventHandlerEmission(
 						}),
 					]
 				: []),
-			exportNamedDeclarationNode(
-				wrappedHandlerFunctionNode(exportName, isAsync, [
+			...exportedHandler(
+				wrappedHandlerFunctionNode(levelCalls.length > 0 ? LEVEL_RUN : exportName, isAsync, [
 					...(navigation ? [afterNavigateStatement(navigation.localName)] : []),
+					...(levelRows
+						? [
+								contextAssignment(
+									callNode(identifierNode(LEVEL_ROWS_FN), [identifierNode('context'), jsonValueNode(levelRows)]),
+								),
+							]
+						: []),
 					...(readsAfterWrite
 						? [readsAfterWriteStatement(readsAfterWrite, input.captureSlots)]
 						: []),
@@ -6698,6 +6740,14 @@ export function buildEventHandlerEmission(
 							]
 						: bodyStatements),
 				], symbol),
+				levelCalls.length > 0
+					? callNode(identifierNode(LEVEL_CALLS_FN), [
+							stringArrayNode(levelCalls),
+							identifierNode(LEVEL_RUN),
+							...(symbol.kind === 'callback-prop' && symbol.relays ? [literalNode(symbol.relays)] : []),
+						])
+					: undefined,
+				exportName,
 			),
 		]),
 		source: carried.source,
@@ -6904,6 +6954,17 @@ function eventHandlerFunctionNode(
 	return functionDeclarationNode(name, ['context'], eventHandlerBody(statements, symbol), {
 		async: isAsync,
 	});
+}
+
+// A handler that calls a level's callbacks is exported as the symbol that loads them first.
+function exportedHandler(
+	handler: FunctionDeclaration,
+	calling: Expression | undefined,
+	exportName: string,
+): ProgramStatement[] {
+	return calling
+		? [handler, exportNamedDeclarationNode(constDeclarationNode(exportName, calling))]
+		: [exportNamedDeclarationNode(handler)];
 }
 
 // `function name(context) { return marklessFieldAtEvent(context, (context) => { ... }) }`, inside `marklessSubmitOnce` for an async submit.
@@ -7709,6 +7770,15 @@ function unfilledCallbackSlotNode(
 }
 
 const CALLBACK_SLOT_FN = 'marklessInvokeCallbackSlot';
+const LEVEL_CALLBACK_FN = 'marklessLevelCallback';
+const LEVEL_CALLS_FN = 'marklessLevelCalls';
+const LEVEL_RUN = 'marklessLevelRun';
+const LEVEL_ROWS_FN = 'marklessLevelRows';
+
+const slotReadNode = (slot: CaptureSlot): Expression =>
+	slot.levelCallback && slot.propName
+		? callNode(identifierNode(LEVEL_CALLBACK_FN), [identifierNode('context'), literalNode(slot.propName)])
+		: callNode(memberChainNode('context.capture.read'), [literalNode(slot.id)]);
 
 // A slot this module resolved itself dispatches straight through the graph node
 // the widget root wrote its answering symbol id into; every other one still goes
@@ -7827,7 +7897,7 @@ function eventReadNode(
 	if (!read) return null;
 
 	const slot = rewrite.valueSlots.find((candidate) => captureSlotMatchesRead(candidate, read));
-	if (slot) return callNode(memberChainNode('context.capture.read'), [literalNode(slot.id)]);
+	if (slot) return slotReadNode(slot);
 	const updaterRead = rewrite.writeValueInput.updaterRead;
 	if (updaterRead && readsUpdated(read, updaterRead)) return identifierNode(updaterRead.name);
 

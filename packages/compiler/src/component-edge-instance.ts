@@ -151,9 +151,33 @@ export function componentEdgeInstancePath(
 }
 
 /**
+ * The component reaches itself through same-module edges: direct
+ * self-composition and mutual cycles alike.
+ */
+export function composesItself(
+	componentName: string,
+	edges: ReadonlyArray<SemanticComponentEdge>,
+): boolean {
+	const seen = new Set<string>();
+	const pending = [componentName];
+	while (pending.length > 0) {
+		const current = pending.pop();
+		if (current === undefined || seen.has(current)) continue;
+		seen.add(current);
+		for (const candidate of edges) {
+			if (candidate.importSource || candidate.parentComponentName !== current) continue;
+			if (candidate.childComponentName === componentName) return true;
+			pending.push(candidate.childComponentName);
+		}
+	}
+	return false;
+}
+
+/**
  * Every chain of this module's edges that renders down to `edge`: from each component
- * nothing here places, and from each exported component, which an importer renders
- * as its own entry and so names its instances from itself down.
+ * nothing here places, from each exported component, which an importer renders
+ * as its own entry and so names its instances from itself down, and from each component
+ * that renders itself, whose levels no chain from outside it can count.
  */
 export function componentEdgePathsEndingAt(
 	edge: SemanticComponentEdge,
@@ -163,7 +187,7 @@ export function componentEdgePathsEndingAt(
 	},
 	parentsOnPath: ReadonlySet<string> = new Set(),
 ): ReadonlyArray<ReadonlyArray<SemanticComponentEdge>> {
-	// A cycle is walked once per component, not once per edge: sibling self edges would otherwise multiply into every ordering of them.
+	if (composesItself(edge.parentComponentName, graph.componentEdges)) return [[edge]];
 	const parents = new Set(parentsOnPath).add(edge.parentComponentName);
 	const incoming = graph.componentEdges.filter(
 		(candidate) =>
