@@ -1444,8 +1444,6 @@ function composedUpdateNodes<U extends ComposedUpdate>(
 		...dependency,
 		graphNodeId: node(dependency.graphNodeId),
 		...marklessPropRoute(owner.composedGraphProps, dependency.graphNodeId, dependency.path),
-		// The read the seed's own symbol makes stays in this instance, wherever its value comes from.
-		...(dependency.reads && { reads: { ...dependency.reads, graphNodeId: node(dependency.reads.graphNodeId) } }),
 	});
 	const symbol = (symbolId: string) =>
 		(update.moduleRootPath !== undefined && protocolBoundSymbolBase(symbolId) ? update.moduleRootPath : symbolPrefix) +
