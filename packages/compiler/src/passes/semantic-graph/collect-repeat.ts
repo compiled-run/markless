@@ -83,6 +83,7 @@ export function collectKeyedRepeat(node: JSXForExpression, state: WalkState): nu
 				node,
 				itemName,
 				collectionSource,
+				plain: isPlainCollection(collectionNode, collectionSource, state),
 				filename: state.filename,
 			}),
 		);
@@ -369,6 +370,14 @@ function sharedInstanceRepeatUnresolvedDiagnostic(input: {
 		],
 		docsUrl: 'https://markless.dev/errors/MARKLESS_REPEAT_COLLECTION_UNREADABLE',
 	};
+}
+
+// A list that is not state: a constant of the file, or an import that no graph value is read from.
+function isPlainCollection(node: Node, source: string, state: WalkState): boolean {
+	if (isFixedCollection(node, source, state)) return true;
+	const root = staticRootIdentifier(node);
+	const symbolId = root && resolvedSymbolAt(state.semantic(), root.start);
+	return typeof symbolId === 'number' && !!state.semantic().bindings[symbolId]?.import && firstReactiveCollectionRead(node, state) === null;
 }
 
 // Constant data, or a module `const` nothing in the module writes through: its rows never move.
