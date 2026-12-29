@@ -17,6 +17,7 @@ interface HandlerScanningNitro {
 		readonly plugins?: readonly string[];
 		readonly rootDir?: string;
 		readonly buildDir?: string;
+		readonly baseURL?: string;
 	};
 	scannedHandlers: readonly RoutedHandler[];
 	readonly routing: {
@@ -165,6 +166,7 @@ export function pageServerHandlerChunksPlugin(state: PageServerHandlersState): P
 							return sourceText(this, module);
 						},
 					},
+					state.nitro?.options?.baseURL,
 				);
 				if ('error' in handler) this.error(handler.error);
 				return handler.source;

@@ -2,7 +2,7 @@ import { readFileSync } from 'node:fs';
 import { transformSync } from 'rolldown/utils';
 import { afterEach, describe, expect, test, vi } from 'vitest';
 
-type Input = { root: ParentNode; value?: unknown; event?: unknown };
+type Input = { root: ParentNode; value?: unknown; event?: unknown; eventRecord?: null };
 type RouteModule = { resumeContainerEvent(input: Input): unknown };
 type Loader = () => Promise<RouteModule>;
 
@@ -236,6 +236,48 @@ test.each([
 	await expect(pressed).rejects.toBe(failed);
 	expect(reload).not.toHaveBeenCalled();
 	expect(asked()).toEqual(questions);
+});
+
+test('a press that leaves the page, or that no handler claimed, is not overtaken by the reload', async () => {
+	const reload = stubPage();
+	const gone = new TypeError('Failed to fetch dynamically imported module: /build/chunk-a.js');
+	const resume = entry({ '/pages/gone.mdx': vi.fn<Loader>().mockRejectedValue(gone) });
+	const page = root('pages/gone.mdx').element;
+	const on = (at: object | null) => ({ closest: () => at && { hasAttribute: () => false, ...at } });
+	const link = on({ localName: 'a', hasAttribute: () => true });
+	const field = on({ localName: 'input', type: 'text' });
+	const send = on({ localName: 'button', type: 'submit', form: {} });
+	const button = on({ localName: 'button', type: 'button' });
+	for (const input of [
+		{ event: { type: 'click', target: link } },
+		{ event: { type: 'click', target: send } },
+		{ event: { type: 'submit', target: on(null) } },
+		{ event: { type: 'submit', target: on(null), defaultPrevented: true, __mGo: 1 } },
+		{ event: { type: 'input', target: field }, eventRecord: null },
+		{ event: { type: 'click', target: on(null) }, eventRecord: null },
+	])
+		await expect(resume({ root: page, ...input })).rejects.toBe(gone);
+	expect(reload).not.toHaveBeenCalled();
+	await resume({ root: page, event: { type: 'click', target: button }, eventRecord: null });
+	expect(reload).toHaveBeenCalledTimes(1);
+	vi.stubGlobal('sessionStorage', {});
+	await resume({ root: page, event: { type: 'click', target: link, defaultPrevented: true } });
+	expect(reload).toHaveBeenCalledTimes(2);
+});
+
+test('a form kept from the browser goes back to it unless it was already being sent', async () => {
+	const reload = stubPage();
+	const gone = new TypeError('Failed to fetch dynamically imported module: /build/chunk-a.js');
+	const resume = entry({ '/pages/gone.mdx': vi.fn<Loader>().mockRejectedValue(gone) });
+	const page = root('pages/gone.mdx').element;
+	const native = vi.fn();
+	const submit = (sent?: boolean) => ({ type: 'submit', defaultPrevented: true, __mKept: Promise.resolve({ native, sent }) });
+	await resume({ root: page, event: submit() });
+	expect(native).toHaveBeenCalledTimes(1);
+	expect(reload).not.toHaveBeenCalled();
+	await resume({ root: page, event: submit(true) });
+	expect(native).toHaveBeenCalledTimes(1);
+	expect(reload).toHaveBeenCalledTimes(1);
 });
 
 test('a handler error or a handler chunk failure is judged the same way as the route chunk', async () => {
