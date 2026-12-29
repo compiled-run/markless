@@ -1,0 +1,18 @@
+import { state } from '@markless/core';
+import CardList, { type Group } from './answered-card-list.tsui';
+
+const answer = (note: string): Group[] => [
+	{ name: 'one', cards: [{ id: 'a', note, bars: ['1', '2'] }, { id: 'b', note, bars: ['1'] }] },
+	{ name: 'two', cards: [{ id: 'c', note, bars: ['1'] }] },
+];
+
+export default function AnsweredCardsPage() @{
+	let groups = state<Group[] | null>(null);
+	let answers = state(0);
+
+	<main>
+		<button data-ask onClick={() => { answers++; groups = answer(answers > 1 ? 'again' : ''); }}>ask</button>
+		<b>{answers}</b>
+		@if (groups !== null) { <CardList groups={groups} /> }
+	</main>
+}

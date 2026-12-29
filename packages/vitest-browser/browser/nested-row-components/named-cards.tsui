@@ -1,0 +1,19 @@
+import { state } from '@markless/core';
+import Card from './named-card.tsui';
+
+export default function NamedCardsPage() @{
+	let cards = state([{ id: 'a', bars: ['1'] }, { id: 'b', bars: ['1'] }]);
+	let page = state({ mark: '!' });
+	let open = state('');
+
+	<main>
+		<button data-more onClick={() => (cards[0].bars = ['1', '2'])}>more</button>
+		<button data-add onClick={() => cards.push({ id: 'c', bars: ['1'] })}>add</button>
+		<output>{open}</output>
+		<div>
+			@for (const card of cards; key card.id) {
+				<Card card={card} page={page} open={open} onOpen={(bar) => (open = bar)} />
+			}
+		</div>
+	</main>
+}

@@ -158,7 +158,7 @@ const ROW_COMPONENT_MINT = ['web/fns/row-component-mint', ...ARM_COMMIT];
 const ROW_SLOT_MINT = ['web/fns/row-slot-mint'];
 // Per-enclosing-row wiring, folded only into a repeat written inside another's rows.
 const NESTED_REPEATS = ['web/fns/nested-repeats'];
-// The same wiring for component rows nested in a row the browser renders whole, which lands after its write.
+// The same wiring for component rows nested in rows that land after their write.
 const NESTED_PART_ROWS = ['web/fns/nested-part-rows'];
 // Arms of a row's own @if that render a component, drawn when page state picks them.
 const ROW_ARM_MINT = ['web/fns/row-arm-mint'];
@@ -193,15 +193,18 @@ type NestingRecord = {
 	readonly id: string;
 	readonly enclosingRow?: { readonly repeatId: string };
 	readonly rowComponent?: { readonly rowChunkId?: string };
+	readonly collectionGraphNodeId?: string;
 };
-/** Whether a repeat's component rows stand in rows the browser renders whole. */
+/** Whether a repeat's component rows stand in rows that land after their write: rows the browser renders whole, or of a list no handler writes itself. */
 export const nestsPartRows = (
 	record: NestingRecord,
 	records: ReadonlyArray<NestingRecord>,
 ): boolean =>
 	!!record.rowComponent &&
 	records.some(
-		(outer) => outer.id === record.enclosingRow?.repeatId && !!outer.rowComponent?.rowChunkId,
+		(outer) =>
+			outer.id === record.enclosingRow?.repeatId &&
+			(!!outer.rowComponent?.rowChunkId || !outer.collectionGraphNodeId?.startsWith('state:')),
 	);
 const armsHoldLists = (branches: ReadonlyArray<Pick<ProtocolArmBranchRecord, 'armRecords'>>) =>
 	branches.some((branch) => branch.armRecords?.some((arm) => arm.repeatParents));
@@ -956,7 +959,7 @@ function isScalarWriteOnlyEventSymbol(
 	symbol: Extract<PlannedSymbol, { readonly kind: 'event-handler' }>,
 	localNames: ReadonlySet<string> = new Set(),
 ): boolean {
-	if ((symbol.writes ?? []).length !== 1) return false;
+	if (symbol.fieldFollows || (symbol.writes ?? []).length !== 1) return false;
 	if (
 		(symbol.moduleImports ?? []).length > 0 ||
 		(symbol.elementHandleCalls ?? []).length > 0 ||
@@ -1277,7 +1280,7 @@ function payloadDemandRecords(
 				...(record.rowTemplate?.branchSlots ? ROW_BRANCH_MINT : []),
 				...(rowsWriteTextRuns(record) ? ROW_TEXT_RUNS : []),
 				...(emptyArmShowsValues(record) ? EMPTY_ARM_SLOTS : []),
-				...(record.textBeside || record.emptyArm?.afterText ? TEXT_BESIDE_ROWS : []),
+				...(record.textBeside || record.rowStartSteps !== undefined || record.emptyArm?.afterText ? TEXT_BESIDE_ROWS : []),
 				...(record.enclosingRow ? NESTED_REPEATS : []),
 				...(nestsPartRows(record, view.keyedRepeats ?? []) ? NESTED_PART_ROWS : []),
 				...(drawsRowArms(record) ? ROW_ARM_MINT : []),

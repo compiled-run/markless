@@ -4,7 +4,7 @@ import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';
 
-import { describe, expect, test } from 'vitest';
+import { beforeAll, describe, expect, test } from 'vitest';
 
 const scriptUrl = pathToFileURL(join(process.cwd(), 'scripts/benchmarks/jsfb-baseline.mjs')).href;
 
@@ -134,6 +134,11 @@ function declaredWorkspaceExports() {
 }
 
 describe('js-framework-benchmark fixture module map', () => {
+	// The fixture's config loads Vite and the compiler, which takes seconds on a busy machine.
+	beforeAll(async () => {
+		await loadFixtureModuleMap();
+	}, 30_000);
+
 	test('maps every subpath a workspace package declares in its exports map', async () => {
 		const { marklessWorkspaceAliases } = await loadFixtureModuleMap();
 		const aliases = marklessWorkspaceAliases(repositoryRoot);

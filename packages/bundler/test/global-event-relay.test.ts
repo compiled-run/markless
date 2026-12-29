@@ -41,7 +41,7 @@ test('served HTML carries the relay and the owner attribute only for a page that
 		configFile: false,
 		logLevel: 'error',
 		appType: 'custom',
-		server: { middlewareMode: true },
+		server: { middlewareMode: true, watch: null },
 		plugins: [
 			{
 				name: 'global-event-fixture',

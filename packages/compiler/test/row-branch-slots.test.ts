@@ -238,3 +238,30 @@ export default function Page() @{
 	});
 	expect(branchSlots![0]!.arms[0]!.textSlots![0]).not.toHaveProperty('fromEnd');
 });
+
+test('a list with an @if on both sides says how many elements and blocks stand before it, inside a row only', async () => {
+	const list = '@for (const item of order.items; key item) { <i>{item}</i> }';
+	const recordOf = async (row: string) => {
+		const result = await compileTsrxModule({
+			filename: 'src/Page.tsui',
+			source: `import { state } from '@markless/core';
+export default function Page() @{
+	let orders = state([{ id: 1, late: true, paid: true, items: ['tea'] }]);
+	<ul onClick={() => { orders[0].late = false; }}>@for (const order of orders; key order.id) { <li>${row}</li> }</ul>
+}`,
+			symbols: [],
+		});
+		expect(result.publicRenderPlan.diagnostics).toEqual([]);
+		return result.protocolView.keyedRepeats?.find((repeat) => repeat.enclosingRow);
+	};
+	const late = '@if (order.late) { <b>late</b> }',
+		paid = '@if (order.paid) { <b>paid</b> }';
+
+	const between = await recordOf(`${late}<u>of</u>${list}${paid}`);
+	expect(between).toMatchObject({ rowStartSteps: 2 });
+	expect(between).not.toHaveProperty('rowStartOffset');
+	expect(between).not.toHaveProperty('rowEndOffset');
+	expect(await recordOf(`${late}${list}`)).toMatchObject({ rowEndOffset: 0 });
+	expect(await recordOf(`${late}${list}`)).not.toHaveProperty('rowStartSteps');
+	expect(await recordOf(`${list}${paid}`)).not.toHaveProperty('rowStartSteps');
+});

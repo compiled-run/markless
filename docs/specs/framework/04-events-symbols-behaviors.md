@@ -755,6 +755,16 @@ rule. An input written `readonly` is never marked. Only the update of a marked
 input loads `@markless/web/fns/number-field`. Validated by
 `packages/router/test/vite/typing-into-fields.test.ts`.
 
+A handler can refuse an edit: it writes the state its field shows, and the state
+stays as it was, so no update paints the field. The field is then put back to
+what the state says: a limited or filtered text, a checkbox kept off, a select
+kept on its choice. Text an input method is composing is put right when the
+composition ends. A handler that writes nothing leaves what was typed. The build
+marks such handlers (`fieldFollows`), and only they load
+`@markless/web/fns/field-follows`; one that stores the edit as it is, or a radio
+button's own value, cannot refuse and is not marked. Validated by
+`packages/vitest-browser/browser/field-follows`.
+
 Choosing a radio button unchecks the one before it without an event, and that
 one's handler still finds it checked.
 

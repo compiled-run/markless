@@ -1,10 +1,27 @@
-import { elementsOf, pageNodes } from '../resume-anchor-census.ts';
+import { addressSteps, elementsOf, pageNodes } from '../resume-anchor-census.ts';
 import { renderEmptyArm, servedEmptyArm } from './row-mint.ts';
 import type { ResumeDomElement, ResumeDomNode, ResumeKeyedRepeatRecord } from '../resume-types.ts';
 
-/** Keeps a list that text follows in its place once it has no rows; only a page with such a list loads this. */
+/** Keeps a list that text follows, or that stands between two @ifs of a row, in its place once it has no rows; only a page with such a list loads this. */
 export function marklessTextBesideRows() {
-	return { servedEmptyArm: servedBesideText, firstRowPlace };
+	return { servedEmptyArm: servedBesideText, firstRowPlace, countBefore };
+}
+
+/** Between two @ifs only: the first one can show another number of elements at every read. */
+function countBefore(repeat: ResumeKeyedRepeatRecord, parent: ResumeDomElement): void {
+	if (repeat.rowStartSteps === undefined) return;
+	Object.defineProperty(repeat, 'rowStartOffset', {
+		enumerable: true,
+		get: () => elementsOf(beforeRows(parent, repeat)).length,
+	});
+}
+
+/** The nodes before the first row, or before whatever stands in its place: past the steps, and past text unless that stands after the list. */
+function beforeRows(parent: ResumeDomElement, { rowStartSteps = 0, textBeside }: ResumeKeyedRepeatRecord): ResumeDomNode[] {
+	const nodes = Array.from(parent.childNodes ?? []);
+	let at = nodes.indexOf(addressSteps(parent)[rowStartSteps - 1]!) + 1;
+	while (textBeside !== 'after' && nodes[at]?.nodeType === 3) at++;
+	return nodes.slice(0, at);
 }
 
 /** Text around the list shares its parent, so `@empty` content with an element is found by that element. */
@@ -24,11 +41,12 @@ function servedBesideText(parent: ResumeDomElement, repeat: ResumeKeyedRepeatRec
 /** What follows the list. Asked while its rows are on the page, but after the comments of those that leave are gone. Between two texts, a list that no row stays in gets the mark that a list served empty has. */
 function firstRowPlace(
 	parent: ResumeDomElement,
-	{ rowStartOffset, rowEndOffset, textBeside }: ResumeKeyedRepeatRecord,
+	repeat: ResumeKeyedRepeatRecord,
 	last: ResumeDomNode | undefined,
 	staying: unknown,
 ): ResumeDomNode | undefined {
-	if (!textBeside) return undefined;
+	const { rowEndOffset, rowStartSteps, textBeside } = repeat;
+	if (!textBeside && rowStartSteps === undefined) return undefined;
 	if (last) {
 		const next = (last as { readonly nextSibling?: ResumeDomNode | null }).nextSibling;
 		if (staying || textBeside !== 'around' || next?.nodeType !== 3) return next ?? undefined;
@@ -36,11 +54,12 @@ function firstRowPlace(
 		(parent as MarkedParent).insertBefore(mark, next);
 		return mark;
 	}
+	if (rowStartSteps !== undefined) return parent.childNodes?.[beforeRows(parent, repeat).length];
 	const nodes = pageNodes(parent);
 	let at = nodes.length;
 	if (rowEndOffset === undefined) {
 		if (textBeside === 'around') return undefined;
-		const before = nodes.filter((node) => node.nodeType === 1)[(rowStartOffset ?? 0) - 1];
+		const before = nodes.filter((node) => node.nodeType === 1)[(repeat.rowStartOffset ?? 0) - 1];
 		return nodes[before ? nodes.indexOf(before) + 1 : 0];
 	}
 	for (let left = rowEndOffset; at--; ) {

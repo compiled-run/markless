@@ -1,5 +1,5 @@
 import { markupNodes } from '../markup-nodes.ts';
-import { marklessElementAt } from '../resume-anchor-census.ts';
+import { addressSteps } from '../resume-anchor-census.ts';
 import type { ResumeDomElement, ResumeDomNode, ResumeKeyedRepeatRecord } from '../resume-types.ts';
 import type { ArmPatch } from './row-arm-mint.ts';
 import { nodeAtPath, patchRow } from './row-mint.ts';
@@ -12,13 +12,6 @@ export function marklessRowTextRuns() {
 
 type TextSlot = { readonly path: ReadonlyArray<number>; readonly fromEnd?: ReadonlyArray<number> };
 type TextNode = ResumeDomNode & { data?: string; remove?: () => void };
-
-// A node's children as an address counts them: each element, and each block by its start comment.
-function marklessSteps(node: ResumeDomNode | undefined): ResumeDomNode[] {
-	const steps: ResumeDomNode[] = [];
-	marklessElementAt(node, [0], steps);
-	return steps;
-}
 
 const patchTextRuns = function (
 	this: ArmPatch | void,
@@ -68,7 +61,7 @@ function textPlace(
 		source = source?.childNodes?.[step];
 		const index = kids.indexOf(source!);
 		if (index < 0) return;
-		live = marklessSteps(live).at(fromEnd!.includes(at + 1) ? index - kids.length : index);
+		live = addressSteps(live).at(fromEnd!.includes(at + 1) ? index - kids.length : index);
 	}
 	return live && [live, elements(Array.from(source?.childNodes ?? []).slice(path.at(-1)! + 1)).length];
 }
@@ -76,16 +69,17 @@ function textPlace(
 // Served text is one node, a minted row may hold several, and an empty value has none.
 function writeText(parent: ResumeDomNode, following: number, text: string): void {
 	const kids = Array.from(parent.childNodes ?? []) as TextNode[],
-		steps = marklessSteps(parent),
-		next = steps[steps.length - following],
-		end = next ? kids.indexOf(next as TextNode) : kids.length;
-	let from = end;
-	while (kids[from - 1]?.nodeType === 3) from--;
-	const [first, ...rest] = kids.slice(from, end);
+		// The step in front of the text: an element, or the comment that ends a block.
+		before = addressSteps(parent).at(-1 - following) as TextNode | undefined,
+		from = before ? kids.indexOf(before) + 1 : 0;
+	let end = from;
+	// An empty comment only parts two texts.
+	while (kids[end]?.nodeType === 3 || kids[end]?.data === '') end++;
+	const [first, ...rest] = kids.slice(from, end).filter((kid) => kid.nodeType === 3);
 	if (first) first.data = text;
 	else if (text) {
 		const owner = parent;
-		owner.insertBefore?.(owner.ownerDocument!.createTextNode!(text), next ?? null);
+		owner.insertBefore?.(owner.ownerDocument!.createTextNode!(text), kids[from] ?? null);
 	}
 	for (const node of rest) node.remove?.();
 }

@@ -17,7 +17,7 @@ export async function censusServer(): Promise<ViteDevServer> {
 		configFile: false,
 		logLevel: 'error',
 		appType: 'custom',
-		server: { middlewareMode: true },
+		server: { middlewareMode: true, watch: null },
 		plugins: [markless() as never],
 	});
 }
