@@ -297,6 +297,27 @@ export class ModuleMetadataRegistry {
 		ModuleMetadataRegistry.#changed(publication);
 	}
 
+	/** True for a variant importers wait for while no compile of it runs. */
+	nothingCompiles(environment: MarklessEnvironment, source: string, emittedModule: string): boolean {
+		const publication = this.#sourceClaimPublications.get(publicationKey(environment, source));
+		return (
+			!!publication?.pending.has(emittedModule) && !publication.activeModules.has(emittedModule)
+		);
+	}
+
+	/** An expected variant nothing will compile: whoever waits for it gets the error instead. */
+	refuseSourceSymbolClaims(
+		environment: MarklessEnvironment,
+		source: string,
+		emittedModule: string,
+		failure: unknown,
+	): void {
+		const publication = this.#sourceClaimPublications.get(publicationKey(environment, source));
+		if (!publication || !this.nothingCompiles(environment, source, emittedModule)) return;
+		publication.failed.set(emittedModule, failure);
+		ModuleMetadataRegistry.#changed(publication);
+	}
+
 	async sealSourceSymbolClaims(environment: MarklessEnvironment, source: string): Promise<void> {
 		const publication = this.#sourceClaimPublications.get(publicationKey(environment, source));
 		if (!publication || publication.sealed) return;

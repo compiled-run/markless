@@ -133,6 +133,7 @@ export {
 } from './passes/render-data/manifest.ts';
 export {
 	createRuntimeDemandMap,
+	PARTS_DRAWN_LATER,
 	REFRESH_MARKS,
 	RUNTIME_CAPABILITY_MODULE_IDS,
 } from './passes/runtime-demand-map.ts';
