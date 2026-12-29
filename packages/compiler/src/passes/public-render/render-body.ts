@@ -323,7 +323,7 @@ function appWideSeedSource(
 	const definitionId = sharedDefinitionIdOf(graphNodeId);
 	const definition = input.semanticGraph.sharedDefinitions.find((item) => item.id === definitionId);
 	if (!definition || definition.scope === 'subtree') return '';
-	return ` ${sharedInstanceValuesMapSource()}.set(${idSource}, ${readSource}); marklessSetByComponent(${statePayloadName}, ${idSource});`;
+	return ` ${sharedInstanceValuesMapSource()}.set(${idSource}, ${readSource}); marklessSetByComponent(${statePayloadName}, ${idSource}, ${readSource});`;
 }
 
 /**
