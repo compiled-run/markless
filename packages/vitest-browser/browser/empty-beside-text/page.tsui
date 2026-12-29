@@ -1,0 +1,15 @@
+import { state } from '@markless/core';
+
+export default function Page() @{
+	let tags = state([] as string[]);
+	<main>
+		<button data-add onClick={() => { tags.push('t' + tags.length); }}>Add</button>
+		<button data-clear onClick={() => { tags = []; }}>Clear</button>
+		<p data-before>Tags: @for (const tag of tags; key tag) { <i>{tag}</i> } @empty { <i>none</i> }</p>
+		<p data-after>@for (const tag of tags; key tag) { <i>{tag}</i> } @empty { <i>none</i> } end</p>
+		<p data-around>Tags: @for (const tag of tags; key tag) { <i>{tag}</i> } @empty { <i>none</i> } end</p>
+		<p data-element><b>All</b> tags: @for (const tag of tags; key tag) { <i>{tag}</i> } @empty { <i>none</i> } end</p>
+		<p data-space><b>Tags</b> @for (const tag of tags; key tag) { <i>{tag}</i> } @empty { <i>none</i> }</p>
+		<p data-last>Tags: @for (const tag of tags; key tag) { <i>{tag}</i> } @empty { <i>none</i> } end <b>all</b></p>
+	</main>
+}
