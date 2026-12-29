@@ -15,6 +15,8 @@ import {
 	PROTOCOL_PROP_GRAPH_NODE_PREFIX,
 	PROTOCOL_PROPS_GRAPH_NODE_ID,
 	PROTOCOL_VISIBLE_EVENT_NAME,
+	isDomPropertyBinding,
+	isElementProperty,
 } from '@markless/serializer';
 import { PROTOCOL_PASSIVE_GLOBAL_EVENT_TYPES } from '@markless/serializer/protocol-global-events';
 import {
@@ -177,7 +179,6 @@ import {
 } from './render-local-inline.ts';
 import { collectGraphDependencies } from './collect-async.ts';
 import { statementFreeNames } from '../capture-semantics.ts';
-import { isDomPropertyBinding } from '../dom-properties.ts';
 import { readsShadowingRowItem, repeatRowBindsName } from './collect-repeat.ts';
 import {
 	createStyleConstResolver,
@@ -2223,6 +2224,7 @@ function collectAttribute(
 	}
 
 	if (expressionValue && expressionValue.type !== 'Literal') {
+		if (isElementProperty(attributeName, ownerTagName ?? '')) state.bindsElementProperty = true;
 		if (readsShadowingRowItem(expressionValue, state)) {
 			collectRowLocalReads(expressionValue, state);
 			walk(expressionValue, state);

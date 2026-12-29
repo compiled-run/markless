@@ -1,0 +1,73 @@
+import { state } from '@markless/core';
+
+type Task = { id: number; some: boolean; loud: boolean };
+
+function Box(props: { some: boolean }) @{
+	<span><input type="checkbox" indeterminate={props.some} /></span>
+}
+
+function Plain() @{
+	let tasks = state<Task[]>([{ id: 1, some: false, loud: true }]);
+	<section data-plain>
+		@for (const task of tasks; key task.id) { <p><input type="checkbox" indeterminate={task.some} /></p> }
+		<button data-flip onClick={() => { tasks[0].some = !tasks[0].some; }}>flip</button>
+		<button data-add onClick={() => { tasks.push({ id: 3, some: true, loud: true }); }}>add</button>
+	</section>
+}
+
+function Outer() @{
+	let tasks = state<Task[]>([{ id: 1, some: false, loud: true }]);
+	let all = state(false);
+	<section data-outer>
+		@for (const task of tasks; key task.id) { <p><input type="checkbox" indeterminate={all} /></p> }
+		<button data-flip onClick={() => { all = !all; }}>flip</button>
+		<button data-add onClick={() => { tasks.push({ id: 3, some: true, loud: true }); }}>add</button>
+	</section>
+}
+
+function Branch() @{
+	let tasks = state<Task[]>([{ id: 1, some: false, loud: true }]);
+	<section data-branch>
+		@for (const task of tasks; key task.id) { <p>@if (task.loud) { <input type="checkbox" indeterminate={task.some} /> } @else { <b>quiet</b> }</p> }
+		<button data-flip onClick={() => { tasks[0].some = !tasks[0].some; }}>flip</button>
+		<button data-add onClick={() => { tasks.push({ id: 3, some: true, loud: true }); }}>add</button>
+	</section>
+}
+
+function Child() @{
+	let tasks = state<Task[]>([{ id: 1, some: false, loud: true }]);
+	<section data-child>
+		@for (const task of tasks; key task.id) { <p><Box some={task.some} /></p> }
+		<button data-flip onClick={() => { tasks[0].some = !tasks[0].some; }}>flip</button>
+		<button data-add onClick={() => { tasks.push({ id: 3, some: true, loud: true }); }}>add</button>
+	</section>
+}
+
+function Custom() @{
+	let tasks = state<Task[]>([{ id: 1, some: false, loud: true }]);
+	<section data-custom>
+		@for (const task of tasks; key task.id) { <p><my-box indeterminate={task.some} /></p> }
+		<button data-flip onClick={() => { tasks[0].some = !tasks[0].some; }}>flip</button>
+		<button data-add onClick={() => { tasks.push({ id: 3, some: true, loud: true }); }}>add</button>
+	</section>
+}
+
+function Media() @{
+	let clips = state([{ id: 1, quiet: false, level: 1 }]);
+	<section data-media>
+		@for (const clip of clips; key clip.id) { <p><audio muted={clip.quiet} volume={clip.level} /></p> }
+		<button data-flip onClick={() => { clips[0].quiet = !clips[0].quiet; clips[0].level = clips[0].quiet ? 0.25 : 1; }}>flip</button>
+		<button data-add onClick={() => { clips.push({ id: 2, quiet: true, level: 0.5 }); }}>add</button>
+	</section>
+}
+
+export default function RowProperties() @{
+	<main>
+		<Plain />
+		<Outer />
+		<Branch />
+		<Child />
+		<Custom />
+		<Media />
+	</main>
+}

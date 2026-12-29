@@ -1,4 +1,4 @@
-import type { ProtocolViewPayload } from '@markless/serializer';
+import { isDomPropertyBinding, type ProtocolViewPayload } from '@markless/serializer';
 import { limitsBeforeValue } from '../ast/tsrx.ts';
 import { isEventAttribute, normalizeEventName } from '../ast/events.ts';
 import type {
@@ -10,7 +10,6 @@ import type {
 	SemanticGraphArtifact,
 	SymbolResolverInput,
 } from '../artifacts.ts';
-import { isDomPropertyBinding } from './dom-properties.ts';
 
 /**
  * Owned by the `protocol-view` pass; the `symbol-resolver` pass reads the same
