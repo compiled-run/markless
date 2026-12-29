@@ -1,0 +1,34 @@
+import { state } from '@markless/core';
+
+type Leaf = { id: string; kids?: Leaf[] };
+const LEAVES: Leaf[] = [{ id: 'a', kids: [{ id: 'b' }] }];
+
+function Tree({ leaf, onSay }: { leaf: Leaf; onSay: (text: string) => void }) @{
+	<li>
+		<button type="button" data-say={leaf.id} onClick={() => onSay(leaf.id)}>{leaf.id}</button>
+		<ul>
+			@for (const kid of leaf.kids ?? []; key kid.id) {
+				<Tree leaf={kid} onSay={onSay} />
+			}
+		</ul>
+	</li>
+}
+
+function List({ count, onSay }: { count: number; onSay: (text: string) => void }) @{
+	<ul>
+		@for (const leaf of LEAVES; key leaf.id) {
+			<Tree leaf={leaf} onSay={(id) => onSay(`${id} ${count}`)} />
+		}
+	</ul>
+}
+
+export default function Wrapped() @{
+	let count = state(1);
+	let said = state('');
+	<main>
+		<button type="button" data-add onClick={() => count++}>add</button>
+		<List count={count} onSay={(text) => (said = text)} />
+		<b data-shown>{count}</b>
+		<output>{said}</output>
+	</main>
+}

@@ -67,6 +67,7 @@ import { collectElementRosterPositions } from './roster-position.ts';
 import { reachedSpreadHosts } from './spread-hosts.ts';
 import { moduleRelayedProps, relayCancelDiagnostics } from './relayed-props.ts';
 import { callbackProps } from './level-callbacks.ts';
+import { followPropsInLevelHandlers } from './level-prop-reads.ts';
 import {
 	callbackPropsFields,
 	callbackSlotPropsField,
@@ -339,6 +340,7 @@ export function buildSemanticGraphSync(input: SemanticGraphInput): SemanticGraph
 		sharedCallbackBindings: graph.sharedCallbackBindings,
 		importedModuleInterfaces: state.importedModuleInterfaces,
 	});
+	followPropsInLevelHandlers(state, callbacks);
 	collectImplicitFamilyScopeDiagnostics(state);
 	collectComputedWriteDiagnostics(state);
 	markUnshownBrowserWrites(state);
