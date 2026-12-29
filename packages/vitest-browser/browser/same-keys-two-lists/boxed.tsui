@@ -1,0 +1,27 @@
+import { state } from '@markless/core';
+import { Pick } from './tally.tsui';
+import { Boxed } from './wrapper.tsui';
+
+type Row = { id: string; on: boolean };
+
+export default function SameKeysBoxed() @{
+	const rows = state<Row[]>([]);
+	const add = () => rows.push({ id: `n${rows.length}`, on: false });
+	const drop = () => {
+		rows.pop();
+	};
+	const show = () => {
+		for (const row of rows) row.on = true;
+	};
+
+	<main>
+		<button type="button" data-add onClick={add}>Add</button>
+		<button type="button" data-drop onClick={drop}>Drop</button>
+		<button type="button" data-show onClick={show}>Show</button>
+		<Boxed name="one"><ul>@for (const row of rows; key row.id) { <li><Pick id={row.id} /></li> }</ul></Boxed>
+		<Boxed name="same">
+			<ul>@for (const row of rows; key row.id) { <li><Pick id={row.id} /></li> }</ul>
+			<Boxed name="inside"><ul>@for (const row of rows; key row.id) { <li><Pick id={row.id} />@if (row.on) { <Pick id={`${row.id}-2`} /> }</li> }</ul></Boxed>
+		</Boxed>
+	</main>
+}

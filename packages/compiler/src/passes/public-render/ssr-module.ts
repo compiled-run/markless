@@ -56,8 +56,8 @@ import {
 import { emitCatalogHelperImports, stateRuntimeImports } from './runtime-helpers.ts';
 import {
 	emitSameModuleSsrComponents,
+	sameModuleSsrBindingLines,
 	sameModuleSsrComponentNames,
-	selfComposedSsrBindingLines,
 	ssrComponentFunctionName,
 } from './same-module.ts';
 import {
@@ -376,9 +376,16 @@ export function emitPublicSsrRenderModule(
 	const remapsGraphProps = hasPropDependentComputed(input);
 	const rootDataLines = emitSsrDataLines(input, rootInfo.componentName, references);
 	const dataRenderLines = rootDataLines.render;
+	const functionNames = new Map([
+		[rootInfo.componentName, 'marklessRenderSsr'],
+		...sameModuleSsrComponentNames(
+			input,
+			parseModule(input.source.source, input.source.filename),
+			rootInfo.componentName,
+		).map((name): [string, string] => [name, ssrComponentFunctionName(name)]),
+	]);
 	const sameModuleComponents = emitSameModuleSsrComponents(
 		input,
-		references,
 		rootInfo.componentName,
 		(componentName) => emitSsrDataLines(input, componentName, references),
 	);
@@ -499,21 +506,9 @@ export function emitPublicSsrRenderModule(
 			'marklessRenderSsr',
 			rootDataLines.importedChildSurfaceArgs,
 		),
-		...childrenWidgetRootMarkerLines(input, references, [
-			[rootInfo.componentName, 'marklessRenderSsr'],
-			...sameModuleSsrComponentNames(
-				input,
-				parseModule(input.source.source, input.source.filename),
-				rootInfo.componentName,
-			).map((name) => [name, ssrComponentFunctionName(name)] as [string, string]),
-		]),
+		...childrenWidgetRootMarkerLines(input, references, functionNames),
 		'',
 	];
-	const selfBindings = selfComposedSsrBindingLines(
-		references,
-		rootInfo.componentName,
-		'marklessRenderSsr',
-	);
 	const bodySource = body
 		.filter((part): part is string => part !== null && part !== '')
 		.join('\n')
@@ -598,8 +593,8 @@ export function emitPublicSsrRenderModule(
 		]),
 		...moduleScope,
 		...foreignScope.declarations,
+		...sameModuleSsrBindingLines(references, functionNames),
 		...sameModuleComponents,
-		...selfBindings,
 		placedBody,
 	]
 		.filter((part): part is string => part !== null && part !== '')
@@ -696,13 +691,12 @@ function childrenWidgetRootMarkerLines(
 		readonly importSource?: string;
 		readonly localName: string;
 	}>,
-	components: ReadonlyArray<readonly [string, string]>,
+	functionNames: ReadonlyMap<string, string>,
 ): string[] {
 	const referenceByName = new Map(
 		references.map((entry) => [componentReferenceKey(entry.componentName, entry.importSource), entry.localName]),
 	);
 	const edgeById = new Map(input.semanticGraph.componentEdges.map((edge) => [edge.id, edge]));
-	const functionNames = new Map(components);
 	// A marker asks the ones of the components it places its children in, so those are written first.
 	const ordered = new Set<string>();
 	const order = (componentName: string, within: ReadonlyArray<string>) => {
@@ -714,7 +708,7 @@ function childrenWidgetRootMarkerLines(
 		}
 		ordered.add(componentName);
 	};
-	for (const [componentName] of components) order(componentName, []);
+	for (const componentName of functionNames.keys()) order(componentName, []);
 	return [...ordered].flatMap((componentName) => {
 		const functionName = functionNames.get(componentName)!;
 		const chain = childrenProjectionChain(input.renderData.chunks, componentName, (edgeId) =>
