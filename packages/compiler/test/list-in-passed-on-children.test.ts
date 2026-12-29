@@ -52,7 +52,7 @@ test('the same for a component of the same file, inside an element', async () =>
 			'function Layout({ children }) @{ <Box>{children}</Box> }',
 		),
 	]);
-	expect(repeat).toMatchObject({ parentHostNodeId: 'c1:c0:h0', ownerHostNodeId: 'h0', rowStartOffset: 2 });
+	expect(repeat).toMatchObject({ parentHostNodeId: 'c2:c0:h0', ownerHostNodeId: 'h0', rowStartOffset: 2 });
 });
 
 test('a component that hands its children to itself still compiles', async () => {
