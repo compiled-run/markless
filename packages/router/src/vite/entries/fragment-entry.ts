@@ -1852,7 +1852,7 @@ export function reread(d: Document): void {
 
 function hashTarget(d: Document, url: URL): Element | null {
 	try {
-		return d.getElementById(decodeURIComponent(url.hash.slice(1)));
+		return url.hash ? d.getElementById(decodeURIComponent(url.hash.slice(1))) : null;
 	} catch {
 		return null;
 	}

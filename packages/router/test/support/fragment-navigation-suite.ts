@@ -882,6 +882,23 @@ function engineSuite(name: string, browserType: BrowserType): void {
 			await page.close();
 		});
 
+		test('a link without a # looks up no element by an empty id', async () => {
+			const { page, errors } = await open(browser);
+			await page.evaluate(() => {
+				const ids: string[] = ((window as { __ids?: string[] }).__ids = []);
+				const lookUp = document.getElementById.bind(document);
+				document.getElementById = (id: string) => {
+					ids.push(id);
+					return lookUp(id);
+				};
+			});
+			await page.locator('[data-bottom-link]').evaluate((link) => (link as HTMLElement).click());
+			await landedOn(page, 'other');
+			expect(await page.evaluate(() => (window as { __ids?: string[] }).__ids)).not.toContain('');
+			expect(errors).toEqual([]);
+			await page.close();
+		});
+
 		test('back and forward restore the page and its scroll position', async () => {
 			const { page, errors } = await open(browser);
 			await page.evaluate(() => window.scrollTo(0, 1500));
