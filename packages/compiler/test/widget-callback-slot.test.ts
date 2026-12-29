@@ -247,6 +247,19 @@ test('a callback slot filled from anything but a callback prop is a build error'
 	).toContain('MARKLESS_CALLBACK_SLOT_SOURCE_UNSUPPORTED');
 });
 
+test('a callback slot reached through a cast is filled, and warns where the plain spelling is an error', async () => {
+	const slotCodes = async (assignment: string) =>
+		(await compileFamily(FAMILY_SOURCE.replace('box.onChange = onChange;', assignment))).semanticGraph.diagnostics
+			.filter(({ code }) => code.startsWith('MARKLESS_CALLBACK_SLOT'))
+			.map(({ code, severity }) => [code, severity]);
+
+	expect(await slotCodes('box!.onChange = onChange;')).toEqual([]);
+	expect(await slotCodes('box!.onChange = () => {};')).toContainEqual([
+		'MARKLESS_CALLBACK_SLOT_SOURCE_UNSUPPORTED',
+		'warning',
+	]);
+});
+
 test('invoking a slot no component fills is reported', async () => {
 	const family = await compileFamily(FAMILY_SOURCE.replace('box.onChange = onChange;', ''));
 

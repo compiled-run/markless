@@ -1,0 +1,95 @@
+import { computed, state } from '@markless/core';
+
+export type Card = { name: string; onPick?: (name: string) => void };
+
+export function Plain({ name, onPick }: Card) @{
+	<p data-card={`plain ${name}`}>
+		@if (onPick) {
+			<button type="button" onClick={() => onPick?.(name)}>pick</button>
+		} @else {
+			<i>none</i>
+		}
+	</p>
+}
+
+export function Negated({ name, onPick }: Card) @{
+	<p data-card={`negated ${name}`}>
+		@if (!onPick) {
+			<i>none</i>
+		} @else {
+			<button type="button" onClick={() => onPick?.(name)}>pick</button>
+		}
+	</p>
+}
+
+export function Whole(props: Card) @{
+	<p data-card={`whole ${props.name}`}>
+		@if (props.onPick) {
+			<button type="button" onClick={() => props.onPick?.(props.name)}>pick</button>
+		} @else {
+			<i>none</i>
+		}
+	</p>
+}
+
+export function Renamed({ name, onPick: pick }: Card) @{
+	const mark = computed(() => (pick ? 'pick' : 'none'));
+	<p data-card={`renamed ${name}`}><button type="button" onClick={() => pick?.(name)}>{mark}</button></p>
+}
+
+export function Compared({ name, onPick }: Card) @{
+	<p data-card={`compared ${name}`}>
+		@if (onPick != null) {
+			<button type="button" onClick={() => onPick?.(name)}>pick</button>
+		} @else {
+			<i>none</i>
+		}
+	</p>
+}
+
+export function TypeOf({ name, onPick }: Card) @{
+	<p data-card={`typeof ${name}`}>
+		@if (typeof onPick === 'function') {
+			<button type="button" onClick={() => onPick?.(name)}>pick</button>
+		} @else {
+			<i>none</i>
+		}
+	</p>
+}
+
+export function Kept({ name, onPick }: Card) @{
+	const has = Boolean(onPick);
+	<p data-card={`kept ${name}`}>
+		@if (has) {
+			<button type="button" onClick={() => onPick?.(name)}>pick</button>
+		} @else {
+			<i>none</i>
+		}
+	</p>
+}
+
+export function Handler({ name, onPick }: { name: string; onPick?: () => void }) @{
+	<p data-card={`handler ${name}`}>
+		@if (onPick) {
+			<button type="button" onClick={onPick}>pick</button>
+		} @else {
+			<i>none</i>
+		}
+	</p>
+}
+
+export function WithState({ name, onPick }: Card) @{
+	let open = state(false);
+	<p data-card={`state ${name}`}>
+		<b data-open={name} class={onPick ? 'can' : 'cannot'} onClick={() => (open = !open)}></b>
+		@if (open && onPick) {
+			<button type="button" onClick={() => onPick?.(name)}>pick</button>
+		} @else {
+			<i>{open ? 'none' : 'closed'}</i>
+		}
+	</p>
+}
+
+export function Attributes({ name, onPick }: Card) @{
+	<button type="button" data-attributes={name} disabled={!onPick} aria-label={onPick ? 'on' : 'off'} hidden={onPick === undefined} onClick={() => onPick?.(name)}>pick</button>
+}

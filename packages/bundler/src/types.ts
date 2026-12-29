@@ -367,6 +367,7 @@ export type MarklessRolldownPluginApi = {
 	joinedRepeatKeys: () => boolean;
 	nestedRowCollections: () => boolean;
 	rowPropValues: () => boolean;
+	relayedCallbacks: () => boolean;
 	rowBehaviors: () => boolean;
 	freshSharedSeeds: (linksNext?: boolean) => boolean;
 	/** The `index.html` the last client build wrote. */
