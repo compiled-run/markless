@@ -1,0 +1,53 @@
+// One message in the drawn group chat.
+export default function GuideChatSaid({
+	who,
+	mine,
+	says,
+	name,
+}: {
+	readonly who: 'you' | 'ana' | 'ben' | 'ai';
+	/** Sent from this screen, so it sits on the right without a name. */
+	readonly mine?: boolean;
+	readonly says: string;
+	/** Left out when the message above is from the same person. */
+	readonly name?: string;
+}) @{
+	<div class="said" data-mine={mine ? 'yes' : 'no'}>
+		@if (!mine && name) {
+			<small>{name}</small>
+		}
+		<p data-who={who} style={`background-image: url(/examples/ink/guide-chat-${who}.svg)`}>{says}</p>
+		<style>
+			.said {
+				display: grid;
+				justify-items: start;
+			}
+
+			.said[data-mine='yes'] {
+				justify-items: end;
+			}
+
+			small {
+				padding-left: 0.5rem;
+				font-size: 0.8rem;
+				line-height: 1.3;
+				opacity: 0.75;
+			}
+
+			p {
+				max-width: 100%;
+				margin: 0;
+				padding: 0.45rem 0.9rem 0.6rem;
+				background: 0 0 / 100% 100% no-repeat;
+				color: #2d2a24;
+				font-size: 0.98rem;
+				font-weight: 500;
+				line-height: 1.25;
+			}
+
+			p[data-who='ai'] {
+				padding: 0.6rem 1.3rem 0.8rem;
+			}
+		</style>
+	</div>
+}

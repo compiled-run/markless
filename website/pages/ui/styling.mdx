@@ -108,8 +108,8 @@ export default function StyledPicker() @{
 			}
 
 			.option:focus-visible {
-				outline: 2px solid var(--ink);
-				outline-offset: -4px;
+				outline-offset: -0.375rem;
+				--focus-gap: var(--focus-gap-inside);
 			}
 
 			.option[ui-selected] {
@@ -295,10 +295,6 @@ export default function Files() @{
 
 			.row[ui-leaf] {
 				padding-inline-start: 2em;
-			}
-
-			.row:focus-visible {
-				outline: 2px solid var(--ink);
 			}
 
 			.arrow-button {

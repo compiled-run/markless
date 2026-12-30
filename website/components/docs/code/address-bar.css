@@ -87,10 +87,14 @@
 	text-overflow: ellipsis;
 	outline: none;
 }
+.code-address input:focus-visible {
+	outline: none !important;
+	box-shadow: none !important;
+}
 
 .code-address:focus-within .code-address-bar {
-	outline: 2px solid var(--ink);
-	outline-offset: 3px;
+	outline: var(--focus-line);
+	box-shadow: var(--focus-gap);
 }
 
 /* What changed in the last address, washed with highlighter for a moment. */

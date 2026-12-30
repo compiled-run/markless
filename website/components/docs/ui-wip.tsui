@@ -80,11 +80,6 @@ export default function UiWip({ docs }: { /** The sign stands in for a framework
 				-webkit-tap-highlight-color: transparent;
 			}
 
-			.ui-wip .stage:focus-visible {
-				outline: 2px solid var(--ink);
-				outline-offset: 3px;
-			}
-
 			/* Only the button takes the pointer, so a part swinging out never moves the hit area. */
 			.ui-wip .stage * {
 				pointer-events: none;

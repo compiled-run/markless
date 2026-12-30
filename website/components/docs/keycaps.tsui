@@ -136,11 +136,6 @@ export default function KeyCaps({ family, lit }: {
 				translate: 0 3px;
 			}
 
-			.cap:focus-visible {
-				outline: 2px dashed var(--ink);
-				outline-offset: 4px;
-			}
-
 			.face {
 				fill: var(--paper);
 				stroke: var(--ink);

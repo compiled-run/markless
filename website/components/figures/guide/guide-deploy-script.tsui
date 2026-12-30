@@ -1,0 +1,90 @@
+// package.json's scripts with the `deploy` line for one package manager, on the site's torn paper.
+import CopyButton from '../../docs/copy-button.tsui';
+import { commandFor, type Manager } from './managers.ts';
+
+const KEY = 'color: #005cc5; --shiki-dark: var(--syntax-num)';
+const TEXT = 'color: #032f62; --shiki-dark: var(--syntax-str)';
+
+export default function GuideDeployScript({ manager }: { readonly manager: Manager }) @{
+	const tool = commandFor(manager, 'npx wrangler').replace('wrangler', '');
+
+	<div class="file" data-add="2" data-copy="2">
+		<div class="torn-strip">
+			<span class="torn-art" aria-hidden="true">
+				<span class="torn-cast">
+					<span class="torn-below"></span>
+					<span class="torn-beside"></span>
+					<span class="torn-corner"></span>
+				</span>
+				<span class="torn-middle"></span>
+				<span class="torn-band torn-upper"></span>
+				<span class="torn-band torn-lower"></span>
+				<span class="torn-ends"></span>
+			</span>
+			<pre data-lang="json" class="shiki shiki-themes github-light markless-dark" tabindex="0">
+				<code>
+					<span class="line"><span style={TEXT}>"scripts"</span>{': {'}</span>
+					<span class="line">
+						<span style={KEY}>{'  "deploy"'}</span>
+						{': '}
+						<span style={TEXT}>
+							{'"vp build && '}
+							{tool}
+							<span class="circled">wrangler</span>
+							{' deploy"'}
+						</span>
+						{','}
+					</span>
+					<span class="line"><span style={KEY}>{'  "dev"'}</span>{': '}<span style={TEXT}>"vp dev"</span>,</span>
+					<span class="line"><span style={KEY}>{'  "build"'}</span>{': '}<span style={TEXT}>"vp build"</span>,</span>
+					<span class="line">{'  // ...'}</span>
+					<span class="line">{'}'}</span>
+				</code>
+			</pre>
+		</div>
+		<div class="copy-place"><CopyButton label="Copy the new line" /></div>
+		<style>
+			.file {
+				display: flow-root;
+				position: relative;
+				margin-block: calc(-1 * var(--space-m));
+
+				@media (max-width: 40rem) {
+					margin-block: 0;
+				}
+			}
+
+			.copy-place {
+				position: absolute;
+				inset: var(--space-m) 0 auto;
+			}
+
+			.line {
+				display: block;
+				color: var(--ink);
+			}
+
+			/* The line wraps on a phone, short of the copy button. */
+			@media (max-width: 40rem) {
+				.line {
+					box-sizing: border-box;
+					max-width: calc(100vw - 5rem);
+					padding-inline-start: 4ch;
+					text-indent: -4ch;
+					white-space: pre-wrap;
+				}
+			}
+
+			.circled {
+				position: relative;
+			}
+
+			.circled::before {
+				content: '';
+				position: absolute;
+				inset: -0.4em -0.28em;
+				background: url(/examples/ink/guide-loop-wrangler.svg) 0 0 / 100% 100% no-repeat;
+			}
+		</style>
+	</div>
+}

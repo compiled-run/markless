@@ -303,7 +303,6 @@ export default function SquiggleAnatomy() @{
 
 			.mistake {
 				cursor: pointer;
-				outline: none;
 			}
 
 			.grab {
@@ -426,17 +425,10 @@ export default function SquiggleAnatomy() @{
 
 			.terminal {
 				cursor: pointer;
-				outline: none;
 			}
 
 			.shaker {
 				transition: transform 200ms ease;
-			}
-
-			.terminal:focus-visible .paper {
-				stroke: var(--ink);
-				stroke-width: 1.2;
-				stroke-dasharray: 4 4;
 			}
 
 			.scene[data-shake='odd'] .shaker {

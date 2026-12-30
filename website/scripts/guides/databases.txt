@@ -1,0 +1,349 @@
+$ npx --yes create-markless@latest my-app --yes --no-git
+
+added 154 packages, and audited 155 packages in 3s
+
+48 packages are looking for funding
+  run `npm fund` for details
+
+1 critical severity vulnerability
+
+To address all issues, run:
+  npm audit fix --force
+
+Run `npm audit` for details.
+◇  Detected Claude Code running this setup — added Markless to its
+   config so it can debug this app for you. (~/.claude/skills/markless/SKILL.md)
+Created my-app
+
+Next steps:
+  cd my-app
+  npm run dev
+
+Then open:
+  http://localhost:3000
+npm notice run npx
+npm notice run 'create-markless' my-app --yes --no-git
+npm warn deprecated yuku-core@0.19.0: Yuku is now one package with one core. Use "yuku" instead: https://yuku.fyi/javascript/. Existing installs keep working but get no more fixes.
+npm warn deprecated yuku-parser@0.19.0: Yuku is now one package with one core. Use "yuku" instead: https://yuku.fyi/javascript/. Existing installs keep working but get no more fixes.
+npm warn install-scripts 1 package had install scripts blocked because they are not covered by allowScripts:
+npm warn install-scripts   fsevents@2.3.3 (install: node-gyp rebuild)
+npm warn install-scripts
+npm warn install-scripts Run `npm install-scripts ls` to review, or `npm install-scripts approve <pkg>` to allow.
+
+$ npm install
+
+added 154 packages, and audited 155 packages in 3s
+
+48 packages are looking for funding
+  run `npm fund` for details
+
+1 critical severity vulnerability
+
+To address all issues, run:
+  npm audit fix --force
+
+Run `npm audit` for details.
+npm warn deprecated yuku-core@0.19.0: Yuku is now one package with one core. Use "yuku" instead: https://yuku.fyi/javascript/. Existing installs keep working but get no more fixes.
+npm warn deprecated yuku-parser@0.19.0: Yuku is now one package with one core. Use "yuku" instead: https://yuku.fyi/javascript/. Existing installs keep working but get no more fixes.
+npm warn install-scripts 1 package had install scripts blocked because they are not covered by allowScripts:
+npm warn install-scripts   fsevents@2.3.3 (install: node-gyp rebuild)
+npm warn install-scripts
+npm warn install-scripts Run `npm install-scripts ls` to review, or `npm install-scripts approve <pkg>` to allow.
+
+$ npm run dev -- --port $PORT --strictPort
+$ npm run deploy -- --temporary
+transforming...
+✓ 210 modules transformed.
+rendering chunks...
+computing gzip size...
+.output/public/build/page-scripts-ujbaVJ7l.js   25.60 kB
+
+✓ built in 409ms
+transforming...
+✓ 53 modules transformed.
+rendering chunks...
+computing gzip size...
+
+✓ built in 95ms
+
+[nitro] ◐ Building [Nitro] (preset: cloudflare-module, compatibility: 2026-12-21)
+[nitro] ✔ Generated public .output/public
+transforming...
+✓ 181 modules transformed.
+rendering chunks...
+computing gzip size...
+
+✓ built in 93ms
+[nitro] ℹ Generated .output/server/wrangler.json
+[nitro] ℹ Generated .wrangler/deploy/config.json
+[nitro] ℹ Generated .output/public/_headers
+[nitro] ℹ Generated .output/nitro.json
+
+[nitro] ✔ You can preview this build using npx vite preview
+[nitro] ✔ You can deploy this build using npx nitro deploy --prebuilt
+
+ ⛅️ wrangler 4.177.0
+────────────────────
+Using redirected Wrangler configuration.
+ - Configuration being used: ".output/server/wrangler.json"
+ - Original user's configuration: "<no user config found>"
+ - Deploy configuration file: ".wrangler/deploy/config.json"
+Attaching additional modules:
+🌀 Building list of assets...
+🌀 Starting asset upload...
+🌀 Found 26 new or modified static assets to upload. Proceeding with upload...
+Uploaded 9 of 26 assets
+Uploaded 17 of 26 assets
+Uploaded 26 of 26 assets
+✨ Success! Uploaded 26 files (0.85 sec)
+
+Total Upload: 847.69 KiB / gzip: 218.53 KiB
+
+The following bindings need to be provisioned:
+Binding        Resource
+env.DB         D1 Database
+
+
+Provisioning DB (D1 Database)...
+🌀 Creating new D1 Database "my-app-db"...
+✨ DB provisioned 🎉
+
+🎉 Resources provisioned, continuing with deployment...
+
+Worker Startup Time: 9 ms
+Your Worker has access to the following bindings:
+Binding                                                             Resource
+env.DB (80857db4-3dd0-493b-b2e0-6251a1017fef)                       D1 Database
+env.ASSETS                                                          Assets
+env.CF_VERSION_METADATA                                             Worker Version Metadata
+
+Uploaded my-app (3.78 sec)
+Deployed my-app triggers (0.33 sec)
+  https://my-app.your-name.workers.dev
+Current Version ID: 5f153d8a-e042-448f-9ad7-95a3813ab2d6
+
+Cloudflare collects anonymous telemetry about your usage of Wrangler. Learn more at https://github.com/cloudflare/workers-sdk/tree/main/packages/wrangler/telemetry.md
+npm notice run deploy
+npm notice run vp build && npx wrangler deploy --temporary
+npm notice run npx
+npm notice run 'wrangler' deploy --temporary
+▲ [WARNING] USE `cf`, THE CLOUDFLARE CLI
+
+  `cf` 1.0 is now Cloudflare's recommended default CLI.
+  Use it alongside Wrangler for account and platform resource tasks, and find commands in plain language.
+  For Workers, `cf` offers typed configuration and reusable builds.
+
+  Global install (`npm install -g cf@latest`) or read-only migration preview (`npx cf migrate --dry-run`).
+  Each option requires explicit user approval before running or installing `cf` or changing the project.
+  Read the docs at https://developers.cloudflare.com/cf/
+  Set WRANGLER_HIDE_BANNER=true to hide the Wrangler banner.
+
+
+Continuing means you accept Cloudflare's Terms of Service (https://www.cloudflare.com/terms/) and Privacy Policy (https://www.cloudflare.com/privacypolicy/).
+Solving proof-of-work challenge…
+Temporary account ready:
+
+$ npm run deploy -- --temporary
+transforming...
+✓ 210 modules transformed.
+rendering chunks...
+computing gzip size...
+.output/public/build/page-scripts-ujbaVJ7l.js   25.60 kB
+
+✓ built in 425ms
+transforming...
+✓ 53 modules transformed.
+rendering chunks...
+computing gzip size...
+
+✓ built in 67ms
+
+[nitro] ◐ Building [Nitro] (preset: cloudflare-module, compatibility: 2026-12-21)
+[nitro] ✔ Generated public .output/public
+transforming...
+✓ 181 modules transformed.
+rendering chunks...
+computing gzip size...
+
+✓ built in 95ms
+[nitro] ℹ Generated .output/server/wrangler.json
+[nitro] ℹ Generated .wrangler/deploy/config.json
+[nitro] ℹ Generated .output/public/_headers
+[nitro] ℹ Generated .output/nitro.json
+
+[nitro] ✔ You can preview this build using npx vite preview
+[nitro] ✔ You can deploy this build using npx nitro deploy --prebuilt
+
+ ⛅️ wrangler 4.177.0
+────────────────────
+Using redirected Wrangler configuration.
+ - Configuration being used: ".output/server/wrangler.json"
+ - Original user's configuration: "<no user config found>"
+ - Deploy configuration file: ".wrangler/deploy/config.json"
+Attaching additional modules:
+🌀 Building list of assets...
+🌀 Starting asset upload...
+No updated asset files to upload. Proceeding with deployment...
+Total Upload: 847.69 KiB / gzip: 218.53 KiB
+Worker Startup Time: 15 ms
+Your Worker has access to the following bindings:
+Binding                                  Resource
+env.DB (inherited)                       D1 Database
+env.ASSETS                               Assets
+env.CF_VERSION_METADATA                  Worker Version Metadata
+
+Uploaded my-app (2.04 sec)
+Deployed my-app triggers (0.37 sec)
+  https://my-app.your-name.workers.dev
+Current Version ID: 5def1d1b-ee91-42ed-9363-f5a635bcb2d0
+npm notice run deploy
+npm notice run vp build && npx wrangler deploy --temporary
+npm notice run npx
+npm notice run 'wrangler' deploy --temporary
+▲ [WARNING] USE `cf`, THE CLOUDFLARE CLI
+
+  `cf` 1.0 is now Cloudflare's recommended default CLI.
+  Use it alongside Wrangler for account and platform resource tasks, and find commands in plain language.
+  For Workers, `cf` offers typed configuration and reusable builds.
+
+  Global install (`npm install -g cf@latest`) or read-only migration preview (`npx cf migrate --dry-run`).
+  Each option requires explicit user approval before running or installing `cf` or changing the project.
+  Read the docs at https://developers.cloudflare.com/cf/
+  Set WRANGLER_HIDE_BANNER=true to hide the Wrangler banner.
+
+
+Temporary account ready:
+
+$ npm run build
+transforming...
+✓ 210 modules transformed.
+rendering chunks...
+computing gzip size...
+.output/public/build/page-scripts-ujbaVJ7l.js   25.60 kB
+
+✓ built in 354ms
+transforming...
+✓ 53 modules transformed.
+rendering chunks...
+computing gzip size...
+
+✓ built in 68ms
+
+[nitro] ◐ Building [Nitro] (preset: cloudflare-module, compatibility: 2026-12-21)
+[nitro] ✔ Generated public .output/public
+transforming...
+✓ 181 modules transformed.
+rendering chunks...
+computing gzip size...
+
+✓ built in 92ms
+[nitro] ℹ Generated .output/server/wrangler.json
+[nitro] ℹ Generated .wrangler/deploy/config.json
+[nitro] ℹ Generated .output/public/_headers
+[nitro] ℹ Generated .output/nitro.json
+
+[nitro] ✔ You can preview this build using npx vite preview
+[nitro] ✔ You can deploy this build using npx nitro deploy --prebuilt
+npm notice run build
+npm notice run vp build
+
+$ npx wrangler types -c .output/server/wrangler.json
+
+ ⛅️ wrangler 4.177.0
+────────────────────
+Generating project types...
+
+interface __BaseEnv_Env {
+	DB: D1Database;
+	CF_VERSION_METADATA: WorkerVersionMetadata;
+	ASSETS: Fetcher;
+}
+declare namespace Cloudflare {
+	interface GlobalProps {
+		mainModule: typeof import("./.output/server/index");
+	}
+	interface Env extends __BaseEnv_Env {}
+}
+interface Env extends __BaseEnv_Env {}
+
+Generating runtime types...
+
+Runtime types generated.
+
+
+✨ Types written to worker-configuration.d.ts
+
+Action required Install @types/node
+Since your Worker has Node.js compatibility enabled, you should install Node.js types by running "npm i --save-dev @types/node".
+
+📖 Read about runtime types
+https://developers.cloudflare.com/workers/languages/typescript/#generate-types
+📣 Remember to rerun 'wrangler types' after you change your wrangler.json file.
+
+npm notice run npx
+npm notice run 'wrangler' types -c .output/server/wrangler.json
+▲ [WARNING] USE `cf`, THE CLOUDFLARE CLI
+
+  `cf` 1.0 is now Cloudflare's recommended default CLI.
+  Use it alongside Wrangler for account and platform resource tasks, and find commands in plain language.
+  For Workers, `cf` offers typed configuration and reusable builds.
+
+  Global install (`npm install -g cf@latest`) or read-only migration preview (`npx cf migrate --dry-run`).
+  Each option requires explicit user approval before running or installing `cf` or changing the project.
+  Read the docs at https://developers.cloudflare.com/cf/
+  Set WRANGLER_HIDE_BANNER=true to hide the Wrangler banner.
+
+
+
+$ npm install postgres
+
+added 1 package, and audited 179 packages in 413ms
+
+56 packages are looking for funding
+  run `npm fund` for details
+
+5 vulnerabilities (4 high, 1 critical)
+
+To address all issues (including breaking changes), run:
+  npm audit fix --force
+
+Run `npm audit` for details.
+npm warn install-scripts 2 packages had install scripts blocked because they are not covered by allowScripts:
+npm warn install-scripts   fsevents@2.3.3 (install: (install scripts present))
+npm warn install-scripts   workerd@1.20260730.1 (postinstall: node install.js)
+npm warn install-scripts
+npm warn install-scripts Run `npm install-scripts ls` to review, or `npm install-scripts approve <pkg>` to allow.
+
+$ npm run build
+transforming...
+✓ 210 modules transformed.
+rendering chunks...
+computing gzip size...
+.output/public/build/page-scripts-ujbaVJ7l.js   25.60 kB
+
+✓ built in 438ms
+transforming...
+✓ 53 modules transformed.
+rendering chunks...
+computing gzip size...
+
+✓ built in 68ms
+
+[nitro] ◐ Building [Nitro] (preset: node-server, compatibility: 2026-12-21)
+[nitro] ✔ Generated public .output/public
+transforming...
+✓ 204 modules transformed.
+rendering chunks...
+computing gzip size...
+
+✓ built in 101ms
+[nitro] ℹ Generated .output/nitro.json
+
+[nitro] ✔ You can preview this build using npx vite preview
+npm notice run build
+npm notice run vp build
+
+$ node .output/server/index.mjs
+$ node --input-type=module -e "import postgres from 'postgres'; await postgres(process.env.DATABASE_URL).unsafe('DROP TABLE pizza'); process.exit()"
+
+$ npm run dev -- --port $PORT --strictPort

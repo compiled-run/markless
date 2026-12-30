@@ -1,0 +1,139 @@
+// Where the reader's app is on Cloudflare: the dashboard redrawn by hand, with a loop round the two things to press.
+import HOST_INK from '../hosts/hosts.ink.svg?url';
+import { DASHBOARD } from './dashboard.ts';
+
+export default function GuideDashboard() @{
+	const words = DASHBOARD.map(({ says, at, phone, look }, i) => ({
+		id: says + i,
+		says,
+		look: look ?? 'plain',
+		where: phone ? 'both' : 'wide',
+		place: `--x: ${at?.[0]}; --y: ${at?.[1]}; --px: ${phone?.[0] ?? 0}; --py: ${phone?.[1] ?? 0}; --turn: ${((i * 7) % 5) * 0.25 - 0.5}deg`,
+	}));
+
+	<figure class="guide-dashboard" aria-label="Cloudflare's dashboard, drawn: Workers & Pages is under Compute in the menu, and your app is in the list">
+		<div class="page">
+			<p class="url">dash.cloudflare.com</p>
+			<svg class="cloud" style="--history-tone: #f6821f" aria-hidden="true">
+				<use href={HOST_INK + '#cloudflare'} width="100%" height="100%" />
+			</svg>
+			<i class="worker" aria-hidden="true" />
+			@for (const each of words; key each.id) {
+				<p class="words" data-look={each.look} data-where={each.where} style={each.place}>{each.says}</p>
+			}
+		</div>
+		<style>
+			.guide-dashboard {
+				container-type: inline-size;
+				margin: var(--guide-above) 0 var(--guide-below);
+				font-family: 'Shantell Sans', sans-serif;
+			}
+
+			.page {
+				--history-tone-opacity: 0.85;
+				--u: calc(100cqw / 98);
+				position: relative;
+				aspect-ratio: 98 / 84;
+				background: url(/examples/ink/guide-cf-dashboard-phone.svg) 0 0 / 100% 100% no-repeat;
+			}
+
+			.page > * {
+				position: absolute;
+				margin: 0;
+			}
+
+			.url {
+				left: calc(23.2 * var(--u));
+				top: calc(3.7 * var(--u));
+				font-size: calc(3.3 * var(--u));
+				line-height: calc(5.9 * var(--u));
+			}
+
+			.cloud {
+				left: calc(5 * var(--u));
+				top: calc(12.6 * var(--u));
+				width: calc(9.6 * var(--u));
+				height: calc(8.6 * var(--u));
+				overflow: visible;
+				color: var(--ink);
+			}
+
+			html.dark .cloud {
+				--history-tone-opacity: 1;
+			}
+
+			.worker {
+				left: calc(8 * var(--u));
+				top: calc(51.6 * var(--u));
+				width: calc(7.4 * var(--u));
+				height: calc(7.4 * var(--u));
+				background: url(/examples/ink/guide-logo-workers.svg) 0 0 / 100% 100% no-repeat;
+			}
+
+			.words {
+				left: calc(var(--px) * var(--u));
+				top: calc(var(--py) * var(--u));
+				font-size: calc(3.6 * var(--u));
+				font-weight: 500;
+				line-height: 1;
+				white-space: nowrap;
+				translate: 0 -50%;
+				rotate: var(--turn);
+				transform-origin: 0 50%;
+			}
+
+			.words[data-where='wide'] {
+				display: none;
+			}
+
+			.words[data-look='title'] {
+				font-size: calc(5.4 * var(--u));
+				font-weight: 800;
+				rotate: calc(var(--turn) / 2);
+			}
+
+			.words[data-look='bold'] {
+				font-size: calc(4.2 * var(--u));
+				font-weight: 800;
+			}
+
+			.words[data-look='quiet'] {
+				opacity: 0.65;
+			}
+
+			.words[data-look='send'] {
+				color: var(--on-accent);
+				font-weight: 700;
+			}
+
+			@container (min-width: 34rem) {
+				.page {
+					--u: calc(100cqw / 188);
+					aspect-ratio: 188 / 106;
+					background-image: url(/examples/ink/guide-cf-dashboard.svg);
+				}
+
+				.worker {
+					left: calc(62.6 * var(--u));
+					top: calc(56.4 * var(--u));
+				}
+
+				.words,
+				.words[data-where='wide'] {
+					display: block;
+					left: calc(var(--x) * var(--u));
+					top: calc(var(--y) * var(--u));
+				}
+
+				.words[data-look='plain'],
+				.words[data-look='quiet'] {
+					font-size: calc(3.25 * var(--u));
+				}
+
+				.words[data-look='bold'] {
+					font-size: calc(3.6 * var(--u));
+				}
+			}
+		</style>
+	</figure>
+}

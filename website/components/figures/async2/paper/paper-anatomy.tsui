@@ -295,18 +295,11 @@ export default function PaperAnatomy() @{
 
 			.screen {
 				cursor: grab;
-				outline: none;
 				touch-action: none;
 			}
 
 			.paper[data-held='yes'] .screen {
 				cursor: grabbing;
-			}
-
-			.screen:focus-visible .hit {
-				stroke: var(--ink);
-				stroke-width: 0.6;
-				stroke-dasharray: 1.5 1.5;
 			}
 
 			.hit {

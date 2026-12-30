@@ -155,12 +155,6 @@ export default function NavbarBasic() @{
 				font-size: var(--step--2);
 			}
 
-			.top:focus-visible,
-			.link:focus-visible {
-				outline: 2px solid var(--ink);
-				outline-offset: 2px;
-			}
-
 			@media (prefers-reduced-motion: reduce) {
 				.top,
 				.caret {

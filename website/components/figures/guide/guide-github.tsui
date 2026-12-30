@@ -1,0 +1,131 @@
+// Going live on every push: the two screens of Cloudflare's dashboard, drawn, with a loop round what to press or type.
+import { GITHUB } from './github.ts';
+import { commandFor, MANAGERS } from './managers.ts';
+
+const STEPS = [
+	{ id: 'settings', says: 'Open your app, then Settings, and press Connect.' },
+	{ id: 'connect', says: 'Pick your repository, and type this build command.' },
+] as const;
+
+export default function GuideGithub() @{
+	const steps = STEPS.map(({ id, says }) => ({
+		id,
+		says,
+		art: `background-image: url(/examples/ink/guide-github-${id}.svg)`,
+		words: GITHUB[id].map((each) => ({
+			id: each.says,
+			look: each.look ?? 'plain',
+			place: `--x: ${each.at[0]}; --y: ${each.at[1]}`,
+			says: each.run ? MANAGERS.map((manager) => ({ id: manager.id, text: commandFor(manager, each.says) })) : [{ id: undefined, text: each.says }],
+		})),
+	}));
+
+	<ol class="guide-github">
+		@for (const step of steps; key step.id) {
+			<li>
+				<p class="do">{step.says}</p>
+				<div class="screen">
+					<div class="page" style={step.art}>
+						<p class="url">dash.cloudflare.com</p>
+						@for (const each of step.words; key each.id) {
+							<p class="words" data-look={each.look} style={each.place}>
+								@for (const say of each.says; key say.text) {
+									<span data-for-manager={say.id}>{say.text}</span>
+								}
+							</p>
+						}
+					</div>
+				</div>
+			</li>
+		}
+		<style>
+			.guide-github {
+				display: grid;
+				gap: 2.6rem 2rem;
+				margin: var(--guide-above) 0 var(--guide-below);
+				padding: 0;
+				list-style: none;
+				counter-reset: github;
+
+				@media (min-width: 48rem) {
+					grid-template-columns: repeat(2, minmax(0, 1fr));
+				}
+			}
+
+			li {
+				display: grid;
+				grid-template-rows: 1fr auto;
+				gap: 1rem;
+				margin: 0;
+				padding: 0;
+				counter-increment: github;
+			}
+
+			li::before {
+				content: none;
+			}
+
+			.do {
+				margin: 0;
+				text-wrap: balance;
+			}
+
+			.do::before {
+				content: counter(github) '. ';
+				font-weight: 700;
+			}
+
+			.screen {
+				container-type: inline-size;
+				font-family: 'Shantell Sans', sans-serif;
+			}
+
+			.page {
+				--u: calc(100cqw / 98);
+				position: relative;
+				aspect-ratio: 98 / 78;
+				background: 0 0 / 100% 100% no-repeat;
+			}
+
+			.page > p {
+				position: absolute;
+				margin: 0;
+				white-space: nowrap;
+			}
+
+			.url {
+				left: calc(23.2 * var(--u));
+				top: calc(3.7 * var(--u));
+				font-size: calc(3.3 * var(--u));
+				line-height: calc(5.9 * var(--u));
+			}
+
+			.words {
+				left: calc(var(--x) * var(--u));
+				top: calc(var(--y) * var(--u));
+				font-size: calc(3.8 * var(--u));
+				font-weight: 500;
+				line-height: 1;
+				translate: 0 -50%;
+			}
+
+			.words[data-look='title'] {
+				font-size: calc(5.4 * var(--u));
+				font-weight: 800;
+			}
+
+			.words[data-look='bold'] {
+				font-weight: 800;
+			}
+
+			.words[data-look='quiet'] {
+				opacity: 0.65;
+			}
+
+			.words[data-look='type'] {
+				font-family: var(--font-mono);
+				font-size: calc(3.5 * var(--u));
+			}
+		</style>
+	</ol>
+}

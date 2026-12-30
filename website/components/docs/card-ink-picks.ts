@@ -78,7 +78,7 @@ export function liveInk(token: string): string | undefined {
 }
 
 /** The glossary terms that have candidate drawings; a term card picks one later, the same way as a keyword. */
-export type Term = 'state' | 'computed' | 'prop' | 'handle' | 'storage' | 'shared' | 'route' | 'slug' | 'stream' | 'chunk' | 'payload' | 'resume' | 'compile' | 'analyzer' | 'preset';
+export type Term = 'state' | 'computed' | 'prop' | 'handle' | 'storage' | 'shared' | 'route' | 'slug' | 'stream' | 'chunk' | 'payload' | 'resume' | 'compile' | 'analyzer' | 'preset' | 'host';
 
 /** The term candidates on the trial page, in order. */
 export const TERM_IDEAS: Readonly<Record<Term, readonly string[]>> = {
@@ -107,6 +107,7 @@ export const TERM_IDEAS: Readonly<Record<Term, readonly string[]>> = {
 	compile: ['Source pages through a press, out as one compact block.', 'A page of words turned into a page of machine dots.'],
 	analyzer: ['A magnifying glass over a map of files and their links.', 'A suitcase in the airport scanner, its inside shown.'],
 	preset: ['One plug with three heads, each for a different socket.', 'A row of radio preset buttons, the second pressed.'],
+	host: ['A computer keeping the page, a phone and a laptop opening it.', 'A house with the page inside, visitors coming from both sides.'],
 };
 
 /** The name a term's sheet file uses. */
@@ -127,6 +128,7 @@ export const TERM_INK: Readonly<Record<Term, { readonly pick: number; readonly l
 	compile: { pick: 2, live: true },
 	analyzer: { pick: 1, live: true },
 	preset: { pick: 2, live: true },
+	host: { pick: 1, live: true },
 	prop: { pick: 2, live: true },
 	handle: { pick: 3, live: true },
 };

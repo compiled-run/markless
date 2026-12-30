@@ -1,0 +1,119 @@
+// A step in the terminal, on the site's torn paper: what to type with the reader's own package manager, and what comes back.
+import CopyButton from '../../docs/copy-button.tsui';
+import { SHELL_STYLES, shellLine } from '../../docs/walkthrough/commands.ts';
+import { commandFor, MANAGERS } from './managers.ts';
+import { TERMINALS } from './terminals.ts';
+
+export default function GuideTerminal({
+	of,
+}: {
+	readonly of: keyof typeof TERMINALS;
+}) @{
+	const variants = MANAGERS.map((manager) => ({
+		id: manager.id,
+		copy: TERMINALS[of].lines.filter(({ kind }) => kind === 'type').map(({ text }) => commandFor(manager, text)).join('\n'),
+		rows: TERMINALS[of].lines.map(({ kind, text }) => ({
+			kind,
+			text,
+			runs: kind === 'type' ? shellLine(commandFor(manager, text), undefined, 0, text).runs : [{ id: text, text, style: kind === 'link' ? '' : SHELL_STYLES.comment }],
+		})),
+	}));
+
+	<div class="guide-terminal">
+		@for (const variant of variants; key variant.id) {
+			<div class="variant" data-manager={variant.id}>
+				<div class="torn-strip">
+					<span class="torn-art" aria-hidden="true">
+						<span class="torn-cast">
+							<span class="torn-below"></span>
+							<span class="torn-beside"></span>
+							<span class="torn-corner"></span>
+						</span>
+						<span class="torn-middle"></span>
+						<span class="torn-band torn-upper"></span>
+						<span class="torn-band torn-lower"></span>
+						<span class="torn-ends"></span>
+					</span>
+					<pre data-lang="bash" class="shiki shiki-themes github-light markless-dark" tabindex="0">
+						<code>
+							@for (const row of variant.rows; key row.text) {
+								<span class="line" data-kind={row.kind}>
+									@for (const run of row.runs; key run.id) {
+										<span style={run.style}>{run.text}</span>;
+									}
+								</span>
+							}
+						</code>
+					</pre>
+					<CopyButton text={variant.copy} />
+				</div>
+			</div>
+		}
+		<style>
+			.guide-terminal {
+				margin-block: var(--guide-above) var(--guide-below);
+
+				@media (max-width: 40rem) {
+					margin-inline: calc(-1 * var(--space-s-l));
+					overflow-x: clip;
+				}
+			}
+
+			.variant {
+				display: none;
+				container-type: inline-size;
+			}
+
+			.variant > .torn-strip {
+				margin-block: 0;
+			}
+
+			/* One pair per manager; guide.test.ts checks none is missing. */
+			html:not([data-package-manager]) .variant[data-manager='npm'],
+			html[data-package-manager='npm'] .variant[data-manager='npm'],
+			html[data-package-manager='pnpm'] .variant[data-manager='pnpm'],
+			html[data-package-manager='yarn'] .variant[data-manager='yarn'],
+			html[data-package-manager='bun'] .variant[data-manager='bun'],
+			html[data-package-manager='nub'] .variant[data-manager='nub'],
+			html[data-package-manager='vlt'] .variant[data-manager='vlt'] {
+				display: block;
+			}
+
+			.torn-strip > pre {
+				padding-inline-end: 7.5rem;
+			}
+
+			.line {
+				display: block;
+				line-height: 1.75;
+			}
+
+			.line[data-kind='type'] {
+				font-weight: 600;
+			}
+
+			.line[data-kind='link'] {
+				margin-top: 0.4em;
+			}
+
+			.line[data-kind='link'] > span {
+				font-weight: 700;
+			}
+
+			@container (width < 32rem) {
+				.variant > .torn-strip > pre > code {
+					margin-inline-end: 2.6rem;
+				}
+
+				.variant .line {
+					white-space: pre-wrap;
+					overflow-wrap: anywhere;
+				}
+
+				.variant .line[data-kind='type'] > span {
+					display: inline-block;
+				}
+			}
+		</style>
+	</div>
+}

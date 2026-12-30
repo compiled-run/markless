@@ -512,9 +512,6 @@ export function say(
 
 /* The keys reach the console whenever it is in
    view, so it shows no ring of its own. */
-.memory-card:focus-visible {
-	outline: none;
-}
 
 .memory-card > i,
 .memory-card > canvas,
@@ -649,11 +646,6 @@ export function say(
 .memory-card .a:active {
 	background-position-x: 100%;
 	padding-top: calc(2 * var(--u));
-}
-
-.memory-card .a:focus-visible {
-	outline: 2px dashed;
-	outline-offset: 3px;
 }
 
 .memory-card .said {
@@ -921,11 +913,6 @@ export function press(event: KeyboardEvent) {
 	justify-content: center;
 	align-items: start;
 	cursor: pointer;
-}
-
-.car-radio :focus-visible {
-	outline: 2px dashed;
-	outline-offset: 2px;
 }
 
 /* The stereo lamp, and what the speaker plays. */
@@ -1275,11 +1262,6 @@ export default function Banner({
 	border: 1.5px solid;
 	border-radius: calc(2 * var(--u));
 	font-size: calc(7.5 * var(--u));
-}
-
-.pondside :focus-visible {
-	outline: 2px dashed;
-	outline-offset: 2px;
 }
 ```
 </Code>

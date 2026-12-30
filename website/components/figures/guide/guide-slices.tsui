@@ -1,0 +1,102 @@
+// Why an app needs a database: two people at the same link. Without one, a slice is gone on one screen only; with one, on both.
+import { computed, state } from '@markless/core';
+import GuideWindow from './guide-window.tsui';
+
+function Pizza({ eaten, onTake }: { readonly eaten: number; readonly onTake: () => void }) @{
+	<div class="pizza">
+		<div class="art" aria-hidden="true">
+			<i class="board" />
+			@for (const slice of [1, 2, 3, 4, 5, 6]; key slice) {
+				<i style={`background-image: url(/examples/ink/guide-pizza-slice-${slice}.svg)`} data-eaten={slice <= eaten ? 'yes' : 'no'} />
+			}
+		</div>
+		<b role="status">{eaten === 6 ? 'All gone' : `${6 - eaten} left`}</b>
+		<button type="button" onClick={onTake}>{eaten === 6 ? 'Order again' : 'Take a slice'}</button>
+		<style>
+			.pizza {
+				--w: 100cqw;
+				display: grid;
+				justify-items: center;
+				gap: calc(0.02 * var(--w));
+			}
+
+			.art {
+				position: relative;
+				width: calc(0.62 * var(--w));
+				aspect-ratio: 1;
+			}
+
+			i {
+				position: absolute;
+				inset: 0;
+				background: 0 0 / 100% 100% no-repeat;
+				transition: opacity 0.18s, scale 0.18s;
+			}
+
+			.board {
+				background-image: url(/examples/ink/guide-pizza-board.svg);
+			}
+
+			i[data-eaten='yes'] {
+				opacity: 0;
+				scale: 1.08;
+			}
+
+			b {
+				font: 700 clamp(1.15rem, 0.085 * var(--w), 1.9rem) / 1.2 'Joy Elia', sans-serif;
+			}
+
+			button {
+				width: clamp(8.4rem, 0.48 * var(--w), 10.4rem);
+				aspect-ratio: 36 / 13;
+				padding: 0 0.4rem 0.4rem 0;
+				border: 0;
+				background: url(/examples/ink/guide-button.svg) 0 0 / 100% 100% no-repeat;
+				color: inherit;
+				font: 500 clamp(1rem, 0.055 * var(--w), 1.2rem) / 1 'Shantell Sans', sans-serif;
+				cursor: pointer;
+			}
+		</style>
+	</div>
+}
+
+export default function GuideSlices({ shared }: { /** Both windows show the one pizza in the database. */ readonly shared?: boolean }) @{
+	let mine = state(0);
+	let theirs = state(0);
+	const friendSees = computed(() => (shared ? mine : theirs));
+	const next = (eaten: number) => (eaten === 6 ? 0 : eaten + 1);
+
+	<div class="guide-slices" data-shared={shared ? 'yes' : 'no'}>
+		<div>
+			<p>You</p>
+			<GuideWindow url="my-app.your-name.workers.dev" label="The app on your screen" again={shared}>
+				<Pizza eaten={mine} onTake={() => (mine = next(mine))} />
+			</GuideWindow>
+		</div>
+		<div>
+			<p>Your friend</p>
+			<GuideWindow url="my-app.your-name.workers.dev" label="The app on your friend's screen" again={!shared}>
+				<Pizza eaten={friendSees} onTake={() => { if (shared) mine = next(mine); else theirs = next(theirs); }} />
+			</GuideWindow>
+		</div>
+		<style>
+			.guide-slices {
+				display: grid;
+				grid-template-columns: repeat(2, minmax(0, 1fr));
+				gap: clamp(0.5rem, 3vw, 2.4rem);
+				margin: var(--guide-above) 0 var(--guide-below);
+
+				> div {
+					--guide-above: 0.6rem;
+					--guide-below: 0;
+				}
+			}
+
+			p {
+				margin: 0;
+				font: 700 1.3rem/1.2 'Joy Elia', sans-serif;
+				text-align: center;
+			}
+		</style>
+	</div>
+}

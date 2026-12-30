@@ -55,7 +55,8 @@ import referenceCli from './reference-cli.ts';
 import reference from './reference.ts';
 import routerApiRoutes from './router-api-routes.ts';
 import routerData from './router-data.ts';
-import routerDeploying from './router-deploying.ts';
+import routerDatabases from './router-databases.ts';
+import routerDeployingCloudflare from './router-deploying-cloudflare.ts';
 import routerLinks from './router-links.ts';
 import routerMiddleware from './router-middleware.ts';
 import site from './site.ts';
@@ -112,7 +113,8 @@ export const PAGES: readonly PageSounds[] = [
 	toolingTypeChecking,
 	routerApiRoutes,
 	routerData,
-	routerDeploying,
+	routerDatabases,
+	routerDeployingCloudflare,
 	routerLinks,
 	routerMiddleware,
 	howItWorks,

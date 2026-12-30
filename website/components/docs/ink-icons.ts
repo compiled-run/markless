@@ -132,6 +132,15 @@ function path(...shapes: Shape[]): string {
 	return rings.map((r) => 'M' + r.map(([x, y]) => `${Math.round(x * 100) / 100} ${Math.round(y * 100) / 100}`).join('L') + 'Z').join('');
 }
 
+/** One layer of a database's stack: a short drum, curved top and bottom, from `y` down. */
+function drum(y: number): Ring {
+	const arc = (y0: number, from: number, to: number) => Array.from({ length: 13 }, (_, k): P => {
+		const a = rad(from + ((to - from) * k) / 12);
+		return [12 + 8.6 * Math.cos(a), y0 + 3 * Math.sin(a)];
+	});
+	return [...arc(y - 0.8, 180, 0), ...arc(y + 3.6, 0, 180)];
+}
+
 /** The Markless mug logo: a tall cup with coffee at its rim, two coffee-bean eyes, a D-loop handle and steam. */
 function marklessMug(): string {
 	const [cx, top, w, ry] = [10.6, 7.2, 6.8, 2.3];
@@ -169,6 +178,7 @@ export const ICONS = {
 	brick: path(frame(2, 10, 20, 11.5, 1.6, 1), rect(5, 5.6, 5, 3.4, 0.8), rect(14, 5.6, 5, 3.4, 0.8)),
 	crosshair: path(ring(12, 12, 8, 1.6), bar([[12, 0.8], [12, 3.4]], 1.8), bar([[12, 20.6], [12, 23.2]], 1.8), bar([[0.8, 12], [3.4, 12]], 1.8), bar([[20.6, 12], [23.2, 12]], 1.8), circle(12, 12, 2.4)),
 	disk: path(band([[3, 3], [18, 3], [21, 6], [21, 21], [3, 21]], 1.6), [rect(7.5, 5.4, 8.5, 4.6, 0.4), rect(12.6, 6.2, 1.9, 3, 0.2)], frame(6.5, 13, 11, 6.4, 1.3, 0.4)),
+	database: path(ellipse(12, 4.8, 8.6, 3), drum(8.4), drum(14.6)),
 	tag: path([[2, 12], [8, 5], [21.5, 5], [21.5, 19], [8, 19]], circle(8.6, 12, 1.7), bar([[11.6, 10], [18.5, 10]], 1.4), bar([[11.6, 14], [16.5, 14]], 1.4)),
 	folder: path(band([[2, 4], [9, 4], [11, 6.5], [22, 6.5], [22, 20.5], [2, 20.5]], 1.6), rect(3.6, 9.2, 16.8, 1.3)),
 	chain: path(turn(band(rect(1.5, 8.5, 12.5, 7, 3.5), 1.7), -40, 7.75, 12), turn(band(rect(10, 8.5, 12.5, 7, 3.5), 1.7), -40, 16.25, 12)),
@@ -239,7 +249,13 @@ export const ICONS = {
 	'sidebar-panel': path(frame(1.5, 3, 21, 18, 1.5, 1.4), rect(3.8, 5.3, 5.4, 13.4, 0.6)),
 	'tick-box': path(frame(2.5, 2.5, 19, 19, 1.8, 3)),
 	'step-bolt': path([[13.6, 1.5], [9.3, 7.9], [4.4, 13.6], [10.8, 13.6], [9.4, 22.5], [14.2, 16.4], [19.6, 9.6], [12.6, 9.6]]),
+	globe: path(
+		ring(12, 12, 10.8, 1.5),
+		[[4.6, 8.4], [6.4, 5.9], [8.8, 4.3], [11.4, 4.2], [11.9, 5.9], [10.2, 7.2], [9.4, 9], [7.6, 9.8], [8.6, 11.2], [10.8, 12.3], [11.6, 14], [10.2, 16.2], [9.2, 19], [7.9, 17.4], [7.4, 14.4], [5.9, 12], [4.4, 10.4]],
+		[[14.2, 5.2], [16.6, 5.3], [18.4, 7], [17, 8.1], [14.8, 7.6]],
+		[[14.7, 9.4], [18.4, 9.2], [20.2, 11.4], [18.9, 14], [17.6, 17], [16.2, 16.2], [15.7, 13.4], [13.8, 11.8]],
+	),
 };
 
 /** Marks a control shows rather than a page, so no `nav.ts` entry names them. */
-export const BUTTON_MARKS = ['copy', 'copied', 'sidebar-panel', 'tick-box', 'step-bolt'] as const satisfies readonly (keyof typeof ICONS)[];
+export const BUTTON_MARKS = ['copy', 'copied', 'sidebar-panel', 'tick-box', 'step-bolt', 'globe'] as const satisfies readonly (keyof typeof ICONS)[];

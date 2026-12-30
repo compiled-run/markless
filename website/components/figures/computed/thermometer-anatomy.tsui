@@ -154,14 +154,12 @@ export default function ThermometerAnatomy() @{
 			.glass {
 				touch-action: none;
 				cursor: ns-resize;
-				outline: none;
 			}
 
 			.grab {
 				fill: transparent;
 			}
 
-			.glass:focus-visible .tube,
 			.glass:hover .tube {
 				stroke: var(--ink);
 				stroke-width: 1;
@@ -220,7 +218,6 @@ export default function ThermometerAnatomy() @{
 			.tag,
 			.sign {
 				cursor: not-allowed;
-				outline: none;
 				transform-box: fill-box;
 			}
 
@@ -230,13 +227,6 @@ export default function ThermometerAnatomy() @{
 
 			.sign {
 				transform-origin: 50% 0%;
-			}
-
-			.tag:focus-visible .card,
-			.sign:focus-visible .board {
-				stroke: var(--ink);
-				stroke-dasharray: 5 5;
-				stroke-width: 1.5;
 			}
 
 			.tick,

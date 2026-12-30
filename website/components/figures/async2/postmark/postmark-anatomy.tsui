@@ -378,12 +378,6 @@ export default function PostmarkAnatomy() @{
 				transition: none;
 			}
 
-			.post-box:focus-visible,
-			.waiting:focus-visible {
-				outline: 2px dashed var(--ink);
-				outline-offset: 2px;
-			}
-
 			.postmark[data-busy='yes'] .waiting {
 				visibility: hidden;
 			}

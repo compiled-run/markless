@@ -1,0 +1,79 @@
+// A step's file on the site's torn paper, coloured as a code block is.
+import CopyButton from '../../docs/copy-button.tsui';
+import { STEP_LINES } from './steps.art.ts';
+
+export default function GuideCode({ name, add }: {
+	readonly name: keyof typeof STEP_LINES;
+	/** Which lines are new in a file that is already there, as in guide-file.tsui. */
+	readonly add?: '2-7';
+}) @{
+	<div class="file" data-add={add ?? 'none'} data-copy={add ?? 'file'}>
+		<div class="torn-strip">
+			<span class="torn-art" aria-hidden="true">
+				<span class="torn-cast">
+					<span class="torn-below"></span>
+					<span class="torn-beside"></span>
+					<span class="torn-corner"></span>
+				</span>
+				<span class="torn-middle"></span>
+				<span class="torn-band torn-upper"></span>
+				<span class="torn-band torn-lower"></span>
+				<span class="torn-ends"></span>
+			</span>
+			<pre class="shiki shiki-themes github-light markless-dark" tabindex="0">
+				<code>
+					@for (const line of STEP_LINES[name]; key line.id) {
+						<span class="line">
+							@for (const run of line.runs; key run.id) {
+								<span style={run.style}>{run.text}</span>
+							}
+						</span>
+					}
+				</code>
+			</pre>
+		</div>
+		<div class="copy-place"><CopyButton label={add ? 'Copy the new lines' : 'Copy the file'} /></div>
+		@if (name === 'vite.config.ts') {
+			<i class="loop" aria-hidden="true" />
+		}
+		<style>
+			.file {
+				display: flow-root;
+				position: relative;
+				margin-block: calc(-1 * var(--space-m));
+
+				@media (max-width: 40rem) {
+					margin-block: 0;
+				}
+			}
+
+			.line {
+				display: block;
+				min-height: 1lh;
+			}
+
+			.copy-place {
+				position: absolute;
+				inset: var(--space-m) 0 auto;
+			}
+
+			/* Round `nitro`, on the second line. */
+			.loop {
+				position: absolute;
+				left: calc(1.3rem + 0.92em);
+				top: calc(var(--space-m) + 1.45rem + 0.85em);
+				width: 3.56em;
+				height: 2.1em;
+				background: url(/examples/ink/guide-loop-nitro.svg) 0 0 / 100% 100% no-repeat;
+				font-size: 16px;
+				pointer-events: none;
+
+				@media (max-width: 40rem) {
+					left: calc(0.75rem + 0.92em);
+					top: calc(var(--space-m) + 1.45rem + 0.85em);
+					font-size: 13px;
+				}
+			}
+		</style>
+	</div>
+}

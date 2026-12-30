@@ -199,8 +199,6 @@ export default function BuiltCssAnatomy() @{
 			}
 
 			button:focus-visible {
-				outline: 2px dashed var(--ink);
-				outline-offset: 3px;
 				border-radius: 8px;
 			}
 

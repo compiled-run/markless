@@ -125,10 +125,15 @@ function PageLink({ entry }: { readonly entry: SidebarEntry }) @{
 				text-decoration: none;
 			}
 
-			html .prose .sidebar-link:is(:hover, :focus-visible) {
-				background: var(--quiet-fill);
+			html .prose .sidebar-link:is(:hover, :focus-visible) { background: var(--quiet-fill); }
+			html .prose .sidebar-link:hover {
 				outline: 1px dashed var(--ink);
 				outline-offset: -3px;
+			}
+			html .prose .sidebar-link:focus-visible {
+				outline: var(--focus-line);
+				outline-offset: -0.375rem;
+				--focus-gap: var(--focus-gap-inside);
 			}
 
 			.page-link {
@@ -148,8 +153,9 @@ function PageLink({ entry }: { readonly entry: SidebarEntry }) @{
 
 			.page-node:focus-visible > .page-link {
 				background: var(--quiet-fill);
-				outline: 1px dashed var(--ink);
-				outline-offset: -3px;
+				outline: var(--focus-line);
+				outline-offset: -0.375rem;
+				box-shadow: var(--focus-gap-inside);
 			}
 		</style>
 	</Link>
@@ -543,13 +549,21 @@ export default function Sidebar({ pathname }: { readonly pathname: string }) @{
 			.branch-trigger:hover,
 			.branch:focus-visible > .branch-trigger {
 				background: var(--quiet-fill);
+			}
+			.branch-trigger:hover {
 				outline: 1px dashed var(--ink);
 				outline-offset: -3px;
+			}
+			.branch:focus-visible > .branch-trigger {
+				outline: var(--focus-line);
+				outline-offset: -0.375rem;
+				box-shadow: var(--focus-gap-inside);
 			}
 
 			.branch:focus-visible,
 			.page-node:focus-visible {
-				outline: none;
+				outline: none !important;
+				box-shadow: none !important;
 			}
 
 			.sidebar-head {
@@ -577,11 +591,6 @@ export default function Sidebar({ pathname }: { readonly pathname: string }) @{
 
 			.sidebar-toggle:hover {
 				background: color-mix(in oklch, var(--ink) var(--hover-wash), transparent);
-			}
-
-			.sidebar-toggle:focus-visible {
-				outline: 2px dashed var(--ink);
-				outline-offset: 2px;
 			}
 
 			.sidebar-toggle-icon {

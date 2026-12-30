@@ -378,17 +378,10 @@ export default function CarparkAnatomy() @{
 
 			.bay {
 				cursor: pointer;
-				outline: none;
 			}
 
 			.hit {
 				fill: transparent;
-			}
-
-			.bay:focus-visible .hit {
-				stroke: var(--ink);
-				stroke-dasharray: 4 4;
-				stroke-width: 1.5;
 			}
 
 			.paint {

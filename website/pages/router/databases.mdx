@@ -1,0 +1,182 @@
+import PageMeta from '../../components/page-meta.tsui';
+import SiteNavbar from '../../components/docs/navbar/site-navbar.tsui';
+import Sidebar from '../../components/docs/sidebar.tsui';
+import Subtitle from '../../components/docs/subtitle.tsui';
+import GuideFile from '../../components/figures/guide/guide-file.tsui';
+import GuideSlices from '../../components/figures/guide/guide-slices.tsui';
+import GuideTerminal from '../../components/figures/guide/guide-terminal.tsui';
+import GuideTypes from '../../components/figures/guide/guide-types.tsui';
+
+<SiteNavbar />
+<Sidebar />
+
+# Databases
+
+<PageMeta time="4 min" assumes="async" />
+
+<Subtitle text="A database remembers what people do in your app, and shows it to everyone." />
+
+## Without one, nobody shares
+
+You and a friend open the same app. Take a slice.
+
+<GuideSlices />
+
+Your friend still sees a whole pizza. Reload, and so do you: the slice was only gone on your screen.
+
+## With one, everyone sees it
+
+Take a slice here:
+
+<GuideSlices shared />
+
+The pizza now lives in a database, so there is only one. Let's build it.
+
+## 1. Show the slices
+
+Ask for the number in a [`computed`](/concepts/computed), and show it. The button sends a form.
+
+```tsui title="pages/index.tsui"
+import { computed } from '@markless/core';
+import { slicesLeft } from '../pizza.ts';
+
+export default function Home() @{
+	const left = computed(async () => slicesLeft());
+
+	<main>
+		@try {
+			<h1>{left} slices left</h1>
+		} @pending {
+			<h1>Opening the box…</h1>
+		}
+		<form method="post" action="/api/slice">
+			<button>Take a slice</button>
+		</form>
+	</main>
+}
+```
+
+## 2. Take one
+
+The form arrives at an [API route](/router/api-routes). It takes a slice, then sends you back to the page, which counts again.
+
+```ts title="api/slice.post.ts"
+import { takeSlice } from '../pizza.ts';
+
+export default async function slice() {
+	await takeSlice();
+	return new Response(null, {
+		status: 303,
+		headers: { location: '/' },
+	});
+}
+```
+
+## 3. Pick your database
+
+Both files ask `pizza.ts`, and only that file knows which database you use. Visitors never receive it.
+
+### Cloudflare D1
+
+Going live [on Cloudflare](/router/deploying/cloudflare)? It has a database built in. Make the part that stands out look like this, and your app has one, named `DB`.
+
+<GuideFile name="vite.config.ts" add="4-9" files={['api/', 'pages/', 'package.json', 'pizza.ts', 'vite.config.ts']}>
+
+```ts
+export default defineConfig({
+	nitro: {
+		preset: 'cloudflare-module',
+		cloudflare: {
+			wrangler: {
+				name: 'my-app',
+				d1_databases: [{ binding: 'DB' }],
+			},
+		},
+	},
+	plugins: [markless(), router()],
+	// ...
+});
+```
+
+</GuideFile>
+
+Then talk to it:
+
+<GuideFile name="pizza.ts" files={['api/', 'pages/', 'package.json', 'pizza.ts', 'vite.config.ts']}>
+
+```ts
+import { env } from 'cloudflare:workers';
+
+export async function slicesLeft() {
+	await env.DB.exec(
+		'CREATE TABLE IF NOT EXISTS pizza ' +
+			'(id INTEGER PRIMARY KEY, slices INTEGER)',
+	);
+	await env.DB.exec(
+		'INSERT OR IGNORE INTO pizza VALUES (1, 6)',
+	);
+	return env.DB
+		.prepare('SELECT slices FROM pizza')
+		.first<number>('slices');
+}
+
+export async function takeSlice() {
+	await env.DB.exec(
+		'UPDATE pizza SET slices = slices - 1 WHERE slices > 0',
+	);
+}
+```
+
+</GuideFile>
+
+On your computer you get a practice pizza. When you go live, Cloudflare makes the real database for you, and keeps it each time you go live again:
+
+<GuideTerminal of="databases-deploy" />
+
+<GuideTypes />
+
+### Postgres
+
+Already have a database? Bring it. Install its package:
+
+<GuideTerminal of="databases-install" />
+
+Then only `pizza.ts` changes:
+
+<GuideFile name="pizza.ts" files={['api/', 'pages/', 'package.json', 'pizza.ts', 'vite.config.ts']}>
+
+```ts
+import postgres from 'postgres';
+
+const sql = postgres(process.env.DATABASE_URL!);
+
+export async function slicesLeft() {
+	await sql`
+		CREATE TABLE IF NOT EXISTS pizza
+		(id int PRIMARY KEY, slices int)
+	`;
+	await sql`
+		INSERT INTO pizza VALUES (1, 6)
+		ON CONFLICT DO NOTHING
+	`;
+	const [pizza] = await sql<{ slices: number }[]>`
+		SELECT slices FROM pizza
+	`;
+	return pizza?.slices;
+}
+
+export async function takeSlice() {
+	await sql`
+		UPDATE pizza SET slices = slices - 1
+		WHERE slices > 0
+	`;
+}
+```
+
+</GuideFile>
+
+`DATABASE_URL` is the address your database gave you, password included. Keep it out of your code: save it in your host's settings. On your computer, start the app with it:
+
+<GuideTerminal of="databases-start" />
+
+Next, [run something before every page](/router/middleware).

@@ -66,11 +66,6 @@ export default function TabTake() @{
 				user-select: none;
 			}
 
-			.step:focus-visible {
-				outline: 2px solid var(--ink);
-				outline-offset: 2px;
-			}
-
 			.sr {
 				position: absolute;
 				width: 1px;
@@ -105,8 +100,9 @@ export default function TabTake() @{
 			}
 
 			.tab:focus-within {
-				outline: 2px dashed var(--ink);
-				outline-offset: -6px;
+				outline: var(--focus-line);
+				outline-offset: -0.375rem;
+				box-shadow: var(--focus-gap-inside);
 			}
 
 			.mirror,
@@ -143,6 +139,10 @@ export default function TabTake() @{
 				background: transparent;
 				color: var(--ink);
 				outline: none;
+			}
+			.slot input:focus-visible {
+				outline: none !important;
+				box-shadow: none !important;
 			}
 
 			.take[data-beat='odd'] .fresh {

@@ -442,7 +442,6 @@ export default function KeeperAnatomy() @{
 
 			.kick {
 				cursor: grab;
-				outline: none;
 				touch-action: none;
 			}
 
@@ -484,12 +483,6 @@ export default function KeeperAnatomy() @{
 			.press-wash.pool {
 				stroke: none;
 				opacity: 0.45;
-			}
-
-			.kick:focus-visible .grab {
-				stroke: var(--ink);
-				stroke-width: 1.2;
-				stroke-dasharray: 3 3;
 			}
 
 			.ball,

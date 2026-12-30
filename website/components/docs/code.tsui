@@ -406,11 +406,6 @@ export default function Code({
 				background: color-mix(in oklch, var(--ink) var(--hover-wash), transparent);
 			}
 
-			.restored-reset:focus-visible {
-				outline: 2px solid var(--ink);
-				outline-offset: 1px;
-			}
-
 			.tools {
 				display: flex;
 				align-items: center;
@@ -454,11 +449,6 @@ export default function Code({
 				color: var(--muted-ink);
 			}
 
-			.tool:focus-visible {
-				outline: 2px solid var(--ink);
-				outline-offset: 2px;
-			}
-
 			.when-full,
 			.code-block[data-full] .when-normal {
 				display: none;
@@ -497,6 +487,9 @@ export default function Code({
 			.stage {
 				container-type: inline-size;
 				overflow: clip;
+
+				/* Room for the focus ring of a button at the edge. */
+				&:has(:focus-visible) { overflow-clip-margin: 0.375rem; }
 			}
 
 			/* A press held on an inert starter until its frame takes over and replays it. */
@@ -808,11 +801,6 @@ export default function Code({
 				opacity: 0.55;
 			}
 
-			.piece-button:focus-visible {
-				outline: 2px dashed var(--ink);
-				outline-offset: 2px;
-			}
-
 			.piece-id {
 				padding: 0;
 				background: none;
@@ -969,11 +957,6 @@ export default function Code({
 				translate: 2px 2px;
 			}
 
-			.step-apply:focus-visible {
-				outline: 2px solid var(--ink);
-				outline-offset: 2px;
-			}
-
 			.said {
 				position: absolute;
 				width: 1px;
@@ -1047,8 +1030,8 @@ export default function Code({
 			}
 
 			.split:focus-visible {
-				outline: 2px solid var(--ink);
-				outline-offset: -1px;
+				outline-offset: -0.375rem;
+				--focus-gap: var(--focus-gap-inside);
 			}
 
 			.grip {

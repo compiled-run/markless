@@ -1,0 +1,156 @@
+// The package managers as tabs, each over its own `deploy` line. Once a page: every command on it follows.
+import { storage } from '@markless/core';
+import { tabs } from '@markless/ui';
+import HOST_INK from '../hosts/hosts.ink.svg?url';
+import RedrawFilters, { redrawSteps } from '../ink/redraw.tsui';
+import GuideDeployScript from './guide-deploy-script.tsui';
+import INK from './managers.ink.svg?url';
+import { MANAGERS } from './managers.ts';
+
+export default function GuideManagers() @{
+	// The page's one saved choice; every command on the site follows the attribute it writes on <html>.
+	let packageManager = storage('package-manager', 'npm');
+
+	<div class="guide-managers" style={redrawSteps('guide-managers')}>
+		<tabs.root value={packageManager} onChange={(picked) => {
+			packageManager = picked;
+		}}>
+			// Written out: the arrow keys do not reach tabs made in an @for.
+			<tabs.list class="managers" aria-label="Package manager">
+				<tabs.trigger class="manager" value="npm" data-manager="npm">
+					<svg class="mark" aria-hidden="true"><use href={INK + '#npm'} width="100%" height="100%" /></svg>
+					npm
+				</tabs.trigger>
+				<tabs.trigger class="manager" value="pnpm" data-manager="pnpm">
+					<svg class="mark" aria-hidden="true"><use href={INK + '#pnpm'} width="100%" height="100%" /></svg>
+					pnpm
+				</tabs.trigger>
+				<tabs.trigger class="manager" value="yarn" data-manager="yarn">
+					<svg class="mark" aria-hidden="true"><use href={INK + '#yarn'} width="100%" height="100%" /></svg>
+					Yarn
+				</tabs.trigger>
+				<tabs.trigger class="manager" value="bun" data-manager="bun">
+					<svg class="mark" aria-hidden="true"><use href={HOST_INK + '#bun'} width="100%" height="100%" /></svg>
+					Bun
+				</tabs.trigger>
+				<tabs.trigger class="manager" value="nub" data-manager="nub">
+					<svg class="mark" aria-hidden="true"><use href={INK + '#nub'} width="100%" height="100%" /></svg>
+					nub
+				</tabs.trigger>
+				<tabs.trigger class="manager" value="vlt" data-manager="vlt">
+					<svg class="mark" aria-hidden="true"><use href={INK + '#vlt'} width="100%" height="100%" /></svg>
+					vlt
+				</tabs.trigger>
+			</tabs.list>
+			@for (const manager of MANAGERS; key manager.id) {
+				<tabs.content class="script" value={manager.id} data-manager={manager.id} aria-label={manager.label}>
+					<GuideDeployScript manager={manager} />
+				</tabs.content>
+			}
+		</tabs.root>
+		<RedrawFilters id="guide-managers" scale={3} grain={0.06} />
+		<style>
+			.guide-managers {
+				margin-block: var(--guide-above) 0;
+
+				@media (max-width: 40rem) {
+					margin-inline: calc(-1 * var(--space-s-l));
+				}
+			}
+
+			.managers {
+				display: flex;
+				flex-wrap: wrap;
+				gap: 0.4rem 1.05rem;
+				padding-inline: 0.2rem;
+				margin-bottom: 0.9rem;
+
+				@media (max-width: 40rem) {
+					justify-content: space-between;
+					gap: 0.4rem 0.2rem;
+					padding-inline: 1.2rem;
+				}
+			}
+
+			.manager {
+				--history-tone-opacity: 0.85;
+				--fade: 0.45;
+				display: flex;
+				align-items: center;
+				gap: 0.55rem;
+				padding: 0.35rem 0;
+				border: 0;
+				background: none;
+				color: color-mix(in oklch, var(--ink) 68%, transparent);
+				font: 700 1.1rem/1.2 'Joy Elia', sans-serif;
+				cursor: pointer;
+
+				@media (max-width: 40rem) {
+					flex-direction: column;
+					gap: 0.4rem;
+					min-width: 2.9rem;
+					font-size: 0.95rem;
+				}
+			}
+
+			.mark {
+				--history-tone: #fbe8c8;
+				flex: none;
+				width: 2.3rem;
+				height: 2.15rem;
+				overflow: visible;
+				color: var(--ink);
+				opacity: var(--fade);
+			}
+
+			.manager:hover {
+				--fade: 1;
+				color: var(--ink);
+			}
+
+			@media (hover: hover) and (prefers-reduced-motion: no-preference) {
+				.manager:hover .mark {
+					animation: manager-redraw 0.48s steps(1) infinite;
+				}
+			}
+
+			@keyframes manager-redraw {
+				0% {
+					filter: var(--redraw-1);
+				}
+				33% {
+					filter: var(--redraw-2);
+				}
+				66% {
+					filter: var(--redraw-3);
+				}
+			}
+
+			html:not([data-package-manager]) .manager[data-manager='npm'],
+			html[data-package-manager='npm'] .manager[data-manager='npm'],
+			html[data-package-manager='pnpm'] .manager[data-manager='pnpm'],
+			html[data-package-manager='yarn'] .manager[data-manager='yarn'],
+			html[data-package-manager='bun'] .manager[data-manager='bun'],
+			html[data-package-manager='nub'] .manager[data-manager='nub'],
+			html[data-package-manager='vlt'] .manager[data-manager='vlt'] {
+				--fade: 1;
+				color: var(--ink);
+			}
+
+			/* The saved choice shows from the first paint, before the tabs have read it. */
+			.script {
+				display: none;
+			}
+
+			html:not([data-package-manager]) .script[data-manager='npm'],
+			html[data-package-manager='npm'] .script[data-manager='npm'],
+			html[data-package-manager='pnpm'] .script[data-manager='pnpm'],
+			html[data-package-manager='yarn'] .script[data-manager='yarn'],
+			html[data-package-manager='bun'] .script[data-manager='bun'],
+			html[data-package-manager='nub'] .script[data-manager='nub'],
+			html[data-package-manager='vlt'] .script[data-manager='vlt'] {
+				display: block;
+			}
+		</style>
+	</div>
+}

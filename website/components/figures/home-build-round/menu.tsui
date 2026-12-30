@@ -68,7 +68,6 @@ export default function Menu() @{
 				touch-action: none;
 				-webkit-tap-highlight-color: transparent;
 			}
-			button:focus-visible { outline: 2px dashed var(--ink); }
 			figcaption {
 				position: absolute;
 				width: 1px;

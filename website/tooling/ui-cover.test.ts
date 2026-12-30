@@ -40,8 +40,8 @@ describe('coverUiPage', () => {
 });
 
 describe('coverUnfinishedPage', () => {
-	it('covers Deploying and every section after it in a deploy', () => {
-		for (const path of ['/router/deploying.mdx', '/tooling/testing.mdx', '/how-it-works/index.mdx', '/contributing/ci.mdx', '/reference/cli.mdx', '/mascot.mdx']) {
+	it('covers every section after the router in a deploy', () => {
+		for (const path of ['/tooling/testing.mdx', '/how-it-works/index.mdx', '/contributing/ci.mdx', '/reference/cli.mdx', '/mascot.mdx']) {
 			const covered = coverUnfinishedPage(source, page(path), true);
 			expect(covered).not.toContain('Keyboard');
 			expect(covered).toContain('\n# Work in progress\n\n<UiWip docs />\n');
@@ -50,13 +50,13 @@ describe('coverUnfinishedPage', () => {
 		expect(coverUnfinishedPage(source, page('/mascot.mdx'), true)).toContain("from '../components/docs/ui-wip.tsui';");
 	});
 
-	it('leaves the pages before Deploying, and History, alone', () => {
-		for (const path of ['/router/pages.mdx', '/router/middleware.mdx', '/concepts/state.mdx', '/index.mdx', '/tooling/_trial.mdx', '/contributing/history.mdx'])
+	it('leaves the router pages, the sections before, and History alone', () => {
+		for (const path of ['/router/pages.mdx', '/router/middleware.mdx', '/router/deploying.mdx', '/router/deploying/cloudflare.mdx', '/concepts/state.mdx', '/index.mdx', '/tooling/_trial.mdx', '/contributing/history.mdx'])
 			expect(coverUnfinishedPage(source, page(path), true)).toBe(source);
 	});
 
 	it('leaves every page as written in a checkout', () => {
 		expect(coverUnfinishedPage(source, page('/tooling/testing.mdx'))).toBe(source);
-		expect(coverUnfinishedPage(source, page('/router/deploying.mdx'), false)).toBe(source);
+		expect(coverUnfinishedPage(source, page('/reference/cli.mdx'), false)).toBe(source);
 	});
 });

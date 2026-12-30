@@ -290,14 +290,6 @@ export default function FireDrillAnatomy() @{
 			.pull,
 			.roller {
 				cursor: pointer;
-				outline: none;
-			}
-
-			.pull:focus-visible .hit,
-			.roller:focus-visible .hit {
-				stroke: var(--ink);
-				stroke-width: 0.5;
-				stroke-dasharray: 1.6 1.6;
 			}
 
 			.fire-drill[data-alarm='on'] .handle {

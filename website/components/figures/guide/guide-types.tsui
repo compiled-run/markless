@@ -1,0 +1,14 @@
+// How to teach the editor what cloudflare:workers holds.
+import Collapsible from '../../docs/collapsible.tsui';
+import GuideCommand from './guide-command.tsui';
+
+export default function GuideTypes() @{
+	<Collapsible sprite="bulb" summary="My editor underlines cloudflare:workers">
+		<p>The app still works. To clear the line, run these two commands:</p>
+		<ol>
+			<li><GuideCommand run="npm run build" /></li>
+			<li><GuideCommand run="npx wrangler types -c .output/server/wrangler.json" /></li>
+		</ol>
+		<p>Then add the new <code>worker-configuration.d.ts</code> to <code>include</code> in <code>tsconfig.json</code>.</p>
+	</Collapsible>
+}

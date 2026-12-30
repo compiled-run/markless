@@ -214,13 +214,6 @@ export default function MineAnatomy() @{
 
 			.lever {
 				cursor: pointer;
-				outline: none;
-			}
-
-			.lever:focus-visible .frame {
-				stroke: var(--ink);
-				stroke-dasharray: 2 2;
-				stroke-width: 0.6;
 			}
 
 			.knob {

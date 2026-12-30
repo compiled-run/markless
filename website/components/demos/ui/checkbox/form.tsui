@@ -57,11 +57,6 @@ export default function CheckboxForm() @{
 				font-family: 'Shantell Sans', system-ui, sans-serif;
 			}
 
-			.input:focus-visible {
-				outline: 2px solid var(--ink);
-				outline-offset: 4px;
-			}
-
 			.row {
 				display: grid;
 				grid-template-columns: auto 1fr;
@@ -105,11 +100,6 @@ export default function CheckboxForm() @{
 				}
 			}
 
-			.save:focus-visible {
-				outline: 2px solid var(--ink);
-				outline-offset: 4px;
-			}
-
 			.note {
 				margin: 0;
 				color: var(--muted-ink);
@@ -148,11 +138,6 @@ export default function CheckboxForm() @{
 					--ink: var(--on-accent);
 					color: var(--on-accent);
 				}
-			}
-
-			.box:focus-visible {
-				outline: 2px solid var(--ink);
-				outline-offset: 4px;
 			}
 
 			.tick {

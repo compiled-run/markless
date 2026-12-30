@@ -1,0 +1,43 @@
+// Where a guide takes the reader: the app on their computer, the host, and the same app on other people's phones.
+import INK from '../hosts/hosts.ink.svg?url';
+import { HOSTS } from '../hosts/hosts.ts';
+
+export default function GuideWay({ host }: { readonly host: (typeof HOSTS)[number]['art'] }) @{
+	const { name, tone, size } = HOSTS.map((entry) => ({
+		art: entry.art,
+		name: entry.name,
+		tone: 'tone' in entry ? entry.tone : 'var(--ink)',
+		size: 'size' in entry ? entry.size : 1,
+	})).find((entry) => entry.art === host)!;
+
+	<div class="guide-way" role="img" aria-label={`Your app goes from your computer to ${name}, and from there to everyone's phones.`}>
+		<svg style={{ '--history-tone': tone, '--mark-size': size }} aria-hidden="true">
+			<use href={INK + '#' + host} width="100%" height="100%" />
+		</svg>
+		<style>
+			.guide-way {
+				--history-tone-opacity: 0.8;
+				position: relative;
+				aspect-ratio: 200 / 66;
+				margin-block: 2.4rem;
+				background: url(/examples/ink/guide-way.svg) 0 0 / 100% 100% no-repeat;
+			}
+
+			svg {
+				position: absolute;
+				left: 53%;
+				top: 50%;
+				width: 20%;
+				aspect-ratio: 128 / 120;
+				translate: -50% -50%;
+				scale: var(--mark-size);
+				overflow: visible;
+				color: var(--ink);
+			}
+
+			html.dark svg {
+				--history-tone-opacity: 1;
+			}
+		</style>
+	</div>
+}

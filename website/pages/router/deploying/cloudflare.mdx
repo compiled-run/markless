@@ -1,0 +1,161 @@
+import PageMeta from '../../../components/page-meta.tsui';
+import SiteNavbar from '../../../components/docs/navbar/site-navbar.tsui';
+import Sidebar from '../../../components/docs/sidebar.tsui';
+import Subtitle from '../../../components/docs/subtitle.tsui';
+import Collapsible from '../../../components/docs/collapsible.tsui';
+import GuideTop from '../../../components/figures/guide/guide-top.tsui';
+import GuideWay from '../../../components/figures/guide/guide-way.tsui';
+import GuideFirstDeploy from '../../../components/figures/guide/guide-first-deploy.tsui';
+import GuideMapSteps from '../../../components/figures/guide/guide-map-steps.tsui';
+import GuideSetup from '../../../components/figures/guide/guide-setup.tsui';
+import GuideSignUp from '../../../components/figures/guide/guide-sign-up.tsui';
+import GuideCloudflare from '../../../components/figures/guide/guide-cloudflare.tsui';
+import GuideDashboard from '../../../components/figures/guide/guide-dashboard.tsui';
+import GuideGithub from '../../../components/figures/guide/guide-github.tsui';
+import GuideChat from '../../../components/figures/guide/guide-chat.tsui';
+import GuideSaved from '../../../components/figures/guide/guide-saved.tsui';
+import GuideDelivery from '../../../components/figures/guide/guide-delivery.tsui';
+import GuideOrder from '../../../components/figures/guide/guide-order.tsui';
+
+<SiteNavbar />
+<Sidebar />
+
+<GuideTop />
+
+# Go live on Cloudflare
+
+<PageMeta time="5 min" assumes="nothing" />
+
+<Subtitle text="Four steps from the app on your computer to a link you can send to anyone." />
+
+<GuideWay host="cloudflare" />
+
+No app yet? [Make one first](/start/new-app).
+
+## 1. Make a Cloudflare account
+
+Create one on their [sign-up page](https://dash.cloudflare.com/sign-up). Already have one? Go to step 2.
+
+<GuideSignUp host="cloudflare" url="dash.cloudflare.com/sign-up" />
+
+## 2. Tell your app where it's going
+
+Open your app's folder in your code editor. Two files need changing: add the lines that stand out, and save.
+
+<GuideSetup />
+
+Change `my-app` to your app's name. Already have an app on Cloudflare with that name? Pick another, or this one replaces it.
+
+## 3. Send it to Cloudflare
+
+From now on, going live is one command. [Open a terminal](https://developer.mozilla.org/en-US/docs/Learn_web_development/Getting_started/Environment_setup/Command_line#how_do_you_access_the_terminal) in your app's folder and run:
+
+<GuideFirstDeploy />
+
+The questions set up a free web address for your apps, so they only come the first time.
+
+Your app now runs on Cloudflare as a **Worker**.
+
+<Collapsible sprite="globe" summary="What's a Worker?">
+
+It's a function that runs your app each time someone visits. It runs on Cloudflare's computers, in hundreds of cities, and one near each visitor answers. So your link opens fast anywhere, even when your own computer is off.
+
+</Collapsible>
+
+## 4. Open your link
+
+It's the app from your computer, and now anyone can open it.
+
+<GuideOrder url="my-app.your-name.workers.dev" />
+
+Changed your app? Run the same command again. Your link stays the same.
+
+## Optional extras
+
+Your app is live, so you can stop here. Come back for these when you need them.
+
+### Find it on Cloudflare
+
+Your app also has a page on Cloudflare. [Open your list of apps](https://dash.cloudflare.com/?to=/:account/workers-and-pages) and pick it.
+
+Asked which account first? Choose the one you put your app on. To find the list later, look in the menu under **Compute**, then **Workers & Pages**.
+
+<GuideDashboard />
+
+From your dashboard you can also:
+
+<GuideCloudflare of="care" />
+
+### Add a secret key
+
+Say you made an app for your family to order pizza. It shows where the pizza is on a Google map:
+
+<GuideDelivery url="my-app.your-name.workers.dev" />
+
+Google gives you [a key](https://developers.google.com/maps/documentation/maps-static/get-api-key) to ask with, and can bill you for each use. So keep it secret, and [set a daily limit](https://developers.google.com/maps/documentation/maps-static/usage-and-billing#quota-uplift).
+
+Here's how, one step at a time:
+
+<GuideMapSteps />
+
+<Collapsible sprite="bulb" summary="There's no map">
+
+**At your link:** wait a few seconds and reload.
+
+**On your computer:** stop your app and start it again.
+
+Still none? Open `/api/map`, and Google says why.
+
+</Collapsible>
+
+### Do more with your app
+
+In a group chat, everyone should see a message the moment it's sent. And after a busy day, AI can tell you what you missed.
+
+<GuideChat url="my-app.your-name.workers.dev" />
+
+<GuideCloudflare of="code" />
+
+### Save things
+
+Files you add yourself go in your app's `public` folder. R2 is for files other people add once your app is live. After a trip, 30 friends can upload their videos from their phones:
+
+<GuideSaved url="my-app.your-name.workers.dev" />
+
+<GuideCloudflare of="save" />
+
+<Collapsible sprite="bulb" summary="You don't need wrangler.toml">
+
+When Cloudflare's docs tell you to put something in that file, put it in `vite.config.ts` instead:
+
+```ts
+nitro: {
+	preset: 'cloudflare-module',
+	cloudflare: {
+		wrangler: {
+			name: 'my-app',
+			// Add the setting here.
+		},
+	},
+},
+```
+
+</Collapsible>
+
+### Go live from GitHub
+
+Keep your app on GitHub? Then every push can go live by itself.
+
+<GuideGithub />
+
+### Let it work on its own
+
+Your app can get things done while nobody is looking. For the beach trip, it could:
+
+<GuideCloudflare of="background" />
+
+Pick one to open its guide.
+
+Where to next?
+
+<GuideCloudflare of="next" />

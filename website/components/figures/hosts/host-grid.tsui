@@ -1,0 +1,117 @@
+// The runtimes or the hosts an app can be deployed to, each with its mark in ink.
+import RedrawFilters, { redrawSteps } from '../ink/redraw.tsui';
+import { HOSTS, RUNTIMES } from './hosts.ts';
+import INK from './hosts.ink.svg?url';
+
+export default function HostGrid({
+	of,
+}: {
+	/** Which marks to show. */
+	readonly of: 'runtimes' | 'hosts';
+}) @{
+	<div class="hosts" style={redrawSteps(of)}>
+		<ul>
+			@for (const host of of === 'runtimes' ? RUNTIMES : HOSTS; key host.art) {
+				<li
+					data-plain={!('tone' in host)}
+					style={{
+						'--history-tone': 'tone' in host ? host.tone : 'var(--ink)',
+						'--mark-size': 'size' in host ? host.size : 1,
+					}}
+				>
+					@if ('guide' in host) {
+						<a href={host.guide}>
+							<svg class="mark" aria-hidden="true">
+								<use href={INK + '#' + host.art} width="100%" height="100%" />
+							</svg>
+							<b>{host.name}</b>
+						</a>
+					} @else {
+						<>
+							<svg class="mark" aria-hidden="true">
+								<use href={INK + '#' + host.art} width="100%" height="100%" />
+							</svg>
+							<b>{host.name}</b>
+						</>
+					}
+				</li>
+			}
+		</ul>
+		<RedrawFilters id={of} scale={5} grain={0.035} />
+
+		<style>
+			ul {
+				--history-tone-opacity: 0.8;
+				display: grid;
+				grid-template-columns: repeat(2, minmax(0, 1fr));
+				gap: 2.4rem 1rem;
+				margin: 2rem 0;
+				padding: 0;
+				list-style: none;
+
+				@media (min-width: 40rem) {
+					grid-template-columns: repeat(4, minmax(0, 1fr));
+				}
+			}
+
+			li,
+			li a {
+				display: grid;
+				justify-items: center;
+				align-content: start;
+				gap: 0.8rem;
+				margin: 0;
+				padding: 0;
+				text-align: center;
+				color: var(--ink);
+			}
+
+			li a {
+				text-decoration: none;
+			}
+
+			li a:hover b,
+			li a:focus-visible b {
+				text-decoration: underline var(--link-underline) 0.1em;
+				text-underline-offset: 0.16em;
+			}
+
+			li[data-plain='true'] {
+				--history-tone-opacity: 0.25;
+			}
+
+			li::before {
+				content: none;
+			}
+
+			.mark {
+				width: 5.6rem;
+				height: 5.2rem;
+				scale: var(--mark-size);
+				overflow: visible;
+			}
+
+			@media (hover: hover) and (prefers-reduced-motion: no-preference) {
+				li:hover .mark {
+					animation: host-redraw 0.48s steps(1) infinite;
+				}
+			}
+
+			@keyframes host-redraw {
+				0% {
+					filter: var(--redraw-1);
+				}
+				33% {
+					filter: var(--redraw-2);
+				}
+				66% {
+					filter: var(--redraw-3);
+				}
+			}
+
+			b {
+				font: 700 1.15rem/1.2 'Joy Elia', sans-serif;
+			}
+		</style>
+	</div>
+}

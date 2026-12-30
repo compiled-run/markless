@@ -127,11 +127,6 @@ export default function ExplorerFigure() @{
 				-webkit-user-select: none;
 			}
 
-			.specs-steps:focus-visible {
-				outline: 2px dashed var(--ink);
-				outline-offset: 4px;
-			}
-
 			.stage {
 				container-type: inline-size;
 			}
@@ -234,11 +229,6 @@ export default function ExplorerFigure() @{
 				}
 			}
 
-			.drawer:focus-visible {
-				outline: 2px dashed #2d2a24;
-				outline-offset: 2px;
-			}
-
 			.drawer:hover,
 			.drawer:focus-visible {
 				translate: 0 calc(1.4 * var(--u));
@@ -337,12 +327,6 @@ export default function ExplorerFigure() @{
 			.edit-src:hover,
 			.write:hover {
 				background: #f7c6d8;
-			}
-
-			.edit-src:focus-visible,
-			.write:focus-visible {
-				outline: 2px dashed #2d2a24;
-				outline-offset: 2px;
 			}
 
 			.plate {

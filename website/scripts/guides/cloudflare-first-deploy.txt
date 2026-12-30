@@ -1,0 +1,13 @@
+What `wrangler deploy` says the first time, on an account that never had an app. Copied from the source of wrangler 4.177.0 on 2026-12-27, in the order it runs. Kept by hand: look again before changing the terminal. It needs a new account, so no script plays it.
+
+Attempting to login via OAuth...
+Opening a link in your default browser: https://dash.cloudflare.com/oauth2/auth
+Successfully logged in.
+Uploaded my-app
+You need to register a workers.dev subdomain before publishing to workers.dev
+Would you like to register a workers.dev subdomain now?
+What would you like your workers.dev subdomain to be? It will be accessible at https://<subdomain>.workers.dev
+Creating a workers.dev subdomain for your account at https://your-name.workers.dev. Ok to proceed?
+Success! It may take a few minutes for DNS records to update.
+Deployed my-app triggers
+https://my-app.your-name.workers.dev

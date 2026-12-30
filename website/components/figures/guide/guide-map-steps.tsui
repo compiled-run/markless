@@ -1,0 +1,36 @@
+// The pizza map of the Cloudflare guide, one step at a time: first the new files in the app's folder, then what to run.
+import { computed, element, state } from '@markless/core';
+import { carousel } from '@markless/ui';
+import { easeHeight } from './ease-height.ts';
+import GuideCode from './guide-code.tsui';
+import GuideSide from './guide-side.tsui';
+import GuideStep from './guide-step.tsui';
+import GuideTerminal from './guide-terminal.tsui';
+import { STEPS } from './steps.ts';
+
+const FILES = ['.env', 'api/map.get.ts', 'pages/pizza.tsui'];
+const OTHERS: string[] = [];
+const RUNS = ['Try it', 'Go live'];
+const NAMES = [...FILES, ...RUNS];
+
+export default function GuideMapSteps() @{
+	let showing = state('.env');
+	const mapPaper = element<HTMLDivElement | undefined>();
+	const at = computed(() => NAMES.indexOf(showing) + 1);
+
+	<carousel.root class="guide-steps" data-code-stage="" aria-label={STEPS['cloudflare-map'].label} value=".env" draggable={false} onChange={(name) => {
+		if (mapPaper) easeHeight(mapPaper, 220);
+		showing = name;
+	}}>
+		<GuideSide files={FILES} others={OTHERS} runs={RUNS} at={at} />
+		<div class="window" el={mapPaper}>
+			<carousel.scrollarea>
+				<GuideStep name=".env" says={STEPS['cloudflare-map'].steps[0].says}><GuideCode name=".env" /></GuideStep>
+				<GuideStep name="api/map.get.ts" says={STEPS['cloudflare-map'].steps[1].says}><GuideCode name="api/map.get.ts" /></GuideStep>
+				<GuideStep name="pages/pizza.tsui" says={STEPS['cloudflare-map'].steps[2].says}><GuideCode name="pages/pizza.tsui" /></GuideStep>
+				<GuideStep name="Try it" says={STEPS['cloudflare-map'].steps[3].says}><GuideTerminal of="cloudflare-dev" /></GuideStep>
+				<GuideStep name="Go live" says={STEPS['cloudflare-map'].steps[4].says}><GuideTerminal of="cloudflare-secret" /></GuideStep>
+			</carousel.scrollarea>
+		</div>
+	</carousel.root>
+}

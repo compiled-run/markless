@@ -250,12 +250,13 @@ export function Book({
 }
 
 .book-nook .book:focus-visible {
-	outline: none;
+	outline: none !important;
+	box-shadow: none !important;
 }
 
 .book-nook .book:focus-visible .front {
-	outline: 2px solid #e0457b;
-	outline-offset: 2px;
+	outline: var(--focus-line);
+	box-shadow: var(--focus-gap);
 }
 
 .book-nook .book > * {
@@ -642,11 +643,6 @@ export function Dusk({
 	border: calc(1.2 * var(--u)) solid #e8e3c8;
 	border-radius: 50%;
 	background: #e0457b;
-}
-
-.brightness .setting input:focus-visible {
-	outline: 2px solid #e0457b;
-	outline-offset: 4px;
 }
 ```
 </Code>

@@ -217,11 +217,6 @@ export default function WishPacketAnatomy() @{
 				touch-action: manipulation;
 			}
 
-			.snap:focus-visible {
-				outline: 2px dashed var(--ink);
-				outline-offset: 2px;
-			}
-
 			html.dark .wish-packet {
 				--packet-red: color-mix(in oklch, var(--figure-error) 72%, var(--on-accent));
 				--line: var(--on-accent);

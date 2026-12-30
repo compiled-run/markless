@@ -241,7 +241,6 @@ export default function RouteKey() @{
 
 			.key {
 				cursor: grab;
-				outline: none;
 			}
 
 			.key[data-dragging] {
@@ -271,12 +270,6 @@ export default function RouteKey() @{
 			.key:hover .name,
 			.key:focus-visible .name {
 				opacity: 1;
-			}
-
-			.key:focus-visible .metal {
-				stroke: var(--ink);
-				stroke-width: 1.2;
-				stroke-dasharray: 4 4;
 			}
 
 			.door .closed,

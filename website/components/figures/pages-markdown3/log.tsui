@@ -177,11 +177,6 @@ export default function MarkdownLog() @{
 				--glow: var(--pink);
 			}
 
-			.markdown3-log .compass:focus-visible {
-				outline: 2px dashed var(--on-accent);
-				outline-offset: 2px;
-			}
-
 			.markdown3-log[data-grabbed='yes'] .compass {
 				cursor: grabbing;
 			}

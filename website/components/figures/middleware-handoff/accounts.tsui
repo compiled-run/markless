@@ -120,7 +120,6 @@ export default function Greeting() @{
 			}
 			button svg { width: 48%; }
 			[data-preview='yes'] svg { scale: 0.93; }
-			button:focus-visible { outline: 2px dashed var(--ink); }
 			button[aria-pressed='false'] .tick { visibility: hidden; }
 			text {
 				fill: var(--ink);

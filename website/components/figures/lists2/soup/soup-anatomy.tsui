@@ -367,7 +367,8 @@ export default function SoupAnatomy() @{
 			}
 
 			.soup:focus {
-				outline: none;
+				--focus-line: none;
+				--focus-gap: none;
 			}
 
 			.scene {
@@ -479,8 +480,8 @@ export default function SoupAnatomy() @{
 			}
 
 			.grip:focus-visible {
-				outline: 1.5px dashed var(--ink);
-				outline-offset: -2px;
+				outline-offset: -0.375rem;
+				--focus-gap: var(--focus-gap-inside);
 				border-radius: 6px;
 			}
 

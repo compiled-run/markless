@@ -283,7 +283,6 @@ export default function LunchboxAnatomy() @{
 
 			.plate {
 				cursor: grab;
-				outline: none;
 				touch-action: none;
 			}
 
@@ -293,12 +292,6 @@ export default function LunchboxAnatomy() @{
 
 			.lunch[data-step='cooking'] .plate {
 				cursor: default;
-			}
-
-			.plate:focus-visible .hit {
-				stroke: var(--ink);
-				stroke-width: 0.6;
-				stroke-dasharray: 1.5 1.5;
 			}
 
 			.lunch:not([data-step='packed']) .packed,

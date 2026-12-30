@@ -326,8 +326,9 @@ export default function LightsAnatomy() @{
 			}
 
 			.suspect:has(:focus-visible) {
-				outline: 1.5px dashed var(--ink);
-				outline-offset: -2px;
+				outline: var(--focus-line);
+				outline-offset: -0.375rem;
+				box-shadow: var(--focus-gap-inside);
 				border-radius: 6px;
 			}
 
@@ -377,8 +378,6 @@ export default function LightsAnatomy() @{
 			}
 
 			.light-switch:focus-visible {
-				outline: 2px dashed var(--ink);
-				outline-offset: 2px;
 				border-radius: 6px;
 			}
 

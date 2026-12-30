@@ -166,7 +166,6 @@ export default function SnowGlobeAnatomy() @{
 				transform-origin: 50% 94%;
 				cursor: grab;
 				touch-action: pan-y;
-				outline: none;
 			}
 
 			.snow-globe[data-held='yes'] .globe {
@@ -174,8 +173,8 @@ export default function SnowGlobeAnatomy() @{
 			}
 
 			.globe:focus-visible {
-				outline: 2px dashed var(--ink);
-				outline-offset: -4px;
+				outline-offset: -0.375rem;
+				--focus-gap: var(--focus-gap-inside);
 				border-radius: 12px;
 			}
 

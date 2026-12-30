@@ -3,7 +3,14 @@ import { asset } from '../../site-base.ts';
 import { INK_MARKS } from './ink-marks.ts';
 
 /** The ink Copy button for a shell command on a torn strip; the strip is its positioning box and its size container. */
-export default function CopyButton({ text }: { readonly text: string }) @{
+export default function CopyButton({
+	text,
+	label,
+}: {
+	/** Left out, it copies from the code in the box around it: all of it for `data-copy="file"`, or only some lines, as in `data-copy="2-7"`. */
+	readonly text?: string;
+	readonly label?: string;
+}) @{
 	let copied = state('no');
 	const marks = asset(INK_MARKS) + '#';
 
@@ -13,12 +20,16 @@ export default function CopyButton({ text }: { readonly text: string }) @{
 			class="copy"
 			data-copied={copied}
 			data-command={text}
-			aria-label={'Copy the command: ' + text}
+			aria-label={label ?? 'Copy the command: ' + text}
 			onClick={(event) => {
 				const button = (event.target as Element).closest('button')!;
 				const click = String(event.timeStamp);
 				button.dataset.click = click;
-				void navigator.clipboard?.writeText(button.dataset.command!).then(() => {
+				const box = button.closest<HTMLElement>('[data-copy]');
+				const [first, last = first] = (box?.dataset.copy ?? '').split('-').map(Number);
+				const lines = [...(box?.querySelectorAll<HTMLElement>('.line') ?? [])];
+				const code = (first ? lines.slice(first - 1, last) : lines).map((line) => line.innerText.replace(/\n$/, '')).join('\n');
+				void navigator.clipboard?.writeText(button.dataset.command || code).then(() => {
 					copied = 'yes';
 					setTimeout(() => {
 						if (button.dataset.click === click) copied = 'no';
@@ -69,11 +80,6 @@ export default function CopyButton({ text }: { readonly text: string }) @{
 
 			.copy:hover {
 				background: color-mix(in oklch, var(--ink) var(--hover-wash), transparent);
-			}
-
-			.copy:focus-visible {
-				outline: 2px dashed currentColor;
-				outline-offset: 3px;
 			}
 
 			.icon {

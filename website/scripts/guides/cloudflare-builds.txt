@@ -1,0 +1,17 @@
+Connecting a repository in Cloudflare's dashboard. Kept by hand: look again before changing the drawings.
+The card, as in the picture on developers.cloudflare.com/workers/ci-cd/builds (their file builds-git-repo-connect.png, 2026-09-22):
+
+Builds
+Git repository
+Connect
+
+The tabs and the names of the fields, as their Builds and Configuration pages write them on 2026-12-26 (no picture of the form itself is published):
+
+Deployments
+Settings
+Git repository
+Git branch
+Build command
+Deploy command
+npm run build
+npx wrangler deploy

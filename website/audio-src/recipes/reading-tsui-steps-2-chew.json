@@ -1,0 +1,103 @@
+{
+	"event": "reading-tsui-steps-2-chew",
+	"range": [
+		850,
+		1200
+	],
+	"loudness": 0,
+	"takes": [
+		{
+			"take": "a",
+			"says": "The robot bites and chews: a real bite into an apple (Anthousai), then three real chews of an apple (jadevelloza), one on each of the four drawn chewing faces, 285 ms apart",
+			"vary": {
+				"pitch": 0.7,
+				"gain": 1.2
+			},
+			"layers": [
+				{
+					"files": [
+						"freesound/398757.mp3@235+240",
+						"freesound/398757.mp3@235+240",
+						"freesound/398757.mp3@235+240"
+					],
+					"filters": [
+						{
+							"type": "highpass",
+							"freq": 120
+						}
+					],
+					"env": {
+						"attack": 1,
+						"hold": 70,
+						"decay": 150
+					},
+					"gain": 0
+				},
+				{
+					"files": [
+						"freesound/655357.mp3@2065+220",
+						"freesound/655357.mp3@2065+220",
+						"freesound/655357.mp3@2065+220"
+					],
+					"filters": [
+						{
+							"type": "highpass",
+							"freq": 120
+						}
+					],
+					"env": {
+						"attack": 2,
+						"hold": 70,
+						"decay": 130
+					},
+					"gain": -4,
+					"at": 285
+				},
+				{
+					"files": [
+						"freesound/655357.mp3@2805+220",
+						"freesound/655357.mp3@2805+220",
+						"freesound/655357.mp3@2805+220"
+					],
+					"filters": [
+						{
+							"type": "highpass",
+							"freq": 120
+						}
+					],
+					"env": {
+						"attack": 2,
+						"hold": 70,
+						"decay": 130
+					},
+					"gain": -3,
+					"at": 570
+				},
+				{
+					"files": [
+						"freesound/655357.mp3@3175+220",
+						"freesound/655357.mp3@3175+220",
+						"freesound/655357.mp3@3175+220"
+					],
+					"filters": [
+						{
+							"type": "highpass",
+							"freq": 120
+						}
+					],
+					"env": {
+						"attack": 2,
+						"hold": 70,
+						"decay": 130
+					},
+					"gain": -5,
+					"at": 855
+				}
+			],
+			"bus": {
+				"tail": -46,
+				"fade": 20
+			}
+		}
+	]
+}

@@ -1,0 +1,16 @@
+dash.cloudflare.com at Compute, then Workers & Pages, as a signed-in person's screen showed it on 2026-12-26. Kept by hand: look again before changing the drawing. The drawing swaps in the reader's app and leaves the usage column out.
+
+Quick search…
+Account home
+Recents
+Domains
+Observability
+Build
+Compute
+Workers & Pages
+Workers for Platforms
+Containers
+Build & deploy serverless functions, sites, and full-stack applications.
+Create application
+Search applications
+View deployments

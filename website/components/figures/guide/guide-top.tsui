@@ -1,0 +1,53 @@
+// The top of a host's guide: the way back to every host.
+export default function GuideTop() @{
+	<nav class="guide-top" aria-label="Back">
+		<a href="/router/deploying">
+			<svg class="guide-back" viewBox="0 0 40 24" aria-hidden="true">
+				<path d="M38 12 C28 9 18 14 5 12 M13 5 L4 12 L12 19" />
+			</svg>
+			All hosts
+		</a>
+		<style>
+			.guide-top {
+				margin-bottom: 0.4rem;
+			}
+
+			.guide-top a {
+				display: inline-flex;
+				align-items: center;
+				gap: 0.6rem;
+				padding-block: 0.6rem;
+				font: 400 1.1rem/1.2 'Joy Elia', sans-serif;
+				color: var(--ink);
+				text-decoration: none;
+				opacity: 0.7;
+			}
+
+			.guide-top a:hover,
+			.guide-top a:focus-visible {
+				opacity: 1;
+			}
+
+			.guide-back {
+				width: 2rem;
+				height: 1.2rem;
+				fill: none;
+				stroke: currentColor;
+				stroke-width: 2.6;
+				stroke-linecap: round;
+				stroke-linejoin: round;
+				transition: translate 160ms ease-out;
+			}
+
+			a:hover .guide-back {
+				translate: -0.25rem 0;
+			}
+
+			@media (prefers-reduced-motion: reduce) {
+				.guide-back {
+					transition: none;
+				}
+			}
+		</style>
+	</nav>
+}

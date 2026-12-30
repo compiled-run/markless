@@ -44,11 +44,6 @@ function Picker({ name, onPick }: { name: string; onPick: (name: string) => void
 				}
 			}
 
-			button:focus-visible {
-				outline: 2px solid var(--ink);
-				outline-offset: 4px;
-			}
-
 			@media (prefers-reduced-motion: reduce) {
 				button {
 					transition: none;

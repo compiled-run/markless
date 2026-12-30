@@ -1,0 +1,73 @@
+// One step of a GuideSteps: what it does, and its file or its terminal.
+import type { Children } from '@markless/core';
+import { carousel } from '@markless/ui';
+
+export default function GuideStep({ name, says, children }: { readonly name: string; readonly says: string; readonly children?: Children }) @{
+	<carousel.item class="step" value={name}>
+		<p>{says}</p>
+		<div class="paper">
+			{children}
+		</div>
+		<style>
+			.step {
+				--guide-above: 0px;
+				--guide-below: 0px;
+				--drift: 1.1rem;
+				--settle: cubic-bezier(0.22, 1, 0.36, 1);
+				grid-area: 1 / 1;
+				box-sizing: border-box;
+				min-width: 0;
+				padding: 0.35rem 1.8rem 1.4rem var(--drift);
+
+				@media (max-width: 40rem) {
+					--drift: 0px;
+					padding-right: 0;
+				}
+			}
+
+			/* Only the step showing gives the window its height. The steps before it wait on the left, the ones after it on the right. */
+			.step:not([ui-active]) {
+				position: absolute;
+				inset: 0 0 auto;
+				visibility: hidden;
+				opacity: 0;
+				translate: var(--drift);
+			}
+
+			.step:has(~ [ui-active]) {
+				translate: calc(-1 * var(--drift));
+			}
+
+			@media (prefers-reduced-motion: no-preference) {
+				.step[ui-active] {
+					transition:
+						opacity 0.4s ease-out 0.12s,
+						translate 0.6s var(--settle) 0.08s;
+				}
+
+				.step:not([ui-active]) {
+					transition:
+						opacity 0.22s ease-out,
+						visibility 0s 0.22s,
+						translate 0.4s ease-out;
+				}
+			}
+
+			p {
+				margin: 0 0 1rem;
+				font: 500 1.15rem/1.4 'Shantell Sans', sans-serif;
+
+				@media (max-width: 40rem) {
+					margin-inline: var(--space-s-l);
+				}
+			}
+
+			/* The window already reaches the phone's edges, so nothing inside reaches further. */
+			.paper {
+				@media (max-width: 40rem) {
+					--space-s-l: 0px;
+				}
+			}
+		</style>
+	</carousel.item>
+}

@@ -1,0 +1,58 @@
+// What a circled word in a guide's file is, in one line, and where to read more.
+const ABOUT = {
+	nitro: { before: 'Markless uses', name: 'Nitro', says: 'so you can change hosts without rewriting your app.', mark: 'nitro', href: 'https://nitro.build/deploy/providers/cloudflare' },
+	wrangler: { before: '', name: 'Wrangler', says: 'uploads your app to Cloudflare.', mark: 'workers', href: 'https://developers.cloudflare.com/workers/wrangler/' },
+};
+
+export default function GuideAbout({ word }: { readonly word: keyof typeof ABOUT }) @{
+	const about = ABOUT[word];
+
+	<div class="note">
+		<p>{about.before} <b>{about.name}</b> {about.says}</p>
+		<a href={about.href} target="_blank" rel="noopener"><i style={`background-image: url(/examples/ink/guide-logo-${about.mark}.svg)`} aria-hidden="true" />{'More on ' + about.name}</a>
+		<style>
+			.note {
+				display: grid;
+				gap: 1rem 2rem;
+				align-items: center;
+
+				@media (min-width: 48rem) {
+					margin-top: 1.4rem;
+					grid-template-columns: minmax(0, 1fr) max-content;
+				}
+			}
+
+			.note p {
+				margin: 0;
+				font: 500 1.1rem/1.5 'Shantell Sans', sans-serif;
+			}
+
+			a {
+				display: flex;
+				justify-content: center;
+				align-items: center;
+				gap: 0.55rem;
+				width: 14.8rem;
+				height: 4.3rem;
+				padding: 0 0.7rem 0.5rem 0;
+				background: url(/examples/ink/guide-button-wide.svg) 0 0 / 100% 100% no-repeat;
+				color: var(--ink);
+				font: 500 1.1rem/1 'Shantell Sans', sans-serif;
+				text-decoration: none;
+			}
+
+			a i {
+				flex: none;
+				width: 2rem;
+				height: 2rem;
+				background: 0 0 / 100% 100% no-repeat;
+			}
+
+			@media (max-width: 40rem) {
+				.note {
+					margin: 1.4rem 1.3rem 0;
+				}
+			}
+		</style>
+	</div>
+}

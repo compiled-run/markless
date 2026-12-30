@@ -1603,15 +1603,7 @@ export default function StencilAnatomy({
 
 			.peek {
 				fill: transparent;
-				outline: none;
 				cursor: pointer;
-			}
-
-			.peek:focus-visible,
-			.control:focus-visible .hit {
-				stroke: var(--ink);
-				stroke-width: 1.6;
-				stroke-dasharray: 5 5;
 			}
 
 			.card {
@@ -1619,7 +1611,6 @@ export default function StencilAnatomy({
 			}
 
 			.control {
-				outline: none;
 				cursor: pointer;
 			}
 

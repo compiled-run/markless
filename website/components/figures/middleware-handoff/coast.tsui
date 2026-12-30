@@ -82,7 +82,6 @@ export default function Coast() @{
 				user-select: none;
 			}
 			button:active { cursor: grabbing; }
-			button:focus-visible { outline: 2px dashed var(--ink); }
 			svg { display: block; width: 100%; stroke-width: 0.52; stroke-linecap: round; pointer-events: none; }
 			text { fill: var(--ink); text-anchor: middle; }
 			.local { font: 600 26px var(--font-mono, monospace); text-anchor: start; }

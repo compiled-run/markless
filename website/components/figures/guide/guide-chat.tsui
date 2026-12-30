@@ -1,0 +1,123 @@
+// A group chat on two screens: what you send is on Ana's at once, and AI catches her up.
+import { computed, state } from '@markless/core';
+import GuideChatSaid from './guide-chat-said.tsui';
+import GuideWindow from './guide-window.tsui';
+
+const REPLIES = ["I'm in!", "I'll bring snacks"];
+const SUMS = ['Beach on Saturday. Ben drives.', 'Beach on Saturday. Ben drives. One more is coming.', 'Beach on Saturday. Ben drives. Snacks are sorted.'];
+
+export default function GuideChat({ url }: { readonly url: string }) @{
+	let sent = state(0);
+	let asked = state(false);
+	const sum = computed(() => SUMS[sent]!);
+
+	<div class="guide-chat">
+		<div>
+			<p class="whose">You</p>
+			<GuideWindow url={url} label="The group chat on your screen">
+				<div class="chat">
+					<div class="talk">
+						<GuideChatSaid who="ana" name="Ana" says="Beach on Saturday?" />
+						<i class="photo" aria-hidden="true" />
+						<GuideChatSaid who="ben" name="Ben" says="I can drive!" />
+						@if (sent > 0) {
+							<GuideChatSaid who="you" mine name="You" says={REPLIES[0]!} />
+						}
+						@if (sent > 1) {
+							<GuideChatSaid who="you" mine name="You" says={REPLIES[1]!} />
+						}
+					</div>
+					<button type="button" onClick={() => { sent = sent === 2 ? 0 : sent + 1; asked = false; }}>{sent === 2 ? 'Start again' : 'Send a reply'}</button>
+				</div>
+			</GuideWindow>
+		</div>
+		<div>
+			<p class="whose">Ana</p>
+			<GuideWindow url={url} label="The group chat on Ana's screen" again>
+				<div class="chat">
+					<div class="talk" role="status">
+						@if (asked) {
+							<GuideChatSaid who="ai" name="AI" says={sum} />
+						} @else {
+							<>
+								<GuideChatSaid who="ana" mine name="Ana" says="Beach on Saturday?" />
+								<i class="photo" data-mine="yes" aria-hidden="true" />
+								<GuideChatSaid who="ben" name="Ben" says="I can drive!" />
+								@if (sent > 0) {
+									<GuideChatSaid who="you" name="You" says={REPLIES[0]!} />
+								}
+								@if (sent > 1) {
+									<GuideChatSaid who="you" says={REPLIES[1]!} />
+								}
+							</>
+						}
+					</div>
+					<button type="button" onClick={() => (asked = !asked)}>{asked ? 'Show the chat' : 'Catch me up'}</button>
+				</div>
+			</GuideWindow>
+		</div>
+		<style>
+			.guide-chat {
+				display: grid;
+				gap: clamp(1.6rem, 3vw, 2.4rem);
+				margin: var(--guide-above) 0 var(--guide-below);
+
+				@media (min-width: 40rem) {
+					grid-template-columns: repeat(2, minmax(0, 1fr));
+				}
+
+				> div {
+					--guide-above: 0.6rem;
+					--guide-below: 0;
+				}
+			}
+
+			.whose {
+				margin: 0;
+				font: 700 1.3rem/1.2 'Joy Elia', sans-serif;
+				text-align: center;
+			}
+
+			.chat {
+				display: grid;
+				grid-template-rows: 1fr auto;
+				justify-items: center;
+				gap: 0.5rem;
+				width: 82cqw;
+				height: 102cqw;
+			}
+
+			.talk {
+				display: grid;
+				align-content: start;
+				gap: 0.35rem;
+				width: 100%;
+			}
+
+			.photo {
+				width: 27cqw;
+				aspect-ratio: 80 / 64;
+				margin-left: 0.3rem;
+				background: url(/examples/ink/guide-chat-photo.svg) 0 0 / 100% 100% no-repeat;
+				rotate: -1.5deg;
+			}
+
+			.photo[data-mine='yes'] {
+				justify-self: end;
+				margin: 0 0.3rem 0 0;
+				rotate: 1.5deg;
+			}
+
+			button {
+				width: 10rem;
+				aspect-ratio: 36 / 13;
+				padding: 0 0.5rem 0.45rem 0;
+				border: 0;
+				background: url(/examples/ink/guide-button.svg) 0 0 / 100% 100% no-repeat;
+				color: inherit;
+				font: 500 1.1rem/1 'Shantell Sans', sans-serif;
+				cursor: pointer;
+			}
+		</style>
+	</div>
+}

@@ -1,0 +1,142 @@
+{
+	"event": "guide-order-topping",
+	"range": [
+		80,
+		600
+	],
+	"loudness": -3,
+	"takes": [
+		{
+			"take": "a",
+			"says": "Pepperoni lands on the pizza: a real slice of greasy meat slapped down (Christopherderp), softened",
+			"vary": {
+				"pitch": 0.4,
+				"gain": 0.8
+			},
+			"layers": [
+				{
+					"files": [
+						"freesound/266890.mp3@0+230"
+					],
+					"pitch": -3,
+					"filters": [
+						{
+							"type": "lowpass",
+							"freq": 3800
+						}
+					],
+					"env": {
+						"points": [
+							[
+								0,
+								1
+							],
+							[
+								90,
+								0.7
+							],
+							[
+								230,
+								0
+							]
+						]
+					}
+				}
+			],
+			"bus": {
+				"tail": -44,
+				"fade": 30
+			}
+		},
+		{
+			"take": "b",
+			"says": "Mushrooms land: real mushrooms chopped on a board (dutchlady), one cut per variation",
+			"vary": {
+				"pitch": 0.4,
+				"gain": 0.8
+			},
+			"layers": [
+				{
+					"files": [
+						"freesound/360790.mp3@425+190",
+						"freesound/360790.mp3@1140+190",
+						"freesound/360790.mp3@1760+190"
+					],
+					"filters": [
+						{
+							"type": "lowpass",
+							"freq": 5000
+						}
+					],
+					"env": {
+						"points": [
+							[
+								0,
+								1
+							],
+							[
+								70,
+								0.7
+							],
+							[
+								190,
+								0
+							]
+						]
+					}
+				}
+			],
+			"bus": {
+				"tail": -44,
+				"fade": 30
+			}
+		},
+		{
+			"take": "c",
+			"says": "Basil lands: real leaves rustled once (j1987)",
+			"vary": {
+				"pitch": 0.4,
+				"gain": 0.8
+			},
+			"layers": [
+				{
+					"files": [
+						"freesound/106131.mp3@330+330",
+						"freesound/106131.mp3@600+330",
+						"freesound/106131.mp3@940+330"
+					],
+					"filters": [
+						{
+							"type": "lowpass",
+							"freq": 7500
+						}
+					],
+					"env": {
+						"points": [
+							[
+								0,
+								0.2
+							],
+							[
+								50,
+								1
+							],
+							[
+								180,
+								0.6
+							],
+							[
+								330,
+								0
+							]
+						]
+					}
+				}
+			],
+			"bus": {
+				"tail": -40,
+				"fade": 60
+			}
+		}
+	]
+}

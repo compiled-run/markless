@@ -362,10 +362,6 @@ function spotAt(at: number) {
 	cursor: pointer;
 }
 
-.corridor:focus-visible {
-	outline: 2px dashed;
-}
-
 .corridor .screen,
 .corridor .screen p {
 	position: absolute;
@@ -491,11 +487,6 @@ function spotAt(at: number) {
 .corridor[data-held='-1'] .left,
 .corridor[data-held='1'] .right {
 	--down: 1;
-}
-
-.corridor .pad button:focus-visible {
-	outline: 2px dashed;
-	outline-offset: 2px;
 }
 
 @media (prefers-reduced-motion: no-preference) {
@@ -794,11 +785,6 @@ export function answer(sent: number) {
 	) 0 0 / 100%;
 }
 
-.walkie .talk:focus-visible {
-	outline: 2px dashed currentColor;
-	outline-offset: 3px;
-}
-
 @media (prefers-reduced-motion: no-preference) {
 	.walkie .base-says[aria-busy='true']::after {
 		animation: walkie-static 0.3s steps(3)
@@ -1069,8 +1055,6 @@ export function key(
 }
 
 .claw :focus-visible {
-	outline: 2px dashed;
-	outline-offset: 2px;
 	border-radius: 6px;
 }
 

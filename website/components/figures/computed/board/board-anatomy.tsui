@@ -325,19 +325,12 @@ export default function BoardAnatomy() @{
 
 			.button {
 				cursor: pointer;
-				outline: none;
 				transform-box: fill-box;
 				transition: transform 90ms ease-out;
 			}
 
 			.button:active {
 				transform: translateY(4px);
-			}
-
-			.button:focus-visible .button-top {
-				stroke: var(--ink);
-				stroke-dasharray: 4 4;
-				stroke-width: 1.5;
 			}
 
 			.button-top {

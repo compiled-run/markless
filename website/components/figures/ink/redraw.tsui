@@ -1,0 +1,36 @@
+// The pen redraws it: three wobbles a drawing steps through while it is hovered, like a flipbook.
+// Put `redrawSteps(id)` in a parent's style, then run a keyframe over `--redraw-1` to `--redraw-3`.
+// A string: a style object from a function call is written to the page as `[object Object]`.
+export const redrawSteps = (id: string) => [1, 2, 3].map((step) => `--redraw-${step}: url('#${id}-redraw-${step}')`).join('; ');
+
+const SEEDS = [3, 11, 23];
+
+export default function RedrawFilters({
+	id,
+	scale,
+	grain,
+}: {
+	/** Unique on the page. */
+	readonly id: string;
+	/** How far a line moves, in pixels. */
+	readonly scale: number;
+	/** The wobble's base frequency: higher for a smaller drawing. */
+	readonly grain: number;
+}) @{
+	<svg aria-hidden="true">
+		@for (const [at, seed] of SEEDS.entries(); key seed) {
+			<filter id={`${id}-redraw-${at + 1}`}>
+				<feTurbulence type="fractalNoise" baseFrequency={grain} numOctaves="2" seed={seed} />
+				<feDisplacementMap in="SourceGraphic" scale={scale} />
+			</filter>
+		}
+
+		<style>
+			svg {
+				position: absolute;
+				width: 0;
+				height: 0;
+			}
+		</style>
+	</svg>
+}

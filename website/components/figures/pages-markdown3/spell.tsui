@@ -159,11 +159,6 @@ export default function MarkdownSpell() @{
 				-webkit-tap-highlight-color: transparent;
 			}
 
-			.markdown3-spell button:focus-visible {
-				outline: 2px dashed var(--on-accent);
-				outline-offset: 2px;
-			}
-
 			.markdown3-spell .charm {
 				position: absolute;
 				left: calc(11 * var(--u));

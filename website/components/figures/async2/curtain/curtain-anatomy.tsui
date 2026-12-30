@@ -332,11 +332,6 @@ export default function CurtainAnatomy() @{
 				touch-action: manipulation;
 			}
 
-			.control:focus-visible {
-				outline: 2px dashed var(--ink);
-				outline-offset: 2px;
-			}
-
 			@keyframes curtain-standby {
 				0% {
 					opacity: 0.4;

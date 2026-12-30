@@ -1368,6 +1368,49 @@ function presetRadio(): Sketch {
 	return pad.done();
 }
 
+/** One small web page: a frame, its bar, a picture washed pink and two lines of text. */
+function smallPage(pad: Pad, x: number, y: number, w: number, h: number) {
+	pad.shape(box(x, y, x + w, y + h, 1.5), 1.1, 0.4);
+	pad.thin([[x, y + h * 0.2], [x + w, y + h * 0.2]], 0.7, 0);
+	const picture = box(x + w * 0.14, y + h * 0.32, x + w * 0.86, y + h * 0.62, 1);
+	pad.wash(picture, 0.5, 1).shape(picture, 0.8, 0.3);
+	pad.thin([[x + w * 0.14, y + h * 0.75], [x + w * 0.86, y + h * 0.75]], 0.7, 0);
+	pad.thin([[x + w * 0.14, y + h * 0.88], [x + w * 0.6, y + h * 0.88]], 0.7, 0);
+}
+
+function hostComputer(): Sketch {
+	const pad = new Pad(761);
+	pad.shade(box(69, 114, 135, 120, 4), -0.4, 1.7);
+	pad.shape(box(72, 10, 128, 114, 4), 1.9, 1);
+	pad.tone(box(118, 14, 127, 110, 2), -0.9, 1.8, 0.05);
+	smallPage(pad, 80, 20, 34, 44);
+	for (const y of [74, 84, 94]) {
+		pad.line([[80, y], [104, y]], 1);
+		pad.dot([111, y], 1.4);
+	}
+	pad.shape(box(12, 44, 36, 86, 2), 1.5, 0.7);
+	smallPage(pad, 15, 49, 18, 28);
+	pad.dot([24, 82], 1);
+	pad.shape(box(158, 48, 194, 75, 2), 1.5, 0.7);
+	smallPage(pad, 163, 51, 26, 21);
+	pad.shape([[154, 84], [198, 84], [194, 76], [158, 76]], 1.3, 0.5);
+	pad.arrow([[68, 58], [54, 55], [42, 60]], 1.1, 5);
+	pad.arrow([[132, 58], [142, 55], [152, 60]], 1.1, 5);
+	return pad.done();
+}
+
+function hostHouse(): Sketch {
+	const pad = new Pad(763);
+	pad.shape([[60, 56], [100, 18], [140, 56]], 1.9, 0.9);
+	pad.shape(box(68, 56, 132, 114, 4), 1.6, 0.8);
+	pad.tone(box(122, 58, 131, 112, 2), -0.9, 1.8, 0.05);
+	smallPage(pad, 78, 62, 36, 40);
+	pad.line([[30, 115], [172, 115]], 1.1);
+	pad.arrow([[24, 88], [40, 84], [58, 88]], 1.1, 5);
+	pad.arrow([[178, 88], [160, 84], [142, 88]], 1.1, 5);
+	return pad.done();
+}
+
 /** Every glossary term's candidates, in the trial page's order. */
 export function termCandidates(): Record<Term, readonly Candidate[]> {
 	const drawn: Record<Term, readonly Sketch[]> = {
@@ -1386,6 +1429,7 @@ export function termCandidates(): Record<Term, readonly Candidate[]> {
 		compile: [compilePress(), compileTranslate()],
 		analyzer: [analyzerMap(), analyzerScan()],
 		preset: [presetPlugs(), presetRadio()],
+		host: [hostComputer(), hostHouse()],
 	};
 	const all = {} as Record<Term, readonly Candidate[]>;
 	for (const term of Object.keys(drawn) as Term[]) all[term] = drawn[term].map((sketch, i) => ({ idea: TERM_IDEAS[term][i]!, sketch }));

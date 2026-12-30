@@ -268,12 +268,6 @@ export default function ViewLayers() @{
 				pointer-events: none;
 			}
 
-			.view-layers .start:focus-visible,
-			.view-layers .tab:focus-visible {
-				outline: 2px dashed var(--ink);
-				outline-offset: 3px;
-			}
-
 			.view-layers .start {
 				position: absolute;
 				left: calc(18 * var(--u));

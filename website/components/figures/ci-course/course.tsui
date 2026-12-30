@@ -219,12 +219,6 @@ export default function CiCourse() @{
 				border-radius: 1.2%;
 				user-select: none;
 				-webkit-user-select: none;
-				outline: none;
-			}
-
-			.ci-course:focus-visible {
-				outline: 2px dashed var(--ink);
-				outline-offset: 4px;
 			}
 
 			.ci-course :where(p, i, b, span, code, button) {
@@ -562,11 +556,6 @@ export default function CiCourse() @{
 				touch-action: none;
 				-webkit-tap-highlight-color: transparent;
 				-webkit-touch-callout: none;
-			}
-
-			.ci-course .key:focus-visible {
-				outline: 2px dashed var(--ink);
-				outline-offset: 2px;
 			}
 
 			.ci-course .key[data-down='yes'],

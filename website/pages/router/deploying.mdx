@@ -3,42 +3,71 @@ import SiteNavbar from '../../components/docs/navbar/site-navbar.tsui';
 import Sidebar from '../../components/docs/sidebar.tsui';
 import Subtitle from '../../components/docs/subtitle.tsui';
 import Collapsible from '../../components/docs/collapsible.tsui';
-import ChargingCounter from '../../components/figures/deploying-charger/charger.tsui';
-import GameStore from '../../components/figures/deploying-store/store.tsui';
+import HostGrid from '../../components/figures/hosts/host-grid.tsui';
 
 <SiteNavbar />
 <Sidebar />
 
-# Deploy your app
+# Go live
 
-<PageMeta time="2 min" assumes="routes" />
+<PageMeta time="1 min" assumes="nothing" />
 
-<Subtitle text="A host like Cloudflare runs your app online. Its preset tells Markless which files to make." terms="preset" />
+<Subtitle text="Right now, only you can open your app. A host puts it on the internet and gives you a link to share." terms="host" />
+
+## Pick a home for your app
+
+Your app can live on any of these.
+
+<HostGrid of="hosts" />
+
+<Collapsible sprite="bulb" summary="How do I build my app for my host?">
+
+Put your host's name from this table in `NITRO_PRESET` when you build:
 
 ```bash
-NITRO_PRESET=cloudflare-module npm run build
-npx wrangler deploy --config .output/server/wrangler.json
+NITRO_PRESET=netlify npm run build
 ```
 
-- **`npm run build`** puts the files Cloudflare needs in the `.output/` folder.
-- **`npx wrangler deploy`** sends those files to Cloudflare.
+| Host | Name |
+| --- | --- |
+| Alwaysdata | `alwaysdata` |
+| AWS Amplify | `aws-amplify` |
+| AWS Lambda | `aws-lambda` |
+| Azure | `azure-swa` |
+| Cleavr | `cleavr` |
+| Cloudflare | `cloudflare-module` |
+| DigitalOcean | `digital-ocean` |
+| EdgeOne Pages | `edgeone-pages` |
+| Firebase | `firebase-app-hosting` |
+| Flightcontrol | `flight-control` |
+| GitHub Pages | `github-pages` |
+| GitLab Pages | `gitlab-pages` |
+| Heroku | `heroku` |
+| IIS | `iis-node` |
+| Koyeb | `koyeb` |
+| Netlify | `netlify` |
+| Railway | `node-server` |
+| Render | `render-com` |
+| Stormkit | `stormkit` |
+| Upsun | `upsun` |
+| Vercel | `vercel` |
+| Zeabur | `zeabur` |
+| Zephyr Cloud | `zephyr` |
+| Zerops | `zerops` |
 
-## One app, three hosts
+GitHub Pages and GitLab Pages only send files, so an app that makes pages for each visitor needs another host.
 
-You can build the same app for another host by changing **`NITRO_PRESET`** in the first command.
+</Collapsible>
 
-Drag the phone dock to another socket.
+## Or run it yourself
 
-<ChargingCounter />
+Have your own server? Your app works with any of these.
 
-Each socket is a host. The prongs change to fit, but the phone downloads exactly the same JavaScript from all three.
+<HostGrid of="runtimes" />
 
-- For **Vercel**, `NITRO_PRESET=vercel npm run build` puts the files in the `.vercel/output/` folder.
-- For **Node**, run `npm run build` on its own. Node is the default.
+<Collapsible sprite="bulb" summary="How do I start it myself?">
 
-<Collapsible sprite="bulb" summary="How do I try my app before I deploy?">
-
-Run these two commands in your app's folder. The second starts your app with Node.
+Run these two commands in your app's folder, then open `http://localhost:3000`.
 
 ```bash
 npm run build
@@ -47,37 +76,4 @@ PORT=3000 node .output/server/index.mjs
 
 </Collapsible>
 
-## Make a page once
-
-**Prerendering** saves a page as a file your host can send to everyone.
-
-Pick a player, drag the **prerender** sticker onto the library shelf, then pick another player.
-
-<GameStore />
-
-Each shelf is a page. When `npm run build` saves the page, nobody is signed in.
-
-- **`/store`** shows everyone the same games. One file works for every player.
-- **`/library`** shows the games each player owns. A prerendered library is empty for everyone.
-
-To prerender just the store, add **`nitro`** alongside `plugins` in the starter's `vite.config.ts` file.
-
-```ts title="vite.config.ts"
-import { markless } from '@markless/core/vite';
-import { router } from '@markless/router/vite';
-import { defineConfig } from 'vite-plus';
-
-export default defineConfig({
-	nitro: {
-		routeRules: {
-			'/store': { prerender: true },
-			'/_markless/fragment/store': { prerender: true },
-		},
-	},
-	plugins: [markless(), router()],
-});
-```
-
-The first address is for a direct visit. [Links in your app](/router/links) use the second address to open the store without a reload.
-
-Leave `/library` out of `routeRules` and Markless makes the page for each player when they visit.
+Now give your app more to visit. Next, [turn files into pages](/router/pages).

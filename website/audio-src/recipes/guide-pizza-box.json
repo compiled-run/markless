@@ -1,0 +1,86 @@
+{
+	"event": "guide-pizza-box",
+	"range": [
+		100,
+		900
+	],
+	"loudness": -1,
+	"takes": [
+		{
+			"take": "a",
+			"says": "The pizza box shuts: a real pizza box (Sadiquecat), one hit per variation",
+			"vary": {
+				"pitch": 0.4,
+				"gain": 0.8
+			},
+			"layers": [
+				{
+					"files": [
+						"freesound/789631.mp3@61+300",
+						"freesound/789631.mp3@1718+300",
+						"freesound/789631.mp3@3145+300"
+					],
+					"env": {
+						"points": [
+							[
+								0,
+								1
+							],
+							[
+								160,
+								0.7
+							],
+							[
+								300,
+								0
+							]
+						]
+					}
+				}
+			],
+			"bus": {
+				"tail": -46,
+				"fade": 40
+			}
+		},
+		{
+			"take": "b",
+			"says": "The box opens for the next order: a real cardboard box's flap pulled open",
+			"vary": {
+				"pitch": 0.4,
+				"gain": 0.8
+			},
+			"layers": [
+				{
+					"files": [
+						"freesound/364740.mp3@220+460"
+					],
+					"env": {
+						"points": [
+							[
+								0,
+								0.6
+							],
+							[
+								60,
+								1
+							],
+							[
+								320,
+								0.6
+							],
+							[
+								460,
+								0
+							]
+						]
+					}
+				}
+			],
+			"bus": {
+				"tail": -42,
+				"fade": 60
+			}
+		}
+	]
+}

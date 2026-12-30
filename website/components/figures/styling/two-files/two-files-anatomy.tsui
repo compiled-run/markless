@@ -312,7 +312,6 @@ export default function TwoFilesAnatomy() @{
 
 			.swatch {
 				cursor: pointer;
-				outline: none;
 			}
 
 			.hit {
@@ -322,10 +321,6 @@ export default function TwoFilesAnatomy() @{
 			.focus {
 				fill: var(--ink);
 				visibility: hidden;
-			}
-
-			.swatch:focus-visible .focus {
-				visibility: visible;
 			}
 
 			.face {

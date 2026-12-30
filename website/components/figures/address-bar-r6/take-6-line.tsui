@@ -76,11 +76,6 @@ export default function LineTake() @{
 				user-select: none;
 			}
 
-			.step:focus-visible {
-				outline: 2px solid var(--ink);
-				outline-offset: 2px;
-			}
-
 			.sr {
 				position: absolute;
 				width: 1px;
@@ -142,6 +137,10 @@ export default function LineTake() @{
 				color: var(--ink);
 				outline: none;
 			}
+			.slot input:focus-visible {
+				outline: none !important;
+				box-shadow: none !important;
+			}
 
 			.pencil {
 				position: absolute;
@@ -189,8 +188,8 @@ export default function LineTake() @{
 			}
 
 			.slot:has(input:focus-visible) {
-				outline: 2px solid var(--ink);
-				outline-offset: 3px;
+				outline: var(--focus-line);
+				box-shadow: var(--focus-gap);
 			}
 
 			.take[data-beat='odd'] .fresh {

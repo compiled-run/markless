@@ -272,7 +272,6 @@ export function Wheel({ at, file, children }: {
 
 .fs-reel button:is(:hover, :focus-visible) {
 	--glow: var(--pink);
-	outline: none;
 }
 
 /* Two red arcade keys either
@@ -592,7 +591,6 @@ export function Branch({
 	z-index: calc(10 - var(--i));
 	padding: 0;
 	border: 0;
-	outline: none;
 	background: none;
 	cursor: pointer;
 	-webkit-tap-highlight-color: transparent;
@@ -789,7 +787,6 @@ export function Branch({
 }
 
 .limb .can:is(:focus-visible, :hover) {
-	outline: none;
 	filter: drop-shadow(0 0 1px var(--ink))
 		drop-shadow(0 0 3px var(--pink));
 }

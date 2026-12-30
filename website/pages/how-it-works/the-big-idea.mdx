@@ -454,7 +454,6 @@ export type Year = ReturnType<typeof tally>;
 
 
 .dusty button:focus-visible {
-	outline: 0.8cqw solid #2d2a24;
 	outline-offset: -1.6cqw;
 	border-radius: 1rem;
 }
@@ -669,7 +668,6 @@ export const WORLD = LAYERS.flatMap(
 
 .blocky button:hover,
 .blocky button:focus-visible {
-	outline: 0.6cqw solid #2d2a24;
 	outline-offset: -0.6cqw;
 	z-index: 1;
 }
@@ -862,7 +860,7 @@ export const SAYS: Record<string, string> = {
 - **In the browser:** `render(App, { target })` from `@markless/core`.
 - **Before the page is shown:** `renderToString()` from `@markless/core`, or `renderToStream()` from `@markless/web/render-to-stream` to send the page in pieces.
 - **A whole app of pages:** `@markless/router` turns a `pages` folder into an app. See [Pages](/router/pages).
-- **When you build:** give a page `prerender: true` in `routeRules`, and it is written as a file. See [Deploying](/router/deploying).
+- **When you build:** give a page `prerender: true` in `routeRules`, and it is written as a file.
 - **In tests:** `render()` and `renderSSR()` from `@markless/vitest-browser`, with or without writing the page first.
 - **On iOS and Android:** Markless builds its own phone tests from the same files. You cannot build your own app yet. See [Native targets](/how-it-works/native-targets).
 

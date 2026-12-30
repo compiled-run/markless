@@ -90,11 +90,6 @@ export default function ChecklistBasic() @{
 				cursor: pointer;
 			}
 
-			.box:focus-visible {
-				outline: 2px solid var(--ink);
-				outline-offset: 3px;
-			}
-
 			.box:disabled {
 				cursor: not-allowed;
 				opacity: 0.55;

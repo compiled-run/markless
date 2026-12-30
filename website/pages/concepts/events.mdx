@@ -147,11 +147,6 @@ export default function Lift() @{
 	cursor: pointer;
 }
 
-.lift button:focus-visible {
-	outline: 2px dashed currentColor;
-	outline-offset: 2px;
-}
-
 .lift button:hover,
 .lift button:focus-visible {
 	background-image:
@@ -277,15 +272,14 @@ export async function rattle(
 	padding: 0.6rem;
 	box-sizing: border-box;
 	border-radius: 14px;
-	outline: none;
 	font-family: 'Shantell Sans', sans-serif;
 	user-select: none;
 }
 
-/* Listening for keys: a dashed line round it. */
-.safe:focus-within {
-	outline: 3px dashed currentColor;
-	outline-offset: -3px;
+/* Listening for keys: a ring round it. */
+.safe:focus-visible {
+	outline-offset: -0.375rem;
+	--focus-gap: var(--focus-gap-inside);
 }
 
 .safe::before {
@@ -806,11 +800,6 @@ export default function Toaster() @{
 	cursor: pointer;
 }
 
-.toaster :is(input, button):focus-visible {
-	outline: 2px dashed currentColor;
-	outline-offset: 2px;
-}
-
 .toaster .listed {
 	padding: 0.2rem 0.6rem;
 	border: 2px dashed;
@@ -912,11 +901,6 @@ export default function Gift() @{
 	font: inherit;
 	pointer-events: auto;
 	cursor: pointer;
-}
-
-.gift button:focus-visible {
-	outline: 2px dashed currentColor;
-	outline-offset: 2px;
 }
 
 .gift .lid {
@@ -1257,11 +1241,6 @@ function wayOf(across: number, down: number) {
 	);
 	box-shadow: none;
 	cursor: pointer;
-}
-
-.perch .owl:focus-visible {
-	outline: 2px dashed currentColor;
-	outline-offset: 2px;
 }
 
 /* Both pupils, in a 56 x 28 box over its eyes. */

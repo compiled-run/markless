@@ -288,15 +288,15 @@ export default function DistrictWall() @{
 				}
 			}
 			.place:focus-visible {
-				outline: none;
+				outline: none !important;
+				box-shadow: none !important;
 			}
 			.place:focus-visible .dot, .blank:focus-visible {
-				outline: 2px dashed var(--on-accent);
-				outline-offset: 1px;
+				outline: var(--focus-line);
+				box-shadow: var(--focus-gap);
 				border-radius: 50%;
 			}
 			.blank:focus-visible {
-				outline-color: var(--ink);
 				border-radius: 5px;
 			}
 			.card {

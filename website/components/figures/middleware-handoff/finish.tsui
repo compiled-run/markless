@@ -92,7 +92,6 @@ export default function Finish() @{
 				user-select: none;
 			}
 			button:active { cursor: grabbing; }
-			button:focus-visible { outline: 2px dashed var(--ink); }
 			text { fill: var(--ink); text-anchor: middle; font-weight: 750; font-size: 32px; }
 			.local { font: 600 24px var(--font-mono, monospace); }
 			.name, .engraving { fill: var(--on-accent); }

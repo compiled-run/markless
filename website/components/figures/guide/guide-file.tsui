@@ -1,0 +1,72 @@
+// A step in a file: where the file sits in the app, beside its lines, with the ones that are not new faded.
+import type { Children } from '@markless/core';
+import CopyButton from '../../docs/copy-button.tsui';
+import GuideTree, { GuideTreeRow } from './guide-tree.tsui';
+
+export default function GuideFile({
+	name,
+	files,
+	add,
+	children,
+}: {
+	readonly name: string;
+	/** What is in the app's folder, in order; a name ending in `/` is a folder. */
+	readonly files: readonly string[];
+	/** Which lines to add to a file that is already there; global.css fades the others, and Copy takes only these. Left out, the whole file is new. */
+	readonly add?: '2' | '2-7' | '4-9';
+	readonly children?: Children;
+}) @{
+	<div class="guide-file" data-add={add ?? 'none'}>
+		<div class="folder">
+			<GuideTree>
+				@for (const file of files; key file) {
+					<GuideTreeRow folder={file.endsWith('/')} open={file === name}>{file.replace(/\/$/, '')}</GuideTreeRow>
+				}
+			</GuideTree>
+		</div>
+		<div class="code" data-copy={add ?? 'file'}>
+			{children}
+			<div class="copy-place"><CopyButton label={add ? 'Copy the new lines' : 'Copy the file'} /></div>
+		</div>
+		<style>
+			.guide-file {
+				display: grid;
+				gap: 0.4rem 2.6rem;
+				align-items: start;
+				margin: var(--guide-above) 0 var(--guide-below);
+
+				/* As wide as the longest file name in a guide, so every file's paper starts at the same place. */
+				@media (min-width: 48rem) {
+					grid-template-columns: 11.4rem minmax(0, 1fr);
+				}
+			}
+
+			/* The folder's name sits level with the first line of code. */
+			.folder {
+				@media (min-width: 48rem) {
+					margin-top: 0.75rem;
+				}
+			}
+
+			.code {
+				position: relative;
+				min-width: 0;
+
+				/* The code's own margin would add to the gap this figure already leaves. */
+				@media (min-width: 48rem) {
+					margin-block: calc(-1 * var(--space-m));
+				}
+
+				@media (max-width: 40rem) {
+					margin-inline: calc(-1 * var(--space-s-l));
+					overflow-x: clip;
+				}
+			}
+
+			.copy-place {
+				position: absolute;
+				inset: var(--space-m) 0 auto;
+			}
+		</style>
+	</div>
+}

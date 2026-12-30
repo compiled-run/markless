@@ -201,19 +201,6 @@ const PICK_CSS = `			.pg-pick-trigger {
 				}
 			}`;
 
-/** One focus ring for every control the chrome draws: the site's yellow, as its hover docs use. */
-const FOCUS_CSS = `			.pg-switch:focus-visible,
-			.pg-dot:focus-visible,
-			.pg-showall:focus-visible,
-			.pg-pick-trigger:focus-visible,
-			.pg-pick-item:focus-visible,
-			.pg-field:focus-visible,
-			.pg-tab:focus-visible,
-			.pg-expand:focus-visible {
-				outline: 2px solid var(--ink);
-				outline-offset: 4px;
-			}`;
-
 export const CONTROLS_CSS = `${sticker('.pg')}
 
 			.pg {
@@ -497,7 +484,6 @@ ${PICK_CSS}
 				}
 			}
 
-${FOCUS_CSS}
 
 			.pg-name,
 			.pg-pick-value,
@@ -883,6 +869,5 @@ export const CODE_PANEL_CSS = `${sticker('.cp')}
 
 ${STAGE_CSS}
 
-${FOCUS_CSS}
 
 ${docCss('.cp')}`;

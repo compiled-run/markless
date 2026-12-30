@@ -227,11 +227,6 @@ export default function PlanesAnatomy() @{
 				touch-action: manipulation;
 			}
 
-			.hand:focus-visible {
-				outline: 2px dashed var(--ink);
-				outline-offset: 2px;
-			}
-
 			.planes[data-flying='yes'] .hand {
 				cursor: default;
 			}

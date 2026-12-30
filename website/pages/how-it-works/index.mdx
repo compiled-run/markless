@@ -189,11 +189,6 @@ export function Cans(props: Props) @{
 	background-position-x: calc(var(--frame, 0) * 25%);
 	-webkit-tap-highlight-color: transparent;
 
-	&:focus-visible {
-		outline: 2px dashed currentColor;
-		outline-offset: 3px;
-	}
-
 	/* The puff of paint over the nozzle. */
 	&::after {
 		content: '';
@@ -427,11 +422,6 @@ export function Hall(props: Props) @{
 		cursor: pointer;
 		background-color: transparent;
 		-webkit-tap-highlight-color: transparent;
-
-		&:focus-visible {
-			outline: 2px dashed currentColor;
-			outline-offset: 2px;
-		}
 	}
 
 	/* The front door, with the mail carrier in its window. */

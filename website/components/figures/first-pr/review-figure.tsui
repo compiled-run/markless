@@ -118,11 +118,6 @@ export default function ReviewFigure() @{
 				touch-action: pan-y;
 			}
 
-			.pr-steps:focus-visible {
-				outline: 2px dashed var(--ink);
-				outline-offset: 4px;
-			}
-
 			.pr {
 				display: grid;
 				gap: 0.7rem;

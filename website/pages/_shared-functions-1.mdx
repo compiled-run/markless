@@ -137,11 +137,6 @@ export const rarities = [
 	font-size: calc(9 * var(--u));
 }
 
-.armoury :focus-visible {
-	outline: 2px dashed;
-	outline-offset: 2px;
-}
-
 /* Each group's label on its own line, left-aligned with it. */
 .armoury fieldset {
 	position: relative;
@@ -289,7 +284,8 @@ export const rarities = [
 }
 
 .armoury label:has(:focus-visible) {
-	outline-style: dashed;
+	outline: var(--focus-line);
+	box-shadow: var(--focus-gap);
 }
 
 /* The rarity, on a nameplate hung on the wall below the blade. */

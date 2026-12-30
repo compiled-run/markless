@@ -15,6 +15,7 @@ export const GLOSSARY = {
 	route: 'One address in your app, and the page file that answers it.',
 	slug: 'The readable part of an address that names one item, like hello-world in /blog/hello-world.',
 	stream: 'A page sent in parts, so the first part shows before the last part is ready.',
+	host: 'A service that keeps your app running on its computers, so anyone with the link can open it.',
 	chunk: "One of the few files the build splits a page's code into.",
 	payload: 'The data that comes with the page, so your compiled code can carry on from it.',
 	resume: 'To carry on from where the compiled code left off, without starting the page again.',

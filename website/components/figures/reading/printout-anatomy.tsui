@@ -195,12 +195,6 @@ export default function PrintoutAnatomy() @{
 				cursor: default;
 			}
 
-			.part:focus-visible,
-			.hit:focus-visible {
-				outline: 2px dashed var(--ink);
-				outline-offset: 1px;
-			}
-
 			.paper {
 				fill: var(--sheet);
 			}

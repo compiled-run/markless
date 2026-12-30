@@ -1,0 +1,82 @@
+{
+	"event": "guide-live-cork",
+	"range": [
+		700,
+		1800
+	],
+	"loudness": 0,
+	"takes": [
+		{
+			"take": "a",
+			"says": "You're live: a real champagne cork pops (Centraca), then the fizz of a real glass (champagne fizz) rises and dies away under the sparkles",
+			"vary": {
+				"pitch": 0.6,
+				"gain": 0.6
+			},
+			"layers": [
+				{
+					"files": [
+						"freesound/818930.mp3@15+700"
+					],
+					"at": 0,
+					"gain": 0,
+					"env": {
+						"points": [
+							[
+								0,
+								1
+							],
+							[
+								300,
+								0.8
+							],
+							[
+								650,
+								0
+							]
+						]
+					}
+				},
+				{
+					"files": [
+						"freesound/579105.mp3@4000+1500",
+						"freesound/579105.mp3@7000+1500",
+						"freesound/579105.mp3@10000+1500"
+					],
+					"at": 70,
+					"gain": 2,
+					"filters": [
+						{
+							"type": "highpass",
+							"freq": 1200
+						}
+					],
+					"env": {
+						"points": [
+							[
+								0,
+								0
+							],
+							[
+								130,
+								1
+							],
+							[
+								450,
+								0.7
+							],
+							[
+								1300,
+								0
+							]
+						]
+					}
+				}
+			],
+			"bus": {
+				"tail": -50,
+				"fade": 120
+			}
+		}
+	]
+}

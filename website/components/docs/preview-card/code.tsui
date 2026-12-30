@@ -265,18 +265,6 @@ export default function Code({ files }: { readonly files: readonly CodePane[] })
 					transition: none;
 				}
 			}
-
-			.pg-switch:focus-visible,
-			.pg-dot:focus-visible,
-			.pg-showall:focus-visible,
-			.pg-pick-trigger:focus-visible,
-			.pg-pick-item:focus-visible,
-			.pg-field:focus-visible,
-			.pg-tab:focus-visible,
-			.pg-expand:focus-visible {
-				outline: 2px solid var(--ink);
-				outline-offset: 4px;
-			}
 		</style>
 	</div>
 }

@@ -50,7 +50,6 @@ export default function Stage({ app, first, children }: { app: string; first: st
 			.target svg { height:2.2rem; width:3rem; }
 			.target span { padding-inline:.4em; }
 			.target[aria-pressed="true"] span { background:var(--yellow);color:var(--on-accent);border-radius:48% 34% 39% 31%; }
-			button:focus-visible { outline:2px dashed var(--ink); }
 			@media(max-width:600px){
 				figure[data-app] { flex-direction:column; gap:.3rem; }
 				.targets { flex-direction:row; }

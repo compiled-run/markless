@@ -495,6 +495,7 @@ export default function CreateAnatomy() @{
 
 			/* One selector per manager in facts.ts MANAGERS, keyed off the attribute storage() writes. */
 			html:not([data-package-manager]) :is(.wait-ghost, .others)[data-pm='npm'],
+			html:is([data-package-manager='nub'], [data-package-manager='vlt']) :is(.wait-ghost, .others)[data-pm='npm'],
 			html[data-package-manager='npm'] :is(.wait-ghost, .others)[data-pm='npm'],
 			html[data-package-manager='pnpm'] :is(.wait-ghost, .others)[data-pm='pnpm'],
 			html[data-package-manager='yarn'] :is(.wait-ghost, .others)[data-pm='yarn'],
@@ -551,10 +552,6 @@ export default function CreateAnatomy() @{
 
 			.ghost {
 				opacity: 0.32;
-			}
-
-			.slip {
-				outline: none;
 			}
 
 			.slip[data-on='yes'] {

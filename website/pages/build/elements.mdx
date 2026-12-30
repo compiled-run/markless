@@ -171,11 +171,6 @@ export function cheer(hits: number) {
 	cursor: pointer;
 }
 
-.party .girl:focus-visible {
-	outline: 2px dashed;
-	outline-offset: 2px;
-}
-
 /* Her arms and the stick turn about her
    shoulders. */
 .party .stick {
@@ -1304,11 +1299,6 @@ export function launch(table: Table) {
 	touch-action: none;
 }
 
-.table :focus-visible {
-	outline: 2px dashed currentColor;
-	outline-offset: 2px;
-}
-
 /* The red buttons on the cabinet's sides. */
 .table .flip {
 	top: 77%;
@@ -1606,11 +1596,6 @@ export function say(mix: Mix) {
 	cursor: grab;
 }
 
-.stream input:focus-visible {
-	outline: 2px dashed;
-	outline-offset: 0;
-}
-
 .stream input::-webkit-slider-thumb {
 	width: calc(22 * var(--u));
 	height: calc(12 * var(--u));
@@ -1830,8 +1815,8 @@ export const crowd = names.map((name, seat) => ({
 }
 
 .stand .fan:focus-visible {
-	outline: 2px dashed currentColor;
-	outline-offset: -3px;
+	outline-offset: -0.375rem;
+	--focus-gap: var(--focus-gap-inside);
 }
 
 .stand .said {
