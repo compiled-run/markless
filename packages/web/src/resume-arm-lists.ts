@@ -1,7 +1,23 @@
 import { marklessElementAt } from './resume-anchor-census.ts';
 import { armHostId, type BranchWiring } from './resume-branches.ts';
 import type { ArmCommitUpdate } from './resume-commit-arm.ts';
-import type { ResumeBranchRecord, ResumeDomNode, ResumeKeyedRepeatRecord } from './resume-types.ts';
+import { drawnRows } from './resume-drawn-rows.ts';
+import type { PaintSnapshot, ResumeBranchRecord, ResumeDomNode, ResumeKeyedRepeatRecord } from './resume-types.ts';
+
+type ArmLists = NonNullable<NonNullable<ResumeBranchRecord['armRecords']>[number]['repeatParents']>;
+
+/** What a flip draws its arm's lists from, taken before the arm lands. */
+export const drawnLists = (
+	input: BranchWiring,
+	branch: { readonly armLists?: ReadonlyArray<ResumeKeyedRepeatRecord> },
+	lists: ArmLists,
+): Promise<PaintSnapshot | undefined> =>
+	drawnRows(
+		input.graph,
+		[...(branch.armLists ?? []), ...(input.view.keyedRepeats ?? [])].filter(
+			({ id, enclosingRow }: ResumeKeyedRepeatRecord) => enclosingRow || lists.some((list) => list.repeatId === id),
+		),
+	);
 
 // The lists whose parent element a showing arm renders, each filed and wired under an arm-scoped id page wiring never looks up.
 export async function wireArmLists(
@@ -11,10 +27,11 @@ export async function wireArmLists(
 		readonly armComputed?: ArmCommitUpdate['computed'];
 	},
 	armIndex: number,
-	lists: NonNullable<NonNullable<ResumeBranchRecord['armRecords']>[number]['repeatParents']>,
+	lists: ArmLists,
 	armNodes: ReadonlyArray<ResumeDomNode>,
 	committed: ReadonlyArray<{ readonly id: string }> = [],
-	drawn?: true,
+	/** What the rows were drawn from: a write that lands before this wiring applies over them. */
+	drawn?: PaintSnapshot,
 ): Promise<void> {
 	const records: ResumeKeyedRepeatRecord[] = [];
 	for (const { repeatId, parentHostPath } of lists) {
@@ -35,16 +52,5 @@ export async function wireArmLists(
 	// The lists nested in their rows go with them; the page's own are found by the nested wiring.
 	if (records.length) records.push(...(branch.armLists ?? []).filter((each) => each.enclosingRow));
 	if (!records.length) return;
-	// A write that lands before this wiring applies over rows adopted as drawn, not as it left them.
-	const repeats = drawn && (await import('./resume-keyed-repeats-lazy.ts'));
-	const collections = new Map<string, ReadonlyArray<unknown>>();
-	for (const record of repeats ? records : []) {
-		const items = record.collectionPath.reduce(
-			(value: unknown, key): unknown => Reflect.get(Object(value), key),
-			branch.armComputed?.find((each) => each.graphNodeId === record.collectionGraphNodeId)?.directValue,
-		);
-		if (Array.isArray(items)) collections.set(record.id, items);
-	}
-	const painted = repeats && collections.size ? { moved: repeats.movedSincePaint(input.graph, input.view.keyedRepeats ?? []), collections } : undefined;
-	await (await input.armRegistrationDeps({ events: [], behaviors: [] })).registerKeyedRepeats!(records, painted, undefined, branch.armComputed);
+	await (await input.armRegistrationDeps({ events: [], behaviors: [] })).registerKeyedRepeats!(records, drawn, undefined, branch.armComputed);
 }

@@ -688,7 +688,7 @@ function servedSlotValues(
 	const values = rowSlotValues(repeat, item, index, graph, slots);
 	if (!moved.includes(true)) return values;
 	slots.moved = true;
-	return values.map((value, at) => (moved[Math.min(at, moved.length - 1)] ? UNPAINTED : value));
+	return values.map((value, at) => (moved[at] ? UNPAINTED : value));
 }
 // So a write in place still reads as a moved item.
 export function itemCopy(item: unknown): unknown {
@@ -797,8 +797,8 @@ function slotsOf(owner: SlotOwner) {
 	return [...(owner.textSlots ?? []), ...(owner.attributeSlots ?? [])];
 }
 function slotReadGroups(repeat: ResumeKeyedRepeatRecord): SlotRead[][] {
-	const branches = (repeat.rowTemplate?.branchSlots ?? []).flatMap((branch) => [branch, ...branch.arms.flatMap(slotsOf)]);
-	return [...templateSlots(repeat).map((slot) => [slot]), branches].map((group: ReadonlyArray<(typeof branches)[number]>) =>
+	const branches = (repeat.rowTemplate?.branchSlots ?? []).map((branch) => [branch, ...branch.arms.flatMap(slotsOf)]);
+	return [...templateSlots(repeat).map((slot) => [slot]), ...branches].map((group: ReadonlyArray<(typeof branches)[number][number]>) =>
 		group.flatMap((slot) =>
 			'source' in slot
 				? (slot.reads ?? [])

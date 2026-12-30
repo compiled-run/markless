@@ -399,6 +399,7 @@ export async function renderPrerenderBoundary(
 	readonly sharedSeeds?: ProtocolStatePayload['sharedSeeds'];
 	readonly cells?: ReadonlyArray<{ readonly graphNodeId: string; readonly value: unknown; readonly derived?: true }>;
 	readonly moduleRootPath?: string;
+	readonly drawn?: ArmRender['rows'];
 }> {
 	if (isPrerenderDataSurface(page)) {
 		if (!isPrerenderLoadSymbol(propsOrLoadSymbol)) {
@@ -433,7 +434,7 @@ export async function renderPrerenderBoundary(
 		);
 		const result = await settledBoundaryResult(output, drawnAt + rows + boundaryId, rows + boundaryId);
 		const cells = freshArmCells(output, arm.cellIds);
-		return { ...result, ...(cells.length > 0 && { cells }), ...(owner && { moduleRootPath: owner.moduleRootPath }) };
+		return { ...result, drawn: arm.rows, ...(cells.length > 0 && { cells }), ...(owner && { moduleRootPath: owner.moduleRootPath }) };
 	}
 	const output = await renderBuiltPage(page, propsOrLoadSymbol, { prerenderSettle: { graph } });
 	return settledBoundaryResult(output, pageBoundaryId ?? boundaryId, pageBoundaryId ?? boundaryId);
@@ -523,6 +524,7 @@ type PrerenderedBranch = {
 	readonly sharedDefinitions?: ProtocolStatePayload['sharedDefinitions'];
 	// Bound symbol ids are spelled from the module root, which stands here on the page.
 	readonly moduleRootPath?: string;
+	readonly drawn?: ArmRender['rows'];
 };
 
 /**
@@ -545,6 +547,7 @@ export async function renderPrerenderBranch(
 	let output: SsrRenderOutput;
 	let owner: BranchOwnerPlacement | undefined;
 	let cellIds: ReadonlySet<string> = new Set();
+	let drawn: ArmRender['rows'] | undefined;
 	const drawnAt = isPrerenderDataSurface(page) ? pagePrefix(pageBranchId, branchSiteId) : '';
 	// A whole-page render spells every id from the page root, as the boundary render reads it.
 	const siteId = isPrerenderDataSurface(page) ? branchSiteId : (pageBranchId ?? branchSiteId);
@@ -557,6 +560,7 @@ export async function renderPrerenderBranch(
 		if (!owner && ownerName && ownerName !== page.rootComponentName) throw unplacedOwnerError(pageBranchId ?? branchSiteId);
 		const arm = armRender(page, graph, owner, { rootName: ownerName, branchSiteId, drawnAt, shownAsyncArm, keepsShown: page.keepsShown });
 		cellIds = arm.cellIds;
+		drawn = arm.rows;
 		output = await evaluatePrerenderDataSurface(
 			page,
 			propsOrLoadSymbol,
@@ -579,7 +583,7 @@ export async function renderPrerenderBranch(
 	const inArm = armBranchRange(output, records.view, siteId, drawnAt);
 	// The widgets this render rooted, which a flip whose arm can root one files before its records register.
 	const { computed, sharedDefinitions, sharedSeeds } = records.state;
-	const placed = { ...(owner && { moduleRootPath: owner.moduleRootPath }), computed, sharedDefinitions, sharedSeeds };
+	const placed = { ...(owner && { moduleRootPath: owner.moduleRootPath }), ...(drawn && { drawn }), computed, sharedDefinitions, sharedSeeds };
 	if (inArm)
 		return {
 			...inArm,
@@ -1051,6 +1055,8 @@ type ArmParts = {
 
 /** One render of an arm onto a live page, handed to every component it draws. Its code comes with the renders that need it. */
 type ArmRender = ArmParts & {
+	/** The items each list drew, by its page id. */
+	readonly rows: Map<string, ReadonlyArray<unknown>>;
 	readonly cellIds: Set<string>;
 	/** What a render rooted at an owner its own file places reads and binds past it. */
 	readonly rooted?: () => Promise<Partial<Parameters<typeof evaluatePrerenderDataComponent>[0]>>;
@@ -1076,6 +1082,7 @@ export function armRender(
 	const mounted = new Set<string>();
 	return {
 		...parts,
+		rows: new Map(),
 		cellIds,
 		mounted,
 		...(owner?.ownerPath && {
@@ -1594,6 +1601,7 @@ export function evaluatePrerenderDataComponent(input: {
 							? { freshBranchSiteId: input.freshBranchSiteId }
 							: {}),
 						sharedSeeds: input.sharedSeeds,
+						...(input.arm && { drewRows: (id, items) => input.arm!.rows.set(id, items) }),
 						read: (residue, context) => {
 							if (residue.kind === 'repeat-item')
 								return readPath(context.repeatItem, residue.path);

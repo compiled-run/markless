@@ -338,12 +338,13 @@ export function createResumeRuntime(
 		update: ArmCommitUpdate,
 	): Promise<() => Promise<void>> {
 		const registration = await armRegistrationDeps(update.armRecords);
-		const { createArmCommitter } = await import('./resume-commit-arm.ts');
-		const commit = createArmCommitter(
+		const { armCommit } = await import('./resume-commit-arm.ts');
+		const commit = await armCommit(
 			{ ...registration, renderHtml: input.renderBranchHtml },
 			installArmEventType,
+			update,
 		);
-		return () => (phase === 2 ? Promise.resolve() : commit(boundary, update));
+		return () => (phase === 2 ? Promise.resolve() : commit(boundary));
 	}
 	async function armRegistrationDeps(
 		records: ArmRegistrationRecords,
@@ -415,11 +416,11 @@ export function createResumeRuntime(
 					}
 				: undefined,
 			asyncBoundaryWiring: () => asyncBoundaryWiring?.(),
-			registerArmBranches: async (boundaryId, records, armLists, armComputed) => {
+			registerArmBranches: async (boundaryId, records, armLists, armComputed, painted) => {
 				// An @if the wiring's own first flush opens would otherwise wait for that flush.
 				const branches = branchRuntime ?? (await loadBranchRuntime());
 				if (branchesHaveArmBehaviors(records)) await loadBehaviorRuntime();
-				for (const hostNodeId of await branches.registerArmBranches(boundaryId, records as never, armLists, armComputed))
+				for (const hostNodeId of await branches.registerArmBranches(boundaryId, records as never, armLists, armComputed, painted))
 					await behaviorRuntime?.activateBehaviors(hostNodeId, { flush: false });
 			},
 		};

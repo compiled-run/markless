@@ -8,6 +8,7 @@ const rowMint = await import('../src/fns/row-mint.ts');
 let release: () => void = () => undefined;
 let arrived = Promise.resolve();
 let loads = 0;
+let patches: Array<ReadonlyArray<unknown>> | undefined;
 const marked = (point: unknown, id: string) =>
 	point instanceof Map
 		? point.get('at') === id
@@ -20,6 +21,10 @@ type Graph = { read(id: string, path?: ReadonlyArray<string>): unknown };
 	arrived = new Promise<void>((resolve) => (release = resolve));
 	return arrived.then(() => ({
 		...rowMint,
+		...(patches && {
+			branchValues: () => [[0], [0]],
+			patchRow: (_row: unknown, _repeat: unknown, before: ReadonlyArray<unknown>) => patches!.push(before),
+		}),
 		slotReader: (_repeat: unknown, graph: Graph) => (_source: string, item: { id: string }) =>
 			'row s' +
 			(graph.read('state:status') as string)[Number(item.id)] +
@@ -201,6 +206,27 @@ test('rows with nothing written before the row code arrives are left as served',
 	await graph.flush();
 	await new Promise((resolve) => setTimeout(resolve, 0));
 	expect(classes()).toEqual(['row s0', 'row s0', 'row s0 blocking']);
+});
+
+// A redraw from the arm's outline would drop the texts only the row's own render fills in.
+test('a write one @if of a row reads leaves the @if beside it, which reads only the item, as served', async () => {
+	patches = [];
+	const branch = (branchId: string, reads: ReadonlyArray<object>) => ({ branchId, path: [0], arms: [{ html: '' }], source: branchId, reads });
+	const { graph } = servedRows('000', '-1', {
+		rowTemplate: {
+			html: '<li></li>',
+			componentName: 'Rows',
+			branchSlots: [branch('by-page', [{ graphNodeId: 'state:point', path: [] }]), branch('by-item', [])],
+		},
+	});
+	graph.write({ graphNodeId: 'state:point', value: '1' });
+	const flushed = graph.flush();
+	await rowCodeArrives();
+	await flushed;
+	await new Promise((resolve) => setTimeout(resolve, 0));
+	const first = patches.slice(0, 3);
+	patches = undefined;
+	expect(first.map((before) => before.map((value) => typeof value))).toEqual(Array(3).fill(['symbol', 'object']));
 });
 
 test('a list that only patches leaves the row code unloaded until the page writes a value it shows', async () => {

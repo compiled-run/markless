@@ -1,0 +1,226 @@
+{
+	"changes": [
+		{
+			"surface": "fixture-runtime",
+			"path": [
+				"modules",
+				"@fixtures/vite-csr",
+				"web/resume-drawn-rows"
+			],
+			"set": 1117,
+			"reason": "The content of an @if or @try says which items each of its lists drew, and the lists start from those, so a write that lands while the content is being connected reaches the rows; one shared module, resume-drawn-rows, does this for both and replaces the two versions in resume-async-wiring and resume-arm-lists.",
+			"date": "2026-12-28"
+		},
+		{
+			"surface": "fixture-runtime",
+			"path": [
+				"modules",
+				"@fixtures/vite-csr",
+				"web/prerender/evaluator"
+			],
+			"delta": 79,
+			"reason": "The content of an @if or @try says which items each of its lists drew, and the lists start from those, so a write that lands while the content is being connected reaches the rows; one shared module, resume-drawn-rows, does this for both and replaces the two versions in resume-async-wiring and resume-arm-lists.",
+			"date": "2026-12-28"
+		},
+		{
+			"surface": "fixture-runtime",
+			"path": [
+				"modules",
+				"@fixtures/vite-csr",
+				"web/resume-arm-lists"
+			],
+			"delta": -296,
+			"reason": "The content of an @if or @try says which items each of its lists drew, and the lists start from those, so a write that lands while the content is being connected reaches the rows; one shared module, resume-drawn-rows, does this for both and replaces the two versions in resume-async-wiring and resume-arm-lists.",
+			"date": "2026-12-28"
+		},
+		{
+			"surface": "fixture-runtime",
+			"path": [
+				"modules",
+				"@fixtures/vite-csr",
+				"web/resume-async-wiring"
+			],
+			"delta": -449,
+			"reason": "The content of an @if or @try says which items each of its lists drew, and the lists start from those, so a write that lands while the content is being connected reaches the rows; one shared module, resume-drawn-rows, does this for both and replaces the two versions in resume-async-wiring and resume-arm-lists.",
+			"date": "2026-12-28"
+		},
+		{
+			"surface": "fixture-runtime",
+			"path": [
+				"modules",
+				"@fixtures/vite-csr",
+				"web/resume-branches"
+			],
+			"delta": 371,
+			"reason": "The content of an @if or @try says which items each of its lists drew, and the lists start from those, so a write that lands while the content is being connected reaches the rows; one shared module, resume-drawn-rows, does this for both and replaces the two versions in resume-async-wiring and resume-arm-lists.",
+			"date": "2026-12-28"
+		},
+		{
+			"surface": "fixture-runtime",
+			"path": [
+				"modules",
+				"@fixtures/vite-csr",
+				"web/resume-commit-arm"
+			],
+			"delta": 372,
+			"reason": "The content of an @if or @try says which items each of its lists drew, and the lists start from those, so a write that lands while the content is being connected reaches the rows; one shared module, resume-drawn-rows, does this for both and replaces the two versions in resume-async-wiring and resume-arm-lists.",
+			"date": "2026-12-28"
+		},
+		{
+			"surface": "fixture-runtime",
+			"path": [
+				"modules",
+				"@fixtures/vite-csr",
+				"web/resume-keyed-repeats"
+			],
+			"delta": -1249,
+			"reason": "The content of an @if or @try says which items each of its lists drew, and the lists start from those, so a write that lands while the content is being connected reaches the rows; one shared module, resume-drawn-rows, does this for both and replaces the two versions in resume-async-wiring and resume-arm-lists.",
+			"date": "2026-12-28"
+		},
+		{
+			"surface": "fixture-runtime",
+			"path": [
+				"modules",
+				"@fixtures/vite-csr",
+				"web/resume-runtime"
+			],
+			"delta": 6,
+			"reason": "The content of an @if or @try says which items each of its lists drew, and the lists start from those, so a write that lands while the content is being connected reaches the rows; one shared module, resume-drawn-rows, does this for both and replaces the two versions in resume-async-wiring and resume-arm-lists.",
+			"date": "2026-12-28"
+		},
+		{
+			"surface": "fixture-runtime",
+			"path": [
+				"modules",
+				"@fixtures/vite-csr",
+				"web/ssr-data/renderer"
+			],
+			"delta": 56,
+			"reason": "The content of an @if or @try says which items each of its lists drew, and the lists start from those, so a write that lands while the content is being connected reaches the rows; one shared module, resume-drawn-rows, does this for both and replaces the two versions in resume-async-wiring and resume-arm-lists.",
+			"date": "2026-12-28"
+		},
+		{
+			"surface": "fixture-runtime",
+			"path": [
+				"walls",
+				"@fixtures/vite-csr",
+				"maxEmittedRuntimeGzipBytes",
+				"measured"
+			],
+			"delta": 72,
+			"reason": "The content of an @if or @try says which items each of its lists drew, and the lists start from those, so a write that lands while the content is being connected reaches the rows; one shared module, resume-drawn-rows, does this for both and replaces the two versions in resume-async-wiring and resume-arm-lists.",
+			"date": "2026-12-28"
+		},
+		{
+			"surface": "fixture-runtime",
+			"path": [
+				"modules",
+				"@fixtures/vite-plus",
+				"web/resume-drawn-rows"
+			],
+			"set": 1117,
+			"reason": "The content of an @if or @try says which items each of its lists drew, and the lists start from those, so a write that lands while the content is being connected reaches the rows; one shared module, resume-drawn-rows, does this for both and replaces the two versions in resume-async-wiring and resume-arm-lists.",
+			"date": "2026-12-28"
+		},
+		{
+			"surface": "fixture-runtime",
+			"path": [
+				"modules",
+				"@fixtures/vite-plus",
+				"web/prerender/evaluator"
+			],
+			"delta": 79,
+			"reason": "The content of an @if or @try says which items each of its lists drew, and the lists start from those, so a write that lands while the content is being connected reaches the rows; one shared module, resume-drawn-rows, does this for both and replaces the two versions in resume-async-wiring and resume-arm-lists.",
+			"date": "2026-12-28"
+		},
+		{
+			"surface": "fixture-runtime",
+			"path": [
+				"modules",
+				"@fixtures/vite-plus",
+				"web/resume-arm-lists"
+			],
+			"delta": -296,
+			"reason": "The content of an @if or @try says which items each of its lists drew, and the lists start from those, so a write that lands while the content is being connected reaches the rows; one shared module, resume-drawn-rows, does this for both and replaces the two versions in resume-async-wiring and resume-arm-lists.",
+			"date": "2026-12-28"
+		},
+		{
+			"surface": "fixture-runtime",
+			"path": [
+				"modules",
+				"@fixtures/vite-plus",
+				"web/resume-async-wiring"
+			],
+			"delta": -449,
+			"reason": "The content of an @if or @try says which items each of its lists drew, and the lists start from those, so a write that lands while the content is being connected reaches the rows; one shared module, resume-drawn-rows, does this for both and replaces the two versions in resume-async-wiring and resume-arm-lists.",
+			"date": "2026-12-28"
+		},
+		{
+			"surface": "fixture-runtime",
+			"path": [
+				"modules",
+				"@fixtures/vite-plus",
+				"web/resume-branches"
+			],
+			"delta": 371,
+			"reason": "The content of an @if or @try says which items each of its lists drew, and the lists start from those, so a write that lands while the content is being connected reaches the rows; one shared module, resume-drawn-rows, does this for both and replaces the two versions in resume-async-wiring and resume-arm-lists.",
+			"date": "2026-12-28"
+		},
+		{
+			"surface": "fixture-runtime",
+			"path": [
+				"modules",
+				"@fixtures/vite-plus",
+				"web/resume-commit-arm"
+			],
+			"delta": 372,
+			"reason": "The content of an @if or @try says which items each of its lists drew, and the lists start from those, so a write that lands while the content is being connected reaches the rows; one shared module, resume-drawn-rows, does this for both and replaces the two versions in resume-async-wiring and resume-arm-lists.",
+			"date": "2026-12-28"
+		},
+		{
+			"surface": "fixture-runtime",
+			"path": [
+				"modules",
+				"@fixtures/vite-plus",
+				"web/resume-keyed-repeats"
+			],
+			"delta": -1249,
+			"reason": "The content of an @if or @try says which items each of its lists drew, and the lists start from those, so a write that lands while the content is being connected reaches the rows; one shared module, resume-drawn-rows, does this for both and replaces the two versions in resume-async-wiring and resume-arm-lists.",
+			"date": "2026-12-28"
+		},
+		{
+			"surface": "fixture-runtime",
+			"path": [
+				"modules",
+				"@fixtures/vite-plus",
+				"web/resume-runtime"
+			],
+			"delta": 6,
+			"reason": "The content of an @if or @try says which items each of its lists drew, and the lists start from those, so a write that lands while the content is being connected reaches the rows; one shared module, resume-drawn-rows, does this for both and replaces the two versions in resume-async-wiring and resume-arm-lists.",
+			"date": "2026-12-28"
+		},
+		{
+			"surface": "fixture-runtime",
+			"path": [
+				"modules",
+				"@fixtures/vite-plus",
+				"web/ssr-data/renderer"
+			],
+			"delta": 56,
+			"reason": "The content of an @if or @try says which items each of its lists drew, and the lists start from those, so a write that lands while the content is being connected reaches the rows; one shared module, resume-drawn-rows, does this for both and replaces the two versions in resume-async-wiring and resume-arm-lists.",
+			"date": "2026-12-28"
+		},
+		{
+			"surface": "fixture-runtime",
+			"path": [
+				"walls",
+				"@fixtures/vite-plus",
+				"maxEmittedRuntimeGzipBytes",
+				"measured"
+			],
+			"delta": 123,
+			"reason": "The content of an @if or @try says which items each of its lists drew, and the lists start from those, so a write that lands while the content is being connected reaches the rows; one shared module, resume-drawn-rows, does this for both and replaces the two versions in resume-async-wiring and resume-arm-lists.",
+			"date": "2026-12-28"
+		}
+	]
+}
