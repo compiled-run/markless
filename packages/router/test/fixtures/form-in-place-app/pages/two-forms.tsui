@@ -1,0 +1,34 @@
+import { computed } from '@markless/core';
+import { loadTodos } from '../src/todos.ts';
+
+// Two forms and the list they save to in one @try, so a save asks for the list again while the other form is still being sent.
+export default function TwoForms() @{
+	const todos = computed(async () => await loadTodos());
+
+	<main data-page="two-forms">
+		@try {
+			<section>
+				<form method="post" action="/api/shelf?to=/two-forms" data-saved>
+					<input type="hidden" name="kind" value="saved" />
+					<input name="title" aria-label="Saved" />
+					<button>Save</button>
+				</form>
+				<form method="post" action="/api/shelf?to=/two-forms" data-held>
+					<input type="hidden" name="kind" value="refused" />
+					<input name="title" aria-label="Refused" />
+					<button>Send</button>
+				</form>
+				<ul data-list>
+					@for (const todo of todos; key todo.id) {
+						<li>{todo.title}</li>
+					}
+				</ul>
+			</section>
+		} @pending {
+			<p>Loading</p>
+		} @catch (error) {
+			<p data-refused><b>{error.message}</b></p>
+		}
+		
+	</main>
+}

@@ -8,6 +8,9 @@ import { RUNTIME_FUNCTIONS_PREFIX } from './virtual-ids.ts';
 // Vite's `parent > dependency` include form: an app reaches @markless/web only through @markless/core.
 const NESTED_DEPENDENCY = ' > ';
 
+/** Outside `dist`, a folder Vite's scan leaves out. */
+export const DEV_SCAN_ENTRY = filePathFrom(new URL('../dev-scan.js', import.meta.url).href);
+
 export type DepResolution = Pick<UserConfig, 'root'> & {
 	readonly resolve?: Pick<NonNullable<UserConfig['resolve']>, 'alias' | 'preserveSymlinks'>;
 };
@@ -62,25 +65,28 @@ export async function runtimeFunctionSpecifiers(
 	);
 }
 
-// A package that ships Markless source (`publishConfig.marklessShipsSource`) is compiled by the
-// app's own pipeline; the optimizer would parse its `.tsui` as JavaScript.
-export async function excludeSourceShippedDeps(config: UserConfig): Promise<void> {
+// Pages are not scanned for imports, so what a Markless package may load in the browser is read from its
+// own `publishConfig.marklessBrowserEntries`. A package that ships Markless source
+// (`publishConfig.marklessShipsSource`) is compiled by the app's own pipeline; the optimizer would parse
+// its `.tsui` as JavaScript.
+export async function prepareInstalledPackages(config: UserConfig): Promise<void> {
 	const appManifest = await nearestManifest(resolve(config.root ?? ''));
 	if (!appManifest) return;
 	const installed = createInstalledFiles();
 	const shipsSource = new Set<string>();
+	const browserEntries: string[] = [];
 	const seen = new Set<string>();
 	let named = [
 		...Object.keys(appManifest.manifest.dependencies ?? {}),
 		...Object.keys(appManifest.manifest.devDependencies ?? {}),
-	].map((name) => ({ name, from: appManifest.directory }));
+	].map((name) => ({ name, from: appManifest.directory, through: '' }));
 	while (named.length > 0) {
-		const found = named.flatMap(({ name, from }) => {
+		const found = named.flatMap(({ name, from, through }) => {
 			const folder = installed.packageFolder(name, from);
 			const key = `${name}\0${folder}`;
 			if (folder === undefined || seen.has(key)) return [];
 			seen.add(key);
-			return [{ name, folder, file: join(folder, 'package.json') }];
+			return [{ name, folder, through, file: join(folder, 'package.json') }];
 		});
 		const texts = await readableTextFiles(
 			[...new Set(found.map(({ file }) => file))].filter(
@@ -88,26 +94,41 @@ export async function excludeSourceShippedDeps(config: UserConfig): Promise<void
 			),
 		);
 		named = [];
-		for (const { name, folder, file } of found) {
+		for (const { name, folder, through, file } of found) {
 			const manifest = manifestFrom(texts.get(file));
-			if (manifest?.publishConfig?.marklessShipsSource !== true) continue;
-			shipsSource.add(name);
+			const entries = manifest?.publishConfig?.marklessBrowserEntries ?? [];
+			const source = manifest?.publishConfig?.marklessShipsSource === true;
+			if (!manifest || (!source && entries.length === 0)) continue;
+			if (source) shipsSource.add(name);
+			// `runtimeFunctionSpecifiers` lists what a pattern stands for.
+			for (const entry of entries)
+				if (!entry.includes('*')) browserEntries.push(through + join(name, entry));
 			for (const dependency of Object.keys(manifest.dependencies ?? {}))
-				named.push({ name: dependency, from: folder });
+				named.push({
+					name: dependency,
+					from: folder,
+					through: `${through}${name}${NESTED_DEPENDENCY}`,
+				});
 		}
 	}
+	includeOptimizedDeps(config, browserEntries);
 	if (shipsSource.size === 0) return;
 	const optimizeDeps = (config.optimizeDeps ??= {});
 	optimizeDeps.exclude = [...new Set([...(optimizeDeps.exclude ?? []), ...shipsSource])];
 }
 
 type PackageManifest = {
+	readonly version?: string;
 	readonly dependencies?: Record<string, string>;
+	readonly peerDependencies?: Record<string, string>;
 	readonly devDependencies?: Record<string, string>;
-	readonly publishConfig?: { readonly marklessShipsSource?: unknown };
+	readonly publishConfig?: {
+		readonly marklessShipsSource?: unknown;
+		readonly marklessBrowserEntries?: readonly string[];
+	};
 };
 
-function manifestFrom(text: string | undefined): PackageManifest | undefined {
+export function manifestFrom(text: string | undefined): PackageManifest | undefined {
 	if (text === undefined) return undefined;
 	try {
 		return JSON.parse(text) as PackageManifest;
@@ -116,7 +137,7 @@ function manifestFrom(text: string | undefined): PackageManifest | undefined {
 	}
 }
 
-async function nearestManifest(
+export async function nearestManifest(
 	root: string,
 ): Promise<{ readonly directory: string; readonly manifest: PackageManifest } | undefined> {
 	const directories = [root];

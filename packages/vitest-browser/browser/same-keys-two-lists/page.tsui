@@ -1,0 +1,24 @@
+import { state } from '@markless/core';
+import { Pick, Tally } from './tally.tsui';
+
+export default function SameKeys() @{
+	const rows = state([{ id: 'a' }]);
+	const others = state([{ id: 'a' }]);
+	const add = () => {
+		const id = `n${rows.length}`;
+		rows.push({ id });
+		others.push({ id });
+	};
+	const drop = () => {
+		rows.pop();
+		others.pop();
+	};
+
+	<main>
+		<button type="button" data-add onClick={add}>Add</button>
+		<button type="button" data-drop onClick={drop}>Drop</button>
+		<Tally name="one"><ul>@for (const row of rows; key row.id) { <li><Pick id={row.id} /></li> }</ul></Tally>
+		<Tally name="same"><ul>@for (const row of rows; key row.id) { <li><Pick id={row.id} /></li> }</ul></Tally>
+		<Tally name="other"><ul>@for (const row of others; key row.id) { <li><b>{row.id}</b><Pick id={row.id} /><Pick id={`${row.id}-2`} /></li> }</ul></Tally>
+	</main>
+}

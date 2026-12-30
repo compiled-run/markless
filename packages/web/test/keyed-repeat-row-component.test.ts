@@ -7,6 +7,7 @@ import {
 } from '@markless/serializer';
 import { decodePayloadScripts } from '../../serializer/src/protocol/client-storage.ts';
 import { resumePrerenderTriggerGroup } from '../src/fns/prerender-trigger-resume.ts';
+import { letGoRows } from '../src/fns/row-mint.ts';
 import { marklessRowComponentMint } from '../src/fns/row-component-mint.ts';
 import { wireKeyedRepeats } from '../src/resume-keyed-repeats.ts';
 import type { ResumeDomElement, ResumeViewRecord } from '../src/resume-types.ts';
@@ -90,6 +91,7 @@ let wiredBridge = true;
 		page = renderData?.();
 	let prepared = new Map<unknown, Node>();
 	return {
+		letGoRows,
 		mintRow(_parent: Node, _repeat: unknown, item: { readonly id: string }) {
 			return prepared.get(item.id);
 		},

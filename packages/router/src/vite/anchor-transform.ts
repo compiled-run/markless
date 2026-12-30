@@ -1,4 +1,4 @@
-import { ELEMENT_ONLY_ATTRIBUTE_MISPLACED_CODE } from '@markless/compiler';
+import { ELEMENT_ONLY_ATTRIBUTE_MISPLACED_CODE, type CompilerDiagnostic } from '@markless/compiler';
 import {
 	MARKLESS_SOURCE_ENDING_PATTERN,
 	MARKLESS_SOURCE_ENDINGS,
@@ -10,8 +10,8 @@ import {
 	type JSXOpeningElement,
 	type Node,
 	type ObjectExpression,
-	type Program,
 	type PropertyKey,
+	type SourceFile,
 	type Span,
 } from '@markless/yuku/yuku';
 import { is, unwrap } from '@markless/yuku/yuku/utils';
@@ -19,7 +19,7 @@ import { jsxName, parseSource } from './tsrx-ast.ts';
 import type { RouteManifestRoute } from '../route-manifest.ts';
 import { buildRouteManifestFromFileIds } from '../route-manifest.ts';
 import type { Plugin } from 'vite';
-import { __marklessRouteHref } from './entries/route-href.ts';
+import { __marklessFolderHref, __marklessRouteHref } from './entries/route-href.ts';
 import {
 	LINK_ATTRIBUTE,
 	PREFETCH_ATTRIBUTE,
@@ -29,7 +29,9 @@ import {
 } from '../link-attributes.ts';
 
 const ROUTE_HREF_HELPER_ID = 'virtual:markless-router/route-href';
+const ROUTE_HREF_HELPER = '__marklessRouteHref';
 const PREFETCH_HELPER = '__marklessPrefetchAttribute';
+const FOLDER_HELPER = '__marklessFolderHref';
 const JSX_FILE_FILTER = new RegExp(`\\.(?:[jt]sx|${MARKLESS_SOURCE_ENDING_PATTERN})(?:$|\\?)`);
 const isMarklessModule = (id: string) =>
 	MARKLESS_SOURCE_ENDINGS.some((ending) => id.includes(ending));
@@ -46,11 +48,32 @@ type Edit = {
 	readonly text: string;
 };
 
-/** Takes the page files' lister, since the docs' in-browser compiler shares this file and has no folders to list. */
+export const LINK_ROUTE_MISMATCH_CODE = 'MARKLESS_LINK_ROUTE_MISMATCH';
+
+/** A link that matches no page, before the file it stands in is known. */
+class LinkRefusal extends Error {
+	readonly at: Span;
+	readonly suggestion: string;
+
+	constructor(message: string, at: Span, suggestion: string) {
+		super(message);
+		this.at = at;
+		this.suggestion = suggestion;
+	}
+}
+
+type ReportRefusal = (
+	file: { readonly filename: string; readonly source: string },
+	diagnostics: readonly CompilerDiagnostic[],
+) => Promise<void>;
+
+/** Takes the page files' lister and the build's report of a refusal, since the docs' in-browser compiler shares this file and has neither. */
 export function anchorTransformPlugin(
 	discoverPageFiles: (root: string) => Promise<string[]>,
+	reportRefusal: ReportRefusal,
 ): Plugin {
 	let root = '';
+	let folder = '';
 	let routePatterns: RoutePatternMap = new Map();
 	// The latest listing of the pages; a transform waits for it.
 	let listed: Promise<void> | undefined;
@@ -65,6 +88,23 @@ export function anchorTransformPlugin(
 		const fingerprint = JSON.stringify([...routePatterns]);
 		if (fingerprint !== routeFingerprint) rewrites.clear();
 		routeFingerprint = fingerprint;
+	};
+
+	const reportLink = ({ message, at, suggestion }: LinkRefusal, source: string, id: string) => {
+		const filename = id.replace(/[?#].*$/s, '');
+		return reportRefusal({ filename, source }, [
+			{
+				code: LINK_ROUTE_MISMATCH_CODE,
+				severity: 'error',
+				phase: 'semantic-graph',
+				title: 'A link matches no page',
+				message,
+				why: 'An address with a [name] in it names a page file in pages/, and params gives each name its value.',
+				primarySpan: { filename, start: at.start, end: at.end },
+				suggestions: [{ message: suggestion }],
+				docsUrl: 'https://markless.dev/errors/MARKLESS_LINK_ROUTE_MISMATCH',
+			},
+		]);
 	};
 
 	return {
@@ -85,13 +125,18 @@ export function anchorTransformPlugin(
 				const key = `${isMarklessModule(id) ? 'tsrx' : id.includes('.jsx') ? 'jsx' : 'tsx'}\0${code}`;
 				let transformed = rewrites.get(key);
 				if (transformed === undefined) {
-					const program = parseModule(code, id);
+					const file = parseModule(code, id);
 					// The compiler reads the file next and reports the mistake with its code, line and fix.
-					if (!program) return;
-					transformed = transformAnchorSource(code, program, routePatterns, id);
+					if (!file) return;
+					try {
+						transformed = transformAnchorSource(code, file, routePatterns, folder);
+					} catch (error) {
+						if (error instanceof LinkRefusal) await reportLink(error, code, id);
+						throw error;
+					}
 					if (isMarklessModule(id)) {
 						const linked =
-							transformed === code ? program : parseModule(transformed, id);
+							transformed === code ? file : parseModule(transformed, id);
 						if (!linked) return;
 						transformed = lowerRouterLinks(transformed, linked);
 					}
@@ -105,6 +150,7 @@ export function anchorTransformPlugin(
 		},
 		configResolved(config) {
 			root = config.root;
+			folder = (config.nitro?.baseURL ?? '').replace(/\/$/, '');
 		},
 		async buildStart() {
 			await (listed = refreshRoutes());
@@ -121,13 +167,13 @@ export function anchorTransformPlugin(
 	};
 }
 
-function lowerRouterLinks(code: string, program: Program): string {
-	const linkNames = marklessRouterLinkImportNames(program);
+function lowerRouterLinks(code: string, file: SourceFile): string {
+	const linkTags = routerLinkTags(file);
 	const edits: Edit[] = [];
-	walk(program, {
+	walk(file.program, {
 		JSXElement({ openingElement, closingElement }) {
 			const { name, attributes } = openingElement;
-			if (!linkNames.has(jsxName(name) ?? '')) {
+			if (!linkTags.has(name)) {
 				lowerElementPrefetch(code, openingElement, edits);
 				return;
 			}
@@ -199,10 +245,10 @@ function prefetchEdit(code: string, attribute: JSXAttribute): Edit {
 	};
 }
 
-/** The module's tree; undefined for a Markless module that does not parse. */
-function parseModule(code: string, id: string): Program | undefined {
+/** The module's tree and names; undefined for a Markless module that does not parse. */
+function parseModule(code: string, id: string): SourceFile | undefined {
 	try {
-		return parseSource(code, id).program;
+		return parseSource(code, id);
 	} catch (error) {
 		if (isMarklessModule(id) && error instanceof SyntaxError) return undefined;
 		throw error;
@@ -217,21 +263,24 @@ function isTransformCandidateCode(code: string) {
 	);
 }
 
-/** Lowers route-pattern links to addresses; `file` puts the link's place on an error. */
+/**
+ * Lowers route-pattern links to addresses, and puts them and every `Link` in the folder the app is served in.
+ */
 export function transformAnchorSource(
 	code: string,
-	program: Program,
+	file: SourceFile,
 	routePatterns: RoutePatternMap,
-	file?: string,
+	folder = '',
 ) {
 	const edits: Edit[] = [];
 	let needsHrefHelper = false;
-	const linkNames = marklessRouterLinkImportNames(program);
+	let needsFolderHelper = false;
+	const linkTags = routerLinkTags(file);
 
-	walk(program, {
+	walk(file.program, {
 		JSXOpeningElement(opening) {
-			const name = jsxName(opening.name);
-			if (name !== 'a' && (!name || !linkNames.has(name))) return;
+			const isLink = linkTags.has(opening.name);
+			if (!isLink && jsxName(opening.name) !== 'a') return;
 
 			const href = findJsxAttribute(opening, 'href');
 			const written = is.StringLiteral(href?.value) ? href.value.value : undefined;
@@ -239,42 +288,53 @@ export function transformAnchorSource(
 			const queryAt = written?.indexOf('?') ?? -1;
 			const hrefValue = queryAt === -1 ? written : written!.slice(0, queryAt);
 			const query = queryAt === -1 ? '' : written!.slice(queryAt);
-			if (!href || !hrefValue || !isRoutePatternHref(hrefValue)) return;
+			if (!href || !hrefValue || !isRoutePatternHref(hrefValue)) {
+				const edit = href && folder && isLink ? folderEdit(code, href, folder) : undefined;
+				if (!edit) return;
+				edits.push(edit);
+				needsFolderHelper ||= edit.text.includes(FOLDER_HELPER);
+				return;
+			}
 
-			const refuse = (message: string, at: Span): never =>
-				fail(file ? `${message}\nat ${placeOf(code, at, file)}` : message);
 			const routeParams = routePatterns.get(hrefValue);
 			if (!routeParams) {
 				const nearest = nearestRoute(hrefValue, routePatterns.keys());
-				return refuse(
+				throw new LinkRefusal(
 					`Typed route error: ${hrefValue} does not match any route in pages/.${nearest ? ` Did you mean ${nearest}?` : ''}`,
 					href,
+					nearest
+						? `Write \`href="${nearest}${query}"\`, or add a page for ${hrefValue} to pages/.`
+						: `Add a page for ${hrefValue} to pages/, or link to a page that is there.`,
 				);
 			}
 
+			const refuseParams = (message: string, at: Span): never => {
+				const values = routeParams.map(({ name }) => `${keySource(name)}: ...`).join(', ');
+				throw new LinkRefusal(message, at, `Write \`params={{ ${values} }}\`.`);
+			};
 			const params = findJsxAttribute(opening, 'params');
-			if (!params) return refuse(missingParamsMessage(hrefValue, routeParams), href);
+			if (!params) return refuseParams(missingParamsMessage(hrefValue, routeParams), href);
 			const paramsExpression = params.value && jsxExpression(params.value);
 			if (!paramsExpression)
-				return refuse(missingParamsMessage(hrefValue, routeParams), params);
+				return refuseParams(missingParamsMessage(hrefValue, routeParams), params);
 
 			const literal = unwrap(paramsExpression);
 			const problem =
 				literal.type === 'ObjectExpression' &&
 				objectLiteralParamsProblem(hrefValue, routeParams, literal);
-			if (problem) return refuse(problem, params);
+			if (problem) return refuseParams(problem, params);
 
 			const staticParams = staticObjectValue(literal);
 			if (staticParams) {
 				edits.push({
 					...rangeOf(href),
-					text: `href=${JSON.stringify(__marklessRouteHref(hrefValue, staticParams) + query)}`,
+					text: `href=${JSON.stringify(folder + __marklessRouteHref(hrefValue, staticParams) + query)}`,
 				});
 			} else {
 				needsHrefHelper = true;
 				edits.push({
 					...rangeOf(href),
-					text: `href={__marklessRouteHref(${JSON.stringify(hrefValue)}, ${slice(
+					text: `href={${folder ? `${JSON.stringify(folder)} + ` : ''}__marklessRouteHref(${JSON.stringify(hrefValue)}, ${slice(
 						code,
 						paramsExpression,
 					)})${query ? ` + ${JSON.stringify(query)}` : ''}}`,
@@ -288,7 +348,22 @@ export function transformAnchorSource(
 		return code;
 	}
 
-	return `${needsHrefHelper ? helperImport() : ''}${applyEdits(code, edits)}`;
+	const helpers = [...(needsFolderHelper ? [FOLDER_HELPER] : []), ...(needsHrefHelper ? [ROUTE_HREF_HELPER] : [])];
+	return `${helpers.length > 0 ? helperImport(helpers) : ''}${applyEdits(code, edits)}`;
+}
+
+function folderEdit(code: string, href: JSXAttribute, folder: string): Edit | undefined {
+	const value = href.value && (jsxExpression(href.value) ?? href.value);
+	if (!value) return undefined;
+	if (is.StringLiteral(value)) {
+		if (__marklessFolderHref(folder, value.value) === value.value) return undefined;
+		const afterQuote = value.start + 1;
+		return { start: afterQuote, end: afterQuote, text: folder };
+	}
+	return {
+		...rangeOf(href),
+		text: `href={${FOLDER_HELPER}(${JSON.stringify(folder)}, (${slice(code, value)}))}`,
+	};
 }
 
 function staticObjectValue(expression: Expression): Readonly<Record<string, unknown>> | undefined {
@@ -321,9 +396,10 @@ function keyName(key: PropertyKey): string | undefined {
 	return is.StringLiteral(key) ? key.value : undefined;
 }
 
-function marklessRouterLinkImportNames(program: Program) {
-	const names = new Set<string>();
-	for (const statement of program.body) {
+/** The tags that mean the router's `Link`: a parameter or variable of the same name is another component. */
+function routerLinkTags(file: SourceFile): ReadonlySet<Node> {
+	const tags = new Set<Node>();
+	for (const statement of file.program.body) {
 		if (
 			statement.type !== 'ImportDeclaration' ||
 			!ROUTER_IMPORT_SOURCES.has(statement.source.value)
@@ -331,9 +407,9 @@ function marklessRouterLinkImportNames(program: Program) {
 			continue;
 		for (const specifier of statement.specifiers)
 			if (specifier.type === 'ImportSpecifier' && keyName(specifier.imported) === 'Link')
-				names.add(specifier.local.name);
+				for (const { node } of file.bindingOf(specifier.local)?.references ?? []) tags.add(node);
 	}
-	return names;
+	return tags;
 }
 
 function routePatternMap(manifest: { routes: readonly RouteManifestRoute[] }) {
@@ -344,10 +420,9 @@ function routePatternMap(manifest: { routes: readonly RouteManifestRoute[] }) {
 	);
 }
 
-/** `file:line:column` of a node in the module `id`. */
-function placeOf(code: string, at: Span, id: string) {
-	const lines = code.slice(0, rangeOf(at).start).split('\n');
-	return `${id.replace(/[?#].*$/s, '')}:${lines.length}:${lines.at(-1)!.length + 1}`;
+/** A param's name as an object key; a page file may name one `post-id`. */
+function keySource(name: string) {
+	return /^[\p{ID_Start}$_][\p{ID_Continue}$]*$/u.test(name) ? name : `'${name}'`;
 }
 
 /** The route a mistyped pattern most likely meant; a parameter's own name does not count against it. */
@@ -406,9 +481,9 @@ function objectLiteralKeys(expression: ObjectExpression) {
 	});
 }
 
-function helperImport() {
+function helperImport(helpers: readonly string[]) {
 	// No line break, so every line the build reports in this file is the line written.
-	return `import { __marklessRouteHref } from "${ROUTE_HREF_HELPER_ID}";`;
+	return `import { ${helpers.join(', ')} } from "${ROUTE_HREF_HELPER_ID}";`;
 }
 
 function missingParamsMessage(pattern: string, routeParams: readonly RouteParam[]) {

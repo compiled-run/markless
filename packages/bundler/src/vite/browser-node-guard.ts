@@ -1,6 +1,7 @@
 import { RolldownMagicString } from 'rolldown';
 import { isCSSRequest, type Plugin } from 'vite';
 import { basename, dirname, join, normalize, relative } from 'pathe';
+import { joinURL } from 'ufo';
 import {
 	BindingFlags,
 	parse,
@@ -33,6 +34,7 @@ export const NODE_IN_BROWSER_ERROR = 'MARKLESS_NODE_IN_BROWSER';
 const VITE_BROWSER_EXTERNAL = '__vite-browser-external';
 // The dependency optimizer names a browser-externalized built-in `browser-external:<specifier>`.
 const OPTIMIZER_BROWSER_EXTERNAL = 'browser-external:';
+const VITE_RESOLVE_PLUGIN = 'rolldown:vite-resolve';
 
 // Node gives a new module only a `node:` name, so the bare names no longer grow.
 // prettier-ignore
@@ -306,21 +308,32 @@ function valuesQuery(id: string) {
 	return { importer: query.get('from') ?? '', names: (query.get('names') ?? '').split(',') };
 }
 
-// Each site reads its value from a module of its own, so tree-shaking tells which sites the page keeps; dev calls it, and the call throws.
+// Each site reads its value from a module of its own, so tree-shaking tells which sites the page keeps.
 function importValues(
 	output: RolldownMagicString,
 	sites: readonly { readonly name: string; readonly start: number; readonly end: number }[],
 	specifier: string,
 	local: string,
 	id: string,
-	call: boolean,
 ) {
 	const names = [...new Set(sites.map((site) => site.name))];
-	for (const site of sites)
-		output.overwrite(site.start, site.end, `${local}${names.indexOf(site.name)}${call ? '()' : ''}`);
+	for (const site of sites) output.overwrite(site.start, site.end, `${local}${names.indexOf(site.name)}`);
 	const bindings = names.map((name, index) => `${JSON.stringify(name)} as ${local}${index}`);
 	output.prepend(
 		`import { ${bindings.join(', ')} } from ${JSON.stringify(valuesSpecifier(specifier, id, names))};\n`,
+	);
+}
+
+/** Where a dev page reports an env read its browser performs; the dev server shows the refusal on the page and in the terminal. */
+export const SERVER_ENV_READ_PATH = '/_markless/server-in-browser';
+
+// Dev loads whole modules, so a read reports itself when performed: hoisted for import cycles, through the browser's own fetch.
+function reportEnvReads(output: RolldownMagicString, sites: readonly ServerEnvRead[], from: string, reportUrl: string) {
+	for (const site of sites) output.overwrite(site.start, site.end, `${SERVER_ENV_LOCAL}(${JSON.stringify(site.name)})`);
+	const report = `${reportUrl}?${new URLSearchParams({ from })}&name=`;
+	const thrown = `${SERVER_IN_BROWSER_ERROR}: ${from} reads a server env value in the browser. The page and the terminal show why.`;
+	output.prepend(
+		`function ${SERVER_ENV_LOCAL}(name) { globalThis.fetch(${JSON.stringify(report)} + encodeURIComponent(name)).catch(() => {}); throw new Error(${JSON.stringify(thrown)}); }\n`,
 	);
 }
 
@@ -802,7 +815,11 @@ export function browserNodeGuard(
 		map.set(environment, list);
 		return list;
 	};
+	const judgedImports = new Map<string, Set<string>>();
 	let root = '';
+	let base = '/';
+	// The module each dev page's env read report names, by the name it is shown as.
+	const envReaders = new Map<string, string>();
 	let shownInPage = false;
 	return {
 		name: 'markless:browser-node-guard',
@@ -819,12 +836,42 @@ export function browserNodeGuard(
 		},
 		configResolved(config) {
 			root = config.root;
+			base = config.base;
 			envDir = config.envDir === false ? undefined : normalize(config.envDir ?? config.root);
 		},
 		config() {
 			return { worker: { plugins: () => [browserNodeGuard()] } };
 		},
 		configureServer(server) {
+			const reportPath = joinURL(server.config.base, SERVER_ENV_READ_PATH);
+			const client = server.environments.client as unknown as GuardedEnvironment;
+			server.middlewares.use((request, response, next) => {
+				// Every request passes here, and an address such as `//` throws in URL, so only a report is parsed.
+				if (!request.url?.startsWith(reportPath)) return next();
+				const url = new URL(request.url, 'http://dev.invalid');
+				if (url.pathname !== reportPath) return next();
+				const from = url.searchParams.get('from') ?? '';
+				const importer = envReaders.get(from);
+				const name = url.searchParams.get('name');
+				if (importer === undefined || !name) return next();
+				const error = new BrowserRefusalError(
+					serverInBrowser(
+						client.name,
+						[{ kind: 'server-env', importer, names: [name] }],
+						(id) => devChain(client, id),
+						root,
+					),
+					from,
+				);
+				server.config.logger.error(error.message, { timestamp: true });
+				if (showInPage) {
+					showInPage(error);
+					shownInPage = true;
+				}
+				// The report needs no answer, and an error body would carry the server's own stack.
+				response.statusCode = 204;
+				response.end();
+			});
 			// The browser never needs an env file's text; any request for one fails the way a broken import does.
 			server.middlewares.use(async (request, _response, next) => {
 				const file = requestedFile(server.config, request.url);
@@ -833,14 +880,13 @@ export function browserNodeGuard(
 					.resolveId(file)
 					.catch(() => null);
 				if (!found) return next();
-				const environment = server.environments.client as unknown as GuardedEnvironment;
 				next(
 					new BrowserRefusalError(
 						serverInBrowser(
-							environment.name,
+							client.name,
 							[{ kind: 'env-file', importer: file }],
-							(id) => devChain(environment, id),
-							environment.config.root,
+							(id) => devChain(client, id),
+							client.config.root,
 						),
 						file,
 					),
@@ -869,13 +915,25 @@ export function browserNodeGuard(
 			for (const map of [globalsByEnvironment, resolvesByEnvironment, standInsByEnvironment, findingsByEnvironment])
 				map.delete(this.environment.name);
 		},
+		// Vite warns as it resolves a built-in; this guard decides at the end whether the page keeps it.
+		onLog(_level, log) {
+			if (log.plugin !== VITE_RESOLVE_PLUGIN) return undefined;
+			for (const [specifier, importers] of judgedImports) {
+				if (!log.message.includes(`"${specifier}"`)) continue;
+				for (const importer of importers) if (log.message.includes(`"${importer}"`)) return false;
+			}
+			return undefined;
+		},
 		resolveId: {
 			order: 'pre',
 			filter: { id: [NODE_BUILTIN_SPECIFIER, SERVER_ENV_SPECIFIER_RE, NODE_GLOBAL_SPECIFIER_RE] },
 			async handler(source, importer, options) {
 				if (SERVER_ENV_SPECIFIER_RE.test(source) || NODE_GLOBAL_SPECIFIER_RE.test(source))
 					return { id: `\0${source}`, moduleSideEffects: false };
-				if (!importer || options.custom?.[CALL_REACH_RESOLVE]) return null;
+				if (!importer) return null;
+				if (this.environment.mode === 'build')
+					judgedImports.set(source, (judgedImports.get(source) ?? new Set()).add(importer));
+				if (options.custom?.[CALL_REACH_RESOLVE]) return null;
 				const resolved = await this.resolve(source, importer, { ...options, skipSelf: true });
 				if (!resolved) return null;
 				const reachesNode =
@@ -952,31 +1010,19 @@ export function browserNodeGuard(
 				if (rewritten.length === 0 && reads.length === 0) return null;
 				const output = new RolldownMagicString(code);
 				if (rewritten.length > 0)
-					importValues(output, rewritten, NODE_GLOBAL_SPECIFIER, NODE_GLOBAL_LOCAL, id, false);
-				if (reads.length > 0)
-					importValues(output, reads, SERVER_ENV_SPECIFIER, SERVER_ENV_LOCAL, id, dev);
+					importValues(output, rewritten, NODE_GLOBAL_SPECIFIER, NODE_GLOBAL_LOCAL, id);
+				if (reads.length > 0 && dev) {
+					const from = displayId(id, root);
+					envReaders.set(from, id);
+					reportEnvReads(output, reads, from, joinURL(base, SERVER_ENV_READ_PATH));
+				} else if (reads.length > 0) importValues(output, reads, SERVER_ENV_SPECIFIER, SERVER_ENV_LOCAL, id);
 				return { code: output.toString(), map: output.generateMap({ hires: true }).toString() };
 			},
 		},
 		load(id) {
 			const environment = this.environment as unknown as GuardedEnvironment;
-			if (id.startsWith(NODE_GLOBAL_ID_PREFIX))
+			if (id.startsWith(NODE_GLOBAL_ID_PREFIX) || id.startsWith(SERVER_ENV_ID_PREFIX))
 				return { code: valuesModule(valuesQuery(id).names), moduleSideEffects: false };
-			if (id.startsWith(SERVER_ENV_ID_PREFIX)) {
-				const { importer, names } = valuesQuery(id);
-				if (environment.mode !== 'dev') return { code: valuesModule(names), moduleSideEffects: false };
-				// Dev does not tree-shake, so a read reports when the browser performs it.
-				const failures = names.map((name, index) => {
-					const message = serverInBrowserMessage(
-						environment.name,
-						[{ kind: 'server-env', importer, names: [name] }],
-						(target) => devChain(environment, target),
-						environment.config.root,
-					);
-					return `const v${index} = () => { throw new Error(${JSON.stringify(message)}); };\nexport { v${index} as ${JSON.stringify(name)} };`;
-				});
-				return { code: failures.join('\n'), moduleSideEffects: false };
-			}
 			if (environment.mode === 'dev') return null;
 			if (!isEnvFile(id)) return null;
 			let standIns = standInsByEnvironment.get(environment.name);

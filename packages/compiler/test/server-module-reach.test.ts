@@ -515,3 +515,27 @@ export function Report(${parameter}) @{
 		`it runs again in the browser when \`${prop}\` changes`,
 	]);
 });
+
+test.each(['total', 'row'])(
+	'a handler in a row named %s that calls a function reading server code is browser code',
+	async (row) => {
+		const { reach: result } = await reach(`
+import { state } from '@markless/core';
+import { total } from '${SERVER}';
+
+export default function Report() @{
+	let out = state<unknown>(0);
+	const rows = [{ id: 1 }];
+	function read() { return total; }
+	<main><p>{out}</p>@for (const ${row} of rows; key ${row}.id) { <button onClick={() => { out = read(); }}>x</button> }</main>
+}
+`);
+		expect(result.browserRunSites).toEqual([
+			expect.objectContaining({
+				kind: 'event-handler',
+				what: expect.not.stringContaining('$file'),
+				importSources: [SERVER],
+			}),
+		]);
+	},
+);

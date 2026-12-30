@@ -24,6 +24,8 @@ permissions:
 
 # Git gives up on a transfer under 1 MB/s for 30 s, and the checkout action then connects again: 9 of 3,179 checkouts
 # on 2026-12-25 crawled for 5 to 10 minutes, the rest took 6 s.
+# Every checkout is followed by a second one that runs only when it failed: three more tries (docs/ci-process.md,
+# "Checkouts that crawl"; scripts/ci/check-workflow.mjs holds it).
 env:
     GIT_HTTP_LOW_SPEED_LIMIT: '1000000'
     GIT_HTTP_LOW_SPEED_TIME: '30'
@@ -34,10 +36,17 @@ jobs:
         timeout-minutes: 10
         steps:
             # Two commits: the source rules check and the release checks below compare with the merge's first parent.
-            - uses: actions/checkout@v4
-              with:
+            - &checkout-two
+              id: checkout
+              uses: actions/checkout@v4
+              continue-on-error: true
+              with: &two-commits
                   persist-credentials: false
                   fetch-depth: 2
+            - &checkout-two-again
+              if: steps.checkout.outcome == 'failure'
+              uses: actions/checkout@v4
+              with: *two-commits
 
             - uses: pnpm/action-setup@v4
               with:
@@ -130,9 +139,16 @@ jobs:
             CHROMEDRIVER_SKIP_DOWNLOAD: 'true'
 
         steps:
-            - uses: actions/checkout@v4
-              with:
+            - &checkout
+              id: checkout
+              uses: actions/checkout@v4
+              continue-on-error: true
+              with: &checkout-with
                   persist-credentials: false
+            - &checkout-again
+              if: steps.checkout.outcome == 'failure'
+              uses: actions/checkout@v4
+              with: *checkout-with
 
             - uses: pnpm/action-setup@v4
               with:
@@ -194,9 +210,8 @@ jobs:
             run_receipts: ${{ steps.unit.outputs.queue_run == '' && steps.receipts.outputs.cache-hit != 'true' }}
 
         steps:
-            - uses: actions/checkout@v4
-              with:
-                  persist-credentials: false
+            - *checkout
+            - *checkout-again
 
             - name: Name the unit lane key
               id: unit
@@ -318,9 +333,8 @@ jobs:
             CHROMEDRIVER_SKIP_DOWNLOAD: 'true'
 
         steps:
-            - uses: actions/checkout@v4
-              with:
-                  persist-credentials: false
+            - *checkout
+            - *checkout-again
 
             - uses: pnpm/action-setup@v4
               with:
@@ -426,9 +440,8 @@ jobs:
             CHROMEDRIVER_SKIP_DOWNLOAD: 'true'
 
         steps:
-            - uses: actions/checkout@v4
-              with:
-                  persist-credentials: false
+            - *checkout
+            - *checkout-again
 
             # Before any install, so the content hash sees a clean checkout.
             - name: Decide whether this lane's inputs already went green
@@ -490,6 +503,17 @@ jobs:
                   MARKLESS_UNIT_BUDGET_SHARD: ${{ matrix.shard }}
               run: node scripts/ci/unit-budget.mjs measure -- pnpm exec vp test --project node --project compiler --shard=${{ matrix.shard }}
 
+            # After the tests above, so no other file runs in Firefox too; never in the merge queue, where a failed download would stop everyone.
+            - name: Install Firefox for the typing pages
+              if: steps.lane.outputs.run == 'true' && matrix.shard == '1/4' && github.event_name == 'pull_request'
+              timeout-minutes: 5
+              run: pnpm --dir packages/vitest-browser exec playwright install firefox
+
+            - name: Run the typing pages in Firefox
+              if: steps.lane.outputs.run == 'true' && matrix.shard == '1/4' && github.event_name == 'pull_request'
+              timeout-minutes: 5
+              run: pnpm exec vp test run --project node packages/router/test/vite/typing-into-fields.test.ts -t firefox
+
             - name: Upload the unit budget measurement
               if: steps.lane.outputs.run == 'true' && !cancelled()
               uses: actions/upload-artifact@v4
@@ -530,9 +554,8 @@ jobs:
             CHROMEDRIVER_SKIP_DOWNLOAD: 'true'
 
         steps:
-            - uses: actions/checkout@v4
-              with:
-                  persist-credentials: false
+            - *checkout
+            - *checkout-again
 
             # Before any install, so the content hash sees a clean checkout.
             - name: Decide whether this lane's inputs already went green
@@ -618,9 +641,8 @@ jobs:
             CHROMEDRIVER_SKIP_DOWNLOAD: 'true'
 
         steps:
-            - uses: actions/checkout@v4
-              with:
-                  persist-credentials: false
+            - *checkout
+            - *checkout-again
 
             # Before any install, so the content hash sees a clean checkout.
             - name: Decide whether this lane's inputs already went green
@@ -735,9 +757,8 @@ jobs:
             CHROMEDRIVER_SKIP_DOWNLOAD: 'true'
 
         steps:
-            - uses: actions/checkout@v4
-              with:
-                  persist-credentials: false
+            - *checkout
+            - *checkout-again
 
             # Before any install, so the content hash sees a clean checkout.
             - name: Decide whether this lane's inputs already went green
@@ -823,9 +844,8 @@ jobs:
             CHROMEDRIVER_SKIP_DOWNLOAD: 'true'
 
         steps:
-            - uses: actions/checkout@v4
-              with:
-                  persist-credentials: false
+            - *checkout
+            - *checkout-again
 
             # Before any install, so the content hash sees a clean checkout.
             - name: Decide whether this lane's inputs already went green
@@ -915,9 +935,8 @@ jobs:
             CHROMEDRIVER_SKIP_DOWNLOAD: 'true'
 
         steps:
-            - uses: actions/checkout@v4
-              with:
-                  persist-credentials: false
+            - *checkout
+            - *checkout-again
 
             # Before any install, so the content hash sees a clean checkout.
             - name: Decide whether this lane's inputs already went green
@@ -1014,9 +1033,8 @@ jobs:
             CHROMEDRIVER_SKIP_DOWNLOAD: 'true'
 
         steps:
-            - uses: actions/checkout@v4
-              with:
-                  persist-credentials: false
+            - *checkout
+            - *checkout-again
 
             # Before any install, so the content hash sees a clean checkout.
             - name: Decide whether this lane's inputs already went green
@@ -1124,11 +1142,16 @@ jobs:
             CHROMEDRIVER_SKIP_DOWNLOAD: 'true'
 
         steps:
-            - uses: actions/checkout@v4
-              with:
+            - id: checkout
+              uses: actions/checkout@v4
+              continue-on-error: true
+              with: &checkout-history
                   persist-credentials: false
                   # The baseline walks up to 300 first parents for the commit each page's growth is counted from.
                   fetch-depth: 301
+            - if: steps.checkout.outcome == 'failure'
+              uses: actions/checkout@v4
+              with: *checkout-history
 
             # Before any install, so the content hash sees a clean checkout.
             - name: Decide whether this lane's inputs already went green
@@ -1221,9 +1244,8 @@ jobs:
             CHROMEDRIVER_SKIP_DOWNLOAD: 'true'
 
         steps:
-            - uses: actions/checkout@v4
-              with:
-                  persist-credentials: false
+            - *checkout
+            - *checkout-again
 
             # Before any install, so the content hash sees a clean checkout.
             - name: Decide whether this lane's inputs already went green
@@ -1460,11 +1482,16 @@ jobs:
             # Main's push runs warn when main's unit budget median has moved more than half the margin from the
             # committed anchors, so a re-anchor pull request with an attribution table follows.
             - name: Check out main's history for the unit budget drift
+              id: checkout
               uses: actions/checkout@v4
-              with:
+              continue-on-error: true
+              with: &checkout-drift
                   persist-credentials: false
                   fetch-depth: 200
                   path: unit-budget-drift
+            - if: steps.checkout.outcome == 'failure'
+              uses: actions/checkout@v4
+              with: *checkout-drift
 
             - name: Warn when main's unit budget median has moved from the committed anchors
               env:
@@ -1487,9 +1514,8 @@ jobs:
             contents: read
             actions: read
         steps:
-            - uses: actions/checkout@v4
-              with:
-                  persist-credentials: false
+            - *checkout
+            - *checkout-again
 
             # The changed-file list diffs against the changes job's base; the main step walks 200 of main's first parents.
             - name: Fetch main's recent history and the base this change is compared with
@@ -1663,10 +1689,12 @@ jobs:
             # The analyzer receipt set, once the step above found every lane green. As a job of its own it waited
             # for a runner again after the box lanes (9 minutes on 2026-10-27). A skipped box lane's receipts come
             # back out of the cache entry its last green run saved under the key whose hit skipped it.
-            - uses: actions/checkout@v4
+            - id: checkout
               if: env.RUN_RECEIPTS == 'true'
-              with:
-                  persist-credentials: false
+              uses: actions/checkout@v4
+              continue-on-error: true
+              with: *checkout-with
+            - *checkout-again
 
             - uses: pnpm/action-setup@v4
               if: env.RUN_RECEIPTS == 'true'
@@ -1815,54 +1843,89 @@ jobs:
             # corepack provisions yarn classic and yarn berry; the prompt would
             # hang a non-interactive runner.
             COREPACK_ENABLE_DOWNLOAD_PROMPT: '0'
+            PLAYWRIGHT_BROWSERS_PATH: ${{ github.workspace }}-ms-playwright
 
         steps:
             # A pull request is checked out as its merge into main, whose first parent is what it is compared with.
-            - uses: actions/checkout@v4
-              with:
-                  persist-credentials: false
-                  fetch-depth: 2
+            - *checkout-two
+            - *checkout-two-again
 
             - name: Decide whether this change can reach a new app
-              id: lane
+              id: reach
               run: |
                   run=true
                   if [ "${{ github.event_name }}" = "pull_request" ] && git diff --quiet HEAD^1 HEAD -- packages/cli packages/router scripts/release 'packages/*/package.json' package.json pnpm-lock.yaml .github/workflows/ci.yml; then run=false; fi
                   echo "run=$run" >> "$GITHUB_OUTPUT"
 
+            # Only for the names of the browser caches; this job has no marker of its own.
+            - name: Name the browser caches
+              id: lane
+              if: steps.reach.outputs.run == 'true'
+              uses: ./.github/actions/lane-hash
+              with:
+                  lane: unit
+                  probe: 'false'
+
             - uses: pnpm/action-setup@v4
-              if: steps.lane.outputs.run == 'true'
+              if: steps.reach.outputs.run == 'true'
               with:
                   version: 10.33.2
 
             - uses: actions/setup-node@v4
-              if: steps.lane.outputs.run == 'true'
+              if: steps.reach.outputs.run == 'true'
               with:
                   # The oldest Node.js a new app runs on, as packages/cli/src/node-version.ts says.
                   node-version: 22.22.0
                   cache: ${{ runner.environment != 'self-hosted' && 'pnpm' || '' }}
 
             - uses: oven-sh/setup-bun@v2
-              if: steps.lane.outputs.run == 'true'
+              if: steps.reach.outputs.run == 'true'
 
             - uses: denoland/setup-deno@v2
 
             - name: Enable corepack for the yarn lanes
-              if: steps.lane.outputs.run == 'true'
+              if: steps.reach.outputs.run == 'true'
               run: corepack enable
 
             - name: Install Markless dependencies
-              if: steps.lane.outputs.run == 'true'
+              if: steps.reach.outputs.run == 'true'
               run: pnpm install --frozen-lockfile
 
             - name: Run the package-manager workspace matrix
-              if: steps.lane.outputs.run == 'true'
+              if: steps.reach.outputs.run == 'true'
               run: pnpm exec vp test run packages/cli/test/workspace-matrix.test.ts --project node
+
+            # The packed starter is also visited in a browser on four hosts.
+            - name: Restore the Playwright browser cache
+              id: playwright-cache
+              if: steps.reach.outputs.run == 'true'
+              uses: actions/cache/restore@v4
+              with:
+                  key: playwright-${{ runner.os }}-${{ steps.lane.outputs.image_os }}-chromium-webkit-${{ steps.lane.outputs.playwright_version }}
+                  path: ${{ github.workspace }}-ms-playwright
+
+            - name: Restore the Playwright system packages
+              if: steps.reach.outputs.run == 'true'
+              uses: actions/cache/restore@v4
+              with:
+                  key: playwright-apt-${{ runner.os }}-${{ steps.lane.outputs.image_os }}-${{ steps.lane.outputs.playwright_version }}-${{ steps.lane.outputs.image_version }}
+                  restore-keys: |
+                      playwright-apt-${{ runner.os }}-${{ steps.lane.outputs.image_os }}-
+                  path: ${{ github.workspace }}-playwright-apt
+
+            - name: Install Playwright system dependencies
+              if: steps.reach.outputs.run == 'true' && runner.environment == 'github-hosted'
+              run: scripts/ci/playwright-packages.sh install chromium
+
+            - name: Install the pinned Chromium
+              if: steps.reach.outputs.run == 'true' && steps.playwright-cache.outputs.cache-hit != 'true'
+              timeout-minutes: 10
+              run: pnpm --dir packages/vitest-browser exec playwright install chromium
 
             # Packs every release package, serves them from a local registry, and follows a visitor
             # with npm, pnpm 12 and bun: create, install again, add a package, run every script.
             - name: Create each starter from the packed packages and use it as a visitor does
-              if: steps.lane.outputs.run == 'true'
+              if: steps.reach.outputs.run == 'true'
               env:
                   MARKLESS_STARTER_INSTALL: '1'
               run: pnpm exec vp test run packages/cli/test/starter-packed-install.test.ts --project node --maxConcurrency=3
@@ -1881,9 +1944,8 @@ jobs:
             actions: read
         timeout-minutes: 20
         steps:
-            - uses: actions/checkout@v4
-              with:
-                  persist-credentials: false
+            - *checkout
+            - *checkout-again
 
             # Before any install, so the content hash sees a clean checkout.
             - name: Decide whether this lane's inputs already went green
@@ -1937,9 +1999,8 @@ jobs:
             actions: read
         timeout-minutes: 20
         steps:
-            - uses: actions/checkout@v4
-              with:
-                  persist-credentials: false
+            - *checkout
+            - *checkout-again
 
             # Before any install, so the content hash sees a clean checkout.
             - name: Decide whether this lane's inputs already went green
@@ -1990,10 +2051,15 @@ jobs:
             base: ${{ steps.filter.outputs.base }}
         steps:
             # Only a push walks main's history to its last green run; other events read HEAD's parent or one base commit.
-            - uses: actions/checkout@v4
-              with:
+            - id: checkout
+              uses: actions/checkout@v4
+              continue-on-error: true
+              with: &checkout-base
                   persist-credentials: false
                   fetch-depth: ${{ github.event_name == 'push' && '0' || '2' }}
+            - if: steps.checkout.outcome == 'failure'
+              uses: actions/checkout@v4
+              with: *checkout-base
 
             # On main the base is the last commit whose CI run passed, not the previous push: a red or
             # unfinished run before this one leaves commits that still need benchmarking.
@@ -2064,6 +2130,7 @@ jobs:
             MARKLESS_JSFB_TRACES: /tmp/markless-ci-${{ github.run_id }}/markless-jsfb/traces-markless-ci
             JSFB_SERVER_LOG: /tmp/markless-ci-${{ github.run_id }}/jsfb-server.log
             MARKLESS_JSFB_CI_COUNT: '5'
+            MARKLESS_JSFB_CI_ROUNDS: '3'
             MARKLESS_JSFB_BENCHMARKS: ${{ matrix.benchmarks }}
             NPM_CONFIG_AUDIT: 'false'
             NPM_CONFIG_FUND: 'false'
@@ -2073,9 +2140,8 @@ jobs:
             CHROMEDRIVER_SKIP_DOWNLOAD: 'true'
 
         steps:
-            - uses: actions/checkout@v4
-              with:
-                  persist-credentials: false
+            - *checkout
+            - *checkout-again
 
             - uses: pnpm/action-setup@v4
               with:
@@ -2112,7 +2178,8 @@ jobs:
                   JSFB_SHA: f2df01a8679de05225c32714ca8cecbea3d78c5d
               run: |
                   git init -q "$JSFB_ROOT"
-                  git -C "$JSFB_ROOT" fetch -q --depth 1 https://github.com/krausest/js-framework-benchmark.git "$JSFB_SHA"
+                  fetch() { git -C "$JSFB_ROOT" fetch -q --depth 1 https://github.com/krausest/js-framework-benchmark.git "$JSFB_SHA"; }
+                  fetch || fetch
                   git -C "$JSFB_ROOT" checkout -q FETCH_HEAD
 
             - name: Cache JS Framework Benchmark npm downloads
@@ -2155,7 +2222,9 @@ jobs:
                     node "$MARKLESS_REPO_ROOT/scripts/benchmarks/jsfb-bundle-digest.mjs" digest frameworks/keyed/markless/dist "$1"
                   }
                   digest "$MARKLESS_BASE_REPO_ROOT" > "$RUNNER_TEMP/bundle-baseline.json"
+                  cp -R frameworks/keyed/markless "$RUNNER_TEMP/app-baseline"
                   digest "$MARKLESS_REPO_ROOT" > "$RUNNER_TEMP/bundle-current.json"
+                  cp -R frameworks/keyed/markless "$RUNNER_TEMP/app-current"
                   node "$MARKLESS_REPO_ROOT/scripts/benchmarks/jsfb-bundle-digest.mjs" compare \
                     "$RUNNER_TEMP/bundle-baseline.json" "$RUNNER_TEMP/bundle-current.json" |
                     tee "$MARKLESS_CI_TEMP/markless-jsfb/bundle-${{ matrix.shard }}.txt"
@@ -2174,26 +2243,24 @@ jobs:
                   cat "$JSFB_SERVER_LOG"
                   exit 1
 
-            # Baseline and current run back-to-back per benchmark so both sides
-            # of each guard ratio see the same runner speed; separated passes
-            # drift several percent on hosted runners and flake the guard.
             - name: Warm the runner's Chrome before the first timed launch
               run: node scripts/ci/warm-chrome.mjs
 
-            - name: Run interleaved baseline/current benchmark pairs
+            # Both sides of a row are timed back to back, in three rounds with the order swapped each
+            # round, and the guard takes the middle of all fifteen samples: five samples alone vary so
+            # much that an unchanged app failed the 3% limit (docs/ci-process.md, timing benchmarks).
+            # Each round uses the apps built above, so no time goes into building them again.
+            - name: Run interleaved baseline/current benchmark rounds
               if: steps.bundle.outputs.identical != 'true'
               working-directory: ${{ env.JSFB_ROOT }}
               run: |
                   set -o pipefail
-                  mkdir -p "$MARKLESS_CI_TEMP/markless-jsfb" \
-                    "$MARKLESS_JSFB_BASELINE_RESULTS" "$MARKLESS_JSFB_RESULTS" \
-                    "$MARKLESS_JSFB_BASELINE_TRACES" "$MARKLESS_JSFB_TRACES"
 
                   run_side() {
-                    side="$1"; bench="$2"; repo_root="$3"; results_dir="$4"; traces_dir="$5"
-                    rm -rf webdriver-ts/results webdriver-ts/traces
-                    node "$MARKLESS_REPO_ROOT/scripts/benchmarks/prepare-jsfb-markless.mjs" --jsfb-root "$JSFB_ROOT" --built-by "$repo_root"
-                    MARKLESS_REPO_ROOT="$repo_root" node --input-type=module -e "import { rebuildFrameworks } from './cli/rebuild-build-single.js'; if (!rebuildFrameworks(['keyed/markless'], true)) process.exit(1);"
+                    side="$1"; bench="$2"; repo_root="$3"; results_dir="$4/round-$6"; traces_dir="$5/round-$6"
+                    mkdir -p "$results_dir" "$traces_dir"
+                    rm -rf webdriver-ts/results webdriver-ts/traces frameworks/keyed/markless
+                    cp -R "$RUNNER_TEMP/app-$side" frameworks/keyed/markless
                     CHROME_BIN="$(command -v google-chrome || command -v google-chrome-stable || command -v chromium-browser || echo /usr/bin/google-chrome)"
                     MARKLESS_REPO_ROOT="$repo_root" npm run bench -- \
                       --headless \
@@ -2214,9 +2281,14 @@ jobs:
                     fi
                   }
 
+                  baseline() { run_side baseline "$1" "$MARKLESS_BASE_REPO_ROOT" "$MARKLESS_JSFB_BASELINE_RESULTS" "$MARKLESS_JSFB_BASELINE_TRACES" "$2"; }
+                  current() { run_side current "$1" "$MARKLESS_REPO_ROOT" "$MARKLESS_JSFB_RESULTS" "$MARKLESS_JSFB_TRACES" "$2"; }
+
                   for bench in $MARKLESS_JSFB_BENCHMARKS; do
-                    run_side baseline "$bench" "$MARKLESS_BASE_REPO_ROOT" "$MARKLESS_JSFB_BASELINE_RESULTS" "$MARKLESS_JSFB_BASELINE_TRACES"
-                    run_side current "$bench" "$MARKLESS_REPO_ROOT" "$MARKLESS_JSFB_RESULTS" "$MARKLESS_JSFB_TRACES"
+                    for round in $(seq "$MARKLESS_JSFB_CI_ROUNDS"); do
+                      if [ $((round % 2)) = 1 ]; then baseline "$bench" "$round"; current "$bench" "$round"
+                      else current "$bench" "$round"; baseline "$bench" "$round"; fi
+                    done
                   done
 
             - name: Upload JSFB shard results
@@ -2241,9 +2313,8 @@ jobs:
             MARKLESS_JSFB_BASELINE_RESULTS: ${{ github.workspace }}/.jsfb-merged/markless-jsfb/results-markless-base
             MARKLESS_JSFB_RESULTS: ${{ github.workspace }}/.jsfb-merged/markless-jsfb/results-markless-ci
         steps:
-            - uses: actions/checkout@v4
-              with:
-                  persist-credentials: false
+            - *checkout
+            - *checkout-again
 
             - uses: actions/setup-node@v4
               with:

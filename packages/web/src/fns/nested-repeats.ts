@@ -9,6 +9,7 @@ import {
 	wireKeyedRepeats,
 } from '../resume-keyed-repeats.ts';
 import type {
+	ResumeDomElement,
 	ResumeKeyedRepeatRecord,
 	ResumeRepeatRowHook,
 } from '../resume-types.ts';
@@ -29,6 +30,8 @@ export type NestedRecord = RowScopedRepeat & {
 };
 type Scoped = { readonly graphNodeId: string; readonly path?: ReadonlyArray<string> };
 type RowCollections = typeof import('./nested-row-collection.ts').nestedRowCollections;
+type TextBeside = ReturnType<typeof import('./text-beside-rows.ts').marklessTextBesideRows>;
+let countBefore: TextBeside['countBefore'] | undefined;
 // False in a client build no module of which reads a nested list from an expression, so this module ships as it did before them.
 declare const __MARKLESS_ROW_COLLECTIONS__: boolean;
 
@@ -58,6 +61,10 @@ export function wireNestedRepeats(
 	for (const repeat of new Map([...(input.pageRepeats ?? []), ...repeats].map((each) => [each.id, each])).values()) {
 		const at = repeat.enclosingRow;
 		if (!at) continue;
+		if (!countBefore && repeat.rowStartMark !== undefined)
+			return (globalThis as typeof globalThis & { readonly __marklessRowParts: { readonly textBeside: () => Promise<TextBeside> } })
+				.__marklessRowParts.textBeside()
+				.then((rows) => ((countBefore = rows.countBefore), wireNestedRepeats(input, rowComponentHost)));
 		const enclosingId = (at.prefix ?? '') + at.repeatId;
 		nested.set(enclosingId, [...(nested.get(enclosingId) ?? []), repeat]);
 	}
@@ -97,7 +104,7 @@ export function wireNestedRepeats(
 					: marklessElementAt(rowRoot, parentHostPath);
 				if (!parent) continue;
 				const item = () => findRepeatItemByKey(input.graph, enclosing, rowKey);
-				const instance = nestedInstance(input.graph, record, enclosing, rowKey, item);
+				const instance = nestedInstance(input.graph, record, enclosing, rowKey, item, parent);
 				const root = record.enclosingRow!.itemPath
 					? (roots.get(enclosing) ?? {
 							graphNodeId: enclosing.collectionGraphNodeId ?? '',
@@ -148,6 +155,7 @@ function nestedInstance(
 	enclosing: NestedRecord,
 	rowKey: unknown,
 	item: () => unknown,
+	parent: ResumeDomElement,
 ): NestedRecord {
 	const { enclosingRow, ...own } = record;
 	const enclosingId = enclosingRow?.repeatId ?? enclosing.id,
@@ -167,6 +175,7 @@ function nestedInstance(
 		rowOuter,
 		...(record.readsOuterRow && { servedOuter: itemCopy(rowOuter()) }),
 	};
+	countBefore?.(instance, parent);
 	const itemPath = enclosingRow?.itemPath;
 	if (!itemPath) return instance;
 	return Object.defineProperties(instance, {

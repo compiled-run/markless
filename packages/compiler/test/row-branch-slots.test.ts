@@ -213,3 +213,74 @@ export default function Page() @{
 		textSlots: [{ itemPath: ['name'] }],
 	});
 });
+
+test("a value behind an inner list is counted from the end, in the row and in an @if's arm", async () => {
+	const { repeat } = await compile(`
+import { state } from '@markless/core';
+export default function Page() @{
+	let orders = state([{ id: 1, count: 1, items: ['tea'] }]);
+	<ul onClick={() => { orders[0].count = 2; }}>
+		@for (const order of orders; key order.id) {
+			<li>@if (order.count > 0) {
+				<p><u>{order.count}</u>@for (const item of order.items; key item) { <i>{item}</i> }<s title={order.count}>{order.count}</s></p>
+			}@for (const item of order.items; key item) { <i>{item}</i> }<s>{order.count}</s></li>
+		}
+	</ul>
+}`);
+	const { textSlots, branchSlots } = repeat!.rowTemplate!;
+	expect(textSlots).toEqual([{ path: [0, 2, 0], fromEnd: [1], itemPath: ['count'] }]);
+	expect(branchSlots![0]!.arms[0]).toMatchObject({
+		textSlots: [
+			{ path: [0, 0, 0], itemPath: ['count'] },
+			{ path: [0, 2, 0], fromEnd: [1], itemPath: ['count'] },
+		],
+		attributeSlots: [{ path: [0, 2], fromEnd: [1], name: 'title', itemPath: ['count'] }],
+	});
+	expect(branchSlots![0]!.arms[0]!.textSlots![0]).not.toHaveProperty('fromEnd');
+});
+
+test('a list in a row that no count of elements finds has a comment before its rows, and only then', async () => {
+	const list = '@for (const item of order.items; key item) { <i>{item}</i> }';
+	const compiled = async (row: string, codes: ReadonlyArray<string> = []) => {
+		const result = await compileTsrxModule({
+			filename: 'src/Page.tsui',
+			source: `import { state } from '@markless/core';
+export default function Page() @{
+	let orders = state([{ id: 1, late: true, paid: true, items: ['tea'], notes: ['n'] }]);
+	<ul onClick={() => { orders[0].late = false; }}>@for (const order of orders; key order.id) { <li>${row}</li> }</ul>
+}`,
+			symbols: [],
+		});
+		expect(result.publicRenderPlan.diagnostics.map(({ severity, code }) => `${severity} ${code}`)).toEqual(codes);
+		return {
+			records: result.protocolView.keyedRepeats?.filter((repeat) => repeat.enclosingRow),
+			html: result.renderData.chunks.flatMap(({ statics }) => statics).join(''),
+		};
+	};
+	const recordOf = async (row: string) => (await compiled(row)).records?.at(-1);
+	const late = '@if (order.late) { <b>late</b> }',
+		paid = '@if (order.paid) { <b>paid</b> }';
+
+	const between = await recordOf(`${late}<u>of</u>${list}${paid}`);
+	expect(between).toMatchObject({ rowStartMark: 0 });
+	expect(between).not.toHaveProperty('rowStartOffset');
+	expect(between).not.toHaveProperty('rowEndOffset');
+	expect(await recordOf(`${late}${list}`)).toMatchObject({ rowEndOffset: 0 });
+	for (const counted of [`${late}${list}`, `${list}${paid}`]) {
+		const { records, html } = await compiled(counted);
+		expect(records?.at(-1)).not.toHaveProperty('rowStartMark');
+		expect(html).not.toContain('markless:rows');
+	}
+
+	const notes = '@for (const note of order.notes; key note) { <em>{note}</em> }';
+	expect(await recordOf(`${notes}${list}${paid}`)).toMatchObject({ rowStartMark: 0 });
+	const both = await compiled(`${late}${notes}${list}${paid}`);
+	expect(both.records?.map((record) => record.rowStartMark)).toEqual([0, 1]);
+	expect(both.html.match(/<!--markless:rows-->/g)).toHaveLength(2);
+
+	// Straight in an @if with one more on each side, no comment can be told from its neighbours', and the build says so.
+	const inArm = await compiled(`${paid}@if (order.late) { <><b>late</b>${list}</> }${paid}`, [
+		'warning MARKLESS_KEYED_REPEAT_ROWS_UNPLACED',
+	]);
+	expect(inArm.records).toEqual([]);
+});

@@ -1,11 +1,11 @@
-import { mkdirSync, mkdtempSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { pathToFileURL } from 'node:url';
 import type { UserConfig } from 'vite';
 import { dirname, join } from 'pathe';
 import { afterAll, describe, expect, test } from 'vitest';
 import {
-	excludeSourceShippedDeps,
+	prepareInstalledPackages,
 	includeOptimizedDeps,
 	optimizedDepsToInclude,
 	runtimeFunctionSpecifiers,
@@ -218,14 +218,16 @@ function appWith(
 	return root;
 }
 
+type PublishedManifest = { readonly name: string } & Record<string, unknown>;
+
 const SHIPS_SOURCE = { publishConfig: { marklessShipsSource: true }, exports: './src/index.ts' };
 
-describe('excludeSourceShippedDeps', () => {
+describe('prepareInstalledPackages', () => {
 	test('excludes a dependency that declares it ships Markless source', async () => {
 		const config: UserConfig = {
 			root: appWith('ships-flat', { '@acme/kit': SHIPS_SOURCE, destr: {} }),
 		};
-		await excludeSourceShippedDeps(config);
+		await prepareInstalledPackages(config);
 		expect(config.optimizeDeps?.exclude).toEqual(['@acme/kit']);
 	});
 
@@ -237,7 +239,7 @@ describe('excludeSourceShippedDeps', () => {
 				{ layout: 'pnpm', dev: ['widgets-src'] },
 			),
 		};
-		await excludeSourceShippedDeps(config);
+		await prepareInstalledPackages(config);
 		expect(config.optimizeDeps?.exclude).toEqual(['widgets-src']);
 	});
 
@@ -252,7 +254,7 @@ describe('excludeSourceShippedDeps', () => {
 			JSON.stringify({ name: '@acme/parts', ...SHIPS_SOURCE }),
 		);
 		const config: UserConfig = { root };
-		await excludeSourceShippedDeps(config);
+		await prepareInstalledPackages(config);
 		expect(config.optimizeDeps?.exclude).toEqual(['@acme/kit', '@acme/parts']);
 	});
 
@@ -261,13 +263,13 @@ describe('excludeSourceShippedDeps', () => {
 			root: appWith('ships-consumer', { '@acme/kit': SHIPS_SOURCE }),
 			optimizeDeps: { exclude: ['other', '@acme/kit'] },
 		};
-		await excludeSourceShippedDeps(config);
+		await prepareInstalledPackages(config);
 		expect(config.optimizeDeps?.exclude).toEqual(['other', '@acme/kit']);
 	});
 
 	test('leaves optimizeDeps untouched when no dependency ships source', async () => {
 		const config: UserConfig = { root: appWith('ships-none', { destr: {} }) };
-		await excludeSourceShippedDeps(config);
+		await prepareInstalledPackages(config);
 		expect(config.optimizeDeps).toBeUndefined();
 	});
 
@@ -278,8 +280,67 @@ describe('excludeSourceShippedDeps', () => {
 			JSON.stringify({ dependencies: { ghost: '1.0.0' } }),
 		);
 		const config: UserConfig = { root };
-		await excludeSourceShippedDeps(config);
+		await prepareInstalledPackages(config);
 		expect(config.optimizeDeps).toBeUndefined();
+	});
+});
+
+// The packages as they are published: their own manifests, installed the way a package manager does.
+describe('entries the Markless packages load in the browser', () => {
+	const published = (folder: string): PublishedManifest =>
+		JSON.parse(
+			readFileSync(new URL(`../../${folder}/package.json`, import.meta.url), 'utf8'),
+		) as PublishedManifest;
+	const bundledFor = async (name: string, folders: readonly string[]) => {
+		const manifests = folders.map(published);
+		const config: UserConfig = {
+			root: appWith(name, Object.fromEntries(manifests.map((m) => [m.name, { ...m }]))),
+		};
+		await prepareInstalledPackages(config);
+		return config.optimizeDeps;
+	};
+
+	test('pre-bundles the router an app names, so the first click finds nothing new', async () => {
+		const bundled = await bundledFor('published-router', ['core', 'router', 'web', 'serializer']);
+		expect(bundled?.include).toEqual(
+			expect.arrayContaining([
+				'@markless/core',
+				'@markless/router',
+				'@markless/router/client',
+				'@markless/router/vite/runtime/mdx-route',
+				'@markless/web/kept-swap',
+			]),
+		);
+	});
+
+	test('pre-bundles what the source of @markless/ui imports', async () => {
+		const bundled = await bundledFor('published-ui', [
+			'core',
+			'router',
+			'web',
+			'serializer',
+			'device',
+			'headless/components',
+		]);
+		expect(bundled?.exclude).toEqual(['@markless/device', '@markless/ui']);
+		expect(bundled?.include).toContain('@markless/serializer/native-device');
+	});
+
+	test('names a package only reached through another by the way to it', async () => {
+		const kit = { ...SHIPS_SOURCE, dependencies: { '@acme/runtime': '1.0.0' } };
+		const root = appWith('published-nested', { '@acme/kit': kit });
+		const nested = join(root, 'node_modules', '@acme', 'kit', 'node_modules', '@acme', 'runtime');
+		mkdirSync(nested, { recursive: true });
+		writeFileSync(
+			join(nested, 'package.json'),
+			JSON.stringify({ publishConfig: { marklessBrowserEntries: ['.', './late'] } }),
+		);
+		const config: UserConfig = { root };
+		await prepareInstalledPackages(config);
+		expect(config.optimizeDeps?.include).toEqual([
+			'@acme/kit > @acme/runtime',
+			'@acme/kit > @acme/runtime/late',
+		]);
 	});
 });
 

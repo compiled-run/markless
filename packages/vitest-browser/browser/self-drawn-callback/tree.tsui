@@ -1,0 +1,10 @@
+export type Leaf = { id: string; kids: Leaf[] };
+// Page, room, shelf and tree are each in their own file.
+export function Tree({ leaf, onPick }: { leaf: Leaf; onPick: (id: string) => void }) @{
+	<div>
+		<button type="button" data-press={leaf.id} onClick={() => onPick(leaf.id)}>{leaf.id}</button>
+		@for (const kid of leaf.kids; key kid.id) {
+			<Tree leaf={kid} onPick={onPick} />
+		}
+	</div>
+}

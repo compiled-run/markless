@@ -19,7 +19,7 @@ import {
 // `rowEvents` is empty by construction - the row chunk owns no element of its
 // own - so the hatch has to open on `rowComponent` rather than on `rowEvents`.
 
-const BOOT_TAIL = `(${INLINE_MODULE_LOADER_SOURCE},${INLINE_RESUMER_PAGE_TOKEN});`;
+const BOOT_HEAD = `(${INLINE_MODULE_LOADER_SOURCE},${INLINE_RESUMER_PAGE_TOKEN}`;
 
 type FakeElement = {
 	readonly tagName: string;
@@ -71,7 +71,7 @@ function bootResumer(rowComponent: boolean) {
 		sharedGraphPolicy: false,
 		syncPolicy: false,
 	});
-	expect(source).toContain(BOOT_TAIL);
+	expect(source).toContain(BOOT_HEAD);
 
 	const forwarded: ForwardedInput[] = [];
 	const module = {
@@ -124,7 +124,7 @@ function bootResumer(rowComponent: boolean) {
 	};
 
 	const runnable = renderInlineResumerPageSource(
-		source.replace(BOOT_TAIL, `(__load,${INLINE_RESUMER_PAGE_TOKEN});`),
+		source.replace(BOOT_HEAD, `(__load,${INLINE_RESUMER_PAGE_TOKEN}`),
 		inlineResumerPage(view as never),
 	);
 	// eslint-disable-next-line @typescript-eslint/no-implied-eval

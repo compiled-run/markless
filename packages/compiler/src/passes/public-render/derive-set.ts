@@ -16,6 +16,7 @@ import {
 } from '../foreign-scope.ts';
 import { PUBLIC_RENDER_PLAN_PASS_ID, serverDeriveUnreachableDiagnostic } from './diagnostics.ts';
 import { collectSsrSharedComputedSources, TEMPLATE_EXPRESSION_GRAPH_NODE_PREFIX } from './html.ts';
+import { readBackComputedPropGraphNodeIds } from './prop-cell-seed.ts';
 import {
 	authoredResidueSources,
 	renderDecisionSources,
@@ -89,19 +90,32 @@ function authoredHandlerReads(
 export function resumeReadGraphNodeIds(input: PublicRenderModuleInput): ReadonlySet<string> {
 	const moduleConstants = moduleConstantComputedGraphNodeIds(input);
 	return new Set(
-		[...requiredResumeReads(input), ...keyedCollectionGraphNodeIds(input)].filter(
-			(id) => !moduleConstants.has(id),
-		),
+		[...requiredResumeReads(input), ...durableResumeReads(input)].filter((id) => !moduleConstants.has(id)),
 	);
 }
 
 /**
- * The resume reads only a keyed `@for` makes. Without a served value resume derives
+ * The resume reads only a keyed `@for`, or a child handed the computed, makes. Without a served value resume derives
  * the collection at startup, which still works, so one the serializer refuses is not served.
  */
 export function servedIfDurableGraphNodeIds(input: PublicRenderModuleInput): ReadonlySet<string> {
 	const required = new Set(requiredResumeReads(input));
-	return new Set(keyedCollectionGraphNodeIds(input).filter((id) => !required.has(id)));
+	return new Set(durableResumeReads(input).filter((id) => !required.has(id)));
+}
+
+function durableResumeReads(input: PublicRenderModuleInput): ReadonlyArray<string> {
+	return [
+		...keyedCollectionGraphNodeIds(input),
+		...readBackComputedPropGraphNodeIds(input),
+		...rowCollectionReadGraphNodeIds(input),
+	];
+}
+
+// A list inside a row works its items out as it is wired, before resume derives anything.
+function rowCollectionReadGraphNodeIds(input: PublicRenderModuleInput): ReadonlyArray<string> {
+	return (input.protocolView.keyedRepeats ?? []).flatMap((repeat) =>
+		(repeat.enclosingRow?.collection?.reads ?? []).map((read) => read.graphNodeId),
+	);
 }
 
 /**
@@ -216,6 +230,7 @@ function rowSlotReadGraphNodeIds(input: PublicRenderModuleInput): ReadonlyArray<
 			? []
 			: [
 					...slotsOf(rowTemplate),
+					...(rowTemplate.propSlots ?? []),
 					...(rowTemplate.branchSlots ?? []).flatMap((branch) => [
 						branch,
 						...branch.arms.flatMap(slotsOf),
@@ -420,7 +435,22 @@ function directDeriveRootGraphNodeIds(
 				]),
 			].join('\n'),
 		),
+		...rowFunctionSharedNodeIds(input, componentName),
 	]);
+}
+
+// The shared values a row reads only inside a function of the component it calls.
+export function rowFunctionSharedNodeIds(input: PublicRenderModuleInput, componentName: string): string[] {
+	const shared = new Set(
+		input.semanticGraph.graphBindings.flatMap((binding) =>
+			binding.sharedDefinitionId === undefined ? [] : [binding.id],
+		),
+	);
+	return (input.semanticGraph.rowLocalReads ?? []).flatMap((local) =>
+		local.componentName === componentName
+			? local.reads.flatMap(({ graphNodeId }) => (shared.has(graphNodeId) ? [graphNodeId] : []))
+			: [],
+	);
 }
 
 /**
@@ -445,6 +475,7 @@ export function componentSeedCellIndexes(
 			componentName,
 			authoredResidueSources(chunks).join('\n'),
 		),
+		...withDerivedReads(input, rowFunctionSharedNodeIds(input, componentName)),
 	]);
 	return input.protocolState.cells.flatMap((cell, index) =>
 		owned.seedCellIndexes.includes(index) ||
@@ -465,9 +496,24 @@ export function componentDeriveGraphNodeIds(
 	input: PublicRenderModuleInput,
 	componentName: string,
 ): ReadonlySet<string> {
+	return withDerivedReads(input, directDeriveRootGraphNodeIds(input, componentName));
+}
+
+/** What the server works out to put in the component's payload record, with the values those are worked out from. */
+export function servedDeriveGraphNodeIds(
+	input: PublicRenderModuleInput,
+	componentName: string,
+): ReadonlySet<string> {
+	return withDerivedReads(input, payloadServedComputedGraphNodeIds(input, componentName));
+}
+
+function withDerivedReads(
+	input: PublicRenderModuleInput,
+	graphNodeIds: Iterable<string>,
+): ReadonlySet<string> {
 	const edges = computedDependencyEdges(input);
 	const reached = new Set<string>();
-	const queue = [...directDeriveRootGraphNodeIds(input, componentName)];
+	const queue = [...graphNodeIds];
 	while (queue.length > 0) {
 		const id = queue.pop();
 		if (id === undefined || reached.has(id)) continue;
@@ -740,7 +786,7 @@ function foreignComputedBodies(input: PublicRenderModuleInput): ReadonlyArray<Fo
 	)) {
 		const reachable = componentDeriveGraphNodeIds(input, componentName);
 		// The server render also derives what only a handler reads, to put it in the payload.
-		const served = payloadServedComputedGraphNodeIds(input, componentName);
+		const served = servedDeriveGraphNodeIds(input, componentName);
 		for (const graphNodeId of factoryComputedIds)
 			if (reachable.has(graphNodeId) || served.has(graphNodeId)) reached.add(graphNodeId);
 	}

@@ -1,4 +1,3 @@
-import { optimizedDepsToInclude } from '@markless/bundler/preload';
 import { refuseMissingImports } from '@markless/bundler/rolldown';
 import { importSpecifierSpans, type SourceSpan } from '@markless/compiler';
 import { isMarklessSourceFile, refuseOldEnding } from '@markless/compiler/source-files';
@@ -30,10 +29,9 @@ import {
 import { behaviorsSourceReference } from '../../../bundler/src/behaviors-source.ts';
 import { scalarPlanSourceReference } from '../../../bundler/src/scalar-plan-source.ts';
 import { servedRenderDataSourceReference } from '../../../bundler/src/served-render-data.ts';
+import { PREFETCH_ATTRIBUTE, prefetchAttributeValue } from '../link-attributes.ts';
 
-// Dev has to pre-bundle this or the first MDX route discovers it and Vite
-// re-optimizes mid-session.
-export const MDX_ROUTE_RUNTIME_SPECIFIER = '@markless/router/vite/runtime/mdx-route';
+const MDX_ROUTE_RUNTIME_SPECIFIER = '@markless/router/vite/runtime/mdx-route';
 
 type LiteralInstanceRecorder = (
 	source: string,
@@ -46,11 +44,6 @@ export function mdxTransformPlugin(): Plugin {
 	return {
 		name: 'markless-router:mdx',
 		enforce: 'pre',
-		config(config, env) {
-			if (env.command !== 'serve') return undefined;
-			const include = optimizedDepsToInclude([MDX_ROUTE_RUNTIME_SPECIFIER], config);
-			return include.length > 0 ? { optimizeDeps: { include } } : undefined;
-		},
 		configResolved(config) {
 			root = config.root;
 			const markless = config.plugins.find(
@@ -76,6 +69,7 @@ export function mdxTransformPlugin(): Plugin {
 					specifiers: route.specifiers.keys(),
 					spans: () => mdxImportSpans(code, filename, route.specifiers),
 					resolve: (specifier) => this.resolve(specifier, id, { skipSelf: true }),
+					environment: this.environment,
 				});
 				// An MDX page passes only literals, so the bundler can tell which arms each component it renders shows.
 				if (recordInstances) {
@@ -516,6 +510,14 @@ function componentPart(node: MdxJsxElementNode, context: RoutePartsContext): Mdx
 
 	const componentIndex = context.components.length;
 	const props = componentProps(node, context.id);
+	const prefetch = loweredPrefetch(props);
+	// Beside the prop itself: a component may read `prefetch` by name, or only spread its props onto an <a>.
+	if (prefetch !== undefined)
+		props.push({
+			name: PREFETCH_ATTRIBUTE,
+			value: prefetch,
+			valueExpression: JSON.stringify(prefetch),
+		});
 	const childNodes = normalizeStaticHastNodes(node.children, context);
 	const children = childNodes.length
 		? toHtml({ type: 'root', children: childNodes }, { allowDangerousHtml: true })
@@ -622,12 +624,22 @@ const JSX_ATTRIBUTE_NAMES: Readonly<Record<string, string>> = {
 
 function intrinsicElement(node: MdxJsxElementNode, context: RoutePartsContext): StaticHastNode {
 	const properties: Record<string, string | true> = {};
-	for (const { name, value } of componentProps(node, context.id)) {
+	const isLink = node.name === 'a';
+	const props = componentProps(node, context.id);
+	const prefetch = isLink ? loweredPrefetch(props) : undefined;
+	if (prefetch !== undefined) properties[PREFETCH_ATTRIBUTE] = prefetch;
+	for (const { name, value } of props) {
+		if (isLink && name === 'prefetch') continue;
 		if (value === false || value == null) continue;
-		if (typeof value !== 'string' && typeof value !== 'number' && value !== true)
+		if (typeof value !== 'string' && typeof value !== 'number' && value !== true) {
+			if (isLink && name === 'params')
+				throw new Error(
+					`Markless Router MDX: write the finished address in \`href\` on \`<a>\`, like \`/tags/green\`, and leave out \`params\`. An .mdx page does not fill in a page's address. (${placeAt(context.id, node.position?.start)})`,
+				);
 			throw new Error(
 				`Markless Router MDX: give \`${name}\` on \`<${node.name}>\` text, a number, \`true\` or \`false\`. An HTML attribute cannot hold a list or an object; for \`style\`, write the CSS as text. (${placeAt(context.id, node.position?.start)})`,
 			);
+		}
 		properties[JSX_ATTRIBUTE_NAMES[name] ?? name.toLowerCase()] =
 			value === true ? true : String(value);
 	}
@@ -637,6 +649,10 @@ function intrinsicElement(node: MdxJsxElementNode, context: RoutePartsContext): 
 		properties,
 		children: normalizeStaticHastNodes(node.children, context),
 	} as StaticHastNode;
+}
+
+function loweredPrefetch(props: ReadonlyArray<MdxProp>): string | undefined {
+	return prefetchAttributeValue(props.find(({ name }) => name === 'prefetch')?.value);
 }
 
 function componentProps(node: MdxJsxElementNode, id: string): MdxProp[] {

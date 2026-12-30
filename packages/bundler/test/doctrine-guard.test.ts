@@ -29,6 +29,8 @@ const POSTURE_CONDITIONAL_ALLOWLIST: Readonly<Record<string, string>> = {
 		'A server build compiles client-only query variants to the plain source module, so it re-exports that module instead of shipping a second copy.',
 	"packages/bundler/src/transform.ts :: ...(environment === 'client' && demandsOverlay(compiled.runtimeDemandMap)":
 		'Client render-data registers the lazy overlay capability before CSR mount; server output excludes browser capability registration.',
+	"packages/bundler/src/transform.ts :: const laterParts = environment === 'client' ? laterPartFunctions(partsDrawnLater, record.rowSurroundings) : [];":
+		'Only the browser draws a part of a widget after the page; a server render writes the whole page, with every widget around its parts, and never looks one up.',
 	"packages/bundler/src/transform.ts :: ...(environment === 'client' ? clientBehaviorsLoader(compiled) : []),":
 		'Client render-data installs the behavior runtime loader for a module whose analysis found attach or onVisible; server output never starts behaviors.',
 	"packages/bundler/src/transform.ts :: return (environment === 'client' && module.browserRenderDataModuleSource) || module.renderDataModuleSource;":
@@ -147,8 +149,8 @@ const POSTURE_CONDITIONAL_ALLOWLIST: Readonly<Record<string, string>> = {
 		'Same reason for shared() instances that outlive the page: a CSR mount builds its graph without a resume module, so the binding module is named by client output or the mount never binds to the document instance.',
 	"packages/bundler/src/source-module.ts :: input.environment === 'client' && input.holdsShared === true ? emitSharedPlaneInstall() : null,":
 		'Same reason for the shared() half of the graph: a CSR mount builds its graph without a resume module, so client output installs it or a graph with a definition is refused.',
-	"packages/bundler/src/source-module.ts :: input.environment === 'client' && input.hasIdleEvents === true && !symbolsOnly":
-		'Same reason for onIdle: a CSR mount has no resume module and no inline trigger, so the app module with an idle record hands the mount its idle wake or the handlers never run.',
+	"packages/bundler/src/source-module.ts :: return input.environment === 'client' && input.rootWakesAtIdle === true && !symbolsOnly;":
+		'Same reason for onIdle: a CSR mount has no resume module and no inline trigger, so the component that draws one carries its idle start or the handlers never run.',
 	"packages/bundler/src/source-module.ts :: input.environment === 'client' && (input.globalEventNames?.length ?? 0) > 0":
 		'Same reason for onDocument*/onWindow*: a page the browser renders has no inline relay, so the app module whose elements own such a record starts the relay for its names or they never listen.',
 	"packages/bundler/src/source-module.ts :: input.environment === 'client' && input.fieldReads ? emitFieldCaptureInstall(input.fieldReads) : null,":

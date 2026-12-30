@@ -170,7 +170,10 @@ export type RowBehaviorsLoader = {
 export type SlotRead = { readonly graphNodeId: string; readonly path?: ReadonlyArray<string> };
 /** The state a list's rows were painted from. */
 export type PaintSnapshot = {
-	readonly moved: (read: SlotRead) => boolean;
+	readonly moved: ((read: SlotRead) => boolean) & {
+		/** What the values rows hand their components read, as the rows were painted. */
+		values?: ReadonlyArray<readonly [SlotRead, unknown]>;
+	};
 	readonly collections?: Map<string, ReadonlyArray<unknown>>;
 };
 export type ResumeNestedRepeatsHost = {
@@ -313,6 +316,7 @@ export type ComposedArmRecordQualifier = ((
 };
 
 export type ResumeArmRecordSet = {
+	readonly lateSpreads?: ProtocolViewPayload['lateSpreads'];
 	readonly locators: ReadonlyArray<ResumeArmLocator>;
 	readonly events: ProtocolViewPayload['events'];
 	readonly domUpdates?: ProtocolViewPayload['domUpdates'];
@@ -340,6 +344,7 @@ export type ResumeViewRecord = Pick<
 	| 'branches'
 	| 'keyedRepeats'
 	| 'asyncRunners'
+	| 'lateSpreads'
 > & {
 	readonly asyncBoundaries: ReadonlyArray<ResumeAsyncBoundaryPayload>;
 };
@@ -498,7 +503,8 @@ export type ResumeDispatchOptions = {
 export type ResumeRuntime = {
 	readonly start: () => Promise<void>;
 	readonly dispatch: (event: ResumeDomEvent, options?: ResumeDispatchOptions) => Promise<void>;
-	readonly activateBehaviors: (hostNodeId: string) => Promise<void>;
+	/** `again: false` leaves a host alone whose behaviors an event already started. */
+	readonly activateBehaviors: (hostNodeId: string, options?: { readonly again?: boolean }) => Promise<void>;
 	readonly getElement: (hostNodeId: string) => ResumeDomElement | undefined;
 	readonly getAsyncBoundary: (boundaryId: string) => ResumeAsyncBoundaryRecord | undefined;
 	readonly getBranch: (branchId: string) => ResumeBranchRecord | undefined;
@@ -526,6 +532,8 @@ export type ElementHandleRegistry = {
 		graph?: unknown,
 	) => void;
 	readonly deleteHost: (hostNodeId: string) => void;
+	/** Takes the row handles of the lists an arm shows; absent from an app that binds none in a row. */
+	readonly registerRows?: (repeats: ReadonlyArray<ResumeKeyedRepeatRecord>) => void;
 };
 export type ResumePreparedCore = {
 	readonly elementsByHostId: Map<string, ResumeDomElement>;

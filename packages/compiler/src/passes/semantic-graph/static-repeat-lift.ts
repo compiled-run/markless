@@ -1,9 +1,10 @@
 import type { JSXForExpression } from '@markless/yuku';
-import type { JSXElement, Node } from '@markless/yuku/yuku';
+import type { Identifier, JSXElement, Node } from '@markless/yuku/yuku';
 import {
 	childNodes,
 	getIdentifierName,
 	isFunctionExpressionNode,
+	isFunctionNode,
 	unwrapTypeAssertion,
 } from '../../ast/nodes.ts';
 import {
@@ -19,7 +20,14 @@ import {
 	type GraphReadSource,
 } from './composite-reads.ts';
 import { collectGraphDependencies } from './collect-async.ts';
-import { inlineRenderLocals, readsServerOnlyProp } from './render-local-inline.ts';
+import { resolvedSymbolAt } from './collect-expressions.ts';
+import {
+	collectDefinitionReads,
+	inlineRenderLocals,
+	namesBodyFunction,
+	readsServerOnlyProp,
+	writesOutside,
+} from './render-local-inline.ts';
 import { splitStaticGraphPath } from '../../artifact-helpers/graph-paths.ts';
 import { rowChildHandlerName } from './handler-props.ts';
 import type { SemanticKeyedRepeat } from '../../artifacts.ts';
@@ -97,6 +105,13 @@ export type LiftedCollection =
 	| { readonly kind: 'lifted'; readonly graphNodeId: string }
 	| { readonly kind: 'unliftable'; readonly reason: UnwiredReason };
 
+const COLLECTION_READ_OPTIONS = {
+	methodCalls: true,
+	literalBranches: true,
+	arrowArguments: true,
+	workedOutMembers: true,
+} as const;
+
 // An off-graph collection as a synthetic computed, so its rows get the records a graph-backed repeat's rows get.
 export function liftStaticCollection(
 	forNode: JSXForExpression,
@@ -106,9 +121,9 @@ export function liftStaticCollection(
 ): LiftedCollection {
 	// Writing into a plain array's row has no graph element to land on; the symbol
 	// modules pass already refuses that, naming the row rather than a lifted node.
-	if (writesName(forNode.body, itemName)) return { kind: 'writes-row-item' };
+	if (writesItem(forNode.body, itemName, forNode, state)) return { kind: 'writes-row-item' };
 	const collection = unwrapTypeAssertion(collectionNode);
-	const inlined = inlineRenderLocals(collection, state);
+	const inlined = inlineRenderLocals(collection, state, { inlineFunctions: namesBodyFunction(collection, state) });
 	if (inlined.kind !== 'inlined')
 		return {
 			kind: 'unliftable',
@@ -117,6 +132,8 @@ export function liftStaticCollection(
 					? { kind: 'nested', enclosingItemName: inlined.name }
 					: { kind: 'render-local', name: inlined.name },
 		};
+	if (inlined.definitions.some((definition) => writesOutside(definition, state)))
+		return { kind: 'unliftable', reason: { kind: 'opaque' } };
 	// Rows of a server-only prop behind a cast stay with the server, as its text does.
 	const throughTypeAssertions = !collectGraphDependencies(collection, state).some((dependency) =>
 		readsServerOnlyProp(dependency, state),
@@ -124,7 +141,7 @@ export function liftStaticCollection(
 	// A collection spelled with body locals reads what their definitions read.
 	const readSources =
 		inlined.definitions.length === 0
-			? (pureCompositeReadSources(collection, state, { methodCalls: true, throughTypeAssertions }) ??
+			? (pureCompositeReadSources(collection, state, { ...COLLECTION_READ_OPTIONS, throughTypeAssertions }) ??
 				dependencySources([collection], state))
 			: dependencySources([collection, ...inlined.definitions], state);
 	const lifted = mintTemplateExpressionComputed(
@@ -134,6 +151,9 @@ export function liftStaticCollection(
 		undefined,
 		true,
 	);
+	if (lifted)
+		for (const definition of new Set(inlined.definitions))
+			if (isFunctionNode(definition)) collectDefinitionReads(definition, state);
 	return lifted
 		? { kind: 'lifted', graphNodeId: lifted.graphNodeId }
 		: { kind: 'unliftable', reason: { kind: 'opaque' } };
@@ -174,23 +194,32 @@ const firstRowHandlerName = (body: Node) => rowHostAttribute(body, (name) => /^o
 const rowHostBinds = (body: Node, attribute: 'el' | 'attach') =>
 	rowHostAttribute(body, (name) => name === attribute) !== null;
 
-function writesName(node: Node, name: string): boolean {
+function writesItem(node: Node, name: string, forNode: JSXForExpression, state: WalkState): boolean {
 	const target =
 		node.type === 'AssignmentExpression'
 			? node.left
 			: node.type === 'UpdateExpression'
 				? node.argument
 				: null;
-	if (target && rootName(target) === name) return true;
+	const root = target && rootIdentifier(target);
+	if (root && root.name === name && namesItemOf(forNode, root, state)) return true;
 	if (node.type === 'JSXElement')
 		for (const attribute of node.openingElement.attributes)
-			if (!isSpreadAttribute(attribute) && attribute.value && writesName(attribute.value, name))
+			if (!isSpreadAttribute(attribute) && attribute.value && writesItem(attribute.value, name, forNode, state))
 				return true;
-	return childNodes(node).some((child) => writesName(child, name));
+	return childNodes(node).some((child) => writesItem(child, name, forNode, state));
 }
 
-function rootName(node: Node): string | null {
+// A variable of a handler may have the name of the row's item.
+function namesItemOf({ left }: JSXForExpression, name: Identifier, state: WalkState): boolean {
+	const semantic = state.semantic();
+	const symbolId = resolvedSymbolAt(semantic, name.start);
+	const declared = symbolId === null ? undefined : semantic.bindings[symbolId]!.declarations[0];
+	return !declared || (declared.start >= left.start && declared.end <= left.end);
+}
+
+function rootIdentifier(node: Node): Identifier | null {
 	let current = unwrapTypeAssertion(node);
 	while (current.type === 'MemberExpression') current = unwrapTypeAssertion(current.object);
-	return getIdentifierName(current);
+	return current.type === 'Identifier' ? current : null;
 }

@@ -1,3 +1,5 @@
+import { rowSurroundings } from './row-surroundings.ts';
+import { collectOwnIds } from '../semantic-graph/own-ids.ts';
 import {
 	renderAddressedHostNodeIds,
 	foldInertHosts,
@@ -20,7 +22,7 @@ import {
 	emitClientResidueReaderPrelude,
 	type ClientResidueScope,
 } from './residue-reader.ts';
-import { resumeReadGraphNodeIds } from './derive-set.ts';
+import { resumeReadGraphNodeIds, rowFunctionSharedNodeIds } from './derive-set.ts';
 import {
 	adoptedWidgetDefinitionIds,
 	componentBoundElementHandles,
@@ -42,7 +44,7 @@ import {
 	sameModuleComponentMap,
 	staticHostLocators,
 } from './shared.ts';
-import { collectSsrPropEvents, markedTextRoutes, neverMoves, passedOnTexts, rowItemProp } from './component-wiring.ts';
+import { collectSsrPropEvents, composerCallbackNames, markedTextRoutes, neverMoves, passedOnTexts, rowItemProp } from './component-wiring.ts';
 import { browserRenderedParts } from './browser-rendered.ts';
 import { passesRowValues } from './row-values.ts';
 import { PROJECTION_PROP_NAME } from './shared-seed-pass.ts';
@@ -92,10 +94,10 @@ export function collectPublicRenderComponentDefinitions(
 		source: input.source,
 		semanticGraph: input.semanticGraph,
 		symbolResolver: input.symbolResolver,
-		captureAnalysis: input.captureAnalysis,
 		renderData: input.renderData,
 	});
 	const pageSpaceGraphNodeIds = pageSpaceStateNodeIds(input);
+	const ownIds = collectOwnIds(input.semanticGraph, input.source.importedModuleInterfaces);
 	return withoutSiblingDerives([...componentNames].flatMap((componentName) => {
 		const componentNode = componentMap.get(componentName);
 		const componentRoot = componentNode ? firstComponentRoot(componentNode) : null;
@@ -115,7 +117,9 @@ export function collectPublicRenderComponentDefinitions(
 				...edge.props.map((prop) => prop.name),
 				...(text || texts ? [PROJECTION_PROP_NAME] : []),
 			]);
+			const edgeOwnIds = ownIds.ofEdge(edge);
 			return {
+				...(edgeOwnIds.length > 0 ? { ownIds: edgeOwnIds } : {}),
 				...projectionProp(
 					input.source.source,
 					edge.sourceSpan ? componentInvocations.get(edge.sourceSpan.start) : undefined,
@@ -156,6 +160,7 @@ export function collectPublicRenderComponentDefinitions(
 							? {
 									symbolId: callbacks.get(`${edge.id}:${prop.name}`),
 									...(prop.syncPolicy ? { syncPolicy: prop.syncPolicy } : {}),
+									...(prop.relays ? { relays: prop.relays } : {}),
 								}
 							: {}),
 						...(prop.kind === 'callback' ? {} : { source: prop.source }),
@@ -206,6 +211,7 @@ export function collectPublicRenderComponentDefinitions(
 		const usedGraphNodeIds = new Set([
 			...chunkGraphNodeIds(chunks),
 			...branchDecisionGraphNodeIds(chunks, input.renderData.branches),
+			...rowFunctionSharedNodeIds(input, componentName),
 			...edges.flatMap((edge) =>
 				edge.props.flatMap((prop) =>
 					'graphNodeId' in prop && typeof prop.graphNodeId === 'string'
@@ -302,6 +308,15 @@ export function collectPublicRenderComponentDefinitions(
 			nativeTemplateId: `markless-render-data:${encodeURIComponent(moduleIdOf(input.source))}:${encodeURIComponent(componentName)}:template:${encodeURIComponent(chunk.id)}`,
 		}));
 		const initializerResidues = componentInitializerResidues(input, componentName);
+		const partsDrawnLater = ownIds.partsDrawnLater(componentName);
+		const surroundings = rowSurroundings({
+			chunks,
+			keyedRepeats: input.protocolView.keyedRepeats,
+			edges: componentEdgesFor(input, componentName),
+			startsWidget: (edge) => ownIds.startedByEdge(edge).length > 0,
+			givesOwnId: (edge) => ownIds.ofEdge(edge).length > 0,
+			instanceSegment: (edge) => componentEdgeInstanceSegment(edge, input.semanticGraph.componentEdges),
+		});
 		// Positions resolve a state name two components of one module both
 		// declare; a single-component module needs no partition at all, unless it
 		// adopted a widget family - those nodes belong to the enclosing instance
@@ -416,6 +431,8 @@ export function collectPublicRenderComponentDefinitions(
 					? { boundElementHandles: componentBoundElementHandles(input, componentName) }
 					: {}),
 				...residueReaderFields(),
+				...(surroundings ? { rowSurroundings: surroundings } : {}),
+				...(partsDrawnLater.length > 0 ? { partsDrawnLater } : {}),
 			},
 		];
 
@@ -447,7 +464,7 @@ export function collectPublicRenderComponentDefinitions(
 			if (name !== rootInfo.componentName) return {};
 			const events = collectSsrPropEvents(
 				rootInfo.root,
-				rootInfo.propNames,
+				composerCallbackNames(rootInfo.propNames, name, input.semanticGraph.componentEdges),
 				input.source.source,
 				staticHostLocators(input),
 				input.semanticGraph.events.filter((event) =>

@@ -318,15 +318,17 @@ browser behavior input.
 A behavior named by a function declared in the component body
 (`attach={focusIt}`, `attach={tint('teal')}`), or an inline behavior that calls
 one, carries that function's definition into its symbol, as a handler does
-(`02-compiler-pipeline.md`, "The Capture Rule"). Only an inline behavior's own
-`state()`, prop and `reset` reads lower to graph reads. A named body function,
-a body factory, or a body function any behavior calls is carried only when the
-analyzer finds none of those names in it, and only when its binding is declared
-once and never reassigned; otherwise it is refused with
-`MARKLESS_BEHAVIOR_SYMBOL_EMIT_UNSUPPORTED`: pass the value as an argument
-(`attach={setup(value)}`) or write the behavior inline. Any factory call,
-`attach={setup()}` with no arguments included, runs the factory to get the
-behavior. Validated by `packages/compiler/test/attach-body-function.test.ts` and
+(`02-compiler-pipeline.md`, "The Capture Rule"). The `state()` and prop reads
+and writes of an inline behavior, and of the body functions it calls, lower to
+graph reads and writes. A body function attached by name or a body factory is
+carried only when the analyzer finds none of those names in it; otherwise it is
+refused with `MARKLESS_BEHAVIOR_SYMBOL_EMIT_UNSUPPORTED`: pass the value as an
+argument (`attach={setup(value)}`) or call the function from an inline behavior
+(`attach={(element) => setup(element)}`). Every carried binding is declared
+once and never reassigned. Any factory call, `attach={setup()}` with no
+arguments included, runs the factory to get the
+behavior. Validated by `packages/compiler/test/attach-body-function.test.ts`,
+`packages/compiler/test/attach-calls-state-function.test.ts` and
 `packages/vitest-browser/browser/attach-body-function.test.ts` (CSR and SSR
 resume).
 
@@ -738,6 +740,45 @@ and so does one whose field shows a prop, a shared or stored value or takes a
 spread, one an `async` handler of the same edit runs beside, and every callback
 prop. Only a page with such a handler loads that module.
 
+A number has more than one spelling, and the visitor passes through several of
+them: `12.` on the way to 12.7, `1.0` to 1.05, `-` to -3, an emptied field to
+any. A write to the focused field is left out while its text already says the
+number (a decimal comma counts as a point), or is a number half typed. The
+state holds the number at once, and the field shows the state's own spelling
+when the visitor leaves it. In `type="number"` that also holds for a state that
+is text, such as `n.toFixed(2)`. A write that changes the number, such as a
+limit or a button, lands as it is. The build marks the inputs this can happen
+to (`numberField` on the template read): `type="number"` or a type it cannot
+tell, and a text field whose value is not known to be text: state that starts as
+text, a template literal, `String(…)`, a string method, or text joined with `+`.
+State whose first value is unknown counts as text when all that is stored in it is
+text, such as the field's own. State in a `shared()` instance follows the same
+rule. An input written `readonly` is never marked. Only the update of a marked
+input loads `@markless/web/fns/number-field`. Validated by
+`packages/router/test/vite/typing-into-fields.test.ts`.
+
+A handler can refuse an edit: it writes the state its field shows, and the state
+stays as it was, so no update paints the field. The field is then put back to
+what the state says: a limited or filtered text, a checkbox kept off, a select
+kept on its choice. Text an input method is composing is put right when the
+composition ends. A handler that writes nothing leaves what was typed. The build
+marks such handlers (`fieldFollows`), and only they load
+`@markless/web/fns/field-follows`; one that stores the edit as it is, or a radio
+button's own value, cannot refuse and is not marked. Validated by
+`packages/vitest-browser/browser/field-follows`.
+
+A component may keep a copy of a value it is handed and change that copy before it
+calls back, as the field and box parts of `@markless/ui` do. When the callback
+writes the state its component is handed and leaves it as it was, the write still
+counts as a change to that state, so the component takes the page's value again.
+The build marks such callbacks (`handsBack`), and only they load
+`@markless/web/fns/hands-back`; one that stores its argument as it is cannot
+refuse and is not marked. Neither is a write made after the callback returned, in an
+async function or one it only hands on (to `setTimeout`, say), which may answer older
+text; in a marked callback such a write changes the state and announces nothing more. A computed the component is handed is told again only when the write left the
+part it is handed as it was. A callback that writes nothing leaves the component's copy. Validated by `packages/web/test/hands-back.test.ts` and
+`packages/router/test/vite/typing-into-fields.test.ts`.
+
 Choosing a radio button unchecks the one before it without an event, and that
 one's handler still finds it checked.
 
@@ -763,6 +804,39 @@ the field as it stands. Validated by `packages/compiler/test/event-field-reads.t
 `packages/bundler/test/field-capture.test.ts`,
 `packages/web/test/field-writes.test.ts` and
 `packages/router/test/vite/palette-port.test.ts`.
+
+### A form the browser fills in again
+
+After a reload or a step back to a page that loads again, a browser puts back
+what the visitor had typed and chosen, and raises no event for it. The server
+knows nothing of those edits, so the fields and the state would disagree.
+
+Once the page is shown, each field that differs from what was served is handled
+by what it is:
+
+- Typed text stays, and the field's `input` and `change` handlers run once for
+  it, as for text just typed. What they write wins, so a limit still limits.
+- A menu, tick box or radio button stays, and its handlers run once, only when
+  each handler that hears it does nothing but change values of the page.
+- Any other menu, tick box or radio button goes back to what was served. Loading
+  a page never opens another page or saves something because of a choice.
+
+The compiler decides which handlers only change the page. Such a handler is not
+`async`, writes only state that `storage()` does not save and its own locals,
+and calls only the event's own methods, functions of its file that hold to the
+same, and the methods of plain data. What it stores in a state, puts in a list or
+hands to a callback has to be plain data too: a field's value, an option's text,
+a literal or something worked out from those. A call to a prop, an import or a browser
+global makes it one that does more, and so does anything the build cannot
+follow. A tick box that listens to `click` goes back too: running that handler
+again would not be a press.
+
+A field the visitor edits before the page is shown is left alone. A field no
+handler hears stays as the browser left it. The server marks the elements whose
+handlers do more with `m:back`, and a page whose handlers hear no edit carries
+neither the mark nor the script. A block streamed in later is marked the same
+way. In a prerendered page with a block the browser fills in, no menu, tick box
+or radio button is chosen again, because that block carries no marks.
 
 ### A received callback as the handler
 
@@ -945,6 +1019,32 @@ policy and run it before the event returns. The policy is never found by the
 element's position, so a script that changed the page before Markless woke
 cannot make a form submit natively.
 
+Because that walk stops at one element, the server writes into its entry what
+the hosts around it would do as well: a plain `onClick` inside a link whose own
+handler calls `preventDefault()` is served with `p`. Two policies join into one,
+in which the outer one counts only where the inner one let the event through. An
+event host inside a streamed arm gets the policy of a host around the arm in its
+own event record, and the rows of its lists get theirs as marks beside a table the
+arm brings (`rowPolicies`). A guard that reads state is answered in a streamed arm
+only when the page around it serves one too. So a page without such nesting is served unchanged, and no
+script on any page knows about it. Not joined: the check of a form sent in
+place, a host another system owns, and an event that never reaches the outer
+element (`cancel`, `invalid`, `beforetoggle`). Validated by
+`packages/web/test/enclosing-policies.test.ts` and the test named below.
+
+The inline boot is the last thing in the document, so a press can come while the
+parser is still above it. A capture script in the head keeps such events for the
+boot, which dispatches them in order, and applies the same `m:on` policy while
+the event is being sent: an unconditional `preventDefault` is called at once. A
+conditional policy may read state served at the end of the page, so an early
+`submit` or `click` with one is kept from the browser until the boot has run the
+policy; if that lets it go, the browser's own action is repeated then, unseen by
+handlers. The other event types are left to the browser, since their action
+cannot be repeated. The policy half ships only on a page whose records can cancel
+an event (`inline/early-events.ts`), and a form sent in place stays the browser's
+until the boot is there. Validated by
+`packages/router/test/vite/early-press.test.ts`.
+
 #### Data a browser takes only during the event
 
 A drag's data can be written only while the browser is sending `dragstart`, and
@@ -963,6 +1063,18 @@ On a slow connection a drag can still start before its handler has arrived; that
 drag carries no data, and the next one does. The handler must use the data before
 its first `await`. Validated in three browsers by
 `packages/router/test/vite/drag-data.test.ts`.
+
+A build packs a page's handlers together and keeps what it loaded, so a repeated
+`import()` there costs nothing. A dev server serves every module as its own file
+and each `import()` costs a task, so in development the runtime loads the code of
+`dragstart` and `drop` handlers, and the callbacks they call, when it registers
+them, and keeps it. Builds contain none of this. The first drag right after the
+dev server started can still be too early, since the server compiles the handler
+only then.
+
+A page drawn only in the browser reads `event.dataTransfer` in its own listener,
+for the same Firefox reason. Validated by
+`packages/web/test/pointer-primed-csr-preload.test.ts`.
 
 For `attach`, behavior entries install in authored order and clean up in reverse
 order. Each behavior has its own serialized input and code reference, so one

@@ -63,7 +63,7 @@ export function callbackSymbolIds(input: PublicRenderModuleInput): ReadonlyMap<s
 					? [[`${symbol.contentOfEdgeId}:text:${symbol.target.mark}`, symbol.id] as const]
 					: [],
 		),
-		...componentEdgeBoundSymbolEntries(input.captureAnalysis).map(
+		...componentEdgeBoundSymbolEntries(input.captureAnalysis, input.semanticGraph.componentEdges).map(
 			(entry) => [`bound:${entry.edgeId}:${entry.key}`, entry.rowId] as const,
 		),
 	]);
@@ -313,17 +313,32 @@ function lowerModuleStorageDeclaration(
 		);
 }
 
+/** The props a component's tests see: a callback prop is a function there exactly when its caller handed one. */
+export function propsWithGivenCallbacks(
+	props: string,
+	callbackTests: ReadonlyArray<string> | undefined,
+): string | undefined {
+	if (!callbackTests?.length) return undefined;
+	const given = callbackTests.map((name) => {
+		const key = JSON.stringify(name);
+		return `...(${props}?.${SSR_CALLBACKS_PROP_NAME}?.[${key}] && { ${key}: Function.prototype })`;
+	});
+	return `{ ...${props}, ${given.join(', ')} }`;
+}
+
 export function destructureProps(
 	propNames: ReadonlyArray<string>,
 	component: FunctionNode,
 	source: string,
 	filename = 'module.tsui',
+	callbackTests: ReadonlyArray<string> = [],
 ): string | null {
 	if (propNames.length === 0) return null;
 	const param = component.params[0];
-	if (param?.type === 'Identifier') return `	const ${param.name} = marklessSsrProps ?? {};`;
+	const props = propsWithGivenCallbacks('marklessSsrProps', callbackTests) ?? 'marklessSsrProps ?? {}';
+	if (param?.type === 'Identifier') return `	const ${param.name} = ${props};`;
 	if (param?.type !== 'ObjectPattern') {
-		return `	const { ${propNames.join(', ')} } = marklessSsrProps ?? {};`;
+		return `	const { ${propNames.join(', ')} } = ${props};`;
 	}
 
 	const bindings = param.properties.flatMap((property) => {
@@ -357,7 +372,7 @@ export function destructureProps(
 			return [`${key.name}: ${local.name}${defaultSource}`];
 		return [`${fallback}${defaultSource}`];
 	});
-	return `	const { ${bindings.join(', ')} } = marklessSsrProps ?? {};`;
+	return `	const { ${bindings.join(', ')} } = ${props};`;
 }
 
 // Page props live in the runtime graph under one cell, `prop:props`, however the
@@ -656,6 +671,20 @@ export function isPageSpaceGraphNodeId(graphNodeId: string): boolean {
 	return graphNodeId.startsWith('shared:') || graphNodeId.startsWith('storage:');
 }
 
+/** Whether a node is one for the whole page: shared() or storage(), but not a widget's own. */
+export function sharedPageNodes(
+	input: PublicRenderModuleInput,
+): (graphNodeId: string) => boolean {
+	const subtreeDefinitionIds = new Set(
+		input.semanticGraph.sharedDefinitions.flatMap((definition) =>
+			definition.scope === 'subtree' ? [definition.id] : [],
+		),
+	);
+	return (graphNodeId) =>
+		isPageSpaceGraphNodeId(graphNodeId) &&
+		!subtreeDefinitionIds.has(graphNodeId.slice(0, graphNodeId.lastIndexOf('/')));
+}
+
 /**
  * The collection every `@for` in a set of chunks reads.
  *
@@ -770,15 +799,19 @@ export function componentOwnedStateNodes(
 		input.semanticGraph,
 	);
 	// The module root may not be on the page, so a component reading a node no widget roots carries it too.
-	const subtreeDefinitionIds = new Set(
-		input.semanticGraph.sharedDefinitions.flatMap((definition) =>
-			definition.scope === 'subtree' ? [definition.id] : [],
-		),
+	const isSharedPageNode = sharedPageNodes(input);
+	const usedGraphNodeIds = graphReadClosure(
+		exportedComponentUses(input, componentName),
+		input.semanticGraph,
+	);
+	// The server also works out what the component's own handlers read, whoever carries the record.
+	const seededGraphNodeIds = graphReadClosure(
+		componentUses(input, new Set([componentName])),
+		input.semanticGraph,
 	);
 	const readsPageNode = (graphNodeId: string) =>
-		isPageSpaceGraphNodeId(graphNodeId) &&
-		!subtreeDefinitionIds.has(graphNodeId.slice(0, graphNodeId.lastIndexOf('/'))) &&
-		readGraphNodeIds.has(graphNodeId);
+		isSharedPageNode(graphNodeId) &&
+		(readGraphNodeIds.has(graphNodeId) || usedGraphNodeIds.has(graphNodeId));
 	const cellIndexes = input.protocolState.cells.flatMap((cell, index) =>
 		owner.cells[index] === componentName ||
 		carriesFallbackCells(cell.graphNodeId) ||
@@ -817,13 +850,17 @@ export function componentOwnedStateNodes(
 			(computed.async === true &&
 				isPageSpaceGraphNodeId(computed.graphNodeId) &&
 				readGraphNodeIds.has(computed.graphNodeId)) ||
+			(computed.async === false &&
+				isSharedPageNode(computed.graphNodeId) &&
+				usedGraphNodeIds.has(computed.graphNodeId)) ||
 			rendersAdoptedComputed(computed.graphNodeId, index)
 				? [index]
 				: [],
 		),
 		seedCellIndexes: input.protocolState.cells.flatMap((cell, index) =>
 			cellIndexes.includes(index) ||
-			(isPageSpaceGraphNodeId(cell.graphNodeId) && readGraphNodeIds.has(cell.graphNodeId))
+			(isPageSpaceGraphNodeId(cell.graphNodeId) &&
+				(readGraphNodeIds.has(cell.graphNodeId) || seededGraphNodeIds.has(cell.graphNodeId)))
 				? [index]
 				: [],
 		),
@@ -831,6 +868,57 @@ export function componentOwnedStateNodes(
 			? { sharedSeedIndexes: componentSharedSeedIndexes(input, componentName) }
 			: {}),
 	};
+}
+
+// What an exported component and the private ones it renders show, and what their handlers read and write.
+function exportedComponentUses(
+	input: PublicRenderModuleInput,
+	componentName: string,
+): ReadonlyArray<string> {
+	const { components, componentEdges } = input.semanticGraph;
+	const exported = new Set(
+		components.flatMap((component) => (component.exportName ? [component.name] : [])),
+	);
+	if (!exported.has(componentName)) return [];
+	const rendered = new Set([componentName]);
+	for (const name of rendered)
+		for (const edge of componentEdges)
+			if (
+				edge.parentComponentName === name &&
+				!edge.importSource &&
+				!exported.has(edge.childComponentName)
+			)
+				rendered.add(edge.childComponentName);
+	return componentUses(input, rendered);
+}
+
+function componentUses(
+	input: PublicRenderModuleInput,
+	componentNames: ReadonlySet<string>,
+): ReadonlyArray<string> {
+	const { componentEdges } = input.semanticGraph;
+	const chunks = input.renderData.chunks.filter((chunk) =>
+		componentNames.has(chunk.componentName),
+	);
+	const hosts = new Set(chunks.flatMap((chunk) => chunk.hosts.map((host) => host.hostNodeId)));
+	const edges = new Set(
+		componentEdges.flatMap((edge) =>
+			componentNames.has(edge.parentComponentName) ? [edge.id] : [],
+		),
+	);
+	const handled = input.symbolResolver.symbols.flatMap((symbol) =>
+		(symbol.kind === 'event-handler' && hosts.has(symbol.hostNodeId)) ||
+		(symbol.kind === 'callback-prop' && edges.has(symbol.componentEdgeId))
+			? [...(symbol.reads ?? []), ...(symbol.writes ?? [])].map(
+					(access) => access.graphNodeId,
+				)
+			: [],
+	);
+	return [
+		...handled,
+		...chunkGraphNodeIds(chunks),
+		...repeatCollectionGraphNodeIds(chunks, input.renderData.repeats),
+	];
 }
 
 /** The node positions `marklessSelectStateNodes` keeps for one component, as emitted arguments. */

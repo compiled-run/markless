@@ -44,6 +44,7 @@ import type {
 	CaptureSlot,
 	CaptureSlotRoute,
 	GeneratedSymbolModule,
+	HandlerSpelling,
 	PublicRenderPlanAsyncBoundaryArms,
 	PublicRenderPlanBranchArmPart,
 	PublicRenderPlanBranchArms,
@@ -76,12 +77,14 @@ import type {
 } from '../artifacts.ts';
 import { rowsDecidedBy } from '../artifact-helpers/prop-deciders.ts';
 import {
+	protocolTextMark,
 	PROTOCOL_PROP_GRAPH_NODE_PREFIX,
 	PROTOCOL_PROPS_GRAPH_NODE_ID,
 	protocolElementHandleReadId,
 } from '@markless/serializer';
 import { marklessAttributeValue as attributeText } from '@markless/web/dom-attribute';
 import { isUpdateMomentEvent } from '@markless/web/fns/update-moment-names';
+import { bodyValueWriteDiagnostics } from './body-value-writes.ts';
 import { unaddressableElementDiagnostics } from './element-address-diagnostics.ts';
 import type { SourceSpan } from '../diagnostics.ts';
 import { boundarySettleRecords, type BoundarySettleRecords } from './boundary-settle-records.ts';
@@ -97,6 +100,7 @@ import {
 	isFunctionExpressionNode,
 	isFunctionNode,
 	mapChildNodes,
+	mapEveryChild,
 	memberKey,
 	type FunctionExpressionNode,
 	type FunctionNode,
@@ -204,49 +208,58 @@ import { mentionsName } from '../artifact-helpers/names.ts';
 import { callbackCalleeIn, captureSlotReadInContext } from './capture-analysis.ts';
 import { prerenderInterfacesComplete } from './link/interfaces-complete.ts';
 
+type BranchArmsInput = Pick<SymbolModulesInput, 'semanticGraph' | 'symbolResolver' | 'renderData'> & {
+	readonly source?: Pick<SemanticGraphInput, 'importedModuleInterfaces' | 'routeRoot' | 'changingProps'>;
+};
+
 /**
  * The branch sites whose every arm refusal a page re-render can answer. The
  * protocol view runs ahead of this pass, so it asks the same question here
  * rather than restating the rule; a page with no flippable branch answers
  * without walking anything.
  */
-export function armEscalationCandidateSiteIds(input: SymbolModulesInput): ReadonlySet<string> {
+export function armEscalationCandidateSiteIds(input: BranchArmsInput): ReadonlySet<string> {
 	if (!input.renderData?.branches?.length) return new Set();
 	return new Set(
 		renderBranchArms(
-			input,
+			input as SymbolModulesInput,
 			asyncComputedGraphNodeIds(input.semanticGraph),
 		).escalationCandidates.map((candidate) => candidate.branchSiteId),
 	);
 }
 
-/** The `@if`s a caller's changing prop opens in the browser: their flip symbols, and the chunks their arms render. */
-export function callerOpenedBranches(
-	input: Pick<SymbolModulesInput, 'semanticGraph' | 'symbolResolver' | 'renderData'> & {
-		readonly source?: Pick<SemanticGraphInput, 'importedModuleInterfaces' | 'routeRoot' | 'changingProps'>;
-	},
-): {
-	readonly symbolIds: ReadonlySet<string>;
-	readonly armChunks: ReadonlyArray<RenderDataArtifact['chunks'][number]>;
-} {
-	const changing = input.source?.changingProps;
-	if (!changing || (changing !== true && Object.keys(changing).length === 0)) return { symbolIds: new Set(), armChunks: [] };
-	const opened = renderBranchArms(
+/** The branch sites whose arms the browser builds, by a render of the page or from their parts: not those a prop nobody changes decides. */
+export function browserBuiltArmSiteIds(input: BranchArmsInput): ReadonlySet<string> {
+	const { renderData, semanticGraph } = input;
+	if (!renderData?.branches?.length) return new Set();
+	const { armsBySite, escalationCandidates } = renderBranchArms(
 		input as SymbolModulesInput,
-		asyncComputedGraphNodeIds(input.semanticGraph),
-	).escalationCandidates.filter((candidate) => candidate.decidedByProps);
-	const sites = new Set(opened.map((candidate) => candidate.branchSiteId));
-	const armChunks = new Set<RenderDataArtifact['chunks'][number]>();
-	const pending = (input.renderData?.branches ?? []).flatMap((branch) =>
-		sites.has(branch.branchSiteId) ? branch.armChunkIds : [],
+		asyncComputedGraphNodeIds(semanticGraph),
 	);
-	for (const id of pending) {
-		const chunk = input.renderData?.chunks.find((candidate) => candidate.id === id);
-		if (!chunk || armChunks.has(chunk)) continue;
-		armChunks.add(chunk);
-		pending.push(...chunk.slots.flatMap(slotChunkIds));
-	}
-	return { symbolIds: new Set(opened.map((candidate) => candidate.symbolId)), armChunks: [...armChunks] };
+	const opens = (branch: RenderDataBranch): boolean => {
+		if (!armsBySite.has(branch.branchSiteId) || branch.testReads.length === 0) return false;
+		const owner = renderData.chunks.find((chunk) => chunk.id === branch.armChunkIds[0])?.componentName;
+		return (
+			!branch.testReads.every((read) => readsOnlyCallerProps(read, owner, semanticGraph)) ||
+			(owner !== undefined && callerChanges(input as SymbolModulesInput, owner, decidingPropNames(branch, semanticGraph)))
+		);
+	};
+	return new Set([
+		...escalationCandidates.map((candidate) => candidate.branchSiteId),
+		...renderData.branches.flatMap((branch) => (opens(branch) ? [branch.branchSiteId] : [])),
+	]);
+}
+
+/** The flip symbols of the `@if`s a caller's changing prop opens in the browser. */
+export function callerOpenedSymbolIds(input: BranchArmsInput): ReadonlySet<string> {
+	const changing = input.source?.changingProps;
+	if (!changing || (changing !== true && Object.keys(changing).length === 0)) return new Set();
+	return new Set(
+		renderBranchArms(
+			input as SymbolModulesInput,
+			asyncComputedGraphNodeIds(input.semanticGraph),
+		).escalationCandidates.flatMap((candidate) => (candidate.decidedByProps ? [candidate.symbolId] : [])),
+	);
 }
 
 export function emitSymbolModules(input: SymbolModulesInput): SymbolModulesArtifact {
@@ -264,7 +277,9 @@ export function emitSymbolModules(input: SymbolModulesInput): SymbolModulesArtif
 				: [
 						[
 							symbol.symbolId,
-							symbol.captureSlots.filter(captureSlotReadInContext),
+							symbol.captureSlots.filter(
+								(slot) => slot.levelCallback || captureSlotReadInContext(slot),
+							),
 						] as const,
 					],
 		),
@@ -335,6 +350,7 @@ export function emitSymbolModules(input: SymbolModulesInput): SymbolModulesArtif
 			({ source, start }) => ({ text: source, start }),
 		),
 	};
+	const derivedWrites = new Map<PlannedSymbol, ReadonlyArray<string>>();
 	const emittedModules: GeneratedSymbolModule[] = input.symbolResolver.symbols.flatMap(
 		(symbol) => {
 			if (unsupportedCaptureSymbolIds.has(symbol.id)) return [];
@@ -386,8 +402,11 @@ export function emitSymbolModules(input: SymbolModulesInput): SymbolModulesArtif
 					},
 				];
 			}
+			const levelRows =
+				symbol.kind === 'callback-prop' &&
+				input.captureAnalysis.extractedSymbols.find((extracted) => extracted.symbolId === symbol.id)?.levelRows;
 			return emitSymbolModule(
-				symbol,
+				levelRows ? { ...symbol, levelRows } : symbol,
 				localNamesBySymbol.get(symbol.id) ?? emptyLocalNames,
 				captureSlotsBySymbol.get(symbol.id) ?? [],
 				boundCallbackSymbolIds.has(symbol.id),
@@ -399,6 +418,7 @@ export function emitSymbolModules(input: SymbolModulesInput): SymbolModulesArtif
 				sourceFileName,
 				timerGlobals,
 				written,
+				derivedWrites,
 			);
 		},
 	);
@@ -427,6 +447,7 @@ export function emitSymbolModules(input: SymbolModulesInput): SymbolModulesArtif
 			...input.captureAnalysis.diagnostics,
 			...withoutAcceptedArmRefusals(branchArms.diagnostics, escalated),
 			...unaddressableElementDiagnostics(input),
+			...bodyValueWriteDiagnostics(derivedWrites, input.semanticGraph, authoredSource),
 			...foreignScope.diagnostics,
 			...divergentModuleInstanceCarries(modules).map(divergentModuleInstanceDiagnostic),
 			...sharedResolvingExportedFunctions(input.source).map(
@@ -670,10 +691,10 @@ function foreignMethodScopeDiagnostic(
 	const reason = held
 		? `This file already binds it as ${held.text}, and one module cannot hold both.`
 		: stateful
-			? `It is a module value that can change, and a copy per handler would give each its own.`
+			? `It is a module value that can change, directly or through the state it is put in, and a copy per handler would give each its own.`
 			: `Nothing at module scope there supplies it.`;
 	const advice = stateful
-		? `Move "${name}" out of ${body.definedIn} into a module of its own, and import it there.`
+		? `Move "${name}" out of ${body.definedIn} into a module of its own, and import it there. Code that only puts it in state can store a copy: \`[...${name}]\` for a list, \`{ ...one }\` for one of its objects.`
 		: `Rename this file's "${name}", or import it under another name.`;
 	return methodCarryRefusal({ symbolId: module.symbolId, methods, files: body.definedIn, name, reason, advice });
 }
@@ -1799,14 +1820,7 @@ function renderBranchArms(
 					input.semanticGraph,
 					componentName,
 				);
-				const props = [
-					...new Set([
-						...branch.testReads.flatMap((read) =>
-							readPropNames(read.graphNodeId, read.path, input.semanticGraph),
-						),
-						...(rowListDeciders(branch, input.semanticGraph) ?? []),
-					]),
-				];
+				const props = decidingPropNames(branch, input.semanticGraph);
 				// A row's item can change under its key in a list state holds, so that warning stays printed.
 				const decided =
 					refused.severity === 'warning' &&
@@ -1879,7 +1893,25 @@ function renderBranchArms(
 			...(branch.declaredEmptyArms ? { declaredEmptyArms: branch.declaredEmptyArms } : {}),
 		});
 	}
-	return { armsBySite, diagnostics, escalationCandidates, propDecided };
+	const flips = new Set(escalationCandidates.map((candidate) => candidate.branchSiteId));
+	return {
+		armsBySite,
+		diagnostics,
+		escalationCandidates: escalationCandidates.map((candidate) =>
+			armHoldsFlips(input, candidate.branchSiteId, flips) ? { ...candidate, holdsFlips: true as const } : candidate,
+		),
+		propDecided,
+	};
+}
+
+function armHoldsFlips(input: SymbolModulesInput, branchSiteId: string, flips: ReadonlySet<string>): boolean {
+	const chunks = input.renderData?.chunks ?? [];
+	const armChunkIds = input.renderData?.branches.find((branch) => branch.branchSiteId === branchSiteId)?.armChunkIds ?? [];
+	const owner = chunks.find((chunk) => chunk.id === armChunkIds[0])?.componentName;
+	return (
+		input.semanticGraph?.graphBindings.some((binding) => binding.kind === 'prop' && binding.componentName === owner) === true &&
+		[...armSlots(chunks, armChunkIds)].some((slot) => slot.kind === 'branch' && flips.has(slot.branchSiteId))
+	);
 }
 
 // Whether some caller of the component changes one of these props, as far as the build told this compile.
@@ -2020,6 +2052,19 @@ function rowListDeciders(
 		? semanticGraph.keyedRepeats.find((candidate) => row.id === `repeat:${candidate.id}:row`)
 		: undefined;
 	return repeat ? rowsDecidedBy(repeat, semanticGraph) : [];
+}
+
+// The props a branch's test and the list around it read.
+function decidingPropNames(
+	branch: RenderDataBranch,
+	semanticGraph: SemanticGraphArtifact | undefined,
+): ReadonlyArray<string> {
+	return [
+		...new Set([
+			...branch.testReads.flatMap((read) => readPropNames(read.graphNodeId, read.path, semanticGraph)),
+			...(rowListDeciders(branch, semanticGraph) ?? []),
+		]),
+	];
 }
 
 function readPropNames(
@@ -2326,7 +2371,9 @@ function renderChunkParts(
 					: undefined;
 				if (emptyChunk && emptyChunk.slots.length > 0)
 					return refuse('its @empty block holds a value that changes');
-				const empty = emptyChunk?.statics.join('');
+				const empty =
+					emptyChunk?.statics.join('') ??
+					(repeat.textBeside === 'around' ? protocolTextMark() : undefined);
 				parts.push({
 					repeat: {
 						read: {
@@ -2785,7 +2832,7 @@ function renderChunkHostIds(
 								(candidate): candidate is string => candidate !== undefined,
 							)
 						: slot.kind === 'child-component'
-							? [slot.childTemplateId, ...(slot.projectionChunkId ? [slot.projectionChunkId] : [])]
+							? (slot.projectionChunkId ? [slot.projectionChunkId] : [])
 							: slot.kind === 'dynamic-host'
 								? [slot.childChunkId]
 								: [];
@@ -2810,6 +2857,7 @@ function emitSymbolModule(
 	sourceFileName: string,
 	quietTurnGlobals: ReadonlySet<string>,
 	written: WrittenModule | undefined,
+	derivedWrites: Map<PlannedSymbol, ReadonlyArray<string>>,
 ): GeneratedSymbolModule[] {
 	const placed = (emission: EmissionPrintInput, printed: EmittedModule, above = 0) => {
 		const from = written && symbolPositions(symbol, emission, written);
@@ -2824,6 +2872,7 @@ function emitSymbolModule(
 			moduleImports,
 			semanticGraph?.buildResultCalls,
 		);
+		if (derive.writes.length > 0) derivedWrites.set(symbol, derive.writes);
 		return [
 			{
 				symbolId: symbol.id,
@@ -2906,7 +2955,7 @@ function symbolPositions(
 function callbackCaptureSlot(slot: CaptureSlot): boolean {
 	return slot.routes.some(
 		(route) =>
-			route.kind === 'callback-route' ||
+			(route.kind === 'callback-route' && !route.value) ||
 			route.kind === 'widget-callback-route' ||
 			route.kind === 'callback-slot-route',
 	);
@@ -2959,6 +3008,8 @@ export type DomBindingEmissionInput = {
 	readonly mayBeLoaded: boolean;
 };
 
+const NUMBER_HELD_FN = 'marklessNumberHeld';
+
 type DomUpdateTarget = Extract<PlannedSymbol, { readonly kind: 'dom-update' }>['target'];
 type DomTextTarget = Extract<DomUpdateTarget, { readonly kind: 'text' }>;
 
@@ -2985,11 +3036,24 @@ export function buildDomBindingEmission(input: DomBindingEmissionInput): Emissio
 				...(finder
 					? [moduleImportNode({ kind: 'named', localName: finder.localName, source: finder.source })]
 					: []),
+				...(input.symbol.numberField
+					? [moduleImportNode({ kind: 'named', localName: NUMBER_HELD_FN, source: '@markless/web/fns/number-field' })]
+					: []),
 				exportNamedDeclarationNode(
 					functionDeclarationNode(
 						exportName,
 						['context'],
-						[returnStatementNode(domJournalEntryNode(input.symbol, input.mayBeLoaded))],
+						[
+							...(input.symbol.numberField
+								? [
+										ifStatementNode(
+											callNode(identifierNode(NUMBER_HELD_FN), [memberChainNode('context.element'), memberChainNode('context.value')]),
+											returnStatementNode(null),
+										),
+									]
+								: []),
+							returnStatementNode(domJournalEntryNode(input.symbol, input.mayBeLoaded)),
+						],
 					),
 				),
 			];
@@ -4188,6 +4252,7 @@ function syncComputedDeriveModuleScopeCarry(
 	readonly wrappedSource: string;
 	readonly statements: ReadonlyArray<BodyStatement>;
 	readonly declarationStatements: ReadonlyArray<ProgramStatement>;
+	readonly writes: ReadonlyArray<string>;
 } {
 	const bare = `${DERIVE_SOURCE_PREFIX}${symbol.source}${DERIVE_SOURCE_SUFFIX}`;
 	const firstPass = syncComputedDeriveStatements(symbol, captureSlots, bare, buildResultCalls);
@@ -4195,6 +4260,7 @@ function syncComputedDeriveModuleScopeCarry(
 		wrappedSource: bare,
 		statements: firstPass.statements,
 		declarationStatements: [] as ReadonlyArray<ProgramStatement>,
+		writes: firstPass.writes,
 	};
 	if (moduleDeclarations.length === 0) return empty;
 
@@ -4226,6 +4292,7 @@ function syncComputedDeriveModuleScopeCarry(
 		wrappedSource: carriedSource,
 		statements: carried.statements,
 		declarationStatements: carried.declarationStatements,
+		writes: firstPass.writes,
 	};
 }
 
@@ -4238,6 +4305,7 @@ function syncComputedDeriveEmission(
 	readonly input: EmissionPrintInput;
 	readonly statements: ReadonlyArray<BodyStatement>;
 	readonly declarationStatements: ReadonlyArray<ProgramStatement>;
+	readonly writes: ReadonlyArray<string>;
 } {
 	const exportName = symbolExportName(symbol.id);
 	const carried = syncComputedDeriveModuleScopeCarry(
@@ -4246,7 +4314,7 @@ function syncComputedDeriveEmission(
 		moduleDeclarations,
 		buildResultCalls,
 	);
-	const { wrappedSource, statements, declarationStatements } = carried;
+	const { wrappedSource, statements, declarationStatements, writes } = carried;
 
 	const input: EmissionPrintInput = {
 		program: moduleProgramNode([
@@ -4265,7 +4333,7 @@ function syncComputedDeriveEmission(
 		},
 	};
 
-	return { input, statements, declarationStatements };
+	return { input, statements, declarationStatements, writes };
 }
 
 function emitSyncComputedDeriveModule(
@@ -4275,7 +4343,12 @@ function emitSyncComputedDeriveModule(
 	moduleDeclarations: readonly string[],
 	moduleImports: readonly SemanticModuleImport[],
 	buildResultCalls: ReadonlyArray<BuildResultCall> = [],
-): { readonly above: string; readonly printed: EmittedModule; readonly emission: EmissionPrintInput } {
+): {
+	readonly above: string;
+	readonly printed: EmittedModule;
+	readonly emission: EmissionPrintInput;
+	readonly writes: ReadonlyArray<string>;
+} {
 	const emission = syncComputedDeriveEmission(
 		symbol,
 		captureSlots,
@@ -4305,7 +4378,7 @@ function emitSyncComputedDeriveModule(
 		'',
 		'',
 	].join('\n');
-	return { above, printed, emission: emission.input };
+	return { above, printed, emission: emission.input, writes: emission.writes };
 }
 
 /** The fields holding a node's types, which name nothing at runtime. */
@@ -4343,17 +4416,18 @@ function syncComputedDeriveStatements(
 ): {
 	readonly statements: ReadonlyArray<BodyStatement>;
 	readonly declarationStatements: ReadonlyArray<ProgramStatement>;
+	readonly writes: ReadonlyArray<string>;
 } {
 	const parsed = parseDeriveProgram(wrappedSource);
 	const body = parsed?.derive.body;
-	if (!body) return { statements: [returnUndefinedStatement()], declarationStatements: [] };
+	if (!body) return { statements: [returnUndefinedStatement()], declarationStatements: [], writes: [] };
 
 	const statements =
 		body.type === 'BlockStatement'
 			? body.body
 			: [returnStatementNode(body)];
 
-	rewriteDeriveReads(
+	const writes = rewriteDeriveReads(
 		statements,
 		symbol.dependencies ?? [],
 		captureSlots,
@@ -4367,6 +4441,7 @@ function syncComputedDeriveStatements(
 	return {
 		statements: statements.length > 0 ? statements : [returnUndefinedStatement()],
 		declarationStatements: parsed?.declarations ?? [],
+		writes,
 	};
 }
 
@@ -4417,8 +4492,9 @@ function rewriteDeriveReads(
 	wrappedSource: string,
 	rosterPosition?: SemanticElementRosterPosition,
 	rosterCount?: SemanticElementRosterCount,
-): void {
-	if (dependencies.length === 0 && !rosterPosition && !rosterCount) return;
+): ReadonlyArray<string> {
+	const writes: string[] = [];
+	if (dependencies.length === 0 && !rosterPosition && !rosterCount) return writes;
 
 	let bound: ReadonlySet<number> | undefined;
 	const readFor = (node: Node): Expression | null => {
@@ -4430,7 +4506,7 @@ function rewriteDeriveReads(
 		const dependency = matchingDependency(node, dependencies, wrappedSource);
 		if (!dependency) return null;
 		bound ??= localNameStarts(wrappedSource);
-		return bound.has(readRoot(node).start) ? null : deriveReadNode(dependency, captureSlots);
+		return bound.has(readRoot(node).start) ? null : deriveReadNode(dependency, dependencies, captureSlots);
 	};
 
 	for (const statement of statements)
@@ -4441,10 +4517,28 @@ function rewriteDeriveReads(
 				if (!read) return;
 				// A shorthand property prints its key alone, which would drop the read.
 				if (path.parent?.type === 'Property') path.parent.shorthand = false;
+				if (isWrittenBy(path.parent, node)) writes.push(nodeText(node, wrappedSource));
 				path.replace(read);
 				path.skip();
 			},
 		});
+	return writes;
+}
+
+function isWrittenBy(parent: Node | null | undefined, target: Node): boolean {
+	switch (parent?.type) {
+		case 'UpdateExpression':
+		case 'ArrayPattern':
+		case 'RestElement':
+			return true;
+		case 'AssignmentExpression':
+		case 'AssignmentPattern':
+		case 'ForOfStatement':
+		case 'ForInStatement':
+			return parent.left === target;
+		default:
+			return false;
+	}
 }
 
 /** Where the derive declares and uses the names it binds itself, which a state of the same name does not reach. */
@@ -4555,8 +4649,19 @@ function captureSlotReadNode(slot: CaptureSlot): Expression {
 
 function deriveReadNode(
 	dependency: SemanticGraphDependency,
+	dependencies: ReadonlyArray<SemanticGraphDependency>,
 	captureSlots: ReadonlyArray<CaptureSlot>,
 ): Expression {
+	if (dependency.path[0] === SSR_CALLBACKS_PROP_NAME) {
+		const others = dependencies.filter((other) => other !== dependency);
+		const itself = others.find((other) => other.source === dependency.source)!;
+		// One value for every read, so a callback equals itself.
+		return conditionalNode(
+			graphReadCall({ callee: 'context.graph.read', graphNodeId: dependency.graphNodeId, path: dependency.path }),
+			memberChainNode('Function.prototype'),
+			deriveReadNode(itself, others, captureSlots),
+		);
+	}
 	const slot = captureSlots.find((candidate) => captureSlotMatchesRead(candidate, dependency));
 	if (slot) {
 		return captureSlotReadNode(slot);
@@ -4654,13 +4759,12 @@ export function buildAsyncComputedRunnerEmission(
 						input.symbol.dependencies ?? [],
 						input.captureSlots,
 					),
-					constDeclarationNode('run', projection.runnerExpression),
 					returnStatementNode(
-						callNode(identifierNode('run'), [
+						callNode(projection.runnerExpression, [
 							objectNode([
 								propertyNode('key', memberChainNode('context.key')),
 								propertyNode('signal', memberChainNode('context.signal')),
-								shorthandPropertyNode('read'),
+								propertyNode('read', identifierNode(ASYNC_RUNNER_READ)),
 							]),
 						]),
 					),
@@ -4684,8 +4788,11 @@ export function emitAsyncComputedRunnerModuleNodes(
 	return printEmittedModule(buildAsyncComputedRunnerEmission(input));
 }
 
+/** The runner's own name for the graph's read: a plain `read` would hide the author's function or state of that name. */
+const ASYNC_RUNNER_READ = 'marklessRead';
+
 /**
- * `const read = context.graph?.read ? context.graph.read.bind(context.graph) : context.read;`
+ * `const marklessRead = context.graph?.read ? context.graph.read.bind(context.graph) : context.read;`
  *
  * The runner is handed a `read` that works against either shape of context: the
  * compiled graph exposes `context.graph.read`, which has to stay bound to the
@@ -4693,7 +4800,7 @@ export function emitAsyncComputedRunnerModuleNodes(
  */
 function asyncRunnerReadBindingStatement(): Statement {
 	return constDeclarationNode(
-		'read',
+		ASYNC_RUNNER_READ,
 		conditionalNode(
 			optionalMemberNode(memberChainNode('context.graph'), 'read'),
 			callNode(memberChainNode('context.graph.read.bind'), [
@@ -4747,7 +4854,7 @@ function asyncRunnerDependencyStatements(
 					value: read.slot
 						? captureSlotReadNode(read.slot)
 						: graphReadCall({
-								callee: 'read',
+								callee: ASYNC_RUNNER_READ,
 								graphNodeId: read.dependency.graphNodeId,
 								path: read.dependency.path,
 							}),
@@ -4764,7 +4871,7 @@ function asyncRunnerRootRead(read: {
 	return read.slot && read.binding.memberPath.length === 0
 		? captureSlotReadNode(read.slot)
 		: graphReadCall({
-				callee: 'read',
+				callee: ASYNC_RUNNER_READ,
 				graphNodeId: read.binding.graphNodeId,
 				path: read.binding.path,
 			});
@@ -5964,7 +6071,7 @@ function graphReadValueNode(
 	const graphRead = graphReads.find((read) => read.source === text);
 	if (!graphRead) return null;
 	const slot = captureSlots.find((candidate) => captureSlotMatchesRead(candidate, graphRead));
-	if (slot) return callNode(memberChainNode('context.capture.read'), [literalNode(slot.id)]);
+	if (slot) return slotReadNode(slot);
 	if (updaterRead && readsUpdated(graphRead, updaterRead)) return identifierNode(updaterRead.name);
 
 	return graphReadCall({
@@ -6210,8 +6317,7 @@ function graphReadsAndLocalsNode(
 	const graphSlot = graphRead
 		? input.captureSlots?.find((candidate) => captureSlotMatchesRead(candidate, graphRead))
 		: undefined;
-	if (graphSlot)
-		return callNode(memberChainNode('context.capture.read'), [literalNode(graphSlot.id)]);
+	if (graphSlot) return slotReadNode(graphSlot);
 	if (graphRead && input.updaterRead && readsUpdated(graphRead, input.updaterRead))
 		return identifierNode(input.updaterRead.name);
 	if (graphRead) {
@@ -6282,8 +6388,10 @@ const EVENT_SCALAR_LEAF_MARKER = ' scalar leaf marker: context.graph.update({ ';
 
 const FIELD_AT_EVENT_FN = 'marklessFieldAtEvent';
 const SUBMIT_ONCE_FN = 'marklessSubmitOnce';
+const IN_LIST_FN = 'marklessInList';
 const NOTE_FIELD_WRITES_FN = 'marklessNoteFieldWrites';
 const FIELD_FOLLOWS_FN = 'marklessFieldFollows';
+const ROW_NUMBER_FIELD_FN = 'marklessRowNumberField';
 
 /** The one import a scalar-leaf module carries. */
 const EVENT_SCALAR_WRITE_IMPORT: SemanticModuleImport = {
@@ -6347,6 +6455,7 @@ export function buildEventHandlerEmission(
 		!readsAfterWrite &&
 		!entryMarks &&
 		!catchRunner &&
+		!(symbol.kind === 'event-handler' && symbol.inList) &&
 		!input.buildResultCalls?.length
 			? eventHandlerScalarLeafStatements(input, projection)
 			: null;
@@ -6377,7 +6486,10 @@ export function buildEventHandlerEmission(
 	const statementsFor = (handler: EventHandlerProjection | null): BodyStatement[] =>
 		importedReference
 			? [importedHandlerCallStatement(input, handler)]
-			: eventHandlerAuthoredStatements(input, handler, handler?.source ?? symbol.source);
+			: withFileNames(
+					eventHandlerAuthoredStatements(input, handler, handler?.source ?? symbol.source),
+					symbol.fileNames,
+				);
 
 	// The string path decides which imports survive by scanning the emitted
 	// *body* text only, so this reads the same statements and no others.
@@ -6387,11 +6499,16 @@ export function buildEventHandlerEmission(
 		!importedReference &&
 		(symbol.source.trimStart().startsWith('async ') ||
 			input.captureSlots.some((slot) => resolvedCallbackSlotRoute(slot) !== undefined));
+	const inList = symbol.kind === 'event-handler' ? symbol.inList : undefined;
+	// Inside the `@catch` wrap, so the list hears of the failure before the `@catch` takes it.
+	const ownStatements = inList
+		? [returnStatementNode(inListNode(inList, isAsync, carried.bodyStatements))]
+		: carried.bodyStatements;
 	const bodyStatements = !catchRunner
-		? carried.bodyStatements
+		? ownStatements
 		: isAsync
-			? [handlerCatchNode(carried.bodyStatements, catchRunner)]
-			: carried.bodyStatements.map((statement) =>
+			? [handlerCatchNode(ownStatements, catchRunner)]
+			: ownStatements.map((statement) =>
 					catchReturnedPromises(statement, catchRunner),
 				);
 	const catchFn = isAsync ? HANDLER_CATCH_FN : HANDLER_CATCH_RETURNED_FN;
@@ -6405,6 +6522,10 @@ export function buildEventHandlerEmission(
 		].filter((moduleImport) => referenced.has(moduleImport.localName)),
 	);
 	const navigation = handleReadingNavigate(symbol, imports);
+	const levelRows = symbol.kind === 'callback-prop' ? symbol.levelRows : undefined;
+	const levelCalls = referenced.has(LEVEL_CALLBACK_FN)
+		? [...new Set((input.captureSlots ?? []).flatMap((slot) => (slot.levelCallback && slot.propName ? [slot.propName] : [])))]
+		: [];
 
 	return {
 		program: moduleProgramNode([
@@ -6459,6 +6580,33 @@ export function buildEventHandlerEmission(
 							kind: 'named' as const,
 							localName: CALLBACK_SLOT_FN,
 							source: '@markless/web/fns/callback-slot',
+						}),
+					]
+				: []),
+			...(levelCalls.length > 0
+				? [
+						moduleImportNode({
+							kind: 'named' as const,
+							localName: LEVEL_CALLS_FN,
+							source: '@markless/web/fns/level-callback',
+						}),
+					]
+				: []),
+			...(referenced.has(LEVEL_CALLBACK_FN)
+				? [
+						moduleImportNode({
+							kind: 'named' as const,
+							localName: LEVEL_CALLBACK_FN,
+							source: '@markless/web/fns/level-callback',
+						}),
+					]
+				: []),
+			...(levelRows
+				? [
+						moduleImportNode({
+							kind: 'named' as const,
+							localName: LEVEL_ROWS_FN,
+							source: '@markless/web/fns/level-rows',
 						}),
 					]
 				: []),
@@ -6548,12 +6696,39 @@ export function buildEventHandlerEmission(
 						}),
 					]
 				: []),
+			...(inList
+				? [
+						moduleImportNode({
+							kind: 'named' as const,
+							localName: IN_LIST_FN,
+							source: '@markless/web/fns/handler-list',
+						}),
+					]
+				: []),
 			...(symbol.kind === 'event-handler' && symbol.submitsOnce
 				? [
 						moduleImportNode({
 							kind: 'named' as const,
 							localName: SUBMIT_ONCE_FN,
 							source: '@markless/web/fns/submit-once',
+						}),
+					]
+				: []),
+			...(symbol.kind === 'event-handler' && symbol.rowNumberField
+				? [
+						moduleImportNode({
+							kind: 'named' as const,
+							localName: ROW_NUMBER_FIELD_FN,
+							source: '@markless/web/fns/number-field',
+						}),
+					]
+				: []),
+			...(symbol.kind === 'callback-prop' && symbol.handsBack
+				? [
+						moduleImportNode({
+							kind: 'named' as const,
+							localName: HANDS_BACK_FN,
+							source: '@markless/web/fns/hands-back',
 						}),
 					]
 				: []),
@@ -6575,9 +6750,16 @@ export function buildEventHandlerEmission(
 						}),
 					]
 				: []),
-			exportNamedDeclarationNode(
-				wrappedHandlerFunctionNode(exportName, isAsync, [
+			...exportedHandler(
+				wrappedHandlerFunctionNode(levelCalls.length > 0 ? LEVEL_RUN : exportName, isAsync, [
 					...(navigation ? [afterNavigateStatement(navigation.localName)] : []),
+					...(levelRows
+						? [
+								contextAssignment(
+									callNode(identifierNode(LEVEL_ROWS_FN), [identifierNode('context'), jsonValueNode(levelRows)]),
+								),
+							]
+						: []),
 					...(readsAfterWrite
 						? [readsAfterWriteStatement(readsAfterWrite, input.captureSlots)]
 						: []),
@@ -6592,6 +6774,13 @@ export function buildEventHandlerEmission(
 							]
 						: bodyStatements),
 				], symbol),
+				levelCalls.length > 0
+					? callNode(identifierNode(LEVEL_CALLS_FN), [
+							stringArrayNode(levelCalls),
+							identifierNode(LEVEL_RUN),
+						])
+					: undefined,
+				exportName,
 			),
 		]),
 		source: carried.source,
@@ -6637,6 +6826,26 @@ function contextAssignment(value: Expression): Statement {
 	return expressionStatementNode(
 		b.AssignmentExpression({ operator: '=', left: identifierNode('context'), right: value }),
 	);
+}
+
+// The row's names are `context.locals` reads by now, so a value of the file has its own name again.
+function withFileNames(
+	statements: BodyStatement[],
+	fileNames: ReadonlyArray<HandlerSpelling> | undefined,
+): BodyStatement[] {
+	if (!fileNames) return statements;
+	const names = new Map(fileNames.map(({ name, spelling }) => [spelling, name]));
+	// A key or a member written without brackets is no name of the file.
+	const keepsKey = (node: Node, child: Node) =>
+		(node.type === 'MemberExpression' && !node.computed && child === node.property) ||
+		((node.type === 'Property' || node.type === 'MethodDefinition' || node.type === 'PropertyDefinition') &&
+			!node.computed &&
+			child === node.key);
+	const restored = <T extends Node>(node: T): T => {
+		const name = node.type === 'Identifier' ? names.get(node.name) : undefined;
+		return name === undefined ? mapEveryChild(node, (child) => (keepsKey(node, child) ? child : restored(child))) : { ...node, name };
+	};
+	return statements.map(restored);
 }
 
 /**
@@ -6800,6 +7009,17 @@ function eventHandlerFunctionNode(
 	});
 }
 
+// A handler that calls a level's callbacks is exported as the symbol that loads them first.
+function exportedHandler(
+	handler: FunctionDeclaration,
+	calling: Expression | undefined,
+	exportName: string,
+): ProgramStatement[] {
+	return calling
+		? [handler, exportNamedDeclarationNode(constDeclarationNode(exportName, calling))]
+		: [exportNamedDeclarationNode(handler)];
+}
+
 // `function name(context) { return marklessFieldAtEvent(context, (context) => { ... }) }`, inside `marklessSubmitOnce` for an async submit.
 function wrappedHandlerFunctionNode(
 	name: string,
@@ -6808,17 +7028,24 @@ function wrappedHandlerFunctionNode(
 	symbol: EventHandlerSymbol,
 ): FunctionDeclaration {
 	const submitsOnce = symbol.kind === 'event-handler' && symbol.submitsOnce;
-	if (!symbol.seesFieldAtEvent && !submitsOnce)
+	const follows = symbol.kind === 'event-handler' ? symbol.fieldFollows : undefined;
+	const handsBack = symbol.kind === 'callback-prop' ? symbol.handsBack : undefined;
+	if (!symbol.seesFieldAtEvent && !submitsOnce && !follows && !handsBack)
 		return eventHandlerFunctionNode(name, isAsync, statements, symbol);
 	const context = identifierNode('context');
-	const follows = symbol.kind === 'event-handler' ? symbol.fieldFollows : undefined;
 	const followed = follows
 		? callNode(identifierNode(FIELD_FOLLOWS_FN), [
 				context,
 				literalNode(follows.property),
 				jsonValueNode(follows.graphNodeIds),
 			])
-		: context;
+		: handsBack
+			? callNode(identifierNode(HANDS_BACK_FN), [context, jsonValueNode(handsBack.states), ...(handsBack.computeds.length ? [jsonValueNode(handsBack.computeds)] : [])])
+			: context;
+	const typed =
+		symbol.kind === 'event-handler' && symbol.rowNumberField
+			? callNode(identifierNode(ROW_NUMBER_FIELD_FN), [followed])
+			: followed;
 	const handler = b.ArrowFunctionExpression({
 		async: isAsync,
 		params: [context],
@@ -6827,8 +7054,8 @@ function wrappedHandlerFunctionNode(
 	const atEvent = symbol.seesFieldAtEvent
 		? callNode(identifierNode(FIELD_AT_EVENT_FN), [
 				symbol.notesFieldWrites
-					? callNode(identifierNode(NOTE_FIELD_WRITES_FN), [followed])
-					: followed,
+					? callNode(identifierNode(NOTE_FIELD_WRITES_FN), [typed])
+					: typed,
 				handler,
 			])
 		: undefined;
@@ -6837,7 +7064,7 @@ function wrappedHandlerFunctionNode(
 				context,
 				atEvent ? b.ArrowFunctionExpression({ params: [context], body: atEvent }) : handler,
 			])
-		: atEvent!;
+		: (atEvent ?? callNode(handler, [typed]));
 	return functionDeclarationNode(name, ['context'], [returnStatementNode(call)]);
 }
 
@@ -7596,6 +7823,15 @@ function unfilledCallbackSlotNode(
 }
 
 const CALLBACK_SLOT_FN = 'marklessInvokeCallbackSlot';
+const LEVEL_CALLBACK_FN = 'marklessLevelCallback';
+const LEVEL_CALLS_FN = 'marklessLevelCalls';
+const LEVEL_RUN = 'marklessLevelRun';
+const LEVEL_ROWS_FN = 'marklessLevelRows';
+
+const slotReadNode = (slot: CaptureSlot): Expression =>
+	slot.levelCallback && slot.propName
+		? callNode(identifierNode(LEVEL_CALLBACK_FN), [identifierNode('context'), literalNode(slot.propName)])
+		: callNode(memberChainNode('context.capture.read'), [literalNode(slot.id)]);
 
 // A slot this module resolved itself dispatches straight through the graph node
 // the widget root wrote its answering symbol id into; every other one still goes
@@ -7714,7 +7950,7 @@ function eventReadNode(
 	if (!read) return null;
 
 	const slot = rewrite.valueSlots.find((candidate) => captureSlotMatchesRead(candidate, read));
-	if (slot) return callNode(memberChainNode('context.capture.read'), [literalNode(slot.id)]);
+	if (slot) return slotReadNode(slot);
 	const updaterRead = rewrite.writeValueInput.updaterRead;
 	if (updaterRead && readsUpdated(read, updaterRead)) return identifierNode(updaterRead.name);
 
@@ -8161,6 +8397,7 @@ const ROW_ITEM_PATH_FN = 'marklessRowItemPath';
 const WRITE_THROUGH_FN = 'marklessWriteThrough';
 const OBJECT_ASSIGN_FN = 'marklessObjectAssign';
 const ELEMENT_PATH_FN = 'marklessElementPath';
+const HANDS_BACK_FN = 'marklessHandsBack';
 const CHANGED_FN = 'marklessChanged';
 const AFTER_NAVIGATE_FN = 'marklessAfterNavigate';
 const ROUTER_NAVIGATE_FN = 'marklessRouterNavigate';
@@ -8340,6 +8577,14 @@ function handlerCatchNode(
 			]),
 		}),
 	});
+}
+
+function inListNode(list: string, isAsync: boolean, body: ReadonlyArray<BodyStatement>): Expression {
+	return callNode(identifierNode(IN_LIST_FN), [
+		identifierNode('context'),
+		literalNode(list),
+		b.ArrowFunctionExpression({ async: isAsync, params: [], body: blockStatementNode(body) }),
+	]);
 }
 
 // A plain handler's returned promise rejects into its nearest `@catch`; one it only starts does not.
@@ -8719,7 +8964,7 @@ function eventHandlerScalarLeafStatements(
 	projection: EventHandlerProjection | null,
 ): Statement[] | null {
 	const { symbol } = input;
-	if (symbol.kind !== 'event-handler') return null;
+	if (symbol.kind !== 'event-handler' || symbol.fieldFollows) return null;
 
 	const writes = symbol.writes ?? [];
 	if (writes.length !== 1) return null;
@@ -8929,6 +9174,7 @@ export function buildSymbolModuleEmission(
 					source: symbol.graphAccess.source ?? symbol.functionSource,
 					sourceSpan: symbol.graphAccess.sourceSpan,
 					parameters: symbol.graphAccess.parameters,
+					...(symbol.graphAccess.fileNames ? { fileNames: symbol.graphAccess.fileNames } : {}),
 					...(symbol.graphAccess.moduleImports
 						? { moduleImports: symbol.graphAccess.moduleImports }
 						: {}),

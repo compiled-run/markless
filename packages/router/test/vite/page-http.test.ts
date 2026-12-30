@@ -1,10 +1,15 @@
-import { cp, mkdir, mkdtemp, readFile, rm, symlink, writeFile } from 'node:fs/promises';
+import { request } from 'node:http';
+import { cp, mkdir, mkdtemp, readdir, readFile, rm, symlink, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { dirname, join, resolve } from 'pathe';
 import { chromium } from '@playwright/test';
 import { afterAll, beforeAll, expect, test, vi } from 'vitest';
 import { launchBrowser } from '../../../../scripts/test-utils/browser.ts';
 import { startBuiltServer } from '../../../../scripts/test-utils/built-server.ts';
+import {
+	IN_PLACE_LOCATION_HEADER,
+	IN_PLACE_REQUEST_HEADER,
+} from '../../../web/src/fns/in-place-headers.ts';
 import { FRAGMENT_REGION_END, fragmentRequestUrl } from '../../src/vite/fragment-navigation.ts';
 import { buildFixture } from '../support/fixture-build.ts';
 
@@ -14,8 +19,23 @@ vi.setConfig({ testTimeout: 30_000 });
 
 const packagesRoot = resolve(import.meta.dirname, '../../..');
 const dataDocs = resolve(packagesRoot, '../website/pages/router/data.mdx');
+// Loads the docs' `server/teas.ts` the way the text beside it says.
+const ALL_TEAS_PAGE = `import { computed } from '@markless/core';
+import { allTeas } from '../server/teas.ts';
+
+export default function AllTeas() @{
+	const teas = computed(async () => allTeas());
+
+	@try {
+		<p>{teas.length} teas</p>
+	} @pending {
+		<p>Looking</p>
+	}
+}
+`;
 const roots: string[] = [];
 let origin = '';
+let publicDir = '';
 let close: (() => void) | undefined;
 
 async function fixtureCopy(): Promise<string> {
@@ -39,6 +59,12 @@ async function fixtureCopy(): Promise<string> {
 		await mkdir(dirname(join(root, file)), { recursive: true });
 		await writeFile(join(root, file), source);
 	}
+	await mkdir(join(root, 'data'), { recursive: true });
+	await writeFile(
+		join(root, 'data/teas.json'),
+		JSON.stringify([{ name: 'green' }, { name: 'mint' }]),
+	);
+	await writeFile(join(root, 'pages/all-teas.tsui'), ALL_TEAS_PAGE);
 	return root;
 }
 
@@ -71,7 +97,9 @@ async function build(root: string): Promise<void> {
 beforeAll(async () => {
 	const root = await fixtureCopy();
 	await build(root);
+	publicDir = join(root, '.output/public');
 	const server = await startBuiltServer(join(root, '.output/server/index.mjs'), {
+		cwd: root,
 		env: { PATH: process.env.PATH, HOST: '127.0.0.1' },
 	});
 	origin = server.origin;
@@ -175,6 +203,42 @@ test('a page body redirects from an asynchronously loaded record the same way', 
 	const moved = await fetch(`${origin}/orders/old`, { redirect: 'manual' });
 	expect(moved.status).toBe(303);
 	expect(moved.headers.get('location')).toBe('/orders/7');
+});
+
+/** Asks as a proxy does that takes the visitor's https and speaks http to the app. */
+const behindProxy = (path: string, method = 'GET', headers: Record<string, string> = {}) =>
+	new Promise<Record<string, string | string[] | undefined>>((done, fail) => {
+		request(
+			origin + path,
+			{ method, headers: { host: 'shop.example', 'x-forwarded-proto': 'https', ...headers } },
+			(answer) => {
+				answer.resume();
+				done({ status: String(answer.statusCode), ...answer.headers });
+			},
+		)
+			.once('error', fail)
+			.end();
+	});
+
+test('a redirect to a page of this site names only the path, so behind a proxy it stays on https', async () => {
+	expect(await behindProxy('/moved')).toMatchObject({ status: '303', location: '/orders/7' });
+	expect(await behindProxy('/old-orders')).toMatchObject({
+		status: '302',
+		location: '/orders/7?from=old#top',
+	});
+	const leave = (to: string, headers?: Record<string, string>) =>
+		behindProxy(`/api/leave?to=${encodeURIComponent(to)}`, 'POST', headers);
+	expect(await leave('/orders/7')).toMatchObject({ status: '303', location: '/orders/7' });
+	expect(await leave('/orders/7', { [IN_PLACE_REQUEST_HEADER]: '1' })).toMatchObject({
+		status: '200',
+		[IN_PLACE_LOCATION_HEADER]: '/orders/7',
+	});
+	for (const kept of [
+		'https://pay.example/checkout?order=7',
+		'https://shop.example/orders/7',
+		'http://shop.example//pay.example/',
+	])
+		expect(await leave(kept)).toMatchObject({ status: '303', location: kept });
 });
 
 test('a page whose status depends on a value that fails to load answers 500', async () => {
@@ -284,10 +348,24 @@ export default function Leak({ http }: PageProps) @{
 }, 240_000);
 
 test('the page the docs open with builds and loads what its address names', async () => {
-	expect([...(await docsAppFiles()).keys()]).toEqual(['pages/teas/[name].tsui']);
+	expect([...(await docsAppFiles()).keys()]).toEqual([
+		'pages/teas/[name].tsui',
+		'server/teas.ts',
+	]);
 	const html = await (await fetch(`${origin}/teas/green`)).text();
 	expect(html.replace(/<!--.*?-->/g, '')).toContain('2 minutes at 80°C');
 	expect(html).toContain('href="/teas/builders"');
+});
+
+test("the docs' server file loads for its page, and no file the browser can ask for holds it", async () => {
+	const html = await (await fetch(`${origin}/all-teas`)).text();
+	expect(html.replace(/<!--.*?-->/g, '')).toContain('<p>2 teas</p>');
+	const scripts = (await readdir(publicDir, { recursive: true })).filter((file) =>
+		file.endsWith('.js'),
+	);
+	expect(scripts.length).toBeGreaterThan(0);
+	for (const file of scripts)
+		expect(await readFile(join(publicDir, file), 'utf8'), file).not.toContain('teas.json');
 });
 
 test("a page that loads through a signed-in session keeps the visitor's cookie on both sides", async () => {

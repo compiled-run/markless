@@ -57,7 +57,7 @@ test('the dev server refuses the module that imports Node', async () => {
 		root: fixture,
 		configFile: join(fixture, 'vite.config.ts'),
 		logLevel: 'silent',
-		server: { middlewareMode: true, ws: false },
+		server: { middlewareMode: true, ws: false, watch: null },
 		optimizeDeps: { noDiscovery: true, include: [] },
 	});
 	try {

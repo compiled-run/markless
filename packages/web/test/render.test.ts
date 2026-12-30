@@ -1842,7 +1842,7 @@ export default function CaptureSlotNested() @{
 				['component-edge:1', 'component-edge:0'],
 				['component-edge:2', 'component-edge:0'],
 			]);
-			expect(records.map((record) => record.hostNodeId)).toEqual(['c0:c0:h0', 'c1:c0:h0']);
+			expect(records.map((record) => record.hostNodeId)).toEqual(['c1:c0:h0', 'c2:c0:h0']);
 			const recordSymbolIds = records.map((record) => record.symbolIds[0]);
 
 			const buttons = descendants(output.root, 'BUTTON');
@@ -3163,7 +3163,7 @@ test('renderToString emits the resumer for keyed-repeat row events', async () =>
 	expect(html).toContain('data-async-resumer');
 	// The page facts name the row event types, so the boot forwards unmatched
 	// events of those types without a record.
-	expect(html).toContain('[["click"],["click"],0]');
+	expect(html).toContain('[["click"],["click"],28]');
 	expect(html).toContain('eventRecord: null');
 });
 
@@ -3230,7 +3230,7 @@ test('renderToString selects the policy-capable resumer for a row-borne sync pol
 
 	expect(html).toContain('__MARKLESS_INLINE_SYNC_POLICY__=true');
 	// The row policy reads the graph, so the graph-capable flavour is the one owed.
-	expect(html).toContain('__MARKLESS_INLINE_GRAPH_SYNC_POLICY__=true');
+	expect(html).toContain('function createGraphGuard(');
 });
 
 test('renderToString keeps the policy-free resumer when no row carries a sync policy', async () => {
@@ -3264,7 +3264,7 @@ test('renderToString keeps the policy-free resumer when no row carries a sync po
 	);
 
 	expect(html).toContain('__MARKLESS_INLINE_SYNC_POLICY__=false');
-	expect(html).toContain('__MARKLESS_INLINE_GRAPH_SYNC_POLICY__=false');
+	expect(html).not.toContain('function createGraphGuard(');
 });
 
 test('renderToString emits the resumer for keyed-repeat row events in a served async arm', async () => {
@@ -3321,7 +3321,7 @@ test('renderToString emits the resumer for keyed-repeat row events in a served a
 
 	expect(html).toContain('data-async-resumer');
 	// Rows inside a served arm name their event types in the page facts, scoped to the arm.
-	expect(html).toContain('[["click"],["click"],2]');
+	expect(html).toContain('[["click"],["click"],30]');
 });
 
 test('renderToString emits ordered modulepreload links before interactive payload startup', async () => {
@@ -3522,7 +3522,7 @@ test('renderToString uses the compiled resumer mode when logging metadata is omi
 	});
 
 	expect(extractResumerSource(html)).toBe(
-		'globalThis.__compiledEventResumer = [["click"],[],0];',
+		'globalThis.__compiledEventResumer = [["click"],[],12];',
 	);
 });
 
@@ -3844,7 +3844,7 @@ test('renderToString marks the typed event-only fallback for sync-policy removal
 	const resumerSource = extractResumerSource(html);
 
 	expect(resumerSource).toContain('const __MARKLESS_INLINE_SYNC_POLICY__=false;');
-	expect(resumerSource).toContain('const __MARKLESS_INLINE_GRAPH_SYNC_POLICY__=false;');
+	expect(resumerSource).not.toContain('Guard(');
 });
 
 test('renderToString inline event resumer runs sync policy before importing resume module', async () => {
@@ -4216,10 +4216,10 @@ test('renderToString emits graph sync-policy inline runtime once for repeated pa
 	const inlineSources = extractAllResumerSources(documentHtml).join('\n');
 
 	expect(
-		inlineSources.match(/const __MARKLESS_INLINE_SHARED_GRAPH_POLICY__=true;/g),
+		inlineSources.match(/if \(true\) \{\s*const shared/g),
 	).toHaveLength(1);
 	expect(
-		inlineSources.match(/const __MARKLESS_INLINE_SHARED_GRAPH_POLICY__=false;/g),
+		inlineSources.match(/if \(false\) \{\s*const shared/g),
 	).toHaveLength(2);
 });
 

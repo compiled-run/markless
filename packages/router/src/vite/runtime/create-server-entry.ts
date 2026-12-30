@@ -1,3 +1,4 @@
+import { joinURL, withoutBase } from 'ufo';
 import type { PageProps } from '../../index.ts';
 import {
 	LINK_ATTRIBUTE,
@@ -14,6 +15,7 @@ import {
 } from '../../route-dom.ts';
 import {
 	buildRouteManifestFromFileIds,
+	manifestUnderBase,
 	matchRouteManifest,
 	normalizeRouteFileId,
 } from '../../route-manifest.ts';
@@ -61,14 +63,16 @@ import {
 	PROTOCOL_VARY_TEXT,
 } from '@markless/web/fns/keep-parts';
 import {
+	BROWSER_GLOBAL_CODE,
 	MARKLESS_DEV_STALE_CODE_PROPERTY,
 	MARKLESS_DEV_ERROR_EVENT,
-	normalizeMarklessDevError,
+	explainMarklessDevError,
 	renderMarklessDevErrorDocument,
+	type DevErrorPlace,
 } from '@markless/bundler/dev-error';
 import { __marklessDebugBootstrapSource } from '../../../../web/src/debug-channel.ts';
 import { renderPageValues } from '../../../../web/src/render-page-values.ts';
-import { PAGE_BUILD_ATTRIBUTE, type PageValues } from '@markless/web/fns/page-values-protocol';
+import { PAGE_BUILD_ATTRIBUTE, PAGE_VALUES_PATH_PREFIX, type PageValues } from '@markless/web/fns/page-values-protocol';
 import { HELD_REFERENCES, HELD_TEXTS_ATTRIBUTE, HELD_TEXTS_HEADER } from '@markless/web/held-script';
 import { appendModulePreloads, listenForLinkIntent } from '../link-intent.ts';
 import {
@@ -130,6 +134,7 @@ import {
 	type PrefetchPolicy,
 	type RouterPrefetch,
 } from '../prefetch-policy.ts';
+import { NOT_FOUND_FILE } from '../not-found-file.ts';
 
 // Nitro marks each request its prerenderer makes with this header.
 const NITRO_PRERENDER_HEADER = 'x-nitro-prerender';
@@ -137,8 +142,12 @@ export interface ServerEntryOptions {
 	readonly dev?: boolean;
 	// In development, the app's folder: an error page names the reader's own line of it.
 	readonly root?: string;
+	// In development, the browser's own global that the app's code reads at a place.
+	readonly browserGlobalAt?: (place: DevErrorPlace) => Promise<string | undefined>;
 	// The app's public base path; the shared link bridge module sits under it.
 	readonly base?: string;
+	// The folder of the site the pages and endpoints answer in, Nitro's `baseURL`.
+	readonly pagesBase?: string;
 	readonly navigationEntryPath?: string;
 	// When links are fetched before their click; false fetches nothing early, and links still navigate.
 	readonly prefetch?: RouterPrefetch;
@@ -246,6 +255,7 @@ const DOCUMENT_CHILDREN_PLACEHOLDER = '__markless_router_document_children__';
 export type LinkBridgeOptions = Pick<
 	ServerEntryOptions,
 	| 'base'
+	| 'pagesBase'
 	| 'navigationEntryPath'
 	| 'prefetch'
 	| 'documentNavigation'
@@ -266,6 +276,9 @@ export type LinkBridgeOptions = Pick<
 	readonly debug?: boolean;
 };
 
+const pagesOf = ({ routeFileIds, pagesBase = '/' }: Pick<ServerEntryOptions, 'routeFileIds' | 'pagesBase'>) =>
+	manifestUnderBase(buildRouteManifestFromFileIds(routeFileIds), pagesBase);
+
 function fragmentBridgeFor(
 	options: LinkBridgeOptions,
 	manifest: ReturnType<typeof buildRouteManifestFromFileIds>,
@@ -282,6 +295,8 @@ function fragmentBridgeFor(
 				prefetch: prefetchPolicy(options.prefetch),
 				headTexts: options.headTexts ?? true,
 				records: options.records ?? true,
+				requestPrefix: joinURL(options.pagesBase ?? '/', FRAGMENT_PATH_PREFIX),
+				endpointPrefix: joinURL(options.pagesBase ?? '/', API_PATHNAME_PREFIX),
 				pages: manifest.routes.map((route) => route.pathname.replace(/:[^/]+/g, ':')),
 			}
 		: undefined;
@@ -290,7 +305,7 @@ function fragmentBridgeFor(
 /** The link bridge modules a built app's pages import; the build writes them as static client files. */
 export function routerLinkBridgeModules(
 	options: LinkBridgeOptions,
-	manifest = buildRouteManifestFromFileIds(options.routeFileIds),
+	manifest = pagesOf(options),
 ): LinkBridgeFiles | undefined {
 	if (!options.navigationEntryPath) return undefined;
 	const fragmentBridge = fragmentBridgeFor(options, manifest);
@@ -306,8 +321,13 @@ export function routerLinkBridgeModules(
 
 export function createServerEntry(options: ServerEntryOptions) {
 	installKeepParts();
-	const manifest = buildRouteManifestFromFileIds(options.routeFileIds);
+	const manifest = pagesOf(options);
 	assertCurrentRouteAssets(options);
+	const pagesBase = options.pagesBase ?? '/';
+	const fragmentPrefix = joinURL(pagesBase, FRAGMENT_PATH_PREFIX);
+	const valuesPrefix = joinURL(pagesBase, PAGE_VALUES_PATH_PREFIX);
+	const isEndpointPathname = (pathname: string) =>
+		isNitroApiPathname(withoutBase(pathname, pagesBase));
 	const fragmentBridge = fragmentBridgeFor(options, manifest);
 	const fragmentNavigation = fragmentBridge !== undefined;
 	const linkBridgeModules =
@@ -361,17 +381,22 @@ export function createServerEntry(options: ServerEntryOptions) {
 
 	async function fetch(request: Request): Promise<Response> {
 		const requestUrl = new URL(request.url);
-		const fragmentUrl = fragmentNavigation ? fragmentPageUrl(requestUrl) : undefined;
+		const fragmentUrl = fragmentNavigation ? fragmentPageUrl(requestUrl, fragmentPrefix) : undefined;
 		const fragment = fragmentUrl !== undefined;
-		const values = valuesAddress(requestUrl);
-		if (values && !asksForValues(request)) return visitPage(values.page);
+		const values = valuesAddress(requestUrl, valuesPrefix);
+		if (values && !asksForValues(request, valuesPrefix)) return visitPage(values.page);
 		const url = values?.page ?? fragmentUrl ?? requestUrl;
 		if (requestFailed(request)) return renderErrorPage(url, fragment, request);
-		const match = matchRouteManifest(url.pathname, manifest);
+		// A page such as `[slug].tsui` would answer for the file itself.
+		const notFoundFile =
+			manifest.statusPages.notFound !== undefined &&
+			url.pathname.endsWith(NOT_FOUND_FILE) &&
+			request.headers.has(NITRO_PRERENDER_HEADER);
+		const match = notFoundFile ? undefined : matchRouteManifest(url.pathname, manifest);
 		// Under the endpoint prefix only a page file in pages/api/ answers; a root catch-all never does.
 		if (
-			isNitroApiPathname(url.pathname) &&
-			!(match && isNitroApiPathname(match.route.pathname))
+			isEndpointPathname(url.pathname) &&
+			!(match && isEndpointPathname(match.route.pathname))
 		) {
 			return new Response('Not found', createPageHttp(request, url).commit(404, {}));
 		}
@@ -390,7 +415,7 @@ export function createServerEntry(options: ServerEntryOptions) {
 			return await renderPage(url, match.route.file, match.params, 200, fragment, request);
 		} catch (error) {
 			// Surface the stack: a silent 500 hid the async-renderSsr break.
-			console.error('[markless-router] page render failed:', error);
+			console.error(`[markless-router] page render failed on ${url.pathname}:`, error);
 			if (options.dev) {
 				return renderDevelopmentError(url, error);
 			}
@@ -417,7 +442,7 @@ export function createServerEntry(options: ServerEntryOptions) {
 		}
 	}
 
-	// Every failed load reaches the log once; in dev, one no @catch shows is also kept for the error page.
+	// Every failed load reaches the log once, without the query, which can hold a token; in dev, one no @catch shows is also kept for the error page.
 	function watchLoads(url: URL) {
 		const logged = new Set<unknown>();
 		let uncaught: { readonly error: unknown } | undefined;
@@ -426,7 +451,7 @@ export function createServerEntry(options: ServerEntryOptions) {
 				loadFailed(error: unknown) {
 					if (logged.has(error)) return;
 					logged.add(error);
-					console.error(`[markless-router] a load failed on ${url.pathname}${url.search}:`, error);
+					console.error(`[markless-router] a load failed on ${url.pathname}:`, error);
 				},
 				loadUncaught(error: unknown) {
 					if (options.dev) uncaught ??= { error };
@@ -440,24 +465,32 @@ export function createServerEntry(options: ServerEntryOptions) {
 		};
 	}
 
-	function developmentErrorPayload(url: URL, error: unknown) {
-		return normalizeMarklessDevError(error, {
+	async function developmentErrorPayload(url: URL, error: unknown) {
+		const payload = await explainMarklessDevError(error, {
 			id: `navigation:${url.pathname}`,
 			root: options.root,
+			browserGlobalAt: options.browserGlobalAt,
 		});
+		// The terminal has shown the thrown error alone.
+		const [primary] = payload.diagnostics;
+		if (primary?.code === BROWSER_GLOBAL_CODE)
+			console.error(
+				`${primary.code}: ${primary.message} (${primary.filename}:${primary.line}:${primary.column})\n${primary.why}\n${primary.suggestion}\n${primary.docsUrl}`,
+			);
+		return payload;
 	}
 
-	function developmentErrorScript(url: URL, error: unknown): string {
-		return `<script>window.__MARKLESS_DEV_ERROR__=${escapeScriptJson(developmentErrorPayload(url, error))};dispatchEvent(new Event(${JSON.stringify(MARKLESS_DEV_ERROR_EVENT)}))</script>`;
+	async function developmentErrorScript(url: URL, error: unknown): Promise<string> {
+		return `<script>window.__MARKLESS_DEV_ERROR__=${escapeScriptJson(await developmentErrorPayload(url, error))};dispatchEvent(new Event(${JSON.stringify(MARKLESS_DEV_ERROR_EVENT)}))</script>`;
 	}
 
-	function renderDevelopmentError(url: URL, error: unknown): Response {
+	async function renderDevelopmentError(url: URL, error: unknown): Promise<Response> {
 		const headers = {
 			'cache-control': 'no-store',
 			'content-type': 'text/html;charset=utf-8',
 		};
 		try {
-			return new Response(renderMarklessDevErrorDocument(developmentErrorPayload(url, error)), {
+			return new Response(renderMarklessDevErrorDocument(await developmentErrorPayload(url, error)), {
 				status: 500,
 				headers,
 			});
@@ -526,7 +559,7 @@ export function createServerEntry(options: ServerEntryOptions) {
 			status,
 		};
 		const loads = watchLoads(url);
-		const values = valuesAddress(new URL(request.url));
+		const values = valuesAddress(new URL(request.url), valuesPrefix);
 		if (values) {
 			const renderSsr = pageModule.default?.renderSsr ?? pageModule.marklessRenderSsr;
 			const graphNodeIds = askedGraphNodeIds(values.names);
@@ -565,6 +598,7 @@ export function createServerEntry(options: ServerEntryOptions) {
 				: documentLoads
 					? options.routeSsrModulePreloads
 					: options.routeModulePreloads;
+		const pagePreloads = (fragment ? arrivalPreloads(options) : options.routeSsrModulePreloads)?.[file];
 		const pageArtifact = routedPageArtifact(
 			renderSsr,
 			baseArtifact,
@@ -611,6 +645,7 @@ export function createServerEntry(options: ServerEntryOptions) {
 			options.fragmentSwapModules && {
 				modules: options.fragmentSwapModules,
 				source: options.fragmentPressSource ?? fetchSwapModulesAtPress.toString(),
+				preloaded: pagePreloads?.map((preload) => (typeof preload === 'string' ? preload : preload.href)),
 			},
 			fragment ? undefined : options.routeIdleModulePreloads?.[file],
 			fragment || !options.routeIdleFiles?.[file]
@@ -665,9 +700,7 @@ export function createServerEntry(options: ServerEntryOptions) {
 			resumeModuleUrl: options.resumeEntryPath ?? baseArtifact?.resumeModuleUrl,
 			modulePreloads: (html: string, resumes: boolean) =>
 				landingModulePreloads(
-					resumes
-						? (fragment ? arrivalPreloads(options) : options.routeSsrModulePreloads)?.[file]
-						: undefined,
+					resumes ? pagePreloads : undefined,
 					linkBridges?.[html.includes('href="#/') ? 1 : 0],
 				),
 		};
@@ -752,7 +785,7 @@ export function createServerEntry(options: ServerEntryOptions) {
 					for await (const chunk of stream.appends()) {
 						if (cancelled) return;
 						const late = loads.takeUncaught();
-						const shown = late ? developmentErrorScript(url, late.error) : '';
+						const shown = late ? await developmentErrorScript(url, late.error) : '';
 						controller.enqueue(encoder.encode(chunk + shown + appendEnd));
 					}
 				} catch (error) {
@@ -957,7 +990,12 @@ function routedPageArtifact(
 	};
 }
 
-type SwapModulesAtPress = { readonly modules: FragmentSwapModules; readonly source: string };
+type SwapModulesAtPress = {
+	readonly modules: FragmentSwapModules;
+	readonly source: string;
+	// What the page loads anyway: a page that keeps state preloads the runtime the swap modules import.
+	readonly preloaded?: readonly string[] | undefined;
+};
 
 function updateQueryInPlaceScript(options: ServerEntryOptions): string {
 	const args = [
@@ -980,6 +1018,7 @@ function swapModulesAtPress(output: RenderOutput, swap: SwapModulesAtPress): str
 			: []),
 		...((output as { readonly keptState?: true }).keptState ? kept : []),
 	]);
+	for (const file of swap.preloaded ?? []) files.delete(file);
 	if (files.size === 0) return '';
 	return `<script type="application/json" ${SWAP_MODULES_SCRIPT_ATTRIBUTE}>${escapeScriptJson([...files])}</script><script>(${swap.source})(document,${JSON.stringify(SWAP_MODULES_SCRIPT_ATTRIBUTE)},${FRAGMENT_HOVER_DWELL_MS})</script>`;
 }
@@ -1447,7 +1486,7 @@ function linkBridgeBody(
 	const fragmentNavigation = fragment !== undefined;
 	const fragmentSource = fragment
 		? `
-(${fragment.source})(d,()=>${JSON.stringify(LINK_ATTRIBUTE)},${JSON.stringify(REPLACE_ATTRIBUTE)},${JSON.stringify(LINK_TABLE_SCRIPT_ATTRIBUTE)},(href)=>import(href),${'runPath' in page && page.runPath ? `()=>import(${JSON.stringify(page.runPath)}).then((m)=>m.default)` : `()=>Promise.resolve(${boundFragmentRun(fragment, documentLoads)})`},()=>(${prefetches(fragment.prefetch) ? escapeScriptJson({ code: [fragment.entry, ...fragment.entryImports], intent: fragment.prefetch.levels[0], heldTexts: [HELD_TEXTS_ATTRIBUTE, HELD_TEXTS_HEADER], hoverDwellMs: FRAGMENT_HOVER_DWELL_MS, requestPrefix: FRAGMENT_PATH_PREFIX, prefetchAttribute: PREFETCH_ATTRIBUTE, idleBytesPerSecond: FRAGMENT_IDLE_BYTES_PER_SECOND, idleMeasuredBytes: FRAGMENT_IDLE_MEASURED_BYTES }) : 'null'}),${MARKLESS_NAV_SETTLE_DEADLINE_MS},${FRAGMENT_IDLE_BYTES_PER_SECOND}${inline ? `,${checkBridgeMove.toString()}` : ''});`
+(${fragment.source})(d,()=>${JSON.stringify(LINK_ATTRIBUTE)},${JSON.stringify(REPLACE_ATTRIBUTE)},${JSON.stringify(LINK_TABLE_SCRIPT_ATTRIBUTE)},(href)=>import(href),${'runPath' in page && page.runPath ? `()=>import(${JSON.stringify(page.runPath)}).then((m)=>m.default)` : `()=>Promise.resolve(${boundFragmentRun(fragment, documentLoads)})`},()=>(${prefetches(fragment.prefetch) ? escapeScriptJson({ code: [fragment.entry, ...fragment.entryImports], intent: fragment.prefetch.levels[0], heldTexts: [HELD_TEXTS_ATTRIBUTE, HELD_TEXTS_HEADER], hoverDwellMs: FRAGMENT_HOVER_DWELL_MS, requestPrefix: fragment.requestPrefix, prefetchAttribute: PREFETCH_ATTRIBUTE, idleBytesPerSecond: FRAGMENT_IDLE_BYTES_PER_SECOND, idleMeasuredBytes: FRAGMENT_IDLE_MEASURED_BYTES }) : 'null'}),${MARKLESS_NAV_SETTLE_DEADLINE_MS},${FRAGMENT_IDLE_BYTES_PER_SECOND}${inline ? `,${checkBridgeMove.toString()}` : ''});`
 		: '';
 	const indexed =
 		!fragmentNavigation && linkIntent
@@ -1661,6 +1700,8 @@ interface FragmentBridge {
 	readonly prefetch: PrefetchPolicy;
 	readonly headTexts: boolean;
 	readonly records: boolean;
+	readonly requestPrefix: string;
+	readonly endpointPrefix: string;
 	readonly pages: readonly string[];
 }
 
@@ -1726,7 +1767,7 @@ function fragmentConfig(
 		pendingDeadlineMs: MARKLESS_NAV_SETTLE_DEADLINE_MS,
 		swapDeadlineMs: MARKLESS_NAV_SWAP_DEADLINE_MS,
 		renderedEvent: MARKLESS_ROUTER_RENDERED_EVENT,
-		requestPrefix: FRAGMENT_PATH_PREFIX,
+		requestPrefix: fragment.requestPrefix,
 		regionEndMarker: FRAGMENT_REGION_END,
 		appendMarker: FRAGMENT_APPEND_END,
 		pageEndComment: PROTOCOL_CONTAINER_END_COMMENT,
@@ -1749,7 +1790,7 @@ function fragmentConfig(
 		prefetchMarks: PREFETCH_MARKS,
 		strictMoves: false,
 		prefetchOn: fragment.prefetch.levels,
-		endpointPrefixes: [API_PATHNAME_PREFIX],
+		endpointPrefixes: [fragment.endpointPrefix],
 		idleFragments: FRAGMENT_IDLE_FRAGMENTS,
 		idleFragmentBytes: FRAGMENT_IDLE_FRAGMENT_BYTES,
 		idleFragmentDecodedBytes: FRAGMENT_IDLE_FRAGMENT_DECODED_BYTES,

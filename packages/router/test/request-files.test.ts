@@ -138,6 +138,13 @@ export default cachedEndpointHandler(handler, cache);
 import { middlewareHandler } from "@markless/router/vite/runtime/request-handler";
 export default middlewareHandler(handler);
 `);
+	expect(
+		requestHandlerModuleSource(
+			parseRequestFile('middleware/01.auth.ts', 'export default (http) => {};'),
+			'/app/middleware/01.auth.ts',
+			'/shop/',
+		),
+	).toContain('middlewareHandler(handler, "/shop/_markless/values")');
 	// A file the router cannot wrap, such as one exporting a ready Nitro handler, is served as it is.
 	expect(handlerModule('api/raw.ts', 'export default defineHandler(() => "raw");')).toBe(
 		'export { default } from "/app/api/raw.ts";\n',

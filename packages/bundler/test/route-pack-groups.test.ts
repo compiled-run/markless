@@ -8,6 +8,7 @@ import { pathToFileURL } from 'node:url';
 import {
 	isMarklessDeferredPack,
 	isMarklessNavigationPack,
+	isRevealPack,
 	isStartupPack,
 	lazyStartupPackName,
 	packOfPiece,
@@ -476,6 +477,20 @@ test("a closed arm's templates get a navigation pack of their own, apart from re
 test("a closed arm's templates too small for a file of their own stay in the landing pack", async () => {
 	const groups = await planRoutePackGroups(revealInput(200));
 	expect(isStartupPack(groups.get('a-arm')!)).toBe(true);
+});
+
+test('what a part drawn later needs keeps a file of its own while some page can wait for it, although another lands with it', async () => {
+	const input = revealInput(200);
+	const [a, b] = input.closures;
+	const modules = new Map(input.modules).set('b', { ...input.modules.get('b')!, dynamicDependencies: [...(input.modules.get('b')!.dynamicDependencies ?? []), 'a-arm'] });
+	const needing = (route: typeof a) => ({ ...route!, consumers: [...route!.consumers, { key: 'action:open', kind: 'action' as const, modules: ['a-arm'] }] });
+	const packs = async (closures: typeof input.closures) =>
+		(await planRoutePackGroups({ ...input, modules, closures, partModules: new Set(['a-arm']) })).get('a-arm')!;
+	for (const pack of [await packs([a!, b!]), await packs([a!, needing(b)])]) {
+		expect(isRevealPack(pack)).toBe(true);
+		expect(isMarklessNavigationPack(pack)).toBe(false);
+	}
+	expect(isRevealPack(await packs([needing(a), needing(b)]))).toBe(false);
 });
 
 // Gzip stand-in: the arm alone is 4000 B and adds `saving` bytes to the landing code it sits beside; `chrome`,

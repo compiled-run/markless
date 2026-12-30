@@ -19,6 +19,7 @@ import {
 	type RowMintInput,
 } from './row-mint.ts';
 import { childRootIsOneElement } from './row-range.ts';
+import { slotsInWriteOrder } from './select-value-order.ts';
 import { elementAddress } from './semantic-graph/projection-placement.ts';
 
 type RowTemplate = NonNullable<
@@ -66,7 +67,7 @@ export const drawsRowArms = (row: {
 	row.rowTemplate?.branchSlots?.some((branch: BranchSlot) => branch.drawnArms) === true;
 
 /** The row chunk without its nested lists, whose own records build their rows once the row is wired. */
-const LISTLESS = ':own';
+export const LISTLESS = ':own';
 
 /** A row the browser renders whole, refused when something wired or live in it has no place a live row can be counted to. */
 export function planRowChunk(input: RowChunkPlanInput): RowChunkPlan | null {
@@ -281,7 +282,7 @@ function liveContent(
 	const textSlots: Array<NonNullable<LiveSlots['textSlots']>[number]> = [];
 	const attributeSlots: Array<NonNullable<LiveSlots['attributeSlots']>[number]> = [];
 	let holdsNestedList = false;
-	for (const slot of chunk.slots) {
+	for (const slot of slotsInWriteOrder(chunk)) {
 		if (slot.kind === 'text' || slot.kind === 'attribute') {
 			if (slot.kind === 'attribute' && slot.selectedOption) continue;
 			const value =

@@ -11,23 +11,25 @@ export const entry: ErrorEntry = {
 	description: 'An import names a file that is not there.',
 	printed: [
 		'MARKLESS_IMPORT_NOT_FOUND: The import <specifier> leads to no file.',
-		'There is no file <resolve>.',
+		'There is no file <path>.',
+		'Correct the import, or install the package it names.',
 		'https://markless.dev/errors/MARKLESS_IMPORT_NOT_FOUND',
 	],
 	structured: true,
-	why: 'There is no file <resolve>.',
+	why: 'There is no file <path>.',
+	suggestion: 'Correct the import, or install the package it names.',
 	guide: {
 		summary: 'An import names a file that is not there.',
 		what: [
 			{
 				id: 's0',
-				text: 'A file imports another file of the project by a path that leads to no file. The message names the importing file, the line and, when one is close, the file you may have meant.',
+				text: 'A file imports or re-exports another file of the project by a path that leads to no file. The message names the importing file, the line and, when one is close, the file you may have meant. An import by a package name, a Vite alias or a tsconfig path is named the same way; when nothing says which file it stands for, the message only says that it leads nowhere.',
 			},
 		],
 		how: [
 			{
 				id: 's0',
-				text: 'Correct the path in the import. An import of a ',
+				text: 'Correct the path in the import, or install the package it names. An import of a ',
 			},
 			{
 				id: 's1',

@@ -348,6 +348,12 @@ const item = computed(() => items[picked.id]);
   arrives (open: start pending, or take the value when it lands). Derive with
   `computed()` and read it inside the `@try`, or keep only the user's edits in
   state and show `computed(() => edited ?? rows)`.
+- A `const` in a component body that names a part of an async computed
+  (`const entry = loaded.entry`, `const { entry } = loaded`) is another name
+  for that part, so it may be written above the `@try` that shows it. A
+  constant worked out from one (`loaded.entry.title.trim()`) fails the compile
+  with `MARKLESS_ASYNC_BOUNDARY_REQUIRED`, because the body runs before the
+  value arrives; write it as a `computed()`.
 - An async computed that no `@try` in its file shows, directly or through
   another computed, never runs. Handing it to a child component outside
   `@try`, or reading it in an event handler, is therefore the same
@@ -681,10 +687,25 @@ in a component body or in a `shared()` factory; all follow the same contract.
   that is longer than a cookie can carry, reads as absent and the fallback
   renders. Accepted values are escaped like any rendered string in HTML and
   attributes, and are embedded in startup scripts only as script-safe JSON.
-- **Writes persist to both stores.** When the value changes in the browser the
-  runtime writes the cookie (`path=/`, a 400-day `max-age`, `SameSite=Lax`,
-  `Secure` on https), `localStorage` under the key, and the `<html>` data
-  attribute the head script sets.
+- **Writes persist to `localStorage`, and to the cookie while it fits.** When
+  the value changes in the browser the runtime writes `localStorage` under the
+  key, the cookie (`path=/`, a 400-day `max-age`, `SameSite=Lax`, `Secure` on
+  https), and the `<html>` data attribute the head script sets.
+- **All storage cookies together stay within 4,000 bytes**
+  (`STORAGE_COOKIES_LIMIT`), names, separators and URI encoding counted. The
+  shortest `Cookie` line a supported host accepts is 8,192 bytes (nginx's
+  default `large_client_header_buffers`, Heroku's router); the limit leaves
+  room there for one app cookie of the 4,096 bytes a browser allows. A write
+  that would pass the limit removes the largest storage cookies whose value
+  `localStorage` also holds, the written one included, so small values keep
+  theirs. A cookie that is the only copy of its value is never removed. The
+  head script does the same when a page opens with cookies past the limit.
+- **`localStorage` is read first, the cookie only when it has no value.** An
+  older cookie therefore never replaces a value too big for one. When
+  `localStorage` refuses a write that the cookie can hold, the older item is
+  removed from it so the cookie is read; when neither can hold it, the value
+  stays on screen and the last saved one stays saved. Development warns in the
+  console for both.
 - **A response rendered from storage is private to the visitor.** When a routed
   page renders any storage cell, the router answers with
   `Cache-Control: private` and adds `cookie` to `Vary`: `private` keeps shared
@@ -714,7 +735,7 @@ in a component body or in a `shared()` factory; all follow the same contract.
   tests name, plus once for any other value when the fallback is one of them,
   and keeps the arm and the page's resume records for each. The page's head
   carries one small script and that data, after the script that reads the
-  saved values (cookie first, then `localStorage`). While the HTML is parsed it
+  saved values (`localStorage` first, then the cookie). While the HTML is parsed it
   writes each attribute as its element arrives, writes text once its element
   has closed (hiding just that element until then), swaps in the arm the saved
   value shows, and replaces the page's state and view records with the ones a
@@ -742,13 +763,14 @@ in a component body or in a `shared()` factory; all follow the same contract.
   in no spot needs neither.
 - **A page rendered per visit is unchanged.** The request's cookie already
   rendered the saved value, so it carries no fill-in script; a visitor whose
-  value is only in `localStorage` gets the idle correction above.
+  value is only in `localStorage`, as one too big for the cookies is, sees the
+  fallback until the idle correction above.
 - **A client-side navigation into a page built ahead of time** commits the
   fetched page as served (the fallback) and corrects it after the runtime
   wakes; filling in its spots before the swap is not built yet.
 - **A client render reads the saved value as it renders.** `render(App, {
   target })` in the browser reads each storage cell's saved value the way the
-  head script does (cookie first, then `localStorage`), renders with it, and
+  head script does (`localStorage` first, then the cookie), renders with it, and
   sets the `<html>` data attribute, so the first paint and everything derived
   from the value are right with no runtime start. A component with storage
   cells always renders through the full runtime, which saves its writes.
@@ -772,7 +794,7 @@ props, spots in other modules), with nothing written by the author.
   changes `localStorage` (it writes back the value already there, which the
   platform ignores), so tabs cannot echo or ping-pong, and the tab that wrote
   never reacts to its own write. Once the writes stop, every tab, the cookie
-  and `localStorage` hold the same value. Removing a key from `localStorage`
+  (when it has one) and `localStorage` hold the same value. Removing a key from `localStorage`
   by hand (or clearing it) is not a change: open tabs keep their value and
   the next write saves it again.
 - **A tab not yet running its runtime** (a prerendered page nobody has
@@ -1102,9 +1124,16 @@ inside one `.tsui` module:
   with `authClient` imported beside the definition works from any page. When
   the calling file binds that name to something else, one module cannot hold
   both, and the compile fails with `MARKLESS_SHARED_METHOD_CROSS_MODULE`; it
-  also fails for a module-scope value that can change (a `let`, or a `const`
-  holding an object), because a copy in each handler module would give every
-  handler its own.
+  also fails for a module-scope value that can change, because a copy in each
+  handler module would give every handler its own. A `let` can change. A `const`
+  list, object, `Set` or `Map` travels when it is written out from fixed values
+  and no code of its file changes it, or hands it to code that may. Putting the
+  list, or an object in it, in state counts as handing it on: state keeps the
+  value itself, so a later write to that state would change the constant. Store
+  a copy (`[...names]`, `{ ...entry }`); a start value in `state({ ... })` is
+  copied for each page already. A value the file makes while it loads
+  (`names.map(...)`, `[Math.random()]`) does not travel
+  (`packages/compiler/test/cross-module-shared-method.test.ts`).
 - **A factory is written like any other function.** Its functions and its
   constant data (written-out values, arrays and objects, and expressions over
   those and over the file's own constants) travel inside each method or computed
@@ -1112,7 +1141,10 @@ inside one `.tsui` module:
   an expression over state, a list or object some code changes) stops the build when
   a method or computed the page runs uses it. A start value of `state()` inside the
   factory stops the build for any plain local of it
-  (`packages/compiler/test/shared-factory-local.test.ts`). It may return one of them by name, a function of the
+  (`packages/compiler/test/shared-factory-local.test.ts`). It may be any other expression over
+  the file's own constants, imports and globals, with functions that have parameters and
+  locals of their own (`[1, 2].map((spot) => ({ spot }))`); each page gets its own copy
+  (`packages/compiler/test/seed-module-const/seed-module-const.test.ts`). It may return one of them by name, a function of the
   file by name, or a local object holding them. A getter, or an expression over
   state in the returned object, is a computed; an expression over nothing that
   changes is a constant. These forms have no meaning a page could follow and stop

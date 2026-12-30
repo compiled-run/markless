@@ -86,8 +86,8 @@ assumed:
 
 ## Error and description
 
-`radiogroup.error` sets `group.invalid = true` from its own component body and the
-group element reads it as `aria-invalid="true"` in both modes, whichever side of
+`radiogroup.error` sets `group.invalid = true` from its own component body for the
+first paint and counts itself while it is in the page; the group element reads it as `aria-invalid="true"` in both modes, whichever side of
 the options the error is written on - the same shape textbox ships. The error and
 description parts bind handles the group names in `aria-describedby`, error
 first, so a reader hears what is wrong before the hint. `aria-required` sits on

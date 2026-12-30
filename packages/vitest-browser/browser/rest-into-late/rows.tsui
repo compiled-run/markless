@@ -1,0 +1,36 @@
+import type { PropsOf } from '@markless/core';
+import { state } from '@markless/core';
+import { Named, Press } from './part.tsui';
+
+function Handed({ shown, ...rest }: PropsOf<'button'> & { shown: boolean }) @{
+	<i>@if (shown) { <Press {...rest}>rest</Press> }</i>
+}
+
+function ByName({ shown, title }: { shown: boolean; title: string }) @{
+	<i>@if (shown) { <Named title={title}>named</Named> }</i>
+}
+
+/** Rows added later, each with a block that holds a list, whose parts take what they show from the page. */
+export default function Rows() @{
+	let tags = state([{ id: 1, label: 'a' }, { id: 2, label: 'b' }]);
+	let items = state([{ id: 1 }]);
+	let log = state<string[]>([]);
+
+	<main>
+		<button type="button" data-add onClick={() => (items = [...items, { id: items.length + 1 }])}>Add</button>
+		<button type="button" data-first onClick={() => (items = [{ id: 9 }, ...items])}>First</button>
+		<button type="button" data-tag onClick={() => (tags = [...tags, { id: 3, label: 'c' }])}>Tag</button>
+		<button type="button" data-name onClick={() => (tags = tags.map((tag) => (tag.id === 1 ? { ...tag, label: 'x' } : tag)))}>Name</button>
+		<output>{log.join(' ')}</output>
+		<ul data-list="named">
+			@for (const item of items; key item.id) {
+				<li>@if (item.id > 0) { <div>@for (const tag of tags; key tag.id) { <ByName shown={true} title={tag.label} /> }</div> }</li>
+			}
+		</ul>
+		<ul data-list="rest">
+			@for (const item of items; key item.id) {
+				<li>@if (item.id > 0) { <div>@for (const tag of tags; key tag.id) { <Handed shown={true} title={tag.label} onClick={() => (log = [...log, tag.label])} /> }</div> }</li>
+			}
+		</ul>
+	</main>
+}

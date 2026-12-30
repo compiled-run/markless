@@ -141,6 +141,7 @@ export function sourceBarrelComponents(
 		transformed.moduleImports,
 		request.ctx.state.moduleLinkArtifacts(request.currentEnvironment),
 		interfaceCompileInput(request.ctx),
+		request.ctx,
 	);
 }
 
@@ -174,6 +175,7 @@ export async function linkTransformChildren(
 			moduleImports,
 			moduleLinkArtifacts,
 			interfaceCompileInput(ctx),
+			ctx,
 			resolvedInterfaceImports,
 		);
 	// A walk run before this one skipped `.tsui` imports; only their re-exports are added to it.
@@ -278,6 +280,7 @@ export async function linkTransformChildren(
 		moduleMetadata,
 		claimedImports,
 		currentEnvironment,
+		claimIdSpelling(ctx.getRoot()).sourceForModuleId,
 	)) {
 		unawaitedSources.add(source);
 	}
@@ -449,6 +452,16 @@ export async function sealWakeAggregate(
 				unawaitedSources: unawaited,
 				...claimIdSpelling(ctx.getRoot()),
 			});
+		const awaitAggregateClaims = async () => {
+			for (const child of await awaitChildClaimPublications(
+				moduleMetadata,
+				aggregateChildren,
+				currentEnvironment,
+				claimIdSpelling(ctx.getRoot()).sourceForModuleId,
+			))
+				unawaited.add(child);
+		};
+		await awaitAggregateClaims();
 		let aggregateLink = aggregateSymbolInputs();
 		let aggregateSymbols = aggregateLink.symbols;
 		for (
@@ -469,6 +482,7 @@ export async function sealWakeAggregate(
 			for (const child of aggregateChildren) {
 				await moduleMetadata.sealSourceSymbolClaims(currentEnvironment, child.source);
 			}
+			await awaitAggregateClaims();
 			aggregateLink = aggregateSymbolInputs();
 			aggregateSymbols = aggregateLink.symbols;
 		}

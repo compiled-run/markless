@@ -33,12 +33,7 @@ export async function primeKeyedRepeatCollections(input: {
 	// An arm's own computeds derive again: a closed instance may have left its value at the node.
 	readonly arm?: ReadonlySet<string>;
 }): Promise<void> {
-	const backing = new Set(
-		input.repeats.flatMap((repeat) =>
-			repeat.collectionGraphNodeId ? [repeat.collectionGraphNodeId] : [],
-		),
-	);
-	if (backing.size === 0) return;
+	const backing = new Set(input.repeats.map((repeat) => repeat.collectionGraphNodeId));
 	for (const record of input.computed ?? []) {
 		if (!backing.has(record.graphNodeId)) continue;
 		const { deriveSymbolId } = record;
@@ -64,6 +59,9 @@ let armRows: typeof import('./resume-repeat-branch-arm.ts') | undefined;
 // Loaded only on a page with a list whose rows are not one element each.
 let rowRanges: typeof import('./fns/served-row-ranges.ts') | undefined;
 declare const __MARKLESS_ROW_BEHAVIORS__: boolean;
+// False when no component in a @for row is handed a value that also reads page state.
+declare const __MARKLESS_ROW_PROP_VALUES__: boolean;
+const rowProps = typeof __MARKLESS_ROW_PROP_VALUES__ === 'undefined' || __MARKLESS_ROW_PROP_VALUES__;
 let rowBehaviors: typeof import('./fns/row-behaviors.ts') | undefined;
 const rowNodes = (row: ResumeRowRoot): ResumeDomNode[] =>
 	row.nodeType === 1 ? [row] : rowRanges!.rowRangeNodes(row);
@@ -120,8 +118,7 @@ export function findRepeatItemByKey(
 	repeat: ResumeKeyedRepeatRecord,
 	key: unknown,
 ): unknown {
-	for (const [index, item] of readKeyedRepeatCollection(graph, repeat).entries())
-		if (Object.is(repeatItemKey(item, repeat, index), key)) return item;
+	return readKeyedRepeatCollection(graph, repeat).find((item, at) => Object.is(repeatItemKey(item, repeat, at), key));
 }
 export function rowLocals(
 	graph: RepeatReadableGraph,
@@ -227,7 +224,8 @@ export function wireKeyedRepeats(
 	for (const repeat of repeats) {
 		const parent = input.elementsByHostId.get(repeat.parentHostNodeId);
 		if (!parent) continue;
-		const items = painted.collections?.get(repeat.id) ?? readKeyedRepeatCollection(input.graph, repeat),
+		const latest = () => readKeyedRepeatCollection(input.graph, repeat),
+			items = painted.collections?.get(repeat.id) ?? latest(),
 			rowRootsByKey = new Map<unknown, ResumeRowRoot>(),
 			served = new Map<unknown, [unknown, number, unknown]>(),
 			slots: RowSlots = {
@@ -258,7 +256,11 @@ export function wireKeyedRepeats(
 		const builds = repeat.rowTemplate ?? repeat.emptyArm ?? repeat.rowComponent,
 			cell = builds ? rowMintCell(input.graph) : undefined;
 		const stale = () => slotReadGroups(repeat).map((reads) => reads.some(painted.moved));
+		let paint: PaintSnapshot['moved'] | undefined;
 		const adopt = (rows: ReadonlyArray<ResumeDomNode>, from: ReadonlyArray<unknown>): void => {
+			// Rows taken over again show the page as it is now.
+			if (rowProps && repeat.rowTemplate?.propSlots)
+				paint = paint ? movedSincePaint(input.graph, [repeat]) : painted.moved;
 			const moved = slots.ready ? stale() : [];
 			rowRootsByKey.clear();
 			slots.values.clear();
@@ -284,8 +286,9 @@ export function wireKeyedRepeats(
 					input,
 					arm,
 					adopt,
-					() => readKeyedRepeatCollection(input.graph, repeat),
-					() => void readyMint()?.then(apply),
+					latest,
+					(): unknown => redraw(),
+					rowRootsByKey,
 				)
 			: undefined;
 		if (!follow) {
@@ -301,12 +304,14 @@ export function wireKeyedRepeats(
 		}
 		if (typeof __MARKLESS_ROW_BEHAVIORS__ === 'undefined' || __MARKLESS_ROW_BEHAVIORS__) rowBehaviors?.sealed(input, repeat);
 		// A DOM property, as __marklessRowLocals: the handle registry's closure stays lean.
-		const onScreen = () => (follow && !follow.showing(rowRootsByKey) ? [] : [...rowRootsByKey.values()]);
+		const hidden = () => follow && !follow.showing(),
+			onScreen = () => (hidden() ? [] : [...rowRootsByKey.values()].filter((row) => !(row as DisposedRepeatRow).__marklessRowParent));
 		const shown = (parent.__marklessRepeatRows ??= new Map()).set(repeat.id, onScreen);
 		input.storeContainerSubscription(() => shown.get(repeat.id) === onScreen && shown.delete(repeat.id));
 		if (!repeat.collectionGraphNodeId || repeat.fixed) continue;
-		const apply = (mint: RowMint | undefined): void => {
-			if (follow && !follow.showing(rowRootsByKey)) return;
+		const place = (mint: RowMint | undefined): void => {
+			// Row code can arrive after a swap kept the parent for the next page.
+			if (hidden() || shown.get(repeat.id) !== onScreen) return;
 			const graph = mint?.shownRowGraph?.(input.graph, repeat, rowSlotReads(repeat)) ?? input.graph;
 			if (!graph) return;
 			applyKeyedRepeatRowOrder(
@@ -318,7 +323,14 @@ export function wireKeyedRepeats(
 				mint,
 				registerRowEvents,
 				slots,
-				follow?.end(),
+				follow?.end(mint),
+			);
+		};
+		// Past the handler's writes: a row its item did not come back to is let go.
+		const apply = (mint: RowMint | undefined): void => {
+			place(mint);
+			mint?.letGoRows(repeat, rowRootsByKey, slots.values, (rowKeys) =>
+				asyncPlanes.dropRows?.(input.graph, repeat.id, (repeat as RowScopedRepeat).rowPath ?? '', rowKeys),
 			);
 			if (typeof __MARKLESS_ROW_BEHAVIORS__ === 'undefined' || __MARKLESS_ROW_BEHAVIORS__)
 				rowBehaviors?.sync(input, repeat, rowRootsByKey);
@@ -348,16 +360,17 @@ export function wireKeyedRepeats(
 			if (!builds || repeat.lazy) return;
 			loading = readyMint();
 			// Rows adopted from these very items: a reconcile would only undo the browser's own edit, as in a contenteditable.
-			void loading
-				?.then(
-					(mint) =>
-						(!slots.moved &&
-							items.length &&
-							served.size === items.length &&
-							readKeyedRepeatCollection(input.graph, repeat) === items) ||
-						apply(mint),
-				)
-				.catch(() => {});
+			const done = loading?.then(async (mint) => {
+				if (!slots.moved && items.length && served.size === items.length && latest() === items) return;
+				// A list in a row just built has no write to draw it.
+				const commit = input.built && repeat.rowComponent && (await drawRows(mint));
+				apply(mint);
+				await (commit && commit());
+			});
+			(rowProps
+				? done?.then(async () => rowPropReads(repeat).some(painted.moved) && (await redraw())?.())
+				: done
+			)?.catch(() => {});
 		};
 		// No gesture changes a fixed prop list, so its row code loads when idle.
 		const propCollection = !rowsChange && isProp(repeat.collectionGraphNodeId);
@@ -367,12 +380,23 @@ export function wireKeyedRepeats(
 		if (repeat.rowTemplate?.branchSlots && loading) armsWired.push(loading.catch(() => undefined));
 		let pending: ReturnType<NonNullable<RowMint['rows']>> | undefined;
 		const drawRows = (mint: RowMint) =>
-			mint.rows?.(repeat, parent, rowRootsByKey, served, registerRowEvents);
+			hidden() ? undefined : mint.rows?.(repeat, parent, rowRootsByKey, served, registerRowEvents, paint?.values);
 		const settledMint = (): { mint?: RowMint } | undefined => {
 			if (!builds) return {};
 			if (!cell?.mint || !(slots.ready || slots.settled)) return;
 			if (repeat.rowComponent && typeof pending !== 'object') pending = drawRows(cell.mint);
 			if (!repeat.rowComponent || typeof pending === 'function') return cell;
+		};
+		// Placed as the pass's commit, so the rows land with the journal beside them.
+		const redraw = () => {
+			const settled = settledMint(),
+				held = pending;
+			pending = undefined;
+			if (settled) return () => (apply(settled.mint), (held as (() => Promise<void>) | undefined)?.());
+			return readyMint()?.then(async (mint) => {
+				const commit = await (held ?? drawRows(mint));
+				return () => (apply(mint), commit?.());
+			});
 		};
 		// Rows mint AT the write, so the handler's next statement sees them through an element() handle.
 		const observeWrites = input.graph.subscribeWrite?.({
@@ -388,8 +412,7 @@ export function wireKeyedRepeats(
 					// Rows still being drawn hold an earlier write.
 					if (typeof pending === 'object') pending = pending.then(() => drawRows(cell!.mint!)!);
 					const settled = settledMint();
-					if (settled && uniqueRepeatKeys(repeat, readKeyedRepeatCollection(input.graph, repeat)))
-						apply(settled.mint);
+					if (settled && !firstDuplicateRepeatKey(repeat, latest())) place(settled.mint);
 				} catch {}
 			},
 		});
@@ -401,11 +424,7 @@ export function wireKeyedRepeats(
 						id: `keyed-repeat:${repeat.id}:read:${at}`,
 						graphNodeId: read.graphNodeId,
 						path: read.path,
-						run() {
-							const settled = settledMint();
-							if (settled) return () => apply(settled.mint);
-							return readyMint()?.then((mint) => () => apply(mint));
-						},
+						run: redraw,
 					}),
 				);
 		input.storeContainerSubscription(
@@ -415,18 +434,7 @@ export function wireKeyedRepeats(
 				path: repeat.collectionPath,
 				run() {
 					validateOneRepeat(input.graph, repeat);
-					// Placed as the pass's commit, so the rows land with the journal beside them.
-					const settled = settledMint(),
-						held = pending;
-					pending = undefined;
-					if (settled)
-						return () => (apply(settled.mint), (held as (() => Promise<void>) | undefined)?.());
-					return (
-						readyMint()?.then(async (mint) => {
-							const commit = await (held ?? drawRows(mint));
-							return () => (apply(mint), commit?.());
-						}) ?? apply(undefined)
-					);
+					return redraw() ?? apply(undefined);
 				},
 			}),
 		);
@@ -457,7 +465,8 @@ function applyKeyedRepeatRowOrder(
 	slots: RowSlots,
 	rangeEnd?: ResumeDomNode,
 ): void {
-	const nextRows: ResumeRowRoot[] = [],
+	const rowSource = repeat.rowTemplate ?? repeat.rowComponent,
+		nextRows: ResumeRowRoot[] = [],
 		focused: Array<[ResumeDomElement, number[]]> = [];
 	// Every row this repeat owns, not a prefix: a row dropped off the end was stranded.
 	const knownRows = new Set(rowRootsByKey.values());
@@ -468,16 +477,17 @@ function applyKeyedRepeatRowOrder(
 		// Set before the row's arm events register: they read which arm it now shows.
 		if (values) slots.values.set(rowKey, values);
 		let rowRoot = rowRootsByKey.get(rowKey);
-		// A ranged row is never patched in place: a moved value rebuilds it.
 		const focus =
 			rowRoot &&
 			mint &&
 			(!repeat.rowComponent || repeat.rowTemplate) &&
 			seen?.some((value, at) => !Object.is(value, values![at])) &&
-			(rowRoot.nodeType !== 1 ||
-				!mint.patchRow?.(rowRoot, repeat, seen, values!, () =>
+			!(
+				(rowRoot.nodeType === 1 || repeat.rowTemplate!.parts) &&
+				mint.patchRow?.(rowRoot as ResumeDomElement, repeat, seen, values!, () =>
 					registerRowEvents(rowRoot!, rowKey, true),
-				)) &&
+				)
+			) &&
 			!repeat.rowComponent
 				? (rowRoot.nodeType === 1 && mint.focusPath?.(rowRoot)) || []
 				: undefined;
@@ -485,15 +495,15 @@ function applyKeyedRepeatRowOrder(
 		if (!rowRoot) {
 			if (
 				(typeof __MARKLESS_UNBUILT_ROWS__ === 'undefined' || __MARKLESS_UNBUILT_ROWS__) &&
-				!(repeat.rowTemplate ?? repeat.rowComponent)
+				!rowSource
 			) {
 				if (typeof __MARKLESS_DEV_ENABLED__ === 'undefined' || __MARKLESS_DEV_ENABLED__)
 					void import('./fns/unbuilt-row.ts').then((m) => m.marklessReportUnbuiltRow(repeat, rowKey));
 				continue;
 			}
-			if (!(repeat.rowTemplate ?? repeat.rowComponent) || !mint || !values) return;
-			if (repeat.emptyArm && arm.mounted && arm.nodes.length === 0)
-				arm.nodes = mint.servedEmptyArm(parent, repeat, rangeEnd);
+			if (!rowSource || !mint || !values) return;
+			if (repeat.emptyArm && arm.mounted && !arm.nodes.length)
+				arm.nodes = mint.servedEmptyArm(parent, repeat);
 			rowRoot = mint.mintRow(parent, repeat, item, graph, values, rowRanges?.wrapRowRange);
 			if (!rowRoot) return;
 			if (focus?.length && rowRoot.nodeType === 1) focused.push([rowRoot, focus]);
@@ -505,9 +515,7 @@ function applyKeyedRepeatRowOrder(
 		nextRows.push(rowRoot);
 	}
 	const mutableParent = parent as MutableRepeatParent;
-	const currentRows = pageNodes(parent).filter((child) =>
-		knownRows.has(child as ResumeRowRoot),
-	) as ResumeRowRoot[];
+	const currentRows = (pageNodes(parent) as ResumeRowRoot[]).filter((child) => knownRows.has(child));
 	// Taken while every row is attached: a detached row comment no longer reaches its end.
 	const currentNodes = currentRows.flatMap(rowNodes);
 	if (
@@ -519,43 +527,28 @@ function applyKeyedRepeatRowOrder(
 		return;
 	// Every attach and detach is reported to the pinned census, or later indexes shift.
 	const census = censusRoot(parent);
+	// A row that left keeps its parent, for an in-flight dispatch and for its item to come back to in the same handler.
+	const staying = new Set(nextRows),
+		leaving = new Set(currentRows.filter((row) => !staying.has(row))),
+		lastStaying = currentRows.findLast((row) => staying.has(row));
+	const left = [...leaving].flatMap(rowNodes);
+	for (const row of leaving) if (row.nodeType === 1) mint?.dropRow?.(row, repeat);
+	const place = mint?.firstRowPlace?.(parent, repeat, currentNodes.at(-1) ?? arm.nodes.at(-1), lastStaying);
 	if (arm.mounted && nextRows.length > 0 && arm.nodes.length > 0) {
 		for (const node of arm.nodes) mutableParent.removeChild?.(node);
 		if (census) spliceDomOrderCensus(census, arm.nodes, []);
 		arm.mounted = false;
 		arm.nodes = [];
 	}
-	// A key that left returns as a fresh row where one can be built; the old row keeps its parent for an in-flight dispatch.
-	const staying = new Set(nextRows),
-		leaving = asyncPlanes.dropRows && new Set(currentRows.filter((rowRoot) => !staying.has(rowRoot)));
-	if (leaving?.size)
-		asyncPlanes.dropRows!(
-			graph,
-			repeat.id,
-			(repeat as RowScopedRepeat).rowPath ?? '',
-			[...rowRootsByKey].flatMap(([rowKey, rowRoot]) => (leaving.has(rowRoot) ? [rowKey] : [])),
-		);
-	mint?.releaseRows?.(currentRows, staying);
-	if (mint && (repeat.rowTemplate ?? repeat.rowComponent))
-		for (const [rowKey, rowRoot] of rowRootsByKey)
-			if (!staying.has(rowRoot)) {
-				rowRootsByKey.delete(rowKey);
-				slots.values.delete(rowKey);
-			}
-	const left = currentRows.filter((rowRoot) => !staying.has(rowRoot)).flatMap(rowNodes);
-	for (const rowRoot of currentRows)
-		if (staying.has(rowRoot)) continue;
-		else if (rowRoot.nodeType !== 1)
-			for (const node of rowNodes(rowRoot)) mutableParent.removeChild?.(node);
-		else {
-			mint?.dropRow?.(rowRoot, repeat);
-			mint?.leaveRow?.(rowRoot);
-			mutableParent.removeChild?.(rowRoot);
-			(rowRoot as DisposedRepeatRow).__marklessRowParent = parent;
-		}
-	const lastStaying = currentRows.findLast((row) => staying.has(row));
+	for (const row of leaving) {
+		mint?.leaveRow?.(row);
+		if (row.nodeType === 1) mutableParent.removeChild?.(row);
+		else rowRanges!.takeOutRowRange(parent, row);
+	}
+	for (const row of knownRows) if (!staying.has(row)) (row as DisposedRepeatRow).__marklessRowParent = parent;
 	const anchor =
 		rangeEnd ??
+		place ??
 		rowsAnchor(parent, repeat, lastStaying && rowNodes(lastStaying).at(-1)) ??
 		// Counted from the start, the elements past the offset are a ranged row's own.
 		(repeat.rowRange && repeat.rowEndOffset === undefined
@@ -576,6 +569,7 @@ function applyKeyedRepeatRowOrder(
 		if ((nextRows[at] as ResumeDomElement).parentElement !== parent || next != after) {
 			placed = true;
 			for (const node of nodes) insertRepeatNode(mutableParent, node, after);
+			(nextRows[at] as DisposedRepeatRow).__marklessRowParent = undefined;
 		}
 	}
 	mint?.refocus?.(parent, focused);
@@ -584,9 +578,7 @@ function applyKeyedRepeatRowOrder(
 		spliceDomOrderCensus(census, placed ? currentNodes : left, placed ? nextRows.flatMap(rowNodes) : []);
 	if (nextRows.length > 0 || arm.mounted || !repeat.emptyArm || !mint) return;
 	const nodes = mint.renderEmptyArm(parent, repeat, graph, arm);
-	const armAnchor =
-		rangeEnd ?? rowsAnchor(parent, repeat) ?? elementChildren(parent).slice(rowsFrom(parent, repeat))[0];
-	for (const node of nodes) insertRepeatNode(mutableParent, node, armAnchor);
+	for (const node of nodes) insertRepeatNode(mutableParent, node, anchor);
 	arm.mounted = true;
 	arm.nodes = nodes;
 	if (census) spliceDomOrderCensus(census, [], nodes);
@@ -607,14 +599,9 @@ type MutableRepeatParent = ResumeDomElement & {
 	readonly removeChild?: (node: ResumeDomNode) => unknown;
 };
 type Sibling = ResumeDomNode & { readonly nextSibling?: Sibling | null };
-function insertRepeatNode(
-	parent: MutableRepeatParent,
-	node: ResumeDomNode,
-	anchor: ResumeDomNode | undefined,
-): void {
-	if (anchor) parent.insertBefore?.(node, anchor);
-	else if (parent.appendChild) parent.appendChild(node);
-	else parent.insertBefore?.(node, null);
+function insertRepeatNode(parent: MutableRepeatParent, node: ResumeDomNode, anchor: ResumeDomNode | undefined): void {
+	if (!anchor && parent.appendChild) parent.appendChild(node);
+	else parent.insertBefore?.(node, anchor ?? null);
 }
 // A local copy of resume-locators' census splice: importing it breaks this closure's source wall.
 function spliceDomOrderCensus(
@@ -642,8 +629,7 @@ function censusInsertionSlot(census: ResumeDomElement[], first: ResumeDomNode): 
 		while (inside.has(census[at]!));
 		return at;
 	}
-	const at = census.indexOf(parent);
-	return at >= 0 ? at + 1 : census.length;
+	return census.indexOf(parent) + 1 || census.length;
 }
 function censusElements(nodes: Iterable<ResumeDomNode>): ResumeDomElement[] {
 	const elements: ResumeDomElement[] = [];
@@ -654,13 +640,9 @@ function censusElements(nodes: Iterable<ResumeDomNode>): ResumeDomElement[] {
 	return elements;
 }
 function censusRoot(element: ResumeDomElement): ResumeDomElement | undefined {
-	for (
-		let node: ResumeDomElement | null | undefined = element;
-		node;
-		node = node.parentElement ?? null
-	)
-		if (node.__marklessCensus) return node;
-	return undefined;
+	let node: ResumeDomElement | null | undefined = element;
+	while (node && !node.__marklessCensus) node = node.parentElement;
+	return node ?? undefined;
 }
 export function readKeyedRepeatCollection(
 	graph: Pick<RuntimeGraph, 'read'>,
@@ -737,7 +719,7 @@ function rowSlotValues(
 function firstDuplicateRepeatKey(
 	repeat: ResumeKeyedRepeatRecord,
 	items: ReadonlyArray<unknown>,
-): { readonly key: unknown } | undefined {
+) {
 	const seen = new Set<unknown>();
 	for (const [index, item] of items.entries()) {
 		const key = repeatItemKey(item, repeat, index);
@@ -745,22 +727,21 @@ function firstDuplicateRepeatKey(
 		seen.add(key);
 	}
 }
-function uniqueRepeatKeys(repeat: ResumeKeyedRepeatRecord, items: ReadonlyArray<unknown>): boolean {
-	return !firstDuplicateRepeatKey(repeat, items);
-}
 function duplicateRepeatKeyError(repeat: ResumeKeyedRepeatRecord, key: unknown): Error {
-	const error = new Error(
-		`MARKLESS_REPEAT_KEY_DUPLICATE: Duplicate @for key ${JSON.stringify(key)} from ${repeat.itemName}.${repeat.keyPath.join('.')}.`,
-	) as Error & Record<string, unknown>;
-	error.name = 'KeyedRepeatRuntimeError';
-	error.code = 'MARKLESS_REPEAT_KEY_DUPLICATE';
-	error.severity = 'error';
-	error.phase = 'runtime';
-	error.repeatId = repeat.id;
-	error.keyPath = repeat.keyPath;
-	error.collidingValue = key;
-	error.docsUrl = 'https://markless.dev/errors/MARKLESS_REPEAT_KEY_DUPLICATE';
-	return error;
+	const code = 'MARKLESS_REPEAT_KEY_DUPLICATE';
+	return Object.assign(
+		new Error(`${code}: Duplicate @for key ${JSON.stringify(key)} from ${repeat.itemName}.${repeat.keyPath.join('.')}.`),
+		{
+			name: 'KeyedRepeatRuntimeError',
+			code,
+			severity: 'error',
+			phase: 'runtime',
+			repeatId: repeat.id,
+			keyPath: repeat.keyPath,
+			collidingValue: key,
+			docsUrl: `https://markless.dev/errors/${code}`,
+		},
+	);
 }
 function repeatRowElements(
 	parent: ResumeDomElement,
@@ -794,7 +775,19 @@ export function movedSincePaint(graph: Pick<RuntimeGraph, 'read'>, repeats: Read
 		} catch {}
 	};
 	const served = new Map(repeats.flatMap(rowSlotReads).map((read) => [JSON.stringify(read), text(read)]));
-	return (read: SlotRead) => served.has(JSON.stringify(read)) && served.get(JSON.stringify(read)) !== text(read);
+	const moved: PaintSnapshot['moved'] = (read) => {
+		const key = JSON.stringify(read);
+		return served.has(key) && served.get(key) !== text(read);
+	};
+	if (rowProps)
+		moved.values = repeats.flatMap(rowPropReads).flatMap((read) => {
+			try {
+				return [[read, itemCopy(graph.read(read.graphNodeId, read.path))]];
+			} catch {
+				return [];
+			}
+		});
+	return moved;
 }
 type SlotOwner = Pick<NonNullable<ResumeKeyedRepeatRecord['rowTemplate']>, 'textSlots' | 'attributeSlots'>;
 function templateSlots(repeat: ResumeKeyedRepeatRecord) {
@@ -816,5 +809,8 @@ function slotReadGroups(repeat: ResumeKeyedRepeatRecord): SlotRead[][] {
 	);
 }
 function rowSlotReads(repeat: ResumeKeyedRepeatRecord) {
-	return slotReadGroups(repeat).flat();
+	return slotReadGroups(repeat).flat().concat(rowPropReads(repeat));
+}
+function rowPropReads(repeat: ResumeKeyedRepeatRecord) {
+	return (rowProps && repeat.rowTemplate?.propSlots?.flatMap((slot) => slot.reads)) || [];
 }

@@ -21,9 +21,9 @@ import {
 	bundleWithBuildFacts,
 	createBuildFacts,
 	factsForLaterEnvironments,
+	withAbsentFactsEmpty,
 	writeBuildFacts,
 } from './build/build-manifests.ts';
-import { removeLegacyBuildManifestDir, removeStaleBuildFacts } from './build/old-build-facts.ts';
 import { executionLogActivationInjection } from './execution-log.ts';
 import { outputDefaults } from './build/chunking.ts';
 import { nativePackingPlugins, type PackOwnership } from './build/native-packing.ts';
@@ -48,8 +48,10 @@ import type {
 	InternalMarklessRolldownOptions,
 	MarklessHookContext,
 } from './hooks/hook-context.ts';
+import type { LinkResolveContext } from './link-driver.ts';
+import { browserImportsOf, importsNotToBundle } from './hooks/browser-imports.ts';
 import { loadHook, resolveIdHook } from './hooks/resolve-load.ts';
-import { throwMissingImports } from './hooks/missing-imports.ts';
+import { refuseMissingLoad, throwMissingImports } from './hooks/missing-imports.ts';
 import { resolvePageScript } from './hooks/script-rendered-exports.ts';
 import { transformHook } from './hooks/transform-hook.ts';
 import { fallbackImportedSource } from './link-driver.ts';
@@ -173,6 +175,24 @@ export function createMarklessRolldownPlugin(input: {
 		return false;
 	}
 
+	// Some compiled module of this build hands a component in a @for row a value that also reads page state.
+	function rowPropValues() {
+		for (const map of runtimeDemandMaps()) if (map?.rowPropValues) return true;
+		return false;
+	}
+
+	// Some compiled module of this build hands on a callback it may not have received to a component that tells the difference.
+	function relayedCallbacks() {
+		for (const map of runtimeDemandMaps()) if (map?.relayedCallbacks) return true;
+		return false;
+	}
+
+	// Some compiled module of this build binds an element handle in a @for row.
+	function rowHandles() {
+		for (const map of runtimeDemandMaps()) if (map?.rowHandles) return true;
+		return false;
+	}
+
 	// Some compiled module of this build has attach on an element in a @for row.
 	function rowBehaviors() {
 		for (const manifest of state.moduleMetadata.symbolClaimManifests())
@@ -215,6 +235,24 @@ export function createMarklessRolldownPlugin(input: {
 	// Some compiled module of this build draws rows with a component that can start with an @if closed around a list.
 	function closedRowLists() {
 		for (const map of runtimeDemandMaps()) if (map?.closedRowLists) return true;
+		return false;
+	}
+
+	// Some compiled module of this build has a component that starts a widget.
+	function widgets() {
+		for (const map of runtimeDemandMaps()) if (map?.widgets) return true;
+		return false;
+	}
+
+	// Some component of this build hands its rest props on into a block or a list row.
+	function lateSpreads() {
+		for (const map of runtimeDemandMaps()) if (map?.lateSpreads) return true;
+		return false;
+	}
+
+	// Some element of this build binds a name only its property follows.
+	function elementProperties() {
+		for (const map of runtimeDemandMaps()) if (map?.elementProperties) return true;
 		return false;
 	}
 
@@ -304,16 +342,34 @@ export function createMarklessRolldownPlugin(input: {
 			directCsrOnly,
 			joinedRepeatKeys,
 			nestedRowCollections,
+			rowPropValues,
+			relayedCallbacks,
+			rowHandles,
 			rowBehaviors,
 			freshSharedSeeds,
 			unbuiltRows,
 			armWidgets,
 			blockCancels,
 			closedRowLists,
+			widgets,
+			lateSpreads,
+			elementProperties,
 			changingProps,
 			unreachableChildren,
 			relinkCallerDecided: (busy: boolean, prepare: () => Promise<string | undefined>) =>
 				relinkCallerDecided(context, busy, prepare),
+			browserImportsOf: (
+				resolveContext: LinkResolveContext,
+				file: string,
+				source: string,
+				envDir: string | undefined,
+			) => browserImportsOf(context, resolveContext, file, source, envDir),
+			importsNotToBundle: (
+				resolveContext: LinkResolveContext,
+				file: string,
+				specifiers: readonly string[],
+				envDir: string | undefined,
+			) => importsNotToBundle(context, resolveContext, file, specifiers, envDir),
 			refusedChildReads: (graph: ChildReadGraph) =>
 				refusedChildReads(graph, state.moduleMetadata.propFlow, getRoot(), true, (file) =>
 					sources.textOf(graph, file),
@@ -329,6 +385,9 @@ export function createMarklessRolldownPlugin(input: {
 			},
 			deliverStylesheetsInDocuments: () => {
 				internalOptions.documentStylesheets = true;
+			},
+			writeBuildFactsBeside: (outDir: string) => {
+				internalOptions.buildFactsBeside = outDir;
 			},
 			declareServerOnlyProps: (
 				resolve: InternalMarklessRolldownOptions['serverOnlyProps'],
@@ -347,6 +406,9 @@ export function createMarklessRolldownPlugin(input: {
 			},
 			declareRouteModules: (isRoute: (moduleId: string) => boolean) => {
 				internalOptions.routeModules = isRoute;
+			},
+			declareTitledDocumentPages: (isTitled: (moduleId: string) => boolean) => {
+				internalOptions.titledDocumentPages = isTitled;
 			},
 			declarePackOwnership: (packs: PackOwnership) => {
 				declaredPacks = packs;
@@ -534,7 +596,7 @@ export function createMarklessRolldownPlugin(input: {
 			);
 		},
 		async load(id) {
-			return await loadHook(context, this, id);
+			return (await loadHook(context, this, id)) ?? refuseMissingLoad(id, isStoredFile);
 		},
 		async transform(code, id) {
 			return await transformHook(context, this, code, id);
@@ -597,9 +659,10 @@ export function createMarklessRolldownPlugin(input: {
 					`Markless emitted chunks that import specifiers its import map does not resolve to an emitted chunk: ${unmapped.join(', ')}. A plugin changed chunk code or file names after the Markless finalize pass. ${DEBUGGING_PLAYBOOK_HINT}`,
 				);
 			if (output.dir) {
-				await removeLegacyBuildManifestDir(output.dir);
-				await removeStaleBuildFacts(output.dir, clientBuildFacts);
-				await writeBuildFacts(output.dir, clientBuildFacts);
+				await writeBuildFacts(
+					internalOptions.buildFactsBeside ?? output.dir,
+					withAbsentFactsEmpty(clientBuildFacts),
+				);
 			}
 			clientBuildFacts = factsForLaterEnvironments(clientBuildFacts);
 		},
@@ -662,6 +725,7 @@ export const refuseMissingImports = (
 		listFiles,
 		isFile: isStoredFile,
 	});
+export { browserGlobalInFile } from './browser-global.ts';
 export { listFiles, readTextFiles, writeFiles } from './build/folder-files.ts';
 export { browserExternalId } from './vite/browser-node-guard.ts';
 export {
@@ -674,5 +738,6 @@ export {
 	MARKLESS_VIRTUAL_PREFIX,
 	prerenderWakeVirtualModuleId,
 	resumeVirtualModuleId,
+	throwIfBlocked,
 	transformTsrxModule,
 } from './transform.ts';

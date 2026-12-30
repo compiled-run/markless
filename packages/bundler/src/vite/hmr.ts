@@ -554,7 +554,25 @@ export function createViteHmr(options: ViteHmrOptions) {
 				endHotUpdatePass();
 			}
 		},
+		fileAdded: (file: string) => unreportedChange(file, 'create'),
+		fileRemoved: (file: string) => unreportedChange(file, 'delete'),
+		fileEdited: (file: string) => unreportedChange(file, 'update'),
 	};
+
+	// What Vite does once its watcher reports a file added, removed or saved, for one it has not reported.
+	async function unreportedChange(file: string, event: HotUpdateOptions['type']) {
+		const environment = server?.environments?.[options.clientEnvironment];
+		if (!server || !environment) return;
+		for (const { moduleGraph, pluginContainer } of Object.values(server.environments)) {
+			await pluginContainer.watchChange(file, { event });
+			if (event === 'delete') moduleGraph.onFileDelete(file);
+			if (event === 'update') moduleGraph.onFileChange(file);
+		}
+		// A reload told to the tab that is asking for the page would cancel its request.
+		const refresh = (target: DevEnvironment, ctx: HotUpdateOptions) => refreshEdit(target, ctx, false);
+		// The late report of a save still has to tell the other tabs, so it may not pass for a repeat.
+		await followEdit(server, environment, event, file, refresh, event !== 'update');
+	}
 
 	function loadedOrInvalid(environments: Iterable<DevEnvironment>, file: string) {
 		const path = parsePath(file).pathname;
@@ -632,29 +650,38 @@ export function createViteHmr(options: ViteHmrOptions) {
 			['add', 'create'],
 			['unlink', 'delete'],
 		] as const) {
-			nextServer.watcher?.on?.(event, async (path: string) => {
-				const file = normalizePath(path);
-				const ctx: HotUpdateOptions = {
-					type,
-					file,
-					timestamp: Date.now(),
-					modules: [...(environment.moduleGraph.getModulesByFile(file) ?? [])],
-					read: async () => {
-						const text = await bundledFile(file, 'text');
-						if (text === undefined) throw new Error(`${file} is gone`);
-						return text;
-					},
-					server: nextServer,
-				};
-				beginHotUpdatePass();
-				try {
-					if (!(await options.repeatsEdit?.(ctx))) await runHotUpdate(environment, ctx);
-				} catch (error) {
-					nextServer.config.logger.error(String(error));
-				} finally {
-					endHotUpdatePass();
-				}
-			});
+			nextServer.watcher?.on?.(event, (path: string) => followEdit(nextServer, environment, type, path));
+		}
+	}
+
+	async function followEdit(
+		nextServer: ViteDevServer,
+		environment: DevEnvironment,
+		type: HotUpdateOptions['type'],
+		path: string,
+		update: (environment: DevEnvironment, ctx: HotUpdateOptions) => Promise<unknown> = runHotUpdate,
+		skipsRepeats = true,
+	) {
+		const file = normalizePath(path);
+		const ctx: HotUpdateOptions = {
+			type,
+			file,
+			timestamp: Date.now(),
+			modules: [...(environment.moduleGraph.getModulesByFile(file) ?? [])],
+			read: async () => {
+				const text = await bundledFile(file, 'text');
+				if (text === undefined) throw new Error(`${file} is gone`);
+				return text;
+			},
+			server: nextServer,
+		};
+		beginHotUpdatePass();
+		try {
+			if (!skipsRepeats || !(await options.repeatsEdit?.(ctx))) await update(environment, ctx);
+		} catch (error) {
+			nextServer.config.logger.error(String(error));
+		} finally {
+			endHotUpdatePass();
 		}
 	}
 

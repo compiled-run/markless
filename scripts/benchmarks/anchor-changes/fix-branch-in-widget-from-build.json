@@ -1,0 +1,64 @@
+{
+	"changes": [
+		{
+			"surface": "perf-guards",
+			"path": [
+				"loadWeight",
+				"linux-x64",
+				"docs /",
+				"jsGzipBytes"
+			],
+			"delta": 330,
+			"reason": "A block or list row drawn later inside a widget now finds the widgets around it. Before, it never opened when it held a part another part names. At load a page gets only the calls that ask for the lookup and the reading of a widget's state by its place on the page. The lookup itself is a file of its own, fetched once the page has settled, or with the first press where that press draws such a block.",
+			"date": "2026-12-29"
+		},
+		{
+			"surface": "perf-guards",
+			"path": [
+				"loadWeight",
+				"linux-x64",
+				"docs /concepts/state",
+				"jsGzipBytes"
+			],
+			"delta": 330,
+			"reason": "A block or list row drawn later inside a widget now finds the widgets around it. Before, it never opened when it held a part another part names. At load a page gets only the calls that ask for the lookup and the reading of a widget's state by its place on the page. The lookup itself is a file of its own, fetched once the page has settled, or with the first press where that press draws such a block.",
+			"date": "2026-12-29"
+		},
+		{
+			"surface": "perf-guards",
+			"path": [
+				"loadWeight",
+				"linux-x64",
+				"docs /ui/accordion",
+				"jsGzipBytes"
+			],
+			"delta": 329,
+			"reason": "A block or list row drawn later inside a widget now finds the widgets around it. Before, it never opened when it held a part another part names. At load a page gets only the calls that ask for the lookup and the reading of a widget's state by its place on the page. The lookup itself is a file of its own, fetched once the page has settled, or with the first press where that press draws such a block.",
+			"date": "2026-12-29"
+		},
+		{
+			"surface": "perf-guards",
+			"path": [
+				"loadWeight",
+				"linux-x64",
+				"docs / scroll",
+				"jsGzipBytes"
+			],
+			"delta": 1234,
+			"reason": "A block or list row drawn later inside a widget now finds the widgets around it. Before, it never opened when it held a part another part names. At load a page gets only the calls that ask for the lookup and the reading of a widget's state by its place on the page. The lookup itself is a file of its own, fetched once the page has settled, or with the first press where that press draws such a block.",
+			"date": "2026-12-29"
+		},
+		{
+			"surface": "perf-guards",
+			"path": [
+				"loadWeight",
+				"linux-x64",
+				"docs /concepts/state scroll",
+				"jsGzipBytes"
+			],
+			"delta": 1234,
+			"reason": "A block or list row drawn later inside a widget now finds the widgets around it. Before, it never opened when it held a part another part names. At load a page gets only the calls that ask for the lookup and the reading of a widget's state by its place on the page. The lookup itself is a file of its own, fetched once the page has settled, or with the first press where that press draws such a block.",
+			"date": "2026-12-29"
+		}
+	]
+}

@@ -1,0 +1,50 @@
+import { computed, state } from '@markless/core';
+
+export default function AsyncStreamedRowCancels() @{
+	const names = computed(async () => {
+		await new Promise((resolve) => setTimeout(resolve, 300));
+		return ['ada', 'bob'];
+	});
+	let last = state('');
+
+	function stay(event: MouseEvent) {
+		event.preventDefault();
+		last = 'stayed';
+	}
+
+	function skip(event: SubmitEvent) {
+		event.preventDefault();
+		last = 'skipped';
+	}
+
+	function enter(event: KeyboardEvent) {
+		if (event.key !== 'Enter') return;
+		event.preventDefault();
+		last = 'entered';
+	}
+
+	<main>
+		<button type="button" onClick={() => (last = 'top')}>Top</button>
+		<output data-last>{last}</output>
+		@try {
+			<ul>
+				@for (const name of names; key name) {
+					<li>
+						<a href={'#held-' + name} data-testid={'held-' + name} onClick={stay}>Held</a>
+						<a href={'#around-' + name} onClick={stay}><b data-testid={'inside-' + name}>Inside</b></a>
+						<a href={'#free-' + name} data-testid={'free-' + name}>Free</a>
+						<form method="post" action="/parcels/row" onSubmit={skip}>
+							<button data-testid={'skip-' + name}>Skip</button>
+							<input name="note" data-testid={'enter-' + name} onKeyDown={enter} />
+						</form>
+						@if (name === 'bob') {
+							<a href={'#chosen-' + name} data-testid={'chosen-' + name} onClick={stay}>Chosen</a>
+						}
+					</li>
+				}
+			</ul>
+		} @pending {
+			<p>Loading</p>
+		}
+	</main>
+}

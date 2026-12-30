@@ -20,12 +20,9 @@ export type ComponentEdgeInstancePaths = ReadonlyMap<string, string>;
 
 // Edge ids are numbered by the module that declares them; the list position is
 // the same number, and answers for any id the compiler did not mint itself.
-function componentEdgeIndex(
-	edge: SemanticComponentEdge,
-	edges: ReadonlyArray<SemanticComponentEdge>,
-): number {
+function componentEdgeIndex<T extends Pick<SemanticComponentEdge, 'id'>>(edge: T, edges: ReadonlyArray<T>): number {
 	const index = Number(edge.id.slice(COMPONENT_EDGE_ID_PREFIX.length));
-	return Number.isInteger(index) ? index : edges.indexOf(edge);
+	return Number.isInteger(index) ? index : edges.findIndex((candidate) => candidate.id === edge.id);
 }
 
 // A component written inside another component's tag is PROJECTED: the parent
@@ -151,9 +148,33 @@ export function componentEdgeInstancePath(
 }
 
 /**
+ * The component reaches itself through same-module edges: direct
+ * self-composition and mutual cycles alike.
+ */
+export function composesItself(
+	componentName: string,
+	edges: ReadonlyArray<SemanticComponentEdge>,
+): boolean {
+	const seen = new Set<string>();
+	const pending = [componentName];
+	while (pending.length > 0) {
+		const current = pending.pop();
+		if (current === undefined || seen.has(current)) continue;
+		seen.add(current);
+		for (const candidate of edges) {
+			if (candidate.importSource || candidate.parentComponentName !== current) continue;
+			if (candidate.childComponentName === componentName) return true;
+			pending.push(candidate.childComponentName);
+		}
+	}
+	return false;
+}
+
+/**
  * Every chain of this module's edges that renders down to `edge`: from each component
- * nothing here places, and from each exported component, which an importer renders
- * as its own entry and so names its instances from itself down.
+ * nothing here places, from each exported component, which an importer renders
+ * as its own entry and so names its instances from itself down, and from each component
+ * that renders itself, whose levels no chain from outside it can count.
  */
 export function componentEdgePathsEndingAt(
 	edge: SemanticComponentEdge,
@@ -163,7 +184,7 @@ export function componentEdgePathsEndingAt(
 	},
 	parentsOnPath: ReadonlySet<string> = new Set(),
 ): ReadonlyArray<ReadonlyArray<SemanticComponentEdge>> {
-	// A cycle is walked once per component, not once per edge: sibling self edges would otherwise multiply into every ordering of them.
+	if (composesItself(edge.parentComponentName, graph.componentEdges)) return [[edge]];
 	const parents = new Set(parentsOnPath).add(edge.parentComponentName);
 	const incoming = graph.componentEdges.filter(
 		(candidate) =>
@@ -252,8 +273,9 @@ export function componentEdgeSymbolRoutes(
 			entry.instancePath,
 		]),
 	);
-	const boundByEdge = edgeBoundSymbols(compiled.captureAnalysis);
-	const forwardedByEdge = edgeForwardedSymbols(compiled.captureAnalysis);
+	const { componentEdges } = compiled.semanticGraph;
+	const boundByEdge = edgeBoundSymbols(compiled.captureAnalysis, componentEdges);
+	const forwardedByEdge = edgeForwardedSymbols(compiled.captureAnalysis, componentEdges);
 	const boundByInstance = instanceBoundSymbols(compiled.captureAnalysis, boundByEdge);
 	return compiled.semanticGraph.componentEdges
 		.flatMap((edge, index): ComponentEdgeSymbolRoute[] => {
@@ -337,9 +359,10 @@ function edgeBoundSymbols(
 	captureAnalysis:
 		| Pick<CaptureAnalysisArtifact, 'boundResolverRows' | 'extractedSymbols'>
 		| undefined,
+	componentEdges: ReadonlyArray<SemanticComponentEdge>,
 ): ReadonlyMap<string, Readonly<Record<string, string>>> {
 	const byEdge = new Map<string, Record<string, string>>();
-	for (const entry of componentEdgeBoundSymbolEntries(captureAnalysis)) {
+	for (const entry of componentEdgeBoundSymbolEntries(captureAnalysis, componentEdges)) {
 		if (entry.via !== 'own' || entry.forwarded) continue;
 		byEdge.set(entry.edgeId, { ...byEdge.get(entry.edgeId), [entry.key]: entry.rowId });
 	}
@@ -350,9 +373,10 @@ function edgeForwardedSymbols(
 	captureAnalysis:
 		| Pick<CaptureAnalysisArtifact, 'boundResolverRows' | 'extractedSymbols'>
 		| undefined,
+	componentEdges: ReadonlyArray<SemanticComponentEdge>,
 ): ReadonlyMap<string, Readonly<Record<string, string>>> {
 	const byEdge = new Map<string, Record<string, string>>();
-	for (const entry of componentEdgeBoundSymbolEntries(captureAnalysis)) {
+	for (const entry of componentEdgeBoundSymbolEntries(captureAnalysis, componentEdges)) {
 		if (entry.via !== 'own' || !entry.forwarded) continue;
 		byEdge.set(entry.edgeId, { ...byEdge.get(entry.edgeId), [entry.key]: entry.rowId });
 	}
@@ -445,6 +469,7 @@ export function componentEdgeBoundSymbolEntries(
 	captureAnalysis:
 		| Pick<CaptureAnalysisArtifact, 'boundResolverRows' | 'extractedSymbols'>
 		| undefined,
+	componentEdges: ReadonlyArray<SemanticComponentEdge>,
 ): ReadonlyArray<{
 	readonly edgeId: string;
 	readonly key: string;
@@ -486,10 +511,29 @@ export function componentEdgeBoundSymbolEntries(
 			if (child.forwarded) baseRows.set(base, (baseRows.get(base) ?? new Set()).add(rowId));
 		});
 	}
+	// Another module's symbol can spell the same id, so an inner id this edge binds no row for must not find one through the base.
+	const edgesById = new Map(componentEdges.map((edge) => [edge.id, edge]));
+	const rowsByKey = new Map<string, ChildBoundRow[]>();
+	for (const each of rows) {
+		const key = protocolBoundSymbolPrefix(each.child.symbolId);
+		const known = rowsByKey.get(key);
+		if (known) known.push(each);
+		else rowsByKey.set(key, [each]);
+	}
+	const handsUpUnbound = (edgeId: string, key: string, base: string) => {
+		const composer = edgesById.get(edgeId)?.childComponentName;
+		return (rowsByKey.get(key) ?? []).some(({ row, child }) =>
+			row.componentEdgePath.some(
+				(innerId, at) =>
+					edgesById.get(innerId)?.parentComponentName === composer &&
+					!innerByBase.get(base)?.has(representatives.get(suffixKey(child.symbolId, row.componentEdgePath.slice(at)))!),
+			),
+		);
+	};
 	// One row behind a base answers every inner id; only several need the exact id each inner edge hands up.
 	for (const [base, rowIds] of baseRows) {
 		const [edgeId, key] = base.split('\n') as [string, string];
-		if (rowIds.size === 1) {
+		if (rowIds.size === 1 && !handsUpUnbound(edgeId, key, base)) {
 			entries.push({ edgeId, key, rowId: [...rowIds][0]!, via: 'base' });
 			continue;
 		}
@@ -533,14 +577,7 @@ export function importedSymbolRoutes(
 	);
 }
 
-// Where a composed child's elements sit, as its composer's render spells their host ids: the edge's position among its parent component's own edges.
-export function componentEdgeHostSegment(
-	edge: SemanticComponentEdge,
-	edges: ReadonlyArray<SemanticComponentEdge>,
-): string {
-	return protocolInstanceSegment(
-		edges
-			.filter((candidate) => candidate.parentComponentName === edge.parentComponentName)
-			.findIndex((candidate) => candidate.id === edge.id),
-	);
+// Where a composed child's elements sit, as its composer's render spells their host ids: the number its instance path carries, so a handler finds its own element from its own path.
+export function componentEdgeHostSegment<T extends Pick<SemanticComponentEdge, 'id'>>(edge: T, edges: ReadonlyArray<T>): string {
+	return protocolInstanceSegment(componentEdgeIndex(edge, edges));
 }

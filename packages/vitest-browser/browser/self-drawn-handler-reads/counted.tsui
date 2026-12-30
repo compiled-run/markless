@@ -1,0 +1,33 @@
+import { state } from '@markless/core';
+
+type Leaf = { id: string; kids?: Leaf[] };
+const LEAVES: Leaf[] = [{ id: 'a', kids: [{ id: 'b', kids: [{ id: 'c' }] }] }, { id: 'd' }];
+
+function Tree({ leaf, count, onSay }: { leaf: Leaf; count: number; onSay: (text: string) => void }) @{
+	let open = state(false);
+	<li>
+		<button type="button" data-say={leaf.id} onClick={() => onSay(`${leaf.id} ${count}`)}>{count}</button>
+		<button type="button" data-open={leaf.id} onClick={() => (open = !open)}>open</button>
+		@if (open) {
+			<ul>
+				@for (const kid of leaf.kids ?? []; key kid.id) {
+					<Tree leaf={kid} count={count} onSay={(text) => onSay(`${text}<${count}`)} />
+				}
+			</ul>
+		}
+	</li>
+}
+
+export default function Counted() @{
+	let count = state(1);
+	let said = state('');
+	<main>
+		<button type="button" data-add onClick={() => count++}>add</button>
+		<ul>
+			@for (const leaf of LEAVES; key leaf.id) {
+				<Tree leaf={leaf} count={count} onSay={(text) => (said = text)} />
+			}
+		</ul>
+		<output>{said}</output>
+	</main>
+}

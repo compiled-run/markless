@@ -1,5 +1,6 @@
 import { parseModule, type Program } from '../../js-ast.ts';
 import type { PublicRenderModuleInput } from '../../artifacts.ts';
+import { servedSnapshotsExpression } from './served-reads.ts';
 import { componentMarkupRoot } from './component-markup-root.ts';
 import { collectSsrAsyncRunners } from './html.ts';
 import { renderBodyLines } from './render-body.ts';
@@ -78,35 +79,28 @@ export function sameModuleSsrComponentNames(
 	});
 }
 
-// A same-module edge that names this module's own root composes the root as its
-// own child. The child surface is the root's own render function, so how deep it
-// unrolls is decided by the render call that re-enters it, never at build time.
-export function selfComposedSsrBindingLines(
+// The names this module's components are placed under. A component asks those it wraps for their widgets
+// while the module loads, so every name is bound before any component is written. A component that places
+// the module's own root binds the root's render function: how deep it unrolls is decided by the render call
+// that re-enters it, never at build time.
+export function sameModuleSsrBindingLines(
 	references: ReadonlyArray<ComponentReference>,
-	rootComponentName: string,
-	rootFunctionName: string,
+	functionNames: ReadonlyMap<string, string>,
 ): string[] {
-	return references.flatMap((reference) =>
-		!reference.importSource && reference.componentName === rootComponentName
-			? [`const ${reference.localName} = { renderSsr: ${rootFunctionName} };`]
-			: [],
-	);
+	return references.flatMap((reference) => {
+		const functionName = reference.importSource ? undefined : functionNames.get(reference.componentName);
+		return functionName ? [`const ${reference.localName} = { renderSsr: ${functionName} };`] : [];
+	});
 }
 
 export function emitSameModuleSsrComponents(
 	input: PublicRenderModuleInput,
-	references: ReadonlyArray<ComponentReference>,
 	rootComponentName: string,
 	componentDataLines: (componentName: string) => SsrDataLines,
 ): string[] {
 	const remapsGraphProps = hasPropDependentComputed(input);
 	const ast = parseModule(input.source.source, input.source.filename);
 	const componentMap = sameModuleComponentMap(ast);
-	const localNames = new Map(
-		references.flatMap((reference) =>
-			reference.importSource ? [] : [[reference.componentName, reference.localName] as const],
-		),
-	);
 	return sameModuleSsrComponentNames(input, ast, rootComponentName).flatMap((componentName) => {
 		const component = componentMap.get(componentName);
 		const root = component ? componentMarkupRoot(component) : null;
@@ -120,16 +114,20 @@ export function emitSameModuleSsrComponents(
 		const functionName = ssrComponentFunctionName(componentName);
 		const owned = componentOwnedStateNodes(input, componentName, rootComponentName);
 		const valuesName = `marklessSsrStateValues${componentName}`;
-		const localName = localNames.get(componentName);
 		const dataLines = componentDataLines(componentName);
 		const payloadStateExpression = `marklessSelectStateNodes(marklessCloneState(payloadState), ${selectedStateNodeArguments(owned)})`;
 		const lines = [
 			`const ${valuesName} = new Map([`,
 			stateEntries(input, componentSeedCellIndexes(input, componentName, owned)).join(',\n'),
 			']);',
-			localName ? `const ${localName} = { renderSsr: ${functionName} };` : null,
 			`async function ${functionName}(marklessSsrProps = {}, marklessSsrRenderContext) {`,
-			destructureProps(rootInfo.propNames, rootInfo.component, input.source.source, input.source.filename),
+			destructureProps(
+				rootInfo.propNames,
+				rootInfo.component,
+				input.source.source,
+				input.source.filename,
+				input.semanticGraph.callbackTests?.[rootInfo.componentName],
+			),
 			...sharedSeedPassLines(
 				componentSharedSeeds(input, componentName),
 				valuesName,
@@ -174,7 +172,7 @@ export function emitSameModuleSsrComponents(
 			'	const marklessSsrHtml = marklessSsrRendered.html;',
 			`	const marklessSsrComposition = ${staticRowsComposition(input, componentName, `marklessSsrComposeView(marklessSsrRendered.structure, ${ssrComposedPayloadView(input, componentName)}, ${rowValueChildren(input, componentName)}, marklessSsrAsyncSnapshots, marklessSsrIdPrefix)`)};`,
 			`	const marklessSsrState = ${ssrComposeStateExpression(input, rootInfo.component, componentName)};`,
-			`	return { html: marklessSsrHtml, state: marklessSsrAttachSnapshots(marklessSsrState, marklessSsrAsyncSnapshots), view: { ...marklessSsrComposition.view, branches: marklessSsrMergeBranches(marklessSsrComposition.view.branches, marklessSsrBranches) }, elementCount: marklessSsrComposition.elementCount, propEvents: [], externalSymbolIds: marklessSsrHandedDown(marklessSsrComposition.externalSymbolIds, marklessSsrProps), structure: marklessSsrRendered.structure, structureTokens: marklessSsrRendered.structureTokens${widgetFallbacksOutputField(input, componentName)}${remapsGraphProps ? ', m(graphProps, instancePath) { marklessSsrRemapGraphOutput(this, graphProps, instancePath); }' : ''} };`,
+			`	return { html: marklessSsrHtml, state: marklessSsrAttachSnapshots(marklessSsrState, ${servedSnapshotsExpression(input, componentName, 'marklessSsrAsyncSnapshots')}), view: { ...marklessSsrComposition.view, branches: marklessSsrMergeBranches(marklessSsrComposition.view.branches, marklessSsrBranches) }, elementCount: marklessSsrComposition.elementCount, propEvents: [], externalSymbolIds: marklessSsrHandedDown(marklessSsrComposition.externalSymbolIds, marklessSsrProps), structure: marklessSsrRendered.structure, structureTokens: marklessSsrRendered.structureTokens${widgetFallbacksOutputField(input, componentName)}${remapsGraphProps ? ', m(graphProps, instancePath) { marklessSsrRemapGraphOutput(this, graphProps, instancePath); }' : ''} };`,
 			'}',
 			sharedSeedMarkerLine(
 				componentSharedSeeds(input, componentName),

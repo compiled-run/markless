@@ -1,0 +1,21 @@
+import { forge, PartList } from './forge.tsui';
+import { OtherPanel } from './other-panel.tsui';
+
+export default function ForgePage() @{
+	<main>
+		<button data-first onClick={() => forge.choose(0)}>first</button>
+		<button data-grip onClick={() => forge.take(2)}>grip</button>
+		<button data-restock onClick={() => forge.restock()}>restock</button>
+		<button data-add onClick={() => forge.add('lead')}>add</button>
+		<button data-pick onClick={() => forge.pick(0)}>pick</button>
+		<button data-collect onClick={() => forge.collect()}>collect</button>
+		<OtherPanel />
+		<PartList />
+		<p data-metal>{forge.metal}</p>
+		<p data-part>{forge.part}</p>
+		<p data-parts>{forge.parts.join()}</p>
+		<p data-current>{forge.current.name}</p>
+		<p data-items>{forge.items.map((item) => item.name).join()}</p>
+		<p data-stock>{forge.stock.join()}</p>
+	</main>
+}

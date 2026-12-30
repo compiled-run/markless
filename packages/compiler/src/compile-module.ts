@@ -67,7 +67,7 @@ import { unclosedBrace } from './js-ast.ts';
 import { createMutableSemanticGraphArtifact } from './passes/semantic-graph/types.ts';
 import { moduleIdOf } from './module-id.ts';
 import { lowerStateAccess } from './passes/state-lowering.ts';
-import { callerOpenedBranches, emitSymbolModules } from './passes/symbol-modules.ts';
+import { callerOpenedSymbolIds, emitSymbolModules } from './passes/symbol-modules.ts';
 import { TYPE_STRIP_PARAMETER_PROPERTY_CODE } from './passes/semantic-graph/parameter-properties.ts';
 import {
 	createSymbolResolverModuleManifest,
@@ -590,21 +590,28 @@ function defaultRunnableCompilerPasses(): ReadonlyArray<RunnableCompilerPassDefi
 						return {
 							symbolModules: { passId: 'symbol-modules', modules: [], diagnostics: [] },
 						};
-					return {
-						symbolModules: emitSymbolModules({
-							source: inputs.source as CompileTsrxModuleInput,
-							semanticGraph: inputs.semanticGraph as SemanticGraphArtifact,
-							symbolResolver: inputs.symbolResolver as SymbolResolverPlan,
-							captureAnalysis: inputs.captureAnalysis as CaptureAnalysisArtifact,
-							renderData: inputs.renderData as RenderDataArtifact,
-							publicRenderPlan: inputs.publicRenderPlan as PublicRenderPlanArtifact,
-							publicRenderModule:
-								inputs.publicRenderModule as CompileTsrxModuleResult['publicRenderModule'],
-							protocolView: inputs.protocolView as ProtocolViewPayloadWithArmRecords,
-							omitAuthoredSource: (inputs.source as CompileTsrxModuleInput)
-								.omitAuthoredSource,
-						}),
-					};
+					try {
+						return {
+							symbolModules: emitSymbolModules({
+								source: inputs.source as CompileTsrxModuleInput,
+								semanticGraph: inputs.semanticGraph as SemanticGraphArtifact,
+								symbolResolver: inputs.symbolResolver as SymbolResolverPlan,
+								captureAnalysis: inputs.captureAnalysis as CaptureAnalysisArtifact,
+								renderData: inputs.renderData as RenderDataArtifact,
+								publicRenderPlan: inputs.publicRenderPlan as PublicRenderPlanArtifact,
+								publicRenderModule:
+									inputs.publicRenderModule as CompileTsrxModuleResult['publicRenderModule'],
+								protocolView: inputs.protocolView as ProtocolViewPayloadWithArmRecords,
+								omitAuthoredSource: (inputs.source as CompileTsrxModuleInput)
+									.omitAuthoredSource,
+							}),
+						};
+					} catch (error) {
+						// Code cut from the file is parsed again on its own here, which elements outside a component do not survive.
+						const diagnostics = (inputs.semanticGraph as SemanticGraphArtifact).markupOutsideComponents;
+						if (!diagnostics) throw error;
+						return { symbolModules: { passId: 'symbol-modules', modules: [], diagnostics } };
+					}
 				},
 			};
 		}
@@ -660,6 +667,13 @@ function defaultRunnableCompilerPasses(): ReadonlyArray<RunnableCompilerPassDefi
 						closedRowLists:
 							(inputs.semanticGraph as SemanticGraphArtifact).moduleGraphInterface
 								.closedRowLists === true,
+						startsWidgets: (
+							inputs.semanticGraph as SemanticGraphArtifact
+						).moduleGraphInterface.render.components.some((component) => component.startsWidgets),
+						lateSpreads:
+							(inputs.semanticGraph as SemanticGraphArtifact).moduleGraphInterface.lateSpreads === true,
+						elementProperties:
+							(inputs.semanticGraph as SemanticGraphArtifact).moduleGraphInterface.elementProperties === true,
 						blockingTry:
 							(inputs.semanticGraph as SemanticGraphArtifact).moduleGraphInterface
 								.asyncPlanes?.blocking === true,
@@ -731,7 +745,7 @@ function analyzeModuleCaptures({
 		semanticGraph,
 		symbolResolver,
 		symbols,
-		callerOpened: callerOpenedBranches({ source, semanticGraph, symbolResolver, renderData }).symbolIds,
+		callerOpened: callerOpenedSymbolIds({ source, semanticGraph, symbolResolver, renderData }),
 	});
 	const bound = planBoundSymbolResolver({ semanticGraph, captureAnalysis });
 	return {

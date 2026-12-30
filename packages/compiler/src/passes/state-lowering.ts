@@ -9,6 +9,7 @@ import type {
 	SemanticKeyedRepeat,
 	SemanticLocalDeclaration,
 	SemanticStateWrite,
+	SemanticTemplateRead,
 	SemanticWriteThrough,
 	SourceSpan,
 	StateLoweringArtifact,
@@ -29,6 +30,7 @@ import {
 } from '@markless/serializer';
 import { leadingName, mentionsName, rootNamesIn } from '../artifact-helpers/names.ts';
 import { sourceWithoutStringOrCommentText } from '../artifact-helpers/source-text.ts';
+import { rowValueAdvice } from './row-value-advice.ts';
 import { findLast, resolveSharedInstanceGraphPath } from './semantic-graph/collect-shared.ts';
 
 export function lowerStateAccess(input: StateLoweringInput): StateLoweringArtifact {
@@ -77,6 +79,7 @@ export function lowerStateAccess(input: StateLoweringInput): StateLoweringArtifa
 						read.source,
 						read.sourceSpan,
 						input.semanticGraph.filename,
+						rowLookupAdvice(read, input.semanticGraph),
 					),
 				);
 				continue;
@@ -146,6 +149,16 @@ export function lowerStateAccess(input: StateLoweringInput): StateLoweringArtifa
 			continue;
 		}
 
+		if (read.followed) {
+			reads.push({
+				source: read.source,
+				sourceSpan: read.sourceSpan,
+				componentName: read.componentName,
+				...read.followed,
+			});
+			continue;
+		}
+
 		reads.push({
 			source: read.source,
 			...(read.sourceSpan ? { sourceSpan: read.sourceSpan } : {}),
@@ -185,7 +198,10 @@ export function lowerStateAccess(input: StateLoweringInput): StateLoweringArtifa
 				sharedDefinitionId,
 			);
 			if (through.kind === 'write') writes.push(through.write);
-			else if (through.kind === 'diagnostic') diagnostics.push(through.diagnostic);
+			else if (through.kind === 'diagnostic')
+				diagnostics.push(
+					write.through.warns ? { ...through.diagnostic, severity: 'warning' } : through.diagnostic,
+				);
 			continue;
 		}
 
@@ -322,7 +338,7 @@ export function lowerStateAccess(input: StateLoweringInput): StateLoweringArtifa
 		}
 
 		writes.push({
-			source: write.target,
+			source: write.authoredTarget ?? write.target,
 			sourceSpan: write.targetSpan,
 			graphNodeId: resolved.binding.id,
 			path: resolved.path,
@@ -338,6 +354,7 @@ export function lowerStateAccess(input: StateLoweringInput): StateLoweringArtifa
 		});
 	}
 
+	warnOfRefusedCastWrites(diagnostics, input.semanticGraph);
 	diagnostics.push(...escapedDefaultedPropDiagnostics(input));
 
 	return {
@@ -362,7 +379,7 @@ function lowerPassedStateWrite(
 	if (write.rowRepeatId) {
 		const row = lowerRowItemWrite(write, input);
 		if (row?.kind === 'write')
-			return { kind: 'write', write: { ...row.write, source: passedTo.argument, passedTo } };
+			return { kind: 'write', write: { ...row.write, source: passedTo.argument, passedTo, passedAt: write.passedAt } };
 		return row && !passedTo.assumed ? row : null;
 	}
 	const resolved = resolveStateGraphPath(input, write.target, lookup, null, write.componentName);
@@ -380,6 +397,7 @@ function lowerPassedStateWrite(
 			path: resolved.path,
 			operation: 'call',
 			passedTo,
+			passedAt: write.passedAt,
 		},
 	};
 }
@@ -429,7 +447,7 @@ function lowerWriteThrough(
 	return {
 		kind: 'write',
 		write: {
-			source: write.target,
+			source: write.authoredTarget ?? write.target,
 			sourceSpan: write.targetSpan,
 			graphNodeId: resolved.binding.id,
 			path: through.kind === 'path' ? [...resolved.path, ...through.path] : resolved.path,
@@ -472,6 +490,7 @@ function untrackedLocalWriteDiagnostic(
 		flattened: `"${local}" comes out of a flat() copy of "${through.source}", and a flat() copy no longer says which inner array each state object came from`,
 		'nested-element': `"${local}" holds an element of an element (\`${through.source}\`) reached through a value with no loop or const name of its own, so Markless cannot find the enclosing element again when the write runs`,
 		'nested-unknown': `"${local}" holds an element of \`${through.source}\`, and neither the state's starting value nor its type says \`${through.source}\` is an array, so Markless cannot tell where the element sits`,
+		'object-member': `"${local}" holds a value listed by Object.values() or Object.entries() of "${through.source}", and the list no longer says under which key each value sits`,
 		'enclosing-rebound': `"${local}" holds an element of \`${through.source}\`, and the write finds that array again through "${through.enclosingLocal}", but "${through.enclosingLocal}" is assigned again or names a different variable where the write runs`,
 		reassigned: `"${local}" holds state but is assigned again later, so the write cannot tell which value it changes`,
 		conditional: `"${local}" holds state chosen by a condition (\`${through.source}\`), so the write cannot tell which state it changes`,
@@ -487,6 +506,7 @@ function untrackedLocalWriteDiagnostic(
 		'nested-element':
 			'Name each enclosing element with its own const or loop variable, for example `for (const row of rows) for (const item of row.items) item.field = value;`.',
 		'nested-unknown': `Write the state's starting value out in the component, or give state() a type argument that says \`${through.source}\` is an array, for example \`state<Row[]>(...)\` with \`type Row = { items: Item[] }\`.`,
+		'object-member': `Write under a key the code names, for example \`${through.source}.first.field = value\`, or keep the values in an array and loop over that.`,
 		'enclosing-rebound': `Declare "${through.enclosingLocal}" with const and give any other variable inside the loop a different name, so "${through.enclosingLocal}" still holds its element when \`${write.target}\` is written.`,
 		reassigned: `Declare "${local}" with const, or write through the state path directly.`,
 		conditional: 'Write through each state path in its own branch.',
@@ -565,7 +585,7 @@ function lowerRowItemWrite(
 	return {
 		kind: 'write',
 		write: {
-			source: write.target,
+			source: write.authoredTarget ?? write.target,
 			sourceSpan: write.targetSpan,
 			graphNodeId: binding.id,
 			path: collection.path,
@@ -892,6 +912,23 @@ function stateElementHandleWriteDiagnostic(
 	};
 }
 
+// A write through a cast that cannot be lowered warns; the same write spelled without the cast is refused.
+function warnOfRefusedCastWrites(diagnostics: StateLoweringDiagnostic[], graph: SemanticGraphArtifact): void {
+	const casts = new Map(
+		graph.stateWrites.flatMap((write) =>
+			write.authoredTarget && write.targetSpan && !write.through ? [[write.targetSpan, write] as const] : [],
+		),
+	);
+	diagnostics.forEach((diagnostic, index) => {
+		const write = diagnostic.severity === 'error' && diagnostic.primarySpan && casts.get(diagnostic.primarySpan);
+		if (!write) return;
+		const authored = { ...write, target: write.authoredTarget! };
+		// What the spelling itself already refuses stays refused.
+		if (moduleScopeWriteTarget(authored, graph) || staleLocalWriteTarget(authored, graph)) return;
+		diagnostics[index] = unresolvedWriteDiagnostic(authored, graph.filename);
+	});
+}
+
 function unresolvedWriteDiagnostic(
 	write: SemanticStateWrite,
 	filename: string,
@@ -991,29 +1028,36 @@ function moduleEscapeDiagnostic(
 	};
 }
 
+function rowLookupAdvice(read: SemanticTemplateRead, graph: SemanticGraphArtifact): string | undefined {
+	if (!read.keyedRepeatId) return undefined;
+	const repeat = graph.keyedRepeats.find(({ id }) => id === read.keyedRepeatId);
+	return repeat && rowValueAdvice(repeat, graph, { source: read.authoredSource ?? read.source, name: 'shown' });
+}
+
 function dynamicGraphPathReadDiagnostic(
 	source: string,
 	sourceSpan: SourceSpan | undefined,
 	filename: string,
+	rowAdvice?: string,
+	advice = rowAdvice ?? 'Use a statically named property path, a literal array index, or model the dynamic lookup as a computed() with explicit compiler support.',
 ): StateLoweringDiagnostic {
 	return {
 		code: 'MARKLESS_STATE_DYNAMIC_PATH_READ',
 		severity: 'error',
 		phase: 'state-lowering',
 		title: 'Cannot read from a dynamic graph path',
-		message: `Cannot read "${source}" because graph read paths must be statically resolvable.`,
-		why: 'The resumable state graph records path-level subscriptions in the payload. A dynamic property expression cannot be represented as a stable graph subscription by the current compiler pass.',
+		message: rowAdvice
+			? `This row shows \`${source}\`, which looks up state with a name that differs in every row. The browser cannot update that value for one row.`
+			: `Cannot read "${source}" because graph read paths must be statically resolvable.`,
+		why: rowAdvice
+			? 'Each piece of the page is tied to the exact state it shows, or to its row in the list. Which part of the state this value reads is known only when the row is drawn, so it is tied to neither.'
+			: 'The resumable state graph records path-level subscriptions in the payload. A dynamic property expression cannot be represented as a stable graph subscription by the current compiler pass.',
 		primarySpan: sourceSpan ?? fallbackSpan(filename),
 		passId: 'state-lowering',
 		artifactKeys: ['semanticGraph', 'stateLowering'],
 		statePath: source,
 		source,
-		suggestions: [
-			{
-				message:
-					'Use a statically named property path, a literal array index, or model the dynamic lookup as a computed() with explicit compiler support.',
-			},
-		],
+		suggestions: [{ message: advice }],
 		docsUrl: 'https://markless.dev/errors/MARKLESS_STATE_DYNAMIC_PATH_READ',
 	};
 }
@@ -1283,8 +1327,9 @@ function elementHandlePropertyWrite(
 	if (write.writeScope !== 'handler' || !write.targetSpan) return null;
 	if (write.operation !== 'assign' && write.operation !== 'update') return null;
 	const tail = `.${resolved.path.join('.')}`;
-	if (!write.target.endsWith(tail)) return null;
-	const source = write.target.slice(0, -tail.length);
+	const authored = write.authoredTarget ?? write.target;
+	if (!authored.endsWith(tail)) return null;
+	const source = authored.slice(0, -tail.length);
 	return {
 		source,
 		sourceSpan: { ...write.targetSpan, end: write.targetSpan.start + source.length },

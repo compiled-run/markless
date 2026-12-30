@@ -37,6 +37,7 @@ import {
 	marklessGraphWidgetRegistry,
 	marklessInstancePath,
 	marklessInstanceSegments,
+	marklessPageSpaceId,
 	marklessRecordRowScope,
 	marklessRowFreeSymbolId,
 	marklessRowPath,
@@ -53,11 +54,16 @@ import {
 	marklessRosterRenderContext,
 	marklessRosterSeedPass,
 	sharedSeedPass,
+	type SharedSeedPass,
 } from './shared-seed-slot.ts';
+import type { ComponentRowInput, InstanceScopeModule } from '../fns/row-component-mint.ts';
 import { branchArmIdrefResolution } from '../ssr-data/branch-arm-idrefs.ts';
 import { asyncPlanes } from '../reconcile-plane-slot.ts';
 
+declare const __MARKLESS_LATE_SPREADS__: boolean;
 declare const __MARKLESS_FRESH_SHARED_SEEDS__: boolean;
+declare const __MARKLESS_WIDGETS__: boolean;
+declare const __MARKLESS_RELAYED_CALLBACKS__: boolean;
 
 // This evaluator is the seam where a SERIALIZED protocol payload meets the
 // mutable draft the SSR composer works on. They describe the same records; the
@@ -118,6 +124,8 @@ export type PrerenderDataDefinition = {
 		readonly hostPrefix: string;
 		readonly symbolPrefix: string;
 		readonly boundSymbols?: Readonly<Record<string, string>>;
+		// The ids this placement gives its elements: each shared() handle with the text, or where the child's props hold it.
+		readonly ownIds?: ReadonlyArray<readonly [handle: string, from: string | ReadonlyArray<string>]>;
 		readonly props: ReadonlyArray<{
 			readonly name: string;
 			readonly kind: string;
@@ -126,6 +134,8 @@ export type PrerenderDataDefinition = {
 			readonly value?: unknown;
 			readonly symbolId?: string;
 			readonly source?: string;
+			/** The received prop a callback the compiler wrote hands on. */
+			readonly relays?: string;
 			readonly excludeNames?: ReadonlyArray<string>;
 			/** The row's item under its key: the child's own prop cell follows it when it changes. */
 			readonly rowItem?: true;
@@ -140,6 +150,23 @@ export type PrerenderDataDefinition = {
 	// The same-module edge chains that place this component, from a component nothing in the module places.
 	readonly placements?: ReadonlyArray<ReadonlyArray<OwnerPlacementStep>>;
 	readonly propCellId?: string | null;
+	// Where each chunk a row draws by itself stands; only where a widget or an author's id is around one.
+	readonly rowSurroundings?: Readonly<Record<string, readonly [writtenInto: string, ...edgeIds: string[]]>>;
+	// What the widgets around content drawn by itself hand down; only where such content holds a part of one.
+	readonly standsIn?: () => Promise<typeof import('../fns/stands-in.ts')>;
+	// The widgets around a row's content; only where one of them is written in the row.
+	readonly rootsWithin?: (
+		row: ComponentRowInput,
+		rowPath: string,
+		scope: InstanceScopeModule,
+	) => ReadonlyMap<string, string> | undefined;
+	// Files the ids its `edges` give, ahead of the roster; only where one of them gives any.
+	readonly fileOwnIds?: (
+		context: Pick<Parameters<SharedSeedPass>[0], 'surface' | 'readEdgeProp'>,
+		edges: ReadonlyArray<NonNullable<PrerenderDataDefinition['edges']>[number]>,
+		read: PrerenderRead,
+		seeds: Map<string, unknown>,
+	) => void;
 	// The shared() element() handles a rendered instance of this component binds,
 	// published by the compiler so a widget's seed phase can file them before any
 	// part renders. Absent when it binds none.
@@ -590,6 +617,8 @@ export async function renderPrerenderBranch(
 		...arm,
 		armRecords: {
 			...armRecords,
+			...((typeof __MARKLESS_LATE_SPREADS__ === 'undefined' || __MARKLESS_LATE_SPREADS__) &&
+				output.view?.lateSpreads && { lateSpreads: output.view.lateSpreads as ResumeArmRecordSet['lateSpreads'] }),
 			...(lists.length > 0 && { keyedRepeats: lists }),
 			...(flips.length > 0 && { branches: [...(armRecords.branches ?? []), ...flips] }),
 			...(nested.length > 0 && { asyncBoundaries: nested }),
@@ -762,7 +791,12 @@ async function evaluatePrerenderDataSurface(
 ): Promise<SsrRenderOutput & { readonly structure?: SsrDataStructure }> {
 	const rootName = arm?.rootName ?? surface.rootComponentName;
 	if (!rootName) throw new Error('MARKLESS_PRERENDER_DATA_ROOT_MISSING');
-	const sharedSeeds = marklessRosterPositionSeeds();
+	let sharedSeeds = marklessRosterPositionSeeds();
+	if (typeof __MARKLESS_WIDGETS__ === 'undefined' || __MARKLESS_WIDGETS__) {
+		sharedSeeds =
+			(arm && graph && (await surface.components[rootName]?.standsIn?.())?.armStandsIn(surface, rootName, graph, sharedSeeds)) ||
+			sharedSeeds;
+	}
 	const rendered = await evaluatePrerenderDataComponent({
 		surface,
 		componentName: rootName,
@@ -914,7 +948,7 @@ const mountedInstances = new WeakMap<RuntimeGraph, Set<string>>();
 const drawnThisPass = new WeakMap<RuntimeGraph, Set<string>>();
 // Rows the browser built after the last re-render, by page-space row path: what they hold is on the page too.
 const mintedRows = new WeakMap<RuntimeGraph, Set<string>>();
-const pageGraphOf = (graph: RuntimeGraph) =>
+export const pageGraphOf = (graph: RuntimeGraph) =>
 	(graph as MarklessScopedGraph).marklessPageGraph ?? graph;
 
 export function marklessNoteMintedRow(graph: RuntimeGraph, rowSegment: string): void {
@@ -924,7 +958,7 @@ export function marklessNoteMintedRow(graph: RuntimeGraph, rowSegment: string): 
 	rows.add(rowSegment);
 }
 
-const onPage = (graph: RuntimeGraph, instancePrefix: string) =>
+export const onPage = (graph: RuntimeGraph, instancePrefix: string) =>
 	(graph as MarklessScopedGraph).marklessQualifyGraphNodeId?.(instancePrefix) ?? instancePrefix;
 
 // Per page, the instances an arm placed afresh, by page path, each with its @trys that have settled since: what one shows
@@ -1073,7 +1107,12 @@ export function armRender(
 			for (const id of ownCellIds) cellIds.add(pageCellIds.has(id) ? id : symbolPrefix + id);
 			// A sync value it works out replaces the one the last showing left, or a change back to that one looks like no change.
 			for (const computed of ownedComputed(definition))
-				if (computed.async === false) cellIds.add(symbolPrefix + computed.graphNodeId);
+				if (computed.async === false) {
+					cellIds.add(symbolPrefix + computed.graphNodeId);
+					// A shared one keeps its page id, and the page may hold it without a value.
+					if (marklessPageSpaceId(computed.graphNodeId) && graph.read(computed.graphNodeId) === undefined)
+						cellIds.add(computed.graphNodeId);
+				}
 			// Its derives read props off the graph, where nothing has written them yet.
 			if (definition.propCellId) cellIds.add(symbolPrefix + definition.propCellId);
 		},
@@ -1253,22 +1292,28 @@ export function evaluatePrerenderDataComponent(input: {
 		const graph = input.graph;
 		if (graph) {
 			// A widget part's shared() reads name the instance its enclosing root holds on the page.
-			const id = instanceCellIds?.has(graphNodeId)
-				? input.symbolPrefix + graphNodeId
-				: input.symbolPrefix && graphNodeId.startsWith('shared:')
-					? marklessComposedGraphNodeId(graphNodeId, input.symbolPrefix, marklessGraphWidgetRegistry(graph))
+			const placed =
+				(typeof __MARKLESS_WIDGETS__ === 'undefined' || __MARKLESS_WIDGETS__) &&
+				input.symbolPrefix !== '' &&
+				graphNodeId.startsWith('shared:');
+			const id = placed
+				? marklessComposedGraphNodeId(graphNodeId, onPage(graph, input.symbolPrefix), marklessGraphWidgetRegistry(pageGraphOf(graph)))
+				: instanceCellIds?.has(graphNodeId)
+					? input.symbolPrefix + graphNodeId
 					: graphNodeId;
+			// Asked and read on the page: a component that starts a widget of its own spells its registry from itself.
+			const from = placed ? pageGraphOf(graph) : graph;
 			// The live graph has no node yet for a widget this render roots, so its parts read the seed its root just wrote.
 			if (
 				(typeof __MARKLESS_FRESH_SHARED_SEEDS__ === 'undefined' || __MARKLESS_FRESH_SHARED_SEEDS__) &&
 				input.freshInstance &&
 				input.sharedSeeds?.has(graphNodeId) &&
-				graph.read(id) === undefined
+				from.read(id) === undefined
 			)
 				return readPath(input.sharedSeeds.get(graphNodeId), path);
 			// Markup lands on the page, so it reads a state a save's hold shows as the page paints it.
 			const hold = graph.paintHold?.();
-			return hold ? hold.asShown(() => graph.read(id, graphPath)) : graph.read(id, graphPath);
+			return hold ? hold.asShown(() => from.read(id, graphPath)) : from.read(id, graphPath);
 		}
 		if (input.boundGraphValues?.has(graphNodeId))
 			return readPath(input.boundGraphValues.get(graphNodeId), path);
@@ -1644,6 +1689,7 @@ export function evaluatePrerenderDataComponent(input: {
 								sharedSeedPass()?.(
 									{
 										...input,
+										instancePath: (input.arm && input.graph ? onPage(input.graph, '') : '') + input.symbolPrefix,
 										// Seeds load by compile-time symbol id; the row reaches them as identity.
 										symbolPrefix: marklessRowFreeSymbolId(
 											input.symbolPrefix,
@@ -1734,7 +1780,13 @@ export function evaluatePrerenderDataComponent(input: {
 								} else if (prop.kind === 'callback') {
 									const symbolId =
 										edge.boundSymbols?.[prop.name] ?? prop.symbolId;
-									if (symbolId) {
+									if (
+										symbolId &&
+										((typeof __MARKLESS_RELAYED_CALLBACKS__ !== 'undefined' &&
+											!__MARKLESS_RELAYED_CALLBACKS__) ||
+											!prop.relays ||
+											readPath(input.props.__marklessSsrCallbacks, [prop.relays]))
+									) {
 										callbacks[prop.name] = input.symbolPrefix + symbolId;
 										// Spelled from this render's root, so the slot that holds it is placed with the arm.
 										if (input.symbolPrefix) input.arm?.cellIds.add(callbacks[prop.name]!);

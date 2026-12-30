@@ -43,25 +43,57 @@ export function uiImportShapeDiagnostic(input: {
 	});
 }
 
-export function storageKeyStaticDiagnostic(input: {
-	readonly argument: 'key' | 'fallback';
+export type StorageFallbackKind = 'number' | 'boolean' | 'list' | 'object' | 'other';
+
+export function storageFallbackNotTextDiagnostic(input: {
+	readonly name: string;
+	readonly key: string;
+	readonly kind: StorageFallbackKind;
+	/** The starting value written as text. */
+	readonly text: string;
 	readonly call: SourceNode;
 	readonly filename: string;
 }): SemanticGraphDiagnostic {
-	const keyArgument = input.argument === 'key';
+	const { name, key, kind, text } = input;
+	const declared = `let ${name} = storage('${key}', '${text}')`;
+	const found = {
+		number: 'a number',
+		boolean: 'true or false',
+		list: 'a list',
+		object: 'an object',
+		other: 'not text written in the call',
+	}[kind];
+	const suggestion = {
+		number: `Keep the number as text: \`${declared}\`. Read it with \`Number(${name})\`, and save the next one with \`${name} = String(Number(${name}) + 1)\`.`,
+		boolean: `Keep it as text: \`${declared}\`. Read it with \`${name} === 'true'\`, and save the next one with \`${name} = 'true'\` or \`${name} = 'false'\`.`,
+		list: `Keep the list as text: \`${declared}\`. Read it with \`computed(() => JSON.parse(${name}))\`, and save a changed list with \`${name} = JSON.stringify(list)\`.`,
+		object: `Keep the object as text: \`${declared}\`. Read it with \`computed(() => JSON.parse(${name}))\`, and save a changed object with \`${name} = JSON.stringify(object)\`.`,
+		other: "Write the starting value in quotes in the call, for example `storage('theme', 'light')`. Save anything that is not text with `JSON.stringify(value)`, and read it back with `JSON.parse(text)`.",
+	}[kind];
 	return semanticGraphDiagnostic({
 		code: 'MARKLESS_STORAGE_KEY_STATIC',
-		title: keyArgument ? 'Storage key must be static' : 'Storage fallback must be static',
-		message: keyArgument
-			? 'storage(key, fallback) requires an explicit key to be a static string literal; omit it to derive markless:<identifier>.'
-			: 'storage() requires its fallback to be a static string literal.',
-		why: keyArgument
-			? 'The compiler bakes the key into a stable graph identity and storage key at compile time; it cannot be a runtime value.'
-			: 'The compiler must embed the fallback as the initial graph value without executing storage() at runtime.',
+		title: 'storage() keeps text',
+		message: `storage() keeps text, so its starting value must be text in quotes. Here it is ${found}.`,
+		why: 'The browser saves only text, and the build puts the starting value into the page before any code runs.',
 		span: sourceSpan(input.call, input.filename),
-		suggestion: keyArgument
-			? "Pass a string literal, for example `storage('theme', 'light')`, or omit the key: `storage('light')`."
-			: "Use a string literal fallback, for example `storage('light')`.",
+		suggestion,
+		docsUrl: 'https://markless.dev/errors/MARKLESS_STORAGE_KEY_STATIC',
+	});
+}
+
+export function storageKeyDynamicDiagnostic(
+	call: SourceNode,
+	filename: string,
+): SemanticGraphDiagnostic {
+	return semanticGraphDiagnostic({
+		code: 'MARKLESS_STORAGE_KEY_STATIC',
+		title: 'Storage key must be static',
+		message:
+			'storage(key, fallback) requires an explicit key to be a static string literal; omit it to derive markless:<identifier>.',
+		why: 'The compiler bakes the key into a stable graph identity and storage key at compile time; it cannot be a runtime value.',
+		span: sourceSpan(call, filename),
+		suggestion:
+			"Pass a string literal, for example `storage('theme', 'light')`, or omit the key: `storage('light')`.",
 		docsUrl: 'https://markless.dev/errors/MARKLESS_STORAGE_KEY_STATIC',
 	});
 }
@@ -683,10 +715,11 @@ function semanticGraphDiagnostic(input: {
 	readonly span?: SourceSpan;
 	readonly suggestion: string;
 	readonly docsUrl: string;
+	readonly severity?: 'error' | 'warning';
 }): SemanticGraphDiagnostic {
 	return {
 		code: input.code,
-		severity: 'error',
+		severity: input.severity ?? 'error',
 		phase: 'semantic-graph',
 		title: input.title,
 		message: input.message,
@@ -1077,6 +1110,8 @@ export function asyncBodyStatementReadDiagnostic(
 		readonly source: string;
 		readonly sourceSpan: SourceSpan;
 		readonly serverOnlyPropName?: string;
+		readonly names?: ReadonlyArray<string>;
+		readonly init?: string;
 	},
 	binding: SemanticGraphBinding,
 ): SemanticGraphDiagnostic {
@@ -1096,7 +1131,10 @@ export function asyncBodyStatementReadDiagnostic(
 		artifactKeys: ['semanticGraph'],
 		suggestions: [
 			{
-				message: `Move what depends on "${binding.name}" into the markup inside @try, or into a computed() that reads it.`,
+				message:
+					read.init
+						? `Write \`const ${read.names![0]} = computed(() => ${read.init.startsWith('{') ? `(${read.init})` : read.init});\` and read "${read.names![0]}" inside @try.`
+						: `Move what depends on "${binding.name}" into the markup inside @try, or into a computed() that reads it.`,
 			},
 		],
 		docsUrl: 'https://markless.dev/errors/MARKLESS_ASYNC_BOUNDARY_REQUIRED',
@@ -1344,6 +1382,39 @@ export function templateAsValueDiagnostic(input: {
 			{
 				message:
 					'Keep templates in the tree. Use @if/@for for conditional or repeated structure, extract child components for reusable structure, or pass nested content through children projection.',
+			},
+		],
+		docsUrl: 'https://markless.dev/errors/MARKLESS_TEMPLATE_AS_VALUE',
+	};
+}
+
+/** The same mistake at the top of a file, where the elements never reach a page. */
+export function markupOutsideComponentDiagnostic(input: {
+	readonly name?: string;
+	/** The constant is the elements and nothing else, so a component can take its place. */
+	readonly whole: boolean;
+	readonly elements: string;
+	readonly node: SourceNode;
+	readonly filename: string;
+}): SemanticGraphDiagnostic {
+	const name = input.name && input.name[0]!.toUpperCase() + input.name.slice(1);
+	const component = input.whole && name && /^[A-Z]/.test(name) ? name : 'Part';
+	const written = `\`function ${component}() @{ ${input.elements} }\``;
+	return {
+		code: 'MARKLESS_TEMPLATE_AS_VALUE',
+		severity: 'error',
+		phase: 'semantic-graph',
+		title: 'A template is not a value',
+		message: `${component === 'Part' ? 'Put these elements in a component of their own' : `Make \`${input.name}\` a component`}: ${written}, and show it with \`<${component} />\`. ${input.name ? `\`${input.name}\`` : 'This code'} is outside every component, and only a component can hold elements.`,
+		why: 'Markless turns the elements of a component into page structure when it builds. They are not values, so a constant, a list or an object at the top of a file cannot hold them.',
+		primarySpan: sourceSpan(input.node, input.filename),
+		passId: 'tsrx-semantic-graph',
+		artifactKeys: ['semanticGraph'],
+		source: input.elements,
+		suggestions: [
+			{
+				message:
+					'To choose between several, write a component for each and pick one with `@if` or `@switch` where it is shown.',
 			},
 		],
 		docsUrl: 'https://markless.dev/errors/MARKLESS_TEMPLATE_AS_VALUE',
@@ -2142,9 +2213,9 @@ export function widgetRootIdrefElementHandleDiagnostic(
 }
 
 /**
- * The element an IDREF names receives a minted id, so an authored id on the
- * same element would produce two id attributes and the relationship would
- * silently follow whichever one the parser kept.
+ * An authored id on an element an IDREF names is written on both sides, so it
+ * has to be one both can read: written out, or a prop. Any other would leave
+ * the reference naming nothing.
  */
 export function idrefElementHandleIdConflictDiagnostic(input: {
 	readonly handleName: string;
@@ -2152,13 +2223,89 @@ export function idrefElementHandleIdConflictDiagnostic(input: {
 }): SemanticGraphDiagnostic {
 	return semanticGraphDiagnostic({
 		code: 'MARKLESS_ELEMENT_HANDLE_IDREF_ID_CONFLICT',
-		title: 'An element named by an IDREF cannot also declare an id',
-		message: `Cannot mint the id for el={${input.handleName}} because this element already declares an id attribute.`,
-		why: 'An IDREF position is written from the id the compiler mints for the bound element. A second, authored id on the same element would emit two id attributes and leave the relationship pointing at whichever one the HTML parser kept.',
+		title: 'The id of an element that another one names is worked out in place',
+		message: `Cannot read the id of el={${input.handleName}} where another element names it: it is neither a fixed text nor a prop.`,
+		why: 'What names the element writes the same id, and may be drawn first. A fixed text or a prop is known by then; a value worked out on the element is not.',
 		span: input.span,
 		suggestion:
-			'Remove the authored id from this element, or drop the element() handle and write the IDREF attribute with your own id string.',
+			'Write the id as a fixed text or pass it in as a prop, or leave it out: Markless then gives the element one.',
 		docsUrl: 'https://markless.dev/errors/MARKLESS_ELEMENT_HANDLE_IDREF_ID_CONFLICT',
+	});
+}
+
+/** A build shows this only for a caller that hands the element an id that can change. */
+export function elementOwnIdChangesDiagnostic(input: {
+	readonly handleName: string;
+	readonly componentName: string;
+	readonly prop: string;
+	readonly span?: SourceSpan;
+}): SemanticGraphDiagnostic {
+	return {
+		...semanticGraphDiagnostic({
+			code: 'MARKLESS_ELEMENT_OWN_ID_CHANGES',
+			severity: 'warning',
+			title: 'This id is read once, but it can change',
+			message: `The id of el={${input.handleName}} is read once, when the page is drawn: other elements name it.`,
+			why: 'A label, a description or a button that names the element writes the same id. Following a later change on the element alone would leave them naming nothing, so none of them follows it.',
+			span: input.span,
+			suggestion: `Pass \`${input.prop}\` an id that stays the same.`,
+			docsUrl: 'https://markless.dev/errors/MARKLESS_ELEMENT_OWN_ID_CHANGES',
+		}),
+		decidedByProps: { componentName: input.componentName, props: [input.prop], warns: true, atCallers: true },
+	};
+}
+
+/** An id read from state on a part that a branch draws again, while what names the part stands outside it. */
+export function elementOwnIdRedrawnDiagnostic(input: {
+	readonly part: string;
+	readonly source: string;
+	readonly span?: SourceSpan;
+}): SemanticGraphDiagnostic {
+	return semanticGraphDiagnostic({
+		code: 'MARKLESS_ELEMENT_OWN_ID_CHANGES',
+		severity: 'warning',
+		title: 'This id is not used, because it can change',
+		message: `${input.part} gets its id from ${input.source}, which can change or is only known once the part is drawn, so Markless gives it one of its own.`,
+		why: 'What names the part, such as its label, writes its id once, when the page is drawn. The branch the part stands in can be drawn again after the change, and the label would then name nothing.',
+		span: input.span,
+		suggestion: `Pass \`id\` an id that stays the same.`,
+		docsUrl: 'https://markless.dev/errors/MARKLESS_ELEMENT_OWN_ID_CHANGES',
+	});
+}
+
+/** A part's id that is worked out in a component whose caller may write the part's label. */
+export function elementOwnIdHiddenDiagnostic(input: {
+	readonly part: string;
+	readonly componentName: string;
+	readonly span?: SourceSpan;
+}): SemanticGraphDiagnostic {
+	return semanticGraphDiagnostic({
+		code: 'MARKLESS_ELEMENT_OWN_ID_HIDDEN',
+		severity: 'warning',
+		title: 'This id is not used, because its caller cannot read it',
+		message: `${input.part} gets an id that <${input.componentName}> works out itself, so Markless gives it one of its own.`,
+		why: `What names the part, such as its label, can be written where <${input.componentName}> is used. It is drawn from what is known there, so it could not write an id worked out inside.`,
+		span: input.span,
+		suggestion: `Write the id as a fixed text, or pass the whole id to <${input.componentName}> as a prop.`,
+		docsUrl: 'https://markless.dev/errors/MARKLESS_ELEMENT_OWN_ID_HIDDEN',
+	});
+}
+
+/** One part, drawn in two arms that do not give it the same id. */
+export function elementOwnIdPerArmDiagnostic(input: {
+	readonly part: string;
+	readonly ids: ReadonlyArray<string>;
+	readonly span?: SourceSpan;
+}): SemanticGraphDiagnostic {
+	return semanticGraphDiagnostic({
+			code: 'MARKLESS_ELEMENT_OWN_ID_PER_ARM',
+			severity: 'warning',
+			title: 'This id is not used, because another branch does not give it',
+			message: `${input.part} has the id ${input.ids[0]} in one branch and ${input.ids[1] ?? 'none'} in another, so Markless gives it one of its own in both.`,
+			why: 'What names the part, such as its label, writes its id once, when the page is drawn. After the branch changes it would still write the first one, and name nothing.',
+			span: input.span,
+			suggestion: 'Give the part the same id in every branch.',
+			docsUrl: 'https://markless.dev/errors/MARKLESS_ELEMENT_OWN_ID_PER_ARM',
 	});
 }
 
@@ -2307,6 +2454,8 @@ export function repeatKeyRequiredDiagnostic(input: {
 	readonly node: SourceNode;
 	readonly itemName: string;
 	readonly collectionSource: string;
+	/** The list is not state, such as a constant of the file. */
+	readonly plain: boolean;
 	readonly filename: string;
 }): SemanticGraphDiagnostic {
 	return {
@@ -2314,7 +2463,9 @@ export function repeatKeyRequiredDiagnostic(input: {
 		severity: 'error',
 		phase: 'semantic-graph',
 		title: 'This @for needs a key',
-		message: `@for (const ${input.itemName} of ${input.collectionSource}) repeats reactive state without a key. When ${input.collectionSource} changes, the rows of this list have no identity to update, reorder, or resume by.`,
+		message: !input.plain
+			? `@for (const ${input.itemName} of ${input.collectionSource}) repeats reactive state without a key. When ${input.collectionSource} changes, the rows of this list have no identity to update, reorder, or resume by.`
+			: `@for (const ${input.itemName} of ${input.collectionSource}) has no key. Every @for needs one, also over a list that is not state.`,
 		why: 'A keyed loop item keeps its state, events, and DOM attached to the same logical item across reorder, insert, and delete; without a key there is no stable identity root.',
 		primarySpan: sourceSpan(input.node, input.filename),
 		passId: 'tsrx-semantic-graph',
@@ -2386,17 +2537,54 @@ export function repeatFrozenRowsDiagnostic(input: {
 	readonly rootName: string;
 	readonly readSource: string;
 	readonly readKind: keyof typeof REACTIVE_READ_NOUN;
+	readonly readBy: 'row' | 'list';
+	/** The read is made by a function of the component the row calls. */
+	readonly inFunction?: true;
 	readonly nested: boolean;
 	readonly filename: string;
 }): SemanticGraphDiagnostic {
+	const byRow = input.readBy === 'row';
 	return semanticGraphDiagnostic({
 		code: 'MARKLESS_REPEAT_ROWS_FROZEN',
+		severity: byRow && !input.inFunction ? 'error' : 'warning',
 		title: 'This @for renders its rows once and never updates them',
-		message: `@for (const ${input.itemName} of ${input.collectionSource}) takes its rows from \`${input.rootName}\`, which is neither a state cell nor a computed, and the compiler cannot recompute it in the browser${input.nested ? ' from inside the row of the enclosing @for' : ' (it is built from a component-body value that only exists during the first render)'}. The row body reads \`${input.readSource}\`, a ${REACTIVE_READ_NOUN[input.readKind]} that can change after that render, and those rows would silently keep their first-render values.`,
+		message: `@for (const ${input.itemName} of ${input.collectionSource}) takes its rows from \`${input.rootName}\`, which is neither a state cell nor a computed, and the compiler cannot recompute it in the browser${input.nested ? ' from inside the row of the enclosing @for' : ' (it is built from a component-body value that only exists during the first render)'}. The ${byRow ? (input.inFunction ? 'row body calls a function that' : 'row body') : 'list'} reads \`${input.readSource}\`, a ${REACTIVE_READ_NOUN[input.readKind]} that can change after that render, and those rows would silently keep their first-render values.`,
 		why: 'A keyed repeat updates its rows through the graph node its collection resolves to. A module constant or a `const` built from props, state and module values is turned into one automatically; a collection the browser cannot rebuild renders its rows once, so any reactive read inside a row would freeze at its first-render value.',
 		span: sourceSpan(input.node, input.filename),
 		suggestion: `Build the rows from values the browser can recompute: a module-level \`const ${input.rootName} = [...]\`, \`const ${input.rootName} = state([...])\`, or \`const ${input.rootName} = computed(() => ...)\` inside the component${input.nested ? ', declared outside the enclosing @for' : ''}; or keep the rows static by reading only \`${input.itemName}\` inside them.`,
 		docsUrl: 'https://markless.dev/errors/MARKLESS_REPEAT_ROWS_FROZEN',
+	});
+}
+
+export function timerInBodyDiagnostic(input: {
+	readonly timer: 'setInterval' | 'setTimeout';
+	readonly clear: 'clearInterval' | 'clearTimeout';
+	readonly span: SourceSpan | undefined;
+}): SemanticGraphDiagnostic {
+	return semanticGraphDiagnostic({
+		code: 'MARKLESS_TIMER_IN_BODY',
+		severity: 'warning',
+		title: 'A component body is the wrong place for a timer',
+		message: `This \`${input.timer}\` is in the component's body. A page drawn ahead, on a server or in a build, opens without starting it. In a part the browser draws itself it may start, and then nothing stops it when that part goes away.`,
+		why: 'The body is there to draw the component. On a server it runs again for each visitor. In the browser only the lines behind a value the markup or a handler reads run, so a timer starts there only when it is one of them.',
+		span: input.span,
+		suggestion: `Start it in an \`attach\` on an element, which runs in the browser, and stop it when the element goes away: \`<main attach={() => { const timer = ${input.timer}(() => { … }, 1000); return () => ${input.clear}(timer); }}>\`.`,
+		docsUrl: 'https://markless.dev/errors/MARKLESS_TIMER_IN_BODY',
+	});
+}
+
+export function pageTitleIgnoredDiagnostic(span: SourceSpan | undefined): SemanticGraphDiagnostic {
+	return semanticGraphDiagnostic({
+		code: 'MARKLESS_PAGE_TITLE_IGNORED',
+		severity: 'warning',
+		title: 'A page has a <title> that the browser passes over',
+		message:
+			'This page has its own <title>, but document.tsui has one too. The browser tab shows the one from document.tsui when someone opens this page.',
+		why: 'document.tsui is drawn around every page, so its <title> comes first in the HTML, and a browser uses the first one it finds.',
+		span,
+		suggestion:
+			'Remove the <title> from document.tsui and give each page its own. To keep one title for every page, remove this one.',
+		docsUrl: 'https://markless.dev/errors/MARKLESS_PAGE_TITLE_IGNORED',
 	});
 }
 
@@ -3119,9 +3307,20 @@ export function sharedMethodInMarkupDiagnostic(
 	instance: string,
 	method: string,
 	where: 'body' | 'markup',
-	takesValues: boolean,
+	call: { readonly runs: string } | { readonly takesValues: boolean },
 	span: SourceSpan | undefined,
 ): SemanticGraphDiagnostic {
+	const takesValues = 'takesValues' in call && call.takesValues;
+	if ('runs' in call)
+		return semanticGraphDiagnostic({
+			code: 'MARKLESS_SHARED_METHOD_IN_MARKUP',
+			title: 'A method that changes a shared() value cannot run while the page is drawn',
+			message: `${where === 'markup' ? 'Markup' : 'The component body'} calls \`${instance}.${method}\`, which does something instead of giving a value to show. It can run only in the browser.`,
+			why: 'The body and markup of a component describe what the page shows, and a server or a build may draw it before anyone opens it. A change belongs to the moment something happens in the browser.',
+			span,
+			suggestion: `To run it when the page opens, put \`attach={() => ${call.runs}}\` on an element here. To run it on a press, call it in an event handler such as \`onClick\`.`,
+			docsUrl: 'https://markless.dev/errors/MARKLESS_SHARED_METHOD_IN_MARKUP',
+		});
 	return semanticGraphDiagnostic({
 		code: 'MARKLESS_SHARED_METHOD_IN_MARKUP',
 		title: 'Markup cannot call a method of a shared() value',

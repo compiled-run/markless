@@ -17,6 +17,7 @@ import {
 import type { MarklessExecutionLogMode } from '../dev-log.ts';
 import type { OverlayInstalledRoot, OverlayPrimedDismissalHost } from '../overlay-handoff.ts';
 import { INLINE_DEFER_LOADER_SOURCE, inlineDeferSource, type MarklessDefer } from './defer.ts';
+import { reloadForGoneFiles } from './gone-build-files.ts';
 import type { EarlyEventRoot } from './early-events.ts';
 import { INLINE_RESUMER_PAGE_TOKEN } from './page-token.ts';
 import { marklessServedCensus } from './served-census.ts';
@@ -68,13 +69,11 @@ declare const __MARKLESS_PRERENDER_DEBUG_BOOTSTRAP__:
 	| undefined;
 
 declare const __MARKLESS_INLINE_SYNC_POLICY__: boolean;
-declare const __MARKLESS_INLINE_GRAPH_SYNC_POLICY__: boolean;
 declare const __MARKLESS_INLINE_SHARED_GRAPH_POLICY__: boolean;
 declare const __MARKLESS_INLINE_DEBUG__: boolean;
 declare const __MARKLESS_INLINE_EXECUTION_LOG__: MarklessExecutionLogMode;
 declare const __MARKLESS_INLINE_RESUME_MODULE_URL__: string | undefined;
 declare const __MARKLESS_INLINE_VISIBLE_EVENT__: typeof PROTOCOL_VISIBLE_EVENT_NAME;
-declare const __MARKLESS_INLINE_CENSUS__: typeof marklessServedCensus;
 declare const __MARKLESS_INLINE_PATHS_ATTRIBUTE__: typeof PROTOCOL_LOCATOR_PATHS_ATTRIBUTE;
 declare const __MARKLESS_INLINE_HOST_ATTRIBUTE__: typeof PROTOCOL_EVENT_HOST_ATTRIBUTE;
 declare const __MARKLESS_INLINE_EXPAND__: typeof expandRecordTemplates;
@@ -105,6 +104,10 @@ export type InlineResumerBuildOptions = {
 	readonly resumeModuleUrl?: string;
 	readonly sharedGraphPolicy: boolean;
 	readonly syncPolicy: boolean;
+	/** False for a page whose policies all stand in its marks: it serves no guard table to run. */
+	readonly guardTable?: boolean;
+	/** Texts to pass the boot in place of the authored ones. */
+	readonly parts?: InlineResumerParts;
 };
 
 /**
@@ -138,8 +141,12 @@ export type InlineResumerSourceVariants = {
 	readonly executionLog: MarklessExecutionLogMode;
 	readonly event: string;
 	readonly syncPolicy: string;
+	/** `syncPolicy` for a page without a guard table. */
+	readonly markPolicy?: string;
 	readonly graphSyncPolicyOwner: string;
 	readonly graphSyncPolicyConsumer: string;
+	/** The census the boots are given, as it stands in them. */
+	readonly census?: string;
 	/** The deferred-trigger helper factory, minified; served in place of its authored text. */
 	readonly defer?: string;
 	/** The wake functions, minified; served in place of their authored text. */
@@ -148,8 +155,15 @@ export type InlineResumerSourceVariants = {
 	readonly globalRelay?: string;
 	/** The drag data function, minified. */
 	readonly dragData?: string;
+	/** The function that serves a pointer capture asked for after the pointer lifted, minified. */
+	readonly lateCapture?: string;
+	/** The capture of events that land before the boot, minified. */
+	readonly earlyCapture?: string;
+	/** What cancels such an event as its handler would, minified. */
+	readonly earlyPolicy?: string;
 	/** The form field capture, minified. */
 	readonly fieldCapture?: string;
+	readonly refilledFields?: string;
 	/** The in-place POST submit check, minified. */
 	readonly inPlaceCheck?: string;
 	/** The in-place GET submit check, minified. */
@@ -261,6 +275,37 @@ const _INLINE_EVENT_ACTIONS = {
 // Written into startup scripts as text: a serialized function body containing import() would carry the host's transform of it.
 export const INLINE_MODULE_LOADER_SOURCE = INLINE_DEFER_LOADER_SOURCE;
 
+/** What a boot is given as arguments. Texts of their own, so a build's boots share one copy of each. */
+export type InlineResumerParts = {
+	readonly moduleLoader: string;
+	readonly census: string;
+	/** Handles a press whose import failed. */
+	readonly gone: string;
+	/** Runs the page's guard table. */
+	readonly guard?: string;
+};
+
+export function authoredInlineResumerParts(
+	options: Pick<InlineResumerBuildOptions, 'syncPolicy' | 'guardTable' | 'graphSyncPolicy' | 'sharedGraphPolicy'>,
+): InlineResumerParts {
+	const constants: Record<string, string> = {
+		__MARKLESS_INLINE_POLICY_TYPE__: JSON.stringify(PROTOCOL_SYNC_POLICY_TABLE_TYPE),
+		__MARKLESS_INLINE_SHARED_GRAPH_POLICY__: JSON.stringify(options.sharedGraphPolicy),
+		__MARKLESS_INLINE_KEYS__: JSON.stringify(inlineListKeys),
+		__MARKLESS_INLINE_EXPAND__: expandRecordTemplates.toString(),
+		__MARKLESS_INLINE_SET_FIELD__: `(${setDataField.toString()})`,
+	};
+	const guard = options.graphSyncPolicy ? createGraphGuard : createServedGuard;
+	return {
+		moduleLoader: INLINE_MODULE_LOADER_SOURCE,
+		census: servedCensusSource(),
+		gone: reloadForGoneFiles.toString(),
+		guard: options.syncPolicy && options.guardTable !== false
+			? guard.toString().replace(/__MARKLESS_INLINE_\w+?__/g, (name) => constants[name]!)
+			: undefined,
+	};
+}
+
 export function createInlineResumerSource(options: InlineResumerBuildOptions): string {
 	if (options.debug && (!options.debugBootstrapSource || !options.debugRegistrationSource)) {
 		throw new Error('MARKLESS_INLINE_RESUMER_DEBUG_SOURCE_REQUIRED');
@@ -270,26 +315,20 @@ export function createInlineResumerSource(options: InlineResumerBuildOptions): s
 	// Composed in, not runtime-gated: a `never` document must not carry the
 	// logging text at all, which is what the prerender variant already does.
 	const logging = options.executionLog !== 'never';
-	// Only these read served lists before the resume module decodes them.
-	const expands = options.graphSyncPolicy || options.debug;
+	const parts = options.parts ?? authoredInlineResumerParts(options);
 	return `{
 const __MARKLESS_INLINE_SYNC_POLICY__=${JSON.stringify(options.syncPolicy)};
-const __MARKLESS_INLINE_GRAPH_SYNC_POLICY__=${JSON.stringify(options.graphSyncPolicy)};
-const __MARKLESS_INLINE_SHARED_GRAPH_POLICY__=${JSON.stringify(options.sharedGraphPolicy)};
 const __MARKLESS_INLINE_DEBUG__=${JSON.stringify(options.debug)};
 const __MARKLESS_INLINE_EXECUTION_LOG__=${JSON.stringify(options.executionLog)};
 const __MARKLESS_INLINE_RESUME_MODULE_URL__=${JSON.stringify(options.resumeModuleUrl)};
 const __MARKLESS_INLINE_VISIBLE_EVENT__=${JSON.stringify(PROTOCOL_VISIBLE_EVENT_NAME)};
-const __MARKLESS_INLINE_CENSUS__=${servedCensusSource()};
 const __MARKLESS_INLINE_PATHS_ATTRIBUTE__=${JSON.stringify(PROTOCOL_LOCATOR_PATHS_ATTRIBUTE)};
 const __MARKLESS_INLINE_HOST_ATTRIBUTE__=${JSON.stringify(PROTOCOL_EVENT_HOST_ATTRIBUTE)};
-const __MARKLESS_INLINE_EXPAND__=${expands ? expandRecordTemplates.toString() : 'undefined'};
-const __MARKLESS_INLINE_KEYS__=${expands ? JSON.stringify(inlineListKeys) : 'undefined'};
-const __MARKLESS_INLINE_SET_FIELD__=${options.graphSyncPolicy && options.sharedGraphPolicy ? setDataField.toString() : 'undefined'};
-const __MARKLESS_INLINE_POLICY_TYPE__=${JSON.stringify(PROTOCOL_SYNC_POLICY_TABLE_TYPE)};
+const __MARKLESS_INLINE_EXPAND__=${options.debug ? expandRecordTemplates.toString() : 'undefined'};
+const __MARKLESS_INLINE_KEYS__=${options.debug ? JSON.stringify(inlineListKeys) : 'undefined'};
 const __MARKLESS_INLINE_DEBUG_BOOTSTRAP__=${debugBootstrap};
 const __MARKLESS_INLINE_DEBUG_REGISTER__=${debugRegistration};
-${logging ? `(${runGeneralInlineLogSummary.toString()})(${JSON.stringify(options.executionLog)});\n` : ''}(${runInlineResumer.toString()})(${INLINE_MODULE_LOADER_SOURCE},${INLINE_RESUMER_PAGE_TOKEN});
+${logging ? `(${runGeneralInlineLogSummary.toString()})(${JSON.stringify(options.executionLog)});\n` : ''}(${runInlineResumer.toString()})(${parts.moduleLoader},${INLINE_RESUMER_PAGE_TOKEN},${parts.census},${parts.gone}${parts.guard ? `,${parts.guard}` : ''});
 }`;
 }
 
@@ -310,10 +349,35 @@ export const INLINE_PAGE_SCOPED = 2;
 
 export { INLINE_RESUMER_PAGE_TOKEN };
 
-export function renderInlineResumerPageSource(source: string, page: InlineResumerPage): string {
+const PRESS_EVENT_NAMES = ['click', 'pointerdown', 'pointerup'];
+const FOCUS_WAKE_EVENT_NAMES = [
+	'keydown',
+	'keyup',
+	'keypress',
+	'beforeinput',
+	'input',
+	...PRESS_EVENT_NAMES,
+];
+// Which wakes the boot listens for follows from the page's event names, so the server works it out: focus, hover, focus over nested records.
+const INLINE_PAGE_WAKES_ON_FOCUS = 4;
+const INLINE_PAGE_WAKES_ON_HOVER = 8;
+const INLINE_PAGE_NESTED_FOCUS = 16;
+
+/** `syncPolicy`: whether the boot can cancel an event, so a form's submit wakes it too. */
+export function renderInlineResumerPageSource(
+	source: string,
+	[eventNames, nestedEventNames, flags]: InlineResumerPage,
+	syncPolicy = true,
+): string {
 	if (!source.includes(INLINE_RESUMER_PAGE_TOKEN))
 		throw new Error('MARKLESS_INLINE_RESUMER_PAGE_TOKEN_MISSING');
-	return source.replace(INLINE_RESUMER_PAGE_TOKEN, JSON.stringify(page));
+	const submits = syncPolicy && eventNames.includes('submit');
+	const listens = (names: ReadonlyArray<string>) => names.some((name) => eventNames.includes(name));
+	const wakes =
+		(submits || listens(FOCUS_WAKE_EVENT_NAMES) ? INLINE_PAGE_WAKES_ON_FOCUS : 0) |
+		(submits || listens(PRESS_EVENT_NAMES) ? INLINE_PAGE_WAKES_ON_HOVER : 0) |
+		(FOCUS_WAKE_EVENT_NAMES.some((name) => nestedEventNames.includes(name)) ? INLINE_PAGE_NESTED_FOCUS : 0);
+	return source.replace(INLINE_RESUMER_PAGE_TOKEN, JSON.stringify([eventNames, nestedEventNames, flags | wakes]));
 }
 
 export function createInlineResumerDebugRegistrationSource(): string {
@@ -643,7 +707,7 @@ function runPrerenderSettleBoot(
 					comments[`/markless:async:${boundary.id}`]!,
 				] as const;
 				const read = (node: string, path: ReadonlyArray<string>) => {
-					let current: unknown = node === boundary.node ? value : plan.initial![node];
+					let current: unknown = node === boundary.node ? value : plan.initial?.[node];
 					for (const key of path)
 						current =
 							current == null ? undefined : (current as Record<string, unknown>)[key];
@@ -1083,76 +1147,47 @@ function registerInlineResumerDebug(input: {
 	}
 }
 
-// This function is serialized as the classic inline bootstrap. Keep every
-// runtime dependency inside its body; type-only declarations above disappear
-// before serialization and Rolldown/OXC owns production identifier mangling.
-function runInlineResumer(
-	loadModule: (url: string) => Promise<InlineResumeModule>,
-	page: InlineResumerPage,
-): void {
-	const currentScript = document.currentScript as HTMLScriptElement | null;
-	const root = currentScript?.closest<InlineRoot>('[data-async-container]');
-	const resumeModuleUrl =
-		currentScript?.getAttribute?.('data-markless-resume-module') ??
-		__MARKLESS_INLINE_RESUME_MODULE_URL__;
-	if (!root || !resumeModuleUrl) return;
-	const life = (root.__mL ||= {});
-	const [eventNames, nestedEventNames, flags] = page;
-	let forwardsUnknownElements = !!(flags & 1);
-	// Reuse the import promise to preserve native event arrival order.
-	// The shell's DOM order, pinned once the page is idle or at the first forward, before any arm commits.
-	const pin = () => {
-		if (
-			root.__mL === life &&
-			!root.__marklessCensus &&
-			!__MARKLESS_INLINE_CENSUS__(root, __MARKLESS_INLINE_PATHS_ATTRIBUTE__)[0]
-		)
-			forwardsUnknownElements = true;
-	};
-	addEventListener('load', () => (globalThis.requestIdleCallback || setTimeout)(pin), {
-		once: true,
-	});
-	// `recorded`: a host on the press path names a record for the event, so a navigation waits for it.
-	const forward = (input: Omit<InlineDispatchInput, 'root'>, recorded?: unknown) => {
-		root.__marklessDelegatedDispatch = true;
-		pin();
-		const event = input.event;
-		let settle: (() => void) | undefined;
-		if (recorded && event) {
-			const handling = (root.__mH ||= new Map());
-			handling.set(event, [
-				new Promise<void>((resolve) => (settle = () => (resolve(), handling.delete(event)))),
-				settle!,
-			]);
-		}
-		// A failed import is not kept: the next forward or wake imports again.
-		// Settled on the returned chain, so a failed forward still surfaces as this listener's rejection.
-		return (root.__mResume ||= loadModule(resumeModuleUrl).catch((error) => {
-			throw ((root.__mResume = undefined), error);
-		}))
-			.then((module) => root.__mL === life && module.resumeContainerEvent({ root, ...input }))
-			.finally(settle);
-	};
-	// The entry for this event name on one element: [ref, policy], either possibly undefined.
-	const entryOf = (element: Element, eventName: string) => {
-		const value = element.getAttribute?.(__MARKLESS_INLINE_HOST_ATTRIBUTE__);
-		if (value)
-			for (const entry of value.split(';')) {
-				const [head, policy] = entry.split('!');
-				const [name, ref] = head!.split(':');
-				if (name === eventName) return [ref, policy] as const;
-			}
-		return undefined;
-	};
+/** Runs a row of the page's guard table: the third argument of a boot whose page serves one. */
+type InlineGuard = (root: InlineRoot) => (row: number, event: Event) => void;
 
+// Serialized like the boot, but a text of its own: a page that serves no guard table carries neither guard.
+function createServedGuard(root: InlineRoot): ReturnType<InlineGuard> {
+	const matches = (condition: ProtocolSyncPolicyCondition, event: Event): boolean => {
+		if (condition.type === 'and')
+			return condition.conditions.every((item) => matches(item, event));
+		if (condition.type === 'or')
+			return condition.conditions.some((item) => matches(item, event));
+		if (condition.type === 'not') return !matches(condition.condition, event);
+		if (condition.type === 'constant-truthy') return !!condition.value;
+		return (
+			condition.type === 'event-equals' &&
+			(event as Event & Record<string, unknown>)[condition.field] === condition.value
+		);
+	};
+	let table: ReadonlyArray<ProtocolSyncPolicy> | undefined;
+	return (row, event) => {
+		table ||= JSON.parse(
+			root.querySelector(`script[type="${__MARKLESS_INLINE_POLICY_TYPE__}"]`)?.textContent ||
+				'[]',
+		) as ReadonlyArray<ProtocolSyncPolicy>;
+		const policy = table[row];
+		if (!policy) return;
+		for (const branch of 'branches' in policy ? policy.branches : [policy]) {
+			if (!matches(branch.when, event)) continue;
+			for (const action of branch.actions) {
+				if (action === 'preventDefault') event.preventDefault?.();
+				if (action === 'stopPropagation') event.stopPropagation?.();
+			}
+		}
+	};
+}
+
+function createGraphGuard(root: InlineRoot): ReturnType<InlineGuard> {
 	const globalScope = globalThis as typeof globalThis & {
 		__marklessInlineSyncPolicy?: InlineSyncPolicyRuntime;
-		__mxLog?: Set<string>;
-		// IN_PLACE_CHECK and IN_PLACE_NAVIGATION: this serialized function cannot import the names.
-		__mInPlace?: typeof inPlaceSubmission;
-		__mGo?: typeof inPlaceNavigation;
 	};
-	if (__MARKLESS_INLINE_GRAPH_SYNC_POLICY__ && __MARKLESS_INLINE_SHARED_GRAPH_POLICY__) {
+	const expand = __MARKLESS_INLINE_EXPAND__;
+	if (__MARKLESS_INLINE_SHARED_GRAPH_POLICY__) {
 		const shared = (globalScope.__marklessInlineSyncPolicy ||= {});
 		shared.decode ||= (slot, records) => {
 			if (slot === null || typeof slot !== 'object') return slot;
@@ -1228,7 +1263,7 @@ function runInlineResumer(
 				) as ProtocolStatePayload & InlineServed;
 				const [cells, sharedRecords] = (['cells', 'sharedRecords'] as const).map((list): ReadonlyArray<unknown> => {
 					const read = (served?: ProtocolServedRecords) =>
-						__MARKLESS_INLINE_EXPAND__(
+						expand(
 							served ?? [],
 							__MARKLESS_INLINE_KEYS__[list],
 							state.instancePaths,
@@ -1296,70 +1331,101 @@ function runInlineResumer(
 			}
 		};
 	}
+	let table: ReadonlyArray<ProtocolSyncPolicy> | undefined;
+	return (row, event) => {
+		table ||= expand(
+			JSON.parse(
+				root.querySelector(`script[type="${__MARKLESS_INLINE_POLICY_TYPE__}"]`)
+					?.textContent || '[]',
+			) as ProtocolServedRecords,
+		) as ReadonlyArray<ProtocolSyncPolicy>;
+		const policy = table[row];
+		if (policy) globalScope.__marklessInlineSyncPolicy!.run!(policy, event, root);
+	};
+}
 
-	let runSyncPolicy: ((policy: string, event: Event) => void) | undefined;
-	if (__MARKLESS_INLINE_SYNC_POLICY__) {
-		const matchesPolicyCondition = (
-			condition: ProtocolSyncPolicyCondition,
-			event: Event,
-		): boolean => {
-			if (condition.type === 'and')
-				return condition.conditions.every((item) => matchesPolicyCondition(item, event));
-			if (condition.type === 'or')
-				return condition.conditions.some((item) => matchesPolicyCondition(item, event));
-			if (condition.type === 'not')
-				return !matchesPolicyCondition(condition.condition, event);
-			if (condition.type === 'graph-truthy') {
-				if (!__MARKLESS_INLINE_GRAPH_SYNC_POLICY__) return false;
-				const value = globalScope.__marklessInlineSyncPolicy?.read?.(
-					root,
-					condition.graphNodeId,
-					condition.path,
-				);
-				return 'equals' in condition ? value === condition.equals : !!value;
+// This function is serialized as the classic inline bootstrap. Keep every
+// runtime dependency inside its body; type-only declarations above disappear
+// before serialization and Rolldown/OXC owns production identifier mangling.
+function runInlineResumer(
+	loadModule: (url: string) => Promise<InlineResumeModule>,
+	page: InlineResumerPage,
+	servedCensus: typeof marklessServedCensus,
+	reloadGone: typeof reloadForGoneFiles,
+	createGuard?: InlineGuard,
+): void {
+	const currentScript = document.currentScript as HTMLScriptElement | null;
+	const root = currentScript?.closest<InlineRoot>('[data-async-container]');
+	const resumeModuleUrl =
+		currentScript?.getAttribute?.('data-markless-resume-module') ??
+		__MARKLESS_INLINE_RESUME_MODULE_URL__;
+	if (!root || !resumeModuleUrl) return;
+	const life = (root.__mL ||= {});
+	const [eventNames, nestedEventNames, flags] = page;
+	let forwardsUnknownElements = !!(flags & 1);
+	// Reuse the import promise to preserve native event arrival order.
+	// The shell's DOM order, pinned once the page is idle or at the first forward, before any arm commits.
+	const pin = () => {
+		if (
+			root.__mL === life &&
+			!root.__marklessCensus &&
+			!servedCensus(root, __MARKLESS_INLINE_PATHS_ATTRIBUTE__)[0]
+		)
+			forwardsUnknownElements = true;
+	};
+	addEventListener('load', () => (globalThis.requestIdleCallback || setTimeout)(pin), {
+		once: true,
+	});
+	// `recorded`: a host on the press path names a record for the event, so a navigation waits for it.
+	const forward = (input: Omit<InlineDispatchInput, 'root'>, recorded?: unknown) => {
+		root.__marklessDelegatedDispatch = true;
+		pin();
+		const event = input.event;
+		let settle: (() => void) | undefined;
+		if (recorded && event) {
+			const handling = (root.__mH ||= new Map());
+			handling.set(event, [
+				new Promise<void>((resolve) => (settle = () => (resolve(), handling.delete(event)))),
+				settle!,
+			]);
+		}
+		// A failed import is not kept: the next forward or wake imports again.
+		// Settled on the returned chain, so a failed forward still surfaces as this listener's rejection.
+		return (root.__mResume ||= loadModule(resumeModuleUrl).catch((error) => {
+			throw ((root.__mResume = undefined), error);
+		}))
+			.then(
+				(module) => root.__mL === life && module.resumeContainerEvent({ root, ...input }),
+				(error) => reloadGone(resumeModuleUrl, event, input.eventRecord === null, error),
+			)
+			.finally(settle);
+	};
+	// The entry for this event name on one element: [ref, policy], either possibly undefined.
+	const entryOf = (element: Element, eventName: string) => {
+		const value = element.getAttribute?.(__MARKLESS_INLINE_HOST_ATTRIBUTE__);
+		if (value)
+			for (const entry of value.split(';')) {
+				const [head, policy] = entry.split('!');
+				const [name, ref] = head!.split(':');
+				if (name === eventName) return [ref, policy] as const;
 			}
-			if (condition.type === 'constant-truthy') return !!condition.value;
-			if (condition.type === 'event-equals')
-				return (
-					(event as Event & Record<string, unknown>)[condition.field] ===
-					condition.value
-				);
-			return false;
-		};
-		let table: ReadonlyArray<ProtocolSyncPolicy> | undefined;
-		runSyncPolicy = (code, event) => {
-			if (!/\d/.test(code)) {
-				if (code.includes('p')) event.preventDefault();
-				if (code.includes('f')) globalScope.__mInPlace?.(event as SubmitEvent, true);
-				if (code.includes('g')) globalScope.__mGo?.(event as SubmitEvent, true);
-				if (code.includes('s')) event.stopPropagation();
-				return;
-			}
-			if (!table) {
-				const served = JSON.parse(
-					root.querySelector(`script[type="${__MARKLESS_INLINE_POLICY_TYPE__}"]`)
-						?.textContent || '[]',
-				) as ProtocolServedRecords;
-				table = (
-					__MARKLESS_INLINE_GRAPH_SYNC_POLICY__ ? __MARKLESS_INLINE_EXPAND__(served) : served
-				) as ReadonlyArray<ProtocolSyncPolicy>;
-			}
-			const policy = table[Number(code)];
-			if (!policy) return;
-			if (__MARKLESS_INLINE_GRAPH_SYNC_POLICY__) {
-				globalScope.__marklessInlineSyncPolicy!.run!(policy, event, root);
-				return;
-			}
-			const branches = 'branches' in policy ? policy.branches : [policy];
-			for (const branch of branches) {
-				if (!matchesPolicyCondition(branch.when, event)) continue;
-				for (const action of branch.actions) {
-					if (action === 'preventDefault') event.preventDefault?.();
-					if (action === 'stopPropagation') event.stopPropagation?.();
-				}
-			}
-		};
-	}
+		return undefined;
+	};
+
+	const globalScope = globalThis as typeof globalThis & {
+		__mxLog?: Set<string>;
+		// IN_PLACE_CHECK and IN_PLACE_NAVIGATION: this serialized function cannot import the names.
+		__mInPlace?: typeof inPlaceSubmission;
+		__mGo?: typeof inPlaceNavigation;
+	};
+	const runSyncPolicy = (code: string, event: Event) => {
+		if (/\d/.test(code)) return runGuard?.(+code, event);
+		if (code.includes('p')) event.preventDefault();
+		if (code.includes('f')) globalScope.__mInPlace?.(event as SubmitEvent, true);
+		if (code.includes('g')) globalScope.__mGo?.(event as SubmitEvent, true);
+		if (code.includes('s')) event.stopPropagation();
+	};
+	const runGuard = __MARKLESS_INLINE_SYNC_POLICY__ ? createGuard?.(root) : undefined;
 
 	let debugControls: InlineDebugControls | undefined;
 	if (__MARKLESS_INLINE_DEBUG__) {
@@ -1385,13 +1451,7 @@ function runInlineResumer(
 		(target as Element).closest?.(
 			defaultPrevented ? 'a[href][data-markless-router-link]' : 'a[href]',
 		);
-	const primeEventNames = ['focusin', 'pointerover'].filter(
-		(_name, hover) =>
-			(__MARKLESS_INLINE_SYNC_POLICY__ && eventNames.includes('submit')) ||
-			(hover ? pressPreloadEventNames : focusWakeEventNames).some((eventName) =>
-				eventNames.includes(eventName),
-			),
-	);
+	const primeEventNames = ['focusin', 'pointerover'].filter((_name, hover) => flags & (4 << hover));
 	if (primeEventNames.length > 0) {
 		const prime = (event: Event) => {
 			if (root.__marklessDelegatedDispatch || root.__mL !== life) return;
@@ -1437,10 +1497,7 @@ function runInlineResumer(
 				if (
 					hover ||
 					!(
-						forwardsUnknownElements ||
-						focusWakeEventNames.some((eventName) =>
-							nestedEventNames.includes(eventName),
-						)
+						forwardsUnknownElements || flags & 16
 					) ||
 					leavesPage(event)
 				)
@@ -1471,7 +1528,7 @@ function runInlineResumer(
 			if (entry) {
 				const [ref, policy] = entry;
 				if (__MARKLESS_INLINE_SYNC_POLICY__ && policy && !policyApplied) {
-					runSyncPolicy!(policy, event);
+					runSyncPolicy(policy, event);
 					policyApplied = true;
 				}
 				if (ref) {
@@ -1526,7 +1583,7 @@ function runInlineResumer(
 	}
 	const earlyEvents = root.__marklessEarlyEvents;
 	root.__marklessEarlyEvents = 0;
-	if (earlyEvents) for (const event of earlyEvents) dispatch(event);
+	if (earlyEvents) for (const run of earlyEvents) run(dispatch);
 	if (__MARKLESS_INLINE_DEBUG__) {
 		try {
 			debugControls?.activate();

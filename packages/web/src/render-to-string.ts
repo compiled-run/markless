@@ -1,3 +1,4 @@
+import { STORAGE_COOKIES_LIMIT } from './fns/storage-cookie-limit.ts';
 import { reportedRuns, type LoadReports } from './load-reports.ts';
 import {
 	createStorageCookieReader,
@@ -13,6 +14,7 @@ import {
 	type ProtocolViewPayload,
 	type StorageSeedMetadata,
 } from '@markless/serializer';
+import { savedValueHint } from './saved-value-hint.ts';
 import {
 	payloadScriptTexts,
 	type ProtocolStorageLookup,
@@ -38,6 +40,7 @@ import {
 	PROTOCOL_VISIBLE_EVENT_NAME,
 	constantSyncPolicyCode,
 	formatEventHostEntries,
+	isInPlaceSubmitPolicy,
 	syncPolicyNeverActs,
 	type ProtocolEventHostEntry,
 } from '@markless/serializer/protocol';
@@ -83,7 +86,17 @@ import { marklessRosterPositions } from './prerender/shared-seed-slot.ts';
 import { derivePrerenderResumeRecords } from './prerender/evaluator.ts';
 import type { FieldReads } from './fns/field-properties.ts';
 import { createInlineFieldCaptureSource } from './inline/field-capture.ts';
-import { createEarlyEventCaptureSource } from './inline/early-events.ts';
+import {
+	authoredEarlyPolicySource,
+	createEarlyEventCaptureSource,
+	EARLY_CAPTURE_PROPERTY,
+} from './inline/early-events.ts';
+import {
+	createInlineRefilledFieldsSource,
+	PUTS_BACK_ATTRIBUTE,
+	putsRefillBack,
+	type Refill,
+} from './inline/refilled-fields.ts';
 import {
 	escapeInlineScript,
 	heldScriptTexts,
@@ -100,6 +113,7 @@ import {
 	globalEventNames,
 } from './inline/global-relay.ts';
 import { createInlineDragDataSource } from './inline/drag-data.ts';
+import { createInlineLateCaptureSource, type GestureEvent } from './inline/late-capture.ts';
 import { CONTAINER_REASK_PROPERTY } from './resume-return-reask.ts';
 import {
 	servedElementAt,
@@ -107,6 +121,7 @@ import {
 	servedLocatorPaths,
 	withElementAttributes,
 } from './locator-paths.ts';
+import { enclosingHost, throughPolicies } from './enclosing-policies.ts';
 
 export { prepareSsrResumeRecords } from './prerender/records.ts';
 export { CONTAINER_RETIRE_PROPERTY } from './payload-resume-registry.ts';
@@ -181,6 +196,8 @@ export type RenderToStringOptions = {
 	// Build-computed settled-arm templates plus their fill plan. Inert markup:
 	// it sits after the rendered page so no page element or comment index moves.
 	readonly armEmission?: string;
+	/** The records of the parts `armEmission` fills in: the page listens for their events before it holds them. */
+	readonly armBoundaries?: ProtocolViewPayload['asyncBoundaries'];
 	/** Rendered ahead of time at this path: every spot a saved storage() value shows is filled in before the first frame. */
 	readonly storagePaint?: { readonly page: string };
 	/** The page is swapped into a loaded document: it needs no early event capture, and refers to the scripts that document holds. */
@@ -233,7 +250,30 @@ export async function renderToString(
 export function storageRenderContext(cookie: string | null | undefined): {
 	readonly [STORAGE_RENDER_CONTEXT_READER]?: (key: string) => string | undefined;
 } {
-	return cookie ? { [STORAGE_RENDER_CONTEXT_READER]: createStorageCookieReader(cookie) } : {};
+	if (!cookie) return {};
+	const saved = createStorageCookieReader(cookie);
+	const keys = new Set<string>();
+	const read = (key: string) => {
+		const value = saved(key);
+		if (value !== undefined) keys.add(key);
+		return value;
+	};
+	savedKeysRead.set(read, keys);
+	return { [STORAGE_RENDER_CONTEXT_READER]: read };
+}
+
+// Per request, by its reader: the storage() keys whose saved value a render took.
+const savedKeysRead = new WeakMap<object, Set<string>>();
+
+function logSavedKeysRead(error: unknown, renderContext: unknown): void {
+	const read = (renderContext as { readonly [STORAGE_RENDER_CONTEXT_READER]?: object } | undefined)?.[
+		STORAGE_RENDER_CONTEXT_READER
+	];
+	const keys = read && savedKeysRead.get(read);
+	if (!keys?.size) return;
+	console.error(savedValueHint(error, keys));
+	// A request that renders again after a failure says it once.
+	savedKeysRead.delete(read!);
 }
 
 // A rebuilt value the serializer refuses is compared as absent: the request left it out too, or serves its own.
@@ -330,6 +370,7 @@ export async function assembleSsrContainer(
 	const sourceMatchesRenderMode = artifactSources?.executionLog === executionLog;
 	const syncPolicy = hasSyncPolicies(view);
 	const graphSyncPolicy = hasGraphSyncPolicies(view);
+	const guardTable = servesGuardTable(view);
 	const sharedGraphPolicy =
 		graphSyncPolicy && shouldEmitInlineRuntime(options.inlineRuntimeRegistry, 'sync-policy');
 	const defaultSource =
@@ -339,7 +380,9 @@ export async function assembleSsrContainer(
 					? artifactSources.graphSyncPolicyOwner
 					: artifactSources.graphSyncPolicyConsumer
 				: syncPolicy
-					? artifactSources.syncPolicy
+					? guardTable
+						? artifactSources.syncPolicy
+						: (artifactSources.markPolicy ?? artifactSources.syncPolicy)
 					: artifactSources.event
 			: defaultInlineResumerSource({
 					executionLog,
@@ -347,6 +390,7 @@ export async function assembleSsrContainer(
 					resumeModuleUrl,
 					sharedGraphPolicy,
 					syncPolicy,
+					guardTable,
 				});
 	const overlayPrimer = hasOverlayMark(output.html);
 	const fieldCapture = createInlineFieldCaptureSource(browserEvents(view), artifactSources?.fieldCapture);
@@ -376,6 +420,7 @@ export async function assembleSsrContainer(
 								renderInlineResumerPageSource(
 									defaultSource,
 									inlineResumerPage(view),
+									syncPolicy,
 								)),
 					options.nonce,
 					selectedResumeModuleUrl,
@@ -385,12 +430,14 @@ export async function assembleSsrContainer(
 					overlayPrimer,
 					deferredTriggerSource(view) +
 						createInlineGlobalRelaySource(browserEventNames(view), artifactSources?.globalRelay) +
-						dragDataSource(browserEventNames(view), artifactSources) +
+						dragSources(browserEventNames(view), browserEvents(view), artifactSources) +
 						storageWakeSource(state, selectedResumeModuleUrl, artifactSources?.wakes, selfWake ? false : storageWake) +
 						sharedWakeSource(state) +
 						returnWakeSource(view, selectedResumeModuleUrl, artifactSources?.wakes) +
 						inPlaceFormChecksSource(view, artifactSources) +
-						(capturesInHead ? '' : fieldCapture),
+						(capturesInHead ? '' : fieldCapture) +
+						// A page swapped in is new to the browser, which refills nothing in it.
+						(options.arrives ? '' : createInlineRefilledFieldsSource(browserEvents(view), artifactSources?.refilledFields)),
 					artifactSources?.defer,
 					artifactSources?.wakes,
 					inlineScript,
@@ -399,7 +446,7 @@ export async function assembleSsrContainer(
 	const policyTable = createSyncPolicyTable();
 	const resumes = !!resumerFor(true);
 	const markedHtml = resumes
-		? withEventHostMarks(view, output.html, policyTable, output.structure?.anchors)
+		? withEventHostMarks(view, output.html, policyTable, output.structure?.anchors, !options.arrives)
 		: output.html;
 	const storageSeeds = artifactStorageSeeds(component);
 	const painted =
@@ -434,6 +481,7 @@ export async function assembleSsrContainer(
 							rendered.html,
 							policyTable,
 							rendered.structure?.anchors,
+							!options.arrives,
 						);
 						const scripts = renderPayloadScripts(
 							{ state: records.state, view: served },
@@ -463,7 +511,13 @@ export async function assembleSsrContainer(
 		? ''
 		: options.arrives
 			? fieldCapture
-			: createEarlyEventCaptureSource(elementEventNames(view)) +
+			: createEarlyEventCaptureSource(
+					elementEventNames(view),
+					artifactSources?.earlyCapture,
+					cancelsAtPress(view)
+						? (artifactSources?.earlyPolicy ?? authoredEarlyPolicySource())
+						: undefined,
+				) +
 				createEarlyGlobalEventCaptureSource(browserEventNames(view)) +
 				fieldCapture;
 	const capture = inlineScript(captureSource);
@@ -524,7 +578,10 @@ export async function assemblePrerenderPageParts(
 			: options.modulePreloads;
 	const modulePreloads =
 		optionPreloads ?? (browserTriggers ? artifactModulePreloads(component) : undefined);
-	const eventNames = browserEventNames(view);
+	const listened = options.armBoundaries
+		? { ...view, asyncBoundaries: [...view.asyncBoundaries, ...options.armBoundaries] }
+		: view;
+	const eventNames = browserEventNames(listened);
 	const selfWake = hasUnsettledAsyncBoundaryRunner(view, state);
 	const boot = artifactPrerenderBoot(component);
 	const wakes = artifactInlineResumerSources(component)?.wakes;
@@ -551,18 +608,24 @@ export async function assemblePrerenderPageParts(
 					// body; only the authored fallback appends it separately.
 					!boot,
 					false,
-					deferredTriggerSource(view) +
+					deferredTriggerSource(listened) +
 						createInlineGlobalRelaySource(
 							eventNames,
 							artifactInlineResumerSources(component)?.globalRelay,
 						) +
-						dragDataSource(eventNames, artifactInlineResumerSources(component)) +
+						dragSources(eventNames, browserEvents(listened), artifactInlineResumerSources(component)) +
 						storageWakeSource(state, resumeModuleUrl, wakes, !selfWake) +
 						sharedWakeSource(state) +
 						returnWakeSource(view, resumeModuleUrl, wakes) +
 						createInlineFieldCaptureSource(
-							browserEvents(view),
+							browserEvents(listened),
 							artifactInlineResumerSources(component)?.fieldCapture,
+						) +
+						createInlineRefilledFieldsSource(
+							browserEvents(listened),
+							artifactInlineResumerSources(component)?.refilledFields,
+							// The browser fills a pending block in without marks.
+							!selfWake,
 						),
 					artifactInlineResumerSources(component)?.defer,
 					wakes,
@@ -606,7 +669,10 @@ export async function renderSsrOutput(
 	props: unknown,
 	renderContext: unknown,
 ): Promise<SsrRenderOutput> {
-	const output = await renderSsrOutputWithLookups(component, props, renderContext);
+	const output = await renderSsrOutputWithLookups(component, props, renderContext).catch((error: unknown) => {
+		logSavedKeysRead(error, renderContext);
+		throw error;
+	});
 	const looked = (
 		output.state?.computed as ReadonlyArray<LookedComputed> | undefined
 	)?.filter((computed) => computed.storageLookup);
@@ -774,8 +840,10 @@ function renderStorageSeedScript(
 	// (fallback on miss/throw), publish it into the landing slot the runtime
 	// consumes, and set the no-flash data attribute on <html>. The attribute name
 	// is precomputed (sanitized) so a derived markless:<key> becomes data-markless-<key>.
-	// The cookie is read first: it is the value a server render with this request saw.
-	const source = `(()=>{const s=globalThis[Symbol.for(${JSON.stringify(STORAGE_SLOT_SYMBOL_KEY)})]||={},c=document.cookie.split('; ');for(const[k,d,a,f,n]of ${escapeScriptJson(JSON.stringify(seeds.map((seed) => [seed.slotKey, seed.driverKey, storageAttributeName(seed.driverKey), seed.fallback, storageCookieName(seed.driverKey)])))}){let v=f;try{const e=c.find(e=>e.startsWith(n+'='));v=e?decodeURIComponent(e.slice(n.length+1)):localStorage.getItem(d)??f}catch{}s[k]=v;document.documentElement.setAttribute(a,v)}})()`;
+	// localStorage is read first: a value too big for the cookies is only there, whatever an older cookie says.
+	// Cookies that together grew past the limit lose the largest that localStorage also holds, so requests stay accepted.
+	const prefix = JSON.stringify(storageCookieName(''));
+	const source = `(()=>{const s=globalThis[Symbol.for(${JSON.stringify(STORAGE_SLOT_SYMBOL_KEY)})]||={},c=document.cookie.split('; ');for(const[k,d,a,f,n]of ${escapeScriptJson(JSON.stringify(seeds.map((seed) => [seed.slotKey, seed.driverKey, storageAttributeName(seed.driverKey), seed.fallback, storageCookieName(seed.driverKey)])))}){let v=null;try{v=localStorage.getItem(d)}catch{}try{const e=v===null&&c.find(e=>e.startsWith(n+'='));if(e)v=decodeURIComponent(e.slice(n.length+1))}catch{}s[k]=v??=f;document.documentElement.setAttribute(a,v)}const o=c.filter(e=>e.startsWith(${prefix})).sort((a,b)=>b.length-a.length);let t=o.join('; ').length+2;for(const e of o)if(t>${STORAGE_COOKIES_LIMIT})try{const n=e.slice(0,e.indexOf('='));if(localStorage.getItem(decodeURIComponent(n.slice(${prefix}.length)))!==null){document.cookie=n+'=;path=/;max-age=0';t-=e.length+2}}catch{}})()`;
 	return `<script${nonceAttribute}>${escapeInlineScript(source)}</script>`;
 }
 
@@ -982,7 +1050,7 @@ function hasUnsettledAsyncBoundaryRunner(
 	return false;
 }
 
-type ArmEvent = Pick<ProtocolEventRecord, 'eventName' | 'action' | 'syncPolicy'> & FieldReads;
+type ArmEvent = Pick<ProtocolEventRecord, 'eventName' | 'action' | 'syncPolicy'> & FieldReads & GestureEvent & Refill;
 type ArmEvents = { readonly events: ArmEvent[]; readonly rowEvents: ArmEvent[] };
 
 // Every event an arm can paint: its own, its rows', and those of each @if and @try block inside it.
@@ -1016,7 +1084,7 @@ const eventNamesOf = ({ events, rowEvents }: ArmEvents): ReadonlyArray<string> =
 	...events.filter(protocolEventDispatchesMarkless).map((event) => event.eventName),
 	...rowEvents.map((event) => event.eventName),
 ];
-const armEventNames = (armRecords: Parameters<typeof armEvents>[0]) =>
+export const armEventNames = (armRecords: Parameters<typeof armEvents>[0]) =>
 	eventNamesOf(armEvents(armRecords));
 const branchEventNames = (branch: Parameters<typeof branchEvents>[0]) =>
 	eventNamesOf(branchEvents(branch));
@@ -1029,17 +1097,21 @@ export function armGlobalRelaySource(
 	return createInlineGlobalRelaySource(armEventNames(armRecords), sources?.globalRelay);
 }
 
-const dragDataSource = (
+const dragSources = (
 	eventNames: ReadonlyArray<string>,
+	events: ReadonlyArray<ArmEvent>,
 	sources: InlineResumerSourceVariants | undefined,
-) => createInlineDragDataSource(eventNames, sources?.dragData, sources?.wakes?.moduleLoader);
+) =>
+	createInlineDragDataSource(eventNames, sources?.dragData, sources?.wakes?.moduleLoader) +
+	createInlineLateCaptureSource(events, sources?.lateCapture);
 
 // A streamed arm can bring the page's first drag.
-export function armDragDataSource(
+export function armDragSources(
 	armRecords: ProtocolArmRecordSet,
 	sources: InlineResumerSourceVariants | undefined,
 ): string {
-	return dragDataSource(armEventNames(armRecords), sources);
+	const { events, rowEvents } = armEvents(armRecords);
+	return dragSources(armEventNames(armRecords), [...events, ...rowEvents], sources);
 }
 
 // A streamed arm can bring the page's first handler that reads its field.
@@ -1145,6 +1217,7 @@ const DEFERRED_EVENT_NAMES: ReadonlyArray<string> = [
 export function createSyncPolicyTable(): {
 	readonly policies: ProtocolSyncPolicy[];
 	readonly entry: (policy: ProtocolSyncPolicy | undefined) => ProtocolEventHostEntry['policy'];
+	readonly policyOf: (entry: ProtocolEventHostEntry['policy']) => ProtocolSyncPolicy | undefined;
 } {
 	const policies: ProtocolSyncPolicy[] = [];
 	const rows = new Map<string, number>();
@@ -1158,6 +1231,18 @@ export function createSyncPolicyTable(): {
 			let row = rows.get(key);
 			if (row === undefined) rows.set(key, (row = policies.push(policy) - 1));
 			return row;
+		},
+		policyOf(entry) {
+			if (typeof entry === 'number') return policies[entry];
+			// An in-place form's check cannot be combined with another policy.
+			if (entry !== 'p' && entry !== 's' && entry !== 'ps') return undefined;
+			return {
+				when: { type: 'constant-truthy', value: true },
+				actions: [
+					...(entry.includes('p') ? (['preventDefault'] as const) : []),
+					...(entry.includes('s') ? (['stopPropagation'] as const) : []),
+				],
+			};
 		},
 	};
 }
@@ -1176,6 +1261,22 @@ function addEventHostEntry(marks: EventHostMarks, index: number, entry: Protocol
 			? { policy: entry.policy }
 			: {}),
 	};
+}
+
+type MarkedEvent = Refill & { readonly eventName: string };
+
+function notePutBack(marks: EventHostMarks, index: number, event: MarkedEvent) {
+	if (putsRefillBack(event)) addEventHostEntry(marks, index, { name: PUTS_BACK_ATTRIBUTE });
+}
+
+function addRecordMarks(
+	marks: EventHostMarks,
+	index: number,
+	event: MarkedEvent,
+	policy: ProtocolEventHostEntry['policy'],
+) {
+	notePutBack(marks, index, event);
+	if (policy !== undefined) addEventHostEntry(marks, index, { name: event.eventName, policy });
 }
 
 type ServedRepeat = Pick<
@@ -1197,10 +1298,12 @@ function addRowPolicyMarks(
 ) {
 	const cancelling = repeat.rowEvents.flatMap((event) => {
 		const policy = policyTable.entry(event.syncPolicy);
-		return policy === undefined ? [] : [{ ...event, policy }];
+		return policy === undefined && !putsRefillBack(event) ? [] : [{ ...event, policy }];
 	});
-	for (const { arm, hostPath, eventName, policy } of cancelling) {
+	for (const event of cancelling) {
+		const { arm, hostPath } = event;
 		const branch = arm && repeat.rowTemplate?.branchSlots?.[arm.slot];
+		if (arm && !branch) notePutBack(marks, parent, event);
 		if (!branch) continue;
 		// The render left one anchor per row, with the arm that row shows.
 		const id = repeat.id.slice(0, repeat.id.lastIndexOf('repeat:')) + branch.branchId;
@@ -1208,20 +1311,20 @@ function addRowPolicyMarks(
 			if (anchor.id !== id || anchor.arm !== arm.arm) continue;
 			const painted = servedElementTree(anchor.html);
 			const host = servedElementAt(painted, painted.addressSteps[0], hostPath);
-			if (host !== undefined)
-				addEventHostEntry(marks, anchor.elementStart + host, { name: eventName, policy });
+			if (host !== undefined) addRecordMarks(marks, anchor.elementStart + host, event, event.policy);
 		}
 	}
 	const events = cancelling.filter((event) => !event.arm);
-	if (repeat.rowEndOffset === undefined || !events.length) return;
+	// Rows that cannot be told from what stands beside them are marked as one.
+	if (repeat.rowEndOffset === undefined) return events.forEach((event) => notePutBack(marks, parent, event));
+	if (!events.length) return;
 	const rows = servedChildren(tree, parent);
 	for (const row of rows.slice(repeat.rowStartOffset ?? 0, rows.length - repeat.rowEndOffset))
 		for (const event of events) {
 			const host = event.hostPath.length
 				? servedElementAt(tree, tree.addressSteps[row], event.hostPath)
 				: row;
-			if (host !== undefined)
-				addEventHostEntry(marks, host, { name: event.eventName, policy: event.policy });
+			if (host !== undefined) addRecordMarks(marks, host, event, event.policy);
 		}
 }
 
@@ -1249,22 +1352,31 @@ function addPaintedArmPolicyMarks(
 	for (const event of set.events) {
 		const policy = policyTable.entry(event.syncPolicy);
 		const host = servedElementAt(tree, steps, event.hostPath);
-		if (policy !== undefined && host !== undefined)
-			addEventHostEntry(marks, host, { name: event.eventName, policy });
+		if (host !== undefined) addRecordMarks(marks, host, event, policy);
 	}
 }
 
-function writeEventHostMarks(html: string, nameEnds: ReadonlyArray<number>, marks: EventHostMarks) {
-	return marks.size
-		? withElementAttributes(
-				html,
-				nameEnds,
-				PROTOCOL_EVENT_HOST_ATTRIBUTE,
-				new Map(
-					[...marks].map(([index, entries]) => [index, formatEventHostEntries(entries)]),
-				),
-			)
-		: html;
+function writeEventHostMarks(
+	html: string,
+	nameEnds: ReadonlyArray<number>,
+	marks: EventHostMarks,
+	refills = false,
+) {
+	const attributes = new Map<number, { readonly names: string; readonly heard: string }>();
+	for (const [index, entries] of marks) {
+		const heard = formatEventHostEntries(entries.filter((entry) => entry.name !== PUTS_BACK_ATTRIBUTE));
+		const names = [
+			...(refills && entries.some((entry) => entry.name === PUTS_BACK_ATTRIBUTE) ? [PUTS_BACK_ATTRIBUTE] : []),
+			...(heard ? [PROTOCOL_EVENT_HOST_ATTRIBUTE] : []),
+		].join(' ');
+		if (names) attributes.set(index, { names, heard });
+	}
+	return withElementAttributes(
+		html,
+		nameEnds,
+		(index) => attributes.get(index)!.names,
+		new Map([...attributes].map(([index, { heard }]) => [index, heard])),
+	);
 }
 
 /**
@@ -1280,7 +1392,20 @@ export function withEventHostMarks(
 	html: string,
 	policyTable: ReturnType<typeof createSyncPolicyTable>,
 	anchors: ServedAnchors = [],
+	refills = true,
 ): string {
+	const { tree, marks } = eventHostMarks(view, html, policyTable, anchors);
+	return writeEventHostMarks(html, tree.nameEnds, marks, refills);
+}
+
+type HostView = Parameters<typeof withEventHostMarks>[0];
+
+function eventHostMarks(
+	view: HostView,
+	html: string,
+	policyTable: ReturnType<typeof createSyncPolicyTable>,
+	anchors: ServedAnchors,
+) {
 	const tree = servedElementTree(html);
 	const marks: EventHostMarks = new Map();
 	const indexes = (locators: ReadonlyArray<{ hostNodeId: string; index: number }>) =>
@@ -1292,6 +1417,7 @@ export function withEventHostMarks(
 		const dispatches = protocolEventDispatchesMarkless(event);
 		// A deferred trigger no listener raises is claimed by its ref alone, so a delegated one is not written.
 		if (!dispatches && DEFERRED_EVENT_NAMES.includes(event.eventName)) return;
+		notePutBack(marks, index, event);
 		const policy = policyTable.entry(event.syncPolicy);
 		// A GET form's policy follows it as a link and leaves nothing to dispatch, so its submit wakes no runtime.
 		addEventHostEntry(marks, index, {
@@ -1323,8 +1449,7 @@ export function withEventHostMarks(
 		for (const event of set.events ?? []) {
 			const policy = policyTable.entry(event.syncPolicy);
 			const index = arm.get(event.hostNodeId);
-			if (policy === undefined || index === undefined) continue;
-			addEventHostEntry(marks, offset + index, { name: event.eventName, policy });
+			if (index !== undefined) addRecordMarks(marks, offset + index, event, policy);
 		}
 		for (const repeat of set.keyedRepeats ?? []) {
 			const index = arm.get(repeat.parentHostNodeId);
@@ -1347,11 +1472,8 @@ export function withEventHostMarks(
 			for (const event of set.events) {
 				const policy = policyTable.entry(event.syncPolicy);
 				const index = arm.get(event.hostNodeId);
-				if (policy !== undefined && index !== undefined)
-					addEventHostEntry(marks, offset + branchStart - armStart + index, {
-						name: event.eventName,
-						policy,
-					});
+				if (index !== undefined)
+					addRecordMarks(marks, offset + branchStart - armStart + index, event, policy);
 			}
 		}
 		for (const branch of paintedArmBranches(boundary.armRecords)) {
@@ -1365,17 +1487,105 @@ export function withEventHostMarks(
 			for (const event of set.events) {
 				const policy = policyTable.entry(event.syncPolicy);
 				const host = servedElementAt(painted, painted.addressSteps[0], event.hostPath);
-				if (policy !== undefined && host !== undefined)
-					addEventHostEntry(marks, offset + anchor.elementStart - armStart + host - 1, {
-						name: event.eventName,
-						policy,
-					});
+				if (host !== undefined)
+					addRecordMarks(marks, offset + anchor.elementStart - armStart + host - 1, event, policy);
 			}
 		}
 	}
 	for (const branch of view.branches ?? [])
 		if (!branch.servedArmRecords) addPaintedArmPolicyMarks(marks, tree, branch, policyTable);
-	return writeEventHostMarks(html, tree.nameEnds, marks);
+	addEnclosingPolicies(marks, tree, policyTable);
+	return { tree, marks };
+}
+
+// In document order, so the host around an entry already says what the hosts around it do.
+function addEnclosingPolicies(
+	marks: EventHostMarks,
+	tree: ReturnType<typeof servedElementTree>,
+	policyTable: ReturnType<typeof createSyncPolicyTable>,
+) {
+	for (const index of [...marks.keys()].sort((a, b) => a - b)) {
+		const entries = marks.get(index)!;
+		entries.forEach((entry, at) => {
+			if (entry.ref === PROTOCOL_EVENT_HOST_DELEGATED_REF) return;
+			if (entry.ref === undefined && entry.policy === undefined) return;
+			const outer = policyTable.policyOf(
+				enclosingHost(tree.elements, marks, index, entry.name)?.entry.policy,
+			);
+			if (!outer) return;
+			const inner = policyTable.policyOf(entry.policy);
+			if (entry.policy !== undefined && !inner) return;
+			const through = throughPolicies(inner, outer);
+			if (through !== inner) entries[at] = { ...entry, policy: policyTable.entry(through) };
+		});
+	}
+}
+
+/**
+ * A streamed arm's events with what the hosts around them do to the press, and the marks of its rows' hosts: the
+ * stream boot reads only the arm's own records, up to the first policy it finds.
+ */
+export function withPoliciesAroundArm(
+	armRecords: ProtocolArmRecordSet,
+	output: Pick<SsrRenderOutput, 'html' | 'structure'>,
+	view: ProtocolViewPayload,
+	boundaryId: string,
+): { readonly armRecords: ProtocolArmRecordSet; readonly rowMarks?: EventHostMarks } {
+	if (!hasSyncPolicies(view) && !browserEvents(view).some(putsRefillBack)) return { armRecords };
+	const table = createSyncPolicyTable();
+	const policies = new Map<ProtocolEventHostEntry['policy'], ProtocolSyncPolicy>();
+	const policyTable: typeof table = {
+		...table,
+		entry(policy) {
+			const code = table.entry(policy);
+			if (policy && code !== undefined && !policies.has(code)) policies.set(code, policy);
+			return code;
+		},
+	};
+	const anchors = output.structure?.anchors ?? [];
+	const { tree, marks } = eventHostMarks(view, output.html, policyTable, anchors);
+	const boundary = view.asyncBoundaries.find((candidate) => candidate.id === boundaryId);
+	const start = boundary && tree.commentElementIndexes[boundary.startAnchor.index];
+	const arm = anchors.find((anchor) => anchor.kind === 'async' && anchor.id === boundaryId);
+	if (start === undefined || !arm) return { armRecords };
+	const end = start + arm.elementEnd - arm.elementStart;
+	const placed = new Map(armRecords.locators.map((locator) => [locator.hostNodeId, locator.index]));
+	const own = new Set(armRecords.events.map((event) => `${placed.get(event.hostNodeId)} ${event.eventName}`));
+	const rowMarks: EventHostMarks = new Map();
+	const rowPolicies: Record<string, ProtocolSyncPolicy> = {};
+	for (const [index, entries] of marks) {
+		if (index < start || index >= end) continue;
+		for (const { name, policy: code } of entries) {
+			if (name === PUTS_BACK_ATTRIBUTE) addEventHostEntry(rowMarks, index - start + 1, { name });
+			const policy = policies.get(code);
+			if (!policy || own.has(`${index - start} ${name}`)) continue;
+			// Named by its boundary, since an arm streamed into this one later lies between the same anchors.
+			const key =
+				code === 'p' || code === 's' || code === 'ps'
+					? code
+					: (`a${boundaryId.replace(/\W+/g, '_')}_${[...policies.keys()].indexOf(code)}` as const);
+			rowPolicies[key] = policy;
+			addEventHostEntry(rowMarks, index - start + 1, { name, policy: key });
+		}
+	}
+	const withPolicies: ProtocolArmRecordSet = {
+		...armRecords,
+		...(Object.keys(rowPolicies).length ? { rowPolicies } : {}),
+		events: armRecords.events.map((event) => {
+			const index = placed.get(event.hostNodeId);
+			if (index === undefined || !protocolEventDispatchesMarkless(event)) return event;
+			const around = enclosingHost(tree.elements, marks, start + index, event.eventName);
+			const inArm = !!around && around.index >= start && around.index < end;
+			// The stream boot itself goes on from a host without a policy to the next one in the arm.
+			if (!around || (inArm && !event.syncPolicy)) return event;
+			const syncPolicy = throughPolicies(
+				event.syncPolicy,
+				policyTable.policyOf(around.entry.policy),
+			);
+			return syncPolicy === event.syncPolicy ? event : { ...event, syncPolicy };
+		}),
+	};
+	return { armRecords: withPolicies, rowMarks };
 }
 
 /**
@@ -1383,8 +1593,13 @@ export function withEventHostMarks(
  * the arm's first element and each ref indexes the arm's own events, whose
  * records its executor reads policies from.
  */
-export function withArmEventHostMarks(armRecords: ProtocolArmRecordSet, html: string): string {
-	const marks: EventHostMarks = new Map();
+export function withArmEventHostMarks(
+	armRecords: ProtocolArmRecordSet,
+	html: string,
+	rowMarks?: EventHostMarks,
+	refills = false,
+): string {
+	const marks: EventHostMarks = new Map(rowMarks);
 	const indexes = new Map(
 		armRecords.locators.map((locator) => [locator.hostNodeId, locator.index]),
 	);
@@ -1396,7 +1611,7 @@ export function withArmEventHostMarks(armRecords: ProtocolArmRecordSet, html: st
 			ref: protocolEventDispatchesMarkless(event) ? ref : PROTOCOL_EVENT_HOST_DELEGATED_REF,
 		});
 	});
-	return writeEventHostMarks(html, servedElementTree(html).nameEnds, marks);
+	return writeEventHostMarks(html, servedElementTree(html).nameEnds, marks, refills);
 }
 
 // The served encoding with the state's cells left a plain list, which a prerendered page's head script edits.
@@ -1434,6 +1649,7 @@ function storagePaintWiring(
 		inPlaceFormChecksSource(view, sources),
 		hasSyncPolicies(view),
 		hasGraphSyncPolicies(view),
+		servesGuardTable(view),
 		sharedWakeSource(state),
 		Object.keys(view.asyncRunners ?? {}),
 		hasUnsettledAsyncBoundaryRunner(view, state),
@@ -1529,11 +1745,9 @@ export function splitEarlyEventCapture(head: string): {
 	readonly capture: string;
 	readonly rest: string;
 } {
-	// Built here, not at module scope, so a bundle that never splits drops this function whole.
-	const captureStart = `>${escapeInlineScript(createEarlyEventCaptureSource([]).slice(0, -'[]);'.length))}`;
-	const start = head.startsWith('<script') ? head.indexOf(captureStart) : -1;
-	if (start === -1 || head.lastIndexOf('<', start) !== 0) return { capture: '', rest: head };
-	const end = head.indexOf('</script>', start) + '</script>'.length;
+	const end = head.indexOf('</script>') + '</script>'.length;
+	if (!head.startsWith('<script') || !head.slice(0, end).includes(EARLY_CAPTURE_PROPERTY))
+		return { capture: '', rest: head };
 	return { capture: head.slice(0, end), rest: head.slice(end) };
 }
 
@@ -1649,6 +1863,21 @@ function hasSyncPolicies(view: ProtocolViewPayload): boolean {
 	return viewSyncPolicies(view).length > 0;
 }
 
+// A policy its mark cannot state is a row of the guard table. An arm still to come may bring one.
+function servesGuardTable(view: ProtocolViewPayload): boolean {
+	return (
+		view.asyncBoundaries.length > 0 ||
+		viewSyncPolicies(view).some(
+			(policy) => !constantSyncPolicyCode(policy) && !syncPolicyNeverActs(policy),
+		)
+	);
+}
+
+// An in-place form's submit stays the browser's until the boot is there to send it.
+function cancelsAtPress(view: ProtocolViewPayload): boolean {
+	return viewSyncPolicies(view).some((policy) => !isInPlaceSubmitPolicy(policy));
+}
+
 function hasGraphSyncPolicies(view: ProtocolViewPayload): boolean {
 	return viewSyncPolicies(view).some(syncPolicyReadsGraph);
 }
@@ -1687,6 +1916,7 @@ function defaultInlineResumerSource(options: {
 	readonly resumeModuleUrl: string | undefined;
 	readonly sharedGraphPolicy: boolean;
 	readonly syncPolicy: boolean;
+	readonly guardTable: boolean;
 }): string {
 	const debug = typeof __MARKLESS_DEBUG_ENABLED__ !== 'undefined' && __MARKLESS_DEBUG_ENABLED__;
 	return createInlineResumerSource({

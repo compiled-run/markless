@@ -1,0 +1,29 @@
+import type { PropsOf } from '@markless/core';
+import { state } from '@markless/core';
+import { Form, Press } from './part.tsui';
+
+/** Opens and closes by its own state. */
+export function Fold({ start = false, ...rest }: PropsOf<'button'> & { start?: boolean }) @{
+	let on = state(start);
+	<div>
+		<button type="button" data-fold onClick={() => (on = !on)}>Fold</button>
+		@if (on) { <Press {...rest}>deep</Press> }
+	</div>
+}
+
+export function FoldedForm({ ...rest }: PropsOf<'form'>) @{
+	let on = state(false);
+	<div>
+		<button type="button" data-ask onClick={() => (on = true)}>Ask</button>
+		@if (on) { <Form {...rest}><button data-send>Send</button></Form> }
+	</div>
+}
+
+/** Drawn late itself, and hands a handler of its own on into another block. */
+export function Panel({ onDone }: { onDone: () => void }) @{
+	let count = state(0);
+	<article>
+		<i data-count>{count}</i>
+		<Fold title={'count ' + count} data-at="panel" onClick={() => { count++; onDone(); }} />
+	</article>
+}

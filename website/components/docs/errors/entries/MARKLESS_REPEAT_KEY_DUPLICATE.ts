@@ -21,7 +21,7 @@ export const entry: ErrorEntry = {
 		what: [
 			{
 				id: 's0',
-				text: 'Two rows in the list have the same key, so Markless cannot tell them apart.',
+				text: 'Two rows in the list have the same key, so Markless cannot tell them apart. If this happens after the page has loaded, the list keeps the rows it had until every key is unique again. The rest of the page keeps updating.',
 			},
 		],
 		how: [

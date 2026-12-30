@@ -1,3 +1,4 @@
+import type { AddressInfo } from 'node:net';
 import { resolve } from 'pathe';
 import { createServer } from 'vite';
 import { markless } from '@markless/bundler/vite';
@@ -10,13 +11,13 @@ const server = await createServer({
 	root,
 	configFile: false,
 	logLevel: 'warn',
-	resolve: { alias: { '@': root } },
+	resolve: { alias: { '@': root }, tsconfigPaths: process.argv[4] === 'tsconfig-paths' },
 	plugins: [markless(), router()],
 	// The fixture is copied outside the workspace; Nitro's dev entry and the packages stay inside it.
 	server: {
 		host: '127.0.0.1',
+		// Another process may take it before this one listens; Vite then moves on to the next.
 		port,
-		strictPort: true,
 		// A busy Mac reports changes many seconds late, so the test names each file it changed instead.
 		watch: null,
 		fs: { allow: [root, resolve(import.meta.dirname, '../../../..')] },
@@ -24,7 +25,7 @@ const server = await createServer({
 });
 server.watcher.on('unlink', (file) => process.stdout.write(`${FIXTURE_DEV_REMOVED} ${file}\n`));
 await server.listen();
-process.stdout.write(`${FIXTURE_DEV_READY} http://127.0.0.1:${port}\n`);
+process.stdout.write(`${FIXTURE_DEV_READY} http://127.0.0.1:${(server.httpServer!.address() as AddressInfo).port}\n`);
 const close = () => void server.close().then(() => process.exit(0));
 process.once('SIGTERM', close);
 process.stdin.once('end', close);

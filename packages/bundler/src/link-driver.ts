@@ -24,6 +24,7 @@ import {
 	delegateChildRenderPlan,
 	delegateChildRendering,
 	delegateChildResolutionRequests,
+	importSpecifierSpans,
 	linkBarrelComponents,
 	linkClaimManifests,
 	linkDelegateChildren,
@@ -36,6 +37,7 @@ import {
 	moduleLinkResolutionKey,
 	planDelegateChildren,
 	planLinkedModuleChildren,
+	republishedClaimSources,
 	uniqueLinkedModuleChildren,
 } from '@markless/compiler';
 import { isMarklessSourceFile } from '@markless/compiler/source-files';
@@ -44,8 +46,10 @@ import { withQuery } from 'ufo';
 import type { BuildDelegateLoader, DelegateSpecifierResolve } from './build/delegate-loader.ts';
 import { yieldToEventLoop } from './event-loop.ts';
 import { fileUrlFor } from './file-url.ts';
+import { leadsNowhere, throwMissingImports } from './hooks/missing-imports.ts';
 import type { ModuleMetadataRegistry } from './module-metadata-registry.ts';
 import type { ModuleSources } from './module-sources.ts';
+import type { ListFiles } from './nearest-file.ts';
 import { MARKLESS_VIRTUAL_PREFIX } from './transform.ts';
 import type {
 	MarklessEnvironment,
@@ -56,9 +60,13 @@ import type {
 } from './types.ts';
 import { TSRX_SOURCE_FILE, isRelativeImport, pathname } from './virtual-ids.ts';
 
-type ResolvedImport = { readonly id: string; readonly external?: unknown } | string | null;
+type ResolvedImport =
+	| { readonly id: string; readonly external?: unknown; readonly meta?: object }
+	| string
+	| null;
 
 export type LinkResolveContext = {
+	readonly environment?: unknown;
 	addWatchFile?: (filename: string) => void;
 	resolve(
 		source: string,
@@ -199,6 +207,13 @@ export async function resolveImportedModuleInterfaces(
 // called again after every round until it asks for nothing more.
 const BARREL_WALK_ROUNDS = 32;
 
+/** What naming a re-export of a file that is not there asks of the project. */
+type ProjectFiles = {
+	getRoot(): string | undefined;
+	readonly listFiles: ListFiles;
+	readonly isFile: (path: string) => boolean;
+};
+
 export async function linkBarrelComponentInterfaces(
 	context: LinkResolveContext,
 	sources: ModuleSources,
@@ -206,6 +221,7 @@ export async function linkBarrelComponentInterfaces(
 	moduleImports: ReadonlyArray<{ readonly source: string }>,
 	artifacts: ReadonlyMap<string, MarklessModuleLinkArtifact>,
 	compileInput: (filename: string, source: string) => CompileTsrxModuleInput,
+	project: ProjectFiles,
 	resolvedImports: ReadonlyArray<LinkedModuleChildResolution> = [],
 ): Promise<{
 	readonly interfaces: Record<string, ModuleGraphInterfaceArtifact>;
@@ -273,9 +289,8 @@ export async function linkBarrelComponentInterfaces(
 					skipSelf: true,
 				});
 				const id = typeof resolved === 'string' ? resolved : resolved?.id;
-				resolution[moduleLinkResolutionKey(request.specifier, request.parent)] = id
-					? pathname(String(id))
-					: null;
+				resolution[moduleLinkResolutionKey(request.specifier, request.parent)] =
+					id && !leadsNowhere(resolved) ? pathname(String(id)) : null;
 			}),
 		);
 		await Promise.all(
@@ -290,7 +305,24 @@ export async function linkBarrelComponentInterfaces(
 	}
 	// The pass decides; a barrel it could not follow stays fail-closed.
 	const [diagnostic] = artifact.diagnostics;
-	if (diagnostic) throw new Error(diagnostic.message);
+	if (diagnostic) {
+		const barrel = diagnostic.source ?? parent;
+		const source = (await textOf(barrel)) ?? '';
+		const spans = importSpecifierSpans(source, barrel, { usedAsValue: true });
+		await throwMissingImports({
+			filename: barrel,
+			source,
+			root: project.getRoot(),
+			listFiles: project.listFiles,
+			isFile: project.isFile,
+			specifiers: spans.keys(),
+			spans: () => spans,
+			resolve: (specifier) => context.resolve(specifier, barrel, { skipSelf: true }),
+			environment: context.environment,
+			compiling: parent,
+		});
+		throw new Error(diagnostic.message);
+	}
 	return {
 		interfaces: republishPackageBarrels(artifact.interfaces, packageBarrels),
 		children: artifact.children,
@@ -499,7 +531,7 @@ export async function forceImportedModules(
 			if (options.dev === true) {
 				await Promise.all(
 					plan.claimSources.map((source) =>
-						options.devServer?.transformRequest(source, environment),
+						compileExpectedVariant(metadata, child.source, source, options, environment),
 					),
 				);
 			} else if (typeof context.load === 'function') {
@@ -512,6 +544,28 @@ export async function forceImportedModules(
 		if (plan.seal) await metadata.sealSourceSymbolClaims(environment, child.source);
 	}
 	return await awaitChildClaimPublications(metadata, children, environment);
+}
+
+// Whoever waits for the variant waits until it compiles, so a request that ends without a compile must not leave it expected.
+async function compileExpectedVariant(
+	metadata: ModuleMetadataRegistry,
+	source: string,
+	variant: string,
+	{ devServer }: LinkForceOptions,
+	environment: MarklessEnvironment,
+): Promise<void> {
+	try {
+		await devServer?.transformRequest(variant, environment);
+		// Answered with the compile of the text before a save, whose claims that save dropped.
+		if (metadata.nothingCompiles(environment, source, variant)) {
+			devServer?.invalidateModule?.(variant, environment);
+			await devServer?.transformRequest(variant, environment);
+		}
+	} catch (error) {
+		// A closing server refuses the request, and it closes only once every waiter has ended.
+		metadata.refuseSourceSymbolClaims(environment, source, variant, error);
+		throw error;
+	}
 }
 
 // A component held back for its callers has published what its importers read; waiting for its code would wait for them.
@@ -539,26 +593,43 @@ function firstLoadSource(
  * start compiling in. Callers must invoke this with no further await before the
  * read: the registry state it settles is the state the read sees. Returns the
  * child sources that could not be awaited because they are blocked on the parent.
+ *
+ * With `sourceForModuleId` it also covers the files whose claims the children
+ * pass up, which linking imported symbols reads as well.
  */
 export async function awaitChildClaimPublications(
 	metadata: ModuleMetadataRegistry,
 	children: ReadonlyArray<LinkedModuleChildResolution>,
 	environment: MarklessEnvironment,
+	sourceForModuleId?: (moduleId: string) => string,
 ): Promise<Set<string>> {
+	// Asked again on every pass: a child that publishes meanwhile can pass up other claims.
+	const reads = () =>
+		children.flatMap((child) => {
+			const passedUp = sourceForModuleId
+				? republishedClaimSources(child.source, {
+						captureMetadataForSource: (source) => metadata.captureMetadataForSource(source),
+						sourceForModuleId,
+					})
+				: [];
+			return [child.source, ...passedUp].map((source) => ({
+				source,
+				waiter: pathname(child.parent),
+			}));
+		});
 	// Waiting on one child lets a sibling of another start, so the pass repeats until none waits.
 	for (let waited = true; waited;) {
 		waited = false;
-		for (const child of children) {
-			const waiter = pathname(child.parent);
-			if (!metadata.claimsStillPublishing(environment, child.source, waiter)) continue;
+		for (const { source, waiter } of reads()) {
+			if (!metadata.claimsStillPublishing(environment, source, waiter)) continue;
 			waited = true;
-			await metadata.awaitSourceClaimsPublished(environment, child.source, waiter);
+			await metadata.awaitSourceClaimsPublished(environment, source, waiter);
 		}
 	}
 	return new Set(
-		children
-			.filter((child) => metadata.waitsOn(environment, child.source, pathname(child.parent)))
-			.map((child) => child.source),
+		reads()
+			.filter(({ source, waiter }) => metadata.waitsOn(environment, source, waiter))
+			.map(({ source }) => source),
 	);
 }
 

@@ -1,8 +1,9 @@
 import { createRuntimeGraph } from '@markless/runtime';
 import { afterEach, expect, test } from 'vitest';
-import { savedEdits } from '../src/control-edit-hold.ts';
+import { marklessNoteControlEdits, savedEdits } from '../src/control-edit-hold.ts';
 import { applyDirectJournalEntries } from '../src/dom-journal-direct.ts';
 import { marklessFieldFollows } from '../src/fns/field-follows.ts';
+import { marklessNumberHeld } from '../src/fns/number-field.ts';
 
 // A handler that writes the state its field shows puts the field right, also when the state stays as it was.
 
@@ -15,7 +16,7 @@ type Context = { readonly graph: { write(write: { graphNodeId: string; value: un
 
 /** A field that shows `state:shown`, and one run of its handler after `text` was typed. */
 function page(start: unknown, field: { value: string; type?: string; validity?: { badInput: boolean } }) {
-	const control = { tagName: 'INPUT', type: 'text', defaultValue: String(start), ...field };
+	const control = { tagName: 'INPUT', type: 'text', defaultValue: String(start), addEventListener() {}, ...field };
 	const graph = createRuntimeGraph({
 		cells: [
 			{ graphNodeId: 'state:shown', value: start },
@@ -101,4 +102,104 @@ test.each([
 	store(handle(event), start);
 	await settled();
 	expect(control.value).toBe(field.value);
+});
+
+test('text a composition ends with goes back once it is over', async () => {
+	let over = () => {};
+	const { control, handle } = page('10', { value: '10日本' });
+	control.addEventListener = ((type: string, run: () => void) => void (type === 'compositionend' && (over = run))) as never;
+	store(handle({ isComposing: true }), '10');
+	await settled();
+	expect(control.value).toBe('10日本');
+	over();
+	await settled();
+	expect(control.value).toBe('10');
+});
+
+test('text goes back when the handler writes only after the composition ended', async () => {
+	const over = new Set<() => void>();
+	const { control, handle } = page('10', { value: '10日本' });
+	control.addEventListener = ((_: string, run: () => void) => void over.add(run)) as never;
+	const context = handle({ isComposing: true });
+	for (const run of over) run();
+	over.clear();
+	await settled();
+	store(context, '10');
+	await settled();
+	expect(control.value).toBe('10');
+});
+
+test('a refused radio button gives the mark back in its own shadow tree only', async () => {
+	const radio = (value: string) => ({ tagName: 'INPUT', type: 'radio', name: 'size', form: null, defaultChecked: true, checked: false, value });
+	const inside = radio('s');
+	const outside = radio('s');
+	const { control, graph } = page('s', { value: 'm' });
+	Object.assign(control, radio('m'), {
+		defaultChecked: false,
+		checked: true,
+		ownerDocument: { querySelectorAll: () => [outside] },
+		getRootNode: () => ({ querySelectorAll: () => [inside, control] }),
+	});
+	const context = marklessFieldFollows({ event: { target: control }, element: control, graph } as never, 'checked', ['state:shown']) as Context;
+	store(context, 's');
+	await settled();
+	expect([control, inside, outside].map((field) => (field as { checked?: boolean }).checked)).toEqual([false, true, false]);
+});
+
+test.each([
+	['the option the page was drawn with', [{ value: 'a' }, { value: 'b', defaultSelected: true }], 'b'],
+	['the first option when none was', [{ value: 'a' }, { value: 'b' }], 'a'],
+])('a select goes back to %s', async (_, options, shown) => {
+	const { control, handle } = page(shown, { value: 'c' });
+	Object.assign(control, { tagName: 'SELECT', type: 'select-one', options: [...options, { value: 'c' }], defaultValue: undefined });
+	store(handle(), shown);
+	await settled();
+	expect(control.value).toBe(shown);
+});
+
+test('a select whose state is 0 does not stay on its empty option', async () => {
+	const { control, handle } = page(0, { value: '' });
+	Object.assign(control, { tagName: 'SELECT', type: 'select-one', options: [{ value: '' }, { value: '0', defaultSelected: true }], defaultValue: undefined });
+	store(handle(), 0);
+	await settled();
+	expect(control.value).toBe('0');
+});
+
+// The write of a state that did change, for a field that may show a number.
+test.each([
+	['12.', 12, '12.'],
+	['1.0', 1, '1.0'],
+	['12,5', 12.5, '12,5'],
+	['-', 0, '-'],
+	['1e', 0, '1e'],
+	['100', 10, '10'],
+	['', 0, ''],
+	['', 5, '5'],
+	['abc', 0, '0'],
+])('a field that reads %s and is given %s shows %s while it is typed in, and the state once it is left', async (typed, value, shown) => {
+	const leave: Array<(event: unknown) => void> = [];
+	let left = false;
+	const field = {
+		tagName: 'INPUT',
+		type: 'text',
+		defaultValue: '5',
+		value: typed,
+		matches: () => !left,
+		addEventListener: (_type: string, run: (event: unknown) => void) => void leave.push(run),
+	};
+	const write = (event: object | undefined) => {
+		const release = marklessNoteControlEdits(field, event);
+		if (!marklessNumberHeld(field, value))
+			applyDirectJournalEntries([{ type: 'setProp', locator: 'field', name: 'value', value }], () => field);
+		release();
+	};
+	write({ type: 'input' });
+	expect(String(field.value)).toBe(shown);
+	for (const run of leave) run({ target: field });
+	expect(String(field.value)).toBe(String(value));
+
+	field.value = typed;
+	left = true;
+	write({ type: 'input' });
+	expect(String(field.value)).toBe(String(value));
 });

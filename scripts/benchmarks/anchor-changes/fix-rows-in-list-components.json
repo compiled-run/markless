@@ -1,0 +1,108 @@
+{
+	"changes": [
+		{
+			"surface": "fixture-runtime",
+			"path": [
+				"modules",
+				"@fixtures/vite-csr",
+				"web/fns/composition"
+			],
+			"delta": 43,
+			"reason": "A list inside a list row's component reads the row's item from the component's own cell, and a prop's route names the prop itself, so a member the component gave a name of its own is no longer looked up twice and shown empty.",
+			"date": "2026-12-28"
+		},
+		{
+			"surface": "fixture-runtime",
+			"path": [
+				"modules",
+				"@fixtures/vite-plus",
+				"web/fns/composition"
+			],
+			"delta": 43,
+			"reason": "A list inside a list row's component reads the row's item from the component's own cell, and a prop's route names the prop itself, so a member the component gave a name of its own is no longer looked up twice and shown empty.",
+			"date": "2026-12-28"
+		},
+		{
+			"surface": "perf-guards",
+			"path": [
+				"loadWeight",
+				"linux-x64",
+				"docs /",
+				"jsGzipBytes"
+			],
+			"delta": 54,
+			"reason": "A list inside a list row's component now shows and follows the row's own item; before, such a list could stay empty. The docs pages load that code at start because they hold lists of components: 54 B more Markless runtime code measured on each, 10 B on the mdx page, in composition.ts, instance-scope.ts and row-component-mint.ts.",
+			"date": "2026-12-29"
+		},
+		{
+			"surface": "perf-guards",
+			"path": [
+				"loadWeight",
+				"linux-x64",
+				"docs /concepts/state",
+				"jsGzipBytes"
+			],
+			"delta": 54,
+			"reason": "A list inside a list row's component now shows and follows the row's own item; before, such a list could stay empty. The docs pages load that code at start because they hold lists of components: 54 B more Markless runtime code measured on each, 10 B on the mdx page, in composition.ts, instance-scope.ts and row-component-mint.ts.",
+			"date": "2026-12-29"
+		},
+		{
+			"surface": "perf-guards",
+			"path": [
+				"loadWeight",
+				"linux-x64",
+				"docs /ui/accordion",
+				"jsGzipBytes"
+			],
+			"delta": 54,
+			"reason": "A list inside a list row's component now shows and follows the row's own item; before, such a list could stay empty. The docs pages load that code at start because they hold lists of components: 54 B more Markless runtime code measured on each, 10 B on the mdx page, in composition.ts, instance-scope.ts and row-component-mint.ts.",
+			"date": "2026-12-29"
+		},
+		{
+			"surface": "perf-guards",
+			"path": [
+				"loadWeight",
+				"linux-x64",
+				"mdx /docs/getting-started",
+				"jsGzipBytes"
+			],
+			"delta": 10,
+			"reason": "A list inside a list row's component now shows and follows the row's own item; before, such a list could stay empty. The docs pages load that code at start because they hold lists of components: 54 B more Markless runtime code measured on each, 10 B on the mdx page, in composition.ts, instance-scope.ts and row-component-mint.ts.",
+			"date": "2026-12-29"
+		},
+		{
+			"surface": "perf-guards",
+			"path": [
+				"loadWeight",
+				"linux-x64",
+				"docs / scroll",
+				"jsGzipBytes"
+			],
+			"delta": 4,
+			"reason": "A list inside a list row's component now shows and follows the row's own item; before, such a list could stay empty. The docs pages load that code at start because they hold lists of components: 54 B more Markless runtime code measured on each, 10 B on the mdx page, in composition.ts, instance-scope.ts and row-component-mint.ts.",
+			"date": "2026-12-29"
+		},
+		{
+			"surface": "perf-guards",
+			"path": [
+				"loadWeight",
+				"linux-x64",
+				"docs /concepts/state scroll",
+				"jsGzipBytes"
+			],
+			"delta": 4,
+			"reason": "A list inside a list row's component now shows and follows the row's own item; before, such a list could stay empty. The docs pages load that code at start because they hold lists of components: 54 B more Markless runtime code measured on each, 10 B on the mdx page, in composition.ts, instance-scope.ts and row-component-mint.ts.",
+			"date": "2026-12-29"
+		},
+		{
+			"surface": "perf-guards",
+			"path": [
+				"runtimeModules",
+				"web/fns/composition"
+			],
+			"delta": 43,
+			"reason": "A list inside a list row's component now shows and follows the row's own item; before, such a list could stay empty. The docs pages load that code at start because they hold lists of components: 54 B more Markless runtime code measured on each, 10 B on the mdx page, in composition.ts, instance-scope.ts and row-component-mint.ts.",
+			"date": "2026-12-29"
+		}
+	]
+}

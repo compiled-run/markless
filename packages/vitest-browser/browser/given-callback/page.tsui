@@ -1,0 +1,51 @@
+import { state } from '@markless/core';
+import { Attributes, Compared, Handler, Kept, Negated, Plain, Renamed, TypeOf, Whole, WithState } from './cards.tsui';
+import { Handed, Late, Rest, Spread, Tree, Untested, type Leaf } from './handed.tsui';
+
+const given: Leaf = { id: 'given', kids: [{ id: 'givenb', kids: [{ id: 'givenc', kids: [] }] }] };
+const none: Leaf = { id: 'none', kids: [{ id: 'noneb', kids: [{ id: 'nonec', kids: [] }] }] };
+
+export default function Page() @{
+	let said = state('');
+	let rows = state(['first']);
+	<main>
+		<Plain name="a" onPick={(name) => (said = name)} />
+		<Plain name="b" />
+		<Negated name="a" onPick={(name) => (said = name)} />
+		<Negated name="b" />
+		<Whole name="a" onPick={(name) => (said = name)} />
+		<Whole name="b" />
+		<Renamed name="a" onPick={(name) => (said = name)} />
+		<Renamed name="b" />
+		<Compared name="a" onPick={(name) => (said = name)} />
+		<Compared name="b" />
+		<TypeOf name="a" onPick={(name) => (said = name)} />
+		<TypeOf name="b" />
+		<Kept name="a" onPick={(name) => (said = name)} />
+		<Kept name="b" />
+		<Handler name="a" onPick={() => (said = 'handler')} />
+		<Handler name="b" />
+		<WithState name="a" onPick={(name) => (said = name)} />
+		<WithState name="b" />
+		<Attributes name="a" onPick={(name) => (said = name)} />
+		<Attributes name="b" />
+		<Untested name="a" onPick={(name) => (said = name)} />
+		<Untested name="b" />
+		<Spread name="a" onPick={(name) => (said = name)} />
+		<Spread name="b" />
+		<Rest name="a" onPick={(name) => (said = name)} />
+		<Rest name="b" />
+		<Late name="a" onPick={(name) => (said = name)} />
+		<Late name="b" />
+		<Tree leaf={given} onPick={(id) => (said = id)} />
+		<Tree leaf={none} />
+		@for (const id of rows; key id) {
+			<section>
+				<Plain name={id} onPick={(name) => (said = `row ${name}`)} />
+				<Whole name={id} />
+			</section>
+		}
+		<button type="button" data-add onClick={() => (rows = [...rows, 'added'])}>add</button>
+		<output>{said}</output>
+	</main>
+}

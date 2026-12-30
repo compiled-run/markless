@@ -106,6 +106,15 @@ the HTML:
    served as `null`, and the browser works the key out from the inputs the page
    was served with, as for any answer served without one. The value is author
    data: a value the payload cannot carry still fails the render.
+   A settled value carries only the paths code reads of
+   it: the compiler's `servedValueReads` fact unions the member paths of every
+   reference the analyzer resolves to the value (markup, handlers, computeds,
+   `@for` rows under the every-item segment, and the props a same-module child or
+   an imported child's interface `propReads` reads), and keeps the value whole
+   from any point it cannot follow (a call, a spread, a dynamic key, rendering it
+   whole, a child whose reads are unknown). A rejected value carries its error's
+   message only when a `@catch` binding that is used guards a read of it, or the
+   value is handed to a component; otherwise only the error's name.
 3. **Shared instances** — shared definition IDs, request/container/page scope,
    version counters, and the plain state snapshot for each touched shared
    instance. Methods/actions are never serialized.
@@ -255,7 +264,15 @@ policy = "p" | "s" | "ps" | index
   sync-policy table, an inert `<script type="markless/policy">` holding each
   distinct conditional policy once; the boot parses it only at the first event
   that needs one. A host in a streamed arm takes its policy from the arm's own
-  record instead, which its executor has already parsed.
+  record instead, which its executor has already parsed. A host in one of the
+  arm's rows has no record there, so its entry names a policy of the arm's
+  `rowPolicies`: `p`, `s`, `ps`, or `a`, the boundary and a number, which the
+  container's own boot finds nothing under.
+
+A streamed arm's executor listens for the names of that arm's `events`. Names
+that only its rows bring, or that `events` sent as templates would hide, travel
+beside them as `eventNames`, so a press on a streamed row reaches the runtime
+from the moment the row is on the page.
 
 The inline boot listens for the baked event names. On an event it walks from
 the target to the container, applies the first policy it meets, and forwards

@@ -1,6 +1,7 @@
 import type { ProtocolRowTemplateSlotValue } from '@markless/serializer';
 import type {
 	SemanticComponentEdge,
+	SemanticComponentPropBinding,
 	SemanticGraphArtifact,
 	SemanticMarkupChunk,
 	SemanticMarkupSlot,
@@ -126,6 +127,55 @@ export function resolveRowComponentMint(
 		...(itemProps.length === 1 ? { itemPropName: itemProps[0]!.name } : {}),
 		...(wraps ? { slotPath: slot.coordinate.path } : {}),
 	};
+}
+
+/** The props of a row's components whose value mixes the row's item with something the browser can change, and those reads; null where one cannot be named. */
+export function rowFollowedProps(graph: SemanticGraphArtifact, repeatId: string): ReadonlyArray<{
+	readonly edge: SemanticComponentEdge;
+	readonly prop: Extract<SemanticComponentPropBinding, { readonly rowFollows?: unknown }>;
+	readonly reads: ReturnType<typeof authoredExpressionReads>;
+}> {
+	const rowNames = new Set(rowBoundNames(graph.keyedRepeats.find((candidate) => candidate.id === repeatId)));
+	return graph.componentEdges.flatMap((edge) =>
+		edge.props.flatMap((prop): ReturnType<typeof rowFollowedProps> => {
+			if (prop.kind !== 'opaque' || prop.rowFollows?.repeatId !== repeatId) return [];
+			const reads = authoredExpressionReads(prop.source, graph, edge.parentComponentName, rowNames);
+			if (reads?.some((read) => !constantInBrowser(graph, edge.parentComponentName, read.graphNodeId)))
+				return [{ edge, prop, reads }];
+			return !reads || prop.rowFollows.readsState ? [{ edge, prop, reads: null }] : [];
+		}),
+	);
+}
+
+/** The text a row hands its components, `<Show>{name}</Show>`, that page state changes and no element of its own keeps current. */
+export function rowFollowedText(
+	input: Pick<RowMintInput, 'chunks' | 'liveHostIds'>,
+	graph: SemanticGraphArtifact,
+	repeatId: string,
+	rowChunkId: string,
+): ReadonlyArray<{
+	readonly source: string;
+	readonly reads: NonNullable<ReturnType<typeof authoredExpressionReads>>;
+	/** The `@if`s of the row the text stands in, which leave it to the row. */
+	readonly branchSiteIds: ReadonlyArray<string>;
+}> {
+	const rowNames = new Set(rowBoundNames(graph.keyedRepeats.find((candidate) => candidate.id === repeatId)));
+	const givenIn = (chunkId: string, branchSiteIds: ReadonlyArray<string>): ReturnType<typeof rowFollowedText> => {
+		const chunk = input.chunks.find((candidate) => candidate.id === chunkId);
+		return (chunk?.slots ?? []).flatMap((slot) => {
+			if (slot.kind === 'child-component')
+				return slot.projectionChunkId === undefined ? [] : givenIn(slot.projectionChunkId, branchSiteIds);
+			if (slot.kind === 'branch') return slot.armTemplateIds.flatMap((armId) => givenIn(armId, [...branchSiteIds, slot.branchSiteId]));
+			if (chunk!.kind !== 'component-projection' || !chunk!.componentName) return [];
+			if (slot.kind !== 'text' || slotHostIsLive(input, chunk!, slot)) return [];
+			const value = expressionSlotValue(slot, graph, chunk!.componentName, rowNames);
+			const reads = value && 'reads' in value ? value.reads : undefined;
+			return value && 'source' in value && reads?.some((read) => !constantInBrowser(graph, chunk!.componentName!, read.graphNodeId))
+				? [{ source: value.source, reads, branchSiteIds }]
+				: [];
+		});
+	};
+	return givenIn(rowChunkId, []);
 }
 
 /** Whether an authored expression reads one of these row names. */
@@ -297,6 +347,34 @@ export function staleChildrenBranch(
 	for (const part of parts(rowChunk)) {
 		const found = find(part);
 		if (found) return found;
+	}
+	return null;
+}
+
+/** The first value among what a row passes to a component as children that the page would not keep current. */
+export function staleChildrenValue(
+	input: RowMintInput,
+	rowChunk: SemanticMarkupChunk,
+	rowNames: ReadonlyArray<string>,
+): { readonly componentName: string; readonly source: string; readonly attributeName?: string } | null {
+	for (const part of rowChunk.slots) {
+		if (part.kind !== 'child-component' || part.projectionChunkId === undefined) continue;
+		const chunk = input.chunks.find((candidate) => candidate.id === part.projectionChunkId);
+		if (!chunk) continue;
+		for (const slot of chunk.slots)
+			if (
+				(slot.kind === 'text' || slot.kind === 'attribute') &&
+				slot.residue.kind === 'authored-expression' &&
+				!mintableSlotValue(slot) &&
+				!projectedExpressionStaysCurrent(input, chunk, slot, rowNames, false)
+			)
+				return {
+					componentName: part.childComponentName,
+					source: slot.residue.source,
+					...(slot.kind === 'attribute' ? { attributeName: slot.name } : {}),
+				};
+		const inner = staleChildrenValue(input, chunk, rowNames);
+		if (inner) return inner;
 	}
 	return null;
 }
@@ -495,7 +573,7 @@ function projectionIsMintable(
 			(slot.kind === 'text' || slot.kind === 'attribute') &&
 			slot.residue.kind === 'authored-expression'
 		)
-			return projectedExpressionStaysCurrent(input, chunk, slot, rowNames);
+			return projectedExpressionStaysCurrent(input, chunk, slot, rowNames, insideNestedRow);
 		if (slot.kind === 'repeat') {
 			const nested = input.semanticGraph?.keyedRepeats.find(
 				(candidate) => candidate.id === slot.repeatId,
@@ -523,12 +601,31 @@ function projectionIsMintable(
 	});
 }
 
-// A projected expression is rebuilt with its row, so it stays current when it reads only the row or a live host keeps it.
+// A projected expression is rebuilt with its row, so it stays current when it reads only the row, its row follows it or a live host keeps it.
 function projectedExpressionStaysCurrent(
 	input: RowMintInput,
 	chunk: SemanticMarkupChunk,
 	slot: SemanticMarkupSlot,
 	rowNames: ReadonlyArray<string>,
+	insideNestedRow: boolean,
+): boolean {
+	if (slotHostIsLive(input, chunk, slot)) return true;
+	if (!input.semanticGraph || !chunk.componentName) return false;
+	const value = expressionSlotValue(
+		slot,
+		input.semanticGraph,
+		chunk.componentName,
+		new Set(rowNames),
+	);
+	if (value !== null && slot.kind === 'text' && !insideNestedRow && chunk.kind === 'component-projection' && !slot.nativeExpression)
+		return true;
+	return value !== null && !('reads' in value && value.reads?.length);
+}
+
+function slotHostIsLive(
+	input: Pick<RowMintInput, 'liveHostIds'>,
+	chunk: SemanticMarkupChunk,
+	slot: SemanticMarkupSlot,
 ): boolean {
 	const hostPath =
 		slot.coordinate.kind === 'comment-anchor'
@@ -539,15 +636,7 @@ function projectedExpressionStaysCurrent(
 			candidate.coordinate.path.length === hostPath.length &&
 			candidate.coordinate.path.every((step, at) => step === hostPath[at]),
 	);
-	if (host && input.liveHostIds?.has(host.hostNodeId)) return true;
-	if (!input.semanticGraph || !chunk.componentName) return false;
-	const value = expressionSlotValue(
-		slot,
-		input.semanticGraph,
-		chunk.componentName,
-		new Set(rowNames),
-	);
-	return value !== null && !('reads' in value && value.reads?.length);
+	return !!host && !!input.liveHostIds?.has(host.hostNodeId);
 }
 
 /**
@@ -776,6 +865,31 @@ export function rowValueDecidedBy(
 	);
 }
 
+// What the reader typed, opened, played or drew, and what takes the focus.
+const USER_STATE_TAGS = new Set(['a', 'audio', 'button', 'canvas', 'details', 'iframe', 'input', 'select', 'textarea', 'video']);
+
+/** Whether a row's own markup, an arm of its @if included, has an element that holds something a rebuilt row loses: what the reader or its own script did to it, or the focus. */
+export function rowHoldsUserState(graph: SemanticGraphArtifact, chunkId: string): boolean {
+	const chunk = graph.markup.chunks.find((candidate) => candidate.id === chunkId);
+	return (
+		!!chunk &&
+		(chunk.hosts.some(
+			(host) =>
+				host.editable ||
+				graph.markup.focusableHosts?.includes(host.hostNodeId) ||
+				USER_STATE_TAGS.has(host.tagName) ||
+				// A custom element.
+				host.tagName.includes('-') ||
+				[...graph.events, ...graph.behaviors].some(({ hostNodeId }) => hostNodeId === host.hostNodeId),
+		) ||
+			chunk.slots.some(
+				(slot) =>
+					slot.kind === 'branch' &&
+					slot.armTemplateIds.some((armId) => rowHoldsUserState(graph, armId)),
+			))
+	);
+}
+
 /** The run of text holding this slot. */
 export function textRunOf(
 	graph: SemanticGraphArtifact,
@@ -799,9 +913,12 @@ export function textRunOf(
 export function textRunIsPlaced(
 	input: Pick<ConstructReachInput, 'chunks' | 'componentEdges' | 'importedModuleInterfaces'>,
 	{ beside }: SemanticTextRun,
+	// A plain row's @if stands between comments, so it counts as one step whatever it shows.
+	countsBranches = false,
 ): boolean {
 	return [beside?.before.at(-1), ...(beside?.after ?? [])].every((neighbor) => {
 		if (neighbor === undefined || neighbor === 'element') return true;
+		if (neighbor === 'branch') return countsBranches;
 		if (neighbor === 'other') return false;
 		const edge = input.componentEdges.find(
 			(candidate) => candidate.id === neighbor.componentEdgeId,

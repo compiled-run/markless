@@ -118,11 +118,9 @@ async function routeTypesOf(files: RouteFiles, root: string): Promise<string> {
 	const manifest = buildRouteManifestFromFileIds(
 		await discoverFiles(files, root, 'pages', PAGE_EXTENSIONS),
 	);
-	assertNoEndpointConflicts(
-		manifest,
-		await discoverFiles(files, root, API_DIR, ENDPOINT_EXTENSIONS),
-	);
-	return createRouteTypesDeclaration(manifest);
+	const endpoints = await discoverFiles(files, root, API_DIR, ENDPOINT_EXTENSIONS);
+	assertNoEndpointConflicts(manifest, endpoints);
+	return createRouteTypesDeclaration(manifest, { hasApi: endpoints.length > 0 });
 }
 
 export function discoverPageFiles(root: string): Promise<string[]> {

@@ -6,6 +6,7 @@ import {
 } from '@markless/web/fns/field-properties';
 import type { Node } from '@markless/yuku/yuku';
 import { isFunctionNode, staticKey, unwrapTypeAssertion, type FunctionNode } from '../../ast/nodes.ts';
+import { sameReference } from './collect-expressions.ts';
 import { bindingDeclaredAt, usedAs, type ModuleBinding, type ModuleSemantics } from './shared-ast.ts';
 import type { WalkState } from './types.ts';
 
@@ -166,6 +167,45 @@ export function writesEachRun(semantic: ModuleSemantics, handler: Span, target: 
 	return isFunctionNode(run) && run.start === handler.start && run.end === handler.end && !run.async;
 }
 
+// Global functions that answer with a number.
+const NUMBER_FUNCTIONS: ReadonlySet<string> = new Set(['Number', 'parseFloat', 'parseInt']);
+
+/** Whether the assignment whose target starts at `target` may store a number. */
+export function writesNumber(semantic: ModuleSemantics, target: number): boolean {
+	let node: Node | undefined = semantic.references.find((reference) => reference.node.start === target)?.node;
+	let parent = node && semantic.parentOf(node);
+	while (parent?.type === 'MemberExpression' && parent.object === node) {
+		node = parent;
+		parent = semantic.parentOf(node);
+	}
+	if (parent?.type === 'UpdateExpression') return true;
+	if (parent?.type !== 'AssignmentExpression' || parent.left !== node) return false;
+	const seen = new Set<Node>();
+	const isGlobal = (name: Node) => name.type === 'Identifier' && !semantic.referenceOf(name)?.binding;
+	const mayBeNumber = (value: Node | null | undefined): boolean => {
+		const read = unwrapTypeAssertion(value);
+		if (!read || seen.has(read)) return false;
+		seen.add(read);
+		if (read.type === 'Literal') return typeof read.value === 'number';
+		if (read.type === 'UnaryExpression') return read.operator === '-' || read.operator === '+';
+		if (read.type === 'BinaryExpression')
+			return read.operator === '+' ? mayBeNumber(read.left) && mayBeNumber(read.right) : /^[-*/%]/.test(read.operator);
+		if (read.type === 'LogicalExpression') return mayBeNumber(read.left) || mayBeNumber(read.right);
+		if (read.type === 'ConditionalExpression') return mayBeNumber(read.consequent) || mayBeNumber(read.alternate);
+		if (read.type === 'CallExpression') {
+			const { callee } = read;
+			if (callee.type === 'MemberExpression')
+				return callee.object.type === 'Identifier' && callee.object.name === 'Math' && isGlobal(callee.object);
+			return callee.type === 'Identifier' && NUMBER_FUNCTIONS.has(callee.name) && isGlobal(callee);
+		}
+		if (read.type !== 'Identifier') return false;
+		const [declared, ...others] = semantic.referenceOf(read)?.binding?.declarations ?? [];
+		const declarator = declared && others.length === 0 ? semantic.parentOf(declared) : undefined;
+		return declarator?.type === 'VariableDeclarator' && declarator.id === declared && mayBeNumber(declarator.init);
+	};
+	return mayBeNumber(parent.right);
+}
+
 /** Whether the assignment whose target starts at `target` stores the event's field just as it reads, or that as a number. */
 export function writesFieldAsTyped(semantic: ModuleSemantics, target: number): boolean {
 	let node: Node | undefined = semantic.references.find((reference) => reference.node.start === target)?.node;
@@ -177,10 +217,9 @@ export function writesFieldAsTyped(semantic: ModuleSemantics, target: number): b
 	if (parent?.type !== 'AssignmentExpression' || parent.left !== node || parent.operator !== '=') return false;
 	const isFieldProperty = ({ key, computed }: { readonly key: Node; readonly computed: boolean }) =>
 		(FIELD_PROPERTIES as ReadonlyArray<string>).includes(staticKey(key, computed) ?? '');
-	const text = (part: Node) => semantic.source.slice(part.start, part.end);
 	// A toggle always changes its state, so the page paints it.
 	const flipped = unwrapTypeAssertion(parent.right);
-	if (flipped?.type === 'UnaryExpression' && flipped.operator === '!' && text(flipped.argument) === text(parent.left)) return true;
+	if (flipped?.type === 'UnaryExpression' && flipped.operator === '!' && sameReference(flipped.argument, parent.left, semantic)) return true;
 	const asTyped = (value: Node | null | undefined): boolean => {
 		const read = unwrapTypeAssertion(value);
 		if (read?.type === 'ChainExpression') return asTyped(read.expression);
@@ -206,8 +245,77 @@ export function writesFieldAsTyped(semantic: ModuleSemantics, target: number): b
 	return asTyped(parent.right);
 }
 
-// The function a name stands for: declared once in this file and never given another value.
-function functionNamed(semantic: ModuleSemantics, name: Node): FunctionNode | null {
+/** The function a callback is, written in place or by name; undefined for one a call answers. */
+export function callbackFunction(semantic: ModuleSemantics, callback: Node | undefined): FunctionNode | undefined {
+	const held = unwrapTypeAssertion(callback);
+	return isFunctionNode(held) ? held : ((held && functionNamed(semantic, held)) ?? undefined);
+}
+
+/** Whether the assignment whose target starts at `target` stores the first argument of `callback` just as it is. */
+export function writesArgument(semantic: ModuleSemantics, target: number, callback: FunctionNode | undefined): boolean {
+	let node: Node | undefined = semantic.references.find((reference) => reference.node.start === target)?.node;
+	let parent = node && semantic.parentOf(node);
+	while (parent?.type === 'MemberExpression' && parent.object === node) {
+		node = parent;
+		parent = semantic.parentOf(node);
+	}
+	if (parent?.type !== 'AssignmentExpression' || parent.left !== node || parent.operator !== '=') return false;
+	const stored = unwrapTypeAssertion(parent.right);
+	const binding = stored?.type === 'Identifier' ? semantic.referenceOf(stored)?.binding : undefined;
+	const declared = binding?.declarations[0];
+	return !!declared && callback?.params[0] === declared && !binding.references.some(({ isWrite }) => isWrite);
+}
+
+/** Whether `callback` makes the write at `target` before it returns: not in a function it only hands on, nor in an async one. */
+export function writesInRun(semantic: ModuleSemantics, target: number, callback: FunctionNode): boolean {
+	const seen = new Set<Node>();
+	const runs = (node: Node | null | undefined): boolean => {
+		let holder = node && semantic.parentOf(node);
+		while (holder && !isFunctionNode(holder)) holder = semantic.parentOf(holder);
+		if (!holder || holder.async || seen.has(holder)) return false;
+		if (holder === callback) return true;
+		seen.add(holder);
+		const { value, parent } = usedAs(semantic, holder);
+		if (parent?.type === 'CallExpression' && parent.callee === value) return runs(parent);
+		return isCalled(holder.id) || (parent?.type === 'VariableDeclarator' && isCalled(parent.id));
+	};
+	const isCalled = (name: Node | null | undefined): boolean => {
+		if (!name || seen.has(name)) return false;
+		seen.add(name);
+		return !!bindingDeclaredAt(semantic, name.start)?.references.some((reference) => {
+			const { value, parent } = usedAs(semantic, reference.node, true);
+			if (parent?.type === 'VariableDeclarator') return parent.init === value && isCalled(parent.id);
+			return parent?.type === 'CallExpression' && parent.callee === value && runs(parent);
+		});
+	};
+	return runs(semantic.references.find((reference) => reference.node.start === target)?.node);
+}
+
+/** Whether the assignment whose target starts at `target` stores the value `shown` compares that state with, as a radio button's does. */
+export function writesWhatIsCompared(semantic: ModuleSemantics, target: number, shown: Span): boolean {
+	const assignmentTo = (node: Node | undefined): Node | undefined => {
+		const parent = (node && semantic.parentOf(node)) ?? undefined;
+		return parent?.type === 'MemberExpression' && parent.object === node ? assignmentTo(parent) : parent;
+	};
+	const sameChoice = (left: Node, right: Node) =>
+		left.type === 'Literal' && right.type === 'Literal' ? left.value === right.value : sameReference(left, right, semantic);
+	const written = assignmentTo(semantic.references.find((reference) => reference.node.start === target)?.node);
+	if (written?.type !== 'AssignmentExpression' || written.operator !== '=') return false;
+	return referencesWithin(semantic, shown).some(({ node }) => {
+		const compared = assignmentTo(node);
+		return (
+			compared?.type === 'BinaryExpression' &&
+			compared.operator === '===' &&
+			compared.start === shown.start &&
+			compared.end === shown.end &&
+			sameReference(compared.left, written.left, semantic) &&
+			sameChoice(compared.right, written.right)
+		);
+	});
+}
+
+// The function a name stands for, by way of other names too: each declared once in this file and never given another value.
+export function functionNamed(semantic: ModuleSemantics, name: Node, seen: ReadonlySet<Node> = new Set()): FunctionNode | null {
 	if (name.type !== 'Identifier') return null;
 	const binding = semantic.referenceOf(name)?.binding;
 	const [declared, ...others] = binding?.declarations ?? [];
@@ -216,7 +324,8 @@ function functionNamed(semantic: ModuleSemantics, name: Node): FunctionNode | nu
 	const parent = semantic.parentOf(declared);
 	if (parent?.type === 'VariableDeclarator') {
 		const held = unwrapTypeAssertion(parent.init);
-		return isFunctionNode(held) ? held : null;
+		if (!held || isFunctionNode(held)) return held ?? null;
+		return parent.id === declared && !seen.has(declared) ? functionNamed(semantic, held, new Set([...seen, declared])) : null;
 	}
 	return isFunctionNode(parent) && parent.id === declared ? parent : null;
 }

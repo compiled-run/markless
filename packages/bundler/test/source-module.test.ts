@@ -207,7 +207,7 @@ test('ordinary client entries pair initializer loaders with canonical render dat
 	);
 	expect(code).toContain('\trenderData: marklessPrerenderData,');
 	expect(code).toContain('\tloadSymbol: loadSymbol,');
-	expect(code).not.toContain('\trenderSsr(props, marklessRenderContext)');
+	expect(code).not.toContain('\trenderSsr: marklessRenderSsr');
 
 	const devCode = emitSourceModule({
 		...baseInput,
@@ -218,7 +218,7 @@ test('ordinary client entries pair initializer loaders with canonical render dat
 		publicRenderSsrExportName: 'marklessRenderSsr',
 	});
 	expect(devCode).toContain('\trenderData: marklessPrerenderData,');
-	expect(devCode).toContain('\trenderSsr(props, marklessRenderContext)');
+	expect(devCode).toContain('\trenderSsr: marklessRenderSsr');
 });
 
 test('a client module carrying the SSR body binds the render data it spreads', () => {
@@ -947,6 +947,16 @@ test('rewriteSymbolModuleExport renames async handler exports too', () => {
 	).toBe('export async function symbol_0_abc(context) {}');
 });
 
+test('rewriteSymbolModuleExport renames an exported constant', () => {
+	expect(
+		rewriteSymbolModuleExport(
+			'function run(context) {}\nexport const symbol_0 = calls([], run);',
+			'symbol_0',
+			'symbol_0_abc',
+		),
+	).toBe('function run(context) {}\nexport const symbol_0_abc = calls([], run);');
+});
+
 test('symbolVirtualModuleSourceFile reads back the source file symbolVirtualModuleId baked in', () => {
 	const filename = '/workspace/app/pages/r/[repo]/index.tsui';
 	const id = symbolVirtualModuleId(filename, 'symbol:4');
@@ -1207,6 +1217,18 @@ test('only rows holding text beside other nodes install the row-text loader, bes
 		runtimeDemandMap: repeatDemandMap([...building, 'web/fns/row-text-runs', 'web/fns/row-branch-mint']),
 	});
 	expect(rowPartNames(both)).toEqual(['branches', 'textRuns']);
+});
+
+test('only a list that text follows installs the loader that keeps its place', () => {
+	const loader = "import('@markless/web/fns/text-beside-rows')";
+	const building = ['web/repeat-runtime', 'web/resume-keyed-repeats', 'web/fns/row-mint'];
+	const beside = repeatDemandMap([...building, 'web/fns/text-beside-rows']);
+	expect(emitResumeModule({ ...baseInput, runtimeDemandMap: beside })).toContain(loader);
+	expect(emitSourceModule({ ...baseInput, environment: 'client', runtimeDemandMap: beside })).toContain(loader);
+	expect(emitResumeModule({ ...baseInput, runtimeDemandMap: repeatDemandMap(building) })).not.toContain(loader);
+	expect(
+		emitResumeModule({ ...baseInput, runtimeDemandMap: repeatDemandMap(building), linkedTextBesideRows: true }),
+	).toContain(loader);
 });
 
 test('only a repeat whose @empty arm shows a live value installs the empty-arm loader, beside any row @if', () => {

@@ -264,7 +264,7 @@ describe('server entry rendering', () => {
 		const response = await entry.fetch(new Request('http://markless-router.test/'));
 		const html = await response.text();
 
-		expect(html).toContain('globalThis.__routedCompiledResumer = [["click"],[],0];');
+		expect(html).toContain('globalThis.__routedCompiledResumer = [["click"],[],12];');
 		expect(html).not.toContain('__MARKLESS_INLINE_');
 		expect(html).not.toContain('runInlineResumer');
 	});
@@ -1158,6 +1158,28 @@ describe('server entry rendering', () => {
 				([message]) => message === '[markless-router] error page render failed:',
 			),
 		).toHaveLength(1);
+		errorSpy.mockRestore();
+	});
+
+	it('names the page that failed to render in the log, without the query', async () => {
+		const errorSpy = vi.spyOn(console, 'error').mockImplementation(() => {});
+		const failure = new Error('primary render failed');
+		const entry = createServerEntry({
+			dev: false,
+			documentModuleLoader: undefined,
+			pageModuleLoaders: {
+				'pages/shop/[id].tsui': async () => {
+					throw failure;
+				},
+			},
+			routeFileIds: ['/pages/shop/[id].tsui'],
+		});
+
+		await entry.fetch(new Request('http://markless-router.test/shop/7?token=secret'));
+
+		expect(errorSpy.mock.calls).toEqual([
+			['[markless-router] page render failed on /shop/7:', failure],
+		]);
 		errorSpy.mockRestore();
 	});
 

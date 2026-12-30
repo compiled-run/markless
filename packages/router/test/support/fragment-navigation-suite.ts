@@ -236,8 +236,8 @@ async function openAfterDeploy(browser: Browser, redeploy: boolean) {
 	return { page, documents };
 }
 
-/** Registers the fragment navigation suite against one engine; each engine has its own test file so the two run in parallel. */
-export function fragmentNavigationSuite(name: string, browserType: BrowserType): void {
+/** Registers the fragment navigation suite against each engine, over one build of its apps. */
+export function fragmentNavigationSuite(engines: Readonly<Record<string, BrowserType>>): void {
 	beforeAll(async () => {
 		const app = await serveFixture('fragment-app');
 		served.push(app);
@@ -257,6 +257,10 @@ export function fragmentNavigationSuite(name: string, browserType: BrowserType):
 		for (const app of served.splice(0)) await app.close();
 	});
 
+	for (const [name, browserType] of Object.entries(engines)) engineSuite(name, browserType);
+}
+
+function engineSuite(name: string, browserType: BrowserType): void {
 	describe(`fragment navigation (${name})`, () => {
 		let browser: Browser;
 		beforeAll(async () => {
@@ -606,6 +610,22 @@ export function fragmentNavigationSuite(name: string, browserType: BrowserType):
 			).toEqual([true]);
 		});
 
+		test('a stylesheet the document adds for a page fetched before any press is prefetched, never preloaded', async () => {
+			const { page, errors } = await open(browser, '/', docOrigin);
+			const hints = () =>
+				page.evaluate(() => [
+					...new Set(
+						[...document.querySelectorAll<HTMLLinkElement>('link[as="style"]')].map(
+							(link) => `${link.rel} ${new URL(link.href).pathname}`,
+						),
+					),
+				]);
+			await page.locator('[data-pager-next]').hover();
+			await expect.poll(hints).toEqual(['prefetch /guide.css']);
+			expect(errors).toEqual([]);
+			await page.close();
+		});
+
 		test('route stylesheets and the title follow the destination', async () => {
 			const { page, errors } = await open(browser);
 			const color = () =>
@@ -775,6 +795,106 @@ export function fragmentNavigationSuite(name: string, browserType: BrowserType):
 				return element === document.body || element === null ? 'body' : element.isConnected;
 			});
 			expect(active === 'body' || active === true).toBe(true);
+			expect(errors).toEqual([]);
+			await page.close();
+		});
+
+		test('the next Tab after a navigation goes where it goes after a full load, with no focus or scroll in between', async () => {
+			// The stops are text fields: with its default settings Safari's Tab passes over buttons and links.
+			const tabbed = async (page: Page) => {
+				await page.keyboard.press('Tab');
+				return page.evaluate(() => {
+					const element = document.activeElement as HTMLElement;
+					return element.dataset.stop ?? element.localName;
+				});
+			};
+			for (const [path, focused, next] of [
+				['/places', 'body', 'first'],
+				['/places#part', 'body', 'in-part'],
+				['/asks', 'asked', 'after'],
+			] as const) {
+				const loaded = await open(browser, path);
+				// A browser may fire load before it focuses the field or scrolls to the fragment.
+				await loaded.page.waitForFunction(
+					([focused, fragment]) => {
+						const element = document.activeElement as HTMLElement;
+						return (
+							(element.dataset.stop ?? element.localName) === focused &&
+							(!fragment || Math.abs(document.querySelector(fragment)!.getBoundingClientRect().top) < 1)
+						);
+					},
+					[focused, new URL(path, origin).hash],
+				);
+				const y = await loaded.page.evaluate(() => window.scrollY);
+				expect(await tabbed(loaded.page), `${path} after a full load`).toBe(next);
+				await loaded.page.close();
+
+				const { page, errors } = await open(browser);
+				await page.evaluate((href) => {
+					const link = document.createElement('a');
+					link.href = href;
+					link.dataset.placeLink = '';
+					link.textContent = 'Go';
+					document.querySelector('[data-bottom-link]')!.after(link);
+					const focused: string[] = ((window as { __focused?: string[] }).__focused = []);
+					document.addEventListener('marklessrouterrendered', () => {
+						const element = document.activeElement as HTMLElement;
+						focused.push(element.dataset.stop ?? element.localName);
+					});
+				}, path);
+				await page.locator('[data-place-link]').focus();
+				await page.keyboard.press('Enter');
+				await landedOn(page, path.slice(1).split('#')[0]!);
+				await expect
+					.poll(() => page.evaluate(() => (window as { __focused?: string[] }).__focused))
+					.toEqual([focused]);
+				expect(await page.evaluate(() => window.scrollY)).toBe(y);
+				expect(await tabbed(page), `${path} after a navigation`).toBe(next);
+				expect(errors).toEqual([]);
+				await page.close();
+			}
+		});
+
+		test('an autofocus field takes the focus once, and not back from where it has moved', async () => {
+			const { page, errors } = await open(browser);
+			await page.evaluate(() => {
+				const link = document.createElement('a');
+				link.href = '/asks';
+				link.dataset.asksLink = '';
+				link.textContent = 'Go';
+				document.querySelector('[data-bottom-link]')!.after(link);
+				const focused: string[] = ((window as { __focused?: string[] }).__focused = []);
+				document.addEventListener('focusin', ({ target }) =>
+					focused.push((target as HTMLElement).dataset.stop ?? (target as HTMLElement).localName),
+				);
+				document.addEventListener('marklessrouterrendered', () => {
+					document.querySelector<HTMLElement>('[data-stop="after"]')!.focus();
+					requestAnimationFrame(() => requestAnimationFrame(() => focused.push('two frames later')));
+				});
+			});
+			await page.locator('[data-asks-link]').evaluate((link) => (link as HTMLElement).click());
+			await landedOn(page, 'asks');
+			await expect
+				.poll(() => page.evaluate(() => (window as { __focused?: string[] }).__focused))
+				.toEqual(['asked', 'after', 'two frames later']);
+			expect(await page.locator('[data-stop="asked"]').getAttribute('autofocus')).toBe('');
+			expect(errors).toEqual([]);
+			await page.close();
+		});
+
+		test('a link without a # looks up no element by an empty id', async () => {
+			const { page, errors } = await open(browser);
+			await page.evaluate(() => {
+				const ids: string[] = ((window as { __ids?: string[] }).__ids = []);
+				const lookUp = document.getElementById.bind(document);
+				document.getElementById = (id: string) => {
+					ids.push(id);
+					return lookUp(id);
+				};
+			});
+			await page.locator('[data-bottom-link]').evaluate((link) => (link as HTMLElement).click());
+			await landedOn(page, 'other');
+			expect(await page.evaluate(() => (window as { __ids?: string[] }).__ids)).not.toContain('');
 			expect(errors).toEqual([]);
 			await page.close();
 		});

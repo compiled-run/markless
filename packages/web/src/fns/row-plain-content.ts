@@ -86,6 +86,11 @@ export function withoutPlainContent(
 				comments = rowComments(nodes),
 				incoming = contents(nodes),
 				standing = contents([live]),
+				// An @if on page state may have been flipped by the list itself since.
+				due = swaps.filter((id) => {
+					const [was, is] = [shows!.get(id)!.nodes, standing.get(id)?.nodes];
+					return was.length === is?.length && was.every((node, index) => node === is[index]);
+				}),
 				hosts = resolveRowHosts(repeat, nodes, view),
 				branches = resolveRowBranches(repeat, comments, view),
 				brings = next.brings(old.ids, graph),
@@ -94,12 +99,12 @@ export function withoutPlainContent(
 					({ hostNodeId, graphNodeId }) => brings.unheld.has(graphNodeId) && hosts.has(hostNodeId),
 				),
 				beside = follows.length > 0 ? besides(nodes, comments, hosts) : undefined;
-			for (const id of swaps) {
+			for (const id of due) {
 				const { start, end, nodes: outgoing } = standing.get(id)!;
 				replaceArm(start.parentElement!, { childNodes: outgoing, end }, incoming.get(id)!.nodes);
 			}
 			if (!wired) return;
-			for (const [at, id] of swaps.entries()) {
+			for (const [at, id] of due.entries()) {
 				const { start, end, nodes: outgoing } = standing.get(id)!,
 					brought = incoming.get(id)!,
 					within = new Set<unknown>([...elementsOf(brought.nodes), ...rowComments(brought.nodes)]),
@@ -245,7 +250,8 @@ function isUnreadProps({ rowSegment, rendered: { state, view } }: Render, id: st
 			...view.locators.map((locator) => locator.hostNodeId),
 			...(view.branches ?? []).map((branch) => branch.id),
 		].some(inside) &&
-		!state.computed.some((node) => node.dependencies?.some((read) => read.graphNodeId === id))
+		!state.computed.some((node) => node.dependencies?.some((read) => read.graphNodeId === id)) &&
+		!view.domUpdates.some((update) => update.graphNodeId === id)
 	);
 }
 

@@ -1,0 +1,64 @@
+import { state } from '@markless/core';
+import type { Children } from '@markless/core';
+import { Either } from './either.tsui';
+import { Help, Input, Label, Root } from './field.tsui';
+
+/** A widget root one component further in. */
+function Boxed({ name, children }: { name: string; children: Children }) @{
+	<div class="box"><Root name={name}>{children}</Root></div>
+}
+
+function Card({ children }: { children: Children }) @{
+	<article>{children}</article>
+}
+
+function Deep() @{
+	<Card><span>Deep</span><Card><Root name="deep"><Label>Deep</Label><Input /><Either /></Root></Card></Card>
+}
+
+function Late() @{
+	let open = state(false);
+
+	<div>
+		<button type="button" data-open onClick={() => (open = !open)}>Open</button>
+		@if (open) {
+			<>
+				<Root name="inner"><Label>Inner</Label><Input /><Help>Inner help</Help></Root>
+				<Help>Outer help</Help>
+			</>
+		}
+	</div>
+}
+
+export default function Near() @{
+	let kind = state('none');
+	const added = state<Array<{ id: string }>>([]);
+	const more = state<Array<{ id: string }>>([]);
+	const add = () => {
+		added.push({ id: `a${added.length}` });
+		more.push({ id: `m${more.length}` });
+	};
+	const turn = () => {
+		kind = kind === 'none' ? 'help' : 'none';
+	};
+
+	<main>
+		<button type="button" data-turn onClick={turn}>Turn</button>
+		<button type="button" data-add onClick={add}>Add</button>
+		<Boxed name="boxed"><Label>Boxed</Label><Input /><Either /></Boxed>
+		<Deep />
+		<Root name="switched"><Label>Switched</Label><Input />
+			@switch (kind) {
+				@case 'help': { <Help>Help</Help> }
+				@default: { <i>None</i> }
+			}
+		</Root>
+		<Root name="outer"><Label>Outer</Label><Input /><Late /></Root>
+		<Root name="grown"><Label>Grown</Label><Input />
+			<div>@for (const row of added; key row.id) { <p data-row><Help>{row.id}</Help></p> }</div>
+		</Root>
+		<Root name="single"><Label>Single</Label><Input />
+			<div>@for (const row of more; key row.id) { <Help>{row.id}</Help> }</div>
+		</Root>
+	</main>
+}

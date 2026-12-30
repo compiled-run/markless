@@ -1,0 +1,134 @@
+{
+	"changes": [
+		{
+			"surface": "fixture-runtime",
+			"path": [
+				"modules",
+				"@fixtures/vite-csr",
+				"web/fns/composition"
+			],
+			"delta": 9,
+			"reason": "the code that composes and resumes records keeps and matches the prop name that only a component that renders itself writes",
+			"date": "2026-12-28"
+		},
+		{
+			"surface": "fixture-runtime",
+			"path": [
+				"modules",
+				"@fixtures/vite-plus",
+				"web/fns/composition"
+			],
+			"delta": 9,
+			"reason": "the code that composes and resumes records keeps and matches the prop name that only a component that renders itself writes",
+			"date": "2026-12-28"
+		},
+		{
+			"surface": "perf-guards",
+			"path": [
+				"loadWeight",
+				"linux-x64",
+				"bench /",
+				"jsGzipBytes"
+			],
+			"delta": 11,
+			"reason": "the code that composes and resumes records keeps and matches the prop name that only a component that renders itself writes",
+			"date": "2026-12-29"
+		},
+		{
+			"surface": "perf-guards",
+			"path": [
+				"loadWeight",
+				"linux-x64",
+				"bench /records",
+				"jsGzipBytes"
+			],
+			"delta": 11,
+			"reason": "the code that composes and resumes records keeps and matches the prop name that only a component that renders itself writes",
+			"date": "2026-12-29"
+		},
+		{
+			"surface": "perf-guards",
+			"path": [
+				"loadWeight",
+				"linux-x64",
+				"bench /settings",
+				"jsGzipBytes"
+			],
+			"delta": 11,
+			"reason": "the code that composes and resumes records keeps and matches the prop name that only a component that renders itself writes",
+			"date": "2026-12-29"
+		},
+		{
+			"surface": "perf-guards",
+			"path": [
+				"loadWeight",
+				"linux-x64",
+				"docs /",
+				"jsGzipBytes"
+			],
+			"delta": 24,
+			"reason": "the code that composes and resumes records keeps and matches the prop name that only a component that renders itself writes",
+			"date": "2026-12-29"
+		},
+		{
+			"surface": "perf-guards",
+			"path": [
+				"loadWeight",
+				"linux-x64",
+				"docs /concepts/state",
+				"jsGzipBytes"
+			],
+			"delta": 24,
+			"reason": "the code that composes and resumes records keeps and matches the prop name that only a component that renders itself writes",
+			"date": "2026-12-29"
+		},
+		{
+			"surface": "perf-guards",
+			"path": [
+				"loadWeight",
+				"linux-x64",
+				"docs /ui/accordion",
+				"jsGzipBytes"
+			],
+			"delta": 24,
+			"reason": "the code that composes and resumes records keeps and matches the prop name that only a component that renders itself writes",
+			"date": "2026-12-29"
+		},
+		{
+			"surface": "perf-guards",
+			"path": [
+				"loadWeight",
+				"linux-x64",
+				"mdx /docs/getting-started",
+				"jsGzipBytes"
+			],
+			"delta": 4,
+			"reason": "the code that composes and resumes records keeps and matches the prop name that only a component that renders itself writes",
+			"date": "2026-12-29"
+		},
+		{
+			"surface": "perf-guards",
+			"path": [
+				"loadWeight",
+				"linux-x64",
+				"docs / scroll",
+				"jsGzipBytes"
+			],
+			"delta": 1550,
+			"reason": "the playground's compiler learned to follow props and callbacks through every level of a component that renders itself",
+			"date": "2026-12-29"
+		},
+		{
+			"surface": "perf-guards",
+			"path": [
+				"loadWeight",
+				"linux-x64",
+				"docs /concepts/state scroll",
+				"jsGzipBytes"
+			],
+			"delta": 1550,
+			"reason": "the playground's compiler learned to follow props and callbacks through every level of a component that renders itself",
+			"date": "2026-12-29"
+		}
+	]
+}

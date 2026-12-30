@@ -3,7 +3,7 @@ import type { Identifier, Node } from '@markless/yuku/yuku';
 import { is } from '@markless/yuku/yuku/utils';
 import { PROTOCOL_CONTAINER_HOST_NODE_ID } from '@markless/serializer';
 import { collectRowLocalReads } from './row-local-reads.ts';
-import { nestedLocalPath, splicedNestedValue } from './render-local-inline.ts';
+import { nestedLocalPath, rowConstsWritten } from './render-local-inline.ts';
 import type { ProtocolRepeatKeyParts } from '@markless/serializer';
 import { unwrapTypeAssertion, walkNode } from '../../ast/nodes.ts';
 import { expressionSource, sourceSpan } from '../../ast/source.ts';
@@ -83,6 +83,7 @@ export function collectKeyedRepeat(node: JSXForExpression, state: WalkState): nu
 				node,
 				itemName,
 				collectionSource,
+				plain: isPlainCollection(collectionNode, collectionSource, state),
 				filename: state.filename,
 			}),
 		);
@@ -148,9 +149,9 @@ export function collectKeyedRepeat(node: JSXForExpression, state: WalkState): nu
 					),
 				) ??
 				resolveSharedInstanceGraphPath(source, state.graph, state.currentComponentName));
-	const spliced = splicedNestedValue(collectionNode, state);
-	const evaluatedSource = spliced
-		? (nestedLocalPath(collectionNode, state) ?? spliced.source)
+	const written = rowConstsWritten(collectionNode, state);
+	const evaluatedSource = written?.definitions.length
+		? (nestedLocalPath(collectionNode, state) ?? written.source)
 		: collectionSource;
 	const resolvedCollection = resolveCollection(evaluatedSource);
 
@@ -188,7 +189,7 @@ export function collectKeyedRepeat(node: JSXForExpression, state: WalkState): nu
 		enclosing && !resolvedCollection ? enclosingRowItemPath(evaluatedSource, enclosing) : null;
 	// A nested collection the browser reads per enclosing row follows the body locals it names, as a row value does.
 	if (enclosing && !resolvedCollection && !enclosingItemPath && collectionNode)
-		for (const read of [collectionNode, ...(spliced?.definitions ?? [])])
+		for (const read of [collectionNode, ...(written?.definitions ?? [])])
 			collectRowLocalReads(read, state);
 	const rowHandlerCollection =
 		(enclosing ? nestedRowHandlers(forNode, enclosing) : null) ??
@@ -231,21 +232,24 @@ export function collectKeyedRepeat(node: JSXForExpression, state: WalkState): nu
 		);
 		// A collection that itself reads movable state changes which rows exist, so it is lifted too.
 		const movesRows =
-			!reactiveRead && !enclosing && firstReactiveCollectionRead(forNode.right, state);
+			!reactiveRead && !enclosing ? firstReactiveCollectionRead(forNode.right, state) : null;
 		const lifted =
 			(reactiveRead || movesRows) && !enclosing
 				? liftStaticCollection(forNode, forNode.right, itemName, state)
 				: null;
 		if (lifted?.kind === 'lifted') collection = { graphNodeId: lifted.graphNodeId, path: [] };
-		else if (reactiveRead) {
+		else if (reactiveRead || movesRows) {
+			const read = (reactiveRead ?? movesRows)!;
 			state.graph.diagnostics.push(
 				repeatFrozenRowsDiagnostic({
 					node,
 					itemName,
 					collectionSource,
 					rootName: splitStaticGraphPath(collectionSource)[0] ?? collectionSource,
-					readSource: reactiveRead.source,
-					readKind: reactiveRead.kind,
+					readSource: read.source,
+					readKind: read.kind,
+					readBy: reactiveRead ? 'row' : 'list',
+					...(read.inFunction ? { inFunction: true } : {}),
 					nested: Boolean(enclosing),
 					filename: state.filename,
 				}),
@@ -273,12 +277,12 @@ export function collectKeyedRepeat(node: JSXForExpression, state: WalkState): nu
 			: {}),
 		...(indexName ? { indexName } : {}),
 		collectionSource: evaluatedSource,
-		...(spliced ? { writtenCollectionSource: collectionSource } : {}),
+		...(written?.definitions.length ? { writtenCollectionSource: collectionSource } : {}),
 		...(NATIVE_FACTS && state.nativeFacts
-			? {
-					collectionExpression: nativeCollectors(state.nativeFacts).expression(collectionNode),
-					...(collectionSpan ? { collectionSpan } : {}),
-				}
+			? { collectionExpression: nativeCollectors(state.nativeFacts).expression(collectionNode) }
+			: {}),
+		...(collectionSpan && ((NATIVE_FACTS && state.nativeFacts) || state.serverOnlyProps.length > 0)
+			? { collectionSpan }
 			: {}),
 		...(collection
 			? {
@@ -366,6 +370,14 @@ function sharedInstanceRepeatUnresolvedDiagnostic(input: {
 		],
 		docsUrl: 'https://markless.dev/errors/MARKLESS_REPEAT_COLLECTION_UNREADABLE',
 	};
+}
+
+// A list that is not state: a constant of the file, or an import that no graph value is read from.
+function isPlainCollection(node: Node, source: string, state: WalkState): boolean {
+	if (isFixedCollection(node, source, state)) return true;
+	const root = staticRootIdentifier(node);
+	const symbolId = root && resolvedSymbolAt(state.semantic(), root.start);
+	return typeof symbolId === 'number' && !!state.semantic().bindings[symbolId]?.import && firstReactiveCollectionRead(node, state) === null;
 }
 
 // Constant data, or a module `const` nothing in the module writes through: its rows never move.

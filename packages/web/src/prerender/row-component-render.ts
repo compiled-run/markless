@@ -43,6 +43,10 @@ import {
 	type SsrComposableView,
 } from './evaluator.ts';
 
+declare const __MARKLESS_WIDGETS__: boolean;
+declare const __MARKLESS_ROW_PROP_VALUES__: boolean;
+declare const __MARKLESS_RELAYED_CALLBACKS__: boolean;
+
 export type RepeatRowComponentRender = {
 	readonly html: string;
 	readonly state: ProtocolStatePayload;
@@ -115,6 +119,8 @@ export type RepeatRowComponentInput = {
 	readonly item: unknown;
 	readonly rowKey: unknown;
 	readonly rowIndex: number;
+	/** What the row's values that read page state too held when it was drawn, by source; absent, each is worked out now. */
+	readonly propValues?: ReadonlyMap<string, unknown>;
 	/** Set for a row of a nested list: its own repeat as the module spells it, and the row around it. */
 	readonly rowPlace?: Pick<SsrDataRow, 'repeatId' | 'repeatOuter'>;
 	/** The segments of the rows around a nested list's row, which lead its own as in the served page. */
@@ -161,6 +167,10 @@ export function renderRepeatRowComponent(
 	// A refusal still answers as a rejection, so only a warm render skips the wait.
 	try {
 		if (!input.enclosingWidgetRoots?.size) return renderRowComponentEdge(input);
+		const load =
+			(typeof __MARKLESS_WIDGETS__ === 'undefined' || __MARKLESS_WIDGETS__) && !standsIn && input.surface.components[input.ownerComponentName]?.standsIn;
+		// Loaded before the roots are held for this row, so nothing drawn meanwhile meets them.
+		if (load) return load().then((loaded) => ((standsIn = loaded), renderRepeatRowComponent(given)));
 		// The row's graph ids compose behind the owner's symbol prefix (an island
 		// segment, a composed child's edge), so the held segment carries it too.
 		return marklessWithEnclosingWidgetRoots(
@@ -183,6 +193,9 @@ export function rowSegmentOf(input: {
 		marklessRowSegment((input.enclosingInstancePath ?? '') + String(input.rowKey))
 	);
 }
+
+// Kept once loaded, so a later row is drawn without waiting.
+let standsIn: typeof import('../fns/stands-in.ts') | undefined;
 
 function renderRowComponentEdge(
 	input: RepeatRowComponentInput,
@@ -208,8 +221,14 @@ function renderRowComponentEdge(
 		...input.composer,
 		read,
 	};
-	const readDecision = (source: string | undefined, context: SsrDataReadContext | undefined) =>
-		source &&
+	const readDecision = (source: string | undefined, context: SsrDataReadContext | undefined) => {
+		if (
+			(typeof __MARKLESS_ROW_PROP_VALUES__ === 'undefined' || __MARKLESS_ROW_PROP_VALUES__) &&
+			input.propValues?.has(source!) &&
+			(!context || context.repeatItem === input.item)
+		)
+			return input.propValues.get(source!);
+		return source &&
 		definition.readResidue?.(
 			{ kind: 'authored-expression', source },
 			{
@@ -221,6 +240,7 @@ function renderRowComponentEdge(
 				idPrefix: ownerIdPrefix,
 			},
 		);
+	};
 	const ownerChunks = input.surface.renderData.chunks.filter(
 		(chunk) => chunk.componentName === input.ownerComponentName,
 	);
@@ -256,7 +276,14 @@ function renderRowComponentEdge(
 				childProps[prop.name] = prop.value;
 			} else if (prop.kind === 'callback') {
 				const symbolId = forEdge.boundSymbols?.[prop.name] ?? prop.symbolId;
-				if (symbolId) callbacks[prop.name] = ownerSymbolPrefix + symbolId;
+				if (
+					symbolId &&
+					((typeof __MARKLESS_RELAYED_CALLBACKS__ !== 'undefined' &&
+						!__MARKLESS_RELAYED_CALLBACKS__) ||
+						!prop.relays ||
+						read('prop:props', ['__marklessSsrCallbacks', prop.relays]))
+				)
+					callbacks[prop.name] = ownerSymbolPrefix + symbolId;
 			} else if (prop.source !== undefined && definition.readResidue) {
 				childProps[prop.name] = readDecision(prop.source, context);
 			} else {
@@ -346,7 +373,7 @@ function renderRowComponentEdge(
 			sharedSeedPass()?.(
 				{
 					surface: input.surface,
-					idPrefix: ownerIdPrefix,
+					instancePath: ownerSymbolPrefix,
 					loadSymbol: input.loadSymbol,
 					symbolPrefix: marklessRowFreeSymbolId(ownerSymbolPrefix, ownerSymbolPrefix),
 					rowSegment,
@@ -361,6 +388,13 @@ function renderRowComponentEdge(
 	const readRow = (residue: SsrDataResidue, context: SsrDataReadContext) => {
 		if (residue.kind === 'repeat-item') return readPath(context.repeatItem, residue.path);
 		if (residue.kind === 'graph-read') return read(residue.graphNodeId, residue.path);
+		if (
+			(typeof __MARKLESS_ROW_PROP_VALUES__ === 'undefined' || __MARKLESS_ROW_PROP_VALUES__) &&
+			residue.kind === 'authored-expression' &&
+			input.propValues?.has(residue.source) &&
+			context.repeatItem === input.item
+		)
+			return input.propValues.get(residue.source);
 		if (definition.readResidue)
 			return definition.readResidue(residue, {
 				repeatItem: context.repeatItem,
@@ -384,6 +418,11 @@ function renderRowComponentEdge(
 		);
 		return match >= 0 ? match : branch.armTests.indexOf(null);
 	};
+	// The row's own draw meets no widget root above it, so what those roots hand down is read off the live page.
+	const around =
+		(typeof __MARKLESS_WIDGETS__ === 'undefined' || __MARKLESS_WIDGETS__) && definition.standsIn
+			? standsIn?.rowStandsIn(input, rowSegment, read, readDecision)
+			: undefined;
 	if (input.rowChunkId)
 		return renderRowChunk(input, input.rowChunkId, {
 			definition,
@@ -396,6 +435,7 @@ function renderRowComponentEdge(
 			renderPart,
 			projected,
 			projectedOutputs,
+			sharedSeeds: around,
 		});
 	const edge = (definition.edges ?? []).find(
 		(candidate) => candidate.id === input.componentEdgeId,
@@ -426,7 +466,7 @@ function renderRowComponentEdge(
 		sharedSeedPass()?.(
 			{
 				surface: input.surface,
-				idPrefix: ownerIdPrefix,
+				instancePath: ownerSymbolPrefix,
 				loadSymbol: input.loadSymbol,
 				symbolPrefix: marklessRowFreeSymbolId(ownerSymbolPrefix, ownerSymbolPrefix),
 				rowSegment,
@@ -435,7 +475,7 @@ function renderRowComponentEdge(
 			definition,
 			{ componentEdgeId: edge.id, ...(projectionChunkId ? { projectionChunkId } : {}) },
 			read,
-			undefined,
+			around,
 		),
 		(sharedSeeds) => {
 			// The projected children are the OWNER's markup rendered inside this row, so
@@ -544,6 +584,7 @@ type RowChunkScope = {
 	readonly ownerChunks: ReadonlyArray<PrerenderRenderData['chunks'][number]>;
 	readonly ownerIdPrefix: string;
 	readonly rowSegment: string;
+	readonly sharedSeeds: ReadonlyMap<string, unknown> | undefined;
 	readonly readRow: (residue: SsrDataResidue, context: SsrDataReadContext) => unknown;
 	readonly selectBranchArm: NonNullable<Parameters<typeof renderSsrData>[0]['selectBranchArm']>;
 	readonly seedPart: NonNullable<Parameters<typeof renderSsrData>[0]['seedChild']>;
@@ -571,6 +612,7 @@ function renderRowChunk(
 			},
 			idPrefix: scope.ownerIdPrefix,
 			projectionSegment: definition.rowHosts?.segment,
+			sharedSeeds: scope.sharedSeeds,
 			rowSegment: () => scope.rowSegment,
 			attributeName: definition.attributeName,
 			rootContext: { item: input.item, index: input.rowIndex, key: input.rowKey, ...input.rowPlace },

@@ -1,0 +1,13 @@
+import type { Children } from '@markless/core';
+import { Other, Picker } from './picker.tsui';
+
+function Layout({ children }: { children?: Children }) @{
+	<main>{children}</main>
+}
+
+export default function Page() @{
+	<Layout>
+		<Picker name="mine" />
+		<Other />
+	</Layout>
+}

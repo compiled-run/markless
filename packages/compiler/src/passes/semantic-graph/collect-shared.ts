@@ -10,7 +10,6 @@ import type {
 	VariableDeclaration,
 } from '@markless/yuku/yuku';
 import { is, unwrap } from '@markless/yuku/yuku/utils';
-import { mentionsName } from '../../artifact-helpers/names.ts';
 import {
 	childNodes,
 	forEachChildNode,
@@ -71,6 +70,7 @@ import { collectGraphDependencies } from './collect-async.ts';
 import { collectComputedBinding, declareComputed, enclosingFunctionLocals } from './collect-state.ts';
 import {
 	factoryLocals,
+	isFixedModuleValue,
 	hidesNamesOf,
 	isConstantValue,
 	localsUsedBy,
@@ -96,7 +96,7 @@ export function collectSharedDefinition(input: {
 	const [factory, options] = input.init.arguments;
 	const scope = sharedScopeFromOptions(options, input.state);
 	const factorySource = factory ? expressionSource(factory, input.state.source) : '';
-	const carried = factoryModuleScopeCarry(input.state, factorySource);
+	const carried = factoryModuleScopeCarry(input.state, factory);
 	const definition: SemanticSharedDefinition = {
 		id: sharedDefinitionId(input.state.moduleId, input.name),
 		name: input.name,
@@ -118,47 +118,43 @@ export function collectSharedDefinition(input: {
  * stripped off, so the definition record carries the part of that scope the copy
  * can still need.
  *
- * Narrowing is by identifier text, which over-reaches into member names and
- * strings. That only costs record bytes: the module that emits the copy narrows
- * again, precisely, against the copied expression's own free names.
+ * The module that emits the copy narrows again, against the copied expression's
+ * own free names.
  */
 function factoryModuleScopeCarry(
 	state: WalkState,
-	factorySource: string,
+	factory: Node | undefined,
 ): {
 	readonly imports: ReadonlyArray<SemanticModuleImport>;
 	readonly declarations: ReadonlyArray<SemanticSharedModuleDeclaration>;
 } {
-	if (factorySource === '') return { imports: [], declarations: [] };
+	if (!factory) return { imports: [], declarations: [] };
 	const candidates = carryableModuleScopeDeclarations(state);
 	if (candidates.length === 0 && state.graph.moduleImports.length === 0)
 		return { imports: [], declarations: [] };
 
-	const declarations = new Set<SemanticSharedModuleDeclaration>();
-	const imports = new Set<SemanticModuleImport>();
-	let text = factorySource;
-	let changed = true;
-	while (changed) {
-		changed = false;
-		for (const declaration of candidates) {
-			if (declarations.has(declaration)) continue;
-			if (!declaration.names.some((name) => mentionsName(text, name))) continue;
+	const { references, rootScope } = state.semantic();
+	const names = new Set<string>();
+	const declarations = new Set<ModuleScopeCandidate>();
+	const read = (within: Node) => {
+		for (const { binding, name, node } of references) {
+			if (binding?.scope !== rootScope || names.has(name) || !startsWithin(node, within)) continue;
+			names.add(name);
+			const declaration = candidates.find((candidate) => candidate.names.includes(name));
+			if (!declaration || declarations.has(declaration)) continue;
 			declarations.add(declaration);
-			text += `\n${declaration.source}`;
-			changed = true;
+			read(declaration.node);
 		}
-		for (const moduleImport of state.graph.moduleImports) {
-			if (imports.has(moduleImport)) continue;
-			if (!mentionsName(text, moduleImport.localName)) continue;
-			imports.add(moduleImport);
-			changed = true;
-		}
-	}
+	};
+	read(factory);
 	// Carried in this file's own order: a constant written out of another one has
 	// to be emitted after it or the copy reads it before it is initialized.
 	return {
-		imports: state.graph.moduleImports.filter((moduleImport) => imports.has(moduleImport)),
-		declarations: candidates.filter((declaration) => declarations.has(declaration)),
+		imports: state.graph.moduleImports.filter(({ localName }) => names.has(localName)),
+		declarations: candidates.flatMap((candidate) => {
+			const { node: _, ...declaration } = candidate;
+			return declarations.has(candidate) ? [declaration] : [];
+		}),
 	};
 }
 
@@ -168,9 +164,7 @@ function factoryModuleScopeCarry(
  * than module code — it ships as payload nodes — so it is not among them, and a
  * copy that names one stays refused.
  */
-function carryableModuleScopeDeclarations(
-	state: WalkState,
-): ReadonlyArray<SemanticSharedModuleDeclaration> {
+function carryableModuleScopeDeclarations(state: WalkState): ReadonlyArray<ModuleScopeCandidate> {
 	const { body } = ownedProgram(state, state.source, state.filename);
 	return body.flatMap((statement) => {
 		if (getComponentFunction(statement)) return [];
@@ -180,7 +174,7 @@ function carryableModuleScopeDeclarations(
 			return [];
 		const names = moduleDeclaredNames(declaration);
 		if (names.length === 0) return [];
-		const stateful = isStatefulModuleDeclaration(declaration);
+		const stateful = isStatefulModuleDeclaration(declaration, state);
 		if (
 			declaration.type === 'VariableDeclaration' &&
 			declaration.declarations.some(
@@ -191,6 +185,7 @@ function carryableModuleScopeDeclarations(
 		return [
 			{
 				names,
+				node: declaration,
 				source: expressionSource(declaration, state.source),
 				...(stateful ? { stateful: true as const } : {}),
 			},
@@ -198,11 +193,15 @@ function carryableModuleScopeDeclarations(
 	});
 }
 
-// A `let`, or a `const` whose value may be an object, can change after the file loads.
-function isStatefulModuleDeclaration(declaration: ModuleDeclaration): boolean {
+// A `let` can change after the file loads, and so can a `const` list or object, unless it is written out and no code of the file changes it or puts it in state.
+function isStatefulModuleDeclaration(declaration: ModuleDeclaration, state: WalkState): boolean {
 	if (declaration.type !== 'VariableDeclaration') return false;
 	if (declaration.kind !== 'const') return true;
-	return declaration.declarations.some(({ init }) => !init || !holdsPrimitiveOrFunction(init));
+	return declaration.declarations.some(
+		(declarator) =>
+			!declarator.init ||
+			(!holdsPrimitiveOrFunction(declarator.init) && !isFixedModuleValue(declarator, declarator.init, state)),
+	);
 }
 
 // By the expression's shape alone: a name read inside it is a primitive's operand, not its value.
@@ -225,6 +224,8 @@ function holdsPrimitiveOrFunction(expression: Expression): boolean {
 	}
 }
 
+type ModuleScopeCandidate = SemanticSharedModuleDeclaration & { readonly node: Node };
+
 type ModuleDeclaration = VariableDeclaration | FunctionDeclaration | ClassDeclaration;
 
 function moduleDeclaredNames(declaration: ModuleDeclaration): ReadonlyArray<string> {
@@ -246,6 +247,20 @@ function recordInstanceDeclaration(
 	let byStart = sharedInstancesByDeclarationStart.get(state);
 	if (!byStart) sharedInstancesByDeclarationStart.set(state, (byStart = new Map()));
 	byStart.set(start, instance);
+}
+
+// Later passes find an instance by its variable's name, which several components may give to different ones.
+export function markSameNamedInstanceUses(state: WalkState): void {
+	const { sharedInstances } = state.graph;
+	const starts = new Map([...(sharedInstancesByDeclarationStart.get(state) ?? [])].map(([start, instance]) => [instance, start]));
+	state.graph.sharedInstances = sharedInstances.map((instance) => {
+		const { localName, definitionId } = instance;
+		if (!sharedInstances.some((other) => other.localName === localName && other.definitionId !== definitionId))
+			return instance;
+		const start = starts.get(instance);
+		const binding = state.semantic().bindings.find(({ declarations }) => declarations[0]?.start === start);
+		return { ...instance, uses: binding?.references.map(({ node }) => node.start) ?? [] };
+	});
 }
 
 export function collectSharedInstance(input: {
@@ -1381,15 +1396,14 @@ export function collectSharedCallbackBindings(state: WalkState): void {
 				binding.propPath.length === 1,
 		);
 		if (!propBinding?.propPath[0]) {
-			state.graph.diagnostics.push(
-				callbackSlotSourceDiagnostic({
-					slotName,
-					componentName: write.componentName,
-					definitionName: definition.name,
-					valueSource,
-					span: write.targetSpan,
-				}),
-			);
+			const refusal = callbackSlotSourceDiagnostic({
+				slotName,
+				componentName: write.componentName,
+				definitionName: definition.name,
+				valueSource,
+				span: write.targetSpan,
+			});
+			state.graph.diagnostics.push(write.authoredTarget ? { ...refusal, severity: 'warning' } : refusal);
 			continue;
 		}
 
@@ -1495,20 +1509,22 @@ export function collectSubtreeRootDiagnostics(state: WalkState): void {
 }
 
 /**
- * The component of this module that roots each subtree definition it roots
- * for its importers' sake, by the order public-render applies: a component
+ * The component of this module that roots each subtree definition it declares or
+ * roots for its importers' sake, by the order public-render applies: a component
  * that assigns to it, else the first user no other user renders.
  */
-export function importerRootedWidgetRoots(
+export function subtreeRootComponents(
 	graph: SharedInstanceGraph &
 		Pick<
 			SemanticGraphArtifact,
-			'stateWrites' | 'sharedCallbackBindings' | 'componentEdges'
+			'moduleId' | 'stateWrites' | 'sharedCallbackBindings' | 'componentEdges'
 		>,
-): ReadonlyMap<string, ReadonlyArray<string>> {
-	const roots = new Map<string, string[]>();
+): ReadonlyMap<string, string> {
+	const roots = new Map<string, string>();
 	for (const definition of graph.sharedDefinitions) {
-		if (definition.scope !== 'subtree' || definition.rootedByImporters !== true) continue;
+		if (definition.scope !== 'subtree') continue;
+		const declared = definition.id === sharedDefinitionId(graph.moduleId, definition.exportedName);
+		if (!declared && definition.rootedByImporters !== true) continue;
 		const users = [
 			...new Set(
 				graph.sharedInstances.flatMap((instance) =>
@@ -1522,7 +1538,19 @@ export function importerRootedWidgetRoots(
 			subtreeAssigningComponents(graph, definition.id)[0] ??
 			users.find((name) => !rendersWithin(graph.componentEdges, users, name)) ??
 			users[0];
-		if (root) roots.set(root, [...(roots.get(root) ?? []), definition.id]);
+		if (root) roots.set(definition.id, root);
+	}
+	return roots;
+}
+
+/** The definitions among them that each component roots for the files importing them. */
+export function importerRootedWidgetRoots(
+	graph: Parameters<typeof subtreeRootComponents>[0],
+): ReadonlyMap<string, ReadonlyArray<string>> {
+	const roots = new Map<string, string[]>();
+	for (const [definitionId, root] of subtreeRootComponents(graph)) {
+		const definition = graph.sharedDefinitions.find((candidate) => candidate.id === definitionId);
+		if (definition?.rootedByImporters === true) roots.set(root, [...(roots.get(root) ?? []), definitionId]);
 	}
 	return roots;
 }
@@ -2002,7 +2030,7 @@ function reportUnresolvedSharedSeeds(input: {
 			const fieldName = propertyKey(property);
 			if (fieldName === null) continue;
 
-			const freeName = unbindableSeedName(value, bindable);
+			const freeName = unbindableSeedName(value, bindable, input.state);
 			if (freeName === null) continue;
 
 			input.state.graph.diagnostics.push(
@@ -2035,41 +2063,14 @@ function bindableSeedNames(factory: Factory | undefined,state: WalkState): Reado
 	return names;
 }
 
-/** The first name in a seed value that nothing would bind, or null when every name resolves. */
-function unbindableSeedName(value: Node, bindable: ReadonlySet<string>): string | null {
-	let free: string | null = null;
-	const visit = (node: Node) => {
-		if (free !== null) return;
-
-		// A type annotation names types, not values: `null as { x: number } | null`
-		// spells `x` and binds nothing at runtime.
-		if (node.type.startsWith('TSType')) return;
-		if (is.Wrapper(node)) {
-			visit(node.expression);
-			return;
-		}
-		if (node.type === 'MemberExpression' && !node.computed) {
-			// `Number.POSITIVE_INFINITY` binds on `Number`; the property name is not a reference.
-			visit(node.object);
-			return;
-		}
-		if (node.type === 'Property' && !node.computed) {
-			visit(node.value);
-			return;
-		}
-		if (node.type === 'Identifier') {
-			const { name } = node;
-			if (name === 'undefined' || bindable.has(name)) return;
-			if (Object.hasOwn(globalThis, name)) return;
-			free = name;
-			return;
-		}
-
-		for (const child of childNodes(node)) visit(child);
-	};
-	visit(value);
-
-	return free;
+/** The first name in a seed value that nothing would bind, or null when every name resolves. A name the value declares itself, as the parameter of an arrow function, travels with it. */
+function unbindableSeedName(value: Node, bindable: ReadonlySet<string>, state: WalkState): string | null {
+	const free = state.semantic().references.find(({ binding, inTypePosition, name, node }) => {
+		if (inTypePosition || !startsWithin(node, value)) return false;
+		if (binding) return !bindable.has(name) && !binding.declarations.some((at) => startsWithin(at, value));
+		return name !== 'undefined' && !Object.hasOwn(globalThis, name);
+	});
+	return free?.name ?? null;
 }
 
 /** The value names read inside `node` that resolve to no binding anywhere in this file, from yuku's reference table. */

@@ -130,7 +130,7 @@ async function seed(
 		{
 			surface: surface(),
 			symbolPrefix: '',
-			idPrefix: '',
+			instancePath: '',
 			loadSymbol(symbolId: string) {
 				loadedIds.push(symbolId);
 				return (seedContext: {
@@ -210,7 +210,7 @@ test('a component that wraps its children in a wrapper of its own reaches the wr
 		{
 			surface: wrapped,
 			symbolPrefix: '',
-			idPrefix: '',
+			instancePath: '',
 			loadSymbol(symbolId: string) {
 				loadedIds.push(symbolId);
 				return ({ read }: { read: (graphNodeId: string) => unknown }) => ({ count: read('prop:index') });

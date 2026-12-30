@@ -28,6 +28,7 @@ export const box = shared(() => { ${factory} });
 	const page = await compile(
 		'page.tsui',
 		`import { box } from './box.tsui';
+function Mark({ on }: { on: boolean }) @{ <i>{on ? 'yes' : 'no'}</i> }
 export default function Page() @{
 	const a = box();
 	<main><b>${shown}</b><button onClick={() => { a.go(); }}>go</button></main>
@@ -152,6 +153,36 @@ test('an imported value handed out by the store stops the build and names a gett
 		LIMITS,
 	);
 	expect(getter.errors).toEqual([]);
+});
+
+test.each([
+	['an attribute', "<i class={a.isPast(3) ? 'on' : 'off'}>x</i>"],
+	['a value handed to a component', '<Mark on={a.isPast(3)} />'],
+	['a value handed to a component in a row', '@for (const n of [1, 2]; key n) { <Mark on={a.isPast(n)} /> }'],
+])('a method called in %s stops the build', async (_, shown) => {
+	const page = await compilePage(
+		'let count = state(1); return { count, isPast(n: number) { return count > n; }, go() { count++; } };',
+		shown,
+	);
+	expect(page.errors).toEqual(['MARKLESS_SHARED_METHOD_IN_MARKUP']);
+});
+
+test.each([
+	['in markup', '{a.go()}', ''],
+	['in an attribute', '<i class={a.go()}>x</i>', ''],
+])('a method that changes state, called %s, is sent to attach or a handler', async (_, shown) => {
+	const page = await compilePage('let count = state(1); return { count, go() { count = 0; } };', shown);
+	expect(page.errors).toEqual(['MARKLESS_SHARED_METHOD_IN_MARKUP']);
+	expect(page.refused[0]!.suggestions?.[0]?.message).toContain('`attach={() => a.go()}`');
+	expect(JSON.stringify(page.refused[0])).not.toContain('getter');
+});
+
+test('a method called in a handler written in an attribute is fine', async () => {
+	const page = await compilePage(
+		'let count = state(1); return { count, isPast(n: number) { return count > n; }, go() { count++; } };',
+		'<i onClick={() => { if (a.isPast(3)) a.go(); }}>x</i>',
+	);
+	expect(page.errors).toEqual([]);
 });
 
 test('a method with an argument in markup is not told to become a getter', async () => {

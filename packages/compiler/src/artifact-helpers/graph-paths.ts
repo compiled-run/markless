@@ -161,6 +161,21 @@ export function semanticAliasMap(
 	return aliases;
 }
 
+/** What a component's name stands for when it names a part of an async value, as `entry` in `const entry = loaded.entry` does; the rest of a pattern is no part. */
+export function asyncPartNamed(
+	graph: Pick<SemanticGraphArtifact, 'aliases' | 'graphBindings'>,
+	name: string,
+	componentName: string,
+): ResolvedGraphPath | undefined {
+	const aliases = semanticAliasMap(graph, null, componentName);
+	for (let at: string | undefined = name; at && aliases.has(at); at = splitStaticGraphPath(aliases.get(at)!.target)[0])
+		if (aliases.get(at)!.excludedPaths) return undefined;
+	const part = aliases.has(name)
+		? resolveGraphPath(name, graphBindingMap(graph, null, componentName), aliases)
+		: null;
+	return part?.binding.kind === 'computed' && part.binding.asyncCapable === true ? part : undefined;
+}
+
 function isInGraphScope(
 	valueSharedDefinitionId: string | undefined,
 	requestedSharedDefinitionId: string | null | undefined,
@@ -274,4 +289,12 @@ export function splitStaticGraphPath(source: string): string[] {
 		rest = rest.slice(step[0].length).trimStart();
 	}
 	return segments;
+}
+
+export function valueAtPath(value: unknown, path: ReadonlyArray<string>): unknown {
+	return path.reduce<unknown>(
+		(current, key) =>
+			(typeof current === 'object' || typeof current === 'function') && current !== null ? (Reflect.get(current, key) as unknown) : undefined,
+		value,
+	);
 }

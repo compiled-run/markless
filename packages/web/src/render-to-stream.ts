@@ -26,8 +26,9 @@ import { IN_PLACE_CHECK, type InlineResumerSourceVariants } from './inline/resum
 import { IN_PLACE_NAVIGATION } from './inline/in-place-navigation.ts';
 import {
 	artifactInlineResumerSources,
+	armEventNames,
 	armFieldCaptureSource,
-	armDragDataSource,
+	armDragSources,
 	armGlobalRelaySource,
 	artifactResumeModuleUrl,
 	assembleSsrContainer,
@@ -38,6 +39,7 @@ import {
 	type SsrRenderable,
 	type SsrRenderOutput,
 	withArmEventHostMarks,
+	withPoliciesAroundArm,
 } from './render-to-string.ts';
 import { __marklessDebugBootstrapSource } from './debug-channel.ts';
 import { RESUME_MODULE_ATTRIBUTE } from './fns/container-region.ts';
@@ -320,6 +322,7 @@ async function* streamArmAppends(input: {
 						input.shellState,
 						input.renderContext.streaming.caughtErrors?.get(arm.boundaryId),
 						artifactInlineResumerSources(input.component),
+						!input.options.arrives,
 					),
 				);
 			}
@@ -462,6 +465,7 @@ function renderArmAppend(
 	shellState: ProtocolStatePayload | undefined,
 	caughtError: string | undefined,
 	sources: InlineResumerSourceVariants | undefined,
+	refills: boolean,
 ): string {
 	const renderedAnchor = output.structure?.anchors.find(
 		(candidate) => candidate.kind === 'async' && candidate.id === arm.boundaryId,
@@ -526,22 +530,28 @@ function renderArmAppend(
 		...(sharedDefinitions.length ? { sharedDefinitions } : {}),
 		...(sharedSeeds.length ? { sharedSeeds } : {}),
 	});
-	const armEvents = withPaintedBlockEvents(
-		armRecords,
-		nested,
-		renderedAnchor.elementStart,
-		output.structure?.anchors ?? [],
+	const { armRecords: armEvents, rowMarks } = withPoliciesAroundArm(
+		withPaintedBlockEvents(
+			armRecords,
+			nested,
+			renderedAnchor.elementStart,
+			output.structure?.anchors ?? [],
+		),
+		output,
+		view,
+		arm.boundaryId,
 	);
 	const servedArmRecords = withPaintedBranchArms(
 		nested.length > 0 ? ({ ...armEvents, asyncBoundaries: nested } satisfies ProtocolArmRecordSet) : armEvents,
 		output,
 	) as ProtocolArmRecordSet;
+	const heardArmRecords = withHeardEventNames(servedArmRecords);
 	// The debug boot registers each arm event against its locator, so a debug page serves both plain.
 	const armPatch: ProtocolStreamedArmPatch = [
 		boundary.initiallyServedArm,
 		typeof __MARKLESS_DEBUG_ENABLED__ !== 'undefined' && __MARKLESS_DEBUG_ENABLED__
-			? servedArmRecords
-			: encodeStreamedArmRecords(servedArmRecords),
+			? heardArmRecords
+			: encodeStreamedArmRecords(heardArmRecords),
 	];
 	const nonceAttribute = nonce ? ` nonce="${escapeAttribute(nonce)}"` : '';
 
@@ -550,10 +560,10 @@ function renderArmAppend(
 		: JSON.stringify(arm.boundaryId);
 
 	return (
-		`<template m:arm="${escapeAttribute(arm.boundaryId)}">${withArmEventHostMarks(armEvents, armHtml)}</template>` +
+		`<template m:arm="${escapeAttribute(arm.boundaryId)}">${withArmEventHostMarks(armEvents, armHtml, rowMarks, refills)}</template>` +
 		`<script type="${PROTOCOL_STREAMED_ARM_SCRIPT_TYPE}" data-boundary="${escapeAttribute(arm.boundaryId)}"${nonceAttribute}>${escapeScriptJson(JSON.stringify(armPatch))}</script>` +
 		`<script type="${PROTOCOL_STATE_PATCH_SCRIPT_TYPE}" data-graph-node="${escapeAttribute(arm.graphNodeId)}"${nonceAttribute}>${escapeScriptJson(JSON.stringify(patch))}</script>` +
-		`<script${nonceAttribute}>${escapeInlineScript(inPlaceFormChecksSource(servedArmRecords, sources) + armGlobalRelaySource(servedArmRecords, sources) + armDragDataSource(servedArmRecords, sources) + armFieldCaptureSource(servedArmRecords, sources))}__mArm(${escapeScriptJson(revealArguments)})</script>`
+		`<script${nonceAttribute}>${escapeInlineScript(inPlaceFormChecksSource(servedArmRecords, sources) + armGlobalRelaySource(servedArmRecords, sources) + armDragSources(servedArmRecords, sources) + armFieldCaptureSource(servedArmRecords, sources))}__mArm(${escapeScriptJson(revealArguments)})</script>`
 	);
 }
 
@@ -603,6 +613,13 @@ function withPaintedBlockEvents(
 		}
 	}
 	return { ...armRecords, locators, events };
+}
+
+// The stream boot listens for the arm's own events; names only a list's rows bring travel beside them.
+function withHeardEventNames(armRecords: ProtocolArmRecordSet): ProtocolArmRecordSet {
+	const own = new Set(armRecords.events.map((event) => event.eventName));
+	const inRows = armEventNames(armRecords).filter((name) => !own.has(name));
+	return inRows.length ? { ...armRecords, eventNames: [...new Set([...own, ...inRows])] } : armRecords;
 }
 
 // A streamed arm can land after the page changed state, so its branches name the arm this render painted.
@@ -755,9 +772,10 @@ function armExecutorScript(resumeModuleUrl: string | undefined, nonce: string | 
 				for (let el = e.target; el && !applied && el !== r; el = el.parentElement) {
 					if (!(s.compareDocumentPosition(el) & 4) || !(armEnd.compareDocumentPosition(el) & 2)) continue;
 					for (const entry of (el.getAttribute(${JSON.stringify(PROTOCOL_EVENT_HOST_ATTRIBUTE)}) || '').split(';')) {
-						const [name, ref] = entry.split('!')[0].split(':');
-						const x = name === t && ref && (records.events || [])[ref];
-						if (x && x.syncPolicy && applyPolicy(x.syncPolicy, e, r, self[${JSON.stringify(IN_PLACE_CHECK)}], self[${JSON.stringify(IN_PLACE_NAVIGATION)}])) applied = true;
+						const [head, key] = entry.split('!');
+						const [name, ref] = head.split(':');
+						const policy = name === t && (ref ? ((records.events || [])[ref] || {}).syncPolicy : (records.rowPolicies || {})[key]);
+						if (policy && applyPolicy(policy, e, r, self[${JSON.stringify(IN_PLACE_CHECK)}], self[${JSON.stringify(IN_PLACE_NAVIGATION)}])) applied = true;
 					}
 				}
 				const input = { root: r, event: e, element: e.target, eventRecord: null, propagationStopped: e.cancelBubble, ...(applied ? { syncPolicyAlreadyApplied: true } : {}) };

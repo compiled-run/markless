@@ -27,7 +27,7 @@ import type {
 	SymbolResolverModuleInput,
 } from '../../artifacts.ts';
 import { MARKLESS_SOURCE_ID } from '../../source-files.ts';
-import { protocolInstanceSegment } from '@markless/serializer';
+import { componentEdgeHostSegment } from '../../component-edge-instance.ts';
 import { computeLinkedInterfaces } from './interface-link.ts';
 
 export const MODULE_LINK_PASS_ID = 'module-link';
@@ -515,11 +515,10 @@ function rowFreePieces(
 	componentEdgePath: ReadonlyArray<string>,
 	{ componentComposition, componentEdgeInstancePaths }: CaptureAnalysisArtifact,
 ): NonNullable<BoundSymbolResolverRow['rowPieces']> {
-	const parents = componentComposition?.edgeParents ?? {};
+	const edges = Object.keys(componentComposition?.edgeParents ?? {}).map((id) => ({ id }));
 	return componentEdgePath.map((edgeId) => {
-		const siblings = Object.keys(parents).filter((id) => parents[id] === parents[edgeId]);
 		const placed = componentEdgeInstancePaths?.find((edge) => edge.componentEdgeId === edgeId);
-		return [protocolInstanceSegment(siblings.indexOf(edgeId)), placed?.instancePath ?? '', 0] as const;
+		return [componentEdgeHostSegment({ id: edgeId }, edges), placed?.instancePath ?? '', 0] as const;
 	});
 }
 
@@ -539,18 +538,57 @@ function importedClaimId(source: string, symbolId: string, input: ClaimSourceRea
 	return `imported:${encodeURIComponent(input.moduleIdForSource?.(source) ?? source)}:${symbolId}`;
 }
 
+// Reads back the source and symbol `importedClaimId` spells.
+function importedClaim(
+	loaderSymbolId: string,
+	input: Pick<ClaimSourceReaders, 'sourceForModuleId'>,
+): { readonly source: string; readonly symbolId: string } | undefined {
+	const match = /^imported:([^:]*):(.*)$/.exec(loaderSymbolId);
+	if (!match) return undefined;
+	const moduleId = decodeURIComponent(match[1]!);
+	return { source: input.sourceForModuleId?.(moduleId) ?? moduleId, symbolId: match[2]! };
+}
+
+/**
+ * The files `linkedImportedSymbolInputs` reads claims of besides `source` when
+ * it links that child: the ones behind the claims the child passes up. The
+ * linker waits for them as it waits for the child.
+ */
+export function republishedClaimSources(
+	source: string,
+	input: Pick<ClaimSourceReaders, 'captureMetadataForSource' | 'sourceForModuleId'>,
+): Set<string> {
+	const sources = new Set<string>();
+	const seen = new Set<string>();
+	const pending = (input.captureMetadataForSource(source)?.boundResolverRows ?? []).flatMap((row) =>
+		row.loaderSymbolId &&
+		row.captureSlots.some((slot) => slot.route.kind === 'passthrough-route')
+			? [row.baseSymbolId]
+			: [],
+	);
+	for (let id = pending.pop(); id !== undefined; id = pending.pop()) {
+		const claim = importedClaim(id, input);
+		if (!claim || seen.has(id)) continue;
+		seen.add(id);
+		sources.add(claim.source);
+		const row = input
+			.captureMetadataForSource(claim.source)
+			?.boundResolverRows?.find((candidate) => candidate.id === claim.symbolId);
+		if (row) pending.push(row.baseSymbolId);
+	}
+	return sources;
+}
+
 // The emitted chunk behind a linked claim id, through as many republishing children as named it.
 function claimedSymbolChunk(
 	loaderSymbolId: string,
 	input: ClaimSourceReaders,
 	seen: Set<string>,
 ): { readonly virtualModuleId: string; readonly exportName: string } | undefined {
-	const match = /^imported:([^:]*):(.*)$/.exec(loaderSymbolId);
-	if (!match || seen.has(loaderSymbolId)) return undefined;
+	const claim = importedClaim(loaderSymbolId, input);
+	if (!claim || seen.has(loaderSymbolId)) return undefined;
 	seen.add(loaderSymbolId);
-	const moduleId = decodeURIComponent(match[1]!);
-	const source = input.sourceForModuleId?.(moduleId) ?? moduleId,
-		symbolId = match[2]!;
+	const { source, symbolId } = claim;
 	const own = input.symbolClaimsForSource(source)?.symbols.find(
 		(symbol) => symbol.symbolId === symbolId,
 	);

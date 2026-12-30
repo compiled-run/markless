@@ -148,8 +148,8 @@ async function expectFieldFollowsTheTrigger() {
 async function expectMixedResolvesOnFirstClick() {
 	expect(el(HiddenInput).hasAttribute('indeterminate')).toBe(true);
 	el(Trigger).click();
-	await expect.poll(() => el(HiddenInput).hasAttribute('indeterminate')).toBe(false);
-	expect(el<HTMLInputElement>(HiddenInput).checked).toBe(true);
+	await expect.poll(() => el<HTMLInputElement>(HiddenInput).checked).toBe(true);
+	expect(el<HTMLInputElement>(HiddenInput).indeterminate).toBe(false);
 }
 
 function expectHelpRendered() {

@@ -12,8 +12,8 @@ const yaml = createRequire(join(repoRoot, 'packages/cli/package.json'))('yaml') 
 	parse(source: string): Workflow;
 	stringify(value: unknown): string;
 };
-type Step = { id?: string; name?: string; if?: string; env?: Record<string, string>; run?: string; with?: Record<string, string> };
-type Job = { if?: string; needs?: string[]; 'runs-on'?: string; env?: Record<string, string>; steps?: Step[] };
+type Step = { 'continue-on-error'?: boolean; id?: string; name?: string; if?: string; env?: Record<string, string>; run?: string; uses?: string; with?: Record<string, string | boolean> };
+type Job = { 'continue-on-error'?: boolean; if?: string; needs?: string[]; 'runs-on'?: string; env?: Record<string, string>; steps?: Step[] };
 type Workflow = { jobs: Record<string, Job> };
 
 const source = readFileSync(join(repoRoot, '.github/workflows/ci.yml'), 'utf8');
@@ -148,12 +148,63 @@ describe('self-hosted routing', () => {
 	test('a job the PC can take that keys its browser cache on lanes\' image fails the check', () => {
 		const found = problems((workflow) => {
 			const step = workflow.jobs.browser!.steps!.find((each) => each.id === 'playwright-cache')!;
-			step.with!.key = step.with!.key!.replace('steps.lane.outputs.image_os', 'needs.lanes.outputs.image_os');
+			step.with!.key = String(step.with!.key).replace('steps.lane.outputs.image_os', 'needs.lanes.outputs.image_os');
 		});
 		expect(found).toContain("Job `browser` keys a cache on `lanes`'s runner image");
 	});
 
 	test('a job the PC can take that keys its browser cache on its own image probe passes', () => {
 		expect(problems(() => {})).not.toContain("Job `browser` keys a cache on `lanes`'s runner image");
+	});
+});
+
+test('a check that may fail without failing its job fails the check, as a step or as a job', () => {
+	const found = problems((workflow) => {
+		const steps = structuredClone(workflow.jobs.unit!.steps!);
+		workflow.jobs.unit!.steps = steps;
+		steps.find((step) => step.run?.includes('test'))!['continue-on-error'] = true;
+		workflow.jobs.typecheck!['continue-on-error'] = true;
+	});
+	for (const name of ['unit', 'typecheck'])
+		expect(found).toContain(`\`continue-on-error\` is set in job \`${name}\``);
+});
+
+describe('a checkout gets a second round', () => {
+	// The steps are shared YAML anchors, so a job gets copies of its own before one is changed.
+	const checkoutOf = (workflow: Workflow, name: string) => {
+		const steps = structuredClone(workflow.jobs[name]!.steps!);
+		workflow.jobs[name]!.steps = steps;
+		const at = steps.findIndex((step) => step.id === 'checkout');
+		expect(at).toBeGreaterThan(-1);
+		return { steps, at };
+	};
+	const names = Object.entries(yaml.parse(source).jobs)
+		.filter(([, job]) => job.steps?.some((step) => step.uses?.startsWith('actions/checkout')))
+		.map(([name]) => name);
+
+	test('a job without the second checkout fails the check, whichever job it is', () => {
+		const found = problems((workflow) => {
+			for (const name of names) {
+				const { steps, at } = checkoutOf(workflow, name);
+				steps.splice(at + 1, 1);
+			}
+		});
+		for (const name of names) expect(found).toContain(`Job \`${name}\` does not follow its checkout`);
+	});
+
+	test('a plain checkout in a job fails the check', () => {
+		const found = problems((workflow) => {
+			const { steps, at } = checkoutOf(workflow, 'unit');
+			steps.splice(at, 2, { uses: 'actions/checkout@v4', with: { 'persist-credentials': false } });
+		});
+		expect(found).toContain('Job `unit` has a checkout without `id: checkout`');
+	});
+
+	test('a second checkout with other settings fails the check', () => {
+		const found = problems((workflow) => {
+			const { steps, at } = checkoutOf(workflow, 'perf-guards');
+			steps[at + 1]!.with = { 'persist-credentials': false };
+		});
+		expect(found).toContain('Job `perf-guards` checks out with other settings the second time.');
 	});
 });

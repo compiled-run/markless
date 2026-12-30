@@ -1,15 +1,21 @@
 import type { Node } from '@markless/yuku/yuku';
+import { PROTOCOL_PROPS_GRAPH_NODE_ID } from '@markless/serializer';
 import { rowDrawnBranchIds } from '../row-chunk-plan.ts';
 import { bodyScripts, bodyScriptSource } from '../semantic-graph/body-script.ts';
 import { componentCatchErrorNames } from './boundary-runner.ts';
 import { parseModule } from '../../js-ast.ts';
 import { createResidueDependencyReader, residueReferences } from './residue-dependencies.ts';
 import { COUNT_VALUE_PARAMETER } from '../semantic-graph/roster-count.ts';
-import type { PublicRenderModuleInput, SemanticMarkupResidue } from '../../artifacts.ts';
+import type { ElementOwnId, PublicRenderModuleInput, SemanticMarkupResidue } from '../../artifacts.ts';
 import { getIdentifierName, type FunctionNode } from '../../ast/nodes.ts';
 import { patternIdentifiers } from '../../ast/patterns.ts';
 import { codeBlockOf } from '../../ast/tsrx.ts';
-import { splitStaticGraphPath } from '../../artifact-helpers/graph-paths.ts';
+import {
+	graphBindingMap,
+	resolveGraphPath,
+	semanticAliasMap,
+	splitStaticGraphPath,
+} from '../../artifact-helpers/graph-paths.ts';
 import { leadingName, mentionsName, mentionsOf } from '../../artifact-helpers/names.ts';
 import { nodeSourceWithBuildResults } from '../semantic-graph/build-results.ts';
 import {
@@ -23,6 +29,7 @@ import {
 	componentPropNames,
 	emitValueImport,
 	moduleScopeDeclarations,
+	propsWithGivenCallbacks,
 	publicRenderValueImports,
 	sameModuleComponentMap,
 } from './shared.ts';
@@ -355,47 +362,96 @@ export function elementHandleIdReadCase(input: {
 	/** The render root's page-unique scope: separately rendered roots on one page share component paths. */
 	readonly idScopeSource: string;
 	readonly widgetInstanceRead: ((handleExpression: string) => string) | null;
+	/** Set where every handle this reader is asked for is a shared() one. */
+	readonly sharedOnly?: boolean;
 	/** Reads one seed-map key; supplied wherever a shared() IDREF can be omitted. */
 	readonly boundRead?: (keyExpression: string) => string;
 	/** Answers for a handle an arm binds, ahead of the roster; undefined for any other. */
 	readonly armBoundRead?: (handleExpression: string) => string;
+	/** The id the author gave the handle's element in these same chunks; empty for any other. */
+	readonly ownIdRead?: (handleExpression: string) => string;
 	/** Emitted only for a chunk set that writes an IDREF list somewhere. */
 	readonly lists?: boolean;
 }): string {
-	const slug = (handle: string) => {
-		const prefix = input.widgetInstanceRead
-			? `(${handle}.startsWith('shared:')?(${input.widgetInstanceRead(handle)}??${missingWidgetInstance(handle)}):${input.idPrefixSource})`
-			: input.idPrefixSource;
-		return `(${input.idScopeSource}+${prefix}+${handle}).replace(/\\W+/g,'-')`;
-	};
-	// The token is read WITHOUT the mint's throw: an omitted IDREF is the right
-	// answer for a part that resolved no instance, and the mint still refuses.
-	const unbound = (handle: string) => {
-		if (!input.widgetInstanceRead || !input.boundRead) return null;
-		const roster = input.boundRead(
-			elementBoundKeySource(input.widgetInstanceRead(handle), handle),
-		);
-		return `${handle}.startsWith('shared:')&&${
-			input.armBoundRead ? `(${input.armBoundRead(handle)}??${roster})` : roster
-		}!==true`;
-	};
+	const h = 'marklessHandle';
+	const shared = input.widgetInstanceRead !== null;
+	const token = shared
+		? input.sharedOnly
+			? input.widgetInstanceRead!(h)
+			: `${h}.startsWith('shared:')?${input.widgetInstanceRead!(h)}:${input.idPrefixSource}`
+		: input.idPrefixSource;
+	const minted = `'mx-'+(${input.idScopeSource}+${
+		shared ? `(marklessToken??${missingWidgetInstance(h)})` : token
+	}+${h}).replace(/\\W+/g,'-')`;
+	// The roster says `true`, or the id the author gave the element; no entry means no element.
+	const filed =
+		shared && input.boundRead
+			? input.boundRead(elementBoundKeySource('marklessToken', h))
+			: undefined;
+	const bound =
+		filed &&
+		`${input.sharedOnly ? '' : `!${h}.startsWith('shared:')||`}${input.armBoundRead ? `(${input.armBoundRead(h)}??${filed})` : filed}`;
 	// Only an IDREF position can be omitted. The element that CARRIES the id mints
 	// unconditionally: it renders only when its own part renders, and an omission
 	// there would write `id="undefined"` instead of nothing.
-	const singleUnbound = unbound('marklessResidue.handleGraphNodeId');
-	const omitUnbound = singleUnbound
-		? `if(marklessResidue.idref&&${singleUnbound})return undefined;`
-		: '';
-	const single = `if(marklessResidue.kind==='element-handle-id'){${omitUnbound}return 'mx-'+${slug('marklessResidue.handleGraphNodeId')};}`;
-	if (!input.lists) return single;
+	if (!shared && !input.lists)
+		return `if(marklessResidue.kind==='element-handle-id'){return ${
+			input.ownIdRead ? `${input.ownIdRead('marklessResidue.handleGraphNodeId')}||` : ''
+		}${minted.replaceAll(h, 'marklessResidue.handleGraphNodeId')};}`;
+	const id = `const marklessElementId=(${h},marklessIdref)=>{${shared ? `const marklessToken=${token};` : ''}${
+		bound ? `const marklessBound=${bound};if(marklessIdref&&!marklessBound)return;` : ''
+	}return ${input.ownIdRead ? `${input.ownIdRead(h)}||` : ''}${
+		bound ? `(marklessBound?.at?marklessBound:${minted})` : minted
+	};};`;
+	const single = `if(marklessResidue.kind==='element-handle-id')return marklessElementId(marklessResidue.handleGraphNodeId,marklessResidue.idref);`;
+	if (!input.lists) return id + single;
 	// A list is a referencing side by construction, so every entry is omitted on
 	// the same terms; an attribute naming nothing at all is absent rather than
 	// empty, which is what the single form already does.
-	const entryUnbound = unbound('h');
-	const kept = entryUnbound
-		? `marklessResidue.handleGraphNodeIds.filter(h=>!(${entryUnbound}))`
-		: 'marklessResidue.handleGraphNodeIds';
-	return `${single}if(marklessResidue.kind==='element-handle-id-list'){const ids=${kept}.map(h=>'mx-'+${slug('h')});return ids.length?ids.join(' '):undefined;}`;
+	return `${id}${single}if(marklessResidue.kind==='element-handle-id-list')return marklessResidue.handleGraphNodeIds.map(h=>marklessElementId(h,true)).filter(Boolean).join(' ')||undefined;`;
+}
+
+/** The author's id of each element one chunk set gives a handle's id. */
+export function elementOwnIds(chunks: RenderChunks): ReadonlyMap<string, ElementOwnId> {
+	const ids = new Map<string, ElementOwnId>();
+	const add = (residue: SemanticMarkupResidue) => {
+		if (residue.kind === 'element-handle-id' && residue.ownId && !ids.has(residue.handleGraphNodeId))
+			ids.set(residue.handleGraphNodeId, residue.ownId);
+	};
+	for (const chunk of chunks)
+		for (const slot of chunk.slots) {
+			if ('residue' in slot) add(slot.residue);
+			if (slot.kind === 'dynamic-host')
+				for (const attribute of slot.attributeSlots) add(attribute.residue);
+		}
+	return ids;
+}
+
+/**
+ * Reading the author's id of a component's own handle, or nothing for any other.
+ * A shared() handle's own id comes from the roster on both sides: a part whose
+ * id the roster never heard of must not carry one its label does not name.
+ */
+export function ownIdReadSource(
+	ids: ReadonlyMap<string, ElementOwnId>,
+	/** Every handle the reader is asked for. */
+	handles: ReadonlyArray<string>,
+	read: (graphNodeId: string, path: ReadonlyArray<string>) => string,
+): { readonly ownIdRead?: (handleExpression: string) => string } {
+	const local = [...ids].filter(([handleId]) => !handleId.startsWith('shared:'));
+	if (local.length === 0) return {};
+	const source = (id: ElementOwnId) =>
+		'value' in id ? JSON.stringify(id.value) : read(id.graphNodeId, id.path);
+	if (handles.length === 1) return { ownIdRead: () => source(local[0]![1]) };
+	return {
+		ownIdRead: (handle) =>
+			`(${local
+				.map(
+					([handleId, id]) =>
+						`${handle}===${JSON.stringify(handleId)}?${source(id)}:`,
+				)
+				.join('')}'')`,
+	};
 }
 
 /** Whether a chunk set writes any IDREF list, so its reader needs the branch. */
@@ -515,6 +571,32 @@ export function sharedInstancePreludeLines(
 		...sharedPathNames(semanticGraph, componentName, text, bound).map(
 			(read) => `const ${read.name} = ${readSource(read.graphNodeId, read.path)};`,
 		),
+	];
+}
+
+/** The shared names `text` reads, declared for a render body: an instance reads its members when asked, so it shows a value set after it. */
+export function sharedInstanceBodyLines(
+	semanticGraph: PublicRenderModuleInput['semanticGraph'],
+	componentName: string,
+	text: string,
+	readSource: (graphNodeId: string, path: ReadonlyArray<string>) => string,
+): ReadonlyArray<{ readonly name: string; readonly line: string; readonly graphNodeId?: string }> {
+	const none: ReadonlySet<string> = new Set();
+	return [
+		...sharedInstanceReads(semanticGraph, componentName, text, none).map(({ localName, members }) => ({
+			name: localName,
+			line: `const ${localName} = {${members
+				.map(
+					({ name, graphNodeId, path }) =>
+						`get ${JSON.stringify(name)}() { return ${readSource(graphNodeId, path)}; }`,
+				)
+				.join(', ')}};`,
+		})),
+		...sharedPathNames(semanticGraph, componentName, text, none).map(({ name, graphNodeId, path }) => ({
+			name,
+			graphNodeId,
+			line: `const ${name} = ${readSource(graphNodeId, path)};`,
+		})),
 	];
 }
 
@@ -719,6 +801,28 @@ export function shadowedRowNameSource(
 }
 
 const CONTEXT = 'marklessResidueContext';
+
+// A props local that is, or holds, a callback prop this component tests; none for any other.
+function testedProps(
+	input: PublicRenderModuleInput,
+	componentName: string,
+	componentAst: FunctionNode | undefined,
+	localName: string,
+): string | undefined {
+	const tests = input.semanticGraph.callbackTests?.[componentName];
+	const props = propsWithGivenCallbacks('marklessProps', tests);
+	if (!props) return undefined;
+	const read = (value: string) =>
+		`((marklessProps)=>(${value}))(${CONTEXT}.read(${JSON.stringify(PROTOCOL_PROPS_GRAPH_NODE_ID)}))`;
+	if (componentAst?.params[0]?.type === 'Identifier') return read(props);
+	const path = resolveGraphPath(
+		localName,
+		graphBindingMap(input.semanticGraph, null, componentName),
+		semanticAliasMap(input.semanticGraph, null, componentName),
+	)?.path;
+	return path?.length === 1 && tests!.includes(path[0]!) ? read(`(${props})[${JSON.stringify(path[0])}]`) : undefined;
+}
+
 const initializerResidueCache = new WeakMap<
 	PublicRenderModuleInput,
 	Map<string, Record<string, string>>
@@ -852,6 +956,10 @@ function componentResidueLocals(
 		{ name: `marklessScript${index}`, source },
 		...names.map((name) => ({ name, source: `marklessScript${index}.${name}` })),
 	]);
+	const authored = (node: Node) =>
+		nodeSourceWithBuildResults(node, input.source.source, input.semanticGraph.buildResultCalls);
+	// Declared first: a `var` can be read above its own line.
+	const valueless = new Set<string>();
 	const declared = body.flatMap(
 		(statement) => {
 			if (statement.type === 'FunctionDeclaration') {
@@ -867,14 +975,16 @@ function componentResidueLocals(
 			}
 			if (statement.type !== 'VariableDeclaration') return [];
 			return statement.declarations.flatMap(({ id, init }) => {
-				if (!init || (statement.kind !== 'const' && isReassigned(id))) return [];
+				const isChanged = statement.kind !== 'const' && isReassigned(id);
+				// Its statements cannot run here: the first value stands in, and the build has warned of it.
+				if ((isChanged || !init) && id.type === 'Identifier') {
+					if (scripted.has(id.name) || graphNames.has(id.name) || sharedNames.has(id.name)) return [];
+					if (init) return [{ name: id.name, source: authored(init) }];
+					valueless.add(id.name);
+					return [];
+				}
+				if (!init || isChanged) return [];
 				const name = getIdentifierName(id);
-				const authored = (node: Node) =>
-					nodeSourceWithBuildResults(
-						node,
-						input.source.source,
-						input.semanticGraph.buildResultCalls,
-					);
 				if (name)
 					return !graphNames.has(name) && !sharedNames.has(name)
 						? [{ name, source: authored(init) }]
@@ -902,6 +1012,9 @@ function componentResidueLocals(
 		},
 	);
 	const candidates = [
+		...[...valueless]
+			.filter((name) => !declared.some((local) => local.name === name))
+			.map((name) => ({ name, source: 'undefined' })),
 		...declared.filter(({ name }) => !scripted.has(name)),
 		...fromScripts,
 	];
@@ -1067,7 +1180,8 @@ export function emitClientResidueReader(
 			(!binding.componentName && componentName === rootComponentName);
 		if (!owned || bound.has(binding.name) || !reads(binding.name)) continue;
 		bound.add(binding.name);
-		lines.push(`const ${binding.name}=${CONTEXT}.read(${JSON.stringify(binding.id)});`);
+		const given = binding.kind === 'prop' ? testedProps(input, componentName, componentAst, binding.name) : undefined;
+		lines.push(`const ${binding.name}=${given ?? `${CONTEXT}.read(${JSON.stringify(binding.id)})`};`);
 	}
 	const rest = componentAst?.params[0]?.type === 'ObjectPattern' ? propsRestSignature(componentAst) : undefined;
 	for (const propName of componentPropNames(componentAst)) {
@@ -1078,7 +1192,8 @@ export function emitClientResidueReader(
 			lines.push(`const ${propName}=(({${taken.join('')}...rest})=>rest)(${CONTEXT}.read("prop:props")??{});`);
 			continue;
 		}
-		lines.push(`const ${propName}=${CONTEXT}.read(${JSON.stringify(`prop:${propName}`)});`);
+		const given = testedProps(input, componentName, componentAst, propName);
+		lines.push(`const ${propName}=${given ?? `${CONTEXT}.read(${JSON.stringify(`prop:${propName}`)})`};`);
 	}
 	lines.push(
 		...sharedInstancePreludeLines(
@@ -1125,7 +1240,14 @@ export function emitClientResidueReader(
 					widgetInstanceRead: hasSharedElementHandle(handles)
 						? widgetInstanceReadSource((key) => `${CONTEXT}.read(${key})`)
 						: null,
+					sharedOnly: handles.every((handle) => handle.startsWith('shared:')),
 					boundRead: (key) => `${CONTEXT}.read(${key})`,
+					...ownIdReadSource(
+						elementOwnIds(componentChunks),
+						handles,
+						(graphNodeId, path) =>
+							`${CONTEXT}.read(${JSON.stringify(graphNodeId)},${JSON.stringify(path)})`,
+					),
 					...(armBoundRead ? { armBoundRead } : {}),
 					...(hasElementHandleIdList(componentChunks) ? { lists: true } : {}),
 				})

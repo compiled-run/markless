@@ -26,8 +26,10 @@ import {
 	mintableSlotValue,
 	resolveRowComponentMint,
 	rowBranchMints,
+	rowFollowedProps,
 	rowValueDecidedBy,
 	staleChildrenBranch,
+	staleChildrenValue,
 	stepsAfterNestedRows,
 	textRunIsPlaced,
 	textRunOf,
@@ -36,6 +38,7 @@ import {
 import { unplacedRowValue } from '../row-chunk-plan.ts';
 import { repeatRowsUnplaceable } from '../render-data/row-position.ts';
 import { rowRangeRefusal } from '../row-range.ts';
+import { componentPropExpressionUnsupportedDiagnostic } from '../semantic-graph/diagnostics.ts';
 import { staticTemplateReadDiagnostic } from '../state-lowering.ts';
 import {
 	joinDeciders,
@@ -90,21 +93,48 @@ export function collectKeyedRepeatRowMintDiagnostics(input: {
 		const repeat = pairedRepeat(node, input.semanticGraph, input.source, paired);
 		if (!repeat) return;
 		paired.add(repeat.id);
-		// A list nothing can change never builds or moves a row; one decided by props is checked against every caller.
-		const shapeDecidedBy = rowsDecidedBy(repeat, input.semanticGraph);
-		if (
-			repeat.collectionGraphNodeId &&
-			!repeat.enclosingRepeatId &&
-			!(shapeDecidedBy?.length === 0 && rowsStandAsServed(repeat, input)) &&
-			repeatRowsUnplaceable(input.semanticGraph.markup.chunks, repeat)
-		)
+		const followed = input.records?.find((candidate) => candidate.id === repeat.id)?.rowTemplate?.propSlots;
+		const unfollowed = rowFollowedProps(input.semanticGraph, repeat.id).filter(
+			({ prop }) => prop.rowFollows!.readsState && !followed?.some((slot) => slot.source === prop.source),
+		);
+		const passed = unfollowed.length > 0 ? staleChildren(repeat, input) : null;
+		if (passed)
 			diagnostics.push(
-				keyedRepeatRowsUnplacedDiagnostic({
+				keyedRepeatRowValueUnpaintedDiagnostic({
 					itemName: rowItemLabel(repeat),
+					source: passed.source,
+					...(passed.attributeName ? { attributeName: passed.attributeName } : {}),
+					cause: { kind: 'children', componentName: passed.componentName },
 					node,
 					filename: input.filename,
 				}),
 			);
+		else
+			for (const { edge, prop } of unfollowed)
+				diagnostics.push(
+					componentPropExpressionUnsupportedDiagnostic({
+						propName: prop.name,
+						source: prop.sourceSpan ? input.source.slice(prop.sourceSpan.start, prop.sourceSpan.end) : prop.source,
+						childComponentName: edge.childComponentName,
+						node: prop.sourceSpan ?? node,
+						filename: input.filename,
+					}),
+				);
+		// A list nothing can change never builds or moves a row; one decided by props is checked against every caller.
+		const shapeDecidedBy = rowsDecidedBy(repeat, input.semanticGraph);
+		if (
+			(repeat.collectionGraphNodeId ?? repeat.enclosingItemPath) &&
+			!(shapeDecidedBy?.length === 0 && (repeat.enclosingRepeatId || rowsStandAsServed(repeat, input))) &&
+			repeatRowsUnplaceable(input.semanticGraph.markup.chunks, repeat)
+		)
+			diagnostics.push({
+				...keyedRepeatRowsUnplacedDiagnostic({
+					itemName: rowItemLabel(repeat),
+					node,
+					filename: input.filename,
+				}),
+				...(repeat.enclosingRepeatId ? { severity: 'warning' as const } : {}),
+			});
 		const shapeChecked =
 			shapeDecidedBy === null
 				? {}
@@ -417,6 +447,26 @@ function textBesideNodes(
 			},
 		];
 	});
+}
+
+// Children the page cannot keep current hold back the whole row, so its props are not what to change.
+function staleChildren(repeat: Repeat, input: Parameters<typeof collectKeyedRepeatRowMintDiagnostics>[0]) {
+	const { chunks } = input.semanticGraph.markup;
+	const chunk = chunks.find((candidate) => candidate.id === `repeat:${repeat.id}:row`);
+	return (
+		chunk &&
+		staleChildrenValue(
+			{
+				chunks,
+				componentEdges: input.semanticGraph.componentEdges,
+				componentNames: input.semanticGraph.components.map(({ name }) => name),
+				semanticGraph: input.semanticGraph,
+				...(input.liveHostIds ? { liveHostIds: input.liveHostIds } : {}),
+			},
+			chunk,
+			rowBoundNames(repeat),
+		)
+	);
 }
 
 function rowValueLabel(

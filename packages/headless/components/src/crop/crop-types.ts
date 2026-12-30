@@ -110,6 +110,8 @@ export type CropInstanceState = Seeded<
 	maxHeight: number;
 	/** Set by mounting `crop.error`, the same way textbox does it. */
 	invalid: boolean;
+	/** How many error parts the browser has in the page. */
+	errors: number;
 	moving: boolean;
 	resizing: boolean;
 	/** True once the gesture in flight has actually changed the rectangle. */

@@ -59,7 +59,7 @@ test('a @try reading it inside an expression reads its value, on the server too'
 	expect(runner(compiled)).toContain('import { loadAccountName } from "./load-account.ts";');
 	const ssr = compiled.publicRenderModule.ssrModuleSource ?? '';
 	expect(ssr).toContain(
-		'const account={"name":read("shared:src/account.tsui#accountState/computed:name",["value"])}',
+		'const account={"name":marklessRun.read("shared:src/account.tsui#accountState/computed:name",["value"])}',
 	);
 });
 

@@ -1,0 +1,114 @@
+# Measures what each guarded page of a branch downloads and runs, and nothing else, so a branch can record its growth
+# before its pull request runs all of ci.yml: gh workflow run page-sizes.yml --ref <branch>
+#
+# Started by hand, and nothing waits for it: ci.yml's perf-guards job is the check. A pull request starts it only by
+# changing this file, which cannot be tried any other way before it is on main.
+name: Page sizes
+run-name: Page sizes of ${{ github.ref_name }}
+
+on:
+    workflow_dispatch:
+    pull_request:
+        paths: ['.github/workflows/page-sizes.yml']
+
+concurrency:
+    group: page-sizes-${{ github.ref }}
+    cancel-in-progress: true
+
+permissions:
+    contents: read
+    # Reads the merge queue's measurement of the commit the branch left main at.
+    actions: read
+
+jobs:
+    measure:
+        if: github.repository == 'compiled-run/markless'
+        runs-on: ubuntu-26.04
+        timeout-minutes: 30
+        env:
+            PLAYWRIGHT_BROWSERS_PATH: ${{ github.workspace }}-ms-playwright
+            PLAYWRIGHT_SKIP_BROWSER_DOWNLOAD: '1'
+            PUPPETEER_SKIP_DOWNLOAD: '1'
+            CHROMEDRIVER_SKIP_DOWNLOAD: 'true'
+        steps:
+            - uses: actions/checkout@v4
+              with:
+                  persist-credentials: false
+
+            # Before the slow part: a branch that shares no commit with main fails here.
+            - name: Find the measurement of the commit this branch left main at
+              env:
+                  GH_TOKEN: ${{ github.token }}
+              run: |
+                  mkdir -p /tmp/page-sizes
+                  base=$(gh api "repos/${GITHUB_REPOSITORY}/compare/main...${GITHUB_SHA}" --jq .merge_base_commit.sha)
+                  for run in $(gh api "repos/${GITHUB_REPOSITORY}/actions/workflows/ci.yml/runs?head_sha=${base}&event=merge_group" --jq '.workflow_runs[].id'); do
+                    if gh run download "$run" -R "$GITHUB_REPOSITORY" -n perf-guards-measurement -D /tmp/page-sizes/queue; then
+                      mv /tmp/page-sizes/queue/last-measurement.json /tmp/page-sizes/base.json
+                      echo "base.json is run $run's measurement of $base"
+                      exit 0
+                    fi
+                  done
+                  echo "::warning::The merge queue has no measurement of $base; docs/ci-process.md, \"Accepting a cost\", says which one to use."
+
+            - uses: pnpm/action-setup@v4
+              with:
+                  version: 10.33.2
+
+            - uses: actions/setup-node@v4
+              with:
+                  node-version: 24
+                  cache: pnpm
+
+            # Only for the names of the browser caches ci.yml fills.
+            - name: Name the browser caches
+              id: lane
+              uses: ./.github/actions/lane-hash
+              with:
+                  lane: perf-guards
+
+            - name: Install Markless dependencies
+              run: pnpm install --frozen-lockfile
+
+            - name: Restore the Playwright browser cache
+              id: playwright-cache
+              uses: actions/cache/restore@v4
+              with:
+                  key: playwright-${{ runner.os }}-${{ steps.lane.outputs.image_os }}-chromium-webkit-${{ steps.lane.outputs.playwright_version }}
+                  path: ${{ github.workspace }}-ms-playwright
+
+            - name: Restore the Playwright system packages
+              uses: actions/cache/restore@v4
+              with:
+                  key: playwright-apt-${{ runner.os }}-${{ steps.lane.outputs.image_os }}-${{ steps.lane.outputs.playwright_version }}-${{ steps.lane.outputs.image_version }}
+                  restore-keys: |
+                      playwright-apt-${{ runner.os }}-${{ steps.lane.outputs.image_os }}-
+                  path: ${{ github.workspace }}-playwright-apt
+
+            - name: Install Playwright system dependencies
+              run: scripts/ci/playwright-packages.sh install chromium
+
+            - name: Install Chromium
+              if: steps.playwright-cache.outputs.cache-hit != 'true'
+              timeout-minutes: 10
+              run: pnpm --dir packages/vitest-browser exec playwright install chromium
+
+            - name: Measure the pages
+              run: node scripts/benchmarks/perf-guards/cli.mjs measure --out /tmp/page-sizes/branch.json
+
+            - name: Upload both measurements
+              uses: actions/upload-artifact@v4
+              with:
+                  name: page-sizes
+                  path: /tmp/page-sizes/*.json
+                  retention-days: 14
+
+            # Writes only this checkout's change file; the branch records the same with its own reason.
+            - name: Show what the branch would record
+              env:
+                  MARKLESS_ANCHOR_CHANGE: page-sizes-preview
+              run: |
+                  [ -f /tmp/page-sizes/base.json ] || exit 0
+                  for guard in load runtime; do
+                    node scripts/benchmarks/perf-guards/cli.mjs accept "$guard" '*' --from /tmp/page-sizes/branch.json --base /tmp/page-sizes/base.json --reason preview
+                  done

@@ -48,5 +48,6 @@ export default function ColdTriggerHoldPressPage() @{
 		</button>
 		<output data-testid="click-at">{clickAt}</output>
 		<output data-testid="repeats">{repeats}</output>
+		<output data-testid="held">{timer === 0 ? 'no' : 'yes'}</output>
 	</div>
 }

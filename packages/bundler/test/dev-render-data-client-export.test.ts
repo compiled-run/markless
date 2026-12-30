@@ -56,7 +56,7 @@ async function createDevServer(fixture: { entry: string; root: string }) {
 		},
 		plugins: [markless({ executionLog: 'never' })],
 		resolve: { alias: marklessSourceAliases(root) },
-		server: { middlewareMode: true, ws: false },
+		server: { middlewareMode: true, ws: false, watch: null },
 	});
 }
 
@@ -178,7 +178,7 @@ async function createGatedDevServer(fixture: { entry: string; root: string }) {
 		},
 		plugins: [gate.plugin, markless({ executionLog: 'never' })],
 		resolve: { alias: marklessSourceAliases(root) },
-		server: { middlewareMode: true, ws: false },
+		server: { middlewareMode: true, ws: false, watch: null },
 	});
 	return { server, ...gate };
 }

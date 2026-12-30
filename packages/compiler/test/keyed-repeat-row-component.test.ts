@@ -304,7 +304,10 @@ export function App() @{
 
 // Fail closed where nothing keeps a projected value current: it reads page state
 // through a call no record follows, and the row's own rebuild never re-reads it.
-test('a component row projecting a stale page read ships no identity', async () => {
+test.each([
+	['through a function is followed', 'shout(tone)', true],
+	['no record can name ships no identity', 'shout(tone) + drawn', false],
+])('a component row projecting a page read %s', async (_, text, ships) => {
 	const view = await viewOf(`import { state } from '@markless/core';
 function shout(value) { return String(value).toUpperCase(); }
 function Row({ children }) @{
@@ -314,10 +317,12 @@ function Row({ children }) @{
 export function App() @{
 	let rows = state([{ id: 'a', label: 'A' }]);
 	const tone = state('calm');
-	<ul>@for (const row of rows; key row.id) { <Row>{shout(tone)}</Row> }</ul>
+	let drawn;
+	drawn = 1;
+	<ul>@for (const row of rows; key row.id) { <Row>{${text}}</Row> }</ul>
 }
 `);
-	expect(view.keyedRepeats?.[0]).not.toHaveProperty('rowComponent');
+	expect('rowComponent' in view.keyedRepeats![0]!).toBe(ships);
 });
 
 // The transport rides the record, so it is gated by everything the record is
@@ -754,6 +759,8 @@ test('a barrel re-export carries the construct answer through unchanged', async 
 // Pay-per-use in the interface: the entry gains no field it has no use for.
 // `propSpends` is here because this row prints `item.label` - a property read
 // off a prop is a spend, which a module routing a roster count into it needs.
+// `propReads` is here for the same read: an importer serving a loaded value
+// into `item` sends only `label` of it.
 test('the interface entry grows only the fields this component needs', async () => {
 	const child = await buildSemanticGraph({
 		filename: 'src/row.tsui',
@@ -768,6 +775,9 @@ test('the interface entry grows only the fields this component needs', async () 
 		'elementCount',
 		'exportName',
 		'inputs',
+		'nesting',
+		'nestingPlaces',
+		'propReads',
 		'propSpends',
 		'rootChunkId',
 	]);

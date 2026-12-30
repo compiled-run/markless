@@ -1,0 +1,28 @@
+{
+	"changes": [
+		{
+			"surface": "perf-guards",
+			"path": [
+				"loadWeight",
+				"linux-x64",
+				"docs / scroll",
+				"jsGzipBytes"
+			],
+			"delta": 245,
+			"reason": "The compiler loaded for the live examples after scrolling grew: it follows a component's rest props through every component they are handed on to, so a caller's handlers and changing values arrive there. Nothing at load.",
+			"date": "2026-12-28"
+		},
+		{
+			"surface": "perf-guards",
+			"path": [
+				"loadWeight",
+				"linux-x64",
+				"docs /concepts/state scroll",
+				"jsGzipBytes"
+			],
+			"delta": 245,
+			"reason": "The compiler loaded for the live examples after scrolling grew: it follows a component's rest props through every component they are handed on to, so a caller's handlers and changing values arrive there. Nothing at load.",
+			"date": "2026-12-28"
+		}
+	]
+}

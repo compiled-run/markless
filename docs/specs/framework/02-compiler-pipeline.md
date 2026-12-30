@@ -286,7 +286,15 @@ An extracted closure may capture only:
 A handler or callback prop that calls a function declared in the component body
 (`function f() {}` or `const f = () => ...`) carries that function's definition
 into its symbol, recursively, so the function's own reads are checked against the
-same list; the body is never re-run in the browser.
+same list; the body is never re-run in the browser. A name keeps the meaning
+JavaScript gives it where it is written: a parameter, a variable or a row named
+like a state is not that state, and a carried function still reads the state.
+Where one symbol holds both, the compiler gives one of them another spelling
+(`count$own`, `count$state`), decided by the analyzer's bindings. A carried
+function that reads a constant or an import of the file also keeps it when a row
+has its name; that value has its own name in the emitted module. Inline `attach`
+functions follow the same rule. Validated by
+`packages/compiler/test/handler-same-names.test.ts`.
 
 Capturing anything else — a local class instance, a reassignable (`let`) function,
 a DOM node held in a plain variable — is a **compile-time diagnostic** pointing at the exact

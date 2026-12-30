@@ -119,7 +119,7 @@ export default function One() @{
 	</div>
 }
 `;
-	const refused = await compile(handle('one!.scrollTop = 5;'));
+	const refused = await compile(handle('(one as HTMLElement).scrollTop = 5;'));
 	const [diagnostic] = refused.symbolModules.diagnostics;
 	expect(diagnostic?.code).toBe('MARKLESS_SYMBOL_MODULE_UNRESOLVED_GRAPH_REFERENCE');
 	expect(diagnostic?.message).toContain('"one" is an element() handle');
@@ -128,4 +128,8 @@ export default function One() @{
 	const rewritten = await compile(handle('const el = one; el.scrollTop = 5;'));
 	expect(errors(rewritten)).toEqual([]);
 	expect(handlerSource(rewritten)).toContain('const el = context.getElementHandle("element:one");');
+
+	const asserted = await compile(handle('one!.scrollTop = 5;'));
+	expect(errors(asserted)).toEqual([]);
+	expect(handlerSource(asserted)).toContain('context.getElementHandle("element:one").scrollTop = 5');
 });

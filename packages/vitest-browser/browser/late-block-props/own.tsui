@@ -1,0 +1,11 @@
+import { state } from '@markless/core';
+
+function Named({ name, tone }: { name: string; tone?: string }) @{
+	<b title={tone}>{name}</b>
+}
+type Props = { label: string; title?: string };
+
+export function OwnNamed({ label, title }: Props) @{
+	let shown = state(false);
+	<div><button type="button" data-open onClick={() => (shown = true)}>Show</button>@if (shown) { <p data-near="own-named"><Named name={label} tone={title} /></p> }</div>
+}

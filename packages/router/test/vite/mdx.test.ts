@@ -1,49 +1,9 @@
-import { mkdirSync, mkdtempSync, rmSync, symlinkSync } from 'node:fs';
-import { tmpdir } from 'node:os';
-import { join } from 'pathe';
-import { afterAll, describe, expect, it } from 'vitest';
+import { describe, expect, it } from 'vitest';
 import { parseSync } from 'rolldown/utils';
-import {
-	MDX_ROUTE_RUNTIME_SPECIFIER,
-	mdxTransformPlugin,
-	transformMdxRoute,
-} from '../../src/vite/mdx.ts';
+import { transformMdxRoute } from '../../src/vite/mdx.ts';
 import { createMdxRenderDataSurface } from '../../src/vite/runtime/mdx-route.ts';
 import { marklessOwningSurface } from '../../../web/src/prerender/owning-surface.ts';
 import { servedRenderDataSourceReference } from '../../../bundler/src/served-render-data.ts';
-
-const fixtureRoot = mkdtempSync(join(tmpdir(), 'markless-mdx-config-'));
-afterAll(() => rmSync(fixtureRoot, { recursive: true, force: true }));
-
-function installedRouterRoot(name: string) {
-	const root = join(fixtureRoot, name);
-	mkdirSync(join(root, 'node_modules', '@markless', 'router'), { recursive: true });
-	return root;
-}
-
-function linkedRouterRoot(name: string) {
-	const root = join(fixtureRoot, name, 'app');
-	const source = join(fixtureRoot, name, 'packages', 'router');
-	mkdirSync(source, { recursive: true });
-	mkdirSync(join(root, 'node_modules', '@markless'), { recursive: true });
-	symlinkSync(source, join(root, 'node_modules', '@markless', 'router'), 'dir');
-	return root;
-}
-
-function callConfig(
-	config: {
-		root: string;
-		resolve?: { preserveSymlinks?: boolean; alias?: Record<string, string> };
-	},
-	env: { command: 'serve' | 'build' },
-) {
-	const hook = mdxTransformPlugin().config;
-	const handler = typeof hook === 'function' ? hook : hook?.handler;
-	return handler?.call({} as never, config, {
-		...env,
-		mode: env.command === 'serve' ? 'development' : 'production',
-	});
-}
 
 describe('Markless Router MDX transform', () => {
 	it.each(['markless-resume', 'markless-route'])(
@@ -68,44 +28,6 @@ describe('Markless Router MDX transform', () => {
 			expect(code.indexOf(marker)).toBeLessThan(data.end);
 		},
 	);
-
-	it('pre-bundles its runtime entry on the dev server and not for a build', () => {
-		const root = installedRouterRoot('installed');
-
-		expect(callConfig({ root }, { command: 'serve' })).toEqual({
-			optimizeDeps: { include: [MDX_ROUTE_RUNTIME_SPECIFIER] },
-		});
-		expect(callConfig({ root }, { command: 'build' })).toBeUndefined();
-	});
-
-	it('serves a linked @markless/router from source instead of pre-bundling it', () => {
-		expect(
-			callConfig({ root: linkedRouterRoot('linked') }, { command: 'serve' }),
-		).toBeUndefined();
-	});
-
-	it('pre-bundles a linked @markless/router when the consumer preserves symlinks', () => {
-		expect(
-			callConfig(
-				{ root: linkedRouterRoot('linked-preserve'), resolve: { preserveSymlinks: true } },
-				{ command: 'serve' },
-			),
-		).toEqual({
-			optimizeDeps: { include: [MDX_ROUTE_RUNTIME_SPECIFIER] },
-		});
-	});
-
-	it('serves an aliased @markless/router source instead of pre-bundling it', () => {
-		const root = installedRouterRoot('aliased');
-		const source = join(fixtureRoot, 'aliased-src', 'router');
-		mkdirSync(source, { recursive: true });
-		expect(
-			callConfig(
-				{ root, resolve: { alias: { '@markless/router': source } } },
-				{ command: 'serve' },
-			),
-		).toBeUndefined();
-	});
 
 	it('turns static markdown route content into a Markless SSR artifact', async () => {
 		const code = await transformMdxRoute(
@@ -516,6 +438,44 @@ Hidden **copy** and <kbd data-key={"c"}>Ctrl</kbd>.
 			'<details class=\\"admonition\\" open><summary>More</summary><p>Hidden <strong>copy</strong> and <kbd data-key=\\"c\\">Ctrl</kbd>.</p></details>',
 		);
 		expect(code).toContain(`"children": "<div class=\\"tip\\" tabindex=\\"0\\">Tip</div>"`);
+	});
+
+	it.each([
+		['prefetch={false}', ' data-markless-router-prefetch=\\"none\\"'],
+		['prefetch="intent"', ' data-markless-router-prefetch=\\"intent\\"'],
+		['prefetch="viewport"', ' data-markless-router-prefetch=\\"viewport\\"'],
+		['prefetch', ''],
+		['prefetch={true}', ''],
+	])('lowers %s on a link the way a .tsui file does', async (written, attribute) => {
+		const code = await transformMdxRoute(
+			`Leave with <a href="/logout" target="_top" ${written}>Log out</a> now.`,
+			'/project/pages/account.mdx',
+		);
+		const opening = /<a [^>]*>/.exec(code)?.[0] ?? '';
+		expect(opening).toContain('href=\\"/logout\\"');
+		expect(opening).toContain('target=\\"_top\\"');
+		expect(opening.match(/ [\w-]*prefetch[^ >]*/g)?.join('') ?? '').toBe(attribute);
+	});
+
+	it('hands prefetch={false} to a component as the prop and as the attribute its <a> needs', async () => {
+		const code = await transformMdxRoute(
+			`import SignOut from '../components/sign-out.tsui';
+
+<SignOut href="/logout" prefetch={false} />
+`,
+			'/project/pages/account.mdx',
+		);
+		expect(code).toContain('"prefetch": false');
+		expect(code).toContain('"data-markless-router-prefetch": "none"');
+	});
+
+	it('says to write the finished address when a link has params', async () => {
+		await expect(
+			transformMdxRoute(
+				`<a href="/tags/[tag]" params={{ tag: 'green' }}>Green</a>`,
+				'/project/pages/tags.mdx',
+			),
+		).rejects.toThrow('write the finished address in `href` on `<a>`');
 	});
 
 	it('still rejects an imported component nested inside a lowercase tag', async () => {

@@ -1,0 +1,16 @@
+import { state } from '@markless/core';
+
+export default function Page() @{
+	let orders = state([{ id: 1, count: 3, late: true, items: ['tea'] }, { id: 2, count: 5, late: false, items: ['oil', 'salt'] }]);
+	<main>
+		<button data-count onClick={() => { orders[0].count = 7; }}>Count</button>
+		<button data-late onClick={() => { orders[0].late = false; orders[1].late = true; }}>Late</button>
+		<button data-item onClick={() => { orders[1].items.push('rice'); orders[1].count = 6; }}>Item</button>
+		<ul>@for (const order of orders; key order.id) {
+			<li>@if (order.late) { <b>late</b> }@for (const item of order.items; key item) { <i>{item}</i> }<s title={order.count}>{order.count}</s></li>
+		}</ul>
+		<ol>@for (const order of orders; key order.id) {
+			<li>@if (order.count > 0) { <p>@for (const item of order.items; key item) { <i>{item}</i> }<s title={order.count}>{order.count}</s></p> }</li>
+		}</ol>
+	</main>
+}

@@ -2,6 +2,7 @@ import {
 	IN_PLACE_GET_POLICY,
 	IN_PLACE_POST_OR_GET_POLICY,
 	IN_PLACE_SUBMIT_POLICY,
+	isFieldProperty,
 } from '@markless/serializer';
 import type { SemanticGraphArtifact } from '../../artifacts.ts';
 import { formLeavesPageDiagnostic, type NativeFormReason } from './diagnostics.ts';
@@ -70,6 +71,7 @@ export function collectInPlaceForms(
 		const bound = graph.templateReads.some(
 			(read) =>
 				read.target.kind === 'property' &&
+				isFieldProperty(read.target.name) &&
 				!(read.target.name === 'value' && facts.resetLeavesValueHosts.has(read.hostNodeId)) &&
 				inside(read.hostNodeId, form.hostNodeId),
 		);

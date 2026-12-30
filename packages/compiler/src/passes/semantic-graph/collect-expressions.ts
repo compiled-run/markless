@@ -29,7 +29,9 @@ import {
 	stateWriteInTemplateDiagnostic,
 	templateAsValueDiagnostic,
 } from './diagnostics.ts';
+import { memberReadPath } from './composite-reads.ts';
 import { repeatRowBindsName } from './collect-repeat.ts';
+import { readsPastRow } from './render-local-inline.ts';
 import { callsSharedInstanceMethod, resolveSharedInstanceGraphPath } from './collect-shared.ts';
 import { getFrameworkApiForCall } from './imports.ts';
 import { assignedInstanceMethodCall, stateClassInstanceAt } from './state-class-instance.ts';
@@ -57,7 +59,7 @@ export function collectAssignment(node: AssignmentExpression, state: WalkState):
 	if (state.deviceTarget?.writesDeviceObject(target, state)) return;
 
 	state.graph.stateWrites.push({
-		target: expressionSource(target, state.source),
+		...writtenTarget(target, state),
 		...sharedScope(state),
 		...writeScope(state),
 		targetSpan: sourceSpan(target, state.filename),
@@ -88,7 +90,7 @@ export function collectUpdate(node: UpdateExpression, state: WalkState): void {
 	if (diagnoseBannedWriteSite(node, target, state)) return;
 
 	state.graph.stateWrites.push({
-		target: expressionSource(target, state.source),
+		...writtenTarget(target, state),
 		...sharedScope(state),
 		...writeScope(state),
 		targetSpan: sourceSpan(target, state.filename),
@@ -109,13 +111,13 @@ export function collectObjectAssign(node: CallExpression, state: WalkState): voi
 		return;
 	const [first, ...sources] = node.arguments;
 	if (!first) return;
-	const target = unwrapValueWrappers(first);
+	const target = unwrapPassedValue(first);
 	if (isFreshValue(target, state)) return;
 	if (target.type !== 'Identifier' && target.type !== 'MemberExpression') return;
 	if (diagnoseBannedWriteSite(node, target, state)) return;
 
 	state.graph.stateWrites.push({
-		target: expressionSource(target, state.source),
+		...writtenTarget(first, state),
 		...sharedScope(state),
 		...writeScope(state),
 		targetSpan: sourceSpan(target, state.filename),
@@ -167,7 +169,7 @@ export function collectPassedStateWrites(
 				? known
 				: known.filter((write) => !write.assumed);
 		if (writes.length === 0) return;
-		const source = expressionSource(value, state.source);
+		const source = writtenTarget(value, state).target;
 		for (const write of writes)
 			state.graph.stateWrites.push({
 				target: source + write.path.map(memberStep).join(''),
@@ -181,6 +183,7 @@ export function collectPassedStateWrites(
 					callee: calleeSource,
 					...(write.assumed ? { assumed: true as const } : {}),
 				},
+				passedAt: { argument: argument.start, callee: node.callee.start },
 			});
 		// A function of the component may only ever run while it renders, where the warning would be wrong.
 		if (site === 'handler' && (shifted || !callee.quiet) && writes.some((write) => write.assumed))
@@ -224,6 +227,28 @@ function unwrapPassedValue(node: Node): Node {
 		if (next === current) return next;
 		current = next;
 	}
+}
+
+// `boxes[1]!.cells` and `(boxes[1] as Box).cells` write `boxes[1].cells`; a link that may stop short stays as authored.
+function writtenTarget(
+	written: Node,
+	state: WalkState,
+): Pick<SemanticStateWrite, 'target' | 'authoredTarget'> {
+	let target = written;
+	// The emitted handler holds the target without parentheses around the whole of it.
+	while (target.type === 'ParenthesizedExpression') target = target.expression;
+	const authored = expressionSource(target, state.source);
+	if (state.currentCreationSite === 'computed') return { target: authored };
+	let wrapped = false;
+	for (let cursor: Node = target; ; ) {
+		const inner = unwrapPassedValue(cursor);
+		wrapped ||= inner !== cursor;
+		if (inner.type !== 'MemberExpression') break;
+		if (inner.optional) return { target: authored };
+		cursor = inner.object;
+	}
+	const path = wrapped ? memberReadPath(target, { throughTypeAssertions: true }) : null;
+	return path ? { target: path, authoredTarget: authored } : { target: authored };
 }
 
 const WHOLE_VALUE: ReadonlyArray<ParameterWrite> = [{ path: [], assumed: true }];
@@ -364,7 +389,7 @@ export function moduleFunctionWrites(state: WalkState): FunctionWritesAnalysis {
 // The argument names component state directly, not a handler local of the same name.
 // Names are checked before the local-shadowing check, which analyzes the whole module.
 function passedState(value: Node, state: WalkState): 'writable' | 'read-only' | null {
-	const source = expressionSource(value, state.source);
+	const source = writtenTarget(value, state).target;
 	if (repeatRowBindsName(source, state)) {
 		if (writeThroughLocal(value, state, 'call')) return null;
 		return rowWriteScope(value, state).rowRepeatId !== undefined ? 'writable' : null;
@@ -410,7 +435,8 @@ export function collectCollectionCall(node: CallExpression, state: WalkState): v
 	if (!method || !isMutatingCollectionMethod(method)) return;
 
 	const target = unwrapChainExpression(callee.object);
-	if (callsSharedInstanceMethod(target, method, state)) return;
+	if (namesWholeModule(target, state)) return;
+	if (callsSharedInstanceMethod(unwrapPassedValue(target), method, state)) return;
 	if (isFreshValue(target, state)) return;
 	if (diagnoseBannedWriteSite(node, target, state)) return;
 
@@ -428,7 +454,7 @@ export function collectCollectionCall(node: CallExpression, state: WalkState): v
 	}
 
 	state.graph.stateWrites.push({
-		target: expressionSource(target, state.source),
+		...writtenTarget(target, state),
 		...sharedScope(state),
 		...writeScope(state),
 		targetSpan: sourceSpan(target, state.filename),
@@ -508,7 +534,7 @@ export function collectDelete(node: UnaryExpression, state: WalkState): void {
 	if (diagnoseBannedWriteSite(node, target, state)) return;
 
 	state.graph.stateWrites.push({
-		target: expressionSource(argument, state.source),
+		...writtenTarget(argument, state),
 		...sharedScope(state),
 		...writeScope(state),
 		targetSpan: sourceSpan(argument, state.filename),
@@ -630,6 +656,7 @@ function collectReadsIn(node: Node, state: WalkState, region: ReadRegion): void 
 			if (
 				method &&
 				((isMutatingCollectionMethod(method) &&
+					!namesWholeModule(callee.object, state) &&
 					!callsSharedInstanceMethod(
 						unwrapChainExpression(callee.object),
 						method,
@@ -776,7 +803,8 @@ function diagnoseBannedWriteSite(node: Node, target: Node, state: WalkState): bo
 	if (state.currentCreationSite === 'computed') {
 		const through = writeThroughLocal(target, state, 'assign');
 		if (through && through.kind !== 'local') {
-			state.graph.diagnostics.push(stateWriteInComputedDiagnostic(diagnosticInput));
+			const refusal = stateWriteInComputedDiagnostic(diagnosticInput);
+			state.graph.diagnostics.push(through.warns ? { ...refusal, severity: 'warning' } : refusal);
 			return true;
 		}
 		// The rule bans writing *graph state* from a derive, because that is the
@@ -934,7 +962,7 @@ function addStateRead(node: Node, state: WalkState, region: ReadRegion): void {
 	if (rootBindsInsideRegion(node, state, region)) return;
 	// An enclosing @for owns this name for the row, so no component-level or
 	// module-level node answers for it however the two happen to be spelled.
-	if (repeatRowBindsName(source, state)) return;
+	if (repeatRowBindsName(source, state) && !readsPastRow(node, state)) return;
 
 	const resolved = graphPathOf(node, state);
 
@@ -1133,7 +1161,7 @@ function indexedRowWrite(
 	state: WalkState,
 ): { readonly rowRepeatId: string; readonly rowItemPath: ReadonlyArray<string> } | null {
 	const itemPath: string[] = [];
-	let cursor = target;
+	let cursor = unwrapPassedValue(target);
 	while (cursor.type === 'MemberExpression') {
 		const segment = memberKey(cursor);
 		if (segment === null) {
@@ -1141,7 +1169,7 @@ function indexedRowWrite(
 			return rowRepeatId ? { rowRepeatId, rowItemPath: itemPath } : null;
 		}
 		itemPath.unshift(segment);
-		cursor = cursor.object;
+		cursor = unwrapPassedValue(cursor.object);
 	}
 	return null;
 }
@@ -1161,7 +1189,7 @@ function rowIndexedBy({ object, property }: MemberExpression, state: WalkState):
 }
 
 // Same binding at the root and the same static member names after it.
-function sameReference(left: Node, right: Node, semantic: ModuleSemantics): boolean {
+export function sameReference(left: Node, right: Node, semantic: ModuleSemantics): boolean {
 	if (left.type === 'Identifier' && right.type === 'Identifier') {
 		const symbol = resolvedSymbolAt(semantic, left.start);
 		return symbol !== null && symbol === resolvedSymbolAt(semantic, right.start);
@@ -1175,14 +1203,8 @@ function sameReference(left: Node, right: Node, semantic: ModuleSemantics): bool
 }
 
 function writeTargetRootIdentifier(target: Node): Identifier | null {
-	let cursor = target;
-	for (;;) {
-		if (cursor.type === 'Identifier') return cursor;
-		if (cursor.type === 'MemberExpression') cursor = cursor.object;
-		else if (cursor.type === 'ChainExpression' || cursor.type === 'TSNonNullExpression')
-			cursor = cursor.expression;
-		else return null;
-	}
+	const root = readRoot(target);
+	return root.type === 'Identifier' ? root : null;
 }
 
 function sharedScope(state: WalkState): { readonly sharedDefinitionId?: string } {
@@ -1258,6 +1280,15 @@ function isFreshValue(node: Node | undefined, state: WalkState): boolean {
 
 function isGlobalReference(identifier: Identifier, state: WalkState): boolean {
 	return resolvedSymbolAt(state.semantic(), identifier.start) === null;
+}
+
+/** `till` of `import * as till`: what is called on it is a function the module exports, whatever its name. */
+function namesWholeModule(node: Node, state: WalkState): boolean {
+	const name = unwrapPassedValue(node);
+	if (name.type !== 'Identifier') return false;
+	const semantic = state.semantic();
+	const symbolId = resolvedSymbolAt(semantic, name.start);
+	return symbolId !== null && semantic.bindings[symbolId]?.import?.kind === 'namespace';
 }
 
 export function isMutatingCollectionMethod(name: string): boolean {

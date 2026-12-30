@@ -25,7 +25,14 @@
 		"./vite/runtime/request-handler": "./src/vite/runtime/request-handler.ts",
 		"./vite/runtime/cached-request-handler": "./src/vite/runtime/cached-request-handler.ts",
 		"./vite/route-href": "./src/vite/entries/route-href.ts",
-		"./vite/route-types": "./src/vite/route-typegen.ts"
+		"./vite/route-types": "./src/vite/route-typegen.ts",
+		"./nitro-types": {
+			"types": "./src/nitro-types.d.ts"
+		}
+	},
+	"imports": {
+		"#nitro": "nitro",
+		"#nitro/*": "nitro/*"
 	},
 	"publishConfig": {
 		"access": "public",
@@ -73,8 +80,17 @@
 			"./vite/route-types": {
 				"types": "./dist/vite/route-types.d.ts",
 				"default": "./dist/vite/route-types.js"
+			},
+			"./nitro-types": {
+				"types": "./dist/nitro-types.d.ts"
 			}
 		},
+		"marklessBrowserEntries": [
+			".",
+			"./client",
+			"./vite/runtime/create-route-discovery",
+			"./vite/runtime/mdx-route"
+		],
 		"provenance": true
 	},
 	"scripts": {
@@ -104,7 +120,7 @@
 		"wrangler": "4.156.0"
 	},
 	"peerDependencies": {
-		"vite": "8.4.5"
+		"vite": "^8.4.0"
 	},
 	"peerDependenciesMeta": {
 		"vite": {

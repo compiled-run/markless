@@ -83,7 +83,7 @@ function armHolder(
 	return null;
 }
 
-// Rows a reconcile can find by neither end: a run-time count of elements stands on both sides.
+// Rows a reconcile can find by neither end, nor by a comment before them: a run-time count of elements stands on both sides.
 export function repeatRowsUnplaceable(
 	chunks: SemanticGraphArtifact['markup']['chunks'],
 	repeat: SemanticGraphArtifact['keyedRepeats'][number],
@@ -93,7 +93,9 @@ export function repeatRowsUnplaceable(
 	);
 	const anchor = owner?.slots.find((slot) => slot.kind === 'repeat' && slot.repeatId === repeat.id);
 	return (
-		anchor?.coordinate.kind === 'comment-anchor' &&
+		anchor?.kind === 'repeat' &&
+		anchor.rowStartMark === undefined &&
+		anchor.coordinate.kind === 'comment-anchor' &&
 		repeatRowSiblingElements(chunks, repeat, 'before') === 'unknown' &&
 		repeatRowSiblingElements(chunks, repeat, 'after') === 'unknown'
 	);

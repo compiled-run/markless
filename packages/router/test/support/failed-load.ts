@@ -15,11 +15,12 @@ export async function copyFailedLoadApp(): Promise<string> {
 	return root;
 }
 
-/** The log from the line that names the page on; the failure is in it once. */
+/** The log from the line that names the page on; the failure is in it once, and the query nowhere. */
 export async function loggedFailure(output: () => string, page: string): Promise<string[]> {
 	const said = `The orders are gone (${page}).`;
 	await expect.poll(output).toContain(said);
+	expect(output()).not.toContain('from=mail');
 	const lines = output().split('\n');
 	expect(lines.filter((line) => line.includes(said))).toHaveLength(1);
-	return lines.slice(lines.findIndex((line) => line.includes(`a load failed on /${page}?from=mail`)));
+	return lines.slice(lines.findIndex((line) => line.includes(`a load failed on /${page}:`)));
 }

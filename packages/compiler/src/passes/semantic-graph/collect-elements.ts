@@ -15,6 +15,8 @@ import {
 	PROTOCOL_PROP_GRAPH_NODE_PREFIX,
 	PROTOCOL_PROPS_GRAPH_NODE_ID,
 	PROTOCOL_VISIBLE_EVENT_NAME,
+	isDomPropertyBinding,
+	isElementProperty,
 } from '@markless/serializer';
 import { PROTOCOL_PASSIVE_GLOBAL_EVENT_TYPES } from '@markless/serializer/protocol-global-events';
 import {
@@ -36,6 +38,7 @@ import {
 	staticKey,
 } from '../../ast/nodes.ts';
 import { eventFieldReadsField, reachedFunctionSpans } from './event-field-reads.ts';
+import { refillField } from './page-only-handlers.ts';
 import { textareaHole } from './collect-markup.ts';
 import { splitStaticGraphPath } from '../../artifact-helpers/graph-paths.ts';
 import { handlerMayReturnPromise } from './handler-returns-promise.ts';
@@ -57,6 +60,7 @@ import {
 	unwrapExpressionContainer,
 } from '../../ast/tsrx.ts';
 import type {
+	HandlerSpelling,
 	SemanticBehavior,
 	SemanticComponentEdge,
 	SemanticComponentPropBinding,
@@ -240,9 +244,12 @@ export function collectElement(node: JSXElement, state: WalkState, walk: Semanti
 		hostNodeId = `h${state.nextHostId++}`;
 		state.hostIds.set(node, hostNodeId);
 		const hostSpan = NATIVE_FACTS && state.nativeFacts ? sourceSpan(node, state.filename) : undefined;
+		const inputType = tagName === 'input' ? writtenInputType(node) : 'text';
 		state.graph.hostNodes.push({
 			id: hostNodeId,
 			tagName: tagName ?? '*',
+			...(inputType === 'text' ? {} : { inputType }),
+			...(tagName === 'input' && isWrittenReadonly(node) ? { inputReadonly: true as const } : {}),
 			...(hostSpan ? { sourceSpan: hostSpan } : {}),
 			...(state.currentAsyncBoundaryId
 				? {
@@ -481,7 +488,7 @@ function writesItsText(host: JSXElement, hostNodeId: string, state: WalkState): 
 	const within = (at: number, span: { readonly start: number; readonly end: number }) => at >= span.start && at < span.end;
 	const written = state.graph.stateWrites.flatMap(({ target, targetSpan }) => {
 		if (!targetSpan || !spans.some((span) => within(targetSpan.start, span))) return [];
-		const binding = semantic.references.find(({ node }) => node.start === targetSpan.start)?.binding;
+		const binding = semantic.references.find(({ node }) => within(node.start, targetSpan))?.binding;
 		return binding ? [{ binding, path: splitStaticGraphPath(target).slice(1) }] : [];
 	});
 	return semantic.references.some(({ node, binding }) => {
@@ -1241,6 +1248,11 @@ function runShape(node: Node): HostChildShape {
 	return projectsChildren(node) ? 'hole' : hostChildShape(node);
 }
 
+export function isTextChild(node: Node): boolean {
+	const shape = runShape(node);
+	return shape === 'text' || shape === 'hole';
+}
+
 export function isTextSeparator(node: Node): boolean {
 	return textSeparators.has(node);
 }
@@ -1992,6 +2004,7 @@ function collectAttribute(
 				...(inlined?.definitionSpans.length
 					? { handlerDefinitionSpans: inlined.definitionSpans }
 					: {}),
+				...(inlined?.spellings ? { handlerSpellings: inlined.spellings } : {}),
 				...(inlined?.catchResets.size
 					? {
 							handlerCatchResets: [...inlined.catchResets].map(([name, boundaryId]) => ({
@@ -2030,6 +2043,7 @@ function collectAttribute(
 				hasSyncPolicyCandidate,
 				syncPolicy,
 				...eventFieldReadsField(handler?.node,normalizeEventName(attributeName), ownerTagName ?? undefined, state),
+				...refillField(relayed || factoryCall ? undefined : handler?.node, normalizeEventName(attributeName), hostNodeId, state),
 				...(NATIVE_FACTS
 					? handlerStatementsField(handler && !factoryCall ? handler.node : undefined, state)
 					: {}),
@@ -2212,6 +2226,7 @@ function collectAttribute(
 	}
 
 	if (expressionValue && expressionValue.type !== 'Literal') {
+		if (isElementProperty(attributeName, ownerTagName ?? '')) state.bindsElementProperty = true;
 		if (readsShadowingRowItem(expressionValue, state)) {
 			collectRowLocalReads(expressionValue, state);
 			walk(expressionValue, state);
@@ -2242,7 +2257,7 @@ function collectAttribute(
 			...templateReadSource(composite, expressionValue, state),
 			...(NATIVE_FACTS ? expressionField(expressionValue, state) : {}),
 			sourceSpan: sourceSpan(expressionValue, state.filename),
-			target: bindingTargetForAttribute(attributeName, state.currentStyleScopeClass),
+			target: bindingTargetForAttribute(attributeName, state.currentStyleScopeClass, ownerTagName ?? ''),
 			asyncBoundaryId: state.currentAsyncBoundaryId ?? undefined,
 			computedGraphNodeId: composite?.graphNodeId,
 			...unroutedReadNames(expressionValue, composite, state),
@@ -2314,7 +2329,7 @@ function collectStyleObjectAttribute(
 			hostNodeId,
 			source: expressionSource(usageNode, state.source),
 			sourceSpan: sourceSpan(usageNode, state.filename),
-			target: bindingTargetForAttribute('style', state.currentStyleScopeClass),
+			target: bindingTargetForAttribute('style', state.currentStyleScopeClass, ''),
 			asyncBoundaryId: state.currentAsyncBoundaryId ?? undefined,
 			computedGraphNodeId: composite?.graphNodeId,
 			...unroutedReadNames(usageNode, composite, state),
@@ -2503,18 +2518,28 @@ function submitsItsForm(node: JSXElement,tagName: string | null | undefined): bo
 	return type === 'submit' || (tagName === 'input' && type === 'image');
 }
 
+// A spread never replaces an attribute the element writes itself.
+function writtenInputType(node: JSXElement): string {
+	const attributes = getElementAttributes(node);
+	const type = attributes.find((attribute) => !isSpreadAttribute(attribute) && getIdentifierName(attribute.name) === 'type');
+	if (!type || isSpreadAttribute(type)) return attributes.some(isSpreadAttribute) ? 'unknown' : 'text';
+	const literal = unwrapExpressionContainer(type.value);
+	return literal?.type === 'Literal' && typeof literal.value === 'string' ? literal.value.toLowerCase() : 'unknown';
+}
+
+function isWrittenReadonly(node: JSXElement): boolean {
+	return getElementAttributes(node).some((attribute) => {
+		if (isSpreadAttribute(attribute) || getIdentifierName(attribute.name)?.toLowerCase() !== 'readonly') return false;
+		const literal = unwrapExpressionContainer(attribute.value);
+		return !attribute.value || (literal?.type === 'Literal' && literal.value === true);
+	});
+}
+
 // A hidden input or a button carries its value attribute as its value, which a form reset never changes.
 function resetLeavesValue(node: JSXElement,tagName: string | null | undefined): boolean {
 	if (tagName === 'button') return true;
 	if (tagName !== 'input') return false;
-	let type: unknown;
-	for (const attribute of getElementAttributes(node)) {
-		if (isSpreadAttribute(attribute)) return false;
-		if (getIdentifierName(attribute.name) !== 'type') continue;
-		const literal = unwrapExpressionContainer(attribute.value);
-		if (literal?.type !== 'Literal') return false;
-		type = typeof literal.value === 'string' ? literal.value.toLowerCase() : literal.value;
-	}
+	const type = writtenInputType(node);
 	return type === 'hidden' || type === 'submit' || type === 'reset' || type === 'button' || type === 'image';
 }
 
@@ -2992,6 +3017,7 @@ function staticAttributeKey(node: JSXElement): string | null {
 function bindingTargetForAttribute(
 	attributeName: string,
 	styleScopeClass: string | null,
+	tagName: string,
 ): SemanticTemplateBindingTarget {
 	// The runtime writes the whole class attribute, so a scoped module hands the
 	// writers its scope class to compose back in.
@@ -3001,7 +3027,7 @@ function bindingTargetForAttribute(
 			: { kind: 'class' };
 	if (attributeName === 'style') return { kind: 'style' };
 
-	if (isDomPropertyBindingName(attributeName)) {
+	if (isDomPropertyBinding(attributeName, tagName)) {
 		return {
 			kind: 'property',
 			name: attributeName,
@@ -3012,11 +3038,6 @@ function bindingTargetForAttribute(
 		kind: 'attribute',
 		name: attributeName,
 	};
-}
-
-/** A name whose attribute only sets where a control starts: what it shows later is its property. */
-export function isDomPropertyBindingName(attributeName: string): boolean {
-	return attributeName === 'value' || attributeName === 'checked' || attributeName === 'selected';
 }
 
 /**
@@ -3122,6 +3143,10 @@ function behaviorSourceParts(
 			...(span ? { functionSpan: span, functionParameters: handlerParameterNames(fn!) } : {}),
 			...(NATIVE_FACTS && span ? behaviorStatementsField(fn, state) : {}),
 			...(carried ? { carriesBodyFunctions: true as const } : {}),
+			...(carried && carried.definitionSpans.length > 0
+				? { functionDefinitionSpans: carried.definitionSpans }
+				: {}),
+			...(carried?.spellings ? { functionSpellings: carried.spellings } : {}),
 			...(carried && carried.catchResets.length > 0 ? { catchResets: carried.catchResets } : {}),
 		};
 	}
@@ -3207,7 +3232,7 @@ function behaviorRowItemInputs(
 }
 
 // A behavior runs as a browser symbol with no component body, so the body functions it calls travel inside it, as a handler's do.
-// Graph reads are lowered only in the behavior's own span, so a factory or a spliced definition that reads the graph stays the capture pass's to refuse.
+// Graph reads are lowered in an inline behavior and the functions it calls; a factory, or any other spliced definition, that reads the graph stays the capture pass's to refuse.
 function carriedBehaviorFunction(
 	fn: FunctionNode,
 	state: WalkState,
@@ -3215,6 +3240,8 @@ function carriedBehaviorFunction(
 ): {
 	readonly source: string;
 	readonly catchResets: ReadonlyArray<{ readonly name: string; readonly boundaryId: string }>;
+	readonly definitionSpans: ReadonlyArray<SourceSpan>;
+	readonly spellings?: ReadonlyArray<HandlerSpelling>;
 } | null {
 	if (state.currentSharedDefinitionId) return null;
 	const inlined = inlineRenderLocals(fn, state, {
@@ -3222,6 +3249,7 @@ function carriedBehaviorFunction(
 		leaveRowItems: true,
 		inlineFunctions: true,
 		refuseLets: true,
+		namesApart: ownReadsLower,
 	});
 	if (inlined.kind !== 'inlined') {
 		if (ownReadsLower) refuseBehaviorRenderLocal(fn, inlined.name, state);
@@ -3229,7 +3257,10 @@ function carriedBehaviorFunction(
 	}
 	// A reset binds only through a lowered span, which a factory does not have.
 	if (!ownReadsLower && inlined.catchResets.size > 0) return null;
-	const unlowered = ownReadsLower ? inlined.definitions : [fn, ...inlined.definitions];
+	const called = ownReadsLower ? inlined.definitions.filter(isFunctionNode) : [];
+	const unlowered = ownReadsLower
+		? inlined.definitions.filter((definition) => !isFunctionNode(definition))
+		: [fn, ...inlined.definitions];
 	if (unlowered.some((definition) => collectGraphDependencies(definition, state).length > 0)) {
 		const derived = [...new Set(inlined.definitions)].findIndex(
 			(definition) =>
@@ -3247,13 +3278,16 @@ function carriedBehaviorFunction(
 			: []),
 	];
 	if (unloweredSources.some((source) => namesGraphBinding(source, state))) return null;
+	for (const definition of called) collectDefinitionReads(definition, state);
 	return {
 		source: inlined.source,
+		definitionSpans: called.map((definition) => sourceSpan(definition, state.filename)),
+		...(inlined.spellings ? { spellings: inlined.spellings } : {}),
 		catchResets: [...inlined.catchResets].map(([name, boundaryId]) => ({ name, boundaryId })),
 	};
 }
 
-function refuseBehaviorRenderLocal(fn: Node,localName: string, state: WalkState): void {
+function refuseBehaviorRenderLocal(fn: Node, localName: string, state: WalkState): void {
 	state.graph.diagnostics.push(
 		handlerReadsRenderLocalDiagnostic({
 			handlerLabel: 'attach',

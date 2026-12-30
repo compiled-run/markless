@@ -69,6 +69,10 @@ export default function Page() @{
 		'<ul data-spot>@for (const icon of icons; key icon) { <li>{icon}</li> }</ul>',
 		"const icons = computed(() => (mode === 'night' ? ['moon', 'stars'] : ['sun']));",
 	),
+	menu: pageSource(
+		`<select data-select value={mode} onChange={(event) => (mode = event.currentTarget.value)}><option value="day">Day</option><option value="night">Night</option></select>
+		<input type="checkbox" checked={mode === 'night'} onChange={(event) => (mode = event.currentTarget.checked ? 'night' : 'day')} />`,
+	),
 	plain: `export default function Page() @{
 	<main><p data-spot>Plain page</p></main>
 }
@@ -203,7 +207,10 @@ async function savedContext(browser: Browser, saved: string | undefined): Promis
 	const context = await browser.newContext({ viewport: { width: 800, height: 600 } });
 	if (saved !== undefined) {
 		await context.addCookies([{ name: 'markless-mode', value: saved, url: proxy.origin }]);
-		await context.addInitScript(`try { localStorage.setItem('mode', ${JSON.stringify(saved)}); } catch {}`);
+		// Once: a value the visit saves later must survive the next page.
+		await context.addInitScript(
+			`try { if (localStorage.getItem('mode') === null) localStorage.setItem('mode', ${JSON.stringify(saved)}); } catch {}`,
+		);
 	}
 	await context.addInitScript(sampler);
 	return context;
@@ -266,6 +273,51 @@ async function open(browser: Browser, name: string, saved: string | undefined, p
 	return { context, page, errors, fetched: [...new Set(fetched)].sort(), ran, frames };
 }
 
+/** The first interaction finds the page as a render for the saved value leaves it. */
+async function firstInteraction(browser: Browser, name: string, saved: string, { page, errors }: Awaited<ReturnType<typeof open>>) {
+	const first = saved === 'day' ? 'night' : 'day';
+	const [afterOne, afterTwo] = [await reference(browser, name, first), await reference(browser, name, first === 'day' ? 'night' : 'day')];
+	const read = page.locator('[data-read]');
+	if ((await read.count()) > 0) {
+		// Every element stays the same object, and nothing but the output is written.
+		await page.evaluate(() => {
+			const scope = window as unknown as { __before: Element[]; __writes: string[] };
+			scope.__before = [...document.querySelector('main')!.querySelectorAll('*')];
+			scope.__writes = [];
+			new MutationObserver((records) => {
+				for (const record of records)
+					if (!(record.target as Element).closest?.('[data-seen]') && !record.target.parentElement?.closest('[data-seen]'))
+						scope.__writes.push(`${record.type} ${record.target.nodeName} ${record.attributeName ?? ''}`);
+			}).observe(document.querySelector('main')!, { subtree: true, childList: true, attributes: true, characterData: true });
+		});
+		await read.click();
+		await expect.poll(() => page.locator('[data-seen]').textContent()).toBe(saved);
+		expect(
+			await page.evaluate(() => {
+				const scope = window as unknown as { __before: Element[]; __writes: string[] };
+				return { replaced: scope.__before.filter((element) => !element.isConnected).length, writes: scope.__writes };
+			}),
+		).toEqual({ replaced: 0, writes: [] });
+	}
+	await page.locator('[data-toggle]').first().click();
+	await expect.poll(() => dom(page)).toBe(afterOne.dom);
+	await page.locator('[data-toggle]').first().click();
+	await expect.poll(() => dom(page)).toBe(afterTwo.dom);
+	expect(await page.evaluate(() => [localStorage.getItem('mode'), document.documentElement.getAttribute('data-mode')])).toEqual([
+		first === 'day' ? 'night' : 'day',
+		first === 'day' ? 'night' : 'day',
+	]);
+	expect(errors).toEqual([]);
+	// Away and back: the page opens again on the value the visit saved last.
+	await page.goto(`${proxy.origin}/pre/plain`, { waitUntil: 'load' });
+	await page.evaluate(() => ((window as unknown as { __frames: string[] }).__frames.length = 0));
+	await page.goto(`${proxy.origin}/pre/${name}`, { waitUntil: 'load' });
+	await expect.poll(() => dom(page)).toBe(afterTwo.dom);
+	const frames = (await page.evaluate(() => (window as unknown as { __frames: string[] }).__frames)).filter(Boolean);
+	const startOf = await reference(browser, name, 'day');
+	expect(frames.filter((frame) => showsStart(frame, startOf.shown, afterTwo.shown))).toEqual([]);
+}
+
 const covered = ['theme', 'values', 'branches', 'shared'] as const;
 
 for (const browserType of [chromium, webkit])
@@ -278,8 +330,10 @@ for (const browserType of [chromium, webkit])
 			await browser?.close();
 		});
 
+		// What each page fetched the first time it was opened; one opening serves every check below.
+		const fetchedBy = new Map<string, readonly string[]>();
 		for (const profile of profiles)
-			test(`no frame shows the starting value and no bundled code runs on load (${profile.name})`, async () => {
+			test(`no frame shows the starting value and no bundled code runs on load${profile.chunked ? '' : ', and the first interaction finds the saved value'} (${profile.name})`, async () => {
 				for (const name of covered)
 					for (const saved of ['night', 'dusk']) {
 						const want = await reference(browser, name, saved);
@@ -298,6 +352,9 @@ for (const browserType of [chromium, webkit])
 							).toBe(name === 'branches' && saved === 'night' ? 'http://www.w3.org/2000/svg' : undefined);
 							expect(opened.ran).toEqual([]);
 							expect(opened.errors).toEqual([]);
+							if (profile.chunked) continue;
+							fetchedBy.set(`${name} ${saved}`, opened.fetched);
+							await firstInteraction(browser, name, saved, opened);
 						} finally {
 							await opened.context.close();
 						}
@@ -306,66 +363,14 @@ for (const browserType of [chromium, webkit])
 
 		test('the page fetches the same modules whether or not a value is saved', async () => {
 			for (const name of covered) {
-				const saved = await open(browser, name, 'night', profiles[0]!);
-				const unsaved = await open(browser, name, undefined, profiles[0]!);
-				expect(saved.fetched).toEqual(unsaved.fetched);
-				await saved.context.close();
-				await unsaved.context.close();
+				const fetched = async (saved?: string) => {
+					const opened = await open(browser, name, saved, profiles[0]!);
+					await opened.context.close();
+					return opened.fetched;
+				};
+				expect(fetchedBy.get(`${name} night`) ?? (await fetched('night'))).toEqual(await fetched());
 			}
 		}, 120_000);
-
-		test('the first interaction finds the page as a render for the saved value leaves it', async () => {
-			for (const name of covered)
-				for (const saved of ['night', 'dusk']) {
-					const opened = await open(browser, name, saved, profiles[0]!);
-					const { page } = opened;
-					try {
-						const first = saved === 'day' ? 'night' : 'day';
-						const [afterOne, afterTwo] = [await reference(browser, name, first), await reference(browser, name, first === 'day' ? 'night' : 'day')];
-						const read = page.locator('[data-read]');
-						if ((await read.count()) > 0) {
-							// Every element stays the same object, and nothing but the output is written.
-							await page.evaluate(() => {
-								const scope = window as unknown as { __before: Element[]; __writes: string[] };
-								scope.__before = [...document.querySelector('main')!.querySelectorAll('*')];
-								scope.__writes = [];
-								new MutationObserver((records) => {
-									for (const record of records)
-										if (!(record.target as Element).closest?.('[data-seen]') && !record.target.parentElement?.closest('[data-seen]'))
-											scope.__writes.push(`${record.type} ${record.target.nodeName} ${record.attributeName ?? ''}`);
-								}).observe(document.querySelector('main')!, { subtree: true, childList: true, attributes: true, characterData: true });
-							});
-							await read.click();
-							await expect.poll(() => page.locator('[data-seen]').textContent()).toBe(saved);
-							expect(
-								await page.evaluate(() => {
-									const scope = window as unknown as { __before: Element[]; __writes: string[] };
-									return { replaced: scope.__before.filter((element) => !element.isConnected).length, writes: scope.__writes };
-								}),
-							).toEqual({ replaced: 0, writes: [] });
-						}
-						await page.locator('[data-toggle]').first().click();
-						await expect.poll(() => dom(page)).toBe(afterOne.dom);
-						await page.locator('[data-toggle]').first().click();
-						await expect.poll(() => dom(page)).toBe(afterTwo.dom);
-						expect(await page.evaluate(() => [localStorage.getItem('mode'), document.documentElement.getAttribute('data-mode')])).toEqual([
-							first === 'day' ? 'night' : 'day',
-							first === 'day' ? 'night' : 'day',
-						]);
-						expect(opened.errors).toEqual([]);
-						// Away and back: the page opens again on the value the visit saved last.
-						await page.goto(`${proxy.origin}/pre/plain`, { waitUntil: 'load' });
-						await page.evaluate(() => ((window as unknown as { __frames: string[] }).__frames.length = 0));
-						await page.goto(`${proxy.origin}/pre/${name}`, { waitUntil: 'load' });
-						await expect.poll(() => dom(page)).toBe(afterTwo.dom);
-						const frames = (await page.evaluate(() => (window as unknown as { __frames: string[] }).__frames)).filter(Boolean);
-						const startOf = await reference(browser, name, 'day');
-						expect(frames.filter((frame) => showsStart(frame, startOf.shown, afterTwo.shown))).toEqual([]);
-					} finally {
-						await opened.context.close();
-					}
-				}
-		}, 240_000);
 
 		test("a saved value that names one of Object's own members is left to the wake and still ends right", async () => {
 			const opened = await open(browser, 'values', 'constructor', profiles[0]!);
@@ -376,6 +381,24 @@ for (const browserType of [chromium, webkit])
 				expect(opened.errors).toEqual([]);
 			} finally {
 				await opened.context.close();
+			}
+		}, 60_000);
+
+		test('a menu and a tick box that show the saved value still show it after a reload', async () => {
+			const { context, page, errors } = await open(browser, 'menu', 'night', profiles[0]!);
+			try {
+				const shown = () =>
+					page.evaluate(() => [document.querySelector('select')!.value, document.querySelector('input')!.checked, localStorage.getItem('mode')]);
+				expect(await shown()).toEqual(['night', true, 'night']);
+				await page.reload({ waitUntil: 'load' });
+				await page.evaluate(() => new Promise((done) => setTimeout(() => requestAnimationFrame(done), 100)));
+				expect(await shown()).toEqual(['night', true, 'night']);
+				await page.locator('[data-read]').click();
+				await expect.poll(() => page.locator('[data-seen]').textContent()).toBe('night');
+				expect(await shown()).toEqual(['night', true, 'night']);
+				expect(errors).toEqual([]);
+			} finally {
+				await context.close();
 			}
 		}, 60_000);
 

@@ -46,7 +46,7 @@ function instanceRegistrations(
 ): Array<{ edgeId: string; instancePath: string; guarded: boolean }> {
 	const key = JSON.stringify(MARKLESS_WIDGET_INSTANCE_KEY);
 	const pattern = new RegExp(
-		`case "(component-edge:\\d+)":\\{(if\\(marklessSsr(?:Placed)?WidgetRoots\\(.*?\\)\\.length\\))?marklessSsrSeeds\\.set\\(${key},marklessSsrIdPrefix\\+([^+]*)\\+`,
+		`case "(component-edge:\\d+)":\\{(if\\(marklessSsr(?:Placed)?WidgetRoots\\(.*?\\)\\.length\\))?marklessSsrSeeds\\.set\\(${key},\\(marklessSsrRenderContext\\?\\.instancePath\\?\\?''\\)\\+([^+]*)\\+`,
 		'g',
 	);
 	return [...seedChild.matchAll(pattern)].map((match) => ({
@@ -252,7 +252,10 @@ test('a part with no rooted instance refuses loudly rather than minting a stray 
 		// The per-FAMILY token is asked first now, because one element can carry
 		// handles from two widget instances; the plain key is the fallback, and
 		// neither answering is still the loud refusal.
-		`${JSON.stringify(MARKLESS_WIDGET_INSTANCE_KEY)}+'|'+marklessResidue.handleGraphNodeId.slice(0,marklessResidue.handleGraphNodeId.lastIndexOf('/')))??marklessSsrRenderStateValues.get(${JSON.stringify(MARKLESS_WIDGET_INSTANCE_KEY)}))??(()=>{throw new Error('MARKLESS_ELEMENT_HANDLE_WIDGET_INSTANCE_MISSING: '`,
+		`${JSON.stringify(MARKLESS_WIDGET_INSTANCE_KEY)}+'|'+marklessHandle.slice(0,marklessHandle.lastIndexOf('/')))??marklessSsrRenderStateValues.get(${JSON.stringify(MARKLESS_WIDGET_INSTANCE_KEY)}));`,
+	);
+	expect(source).toContain(
+		`(marklessToken??(()=>{throw new Error('MARKLESS_ELEMENT_HANDLE_WIDGET_INSTANCE_MISSING: '`,
 	);
 });
 

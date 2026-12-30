@@ -5744,6 +5744,7 @@ export function createNativeViewPayload(
 			hostNodeId: behavior.hostNodeId,
 			hasSyncPolicyCandidate: false,
 			handlerSpan: behavior.functionSpan,
+			...(behavior.functionDefinitionSpans ? { handlerDefinitionSpans: behavior.functionDefinitionSpans } : {}),
 			...(behavior.catchResets ? { handlerCatchResets: behavior.catchResets } : {}),
 		};
 		if (!behavior.cleanupStatements) cleanupsUnwritten.add(`${id}/cleanup`);

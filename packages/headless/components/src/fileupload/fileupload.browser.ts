@@ -38,6 +38,9 @@ function fieldNames(side?: string) {
 	return [...(el<HTMLInputElement>(testid).files ?? [])].map((one) => one.name);
 }
 
+// A drop fills the field first; the row with the remove button is drawn some milliseconds later.
+const rowsShown = (files: string[]) => expect.poll(() => names()).toEqual(files);
+
 // The first two rows are the cold ones: on a freshly resumed served document the
 // first gesture is also the one that pays for the handler module import, so both
 // the browser's user-activation window and the event's own dataTransfer have to
@@ -180,7 +183,7 @@ test('CSR: the field carries the dropped file', async () => {
 test('CSR: removing the last file takes its row off the page', async () => {
 	await render(Basic);
 	dropOn(el('droparea'), fileOf('notes.txt'));
-	await expect.poll(() => fieldNames()).toEqual(['notes.txt']);
+	await rowsShown(['notes.txt']);
 	el<HTMLButtonElement>('itemclose').click();
 	await expect.poll(() => names()).toEqual([]);
 });
@@ -188,7 +191,7 @@ test('CSR: removing the last file takes its row off the page', async () => {
 test('CSR: removing a file empties the field it would have submitted', async () => {
 	await render(Basic);
 	dropOn(el('droparea'), fileOf('notes.txt'));
-	await expect.poll(() => fieldNames()).toEqual(['notes.txt']);
+	await rowsShown(['notes.txt']);
 	el<HTMLButtonElement>('itemclose').click();
 	await expect.poll(() => fieldNames()).toEqual([]);
 });
@@ -236,7 +239,7 @@ test('CSR: a remove button takes off its own row and leaves the rest', async () 
 test('CSR: a remove takes its own file off the field and leaves the rest', async () => {
 	await render(Multiple);
 	dropOn(el('droparea'), fileOf('a.txt'), fileOf('b.txt'), fileOf('c.txt'));
-	await expect.poll(() => fieldNames()).toEqual(['a.txt', 'b.txt', 'c.txt']);
+	await rowsShown(['a.txt', 'b.txt', 'c.txt']);
 	(page.getByTestId('itemclose').elements()[1] as HTMLButtonElement).click();
 	await expect.poll(() => fieldNames()).toEqual(['a.txt', 'c.txt']);
 });

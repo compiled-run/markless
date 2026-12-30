@@ -1,4 +1,4 @@
-import type { ProtocolViewPayload } from '@markless/serializer';
+import { isDomPropertyBinding, type ProtocolViewPayload } from '@markless/serializer';
 import { limitsBeforeValue } from '../ast/tsrx.ts';
 import { isEventAttribute, normalizeEventName } from '../ast/events.ts';
 import type {
@@ -10,7 +10,7 @@ import type {
 	SemanticGraphArtifact,
 	SymbolResolverInput,
 } from '../artifacts.ts';
-import { isDomPropertyBindingName } from './semantic-graph/collect-elements.ts';
+import { componentEdgeHostSegment } from '../component-edge-instance.ts';
 
 /**
  * Owned by the `protocol-view` pass; the `symbol-resolver` pass reads the same
@@ -32,7 +32,7 @@ import { isDomPropertyBindingName } from './semantic-graph/collect-elements.ts';
  * passed only static props emits nothing at all.
  */
 // The module's view serves every component in it, so composition keeps a forwarded record only where its edge rendered, and drops this field.
-type StatedByEdge<T> = T & { readonly componentEdgeId: string };
+type StatedByEdge<T> = T & { readonly componentEdgeId: string; readonly late?: true };
 
 export function forwardedSpreadViewRecords(input: ProtocolViewPayloadInput): {
 	readonly locators: ReadonlyArray<StatedByEdge<ProtocolViewPayload['locators'][number]>>;
@@ -60,6 +60,7 @@ export function forwardedSpreadViewRecords(input: ProtocolViewPayloadInput): {
 
 	for (const { hostNodeId, edge, spread } of spreadHostsByEdge(input)) {
 		const before = events.length + elementHandles.length + domUpdates.length;
+		const stated = { componentEdgeId: edge.id, ...(spread.late ? { late: true as const } : {}) };
 		for (const prop of limitsBeforeValue(edge.props, (prop) => prop.name)) {
 			if (spread.destructuredNames.includes(prop.name)) continue;
 			if (
@@ -73,7 +74,7 @@ export function forwardedSpreadViewRecords(input: ProtocolViewPayloadInput): {
 					hostNodeId,
 					handleId: prop.graphNodeId,
 					name: prop.source,
-					componentEdgeId: edge.id,
+					...stated,
 				});
 				continue;
 			}
@@ -88,12 +89,18 @@ export function forwardedSpreadViewRecords(input: ProtocolViewPayloadInput): {
 					hostNodeId,
 					eventName: normalizeEventName(prop.name),
 					symbolIds: [symbolId],
-					componentEdgeId: edge.id,
+					...stated,
 					// Without this the consumer's preventDefault waits for the lazy
 					// callback symbol, which lands after the native default action:
 					// a forwarded onSubmit navigates the page.
 					...(prop.syncPolicy ? { syncPolicy: prop.syncPolicy } : {}),
 					...(prop.fieldReads ? { fieldReads: prop.fieldReads } : {}),
+					// The input may be a tick box, by its own type or by one among these props, and a press of it is not made again.
+					...(spread.tagName === 'input' && normalizeEventName(prop.name) === 'click'
+						? { refill: false }
+						: prop.refill === undefined
+							? {}
+							: { refill: prop.refill }),
 				});
 				continue;
 			}
@@ -103,7 +110,7 @@ export function forwardedSpreadViewRecords(input: ProtocolViewPayloadInput): {
 			domUpdates.push({
 				...update,
 				...(symbolId ? { symbolId } : {}),
-				componentEdgeId: edge.id,
+				...stated,
 			});
 		}
 		// Composition keeps a parent record only for a host the parent's own
@@ -181,7 +188,7 @@ function forwardedAttributeUpdate(
 			? { kind: 'class', ...(composesClass ? { leadingClass: spread.leadingClass } : {}) }
 			: prop.name === 'style'
 				? { kind: 'style' }
-				: { kind: isDomPropertyBindingName(prop.name) ? 'property' : 'attribute', name: prop.name };
+				: { kind: isDomPropertyBinding(prop.name, spread.tagName) ? 'property' : 'attribute', name: prop.name };
 	return {
 		hostNodeId,
 		source: prop.source,
@@ -211,13 +218,12 @@ function spreadHostsByEdge(input: ForwardedSpreadInput): ReadonlyArray<{
 	const semanticGraph = input.semanticGraph;
 	if (!semanticGraph) return [];
 	return semanticGraph.components.flatMap((component) => {
-		// The edge order the composition seam numbers `c0:`, `c1:`, ... from.
 		const edges = semanticGraph.componentEdges.filter(
 			(edge) => edge.parentComponentName === component.name,
 		);
-		return edges.flatMap((edge, index) =>
+		return edges.flatMap((edge) =>
 			childSpreadHosts(input, edge).map((spread) => ({
-				hostNodeId: `c${index}:${spread.hostNodeId}`,
+				hostNodeId: componentEdgeHostSegment(edge, semanticGraph.componentEdges) + spread.hostNodeId,
 				edge,
 				spread,
 			})),

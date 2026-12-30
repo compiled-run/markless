@@ -1,4 +1,5 @@
 import { componentCatchErrorNames } from './boundary-runner.ts';
+import { servedSnapshotsExpression } from './served-reads.ts';
 import { parseModule } from '../../js-ast.ts';
 import { authoredPlace, componentPlace, definitionPlace } from './authored-place.ts';
 import { stripAuthoredExpression, stripAuthoredStatements } from './authored-strip.ts';
@@ -6,7 +7,7 @@ import {
 	protocolElementHandleReadId,
 	type ProtocolBranchIdrefSite,
 } from '@markless/serializer/protocol';
-import type { PublicRenderModuleInput, SemanticMarkupChunk } from '../../artifacts.ts';
+import type { ElementOwnId, PublicRenderModuleInput, SemanticMarkupChunk } from '../../artifacts.ts';
 import {
 	collectSsrAsyncRunnerDefinitions,
 	collectSsrAsyncRunners,
@@ -19,12 +20,13 @@ import {
 	componentSeedCellIndexes,
 	computedDependencyEdges,
 	payloadServedComputedGraphNodeIds,
+	servedDeriveGraphNodeIds,
 	servedIfDurableGraphNodeIds,
 	foreignSharedComputedScope,
 	orderComputedDerives,
 	rowScopedEdgeIds,
 } from './derive-set.ts';
-import { renderBodyLines } from './render-body.ts';
+import { type BodySharedComputed, renderBodyLines } from './render-body.ts';
 import {
 	armScopedSeedRefsUnder,
 	componentSharedSeeds,
@@ -54,12 +56,13 @@ import {
 import { emitCatalogHelperImports, stateRuntimeImports } from './runtime-helpers.ts';
 import {
 	emitSameModuleSsrComponents,
+	sameModuleSsrBindingLines,
 	sameModuleSsrComponentNames,
-	selfComposedSsrBindingLines,
 	ssrComponentFunctionName,
 } from './same-module.ts';
 import {
 	callbackSymbolIds,
+	componentEdgeHostSegment,
 	componentEdgeInstanceSegment,
 	componentEdgesFor,
 	componentReferenceKey,
@@ -84,6 +87,7 @@ import {
 	rendersTryInRows,
 	spreadsAttributes,
 	moduleScopeDeclarations,
+	sharedPageNodes,
 } from './shared.ts';
 import { ssrComposeStateExpression } from './prop-cell-seed.ts';
 import { rowValueChildren } from './row-values.ts';
@@ -96,6 +100,8 @@ import {
 	deferredRosterCountCases,
 	branchArmIndexSource,
 	elementHandleIdReadCase,
+	elementOwnIds,
+	ownIdReadSource,
 	elementHandleIdSources,
 	hasElementHandleIdList,
 	hasSharedElementHandle,
@@ -110,10 +116,25 @@ import {
 	sharedInstancePreludeLines,
 } from './residue-reader.ts';
 import { createResidueDependencyReader, residueReferences } from './residue-dependencies.ts';
-import { collectSsrPropEvents } from './component-wiring.ts';
+import { collectSsrPropEvents, composerCallbackNames } from './component-wiring.ts';
 import { boundSymbolsForEdge, componentEdgeGraphRoutes } from './component-wiring.ts';
+import { collectOwnIds } from '../semantic-graph/own-ids.ts';
 import type { ComponentEdge, PublicRenderRoot } from './types.ts';
-import { asyncComputedGraphNodeIds } from '../../artifact-helpers/graph-paths.ts';
+import { asyncComputedGraphNodeIds, asyncPartNamed } from '../../artifact-helpers/graph-paths.ts';
+
+const ssrPathRead = (graphNodeId: string, path: ReadonlyArray<string>): string =>
+	`marklessSsrReadPublicPath(marklessSsrRenderStateValues.get(${JSON.stringify(graphNodeId)}),${JSON.stringify(path)})`;
+
+/**
+ * Files one handle's element for the widget now open. The first word on it stays:
+ * the ids a widget's parts were given are filed ahead of the plain `true`, and a
+ * part that holds others files them all again.
+ */
+const fileElementHandleSource = (value: string): string =>
+	`{const marklessSsrKey=${elementBoundKeySource(
+		widgetInstanceReadSource((key) => `marklessSsrSeeds.get(${key})`)('marklessSsrHandle'),
+		'marklessSsrHandle',
+	)};marklessSsrSeeds.has(marklessSsrKey)||marklessSsrSeeds.set(marklessSsrKey,${value});}`;
 
 /**
  * The minted id for one handle, as an expression usable anywhere this module's
@@ -121,13 +142,18 @@ import { asyncComputedGraphNodeIds } from '../../artifact-helpers/graph-paths.ts
  * than respelling the mint, because the element carrying the id and the IDREF
  * naming it must never be able to disagree about how it is spelled.
  */
-function elementHandleIdSource(handleGraphNodeId: string): string {
+function elementHandleIdSource(
+	handleGraphNodeId: string,
+	ownIds: ReadonlyMap<string, ElementOwnId>,
+): string {
+	const ownId = ownIds.get(handleGraphNodeId);
 	const readCase = elementHandleIdReadCase({
 		idPrefixSource: 'marklessSsrIdPrefix',
 		idScopeSource: "(marklessSsrRenderContext?.elementIdScope??'')",
 		widgetInstanceRead: hasSharedElementHandle([handleGraphNodeId])
 			? widgetInstanceReadSource((key) => `marklessSsrRenderStateValues.get(${key})`)
 			: null,
+		...ownIdReadSource(new Map(ownId ? [[handleGraphNodeId, ownId]] : []), [handleGraphNodeId], ssrPathRead),
 	});
 	return `(marklessResidue=>{${readCase}})({kind:'element-handle-id',handleGraphNodeId:${JSON.stringify(handleGraphNodeId)}})`;
 }
@@ -210,10 +236,11 @@ function branchArmHandleResolution(
 	if (handles.size === 0) return '';
 	const sites = idrefSitesNaming(chunks, handles);
 	if (sites.length === 0 && !namedByAlwaysWrittenIdref(chunks, handles)) return '';
+	const ownIds = elementOwnIds(chunks);
 	const ids = [...handles.keys()]
 		.map(
 			(handle) =>
-				`${JSON.stringify(protocolElementHandleReadId(handle))}:${elementHandleIdSource(handle)}`,
+				`${JSON.stringify(protocolElementHandleReadId(handle))}:${elementHandleIdSource(handle, ownIds)}`,
 		)
 		.join(',');
 	const siteSources = sites
@@ -293,9 +320,13 @@ function responseStatementLines(input: PublicRenderModuleInput, componentName: s
 			},
 		);
 		const locals = statement.asyncGraphNodeIds.map((graphNodeId) => names.get(graphNodeId)).join(', ');
+		const parts = (statement.asyncParts ?? []).map(
+			({ name, graphNodeId, path }) =>
+				`const ${name} = marklessSsrReadPublicPath(${names.get(graphNodeId)}, ${JSON.stringify(path)}); `,
+		);
 		return [
 			`{ const marklessSsrSettled = await marklessSsrSettledValues(marklessSsrAsyncSnapshots, ${JSON.stringify(statement.asyncGraphNodeIds)}, marklessSsrRenderContext, marklessSsrAsyncRunnerDefinitions, marklessSsrAsyncRuns);`,
-			`if (marklessSsrSettled) { const [${locals}] = marklessSsrSettled; ${source} } }`,
+			`if (marklessSsrSettled) { const [${locals}] = marklessSsrSettled; ${parts.join('')}${source} } }`,
 		];
 	});
 }
@@ -334,7 +365,7 @@ export function emitPublicSsrRenderModule(
 	const hostLocators = staticHostLocators(input);
 	const propEvents = collectSsrPropEvents(
 		rootInfo.root,
-		rootInfo.propNames,
+		composerCallbackNames(rootInfo.propNames, rootInfo.componentName, input.semanticGraph.componentEdges),
 		input.source.source,
 		hostLocators,
 		input.semanticGraph.events.filter((event) =>
@@ -346,9 +377,16 @@ export function emitPublicSsrRenderModule(
 	const remapsGraphProps = hasPropDependentComputed(input);
 	const rootDataLines = emitSsrDataLines(input, rootInfo.componentName, references);
 	const dataRenderLines = rootDataLines.render;
+	const functionNames = new Map([
+		[rootInfo.componentName, 'marklessRenderSsr'],
+		...sameModuleSsrComponentNames(
+			input,
+			parseModule(input.source.source, input.source.filename),
+			rootInfo.componentName,
+		).map((name): [string, string] => [name, ssrComponentFunctionName(name)]),
+	]);
 	const sameModuleComponents = emitSameModuleSsrComponents(
 		input,
-		references,
 		rootInfo.componentName,
 		(componentName) => emitSsrDataLines(input, componentName, references),
 	);
@@ -372,7 +410,13 @@ export function emitPublicSsrRenderModule(
 		// (T107): renderToStream threads it through child renders and async
 		// runners. Omitted = exact blocking behavior.
 		'async function marklessRenderSsr(marklessSsrProps = {}, marklessSsrRenderContext) {',
-		destructureProps(rootInfo.propNames, rootInfo.component, input.source.source, input.source.filename),
+		destructureProps(
+			rootInfo.propNames,
+			rootInfo.component,
+			input.source.source,
+			input.source.filename,
+			input.semanticGraph.callbackTests?.[rootInfo.componentName],
+		),
 		...sharedSeedPassLines(
 			componentSharedSeeds(input, rootInfo.componentName),
 			'marklessSsrStateValues',
@@ -426,7 +470,7 @@ export function emitPublicSsrRenderModule(
 		`	const marklessSsrState = ${ssrComposeStateExpression(input, rootInfo.component, rootInfo.componentName)};`,
 		'	return {',
 		'		html: marklessSsrHtml,',
-		'		state: marklessSsrAttachSnapshots(marklessSsrState, marklessSsrAsyncSnapshots),',
+		`		state: marklessSsrAttachSnapshots(marklessSsrState, ${servedSnapshotsExpression(input, rootInfo.componentName, 'marklessSsrAsyncSnapshots')}),`,
 		'		view: { ...marklessSsrComposition.view, branches: marklessSsrMergeBranches(marklessSsrComposition.view.branches, marklessSsrBranches) },',
 		...(streamsArms ? ['		servedBranches: marklessSsrBranches,'] : []),
 		'		elementCount: marklessSsrComposition.elementCount,',
@@ -463,21 +507,9 @@ export function emitPublicSsrRenderModule(
 			'marklessRenderSsr',
 			rootDataLines.importedChildSurfaceArgs,
 		),
-		...childrenWidgetRootMarkerLines(input, references, [
-			[rootInfo.componentName, 'marklessRenderSsr'],
-			...sameModuleSsrComponentNames(
-				input,
-				parseModule(input.source.source, input.source.filename),
-				rootInfo.componentName,
-			).map((name) => [name, ssrComponentFunctionName(name)] as [string, string]),
-		]),
+		...childrenWidgetRootMarkerLines(input, references, functionNames),
 		'',
 	];
-	const selfBindings = selfComposedSsrBindingLines(
-		references,
-		rootInfo.componentName,
-		'marklessRenderSsr',
-	);
 	const bodySource = body
 		.filter((part): part is string => part !== null && part !== '')
 		.join('\n')
@@ -532,14 +564,17 @@ export function emitPublicSsrRenderModule(
 					'marklessSsrChildInstancePath',
 					'marklessSsrWidgetBoundary',
 					// Keep the emitted SSR helper distinct from authored bindings.
-					'marklessSsrComposeState',
 					'marklessSsrRemapGraphOutput',
-					'marklessSsrSeedPropCells',
 					'marklessSsrComposeView',
 					'marklessSsrHandedDown',
 					'marklessSsrPrefixAnchorHtml',
 				],
 			},
+			{
+				module: 'ssr-compose',
+				names: ['marklessSetByComponent', 'marklessSsrServeAgain', 'marklessSsrComposeState', 'marklessSsrSeedPropCells'],
+			},
+			{ module: 'ssr-served', names: ['marklessSsrServedSnapshots'] },
 			stateRuntimeImports,
 			{
 				module: 'html',
@@ -559,8 +594,8 @@ export function emitPublicSsrRenderModule(
 		]),
 		...moduleScope,
 		...foreignScope.declarations,
+		...sameModuleSsrBindingLines(references, functionNames),
 		...sameModuleComponents,
-		...selfBindings,
 		placedBody,
 	]
 		.filter((part): part is string => part !== null && part !== '')
@@ -657,13 +692,12 @@ function childrenWidgetRootMarkerLines(
 		readonly importSource?: string;
 		readonly localName: string;
 	}>,
-	components: ReadonlyArray<readonly [string, string]>,
+	functionNames: ReadonlyMap<string, string>,
 ): string[] {
 	const referenceByName = new Map(
 		references.map((entry) => [componentReferenceKey(entry.componentName, entry.importSource), entry.localName]),
 	);
 	const edgeById = new Map(input.semanticGraph.componentEdges.map((edge) => [edge.id, edge]));
-	const functionNames = new Map(components);
 	// A marker asks the ones of the components it places its children in, so those are written first.
 	const ordered = new Set<string>();
 	const order = (componentName: string, within: ReadonlyArray<string>) => {
@@ -675,7 +709,7 @@ function childrenWidgetRootMarkerLines(
 		}
 		ordered.add(componentName);
 	};
-	for (const [componentName] of components) order(componentName, []);
+	for (const componentName of functionNames.keys()) order(componentName, []);
 	return [...ordered].flatMap((componentName) => {
 		const functionName = functionNames.get(componentName)!;
 		const chain = childrenProjectionChain(input.renderData.chunks, componentName, (edgeId) =>
@@ -727,7 +761,7 @@ export type SsrDataLines = {
 	 * is evaluated where it is declared, which is before the render lines run, so
 	 * these have to be emitted inside the body instead of with the render lines.
 	 */
-	readonly bodySharedComputed: string[];
+	readonly bodySharedComputed: BodySharedComputed;
 	/** The composed children-root child surfaces, for this component's widget-root marker. */
 	readonly composedRootSurfaceArgs: string[];
 	/** The imported child surfaces, for this component's element()-handle marker. */
@@ -753,7 +787,7 @@ export function ssrSeedForwardBlockLines(
 	valuesName: string,
 	payloadStateExpression: string,
 	seedForward: ReadonlyArray<string>,
-	bodySharedComputed: ReadonlyArray<string> = [],
+	bodySharedComputed?: BodySharedComputed,
 ): string[] {
 	if (seedForward.length === 0) return [];
 	return [
@@ -820,17 +854,17 @@ function outerRowNameAliasLines(
 	);
 }
 
-// An authored residue that reads an async value, or a computed over one, runs once its @try has settled the value into the map.
+// An authored residue, test or list that reads an async value, or a computed over one, runs once its @try has settled the value into the map.
 function asyncValueLocalLines(
 	input: PublicRenderModuleInput,
 	componentName: string,
-	residueSources: ReadonlyArray<string>,
+	sources: ReadonlyArray<string>,
 	taken: ReadonlyArray<string>,
 ): string[] {
-	if (residueSources.length === 0) return [];
+	if (sources.length === 0) return [];
 	const readDependencies = createResidueDependencyReader();
-	const read = residueSources.map((source) => readDependencies(source, 'expression'));
-	return input.semanticGraph.graphBindings.flatMap((binding) =>
+	const read = sources.map((source) => readDependencies(source, 'expression'));
+	const values = input.semanticGraph.graphBindings.flatMap((binding) =>
 		binding.kind === 'computed' &&
 		(binding.async === true || binding.asyncCapable === true) &&
 		!taken.includes(binding.name) &&
@@ -841,6 +875,21 @@ function asyncValueLocalLines(
 				]
 			: [],
 	);
+	const names = new Map<string, string>();
+	const twice = new Set<string>();
+	for (const { name, target, componentName: owner, sharedDefinitionId } of input.semanticGraph.aliases) {
+		if (owner !== componentName || sharedDefinitionId !== undefined || taken.includes(name)) continue;
+		if ((names.get(name) ?? target) !== target) twice.add(name);
+		names.set(name, target);
+	}
+	// A name that stands for two values in two places is left as it is.
+	const parts = [...names.keys()].flatMap((name) => {
+		if (twice.has(name) || ownedGraphBinding(input, componentName, name)) return [];
+		if (!read.some((dependencies) => residueReferences(dependencies, name))) return [];
+		const part = asyncPartNamed(input.semanticGraph, name, componentName);
+		return part ? [`const ${name}=${ssrPathRead(part.binding.id, part.path)};`] : [];
+	});
+	return [...values, ...parts];
 }
 
 function ownedGraphBinding(input: PublicRenderModuleInput, componentName: string, name: string) {
@@ -895,9 +944,10 @@ function emitSsrDataLines(
 	// the compiler could not reduce to one graph read is authored in the same
 	// scope and may spell shared instances the markup never mentions. Same union
 	// the client reader takes, so one component scope is spelled one way.
-	const preludeText = [
+	const evaluatedSources = [
 		...new Set([...residueSources, ...renderDecisionSources(input, componentName)]),
-	].join('\n');
+	];
+	const preludeText = evaluatedSources.join('\n');
 	// A row variable named like the rejection takes the name, as the client residue reader already decides.
 	const errorNames = componentCatchErrorNames(input.semanticGraph, componentName).filter(
 		(name) => !rowNames.some((binding) => binding.name === name),
@@ -905,7 +955,7 @@ function emitSsrDataLines(
 	const localLines = [
 		...repeatLocalLines(input, componentName, repeats, rowNames),
 		...errorNames.map((name) => `const ${name}=marklessSsrDataContext.asyncError;`),
-		...asyncValueLocalLines(input, componentName, residueSources, [
+		...asyncValueLocalLines(input, componentName, evaluatedSources, [
 			...rowNames.map((binding) => binding.name),
 			...errorNames,
 		]),
@@ -975,6 +1025,8 @@ function emitSsrDataLines(
 			return arm?.readable ? [{ ...entry, armSource: arm.source }] : [];
 		}),
 	);
+	const ownIds = elementOwnIds(chunks);
+	const ownIdFacts = collectOwnIds(input.semanticGraph, input.source.importedModuleInterfaces);
 	const mintCase =
 		handleIds.length > 0
 			? elementHandleIdReadCase({
@@ -983,7 +1035,9 @@ function emitSsrDataLines(
 					widgetInstanceRead: hasSharedElementHandle(handleIds)
 						? widgetInstanceReadSource((key) => `marklessSsrRenderStateValues.get(${key})`)
 						: null,
+					sharedOnly: handleIds.every((handle) => handle.startsWith('shared:')),
 					boundRead: (key) => `marklessSsrRenderStateValues.get(${key})`,
+					...ownIdReadSource(ownIds, handleIds, ssrPathRead),
 					...(armBoundRead ? { armBoundRead } : {}),
 					...(hasElementHandleIdList(chunks) ? { lists: true } : {}),
 				})
@@ -1129,6 +1183,7 @@ function emitSsrDataLines(
 	// One seed block per edge, keyed by edge id, so the widget root's case can run
 	// its parts' seeds too. An edge nobody projects never reaches an emitted case.
 	const seedBlockByEdgeId = new Map<string, string>();
+	const ownIdBlockByEdgeId = new Map<string, string>();
 	const projectionChunkByEdgeId = new Map<string, string>();
 	// A widget root placed with no projection still needs its instance token and
 	// its handle roster before it renders; it has no projected parts to seed.
@@ -1220,10 +1275,10 @@ function emitSsrDataLines(
 			? `marklessSsrWidgetPlaces(marklessSsrRenderContext,[${places.reverse().join(',')}])`
 			: 'marklessSsrRenderContext';
 	};
-	const childCases = edges.flatMap((edge, index) => {
+	const childCases = edges.flatMap((edge) => {
 		const component = referenceByName.get(edgeReferenceKey(edge));
 		if (!component) return [];
-		const props = edge.props.flatMap((prop) => {
+		const propSource = (prop: (typeof edge.props)[number]): string[] => {
 			if (prop.kind === 'callback') return [];
 			if (prop.kind === 'spread')
 				return [`...marklessSsrSpreadProps(marklessSsrReadPublicPath(marklessSsrRenderStateValues.get(${JSON.stringify(prop.graphNodeId)}),${JSON.stringify(prop.path)}),${JSON.stringify(prop.excludeNames)})`];
@@ -1235,7 +1290,7 @@ function emitSsrDataLines(
 			// handle itself, which stringifies to an IDREF naming nothing.
 			if (prop.kind === 'element-handle-id')
 				return [
-					`${objectPropertyName(prop.name)}:${elementHandleIdSource(prop.graphNodeId)}`,
+					`${objectPropertyName(prop.name)}:${elementHandleIdSource(prop.graphNodeId, ownIds)}`,
 				];
 			return prop.source
 				? [
@@ -1246,7 +1301,8 @@ function emitSsrDataLines(
 						})})`,
 					]
 				: [];
-		});
+		};
+		const props = edge.props.flatMap(propSource);
 		const projectionChunkId = chunks.flatMap((chunk) =>
 			chunk.slots.flatMap((slot) =>
 				slot.kind === 'child-component' &&
@@ -1259,7 +1315,12 @@ function emitSsrDataLines(
 		const hasProjection = projectionChunkId !== undefined;
 		const callbackEntries = edge.props.flatMap((prop) => {
 			const symbolId = callbacks.get(`${edge.id}:${prop.name}`);
-			if (symbolId) return [`${JSON.stringify(prop.name)}:${JSON.stringify(symbolId)}`];
+			// One written to hand on a received callback stands for none when none was received.
+			const given =
+				prop.kind === 'callback' && prop.relays
+					? `marklessSsrCallbackSymbol(marklessSsrProps,${JSON.stringify([prop.relays])})&&`
+					: '';
+			if (symbolId) return [`${JSON.stringify(prop.name)}:${given}${JSON.stringify(symbolId)}`];
 			if (prop.kind !== 'graph-reference') return [];
 			if (prop.graphNodeId === 'prop:props')
 				return [
@@ -1292,7 +1353,7 @@ function emitSsrDataLines(
 				seedProps.push(`${PROJECTION_PROP_NAME}:${JSON.stringify(staticChildren)}`);
 		}
 		const child = {
-			hostPrefix: `c${index}:`,
+			hostPrefix: componentEdgeHostSegment(edge, input.semanticGraph.componentEdges),
 			symbolPrefix: componentEdgeInstanceSegment(edge, input.semanticGraph.componentEdges),
 			graphProps: componentEdgeGraphRoutes(
 				edge,
@@ -1321,10 +1382,28 @@ function emitSsrDataLines(
 			: componentSharedSeeds(input, edge.childComponentName).length > 0
 				? `await ${childSurface}?.renderSsr?.(marklessSsrChildProps,{...marklessSsrRenderContext,marklessSharedSeeds:marklessSsrSeeds});`
 				: '';
-		if (seedCall)
-			seedBlockByEdgeId.set(
+		const seedBlock = (lines: string, given = seedProps) => `{const marklessSsrChildProps={${given.join(',')}};${lines}}`;
+		if (seedCall) seedBlockByEdgeId.set(edge.id, seedBlock(seedCall));
+		const edgeOwnIds = ownIdFacts.ofEdge(edge);
+		if (edgeOwnIds.length > 0)
+			ownIdBlockByEdgeId.set(
 				edge.id,
-				`{const marklessSsrChildProps={${seedProps.join(',')}};${seedCall}}`,
+				seedBlock(
+					`for(const [marklessSsrHandle,marklessSsrOwnId] of [${edgeOwnIds
+						.map(
+							([handle, from]) =>
+								`[${JSON.stringify(handle)},${
+									typeof from === 'string'
+										? JSON.stringify(from)
+										: `marklessSsrReadPublicPath(marklessSsrChildProps,${JSON.stringify(from)})`
+								}]`,
+						)
+						.join(',')}])if(marklessSsrOwnId)${fileElementHandleSource('marklessSsrOwnId')}`,
+					// Only what the ids are read from: a block that is still closed files them too, and the rest may need it open.
+					edge.props
+						.filter((prop) => prop.kind === 'spread' || edgeOwnIds.some(([, from]) => typeof from !== 'string' && from[0] === prop.name))
+						.flatMap(propSource),
+				),
 			);
 		// Static registration before descent: the widget root's instance token
 		// is written into the seed map the parts placed inside it read, so a
@@ -1340,7 +1419,7 @@ function emitSsrDataLines(
 			const surfaceArgs = childSurfaceArgsByEdgeId.get(edge.id) ?? `${component},undefined`;
 			const registerInstance = `marklessSsrSeeds.set(${JSON.stringify(
 				MARKLESS_WIDGET_INSTANCE_KEY,
-			)},marklessSsrIdPrefix+${
+			)},(marklessSsrRenderContext?.instancePath??'')+${
 				// A widget rooted per row is one instance per row, so the token its
 				// parts mint ids from names the row as well as the edge.
 				rowScopedEdges.has(edge.id)
@@ -1450,7 +1529,6 @@ function emitSsrDataLines(
 			guards.length > 0 ? `if(${guards.join('&&')}){${block}}` : block;
 		// A childless root renders its own body, which runs its own seed lines, so
 		// this case only registers the instance and files the roster.
-		const rootBlock = projectionChunkId === undefined ? undefined : seedBlockByEdgeId.get(edgeId);
 		const parts =
 			projectionChunkId === undefined
 				? []
@@ -1459,38 +1537,37 @@ function emitSsrDataLines(
 			projectionChunkId === undefined
 				? []
 				: armScopedSeedRefsUnder(input.renderData.chunks, projectionChunkId);
-		const blocks = [
-			...(rootBlock ? [rootBlock] : []),
+		const partBlocks = (blockByEdgeId: ReadonlyMap<string, string>, everyArm = false): string[] => [
 			...parts.flatMap((part) => {
-				const block = seedBlockByEdgeId.get(part.edgeId);
+				const block = blockByEdgeId.get(part.edgeId);
 				return block ? [guarded(boundaryGuard(part), block)] : [];
 			}),
 			// T052: a part an arm holds seeds when its arm is the taken one, so the
 			// widget's post-seed value is what every part renders from.
 			...armRefs.flatMap((ref) => {
-				const block = seedBlockByEdgeId.get(ref.edgeId);
+				const block = blockByEdgeId.get(ref.edgeId);
 				const guards = ref.armGuards.flatMap((guard) => {
 					const arm = branchArmSources.get(guard.branchSiteId);
 					return arm?.readable ? [`(${arm.source})===${String(guard.armIndex)}`] : [];
 				});
-				return block && guards.length === ref.armGuards.length
-					? [guarded([...guards, ...boundaryGuard(ref)], block)]
+				return block && (everyArm || guards.length === ref.armGuards.length)
+					? [guarded([...(everyArm ? [] : guards), ...boundaryGuard(ref)], block)]
 					: [];
 			}),
 		];
+		const rootBlock = projectionChunkId === undefined ? undefined : seedBlockByEdgeId.get(edgeId);
+		const blocks = [...(rootBlock ? [rootBlock] : []), ...partBlocks(seedBlockByEdgeId)];
+		const ownIdBlocks = [ownIdBlockByEdgeId.get(edgeId) ?? [], partBlocks(ownIdBlockByEdgeId, true)].flat();
 		// Which element() handles this instance will have an element for, filed
 		// before any part renders so an IDREF written on the FIRST part can be
 		// answered. Every part the projection can reach counts, arms and rows
 		// included: being told about a part that does not render leaves the IDREF
 		// as it is today, being told about none drops a real relationship.
 		//
-		// Keyed by the same per-family token the mint reads, computed AFTER this
+		// The key names the same per-family token the mint reads, computed AFTER this
 		// case registered its own instance: a handle of a nested family reached by
 		// walking through that family's root is filed under THIS widget's token,
 		// where the nested instance's own read never looks.
-		const boundToken = widgetInstanceReadSource(
-			(key) => `marklessSsrSeeds.get(${key})`,
-		)('marklessSsrHandle');
 		const handleLines = [
 			...new Set(
 				[
@@ -1507,16 +1584,13 @@ function emitSsrDataLines(
 			),
 		].map(
 			(source) =>
-				`for(const marklessSsrHandle of ${source})marklessSsrSeeds.set(${elementBoundKeySource(
-					boundToken,
-					'marklessSsrHandle',
-				)},true);`,
+				`for(const marklessSsrHandle of ${source})${fileElementHandleSource('true')}`,
 		);
-		if (blocks.length === 0 && handleLines.length === 0) return [];
+		if (blocks.length === 0 && ownIdBlocks.length === 0 && handleLines.length === 0) return [];
 		// Pay-per-use: the family lookup is emitted only where a projected part can
 		// actually sit under another root — a widget with no nested projection
 		// emits exactly the seed pass it emitted before boundaries existed.
-		const needsFamilies = blocks.some((block) => block.includes('marklessSsrWidgetBoundary'));
+		const needsFamilies = [...ownIdBlocks, ...blocks].some((block) => block.includes('marklessSsrWidgetBoundary'));
 		// A projecting child that roots nothing is a PART: the families in scope are
 		// the enclosing widget's, so the boundary check reads them too.
 		const familyEdgeIds = [
@@ -1532,12 +1606,17 @@ function emitSsrDataLines(
 							.map((familyEdgeId) => `...${widgetRootsSource(familyEdgeId)}`)
 							.join(',')}];`
 					: ''
-			}${handleLines.join('')}${blocks.join('')}return marklessSsrSeeds;}`,
+			}${ownIdBlocks.join('')}${handleLines.join('')}${blocks.join('')}return marklessSsrSeeds;}`,
 		];
 	});
 	// Every computed whose value this render puts in the state map, in emission
 	// order — the only ones a served value can be read back out of.
 	const derivedComputedIds: string[] = [];
+	const setInBody = new Set(
+		(input.semanticGraph.bodyStateChanges ?? []).flatMap((change) =>
+			change.componentName === componentName ? change.graphNodeIds : [],
+		),
+	);
 	const bindingLines = input.semanticGraph.graphBindings.flatMap((binding) => {
 		// A shared() node has no render-body local to re-read: its seed value is
 		// already in the state map the factory payload built.
@@ -1552,6 +1631,13 @@ function emitSsrDataLines(
 		)
 			return [];
 		if (binding.kind === 'computed') derivedComputedIds.push(binding.id);
+		if (binding.followsProps) {
+			const props = binding.followsProps.map((name) => `${JSON.stringify(name)}:marklessSsrProps?.[${JSON.stringify(name)}]`);
+			return [`marklessSsrRenderStateValues.set(${JSON.stringify(binding.id)},{${props.join(',')}});`];
+		}
+		// Resume never runs the body again, so the served cell has to hold what the body left there.
+		if (binding.componentName === componentName && setInBody.has(binding.id))
+			return [`marklessStateValue(marklessSsrRenderStateValues,marklessSsrPayloadState,${JSON.stringify(binding.id)},${binding.name});`];
 		return [`if(typeof ${binding.name}!=='undefined')marklessSsrRenderStateValues.set(${JSON.stringify(binding.id)},${binding.name});`];
 	});
 	// A computed over an async value is derived by its @try boundary's runner once the value settles.
@@ -1570,17 +1656,19 @@ function emitSsrDataLines(
 	// record, and a handler's first read after a resume has nowhere else to answer
 	// from.
 	const servedComputedGraphNodeIds = payloadServedComputedGraphNodeIds(input, componentName);
-	const allSharedComputedLines = orderComputedDerives(
+	const servedDeriveIds = servedDeriveGraphNodeIds(input, componentName);
+	const sharedComputedIds = orderComputedDerives(
 		input.protocolState.computed.flatMap((computed) =>
 			sharedComputedSources.has(computed.graphNodeId) &&
 			!asyncSettledGraphNodeIds.has(computed.graphNodeId) &&
 			(componentGraphNodeIds.has(computed.graphNodeId) ||
-				servedComputedGraphNodeIds.has(computed.graphNodeId))
+				servedDeriveIds.has(computed.graphNodeId))
 				? [computed.graphNodeId]
 				: [],
 		),
 		computedDependencyEdges(input),
-	).ordered.map((graphNodeId) => {
+	).ordered;
+	const allSharedComputedLines = sharedComputedIds.map((graphNodeId) => {
 		derivedComputedIds.push(graphNodeId);
 		return `marklessSsrRenderStateValues.set(${JSON.stringify(graphNodeId)},(${sharedComputedSources.get(graphNodeId)})({read:(marklessSsrSharedId,marklessSsrSharedPath)=>marklessSsrReadPublicPath(marklessSsrRenderStateValues.get(marklessSsrSharedId),marklessSsrSharedPath)}));`;
 	});
@@ -1643,28 +1731,34 @@ function emitSsrDataLines(
 	// file declares: a wrapper that binds no handle itself still renders an
 	// imported part that binds one, and gating on local declarations reported an
 	// empty roster and dropped that part's IDREF.
-	const importedChildSurfaceArgs = [
-		...new Set(
-			[...childSurfaceArgsByEdgeId].flatMap(([edgeId, args]) =>
-				input.semanticGraph.componentEdges.some(
-					(edge) => edge.id === edgeId && edge.importSource,
-				)
-					? [args]
-					: [],
-			),
-		),
-	];
+	// A component of this file it places renders its own imported parts as well.
+	const importedChildSurfaceArgs = new Set<string>();
+	const placedHere = new Set([componentName]);
+	for (const name of placedHere)
+		for (const edge of input.semanticGraph.componentEdges) {
+			if (edge.parentComponentName !== name) continue;
+			const args = edge.importSource && childSurfaceArgs(edge, referenceByName);
+			if (args) importedChildSurfaceArgs.add(args);
+			if (!edge.importSource) placedHere.add(edge.childComponentName);
+		}
 	const servedComputedIds = [...new Set(derivedComputedIds)].filter((graphNodeId) =>
 		servedComputedGraphNodeIds.has(graphNodeId),
 	);
 	const ifDurable = servedIfDurableGraphNodeIds(input);
 	const servedIfDurableIds = servedComputedIds.filter((graphNodeId) => ifDurable.has(graphNodeId));
+	// A component elsewhere on the page may set what an app-wide shared computed reads.
+	const servedAgainIds =
+		allSharedComputedLines.length > 0 ? servedComputedIds.filter(sharedPageNodes(input)) : [];
 	return {
 		seedForward: seedForwardLines,
 		carriedSeed: unfoldedSeedLines,
-		bodySharedComputed: hoistsSharedComputed ? [...allSharedComputedLines] : [],
+		bodySharedComputed: {
+			graphNodeIds: sharedComputedIds,
+			lines: allSharedComputedLines,
+			readByComputed: hoistsSharedComputed,
+		},
 		composedRootSurfaceArgs,
-		importedChildSurfaceArgs,
+		importedChildSurfaceArgs: [...importedChildSurfaceArgs],
 		serveComputed:
 			servedComputedIds.length === 0
 				? []
@@ -1672,6 +1766,11 @@ function emitSsrDataLines(
 						`	marklessSsrServeComputed(marklessSsrPayloadState, marklessSsrRenderStateValues, ${JSON.stringify(
 							servedComputedIds,
 						)}${servedIfDurableIds.length ? `, ${JSON.stringify(servedIfDurableIds)}` : ''});`,
+						...(servedAgainIds.length === 0
+							? []
+							: [
+									`	marklessSsrServeAgain(marklessSsrPayloadState, marklessSsrRenderStateValues, ${JSON.stringify(servedAgainIds)}, ${JSON.stringify(servedIfDurableIds)}, (marklessSsrRenderStateValues) => { ${allSharedComputedLines.join(' ')} });`,
+								]),
 					],
 		render: [
 		"marklessSsrRenderStateValues.set('prop:props',marklessSsrProps);",

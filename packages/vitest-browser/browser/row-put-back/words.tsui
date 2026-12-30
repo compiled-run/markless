@@ -1,0 +1,10 @@
+import { state } from '@markless/core';
+
+export default function Words() @{
+	let items = state([{ id: 1, a: 'x', b: 'y' }, { id: 2, a: 'p', b: 'q' }]);
+	<ul>
+		@for (const item of items; key item.id) {
+			<li onClick={() => (item.a = item.a + '!')}>{item.a} {item.b}</li>
+		}
+	</ul>
+}

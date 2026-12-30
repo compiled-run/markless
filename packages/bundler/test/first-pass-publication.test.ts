@@ -115,3 +115,91 @@ test('a payload load waits for its owner to finish linking', async () => {
 	expect(load).toHaveBeenCalled();
 	expect(await earlyLoad).toBe(await callLoad(plugin, `\0${payload.id}`));
 });
+
+const buttonFilename = '/workspace/app/components/PickButton.tsui';
+const toneFilename = '/workspace/app/components/Tone.tsui';
+const rowFilename = '/workspace/app/components/PickRow.tsui';
+const pickFilename = '/workspace/app/pages/pick.tsui';
+const pickSources = new Map([
+	[toneFilename, `export function Tone({ label }) @{ <b>{label}</b> }`],
+	[
+		buttonFilename,
+		`import { Tone } from './Tone.tsui';
+export function PickButton({ onPick, label }) @{
+	<button onClick={() => onPick('!')}><Tone label={label} /></button>
+}`,
+	],
+	[
+		rowFilename,
+		`import { PickButton } from './PickButton.tsui';
+export function PickRow({ onPick }) @{
+	<div><PickButton label="inner" onPick={onPick} /></div>
+}`,
+	],
+	[
+		pickFilename,
+		`import { state } from '@markless/core';
+import { PickRow } from '../components/PickRow.tsui';
+export default function Pick() @{
+	let picked = state('');
+	<section>
+		<PickRow onPick={(mark) => (picked = picked + mark)} />
+		<output>{picked}</output>
+	</section>
+}`,
+	],
+]);
+
+// The page reads the button's claims through the row, and another importer can start the button's plain module then.
+test('a page waits for a file whose claims the component it imports passes up', async () => {
+	const plugin = marklessClient();
+	const plainName = (id: string) => id.split('?')[0]!;
+	const resolve = async (specifier: string) => {
+		const id = [...pickSources.keys()].find((file) => file.endsWith(specifier.replace(/^\.+/, '')));
+		return id ? { id } : null;
+	};
+	const loads = new Map<string, Promise<unknown>>();
+	const load = ({ id }: { id: string }) => {
+		const known = loads.get(id);
+		if (known) return known;
+		const loading = Promise.resolve(
+			callTransform(plugin, pickSources.get(plainName(id))!, id, { resolve, load }),
+		).then(() => ({ id }));
+		loads.set(id, loading);
+		return loading;
+	};
+	let release!: () => void;
+	const held = new Promise<void>((done) => (release = done));
+	let button: Promise<unknown> | undefined;
+	const startsButton = async (input: { id: string }) => {
+		const loaded = await load(input);
+		if (plainName(input.id) === rowFilename)
+			button ??= Promise.resolve(
+				callTransform(plugin, pickSources.get(buttonFilename)!, buttonFilename, {
+					resolve: async (specifier: string) => {
+						await held;
+						return resolve(specifier);
+					},
+					load,
+				}),
+			);
+		return loaded;
+	};
+	callBuildStart(plugin, { cwd: '/workspace/app' });
+	const page = Promise.resolve(
+		callTransform(plugin, pickSources.get(pickFilename)!, pickFilename, {
+			resolve,
+			load: startsButton,
+		}),
+	).then(
+		() => 'linked',
+		(error: unknown) => String(error),
+	);
+	expect(
+		await Promise.race([page, new Promise((done) => setTimeout(done, 200, 'waits'))]),
+	).toBe('waits');
+	expect(button).toBeDefined();
+	release();
+	await button;
+	expect(await page).toBe('linked');
+});

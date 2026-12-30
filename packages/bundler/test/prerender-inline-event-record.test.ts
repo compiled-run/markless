@@ -1,26 +1,20 @@
-import { execFile } from 'node:child_process';
 import { createServer } from 'node:http';
 import type { AddressInfo } from 'node:net';
-import { readFile, rm } from 'node:fs/promises';
-import { promisify } from 'node:util';
+import { readFile } from 'node:fs/promises';
 import { type Page } from '@playwright/test';
 import { resolve } from 'pathe';
-import { afterAll, expect, test } from 'vitest';
+import { expect, test } from 'vitest';
 import { launchBrowser } from '../../../scripts/test-utils/browser.ts';
+import { prerenderPages } from './helpers/prerender-pages.ts';
 
 // A prerendered page's startup script records each event it forwards before the runtime starts,
 // in the container's record of unhandled events an in-place navigation waits for.
-
-const exec = promisify(execFile);
-const fixture = resolve(import.meta.dirname, '../fixtures/vite-prerender-multi-child');
-const buildScript = resolve(import.meta.dirname, 'helpers/build-packing-fixture.ts');
-const outRoots: string[] = [];
-afterAll(() => Promise.all(outRoots.map((path) => rm(path, { force: true, recursive: true }))));
 
 const pages = [
 	{ page: 'App.tsui', boot: 'prerender', press: '[data-left-increment]', shows: '[data-counter-side="left"]', text: /^1$/ },
 	{ page: 'late-mount/SettleTryIf.tsui', boot: 'settle', press: '[data-open]', shows: '[data-chip]', text: /chip 0\/0/ },
 ] as const;
+const dist = prerenderPages('.markless-event-record', pages.map(({ page }) => ({ page, wake: true })));
 
 const unhandled = (tab: Page) =>
 	tab.evaluate(
@@ -29,11 +23,11 @@ const unhandled = (tab: Page) =>
 				?.size ?? 0,
 	);
 
-async function serve(dist: string) {
+async function serve(root: string) {
 	const server = createServer(async (request, response) => {
 		const path = new URL(request.url ?? '/', 'http://fixture.local').pathname;
 		try {
-			const body = await readFile(resolve(dist, `.${path === '/' ? '/index.html' : path}`));
+			const body = await readFile(resolve(root, `.${path === '/' ? '/index.html' : path}`));
 			response.setHeader(
 				'Content-Type',
 				path.endsWith('.js') ? 'text/javascript' : 'text/html;charset=utf-8',
@@ -53,17 +47,12 @@ async function serve(dist: string) {
 
 for (const { page, boot, press, shows, text } of pages) {
 	test(`${boot} boot: an event before the runtime starts stays recorded until it is handled, and a failed forward is reported once`, async () => {
-		const dist = resolve(fixture, 'node_modules/.markless-event-record', page.replace(/\W/g, '-'));
-		outRoots.push(dist);
-		await exec(process.execPath, [buildScript, 'vite-prerender-multi-child', dist, '0'], {
-			cwd: fixture,
-			env: { ...process.env, MARKLESS_FIXTURE_PAGE: page, MARKLESS_PRERENDER_WAKE: '1' },
-		});
-		const html = await readFile(resolve(dist, 'index.html'), 'utf8');
+		const root = await dist(page);
+		const html = await readFile(resolve(root, 'index.html'), 'utf8');
 		const resumeModule = /data-markless-resume-module="([^"]+)"/.exec(html)![1]!;
 		expect(html.includes('data-markless-settle-module')).toBe(boot === 'settle');
 		expect(html).not.toContain('data-markless-self-wake');
-		const server = await serve(dist);
+		const server = await serve(root);
 		const browser = await launchBrowser();
 		try {
 			const tab = await browser.newPage();

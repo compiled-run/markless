@@ -96,6 +96,228 @@ export default function Home() @{
 	</main>
 }
 `,
+	'lib/Again.tsui': `import { computed } from '@markless/core';
+import { cart } from './Cart.tsui';
+
+export default function Again() @{
+	const last = computed(async () => {
+		await new Promise((done) => setTimeout(done, 50));
+		return 'mug';
+	});
+	<section>
+		@try {
+			<button type="button" data-late onClick={() => cart.add('mug')}>{last}</button>
+		} @pending {
+			<p>Loading</p>
+		}
+	</section>
+}
+`,
+	'pages/opened.tsui': `import { state } from '@markless/core';
+import Count from '../lib/Cart.tsui';
+import Again from '../lib/Again.tsui';
+
+export default function Opened() @{
+	let open = state(false);
+	<main>
+		<Count />
+		<button type="button" data-open onClick={() => (open = !open)}>Open</button>
+		@if (open) {
+			<Again />
+		}
+	</main>
+}
+`,
+	'lib/Cart.tsui': `import { computed, shared, storage } from '@markless/core';
+
+export const cart = shared(() => {
+	let saved = storage('attic-cart', '[]');
+	const lines = computed(() => JSON.parse(saved) as string[]);
+	const count = computed(() => lines.length);
+	return {
+		count,
+		add(id: string) {
+			if (!lines.find((line) => line === id)) saved = JSON.stringify([...lines, id]);
+		},
+	};
+});
+
+export default function Count() @{
+	<b data-count>{cart.count}</b>
+}
+`,
+	'pages/order.tsui': `import { computed } from '@markless/core';
+import Count, { cart } from '../lib/Cart.tsui';
+
+export default function Order() @{
+	const order = computed(async () => {
+		await new Promise((done) => setTimeout(done, 200));
+		return [{ id: 'mug' }, { id: 'pot' }];
+	});
+	<main>
+		<Count />
+		@try {
+			<ul>@for (const line of order; key line.id) {
+				<li><button type="button" data-again={line.id} onClick={() => cart.add(line.id)}>Buy again</button></li>
+			}</ul>
+		} @pending {
+			<p>Loading</p>
+		}
+		<button type="button" data-beside onClick={() => cart.add('cup')}>Buy a cup</button>
+	</main>
+}
+`,
+	'lib/Buttons.tsui': `import { cart } from './Cart.tsui';
+
+export function Heading() @{
+	<h2>Order again</h2>
+}
+
+export function BuyCup() @{
+	<button type="button" data-cup onClick={() => cart.add('cup')}>Buy a cup</button>
+}
+
+function Plate() @{
+	<button type="button" data-plate onClick={() => cart.add('plate')}>Buy a plate</button>
+}
+
+export function Lines() @{
+	<i data-lines>{cart.count}</i>
+}
+
+export function PlateOffer() @{
+	<p>Plates <Plate /></p>
+}
+`,
+	'pages/buttons.tsui': `import Count from '../lib/Cart.tsui';
+import { BuyCup, PlateOffer } from '../lib/Buttons.tsui';
+
+export default function Buttons() @{
+	<main>
+		<Count />
+		<BuyCup />
+		<PlateOffer />
+	</main>
+}
+`,
+	'pages/lines.tsui': `import { BuyCup, Lines } from '../lib/Buttons.tsui';
+
+export default function Page() @{
+	<main>
+		<Lines />
+		<BuyCup />
+	</main>
+}
+`,
+	'lib/Gauge.tsui': `import { computed, shared, state } from '@markless/core';
+
+export const gauge = shared(() => {
+	const box = state({ level: 1 });
+	const twice = computed(() => box.level * 2);
+	return {
+		...box,
+		twice,
+		up() {
+			box.level = box.level + 1;
+		},
+		add() {
+			box.level = box.level + twice;
+		},
+	};
+});
+
+export function Heading() @{
+	<h2>Gauge</h2>
+}
+
+function Level({ from }: { readonly from: number }) @{
+	const shown = gauge();
+	shown.level = from;
+
+	<p><b data-level>{shown.level}</b><button type="button" data-up onClick={() => shown.up()}>Up</button></p>
+}
+
+export function Panel() @{
+	<div><Level from={5} /></div>
+}
+`,
+	'lib/Up.tsui': `import { gauge } from './Gauge.tsui';
+
+export default function Up() @{
+	<button type="button" data-first onClick={() => gauge.up()}>Up</button>
+}
+`,
+	'lib/Add.tsui': `import { gauge } from './Gauge.tsui';
+
+export function Heading() @{
+	<h2>Add</h2>
+}
+
+export function Add() @{
+	<button type="button" data-twice onClick={() => gauge.add()}>Add twice</button>
+}
+`,
+	'pages/gauge-twice.tsui': `import { Panel } from '../lib/Gauge.tsui';
+import { Add } from '../lib/Add.tsui';
+
+export default function Page() @{
+	<main>
+		<Add />
+		<Panel />
+	</main>
+}
+`,
+	'pages/gauge.tsui': `import { Panel } from '../lib/Gauge.tsui';
+
+export default function Page() @{
+	<main><Panel /></main>
+}
+`,
+	'pages/gauge-after.tsui': `import { Panel } from '../lib/Gauge.tsui';
+import Up from '../lib/Up.tsui';
+
+export default function Page() @{
+	<main>
+		<Up />
+		<Panel />
+	</main>
+}
+`,
+	'lib/Tally.tsui': `import { computed, shared, state } from '@markless/core';
+
+const tally = shared(() => {
+	let marks = state('a');
+	const items = computed(() => marks.split(','));
+	const size = computed(() => items.length);
+	return {
+		size,
+		add() {
+			marks = marks + ',b';
+		},
+	};
+});
+
+export default function Size() @{
+	<b data-size>{tally.size}</b>
+}
+
+function Add() @{
+	<button type="button" data-mark onClick={() => { if (tally.size < 3) tally.add(); }}>Add</button>
+}
+
+export function Marks() @{
+	<div><Add /></div>
+}
+`,
+	'pages/tally.tsui': `import Size, { Marks } from '../lib/Tally.tsui';
+
+export default function Page() @{
+	<main>
+		<Size />
+		<Marks />
+	</main>
+}
+`,
 	'pages/pre.tsui': `import Lamp from '../lib/Lamp.tsui';
 import Switch from '../lib/Switch.tsui';
 
@@ -244,5 +466,84 @@ test('a page built ahead of time shows the value saved in this browser from its 
 
 		await page.locator('[data-flip]').click();
 		await expect.poll(() => text(page, '[data-lamp]')).toBe('on');
+	});
+});
+
+test('in a part opened later, a handler reads a shared computed from its first press', async () => {
+	await withPage(async (page) => {
+		await load(page, '/opened');
+		await page.locator('[data-open]').click();
+		await page.locator('[data-late]').click();
+		await expect.poll(() => text(page, '[data-count]')).toBe('1');
+	});
+});
+
+test('on a page whose @try part arrived later, a handler reads a shared computed from its first press', async () => {
+	expect(await (await fetch(app.origin + '/order')).text()).toContain('markless/state-patch');
+	for (const first of ['[data-again=mug]', '[data-beside]'])
+		await withPage(async (page) => {
+			await load(page, '/order');
+			await page.locator(first).click();
+			await expect.poll(() => text(page, '[data-count]')).toBe('1');
+			await page.locator('[data-again=pot]').click();
+			await expect.poll(() => text(page, '[data-count]')).toBe('2');
+			await load(page, '/order', true);
+			expect(await text(page, '[data-count]')).toBe('2');
+		});
+});
+
+test('a button that is not the first component of its file reads a shared computed from its first press', async () => {
+	for (const [first, second] of [
+		['[data-cup]', '[data-plate]'],
+		['[data-plate]', '[data-cup]'],
+	] as const)
+		await withPage(async (page) => {
+			await load(page, '/buttons');
+			await page.locator(first).click();
+			await expect.poll(() => text(page, '[data-count]')).toBe('1');
+			await page.locator(second).click();
+			await expect.poll(() => text(page, '[data-count]')).toBe('2');
+		});
+});
+
+test('a value shown by a component that is not the first of its file follows a press', async () => {
+	await withPage(async (page) => {
+		await load(page, '/lines');
+		expect(await text(page, '[data-lines]')).toBe('0');
+		await page.locator('[data-cup]').click();
+		await expect.poll(() => text(page, '[data-lines]')).toBe('1');
+	});
+});
+
+test('a shared value a component sets stays the page value when a component before or around it uses it too', async () => {
+	for (const [path, press] of [
+		['/gauge', '[data-up]'],
+		['/gauge-after', '[data-first]'],
+	] as const)
+		await withPage(async (page) => {
+			await load(page, path);
+			expect(await text(page, '[data-level]')).toBe('5');
+			await page.locator(press).click();
+			await expect.poll(() => text(page, '[data-level]')).toBe('6');
+		});
+});
+
+test('a handler of a later component of a file reads a shared computed worked out from another one', async () => {
+	await withPage(async (page) => {
+		await load(page, '/tally');
+		for (const size of ['2', '3', '3']) {
+			await page.locator('[data-mark]').click();
+			await expect.poll(() => text(page, '[data-size]')).toBe(size);
+		}
+	});
+});
+
+test('a handler reads a shared computed worked out from the value another component set, from its first press', async () => {
+	await withPage(async (page) => {
+		await load(page, '/gauge-twice');
+		for (const level of ['15', '45']) {
+			await page.locator('[data-twice]').click();
+			await expect.poll(() => text(page, '[data-level]')).toBe(level);
+		}
 	});
 });

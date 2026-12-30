@@ -187,16 +187,15 @@ for (const name of jobNames) {
 		fail(`Job \`${name}\` has no \`timeout-minutes\`.`);
 }
 
-// 4. Nothing may be advisory: the suite is the merge gate. Comment lines drop
-// out first, so the ban can be written down next to the rule it protects, and
-// only a truthy value fails: `continue-on-error: false` restates the default
-// and weakens nothing.
-const uncommented = source
-	.split('\n')
-	.filter((line) => !/^\s*#/.test(line))
-	.join('\n');
-if (isCiSuite && /^\s*continue-on-error:\s*(?!false\s*$)\S/m.test(uncommented))
-	fail('`continue-on-error` is set in the workflow; no check in this suite may be advisory.');
+// 4. Nothing may be advisory: the suite is the merge gate. `continue-on-error: false` restates the default and weakens
+// nothing. The one exception is a checkout, which rule 11 holds to a second checkout that does fail the job.
+const isAdvisory = (part) => ![undefined, null, false].includes(part?.['continue-on-error']);
+if (isCiSuite) {
+	for (const name of jobNames) {
+		if (isAdvisory(jobs[name]) || stepsOf(name).some((step) => isAdvisory(step) && !usesAction(step, 'actions/checkout')))
+			fail(`\`continue-on-error\` is set in job \`${name}\`; no check in this suite may be advisory.`);
+	}
+}
 
 // 5. The gate job keeps the required-status-check name and must depend on
 // every test lane, with `if: always()` so a failed lane still reaches it.
@@ -632,7 +631,29 @@ for (const name of jobNames) {
 	}
 }
 
-// 11. This checker only protects the workflow if the workflow runs it - as a
+// 11. Checkouts get a second round. actions/checkout tries three times and a crawling connection can outlast that, so
+// each one is allowed to fail and the next step is the same checkout again, run only then. Without that second step
+// `continue-on-error` would let a job go on with no files.
+const SECOND_ROUND = "steps.checkout.outcome == 'failure'";
+if (isCiSuite) {
+	for (const name of jobNames) {
+		const steps = stepsOf(name);
+		for (let index = 0; index < steps.length; index++) {
+			const step = steps[index];
+			if (!usesAction(step, 'actions/checkout')) continue;
+			const again = steps[index + 1];
+			if (step.id !== 'checkout' || step['continue-on-error'] !== true)
+				fail(`Job \`${name}\` has a checkout without \`id: checkout\` and \`continue-on-error: true\`, so three slow tries fail it.`);
+			else if (again?.uses !== step.uses || again.if !== SECOND_ROUND || again['continue-on-error'] !== undefined)
+				fail(`Job \`${name}\` does not follow its checkout with the same checkout under \`if: ${SECOND_ROUND}\`, so a failed one leaves it without files.`);
+			else if (JSON.stringify(withOf(again)) !== JSON.stringify(withOf(step)))
+				fail(`Job \`${name}\` checks out with other settings the second time.`);
+			else index++;
+		}
+	}
+}
+
+// 12. This checker only protects the workflow if the workflow runs it - as a
 // parsed `run` step in `typecheck`, after the install that provides the `yaml`
 // package it parses with. A source-text scan would stay green on a comment.
 if (isCiSuite) {
