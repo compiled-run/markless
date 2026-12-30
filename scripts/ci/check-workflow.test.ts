@@ -111,6 +111,22 @@ test('a lane split over a matrix that saves its own marker fails the check', () 
 });
 
 describe('self-hosted routing', () => {
+	test('a job listed for the PC under another job\'s name fails the check', () => {
+		const found = problems((workflow) => {
+			const job = workflow.jobs['build-scale']!;
+			job['runs-on'] = job['runs-on']!.replace(' build-scale ', ' build-warnings ');
+		});
+		expect(found).toContain('Job `build-scale` is routed to a self-hosted runner under the name `build-warnings`');
+	});
+
+	test('a job sent to the PC without the job list fails the check', () => {
+		const found = problems((workflow) => {
+			workflow.jobs['build-scale']!['runs-on'] =
+				"${{ github.event_name == 'merge_group' && vars.MERGE_QUEUE_LINUX_RUNNER || 'ubuntu-26.04' }}";
+		});
+		expect(found).toContain('Job `build-scale` runs on');
+	});
+
 	test('a step that needs root in a job a self-hosted runner can take fails the check', () => {
 		const found = problems((workflow) => {
 			const step = workflow.jobs.browser!.steps!.find(
@@ -124,7 +140,7 @@ describe('self-hosted routing', () => {
 	test('a job reading the runner image from lanes that runs elsewhere fails the check', () => {
 		const found = problems((workflow) => {
 			workflow.jobs['prepare-playwright']!['runs-on'] =
-				"${{ github.event_name == 'merge_group' && vars.MERGE_QUEUE_LINUX_RUNNER || 'ubuntu-26.04' }}";
+				"${{ github.event_name == 'merge_group' && contains(format(' {0} ', vars.MERGE_QUEUE_LINUX_JOBS), ' prepare-playwright ') && vars.MERGE_QUEUE_LINUX_RUNNER || 'ubuntu-26.04' }}";
 		});
 		expect(found).toContain("Job `prepare-playwright` keys a cache on `lanes`'s runner image");
 	});
