@@ -6,6 +6,6 @@
 		"moduleResolution": "bundler",
 		"jsx": "preserve"
 	},
-	"contentMappers": [{ "package": "stand-in-mapper", "extensions": [".tsui"] }],
+	"contentMappers": [{ "package": "@markless/compiler", "extensions": [".tsui"] }],
 	"include": ["src"]
 }

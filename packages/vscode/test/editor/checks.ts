@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import { appendFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import * as vscode from 'vscode';
+import { styleChecks, styleTypeChecks } from './style-checks.ts';
 
 type Token = { readonly c: string; readonly t: string };
 const fixture = join(import.meta.dirname, 'fixture');
@@ -324,7 +325,10 @@ const typeChecks: Record<string, () => Promise<void>> = {
 export async function run(): Promise<void> {
 	const failed: string[] = [];
 	await wait(2000);
-	for (const [name, check] of Object.entries(process.env.TSUI_TYPES ? typeChecks : checks)) {
+	const all = process.env.TSUI_TYPES
+		? { ...typeChecks, ...styleTypeChecks }
+		: { ...checks, ...styleChecks };
+	for (const [name, check] of Object.entries(all)) {
 		try {
 			await check();
 			report(`ok ${name}`);

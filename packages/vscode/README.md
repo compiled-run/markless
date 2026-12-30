@@ -14,6 +14,11 @@ This extension reads `.tsui` files:
 - Brackets, comments, indentation and folding.
 - Closing tags: type `<div>` and `</div>` follows. Turn it off with `tsui.autoClosingTags.enabled`.
 - Blocks: type `@` and pick `@if`, `@for`, `@switch` or `@try`.
+- CSS in `<style>`: hover, completion, colour swatches, problems, and go to definition for variables and classes. Your `css.lint` settings apply.
+- Class names: hover a name in `class="…"` to see its rules, Cmd-click it to go to them.
+- Emmet in elements and styles. To turn it off, set `"emmet.excludeLanguages": ["tsui"]`.
+
+The CSS and class name help reads your files with the `@markless/compiler` in your project, so install your packages and trust the workspace.
 
 ## Start an app
 

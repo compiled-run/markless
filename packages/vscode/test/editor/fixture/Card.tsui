@@ -1,0 +1,43 @@
+export function Card({ open, tone }: { open: boolean; tone: string }) @{
+	<article class="card">
+		<h2 class={open ? 'title is-open' : 'title'}>Card</h2>
+		<p class={tone === 'badge' && 'note'}>Text</p>
+		<style>
+			.card {
+				--accent: #6f5fb8;
+				display: flex;
+				color: var(--accent);
+
+				& .title {
+					color: rebeccapurple;
+				}
+			}
+
+			@media (width > 40rem) {
+				.title.is-open {
+					border-color: var(--accent);
+				}
+			}
+
+			:global(.outside) .note {
+				colr: red;
+			}
+		</style>
+	</article>
+}
+
+export function Badge() @{
+	<b class="title">
+		<style>
+			.title {
+				font-weight: 700;
+			}
+		</style>
+	</b>
+}
+
+export function Themed({ size }: { size: number }) @{
+	<div class="themed">
+		<style>{`.themed { width: ${size}px }`}</style>
+	</div>
+}
