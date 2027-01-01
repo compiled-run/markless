@@ -104,7 +104,10 @@ export class TypeScript7LanguageServer {
 			rootUri,
 			workspaceFolders: [{ uri: rootUri, name: 'project' }],
 			capabilities: {
-				workspace: { configuration: true },
+				workspace: {
+					configuration: true,
+					didChangeWatchedFiles: { dynamicRegistration: true },
+				},
 				textDocument: {
 					// What VS Code sends: without resolveSupport the server offers no automatic imports.
 					completion: {
@@ -141,6 +144,13 @@ export class TypeScript7LanguageServer {
 				contentChanges: [{ text }],
 			});
 		}
+	}
+
+	/** Tells the server files were written, as an editor does after a save. */
+	saved(...files: readonly string[]): void {
+		this.#notify('workspace/didChangeWatchedFiles', {
+			changes: files.map((file) => ({ uri: pathToFileURL(file).href, type: 2 })),
+		});
 	}
 
 	async completionLabels(

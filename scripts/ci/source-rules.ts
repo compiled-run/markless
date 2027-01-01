@@ -47,6 +47,11 @@ const TEST = /\.(?:test|spec|browser|sr|voiceover|nvda)\.[cm]?[jt]sx?$/;
 const MAY_USE_NODE = 'packages/cli/src/';
 /** The one file that may use the host's own features to make a build faster. */
 export const HOST_FILE: string | null = 'packages/router/src/vite/compress-host.ts';
+/** The one file that may read the disk: TypeScript starts the content mapper with `node`, and its protocol has no way to list a folder. */
+export const MAPPER_FILE_ACCESS = {
+	file: 'packages/compiler/src/content-mapper/host.ts',
+	what: 'node:fs',
+} as const;
 
 const TYPE_RULE_TEXT: Readonly<Record<TypeRule, string>> = {
 	any: 'any',
@@ -187,7 +192,12 @@ export function findRuleBreaks(graph: ProjectGraph, hostFile: string | null): Fi
 	return coveredFiles(graph).flatMap((path) => {
 		const module = graph.analyzer.files.get(path);
 		const mayUseNode = path === hostFile || path.startsWith(MAY_USE_NODE);
-		return module ? findInFile(module, path, mayUseNode) : [];
+		return module
+			? findInFile(module, path, mayUseNode).filter(
+					({ file, what }) =>
+						file !== MAPPER_FILE_ACCESS.file || what !== MAPPER_FILE_ACCESS.what,
+				)
+			: [];
 	});
 }
 

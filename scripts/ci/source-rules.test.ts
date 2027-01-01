@@ -1,6 +1,11 @@
 import { expect, test } from 'vitest';
 import { createProjectGraph } from '../../packages/analyzer/test-support/project-graph.ts';
-import { checkAgainstBase, findRuleBreaks, remainingOf } from './source-rules.ts';
+import {
+	checkAgainstBase,
+	findRuleBreaks,
+	MAPPER_FILE_ACCESS,
+	remainingOf,
+} from './source-rules.ts';
 
 async function findings(files: Record<string, string>, hostFile: string | null = null) {
 	const graph = await createProjectGraph({
@@ -123,6 +128,22 @@ test('tests, scripts, create-markless and the host file may use Node; their type
 	expect((await remaining(files))['packages/a/src/host.ts']).toEqual({
 		node: ['node:worker_threads'],
 		any: 1,
+	});
+});
+
+test('the content mapper may read the disk in its host file, and use no other Node module', async () => {
+	const reads = "import 'node:fs';\nimport 'node:fs/promises';\nexport let a: any;\n";
+	expect(
+		await remaining({
+			[MAPPER_FILE_ACCESS.file]: reads,
+			'packages/compiler/src/content-mapper/project.ts': reads,
+		}),
+	).toEqual({
+		[MAPPER_FILE_ACCESS.file]: { node: ['node:fs/promises'], any: 1 },
+		'packages/compiler/src/content-mapper/project.ts': {
+			node: ['node:fs', 'node:fs/promises'],
+			any: 1,
+		},
 	});
 });
 

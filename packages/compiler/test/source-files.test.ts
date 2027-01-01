@@ -52,8 +52,13 @@ test.each([
 	);
 });
 
-test('the type checker reports a .tsrx file with the same words', () => {
-	const { diagnostics } = new ContentMapper().transform('/app/a.tsrx', '<p>a</p>');
+test('the type checker reports a .tsrx file with the same words', async () => {
+	const noFiles = { list: () => [], read: () => undefined, stamp: () => undefined };
+	const { diagnostics } = await new ContentMapper(noFiles).transform(
+		'/app/a.tsrx',
+		'<p>a</p>',
+		'a',
+	);
 	expect(diagnostics).toHaveLength(1);
-	expect(diagnostics[0]!.messageText).toMatch(/^MARKLESS_TSRX_FILE_UNSUPPORTED: \/app\/a\.tsrx/);
+	expect(diagnostics![0]!.messageText).toMatch(/^MARKLESS_TSRX_FILE_UNSUPPORTED: \/app\/a\.tsrx/);
 });

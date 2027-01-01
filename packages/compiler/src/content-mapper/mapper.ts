@@ -1,12 +1,16 @@
+import { basename, dirname, normalize } from 'pathe';
 import { compileToVolarMappings } from '../editor.ts';
 import type { MarklessTsrxTypeServiceResult, RepairedError } from '../type-service.ts';
 import { ignoreDirectives } from './diagnostic-directives.ts';
 import { exportStub } from './export-stub.ts';
-import type {
-	InitializeResult,
-	MapperDiagnostic,
-	OpenProjectResult,
-	TransformResult,
+import { exposure, filesCalls, hiddenTypeMessage } from './files-calls.ts';
+import { isMarkdown, ProjectReader, type OpenedProject, type ProjectFiles } from './project.ts';
+import {
+	IGNORE_ERRORS,
+	type InitializeResult,
+	type MapperDiagnostic,
+	type OpenProjectResult,
+	type TransformResult,
 } from './protocol.ts';
 import { toSpanMappings } from './span-mappings.ts';
 
@@ -15,10 +19,21 @@ const DIAGNOSTIC_SOURCE = 'TSUI';
 const COMPILE_ERROR = 771000;
 const USAGE_ERROR = 771001;
 const INVALID_OPTIONS = 771003;
+const UNREADABLE_DETAILS = 771004;
+const HIDDEN_TYPE = 771005;
 
 /** Turns page files into the TypeScript that TypeScript 7.1 checks in their place. */
 export class ContentMapper {
 	readonly #lastGood = new Map<string, string>();
+	readonly #answers = new Map<string, { source: string; context: string; json: string }>();
+	readonly #reader: ProjectReader;
+	readonly #projects = new Map<string, OpenedProject>();
+	/** Loaded with the first Markdown file, so a project that lists none never loads the YAML reader. */
+	#markdown: typeof import('./markdown.ts') | undefined;
+
+	constructor(files: ProjectFiles) {
+		this.#reader = new ProjectReader(files);
+	}
 
 	initialize(positionEncodings: readonly unknown[]): InitializeResult {
 		if (!positionEncodings.includes('utf-16'))
@@ -26,20 +41,61 @@ export class ContentMapper {
 		return { positionEncoding: 'utf-16', diagnosticSource: DIAGNOSTIC_SOURCE };
 	}
 
-	openProject(options: unknown): OpenProjectResult {
+	openProject({
+		handle,
+		configFile,
+		compilerOptions,
+		options,
+	}: {
+		readonly handle: string;
+		readonly configFile: string;
+		readonly compilerOptions: unknown;
+		readonly options: unknown;
+	}): OpenProjectResult {
+		const project = this.#reader.open(normalize(configFile), compilerOptions);
+		this.#projects.set(handle, project);
 		const names = options && typeof options === 'object' ? Object.keys(options) : [];
-		if (names.length === 0) return { configIdentity: '' };
 		return {
-			configIdentity: '',
-			optionDiagnostics: names.map((name) => ({
-				path: [name],
-				messageText: `@markless/compiler takes no content mapper option "${name}".`,
-				code: INVALID_OPTIONS,
-			})),
+			configIdentity: project.identity,
+			watchedFiles: project.watched,
+			...(names.length > 0 && {
+				optionDiagnostics: names.map((name) => ({
+					path: [name],
+					messageText: `@markless/compiler takes no content mapper option "${name}".`,
+					code: INVALID_OPTIONS,
+				})),
+			}),
 		};
 	}
 
-	transform(fileName: string, source: string): TransformResult {
+	closeProject(handle: string): void {
+		this.#projects.delete(handle);
+	}
+
+	/** The JSON of `transform`, kept because TypeScript asks for every file again after any call changes. */
+	async answer(fileName: string, source: string, handle: string): Promise<string> {
+		const file = normalize(fileName);
+		const context = contextOf(file, this.#projects.get(handle));
+		const known = this.#answers.get(file);
+		if (known?.source === source && known.context === context) return known.json;
+		// Text, for as many objects would make the first check of a project slower.
+		const json = JSON.stringify(await this.transform(fileName, source, handle));
+		this.#answers.set(file, { source, context, json });
+		return json;
+	}
+
+	async transform(fileName: string, source: string, handle: string): Promise<TransformResult> {
+		const project = this.#projects.get(handle);
+		const file = normalize(fileName);
+		if (isMarkdown(file)) {
+			this.#markdown ??= await import('./markdown.ts');
+			return transformMarkdown(this.#markdown, file, source, project);
+		}
+		const result = this.#transformPage(fileName, source);
+		return project?.callers.has(file) ? withCalls(result, fileName, source) : result;
+	}
+
+	#transformPage(fileName: string, source: string): TransformResult {
 		let compiled: MarklessTsrxTypeServiceResult;
 		try {
 			compiled = compileToVolarMappings(source, fileName, {
@@ -70,6 +126,61 @@ export class ContentMapper {
 			}),
 		};
 	}
+}
+
+/** What the answer for a file depends on besides its own text. */
+function contextOf(file: string, project: OpenedProject | undefined): string {
+	if (!isMarkdown(file)) return project?.callers.has(file) ? 'calls' : '';
+	const identity = project?.calls.get(dirname(file))?.identity ?? '';
+	const names = project?.named.get(file)?.join('\n') ?? '';
+	return `${project?.first.has(file)}\n${identity}\n${names}`;
+}
+
+function transformMarkdown(
+	{ mapMarkdown }: typeof import('./markdown.ts'),
+	file: string,
+	source: string,
+	project: OpenedProject | undefined,
+): TransformResult {
+	const calls = project?.calls.get(dirname(file))?.calls ?? [];
+	// One file of the folder says that its type is out of reach, not each of them.
+	const shown = project?.first.has(file) ? calls : calls.filter((call) => call.type);
+	return mapMarkdown(file, source, shown, project?.named.get(file) ?? [], {
+		unreadable: UNREADABLE_DETAILS,
+		hiddenType: HIDDEN_TYPE,
+	});
+}
+
+/** A page that calls `files<Show>()` also hands `Show` to the files in the folder, or says why it cannot. */
+function withCalls(result: TransformResult, fileName: string, source: string): TransformResult {
+	const calls = filesCalls(source, fileName) ?? [];
+	const names = [...new Set(calls.flatMap(({ exposed }) => exposed))];
+	const diagnostics = calls.flatMap(({ hidden }) =>
+		hidden
+			? [
+					{
+						start: hidden.start,
+						length: hidden.end - hidden.start,
+						code: HIDDEN_TYPE,
+						messageText: hiddenTypeMessage(hidden, basename(fileName)),
+					},
+				]
+			: [],
+	);
+	// A page that does not compile has none of its types to hand over.
+	const added = names.length > 0 && result.extension === '.tsx' ? exposure(names) : '';
+	return {
+		...result,
+		text: result.text + added,
+		diagnostics: [...(result.diagnostics ?? []), ...diagnostics],
+		diagnosticDirectives: {
+			unusedExpectDirectiveDiagnostics: [],
+			directives: [
+				...(result.diagnosticDirectives?.directives ?? []),
+				[0, 0, result.text.length, result.text.length + added.length, IGNORE_ERRORS],
+			],
+		},
+	};
 }
 
 function asCompileError(error: unknown): RepairedError {

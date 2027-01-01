@@ -253,7 +253,7 @@ describe('the create figure plays the real CLI', () => {
 		);
 		expect(template('common/README.md')).toContain('{{run}} typecheck');
 		expect(template('common/vite.config.ts')).toContain('plugins: [markless(), router()]');
-		expect(template('common/tsconfig.json')).toContain('"extensions": [".tsui"]');
+		expect(template('common/tsconfig.json')).toContain('"extensions": [".tsui", ".md", ".mdx"]');
 		expect(template('common/gitignore')).toContain('node_modules/');
 		expect(template('common/scripts/route-types.mjs')).toContain('writeRouteTypes');
 		expect(template('common/.vscode/extensions.json')).toContain('compiled.tsui');

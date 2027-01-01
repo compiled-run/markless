@@ -20,7 +20,7 @@ export type AnalyzeOptions = {
 };
 
 /** Parses and analyzes one module; a `.tsui` path or none reads TSUI, another extension its own language. */
-export function analyzeModule(source: string, options: AnalyzeOptions = {}): AnalyzedModule {
+export function analyzeModule(source: string | Uint8Array, options: AnalyzeOptions = {}): AnalyzedModule {
 	// The analyzed tree keeps its parentheses, as yuku's analysis always has; only `parse` drops them by default.
 	return parse(source, { preserveParens: true, ...options, analyze: true });
 }

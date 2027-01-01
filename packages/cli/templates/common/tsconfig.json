@@ -1,5 +1,5 @@
 {
-	"contentMappers": [{ "package": "@markless/compiler", "extensions": [".tsui"] }],
+	"contentMappers": [{ "package": "@markless/compiler", "extensions": [".tsui", ".md", ".mdx"] }],
 	"compilerOptions": {
 		"jsx": "preserve",
 		"noEmit": true,
@@ -7,5 +7,5 @@
 		"skipLibCheck": true,
 		"types": ["vite/client", "node"]
 	},
-	"include": [".output/markless/types/routes.d.ts", "**/*.ts", "**/*.tsui"]
+	"include": [".output/markless/types/routes.d.ts", "**/*.ts", "**/*.tsui", "**/*.md", "**/*.mdx"]
 }

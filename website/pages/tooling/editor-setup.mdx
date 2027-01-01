@@ -16,7 +16,7 @@ import Collapsible from '../../components/docs/collapsible.tsui';
 
 ```json title="tsconfig.json"
 {
-	"contentMappers": [{ "package": "@markless/compiler", "extensions": [".tsui"] }]
+	"contentMappers": [{ "package": "@markless/compiler", "extensions": [".tsui", ".md", ".mdx"] }]
 }
 ```
 
@@ -670,7 +670,7 @@ code --install-extension TypeScriptTeam.native-preview
 
 ```json title="tsconfig.json"
 {
-	"contentMappers": [{ "package": "@markless/compiler", "extensions": [".tsui"] }],
+	"contentMappers": [{ "package": "@markless/compiler", "extensions": [".tsui", ".md", ".mdx"] }],
 	"compilerOptions": {
 		"jsx": "preserve"
 	}
@@ -678,7 +678,22 @@ code --install-extension TypeScriptTeam.native-preview
 ```
 
 - `contentMappers` sends every `.tsui` file to the Markless compiler, so hovers, suggestions, errors and `.tsui` imports work.
+- `.md` and `.mdx` in that list check the details at the top of your posts against the type in `files<Post>('./posts')`. A missing `date` is underlined in the post itself.
 - `jsx` tells TypeScript to accept the elements the compiler hands it.
+
+If your project lists its own files under `include`, add `"**/*.md"` and `"**/*.mdx"` there, or the posts aren't checked.
+
+Does another package already read your `.md` files? Two entries can't both list `.md`, unless one says which folders it takes:
+
+```json title="tsconfig.json"
+{
+	"contentMappers": [
+		{ "package": "@markless/compiler", "extensions": [".md", ".mdx"], "include": ["posts"] },
+		{ "package": "@markless/compiler", "extensions": [".tsui"] },
+		{ "package": "your-markdown-package", "extensions": [".md"] }
+	]
+}
+```
 
 Not sure a line is right? Compare your `tsconfig.json` with the block above. Without the `contentMappers` line, hovering a name in a `.tsui` file shows nothing.
 
