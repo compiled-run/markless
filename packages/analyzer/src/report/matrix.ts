@@ -8,7 +8,7 @@ import type {
 } from '../contracts.ts';
 
 const idPattern = /^[a-z0-9][a-z0-9-]*$/;
-const routePattern = new RegExp(`^pages/.+\\.(?:${MARKLESS_SOURCE_ENDING_PATTERN}|mdx)$`);
+const routePattern = new RegExp(`^pages/.+\\.(?:${MARKLESS_SOURCE_ENDING_PATTERN}|mdx|md)$`);
 // Fixture URLs are origin-free router paths. Hash-router fixtures remain
 // supported, while history-router consumers may name ordinary root paths.
 const fixtureUrlPattern = /^\/(?!\/)(?!\.\.(?:\/|$))(?!.*\/\.\.(?:\/|$))(?:#\/.*|[^#]*)$/;

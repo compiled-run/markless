@@ -185,6 +185,7 @@ export const TITLES: Readonly<Record<string, string>> = {
 	MARKLESS_PARSE_ERROR: 'A .tsui file does not parse',
 	MARKLESS_IMPORT_NOT_FOUND: 'An import leads to no file',
 	MARKLESS_TSRX_FILE_UNSUPPORTED: 'A file still ends in .tsrx',
+	MARKLESS_README_IN_PAGES: 'A README.md is in the pages folder',
 	MARKLESS_ELEMENT_HANDLE_REQUIRED: 'el gets something that is not element()',
 	MARKLESS_ELEMENT_HANDLE_RENDER_READ: 'The markup reads an element() handle',
 	MARKLESS_DIRECT_EVAL_UNSUPPORTED: 'eval() reads the component’s names',

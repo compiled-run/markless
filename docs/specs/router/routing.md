@@ -9,13 +9,32 @@ Supported page extensions:
 ```txt
 .tsui
 .mdx
+.md
 ```
+
+An `.md` page has everything an `.mdx` page has (address rules, typed links,
+the document, prerendering, in-place navigation, dev reloads, frontmatter left
+out of the page) but is parsed as plain Markdown. `{braces}`, `a < b`,
+`<jo@example.com>` and lines starting with `import` or `export` are text. HTML
+in it is parsed into elements the way a browser parses it, so a tag that is not
+an HTML one, such as `<Counter />`, is an unknown element and never a
+component. A `<template>` fails the build, because the parser drops its
+content. Only files under `pages/` are read this way: every other `.md` file,
+and an import of a page's file with a query such as `?raw`, stays with Vite and
+the app's own plugins.
+
+A `README.md` under `pages/`, in any letter case, fails the build with
+`MARKLESS_README_IN_PAGES`.
+
+A build of an app without `.md` pages names the ending nowhere, so its output
+is the same as if the router did not support it.
 
 Unsupported page extensions:
 
 ```txt
 .tsx
 .jsx
+.txt
 ```
 
 Required mappings:
@@ -25,10 +44,11 @@ pages/index.tsui          -> /
 pages/index.mdx           -> / if pages/index.tsui is absent
 pages/about.tsui          -> /about
 pages/docs.mdx            -> /docs
+pages/terms.md            -> /terms
 pages/blog/[slug].tsui    -> /blog/:slug
 pages/docs/[...slug].mdx  -> /docs/**
-pages/404.tsui or .mdx    -> unmatched page requests, status 404
-pages/500.tsui or .mdx    -> unhandled errors in a page or its middleware, status 500
+pages/404.tsui, .mdx, .md -> unmatched page requests, status 404
+pages/500.tsui, .mdx, .md -> unhandled errors in a page or its middleware, status 500
 ```
 
 A page's `params` hold the address decoded, as React Router and TanStack Router
@@ -48,7 +68,7 @@ Route conflict rules are extension-neutral. `pages/docs.tsui` and
 conflict error.
 
 `api/` and `middleware/` are top-level request lifecycle folders. A page file
-(`.tsui` or `.mdx`) under `pages/api/` is a page like any other, so
+(`.tsui`, `.mdx` or `.md`) under `pages/api/` is a page like any other, so
 `pages/api/index.tsui` answers `/api` beside the endpoints in `api/`; other
 modules beside it stay page code. Under `/api` only those pages answer, never a
 root catch-all page. One address answered by both a page and an endpoint that

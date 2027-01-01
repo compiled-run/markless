@@ -34,7 +34,7 @@ export default defineConfig({
 });
 ```
 
-Starter route files must use `.tsui` or `.mdx`; templates must not create TSX
+Starter route files must use `.tsui`, `.mdx` or `.md`; templates must not create TSX
 or JSX pages. Interactive TTY runs are a Clack-backed onboarding flow, not raw
 flag collection or a manually printed text menu:
 
