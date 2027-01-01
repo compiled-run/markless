@@ -3,12 +3,14 @@
 Status: in progress, 2027-01-01. The owner approved the shape and the name. Each part below says whether it is in the
 first version.
 
-```ts
-// posts.ts
+```tsui
 import { files } from '@markless/core';
 
-export type Post = { title: string; date: string; draft?: boolean };
-export const posts = files<Post>('./posts');
+export type Show = { city: string; date: string };
+export default function Tour() @{
+	const shows = files<Show>('./shows');
+	<ul>@for (const show of shows; key show.name) { <li>{show.frontmatter.city}</li> }</ul>
+}
 ```
 
 `files` lists files that ship with the app. The build finds and reads them, so the same code works on a host with no
@@ -24,7 +26,10 @@ belong to file storage or a database, and a list from an API is an ordinary func
 - **The folder** is one string literal: relative to the calling file (`./posts`), a `package.json` `imports` name
   (`#content/posts`), or a `tsconfig.json` `paths` name. Anything else, and a folder that does not exist, fails the build
   at the call. An empty folder is an empty array.
-- **Where it may be called.** At the top level of a `.ts` or `.tsui` module. Elsewhere it fails the build at the call.
+- **Where it may be called.** Inside a component, like `state()`, or at the top level of a `.ts` or `.tsui` file, to share
+  one list between files. The list is fixed at build time either way: a call inside a component makes nothing per render
+  and is not state. Anywhere else (a handler, a `computed`, a loop, a block, another function, a `.js` file) the build
+  refuses the call and says where to write it. The type stays at module level.
 - **How a call is recognised.** Through the analyzer's import binding for `files` from `@markless/core`, renamed imports
   included. Never by the text of the call.
 - **The type is required.** `files('./posts')` without one is a type error.
@@ -43,9 +48,20 @@ Measured on 0.30.0, 300 made-up posts of 600 words, on a page whose button short
 | Name and title only, written by hand | 70 KB | no |
 
 1. **A post's text is never part of the list,** in the page or in any browser file. First version.
-2. **Only the frontmatter fields the browser's code can read are sent.** A field is left out only when the analysis shows
-   nothing in the browser reads it; when the list goes somewhere the analysis cannot follow, every field is sent. First
-   version if the existing facts can answer it; otherwise the next one, with the missing fact named here.
+2. **Only the frontmatter fields the browser's code can read are sent.** Not in the first version: every field is sent.
+   Existing facts answer a part of it each, and no one of them says which fields of an item are read. The compiler knows
+   which paths of a *prop* a component reads (`derivePaths`) and whether the browser reads a page prop at all
+   (`server-only-props`); the bundler knows which fixed paths of an imported constant generated code reads
+   (`constant-slices`, which stops at `shows.filter(...)`).
+
+   **The missing fact:** for each list a `files()` call makes, the set of item paths that browser code reads, or "all". It
+   follows an item from the list into the parameter of an array method's callback, the variable of a `@for`, a
+   destructuring, a conditional that picks between two lists, and a component's prop, across every file that imports the
+   list, and answers "all" when an item goes anywhere else. It has to be settled for the whole app before the module with
+   the list and the page's saved data are written. It belongs in the analyzer, next to the prop paths.
+
+Measured with `files()` inside the component, same page and posts: 51 KB, and no post text in any response. That includes
+one field nothing on the page reads; the list is in the page's saved data and in the file the button loads.
 
 ## Checking posts against the type
 
@@ -66,8 +82,10 @@ file, like page addresses. A relative folder is not suggested, because a type ca
 
 - **The post as a component** on each item, and `import Launch from './launch.mdx'` drawn as `<Launch />`, with
   `frontmatter` and `md` as named imports.
-- **Images:** `files('./photos/*.jpg')`, where the ending gives the item's type. By default nothing that changes how a file
-  looks. Anything lossy is asked for: `files('./photos/*.jpg', { quality: 80 })`.
+- **Images:** `files('./photos/*.jpg')`, where the ending gives the item's type: its address, width and height. `files`
+  never changes a file: compressing, resizing and converting belong to a tool the project chooses. First test whether an
+  existing Vite image plugin already applies to these files; only if it cannot do something people need, consider a
+  function of the project's own that the build runs on each file.
 - **The build stops on a post that does not match its type.** Types are gone by then, so this needs the type check to run
   with the build.
 - **Data files** (`.yaml`, `.json`).

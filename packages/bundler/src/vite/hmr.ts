@@ -57,6 +57,8 @@ interface ViteHmrOptions {
 		textOf(environment: DevEnvironment, file: string): Promise<string | undefined>;
 		changed(file: string): void;
 	};
+	/** The modules whose `files()` list a file is in, or would be. */
+	listingModules?: (environment: DevEnvironment, file: string) => readonly EnvironmentModuleNode[];
 	invalidatePrerenderSnapshots?: (renderDataIds: readonly string[]) => void;
 	invalidSourceRecheckMs?: number;
 	// Both come from the host that routes pages; without them every edit reloads every open page.
@@ -778,13 +780,15 @@ export function createViteHmr(options: ViteHmrOptions) {
 		}
 		// Adding or removing a file changes what every environment's glob imports list, the router's page table among them.
 		const listingModules = new Map<DevEnvironment, Set<EnvironmentModuleNode>>();
+		const listsFile = (target: DevEnvironment) => options.listingModules?.(target, ctx.file) ?? [];
 		let awaited = ctx.type === 'create' && Boolean(ctx.file) && endsWaitForFile(ctx.file);
-		if (ctx.type !== 'update') {
+		if (ctx.type !== 'update' || [...targets.keys()].some((target) => listsFile(target).length > 0)) {
 			listingModules.set(environment, new Set(ctx.modules ?? []));
 			for (const target of targets.keys()) {
 				const awaiting = await importersAwaiting(target, ctx);
 				if (awaiting.length > 0) awaited = true;
-				for (const module of [...(await globImporters(target, ctx)), ...awaiting]) {
+				const globbing = ctx.type === 'update' ? [] : await globImporters(target, ctx);
+				for (const module of [...globbing, ...listsFile(target), ...awaiting]) {
 					const listed = listingModules.get(target) ?? new Set<EnvironmentModuleNode>();
 					listed.add(module);
 					listingModules.set(target, listed);

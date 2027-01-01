@@ -39,6 +39,8 @@ const OUTSIDE_VITE = {};
 /** Asks the Vite build or dev server its plugin is part of; without one, Rolldown reads each file by path. */
 export function createModuleSources(
 	openBuildLoader?: (environment: BuildEnvironment) => Promise<TextLoader>,
+	/** What a module's text stands for where the build writes part of it. */
+	expand?: (context: object, file: string, text: string) => Promise<string>,
 ): ModuleSources & { readonly plugin: Plugin } {
 	let insideVite = false;
 	const textsByEnvironment = new Map<object, Map<string, Promise<string | undefined>>>();
@@ -87,21 +89,26 @@ export function createModuleSources(
 		for (const texts of textsByEnvironment.values()) texts.delete(file);
 	};
 
+	const authoredText = (context: object, file: string) => {
+		const environment = environmentOf(context);
+		let texts = textsByEnvironment.get(environment);
+		if (!texts) textsByEnvironment.set(environment, (texts = new Map()));
+		const known = texts.get(file);
+		if (known) return known;
+		const text = read(context, file).catch(async (error) => {
+			if (texts.get(file) === text) texts.delete(file);
+			if (!(await has(context, file))) return undefined;
+			throw error;
+		});
+		texts.set(file, text);
+		return text;
+	};
+
 	return {
 		has,
-		textOf(context, file) {
-			const environment = environmentOf(context);
-			let texts = textsByEnvironment.get(environment);
-			if (!texts) textsByEnvironment.set(environment, (texts = new Map()));
-			const known = texts.get(file);
-			if (known) return known;
-			const text = read(context, file).catch(async (error) => {
-				if (texts.get(file) === text) texts.delete(file);
-				if (!(await has(context, file))) return undefined;
-				throw error;
-			});
-			texts.set(file, text);
-			return text;
+		async textOf(context, file) {
+			const text = await authoredText(context, file);
+			return text === undefined || !expand ? text : expand(context, file, text);
 		},
 		changed,
 		forget(context) {

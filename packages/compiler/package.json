@@ -23,6 +23,7 @@
 		"./editor-strict": "./src/editor-strict.ts",
 		"./content-mapper": "./src/content-mapper/host.ts",
 		"./source-files": "./src/source-files.ts",
+		"./frontmatter": "./src/frontmatter.ts",
 		"./jsx-runtime": {
 			"types": "./src/markless-tsrx.d.ts"
 		},
@@ -75,6 +76,10 @@
 				"types": "./dist/source-files.d.ts",
 				"default": "./dist/source-files.js"
 			},
+			"./frontmatter": {
+				"types": "./dist/frontmatter.d.ts",
+				"default": "./dist/frontmatter.js"
+			},
 			"./jsx-runtime": {
 				"types": "./dist/markless-tsrx.d.ts"
 			},
@@ -92,6 +97,7 @@
 		"@markless/web": "workspace:*",
 		"@markless/yuku": "0.11.0",
 		"csstype": "catalog:",
+		"yaml": "2.9.1",
 		"yuku-css": "0.2.0"
 	},
 	"devDependencies": {

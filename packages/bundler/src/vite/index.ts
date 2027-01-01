@@ -45,6 +45,7 @@ import { type ChunkStylesheets, chunkStylesheets, settleLazyStylesheets } from '
 import { dropRepeatedStylesheetRules } from '../build/stylesheet-repeats.ts';
 import { prefetchChunkDynamicImports } from '../build/chunk-workers.ts';
 import { nativePackingPlugins } from '../build/native-packing.ts';
+import { callingModules, folderLists } from './folder-lists-plugin.ts';
 import { fileModulesPlugins, isViteAssetModule } from './tracked-files-plugin.ts';
 import { mixedVersionsPlugin } from '../mixed-versions.ts';
 import { DEPRECATED_NATIVE_PACKING_WARNING, nativePackingEnabled } from '../packing-option.ts';
@@ -216,7 +217,11 @@ export function markless(options: MarklessViteOptions = {}): Plugin[] {
 		},
 		readSavedText: (file) => bundledFile(file, 'text'),
 	};
-	const sources = createModuleSources(buildTextLoader);
+	const folders = folderLists(() => sources);
+	const sources = createModuleSources(
+		buildTextLoader,
+		async (context, file, text) => (await folders.lists.expand(context, file, text))?.code ?? text,
+	);
 	rolldownOptions.sources = sources;
 	const prerender = buildSetting('PRERENDER') === '1';
 	const explicitPrerenderWake = buildSetting('PRERENDER_WAKE');
@@ -250,6 +255,8 @@ export function markless(options: MarklessViteOptions = {}): Plugin[] {
 			textOf: (environment: DevEnvironment, file: string) => sources.textOf({ environment }, file),
 			changed: sources.changed,
 		},
+		listingModules: (environment: DevEnvironment, file: string) =>
+			callingModules(folders.lists, environment, file),
 		invalidatePrerenderSnapshots: undefined as
 			| ((renderDataIds: readonly string[]) => void)
 			| undefined,
@@ -799,6 +806,7 @@ export function markless(options: MarklessViteOptions = {}): Plugin[] {
 		supportedVite(),
 		sources.plugin,
 		edits.plugin,
+		folders.plugin,
 		appPluginTimingsPlugin(),
 		noPreloadHelper(),
 		browserSourceMaps(),

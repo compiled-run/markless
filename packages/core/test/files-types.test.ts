@@ -1,0 +1,71 @@
+import { readFileSync } from 'node:fs';
+import { resolve } from 'node:path';
+import { expect, test, vi } from 'vitest';
+import { messages, STRICT_OPTIONS, typeDiagnostics } from '../../../scripts/test-utils/typescript.ts';
+import { files } from '../src/index.ts';
+
+vi.setConfig({ testTimeout: 30_000 });
+
+const declaration = readFileSync(resolve(import.meta.dirname, '../src/framework-api.ts'), 'utf8');
+
+function errorsIn(body: string, generated = ''): string[] {
+	const call = '/call.ts';
+	const diagnostics = typeDiagnostics(
+		[call, ...(generated ? ['/generated.d.ts'] : [])],
+		STRICT_OPTIONS,
+		new Map([
+			['/framework-api.ts', declaration],
+			...(generated ? [['/generated.d.ts', generated] as const] : []),
+			[
+				call,
+				`import { files } from './framework-api';\ntype Post = { title: string; draft?: boolean };\n${body}`,
+			],
+		]),
+	);
+	return messages(diagnostics.filter(({ fileName }) => fileName === call));
+}
+
+test('each item has its name and the details typed as written', () => {
+	expect(
+		errorsIn(
+			"const [post] = files<Post>('./posts');\nconst name: string = post!.name;\nconst title: string = post!.frontmatter.title;\nvoid name; void title;",
+		),
+	).toEqual([]);
+	expect(errorsIn("void files<Post>('./posts')[0]!.frontmatter.titel;").join()).toContain('titel');
+	expect(errorsIn("files<Post>('./posts').sort();").join()).toContain('sort');
+});
+
+test('an interface is a type too', () => {
+	expect(
+		errorsIn("interface Note { title: string }\nvoid files<Note>('./notes')[0]?.frontmatter.title;"),
+	).toEqual([]);
+});
+
+test('a call without a type is an error that says to write it', () => {
+	expect(errorsIn("void files('./posts');").join()).toContain(
+		'Write the type of the details at the top of each file',
+	);
+});
+
+test('a type on the variable does not stand in for the one on the call', () => {
+	expect(
+		errorsIn(
+			"const posts: readonly { readonly name: string; readonly frontmatter: Post }[] = files('./posts');\nvoid posts;",
+		).length,
+	).toBeGreaterThan(0);
+});
+
+test('generated folder names are accepted beside any other folder', () => {
+	const generated =
+		"import './framework-api';\ndeclare module './framework-api' { interface MarklessGeneratedFiles { readonly '#content/posts': true } }";
+	expect(
+		errorsIn("void files<Post>('#content/posts');\nvoid files<Post>('./posts');", generated),
+	).toEqual([]);
+	expect(errorsIn('void files<Post>(3);', generated).length).toBe(1);
+});
+
+test('a call no build read says so', () => {
+	expect(() => files<{ title: string }>('./posts')).toThrow(
+		"files(\"./posts\") was not read by the build. Call it in a component, or at the top level of a .ts or .tsui file.",
+	);
+});
