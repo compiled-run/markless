@@ -2,7 +2,6 @@
 // virtual module behind one, and re-requests through the dev server whatever the
 // build state no longer holds.
 import type { PluginContext } from 'rolldown';
-import { markdownFileOfValue } from '@markless/compiler/source-files';
 import { withQuery } from 'ufo';
 import { marklessRuntimeSpecifierId } from '../build/delegate-loader.ts';
 import { MARKLESS_EXECUTION_SIZES } from '../build/execution-sizes.ts';
@@ -89,15 +88,6 @@ export async function resolveIdHook(
 		sourceForTriggerGroupVirtualImporter(importer) ??
 		sourceForResumeVirtualImporter(importer) ??
 		sourceForPrerenderWakeVirtualImporter(importer);
-	const markdown = markdownFileOfValue(source);
-	if (markdown) {
-		const from = authoredSource ?? importer;
-		// Where no plugin keeps a Markdown file's values apart, the module made of the file has them.
-		return (
-			(await pluginContext.resolve(source, from, { skipSelf: true })) ??
-			(await pluginContext.resolve(markdown, from, { skipSelf: true }))
-		);
-	}
 	if (authoredSource && !source.startsWith('\0')) {
 		return await pluginContext.resolve(source, authoredSource, { skipSelf: true });
 	}

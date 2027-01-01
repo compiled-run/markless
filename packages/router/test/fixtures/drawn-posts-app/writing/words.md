@@ -13,4 +13,8 @@ import Nothing from './nothing.tsui';
 
 <style>.wide { letter-spacing: 4px; }</style>
 
+<style media="print">.wide { letter-spacing: 9px; }</style>
+
+<noscript><style>.wide { letter-spacing: 8px; }</style></noscript>
+
 The last words of the plain post.

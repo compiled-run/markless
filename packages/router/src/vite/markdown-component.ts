@@ -259,17 +259,25 @@ function nodeMarkup(node: StaticHastNode, space: 'html' | 'svg'): string {
 	return `${alone.slice(0, -closing.length)}${inner}${closing}`;
 }
 
-/** The CSS of each `<style>` in the post, which counts for the whole page as it does on a Markdown page. */
+/** The CSS of each `<style>` in the post, in order, which counts for the whole page as it does on a Markdown page. */
 function styleTexts({ blocks, components }: MdxRoute): string[] {
-	const stylesIn = (nodes: readonly StaticHastNode[]): string[] =>
-		nodes.flatMap((node) => {
-			if (node.type !== 'element') return [];
-			const children = node.children as readonly StaticHastNode[];
-			if (node.tagName !== 'style') return stylesIn(children);
-			return children.flatMap((child) => (child.type === 'text' ? [child.value] : []));
-		});
-	return [
-		...blocks.flatMap((block) => (block.kind === 'static' ? stylesIn(block.nodes) : [])),
-		...components.flatMap(({ childNodes }) => stylesIn(childNodes)),
-	];
+	return blocks.flatMap((block) =>
+		stylesIn(block.kind === 'static' ? block.nodes : components[block.componentIndex]!.childNodes),
+	);
 }
+
+function stylesIn(nodes: readonly StaticHastNode[]): string[] {
+	return nodes.flatMap((node) => {
+		if (node.type !== 'element') return [];
+		const children = node.children as readonly StaticHastNode[];
+		if (node.tagName !== 'style') {
+			const styles = stylesIn(children);
+			return node.tagName === 'noscript' ? styles.map((css) => onlyFor('(scripting: none)', css)) : styles;
+		}
+		const css = children.map((child) => (child.type === 'text' ? child.value : '')).join('');
+		const media = node.properties.media;
+		return [typeof media === 'string' && media.trim() ? onlyFor(media, css) : css];
+	});
+}
+
+const onlyFor = (media: string, css: string) => `@media ${media} {\n${css}\n}`;

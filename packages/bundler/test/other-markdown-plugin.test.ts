@@ -23,10 +23,14 @@ const markdownModules: Plugin = {
 	},
 };
 
-test('a Markdown file another plugin turns into a module keeps its named exports in an app without the router', async () => {
+test.each([
+	['a file of the app', './post.mdx'],
+	['a file a package exports alone', 'posts/post.mdx'],
+])('%s that another plugin turns into a module keeps its named exports in an app without the router', async (_, specifier) => {
 	const root = await realpath(await mkdtemp(join(tmpdir(), 'markless-other-markdown-')));
 	roots.push(root);
 	await mkdir(join(root, 'src'));
+	await mkdir(join(root, 'node_modules/posts'), { recursive: true });
 	for (const [file, text] of [
 		[
 			'index.html',
@@ -37,9 +41,14 @@ test('a Markdown file another plugin turns into a module keeps its named exports
 			"import { render } from '@markless/core';\nimport { App } from './root.tsui';\nawait render(App, { target: document.querySelector('#app')! });\n",
 		],
 		['src/post.mdx', 'the words'],
+		['node_modules/posts/post.mdx', 'the words'],
+		[
+			'node_modules/posts/package.json',
+			'{"name":"posts","type":"module","exports":{"./post.mdx":"./post.mdx"}}',
+		],
 		[
 			'src/root.tsui',
-			"import { state } from '@markless/core';\nimport { frontmatter } from './post.mdx';\n\nexport function App() @{\n\tlet shown = state('');\n\t<button onClick={() => (shown = frontmatter.title)}>{shown}</button>\n}\n",
+			`import { state } from '@markless/core';\nimport { frontmatter } from '${specifier}';\n\nexport function App() @{\n\tlet shown = state('');\n\t<button onClick={() => (shown = frontmatter.title)}>{shown}</button>\n}\n`,
 		],
 	] as const)
 		await writeFile(join(root, file), text);

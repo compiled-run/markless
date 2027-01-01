@@ -89,7 +89,7 @@ const drawsPosts = (name: string, origin: () => string) => {
 			expect(await text(page, '#plain')).toContain('No details and nothing to press.');
 		}));
 
-	test(`${name}: a post brings its words, ids and styles`, () =>
+	test(`${name}: a post brings its words, ids and styles, the last style winning`, () =>
 		visit(name, `${origin()}/`, async (page) => {
 			expect(await text(page, '#first p code')).toBe('a < b && {c}');
 			expect(await text(page, '#first pre code')).toBe(
