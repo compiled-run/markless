@@ -820,7 +820,7 @@ function buildDelegateSpecifierResolve(context: LinkResolveContext): DelegateSpe
 export function moduleLinkArtifact(
 	result: Pick<
 		TransformTsrxModuleResult,
-		'interfaceHash' | 'moduleGraphInterface' | 'moduleImports' | 'artifactChildren' | 'compiledRecords'
+		'interfaceHash' | 'moduleGraphInterface' | 'moduleImports' | 'delegateChildren' | 'compiledRecords'
 	>,
 ): MarklessModuleLinkArtifact {
 	return {
@@ -828,7 +828,7 @@ export function moduleLinkArtifact(
 		moduleGraphInterface: result.moduleGraphInterface,
 		moduleImports: result.moduleImports,
 		...(result.compiledRecords ? { compiledRecords: result.compiledRecords } : {}),
-		delegateChildren: delegateChildResolutionRequests(result.artifactChildren).length > 0,
+		delegateChildren: result.delegateChildren,
 	};
 }
 

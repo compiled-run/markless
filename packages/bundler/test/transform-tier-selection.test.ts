@@ -28,6 +28,7 @@ vi.mock('@markless/compiler', async (importOriginal) => {
 	return {
 		DEVICE_TARGET_FACTS: actual.DEVICE_TARGET_FACTS,
 		artifactChildCandidates: actual.artifactChildCandidates,
+		drawsDelegateChildren: actual.drawsDelegateChildren,
 		componentEdgeSymbolRoutes: actual.componentEdgeSymbolRoutes,
 		importedRowSlotReaders: actual.importedRowSlotReaders,
 		importedRowComponentMints: actual.importedRowComponentMints,

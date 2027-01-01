@@ -9,6 +9,7 @@ import {
 	delegateChildRendering,
 	delegateChildResolutionRequests,
 	delegateMaterializationScope,
+	drawsDelegateChildren,
 	linkDelegateChildren,
 	planDelegateChildren,
 } from '../src/passes/link/delegate-children.ts';
@@ -54,6 +55,20 @@ test('a node_modules child with an external-delegate artifact is materializable'
 		'<aside data-package-frame>Package</aside>',
 	);
 	expect(artifact.diagnostics).toEqual([]);
+});
+
+test('a Markdown child is a delegate only when nothing linked it to a compiled component', async () => {
+	const { moduleGraphInterface } = await compileTsrxModule({
+		filename: 'post.md.tsui',
+		symbols: [],
+		source: 'export default function Post() @{ <p>words</p> }',
+	});
+	const post = [candidate('edge-1', './post.md', { importKind: 'default' })];
+	expect(drawsDelegateChildren(post, { './post.md': moduleGraphInterface }, false)).toBe(false);
+	expect(drawsDelegateChildren(post, {}, true)).toBe(false);
+	expect(drawsDelegateChildren(post, {}, false)).toBe(true);
+	expect(drawsDelegateChildren([candidate('edge-1', './Child.tsui')], {}, false)).toBe(false);
+	expect(drawsDelegateChildren([candidate('edge-1', '@acme/frame')], {}, true)).toBe(true);
 });
 
 test('a compiled-TSUI child is never materializable, whatever the linker loaded for it', () => {

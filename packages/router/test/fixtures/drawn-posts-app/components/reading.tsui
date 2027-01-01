@@ -1,0 +1,6 @@
+import Words from '../writing/words.md';
+import Second from '../writing/second.mdx';
+
+export default function Reading() @{
+	<article><Words /><Second /></article>
+}

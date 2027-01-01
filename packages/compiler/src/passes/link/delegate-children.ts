@@ -20,7 +20,7 @@ import type {
 	LinkedDelegateChildrenArtifact,
 	LinkedModuleChildKind,
 } from '../../artifacts.ts';
-import { MARKLESS_SOURCE_ID } from '../../source-files.ts';
+import { isMarkdownImport, MARKLESS_SOURCE_ID } from '../../source-files.ts';
 
 export const DELEGATE_CHILDREN_PASS_ID = 'delegate-children';
 
@@ -30,6 +30,18 @@ export function delegateChildResolutionRequests(
 	candidates: ReadonlyArray<LinkedArtifactChild>,
 ): ReadonlyArray<LinkedArtifactChild> {
 	return candidates.filter((candidate) => !MARKLESS_SOURCE_ID.test(candidate.importSource));
+}
+
+/** Whether a module draws a delegate, by what its imports were linked to; while `linking`, a Markdown file counts as compiled. */
+export function drawsDelegateChildren(
+	candidates: ReadonlyArray<LinkedArtifactChild>,
+	interfaces: Readonly<Record<string, ModuleGraphInterfaceArtifact>> | undefined,
+	linking: boolean,
+): boolean {
+	return delegateChildResolutionRequests(candidates).some(
+		({ importSource }) =>
+			!isMarkdownImport(importSource) || (!linking && interfaces?.[importSource] === undefined),
+	);
 }
 
 // The typed child table: one row per candidate, kind decided from what the

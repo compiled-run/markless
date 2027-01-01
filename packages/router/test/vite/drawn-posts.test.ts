@@ -180,6 +180,13 @@ const drawsPosts = (name: string, origin: () => string) => {
 			await expect.poll(() => page.locator('[data-row] h1').count()).toBe(2);
 		}));
 
+	test(`${name}: posts drawn two components below an .mdx page`, () =>
+		visit(name, `${origin()}/library`, async (page) => {
+			expect(await text(page, '#shelf h1')).toBe('{braces} and a < b');
+			await page.click('#shelf [data-counter]');
+			await says(page, '#shelf [data-counter]', 'claps 1');
+		}));
+
 	test(`${name}: a .md page that another page draws is still a page`, () =>
 		visit(name, `${origin()}/notes`, async (page) => {
 			expect(await text(page, 'h2')).toBe('A plain page that is also a post');
