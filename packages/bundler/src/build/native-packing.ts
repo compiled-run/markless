@@ -5,6 +5,7 @@ import { isRecordsWriter, recordsOwner } from './compiled-records.ts';
 import { isStartupPack, MARKLESS_RECORDS_PACK, planRoutePackGroups } from './route-pack-groups.ts';
 import { isAppModule } from './byte-attribution.ts';
 import { PARTS_DRAWN_LATER } from '@markless/compiler';
+import { isMadeOfMarkdown } from '@markless/compiler/source-files';
 import { entryReachableModuleIds, runtimeModuleIdsOf } from './bundle-graph.ts';
 import { lazyModuleFacadesPlugin } from './lazy-module-facades.ts';
 import { isPageOwnRuntime } from './page-own-runtime.ts';
@@ -194,7 +195,8 @@ export function nativePackingPlugins(
 						authored: isAuthoredLazyImport(id),
 						stylesheet: isStylesheet?.(id) ?? false,
 						reExportsOnly: isReExportDoor(info),
-						pageOwn: isPageOwnRuntime(id),
+						// What a Markdown file says can be long, and no page but those that read it may pay for it.
+						pageOwn: isPageOwnRuntime(id) || (!!source && isMadeOfMarkdown(source)),
 					});
 					if (!source) continue;
 					if (MARKLESS_ROUTE_SOURCE_QUERY_RE.test(id)) routeSources.add(source);

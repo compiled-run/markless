@@ -726,6 +726,7 @@ export const refuseMissingImports = (
 		isFile: isStoredFile,
 	});
 export { browserGlobalInFile } from './browser-global.ts';
+export { bundledFile } from './bundled-file.ts';
 export { listFiles, readTextFiles, writeFiles } from './build/folder-files.ts';
 export { browserExternalId } from './vite/browser-node-guard.ts';
 export {

@@ -2,7 +2,7 @@ import type { Declaration, Node, ProgramStatement } from '@markless/yuku/yuku';
 import { isIdentifierName } from '@markless/yuku/yuku/utils';
 import { mentionsName } from '../../artifact-helpers/names.ts';
 import { parseModule, type Program } from '../../js-ast.ts';
-import { MARKLESS_SOURCE_ID } from '../../source-files.ts';
+import { canNameComponent } from '../../source-files.ts';
 import { createSourceMemo, ownedProgram } from '../semantic-graph/shared-ast.ts';
 import { valueModuleImports } from '../semantic-graph/imports.ts';
 import {
@@ -566,7 +566,7 @@ function componentEdgeWithCaptureRouteHandoff(
 }
 
 export function isTsrxComponentImport(importSource: string): boolean {
-	return MARKLESS_SOURCE_ID.test(importSource);
+	return canNameComponent(importSource);
 }
 
 // WHICH component of an imported .tsui module's surface composes at this edge.

@@ -11,6 +11,46 @@ export const MARKLESS_SOURCE_ID = new RegExp(
 	`\\.(?:${MARKLESS_SOURCE_ENDING_PATTERN})(?:[?#].*)?$`,
 );
 
+const MARKDOWN_ENDING = /\.mdx?$/;
+
+/** Whether an import can lead to a component Markless compiles: a Markless source, or a Markdown file the build makes one of. */
+export function canNameComponent(specifier: string): boolean {
+	return MARKLESS_SOURCE_ID.test(specifier) || isMarkdownImport(specifier);
+}
+
+/** Whether an import names a Markdown file the build makes a component of. */
+export function isMarkdownImport(specifier: string): boolean {
+	return MARKDOWN_ENDING.test(specifier);
+}
+
+/** The endings of the modules a Markdown file's named exports live in, apart from its component. */
+export const MARKDOWN_VALUE_ENDINGS = { frontmatter: '.frontmatter.js', md: '.text.js' } as const;
+
+/** Whether a source file is one the build makes of a Markdown file: its component, or one of its values. */
+export function isMadeOfMarkdown(file: string): boolean {
+	return (
+		markdownFileOfValue(file) !== undefined ||
+		(isMarklessSourceFile(file) && isMarkdownImport(withoutMarklessEnding(file)))
+	);
+}
+
+/** The module a named import is read from: a Markdown file's values are not in the module of its component. */
+export function sourceOfNamedImport(specifier: string, name: string): string {
+	return isMarkdownImport(specifier) && isMarkdownValue(name)
+		? `${specifier}${MARKDOWN_VALUE_ENDINGS[name]}`
+		: specifier;
+}
+
+/** The Markdown file whose value a module of `sourceOfNamedImport` holds, or nothing for any other specifier. */
+export function markdownFileOfValue(specifier: string): string | undefined {
+	const ending = Object.values(MARKDOWN_VALUE_ENDINGS).find((each) => specifier.endsWith(each));
+	const file = ending && specifier.slice(0, -ending.length);
+	return file && isMarkdownImport(file) ? file : undefined;
+}
+
+const isMarkdownValue = (name: string): name is keyof typeof MARKDOWN_VALUE_ENDINGS =>
+	Object.hasOwn(MARKDOWN_VALUE_ENDINGS, name);
+
 /** Stops at a file that still has the ending `.tsui` replaced. */
 export function refuseOldEnding(path: string): void {
 	if (!path.endsWith('.tsrx')) return;

@@ -917,6 +917,9 @@ importers:
       csstype:
         specifier: 'catalog:'
         version: 3.2.3
+      yaml:
+        specifier: 2.9.1
+        version: 2.9.1
       yuku-css:
         specifier: 0.2.0
         version: 0.2.0

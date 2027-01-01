@@ -2,6 +2,7 @@ import type { Node } from '@markless/yuku/yuku';
 import { getIdentifierName } from '../../ast/nodes.ts';
 import { importedModule } from '../../ast/tsrx.ts';
 import type { SemanticGraphDiagnostic, SemanticModuleImport } from '../../artifacts.ts';
+import { sourceOfNamedImport } from '../../source-files.ts';
 import { uiImportShapeDiagnostic } from './diagnostics.ts';
 
 export type FrameworkApiName = 'state' | 'computed' | 'element' | 'shared' | 'storage';
@@ -85,7 +86,7 @@ export function collectModuleImports(
 			imports.push({
 				localName,
 				importedName,
-				source,
+				source: sourceOfNamedImport(source, importedName),
 				kind: 'named',
 				...(typeOnly ? { typeOnly: true as const } : {}),
 			});

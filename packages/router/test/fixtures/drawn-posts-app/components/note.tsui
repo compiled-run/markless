@@ -1,0 +1,5 @@
+import type { Children } from '@markless/core';
+
+export default function Note({ tone, children }: { readonly tone: string; readonly children?: Children }) @{
+	<aside data-tone={tone}>{children}</aside>
+}

@@ -1,0 +1,5 @@
+import Story, { frontmatter } from './story.mdx';
+
+export default function Both() @{
+	<main><h1>{frontmatter.title}</h1><Story /></main>
+}

@@ -6,7 +6,7 @@ import {
 	compileTsrxModuleLinkArtifact,
 	type ModuleGraphInterfaceArtifact,
 } from '@markless/compiler';
-import { isMarklessSourceFile } from '@markless/compiler/source-files';
+import { canNameComponent, isMarklessSourceFile } from '@markless/compiler/source-files';
 import { learnModuleId, moduleIdFor } from '../module-id.ts';
 import { isRelativeImport as isRelative, pathname } from '../virtual-ids.ts';
 
@@ -78,7 +78,7 @@ export function createLinkedModuleInterfaces(): LinkedModuleInterfaces {
 				(
 					await Promise.all(
 						linked.moduleImports
-							.filter((moduleImport) => isMarklessSourceFile(moduleImport.source))
+							.filter((moduleImport) => canNameComponent(moduleImport.source))
 							.map(async (moduleImport) => {
 								const imported =
 									(await resolve(moduleImport.source, file)) ??
@@ -86,6 +86,7 @@ export function createLinkedModuleInterfaces(): LinkedModuleInterfaces {
 										? join(dirname(pathname(file)), moduleImport.source)
 										: undefined);
 								if (!imported || !isAbsolute(pathname(imported))) return null;
+								if (!isMarklessSourceFile(pathname(imported))) return null;
 								return [
 									moduleImport.source,
 									await interfaceFor(imported, root, textOf),

@@ -1,0 +1,23 @@
+import { state } from '@markless/core';
+import Second from '../writing/second.mdx';
+
+export default function Places() @{
+	let open = state(false);
+	let rows = state(['one', 'two']);
+	<main>
+		<button id="toggle" type="button" onClick={() => (open = !open)}>toggle</button>
+		<button id="add" type="button" onClick={() => (rows = [...rows, `row ${rows.length}`])}>add</button>
+		<section id="arm">
+			@if (open) {
+				<Second />
+			} @else {
+				<p>closed</p>
+			}
+		</section>
+		<ul>
+			@for (const row of rows; key row) {
+				<li data-row={row}><Second /></li>
+			}
+		</ul>
+	</main>
+}

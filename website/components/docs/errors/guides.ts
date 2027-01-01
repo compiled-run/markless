@@ -13,6 +13,21 @@ const CLASS_STATE_NOT_CAUGHT =
 	'What the build does not catch yet: an instance returned from a function or a static factory (`state(makeCart())`, `Cart.create()`), one nested in an array of arrays, inside an object in an array, behind a condition (`ok ? new Cart() : null`), as a Map value, under a computed key, or made with `Object.create`. Those still build, then fail at server render or leave the page stale. An instance a handler puts in state (`cart = new Cart()`, `carts.push(new Cart())`) builds, and changing its fields updates the page.';
 
 export const guides: Readonly<Record<string, GuideSource>> = {
+	MARKLESS_MARKDOWN_TAKES_NO_PROPS: {
+		summary: 'An imported Markdown file is given a prop or children, and has no place to show them.',
+		what: 'An imported Markdown file is drawn as it is written. Its text cannot read a prop, and it has no spot where children would go, so the build stops instead of leaving them out.',
+		how: 'Draw the file with nothing inside the tag, and put what goes around it beside it:',
+		example: [
+			"import Launch from '../writing/launch.mdx';",
+			'',
+			'export default function Page() @{',
+			'\t<main>',
+			'\t\t<p>Posted today</p>',
+			'\t\t<Launch />',
+			'\t</main>',
+			'}',
+		],
+	},
 	MARKLESS_SHARED_SUBTREE_ROOT_MISSING: {
 		summary: 'The parts of a subtree shared() widget have no component that can be the widget root.',
 		what: "A subtree value gets one copy per widget: the widget root starts it and the parts inside share it. The root is the component that uses the value and wraps the other parts, renders them, or sets the starting value. Here every component that uses the value is a part, and the one that wraps them never mentions it, so each part would start a copy of its own.",

@@ -1,0 +1,30 @@
+import { state } from '@markless/core';
+import Words, { frontmatter, md } from '../writing/words.md';
+import Notes from './notes.md';
+import { shout } from '../writing/shout.app.md';
+import raw from '../writing/words.md?raw';
+
+export default function PlainPosts() @{
+	let open = state(false);
+	let rows = state(['one']);
+	<main>
+		<h1>{frontmatter.title}</h1>
+		<pre id="md">{md}</pre>
+		<pre id="raw">{raw}</pre>
+		<p id="shout">{shout}</p>
+		<button id="toggle" type="button" onClick={() => (open = !open)}>toggle</button>
+		<button id="add" type="button" onClick={() => (rows = [...rows, `row ${rows.length}`])}>add</button>
+		<section id="first"><Words /></section>
+		<section id="notes"><Notes /></section>
+		<section id="arm">
+			@if (open) {
+				<Words />
+			}
+		</section>
+		<ul>
+			@for (const row of rows; key row) {
+				<li data-row={row}><Words /></li>
+			}
+		</ul>
+	</main>
+}

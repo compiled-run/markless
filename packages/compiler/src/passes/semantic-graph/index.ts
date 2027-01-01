@@ -117,6 +117,7 @@ import {
 } from './collect-expressions.ts';
 import { collectModuleScopeGraphCreation } from './collect-module-scope.ts';
 import {
+	markdownPropsDiagnostics,
 	bareArmInterpolationDiagnostic,
 	submoduleUnsupportedDiagnostic,
 } from './diagnostics.ts';
@@ -338,6 +339,7 @@ export function buildSemanticGraphSync(input: SemanticGraphInput): SemanticGraph
 		state.currentStyleScopeClass = previousStyleScopeClass;
 	}
 
+	graph.diagnostics.push(...markdownPropsDiagnostics(graph.componentEdges));
 	graph.diagnostics.push(...collectRenderPropCallDiagnostics(state));
 	collectDirectSharedReferencesOutsideComponents(statements, state);
 	reportSharedCallSites(statements, state);

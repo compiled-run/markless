@@ -1,0 +1,73 @@
+import { isMap, isScalar } from 'yaml';
+import { expect, test } from 'vitest';
+import { readFrontmatter } from '../src/frontmatter.ts';
+
+test('values keep what was written: a date is text, a number a number', () => {
+	const source =
+		'---\ntitle: First post\ndate: 2026-01-02\nweight: 3\ndraft: true\ntags: [a, b]\nauthor:\n  name: Ada\nempty:\n---\nBody --- here\n';
+	const found = readFrontmatter(source)!;
+	expect(found.problem).toBeUndefined();
+	expect(found.values).toEqual({
+		title: 'First post',
+		date: '2026-01-02',
+		weight: 3,
+		draft: true,
+		tags: ['a', 'b'],
+		author: { name: 'Ada' },
+		empty: null,
+	});
+	expect(source.slice(found.bodyStart)).toBe('Body --- here\n');
+});
+
+test.each([
+	['plain', '---\ntitle: Hi\n---\nBody'],
+	['CRLF', '---\r\ntitle: Hi\r\n---\r\nBody'],
+	['BOM', '\uFEFF---\ntitle: Hi\n---\nBody'],
+	['nothing below', '---\ntitle: Hi\n---'],
+])('a node range leads to its text in the file: %s', (_name, source) => {
+	const { document, start, values, problem } = readFrontmatter(source)!;
+	expect(problem).toBeUndefined();
+	expect(values).toEqual({ title: 'Hi' });
+	const { contents } = document;
+	const pair = isMap(contents) ? contents.items[0]! : undefined;
+	const value = isScalar(pair?.value) ? pair.value : undefined;
+	const [from, to] = value!.range!;
+	expect(source.slice(start + from, start + to)).toBe('Hi');
+});
+
+test('a file without details, and one with an empty block', () => {
+	expect(readFrontmatter('# Hi\n\n---\n')).toBeUndefined();
+	expect(readFrontmatter('')).toBeUndefined();
+	expect(readFrontmatter('---\n---\nBody')).toMatchObject({ values: {} });
+	expect(readFrontmatter('---\n---\nBody')!.problem).toBeUndefined();
+	expect(readFrontmatter('---\n# only a note\n---\n')!.problem).toBeUndefined();
+});
+
+test('a problem has its place in the file, and the rest is still read', () => {
+	const source = '---\ntitle: Hi\ntags: [a\ndraft: true\n---\n';
+	const found = readFrontmatter(source)!;
+	expect(found.values).toMatchObject({ title: 'Hi' });
+	expect(found.problem!.start).toBeGreaterThan(source.indexOf('tags'));
+
+	const twice = '---\ntitle: One\ntitle: Two\n---\n';
+	expect(twice.slice(readFrontmatter(twice)!.problem!.start)).toMatch(/^title: Two/);
+});
+
+test('details that are no names with values are a problem', () => {
+	const source = '---\n- a\n- b\n---\n';
+	const { problem, values } = readFrontmatter(source)!;
+	expect(values).toEqual({});
+	expect(source.slice(problem!.start, problem!.end)).toBe('- a\n- b\n');
+	expect(readFrontmatter('---\njust words\n---\n')!.problem).toBeDefined();
+});
+
+test('a block that is never closed is a problem on its first line, with the values read so far', () => {
+	const { problem, values } = readFrontmatter('---\ntitle: Hi\n')!;
+	expect(values).toEqual({ title: 'Hi' });
+	expect(problem).toMatchObject({ start: 0, end: 3 });
+});
+
+test('a name that points at nothing yet keeps the reader going', () => {
+	expect(readFrontmatter('---\ntitle: *\n---\n')!.problem).toBeDefined();
+	expect(readFrontmatter('---\ntitle: *gone\n---\n')).toBeDefined();
+});

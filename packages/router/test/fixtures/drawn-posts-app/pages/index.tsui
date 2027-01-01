@@ -1,0 +1,19 @@
+import { state } from '@markless/core';
+import Launch, { frontmatter, md } from '../writing/launch.mdx';
+import Second from '../writing/second.mdx';
+import Plain, { frontmatter as none } from '../writing/plain.mdx';
+
+export default function Page() @{
+	let pressed = state(0);
+	<main>
+		<h1>{frontmatter.title}</h1>
+		<p id="tags">{frontmatter.tags.join(', ')}</p>
+		<p id="none">{Object.keys(none).length}</p>
+		<pre id="md">{md}</pre>
+		<button id="page" type="button" onClick={() => pressed++}>page {pressed}</button>
+		<section id="first"><Launch /></section>
+		<section id="again"><Launch /></section>
+		<section id="second"><Second /></section>
+		<section id="plain"><Plain /></section>
+	</main>
+}

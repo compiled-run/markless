@@ -5,6 +5,7 @@ import { DURABLE_ERROR_FIELDS, PROTOCOL_SHARED_SCOPES } from '@markless/serializ
 import { DEBUGGING_PLAYBOOK_HINT } from '../../debugging-playbook.ts';
 import type {
 	CaptureAnalysisDiagnostic,
+	SemanticComponentEdge,
 	SemanticElementHandleBinding,
 	SemanticGraphDiagnostic,
 	SemanticGraphBinding,
@@ -14,6 +15,7 @@ import type {
 	SemanticTemplateRead,
 	SourceSpan,
 } from '../../artifacts.ts';
+import { isMarkdownImport, withoutMarklessEnding } from '../../source-files.ts';
 import type { FrameworkApiName } from './imports.ts';
 import type { UndeclaredCall } from './state-advice.ts';
 import type { UnwiredReason } from './static-repeat-lift.ts';
@@ -40,6 +42,34 @@ export function uiImportShapeDiagnostic(input: {
 		span: sourceSpan(input.statement, input.filename),
 		suggestion: `Replace this declaration: ${fix}.`,
 		docsUrl: 'https://markless.dev/errors/MARKLESS_UI_IMPORT_SHAPE',
+	});
+}
+
+/** One error for each place that hands something to an imported Markdown file, which has nowhere to read it. */
+export function markdownPropsDiagnostics(
+	edges: ReadonlyArray<SemanticComponentEdge>,
+): SemanticGraphDiagnostic[] {
+	return edges.flatMap((edge) => {
+		// Through another file's re-export the import is already the component made of the Markdown file.
+		const file = withoutMarklessEnding(edge.importSource ?? '');
+		if (!edge.sourceSpan || !isMarkdownImport(file)) return [];
+		const given = [
+			...edge.props.map((prop) => (prop.kind === 'spread' ? 'spread props' : `\`${prop.name}\``)),
+			...(edge.children.childCount > 0 ? ['children'] : []),
+		];
+		if (given.length === 0) return [];
+		const tag = edge.childComponentName;
+		return [
+			semanticGraphDiagnostic({
+				code: 'MARKLESS_MARKDOWN_TAKES_NO_PROPS',
+				title: `<${tag}> is a Markdown file, which takes no props or children`,
+				message: `<${tag}> is drawn from ${file} and is given ${given.join(', ')}. A Markdown file takes no props or children, so none of it would show.`,
+				why: 'The text of a Markdown file has no place that reads a prop or shows children, so what is passed would be lost without a word.',
+				span: edge.sourceSpan,
+				suggestion: `Write <${tag} /> alone. Put what surrounds it beside it in this file, or import a component inside ${file} and give the component its props there.`,
+				docsUrl: 'https://markless.dev/errors/MARKLESS_MARKDOWN_TAKES_NO_PROPS',
+			}),
+		];
 	});
 }
 

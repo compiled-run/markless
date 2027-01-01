@@ -10,7 +10,7 @@ import {
 import { decodePath, parsePath, parseURL } from 'ufo';
 import type { Plugin } from 'vite';
 import { isPageModuleFile, normalizeRouteFileId } from '../route-manifest.ts';
-import { routePartsFromHast, transformMdxRoute } from './mdx.ts';
+import { mdxRoute, transformMdxRoute, type MdxRoute } from './mdx.ts';
 
 /** Turns each `.md` page into a page module; every other `.md` file stays with Vite and the app's own plugins. */
 export function markdownPagesPlugin(): Plugin {
@@ -45,17 +45,16 @@ export function isMarkdownPage(id: string, root: string): boolean {
 }
 
 export async function transformMarkdownPage(source: string, id: string): Promise<string> {
+	return transformMdxRoute(source, id, parseMarkdownRoute(source, id));
+}
+
+export function parseMarkdownRoute(source: string, id: string): MdxRoute {
 	const nodes = markdownNodes(source);
 	if (nodes.some(holdsTemplate))
 		throw new Error(
 			`Markless Router: remove the \`<template>\` from this page. A Markdown page cannot keep what is inside one. (${decodePath(parseURL(id).pathname)})`,
 		);
-	return transformMdxRoute(source, id, {
-		imports: [],
-		specifiers: new Map(),
-		components: [],
-		parts: routePartsFromHast(nodes, { id, components: [], importedComponents: new Map() }),
-	});
+	return mdxRoute(nodes, { id, imports: [], specifiers: new Map(), importedComponents: new Map() });
 }
 
 function markdownNodes(source: string): readonly HastNode[] {

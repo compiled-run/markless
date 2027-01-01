@@ -62,10 +62,35 @@ For every other `.md` or `.mdx` file, `frontmatter` has the exact type of what t
 Folders named through `package.json` or `tsconfig.json` are suggested inside the quotes. They come from a generated types
 file, like page addresses. A relative folder is not suggested, because a type cannot know which file it is used in.
 
+## A post drawn in a page
+
+The same for `.md` and `.mdx`.
+
+```tsui
+import Launch, { frontmatter, md } from '../writing/launch.mdx';
+
+export default function Page() @{
+	<main><h1>{frontmatter.title}</h1><Launch /></main>
+}
+```
+
+- **What an import gives.** The default import is a component, `frontmatter` is the details at the top (`{}` when there
+  are none), and `md` is the text below them as written. The file can be anywhere in the project, and can also be a page.
+- **How it is made.** The build turns the file into the source of a `.tsui` component beside it, and the compiler takes it
+  from there, so state, `@if`, `@for` and resuming need nothing of their own. `frontmatter` and `md` are modules apart.
+- **Styles, ids and headings** are the ones of the file's own page. A `<style>` in the file counts for the whole page.
+- **What reaches the browser.** A page is sent the component, `frontmatter` or `md` only when its own browser code reads
+  it. A handler that reads `frontmatter.title` is sent that title alone.
+- **Props and children** on the component stop the build (`MARKLESS_MARKDOWN_TAKES_NO_PROPS`): the file has no place to
+  show them.
+- **`?raw`, `?url`** and other queries mean what Vite says. A `.md` file that another plugin of the project turns into
+  a module stays that plugin's: the build runs the project's plugins on the file to find out. An `.mdx` file is always the
+  router's in an app that has one.
+- **The details do not change a page.** A Markdown page accepts them at the top and ignores them.
+
 ## Later, each its own change
 
-- **The post as a component** on each item, and `import Launch from './launch.mdx'` drawn as `<Launch />`, with
-  `frontmatter` and `md` as named imports.
+- **The post as a component** on each item of `files()`.
 - **Images:** `files('./photos/*.jpg')`, where the ending gives the item's type. By default nothing that changes how a file
   looks. Anything lossy is asked for: `files('./photos/*.jpg', { quality: 80 })`.
 - **The build stops on a post that does not match its type.** Types are gone by then, so this needs the type check to run
