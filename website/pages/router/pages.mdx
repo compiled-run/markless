@@ -47,7 +47,7 @@ Drag a pink file into `pages` or `shop`. Drag one out, or press a file twice to 
 
 Press `broken.tsui` too. Its page throws an error, so the window shows `500.tsui`.
 
-Every `.tsui` and `.mdx` file in `pages` is a page, so keep your other components in another folder.
+Every `.tsui`, `.mdx` and `.md` file in `pages` is a page, so keep your other components in another folder.
 
 ## 404 and 500 pages
 
@@ -1014,7 +1014,7 @@ export default function District({ params, http }) @{
 
 ## Write a page in Markdown
 
-A page file ends in **`.tsui`** or **`.mdx`**. Use `.mdx` for a page that is mostly words: you write plain text, and add a component where the page needs one.
+A page file ends in **`.tsui`**, **`.mdx`** or **`.md`**. Use `.mdx` for a page that is mostly words: you write plain text, and add a component where the page needs one.
 
 Drag the lens over the page, and poke the beetle.
 
@@ -1032,7 +1032,9 @@ Dogs ride **free**. Bikes go on the lower deck.
 <Timetable day="Sunday" />
 ```
 
-A plain `.md` file is not a page.
+Use `.md` for a page that is only words. It is plain Markdown, so `{braces}`, `a < b` and a line that starts with `import` stay text. HTML such as `<details>` works. To show a component, use `.mdx`.
+
+A `README.md` in `pages` [stops the build](/errors/MARKLESS_README_IN_PAGES), so a note to yourself never becomes a page. Keep it in another folder.
 
 <Collapsible sprite="bulb" summary="Which file wins when two fit?">
 

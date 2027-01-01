@@ -2,8 +2,15 @@ import { extname, join, normalize, relative } from 'pathe';
 import { decode, joinURL, withLeadingSlash, withoutLeadingSlash, withoutTrailingSlash } from 'ufo';
 import { requestFileRoute } from './request-files.ts';
 
+// False only in a build of an app without .md pages, whose files then never name the ending.
+declare const __MARKLESS_ROUTER_MD_PAGES__: boolean | undefined;
+
 const PAGES_DIR = 'pages';
-export const PAGE_EXTENSIONS = new Set(['.tsui', '.mdx']);
+export const PAGE_EXTENSIONS = new Set(
+	typeof __MARKLESS_ROUTER_MD_PAGES__ === 'undefined' || __MARKLESS_ROUTER_MD_PAGES__
+		? ['.tsui', '.mdx', '.md']
+		: ['.tsui', '.mdx'],
+);
 
 export interface RouteManifestRoute {
 	readonly pathname: string;

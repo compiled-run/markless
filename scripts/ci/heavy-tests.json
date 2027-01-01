@@ -227,6 +227,7 @@
 		"packages/router/test/vite/live-updates.test.ts",
 		"packages/router/test/vite/lookup-table-imports.test.ts",
 		"packages/router/test/vite/many-interactions.test.ts",
+		"packages/router/test/vite/md-pages.test.ts",
 		"packages/router/test/vite/mdx-arm-list.test.ts",
 		"packages/router/test/vite/mdx-row-arm-popover.test.ts",
 		"packages/router/test/vite/middleware-error.test.ts",

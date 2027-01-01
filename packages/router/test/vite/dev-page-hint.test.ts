@@ -3,7 +3,7 @@ import { pageHint } from '../../src/vite/nitro-dev-page-hint.ts';
 
 test('a component file where a page was meant is named with the page to rename it to', () => {
 	expect(pageHint('/shop', ['pages/index.tsui', 'pages/shop.tsx'])).toBe(
-		'`pages/shop.tsx` is not a page. Pages end in `.tsui` or `.mdx`; rename it to `pages/shop.tsui`.',
+		'`pages/shop.tsx` is not a page. Pages end in `.tsui`, `.mdx` or `.md`; rename it to `pages/shop.tsui`.',
 	);
 	expect(pageHint('/shop/7/', ['pages/shop/[id].jsx'])).toContain('rename it to `pages/shop/[id].tsui`');
 	expect(pageHint('/about', ['pages/shop.tsx', 'pages/notes.ts'])).toBeUndefined();

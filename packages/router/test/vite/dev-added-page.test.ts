@@ -211,7 +211,7 @@ test('an address no page answers names the file in pages that was meant', async 
 	expect(await status('/shop')).toBe(404);
 	await expect
 		.poll(() => dev.output())
-		.toContain('`pages/shop.tsx` is not a page. Pages end in `.tsui` or `.mdx`; rename it to `pages/shop.tsui`.');
+		.toContain('`pages/shop.tsx` is not a page. Pages end in `.tsui`, `.mdx` or `.md`; rename it to `pages/shop.tsui`.');
 	expect(await status('/cart')).toBe(404);
 	await expect
 		.poll(() => dev.output())

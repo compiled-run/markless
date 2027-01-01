@@ -850,6 +850,11 @@ export const guides: Readonly<Record<string, GuideSource>> = {
 		what: 'Markless reads `.tsui` files. The file in the message has the ending they had before, so the dev server, the build and the type check stop at it. The syntax inside the file is the same.',
 		how: 'Commit your work, then run `npx create-markless upgrade tsui` in the project. It renames each file and updates the imports and settings that name it. When the message names an installed package, update that package instead.',
 	},
+	MARKLESS_README_IN_PAGES: {
+		summary: 'A README.md is in the pages folder, where every .md file is a page.',
+		what: 'Every `.md` file in `pages` becomes a page of your site. A README is a note for the people who work on the project, so the build stops instead of showing it to your visitors. Upper and lower case make no difference: `readme.md` stops it too.',
+		how: 'Move the file out of `pages`, for example to the folder above it. If visitors should read it, give it another name, like `pages/about.md`.',
+	},
 	MARKLESS_ELEMENT_HANDLE_REQUIRED: {
 		summary: 'The el prop gets something other than an element() handle.',
 		what: 'The `el` prop only accepts a handle made with `element()`.',

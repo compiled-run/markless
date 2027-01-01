@@ -116,7 +116,7 @@ async function routeTypesOf(files: RouteFiles, root: string): Promise<string> {
 	if ((await files.read(join(root, 'document.tsrx'))) !== undefined)
 		refuseOldEnding('document.tsrx');
 	const manifest = buildRouteManifestFromFileIds(
-		await discoverFiles(files, root, 'pages', PAGE_EXTENSIONS),
+		await pageFilesOf(files, root),
 	);
 	const endpoints = await discoverFiles(files, root, API_DIR, ENDPOINT_EXTENSIONS);
 	assertNoEndpointConflicts(manifest, endpoints);
@@ -124,7 +124,19 @@ async function routeTypesOf(files: RouteFiles, root: string): Promise<string> {
 }
 
 export function discoverPageFiles(root: string): Promise<string[]> {
-	return discoverFiles(bundlerFiles, root, 'pages', PAGE_EXTENSIONS);
+	return pageFilesOf(bundlerFiles, root);
+}
+
+async function pageFilesOf(files: RouteFiles, root: string): Promise<string[]> {
+	return discoverFiles(files, root, 'pages', PAGE_EXTENSIONS, refuseReadme);
+}
+
+function refuseReadme(file: string): void {
+	if (!/^readme\.md$/i.test(basename(file))) return;
+	const address = file.slice('pages'.length, -extname(file).length);
+	throw new Error(
+		`MARKLESS_README_IN_PAGES: ${file} would be a page of your site at ${address}, because every .md file in pages/ is a page. Move the file out of pages/, or rename it if visitors should read it.`,
+	);
 }
 
 async function discoverFiles(
@@ -132,9 +144,13 @@ async function discoverFiles(
 	root: string,
 	dir: string,
 	extensions: ReadonlySet<string>,
+	refuse: (file: string) => void = () => {},
 ): Promise<string[]> {
 	const found = await files.list(join(root, dir));
-	for (const file of found) refuseOldEnding(relative(root, file));
+	for (const file of found) {
+		refuseOldEnding(relative(root, file));
+		refuse(relative(root, file));
+	}
 	return found
 		.filter((file) => extensions.has(extname(file)))
 		.map((file) => withLeadingSlash(relative(root, file)))

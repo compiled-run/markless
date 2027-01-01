@@ -10,12 +10,14 @@ import {
 const routePairs = (manifest: RouteManifest) =>
 	manifest.routes.map((route) => [route.pathname, route.file]);
 
-test('builds Markless Router routes from .tsui and .mdx pages only', () => {
+test('builds Markless Router routes from .tsui, .mdx and .md pages only', () => {
 	const manifest = buildRouteManifestFromFileIds([
 		'/pages/index.tsui',
 		'/pages/about.tsui',
 		'/pages/blog/[slug].tsui',
 		'/pages/docs/[...slug].mdx',
+		'/pages/plain.md',
+		'/pages/notes.txt',
 		'/pages/legacy.tsx',
 		'/pages/legacy.jsx',
 	]);
@@ -25,6 +27,7 @@ test('builds Markless Router routes from .tsui and .mdx pages only', () => {
 		['/about', 'pages/about.tsui'],
 		['/blog/:slug', 'pages/blog/[slug].tsui'],
 		['/docs/**', 'pages/docs/[...slug].mdx'],
+		['/plain', 'pages/plain.md'],
 	]);
 });
 

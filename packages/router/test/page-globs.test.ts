@@ -50,14 +50,14 @@ test('every page and document glob of the router entries names the endings Markl
 		]),
 	);
 	const allowed = [
-		...[...MARKLESS_SOURCE_ENDINGS, '.mdx'].map((ending) => `/pages/**/*${ending}`),
+		...[...MARKLESS_SOURCE_ENDINGS, '.mdx', '.md'].map((ending) => `/pages/**/*${ending}`),
 		...MARKLESS_SOURCE_ENDINGS.map((ending) => `/document${ending}`),
 	];
 	expect(new Set(globs.map(({ pattern }) => pattern))).toEqual(new Set(allowed));
 });
 
 test('the page patterns name the endings Markless reads', () => {
-	const endings = [...MARKLESS_SOURCE_ENDINGS, '.mdx'];
+	const endings = [...MARKLESS_SOURCE_ENDINGS, '.mdx', '.md'];
 	expect([...PAGE_EXTENSIONS]).toEqual(endings);
 	expect(PAGE_ENDING_PATTERN).toBe(endings.map((ending) => ending.slice(1)).join('|'));
 	expect(PAGE_FILE.source).toBe(`^pages\\/.+\\.(?:${PAGE_ENDING_PATTERN})$`);
