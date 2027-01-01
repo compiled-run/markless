@@ -39,8 +39,13 @@ const OUTSIDE_VITE = {};
 /** Asks the Vite build or dev server its plugin is part of; without one, Rolldown reads each file by path. */
 export function createModuleSources(
 	openBuildLoader?: (environment: BuildEnvironment) => Promise<TextLoader>,
-	/** What a module's text stands for where the build writes part of it. */
-	expand?: (context: object, file: string, text: string) => Promise<string>,
+	written?: {
+		/** What a module's text stands for where the build writes part of it. */
+		expand(context: object, file: string, text: string): Promise<string>;
+		/** The text of a module the build writes whole. */
+		moduleText(context: object, file: string): Promise<string | undefined>;
+		isListModule(file: string): boolean;
+	},
 ): ModuleSources & { readonly plugin: Plugin } {
 	let insideVite = false;
 	const textsByEnvironment = new Map<object, Map<string, Promise<string | undefined>>>();
@@ -70,6 +75,7 @@ export function createModuleSources(
 		};
 	};
 	const has = async (context: SourceContext, file: string): Promise<boolean> => {
+		if (written?.isListModule(file)) return true;
 		const bundler = bundlerOf(context);
 		if (!bundler) return (await bundledFile(file, 'base64')) !== undefined;
 		// A linked package resolves to where it really is, a folder to its index file; dev adds `?v=` to a package's file.
@@ -107,8 +113,10 @@ export function createModuleSources(
 	return {
 		has,
 		async textOf(context, file) {
+			if (!written) return authoredText(context, file);
+			if (written.isListModule(file)) return written.moduleText(context, file);
 			const text = await authoredText(context, file);
-			return text === undefined || !expand ? text : expand(context, file, text);
+			return text === undefined ? text : written.expand(context, file, text);
 		},
 		changed,
 		forget(context) {

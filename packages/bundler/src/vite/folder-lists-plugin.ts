@@ -1,7 +1,9 @@
-import type { BuildEnvironment, DevEnvironment, EnvironmentModuleNode, Plugin } from 'vite';
+import { dirname, join, resolve } from 'pathe';
+import { parsePath } from 'ufo';
+import type { BuildEnvironment, DevEnvironment, EnvironmentModuleNode, Plugin, ViteDevServer } from 'vite';
 import { createFolderLists, type FolderLists } from '../folder-lists.ts';
 import type { ModuleSources } from '../module-sources.ts';
-import { pathname, STRING_EXPORT_QUERY } from '../virtual-ids.ts';
+import { isRelativeImport, pathname, STRING_EXPORT_QUERY } from '../virtual-ids.ts';
 
 type ResolveOptions = {
 	readonly skipSelf: true;
@@ -22,7 +24,9 @@ const AS_GLOB: ResolveOptions = {
 	custom: { 'vite:import-glob': { isSubImportsPattern: true } },
 };
 
-/** Reads the folders that `files()` calls name, and puts each list in place of its call. */
+const LIST_MODULE_ID = /\/markless-files\.js(?:$|\?)/;
+
+/** Reads the folders that `files()` calls name, and serves each list as a module its callers import. */
 export function folderLists(sources: () => ModuleSources): {
 	readonly lists: FolderLists;
 	readonly plugin: Plugin;
@@ -38,6 +42,8 @@ export function folderLists(sources: () => ModuleSources): {
 			return found?.id;
 		},
 	});
+	let watcher: ViteDevServer['watcher'] | undefined;
+	let root = '';
 	return {
 		lists,
 		plugin: {
@@ -45,6 +51,33 @@ export function folderLists(sources: () => ModuleSources): {
 			enforce: 'pre',
 			sharedDuringBuild: true,
 			watchChange: lists.changed,
+			configResolved(config) {
+				root = config.root;
+			},
+			resolveId: {
+				order: 'pre',
+				filter: { id: LIST_MODULE_ID },
+				handler(source, importer) {
+					const { pathname: path } = parsePath(source);
+					const places = [
+						...(isRelativeImport(path) && importer ? [resolve(dirname(pathname(importer)), path)] : []),
+						// The browser asks by a path from the root, or by `/@fs/` and the whole path.
+						path.replace(/^\/@fs(?=\/)/, ''),
+						join(root, path),
+					];
+					const id = places.find(lists.isListModule);
+					return id === undefined ? null : { id, moduleSideEffects: false };
+				},
+			},
+			load: {
+				filter: { id: LIST_MODULE_ID },
+				handler(id) {
+					return lists.moduleText(this, pathname(id));
+				},
+			},
+			configureServer(server) {
+				watcher = server.watcher;
+			},
 			transform: {
 				order: 'pre',
 				filter: {
@@ -55,6 +88,9 @@ export function folderLists(sources: () => ModuleSources): {
 					const expanded = await lists.expand(this, pathname(id), code);
 					if (!expanded) return null;
 					for (const file of expanded.listed) this.addWatchFile(file);
+					// An empty folder has no file to watch, and a folder outside the project is watched by nobody else.
+					if (watcher) watcher.add([...expanded.folders]);
+					else for (const folder of expanded.folders) this.addWatchFile(folder);
 					return { code: expanded.code, map: expanded.map };
 				},
 			},
@@ -69,13 +105,13 @@ export function folderLists(sources: () => ModuleSources): {
 	};
 }
 
-/** The modules in an environment whose lists hold this file, or would. */
+/** The modules in an environment that read a list this file is in, or would be. */
 export function callingModules(
 	lists: FolderLists,
 	{ moduleGraph }: DevEnvironment,
 	file: string,
 ): EnvironmentModuleNode[] {
 	return lists
-		.callersOf(file)
-		.flatMap((caller) => [...(moduleGraph?.getModulesByFile(caller) ?? [])]);
+		.readersOf(file)
+		.flatMap((reader) => [...(moduleGraph?.getModulesByFile(reader) ?? [])]);
 }

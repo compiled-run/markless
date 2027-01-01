@@ -76,8 +76,8 @@ export async function folderExists(folder: string): Promise<boolean> {
 	]);
 	return read.then(
 		() => false,
-		// Reading a folder fails too; the system numbers 2, 3 and 20 say that the path leads nowhere.
-		(error: unknown) => !/\(os error (?:2|3|20)\)/.test(String(error)),
+		// The system refuses to read a folder; its numbers 2, 3 and 20 say that the path leads nowhere.
+		(error: unknown) => /\(os error (?!(?:2|3|20)\))/.test(String(error)),
 	);
 }
 

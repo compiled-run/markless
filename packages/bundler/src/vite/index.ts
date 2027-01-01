@@ -149,6 +149,7 @@ type MarklessOutputOptions = OutputOptions | OutputOptions[] | undefined;
 type InternalMarklessRolldownOptions = MarklessRolldownOptions & {
 	lastSavedText?: (file: string) => string | undefined;
 	readSavedText?: (file: string) => Promise<string | undefined>;
+	withFolderLists?: (context: object, file: string, text: string) => Promise<string>;
 	chunkImportMap?: boolean;
 	documentStylesheets?: boolean;
 	emitResumeModules?: boolean;
@@ -216,12 +217,12 @@ export function markless(options: MarklessViteOptions = {}): Plugin[] {
 			return accepted?.timestamp === undefined ? undefined : accepted.sources[0];
 		},
 		readSavedText: (file) => bundledFile(file, 'text'),
+		withFolderLists: (context, file, text) => withFolderLists(context, file, text),
 	};
 	const folders = folderLists(() => sources);
-	const sources = createModuleSources(
-		buildTextLoader,
-		async (context, file, text) => (await folders.lists.expand(context, file, text))?.code ?? text,
-	);
+	const withFolderLists = async (context: object, file: string, text: string) =>
+		(await folders.lists.expand(context, file, text))?.code ?? text;
+	const sources = createModuleSources(buildTextLoader, { ...folders.lists, expand: withFolderLists });
 	rolldownOptions.sources = sources;
 	const prerender = buildSetting('PRERENDER') === '1';
 	const explicitPrerenderWake = buildSetting('PRERENDER_WAKE');
@@ -335,10 +336,10 @@ export function markless(options: MarklessViteOptions = {}): Plugin[] {
 			source,
 			await deriveBuiltPrerenderRecords({
 				entry: source,
-				serverPlugin: createMarklessRolldownPlugin({
-					environment: 'server',
-					options: serverOptions,
-				}),
+				serverPlugins: [
+					folders.plugin,
+					createMarklessRolldownPlugin({ environment: 'server', options: serverOptions }),
+				],
 			}),
 		);
 		return source;
@@ -681,14 +682,13 @@ export function markless(options: MarklessViteOptions = {}): Plugin[] {
 						resumeModuleUrl: rolldownOptions.productionResumeModuleUrls?.get(source),
 						prerenderWakeModuleUrl:
 							rolldownOptions.productionPrerenderWakeModuleUrls?.get(source),
-						serverPlugin: createMarklessRolldownPlugin({
-							environment: 'server',
-							options: {
-								...rolldownOptions,
-								rootDir: resolvedRoot,
-								dev: false,
-							},
-						}),
+						serverPlugins: [
+							folders.plugin,
+							createMarklessRolldownPlugin({
+								environment: 'server',
+								options: { ...rolldownOptions, rootDir: resolvedRoot, dev: false },
+							}),
+						],
 					});
 				}
 			},
@@ -761,9 +761,12 @@ export function markless(options: MarklessViteOptions = {}): Plugin[] {
 				) {
 					const path = parsePath(id).pathname;
 					const accepted = acceptedTsrxSources.get(path);
-					if (!accepted?.sources.includes(code))
+					const written = folders.lists.calls(path)
+						? (this.getCombinedSourcemap().sourcesContent?.[0] ?? code)
+						: code;
+					if (!accepted?.sources.includes(written))
 						acceptedTsrxSources.set(path, {
-							sources: [...(accepted?.sources ?? []), code],
+							sources: [...(accepted?.sources ?? []), written],
 							timestamp: accepted?.timestamp,
 						});
 				}

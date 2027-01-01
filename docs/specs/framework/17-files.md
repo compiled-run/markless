@@ -30,6 +30,9 @@ belong to file storage or a database, and a list from an API is an ordinary func
   one list between files. The list is fixed at build time either way: a call inside a component makes nothing per render
   and is not state. Anywhere else (a handler, a `computed`, a loop, a block, another function, a `.js` file) the build
   refuses the call and says where to write it. The type stays at module level.
+- **One item is one object.** `posts.find(...) === post` is true for the same item anywhere on a page: in a row, in state,
+  in another component or file. Each folder's list is one module that every caller imports, because generated code copies
+  what a file declares, and a copied item is another object.
 - **How a call is recognised.** Through the analyzer's import binding for `files` from `@markless/core`, renamed imports
   included. Never by the text of the call.
 - **The type is required.** `files('./posts')` without one is a type error.
@@ -60,7 +63,7 @@ Measured on 0.30.0, 300 made-up posts of 600 words, on a page whose button short
    list, and answers "all" when an item goes anywhere else. It has to be settled for the whole app before the module with
    the list and the page's saved data are written. It belongs in the analyzer, next to the prop paths.
 
-Measured with `files()` inside the component, same page and posts: 51 KB, and no post text in any response. That includes
+Measured with `files()` inside the component, same page and posts: 52 KB, and no post text in any response. That includes
 one field nothing on the page reads; the list is in the page's saved data and in the file the button loads.
 
 ## Checking posts against the type
@@ -96,3 +99,4 @@ file, like page addresses. A relative folder is not suggested, because a type ca
 - A built app where the browser filters the list: no post text in any response.
 - A built app without `files`: same bytes as before.
 - Relative, `package.json` and `tsconfig.json` folders give the same list.
+- An item compared with `===` in a row, after a state change, in dev and in a built app.

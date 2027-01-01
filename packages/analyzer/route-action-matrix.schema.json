@@ -33,7 +33,7 @@
 			"properties": {
 				"routeFile": {
 					"type": "string",
-					"pattern": "^pages/.+\\.(tsui|mdx)$"
+					"pattern": "^pages/.+\\.(tsui|mdx|md)$"
 				},
 				"fixtureUrls": {
 					"type": "array",

@@ -33,7 +33,7 @@ export function isAuthoredLazyImport(id: string): boolean {
 	return (
 		!isCompilerStatefulModuleId(id) &&
 		!isMarklessRuntimeModule(id) &&
-		!/^\0|^virtual:|\.mdx(?:$|\?)|[\\/]@markless[\\/]/.test(id) &&
+		!/^\0|^virtual:|\.mdx(?:$|\?)|\.md\?markless-|[\\/]@markless[\\/]/.test(id) &&
 		runtimeModuleIdsOf(id.split('?')[0]!).length === 0
 	);
 }

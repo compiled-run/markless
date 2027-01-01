@@ -69,5 +69,22 @@ test('a block that is never closed is a problem on its first line, with the valu
 
 test('a name that points at nothing yet keeps the reader going', () => {
 	expect(readFrontmatter('---\ntitle: *\n---\n')!.problem).toBeDefined();
-	expect(readFrontmatter('---\ntitle: *gone\n---\n')).toBeDefined();
+	expect(readFrontmatter('---\ntitle: *gone\n---\n')!.problem).toBeDefined();
+});
+
+test.each([
+	['title: Hi\nby: *gone', '*gone'],
+	['by: &me { friend: *me }', '*me'],
+	['date: !!timestamp 2026-01-09', '2026-01-09'],
+	['tags: !!set { a, b }', '{ a, b }'],
+])('a value that is no text, number, list or group is a problem at its place: %s', (details, place) => {
+	const source = `---\n${details}\n---\n`;
+	const { problem } = readFrontmatter(source)!;
+	expect(source.slice(problem!.start, problem!.end)).toContain(place);
+});
+
+test('a name used for a value above it, and a plain tag, are read', () => {
+	const { values, problem } = readFrontmatter('---\nby: &me { name: Ada }\nseen: *me\nyear: !!str 2026\n---\n')!;
+	expect(problem).toBeUndefined();
+	expect(values).toEqual({ by: { name: 'Ada' }, seen: { name: 'Ada' }, year: '2026' });
 });

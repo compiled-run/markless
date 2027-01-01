@@ -478,7 +478,7 @@ type EstreeImportDefaultSpecifier = Extract<
 	};
 };
 
-function routePartsFromHast(nodes: readonly HastNode[], context: RoutePartsContext): MdxPart[] {
+export function routePartsFromHast(nodes: readonly HastNode[], context: RoutePartsContext): MdxPart[] {
 	const parts: MdxPart[] = [];
 	let staticNodes: HastNode[] = [];
 

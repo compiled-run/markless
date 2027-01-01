@@ -854,14 +854,12 @@ export const guides: Readonly<Record<string, GuideSource>> = {
 		summary: 'files() is called in a handler, a computed, a loop or another function.',
 		what: 'The build reads the folder once and puts the finished list in the call. So the call has to be a plain line of a component, or a line outside every function in a `.ts` or `.tsui` file. This one is somewhere else, or `files` is used without calling it.',
 		how: 'Call `files()` in the component and give the list a name. Then use that name in the handler, the `computed()` or the loop.',
-		before: ['const drafts = computed(() => files<Post>(\'./posts\').filter((post) => post.frontmatter.draft));'],
 		example: ['const posts = files<Post>(\'./posts\');', 'const drafts = computed(() => posts.filter((post) => post.frontmatter.draft));'],
 	},
 	MARKLESS_FILES_FOLDER_NOT_TEXT: {
 		summary: 'The folder in files() is not one piece of text in quotes.',
 		what: 'The build reads the folder before the app runs, so it has to see which folder you mean. It cannot wait for a variable, a template string or a value from a visitor. `files()` takes the folder and nothing else.',
 		how: 'Write the folder in quotes, with one call for each folder. To show a part of the list, filter it: the list is an ordinary array.',
-		before: ['const posts = files<Post>(folder);'],
 		example: ['const posts = files<Post>(\'./posts\');'],
 	},
 	MARKLESS_FILES_FOLDER_NOT_FOUND: {
@@ -878,8 +876,12 @@ export const guides: Readonly<Record<string, GuideSource>> = {
 		summary: 'The details at the top of an .md or .mdx file cannot be read.',
 		what: 'The details are the lines between two lines of `---` at the top of a file, written in YAML. In the file the message names, they stop making sense at the marked place. Often a value holds a colon and a space, a bracket is not closed, or the second `---` is missing.',
 		how: 'Correct the marked line. Write one `name: value` on each line, and put a value with signs in it in quotes.',
-		before: ['---', 'title: Launch day: what we learned', '---'],
 		example: ['---', 'title: "Launch day: what we learned"', '---'],
+	},
+	MARKLESS_README_IN_PAGES: {
+		summary: 'A README.md is in the pages folder, where every .md file is a page.',
+		what: 'Every `.md` file in `pages` becomes a page of your site. A README is a note for the people who work on the project, so the build stops instead of showing it to your visitors. Upper and lower case make no difference: `readme.md` stops it too.',
+		how: 'Move the file out of `pages`, for example to the folder above it. If visitors should read it, give it another name, like `pages/about.md`.',
 	},
 	MARKLESS_ELEMENT_HANDLE_REQUIRED: {
 		summary: 'The el prop gets something other than an element() handle.',
