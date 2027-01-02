@@ -33,8 +33,20 @@ test('each item has the details typed as written, and the name of its file', () 
 	).toEqual([]);
 	expect(errorsIn("void files<Post>('./posts')[0]!.titel;").join()).toContain('titel');
 	expect(errorsIn("void files<Post>('./posts')[0]!.frontmatter;").join()).toContain('frontmatter');
-	expect(errorsIn("void files<Post>('./posts')[0]!.name;").join()).toContain('name');
+	expect(errorsIn("const name: string = files<Post>('./posts')[0]!.name;\nvoid name;").length).toBe(1);
+	expect(errorsIn("const length: number = files<Post>('./posts')[0]!.length;\nvoid length;").length).toBe(1);
 	expect(errorsIn("files<Post>('./posts').sort();").join()).toContain('sort');
+});
+
+test('an item can stand as a tag, and still goes where its details are asked for', () => {
+	expect(
+		errorsIn(
+			"type Tag = (props: never) => unknown;\nconst [post] = files<Post>('./posts');\nconst tag: Tag = post!;\nconst details: Post & { readonly fileName: string } = post!;\nvoid tag; void details;",
+		),
+	).toEqual([]);
+	expect(
+		errorsIn("const tag: (props: never) => unknown = files<Post>('./posts').find(({ title }) => title);\nvoid tag;").length,
+	).toBe(1);
 });
 
 test('an interface is a type too', () => {

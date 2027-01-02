@@ -1,6 +1,7 @@
 // `files<Post>('./posts')` becomes an import of the folder's list, before anything reads the module that calls it.
 // One module holds each list: generated code copies what a file declares, and a copied item is not the same object.
-import { analyzeModule, type CompilerDiagnostic } from '@markless/compiler';
+import { analyzeModule, type CompilerDiagnostic, itemTags, type ItemTag, markdownGivenDiagnostic } from '@markless/compiler';
+import { isMarklessSourceFile } from '@markless/compiler/source-files';
 import { detailNamed, type FrontmatterProblem, type FrontmatterValue, readFrontmatter } from '@markless/compiler/frontmatter';
 import type { ImportDeclaration, Node, SourceFile } from '@markless/yuku/yuku';
 import { is } from '@markless/yuku/yuku/utils';
@@ -24,6 +25,13 @@ type FolderCall = {
 	readonly folderNode: Node;
 };
 
+type ReadModule = {
+	readonly module: SourceFile;
+	readonly path: string;
+	readonly calls: readonly FolderCall[];
+	readonly folders: readonly (string | undefined)[];
+};
+
 /** One file of a listed folder, as the list holds it. */
 type ListedFile = { readonly file: string; readonly name: string; readonly literal: string };
 
@@ -39,6 +47,10 @@ type Listing = {
 type FolderListsHost = {
 	/** The text of a listed file, as the build's own plugins load it. */
 	textOf(context: object, file: string): Promise<string | undefined>;
+	/** The text of a file as its author wrote it, with its `files()` calls. */
+	authoredTextOf(context: object, file: string): Promise<string | undefined>;
+	/** The file an import leads to. */
+	importedFile(context: object, specifier: string, importer: string): Promise<string | undefined>;
 	/** Where an import of a path written with a `package.json` or `tsconfig.json` name leads. */
 	resolve(context: object, path: string, importer: string): Promise<string | undefined>;
 };
@@ -82,6 +94,41 @@ export function createFolderLists(host: FolderListsHost): FolderLists {
 	const isListModule = (file: string) =>
 		basename(file) === LIST_MODULE && callersOf(dirname(file)).length > 0;
 
+	/** The tags of a module that draw an item of a folder's list, and the other files that say so. */
+	const drawnItems = async (
+		context: object,
+		file: string,
+		code: string,
+		own: { readonly calls: readonly FolderCall[]; readonly folders: readonly (string | undefined)[] },
+		locateFrom: (importer: string) => (call: FolderCall) => Promise<string | undefined>,
+	) => {
+		const through = new Map<string, Promise<ReadModule | undefined>>();
+		const read = async (path: string): Promise<ReadModule | undefined> => {
+			const text = SCRIPT.test(path) ? await host.authoredTextOf(context, path) : undefined;
+			if (text === undefined) return undefined;
+			const module = analyzeModule(text, { path });
+			const { calls } = folderCalls(module, path);
+			return { module, path, calls, folders: await Promise.all(calls.map(locateFrom(path))) };
+		};
+		const modules = new Map<SourceFile, ReadModule>();
+		const tags = await itemTags(code, file, {
+			listAt(module, node) {
+				const { calls, folders } = modules.get(module) ?? own;
+				return folders[calls.findIndex((call) => call.node.start === node.start && call.node.end === node.end)];
+			},
+			async imported(module, specifier) {
+				const path = await host.importedFile(context, specifier, modules.get(module)?.path ?? file);
+				if (path === undefined) return undefined;
+				const reading = through.get(path) ?? read(path);
+				through.set(path, reading);
+				const found = await reading;
+				if (found) modules.set(found.module, found);
+				return found?.module;
+			},
+		});
+		return { tags, through: [...through.keys()] };
+	};
+
 	return {
 		isListModule,
 		readersOf(file) {
@@ -98,7 +145,8 @@ export function createFolderLists(host: FolderListsHost): FolderLists {
 			listings.delete(dirname(file));
 		},
 		async expand(context, file, code) {
-			if (!SCRIPT.test(file) || !code.includes(CORE) || !code.includes('files')) {
+			const mayCall = SCRIPT.test(file) && code.includes(CORE) && code.includes('files');
+			if (!mayCall && !isMarklessSourceFile(file)) {
 				callers.delete(file);
 				return null;
 			}
@@ -107,16 +155,19 @@ export function createFolderLists(host: FolderListsHost): FolderLists {
 			if (parsed.diagnostics.some(({ severity }) => severity === 'error')) return null;
 			const { calls, problems, declarations } = folderCalls(parsed, file);
 			if (problems.length) await throwIfBlocked({ filename: file, source: code }, problems);
-			if (calls.length === 0) {
+			const locateFrom = (importer: string) => (call: FolderCall) =>
+				locate(call.folder, importer, (path) => host.resolve(context, path, importer));
+			const folders = await Promise.all(calls.map(locateFrom(file)));
+			const { tags, through } = isMarklessSourceFile(file)
+				? await drawnItems(context, file, code, { calls, folders }, locateFrom)
+				: { tags: [], through: [] };
+			if (calls.length === 0 && tags.length === 0) {
 				callers.delete(file);
 				return null;
 			}
-			const folders = await Promise.all(
-				calls.map((call) => locate(call.folder, file, (path) => host.resolve(context, path, file))),
-			);
-			callers.set(file, new Set(folders.filter((folder) => folder !== undefined)));
+			callers.set(file, new Set([...folders.filter((folder) => folder !== undefined), ...tags.map(({ list }) => list)]));
 			const output = new RolldownMagicString(code);
-			const listed = new Set<string>();
+			const listed = new Set<string>(tags.length > 0 ? through : []);
 			const names = new Map<string, string>();
 			for (const [index, call] of calls.entries()) {
 				const folder = folders[index];
@@ -133,15 +184,32 @@ export function createFolderLists(host: FolderListsHost): FolderLists {
 					})),
 				);
 				for (const each of listing.files) listed.add(each.file);
-				const name = names.get(folder) ?? unusedName(parsed, names.size);
+				const name = names.get(folder) ?? unusedName(takenNames(parsed), '__marklessFiles', names.size);
 				names.set(folder, name);
 				const { start, end } = call.node;
 				output.overwrite(start, end, name + linesOf(code, start, end));
 			}
-			const imports = [...names].map(
-				([folder, name]) =>
-					` import { ${LIST} as ${name} } from ${JSON.stringify(pathFrom(file, listModule(folder)))};`,
-			);
+			const components = new Map<string, string>();
+			const taken = takenNames(parsed);
+			await throwIfBlocked({ filename: file, source: code }, tags.flatMap((tag) => tagProblem(tag, file)));
+			for (const tag of tags) {
+				const { files } = await listingOf(context, tag.list);
+				for (const each of files) {
+					listed.add(each.file);
+					if (!components.has(each.file)) components.set(each.file, unusedName(taken, 'MarklessFile', components.size));
+				}
+				const { start, end } = tag.element;
+				output.overwrite(start, end, chosenFile(tag, files, components) + linesOf(code, start, end));
+			}
+			const imports = [
+				...[...names].map(
+					([folder, name]) =>
+						` import { ${LIST} as ${name} } from ${JSON.stringify(pathFrom(file, listModule(folder)))};`,
+				),
+				...[...components].map(([each, name]) => ` import ${name} from ${JSON.stringify(pathFrom(file, each))};`),
+			];
+			const firstImport = parsed.program.body.find(({ type }) => type === 'ImportDeclaration');
+			if (declarations.size === 0 && firstImport) output.appendLeft(firstImport.end, imports.join(''));
 			for (const [index, declaration] of [...declarations].entries()) {
 				const { start, end } = declaration;
 				output.overwrite(
@@ -210,9 +278,29 @@ function mayHoldCall(file: SourceFile, call: Node): boolean {
 	return is.Function(component) && file.scopeOf(component).parent === file.rootScope;
 }
 
-function unusedName(file: SourceFile, index: number): string {
-	const taken = new Set([...file.bindings, ...file.references].map(({ name }) => name));
-	let name = `__marklessFiles${index}`;
+const takenNames = (file: SourceFile): ReadonlySet<string> =>
+	new Set([...file.bindings, ...file.references].map(({ name }) => name));
+
+/** The tag of an item as a choice between the files of its folder, each drawn by its own component. */
+function chosenFile(
+	{ name, mayBeMissing }: ItemTag,
+	files: readonly ListedFile[],
+	components: ReadonlyMap<string, string>,
+): string {
+	if (files.length === 0) return '<></>';
+	const arms = files.map((each) => `@case ${JSON.stringify(each.name)}: { <${components.get(each.file)} /> }`);
+	return `@switch (${name}${mayBeMissing ? '?' : ''}.fileName) { ${arms.join(' ')} }`;
+}
+
+function tagProblem({ name, element, given, lowercase, list }: ItemTag, filename: string): CompilerDiagnostic[] {
+	if (lowercase) return [lowercaseItem(name, filename, element)];
+	return given.length > 0
+		? [markdownGivenDiagnostic({ tag: name, from: `a file in ${list}`, given, span: { filename, ...spanOf(element) } })]
+		: [];
+}
+
+function unusedName(taken: ReadonlySet<string>, prefix: string, index: number): string {
+	let name = `${prefix}${index}`;
 	while (taken.has(name)) name += '_';
 	return name;
 }
@@ -362,6 +450,20 @@ const noFolderText = (filename: string, node: Node) =>
 			{ message: 'Write one call for each folder, with its path in quotes and nothing after it.' },
 		],
 	});
+
+const lowercaseItem = (name: string, filename: string, node: Node) => {
+	const capital = name[0]!.toUpperCase() + name.slice(1);
+	return refusal({
+		code: 'MARKLESS_FILES_TAG_LOWERCASE',
+		title: 'A post is drawn by a name in lower case',
+		message: `<${name} /> is an HTML tag, so it does not draw \`${name}\`.`,
+		why: 'A tag draws a component or a post only when its name starts with a capital letter.',
+		primarySpan: { filename, ...spanOf(node) },
+		suggestions: [
+			{ message: `Rename the variable to \`${capital}\`, and write \`<${capital} />\` and \`${capital}.fileName\`.` },
+		],
+	});
+};
 
 const notThere = (call: FolderCall, filename: string, folder: string | undefined) =>
 	refusal({

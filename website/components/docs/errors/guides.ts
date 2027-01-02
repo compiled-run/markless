@@ -899,6 +899,12 @@ export const guides: Readonly<Record<string, GuideSource>> = {
 		how: 'Give the detail another name. If it only repeats the name of the file, delete the line and read `post.fileName`.',
 		example: ['---', 'title: Launch day', 'download: launch-photos.zip', '---'],
 	},
+	MARKLESS_FILES_TAG_LOWERCASE: {
+		summary: 'A post from files() is drawn by a name in lower case.',
+		what: 'A tag in lower case is an HTML element, so `<post />` would put an empty element on the page and not your post. A tag draws a component or a post only when its name starts with a capital letter.',
+		how: 'Give the variable a capital letter, everywhere it is used:',
+		example: ['@for (const Post of posts; key Post.fileName) {', '\t<li>', '\t\t<h2>{Post.title}</h2>', '\t\t<Post />', '\t</li>', '}'],
+	},
 	MARKLESS_README_IN_PAGES: {
 		summary: 'A README.md is in the pages folder, where every .md file is a page.',
 		what: 'Every `.md` file in `pages` becomes a page of your site. A README is a note for the people who work on the project, so the build stops instead of showing it to your visitors. Upper and lower case make no difference: `readme.md` stops it too.',

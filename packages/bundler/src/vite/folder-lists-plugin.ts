@@ -2,12 +2,12 @@ import { dirname, join, resolve } from 'pathe';
 import { parsePath } from 'ufo';
 import type { BuildEnvironment, DevEnvironment, EnvironmentModuleNode, Plugin, ViteDevServer } from 'vite';
 import { createFolderLists, type FolderLists } from '../folder-lists.ts';
-import type { ModuleSources } from '../module-sources.ts';
+import type { AuthoredSources, ModuleSources } from '../module-sources.ts';
 import { isRelativeImport, pathname, STRING_EXPORT_QUERY } from '../virtual-ids.ts';
 
 type ResolveOptions = {
 	readonly skipSelf: true;
-	readonly custom: { readonly 'vite:import-glob': { readonly isSubImportsPattern: boolean } };
+	readonly custom?: { readonly 'vite:import-glob': { readonly isSubImportsPattern: boolean } };
 };
 type ResolveContext = {
 	readonly environment?: DevEnvironment | BuildEnvironment;
@@ -24,22 +24,36 @@ const AS_GLOB: ResolveOptions = {
 	custom: { 'vite:import-glob': { isSubImportsPattern: true } },
 };
 
+const AS_IMPORT: ResolveOptions = { skipSelf: true };
+
 const LIST_MODULE_ID = /\/markless-files\.js(?:$|\?)/;
 
+async function idOf(
+	context: ResolveContext,
+	path: string,
+	importer: string,
+	options: ResolveOptions,
+): Promise<string | undefined> {
+	const { environment } = context;
+	const found =
+		environment?.mode === 'dev'
+			? await environment.pluginContainer.resolveId(path, importer, options)
+			: await context.resolve?.(path, importer, options);
+	return found?.id;
+}
+
 /** Reads the folders that `files()` calls name, and serves each list as a module its callers import. */
-export function folderLists(sources: () => ModuleSources): {
+export function folderLists(sources: () => ModuleSources & AuthoredSources): {
 	readonly lists: FolderLists;
 	readonly plugin: Plugin;
 } {
 	const lists = createFolderLists({
 		textOf: (context, file) => sources().textOf(context, file),
-		async resolve(context: ResolveContext, path, importer) {
-			const { environment } = context;
-			const found =
-				environment?.mode === 'dev'
-					? await environment.pluginContainer.resolveId(path, importer, AS_GLOB)
-					: await context.resolve?.(path, importer, AS_GLOB);
-			return found?.id;
+		authoredTextOf: (context, file) => sources().authoredTextOf(context, file),
+		resolve: (context, path, importer) => idOf(context, path, importer, AS_GLOB),
+		async importedFile(context, specifier, importer) {
+			const id = await idOf(context, specifier, importer, AS_IMPORT);
+			return id === undefined ? undefined : pathname(id);
 		},
 	});
 	let watcher: ViteDevServer['watcher'] | undefined;
@@ -82,7 +96,6 @@ export function folderLists(sources: () => ModuleSources): {
 				order: 'pre',
 				filter: {
 					id: { include: /\.(?:tsui|[cm]?[jt]sx?)(?:$|\?)/, exclude: [/^\0/, STRING_EXPORT_QUERY] },
-					code: { include: /@markless\/core/ },
 				},
 				async handler(code, id) {
 					const expanded = await lists.expand(this, pathname(id), code);

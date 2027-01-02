@@ -29,6 +29,9 @@ afterAll(() => rmSync(root, { recursive: true, force: true }));
 const newLists = () =>
 	createFolderLists({
 		textOf: async (_context, file) => readFileSync(file, 'utf8'),
+		authoredTextOf: async (_context, file) => readFileSync(file, 'utf8'),
+		importedFile: async (_context, specifier, importer) =>
+			specifier.startsWith('.') ? join(dirname(importer), specifier) : undefined,
 		resolve: async (_context, path) =>
 			path.startsWith('#notes/') ? join(root, path.slice('#notes/'.length)) : undefined,
 	});
@@ -258,3 +261,81 @@ test('a changed folder is read again, and says who lists it', async () => {
 		expect(await lists.moduleText({}, module)).toBeUndefined();
 	}
 });
+
+const CHOICE = (name: string) =>
+	`@switch (${name}.fileName) { @case "first": { <MarklessFile0 /> } @case "first-again": { <MarklessFile1 /> } @case "second": { <MarklessFile2 /> } }`;
+const drawn = async (body: string, markup: string, head = '') =>
+	(
+		await expand(
+			`import { computed, files, state } from '@markless/core';\n${head}\nexport default function Page({ slug }) @{\n\tconst posts = files<Post>('./posts');\n${body}\n\t<main>${markup}</main>\n}`,
+			'page.tsui',
+		)
+	)?.code;
+
+test.each([
+	['a row', '', '@for (const Post of posts; key Post.fileName) { <li>{Post.title} <Post /></li> }', 'Post'],
+	['a row of a sorted copy', '', '@for (const Post of [...posts].sort(byDate).slice(0, 2); key Post.fileName) { <Post></Post> }', 'Post'],
+	['a row of a computed list', "\tlet word = state('');\n\tconst shown = computed(() => { const few = posts.filter((each) => each.title === word); return word ? few : posts; });", '@for (const Post of shown; key Post.fileName) { <Post /> }', 'Post'],
+	['the result of find', '\tconst Post = posts.find((each) => each.fileName === slug);', '@if (Post) { <Post /> }', 'Post?'],
+	['a place in the list', '\tconst Post = posts[0]!;', '<Post />', 'Post?'],
+	['the first of a list', '\tconst [Post] = posts;', '<Post />', 'Post?'],
+	['an item held in state', '\tlet Post = state<(typeof posts)[number] | undefined>(undefined);', '<button onClick={() => { Post = posts[1]; }}>x</button><Post />', 'Post?'],
+])('%s is drawn as a choice between the files of its folder', async (_name, body, markup, name) => {
+	const code = await drawn(body, markup);
+	expect(code).toContain(CHOICE(name));
+	for (const [index, file] of ['first.mdx', 'first-again.md', 'second.md'].entries())
+		expect(code).toContain(`import MarklessFile${index} from "./posts/${file}";`);
+});
+
+test('a list is followed through other files, renamed and passed on', async () => {
+	write('lists/all.ts', `${IMPORT}const all = files<Post>('../posts');\nexport { all as everything };`);
+	write('lists/index.ts', "export * from './none.ts';\nexport { everything as posts } from './all.ts';");
+	write('lists/none.ts', "export * from './index.ts';");
+	const lists = newLists();
+	const page = join(root, 'through.tsui');
+	const expanded = (await lists.expand(
+		{},
+		page,
+		"import { posts } from './lists/index.ts';\nexport default function Page() @{\n\t<main>@for (const Post of posts; key Post.fileName) { <Post /> }</main>\n}",
+	))!;
+	expect(expanded.code).toContain(CHOICE('Post'));
+	expect(expanded.code.split('\n')[0]).toContain("from './lists/index.ts'; import MarklessFile0 from \"./posts/first.mdx\";");
+	expect(expanded.listed).toContain(join(root, 'lists/all.ts'));
+	expect(lists.readersOf(join(root, 'posts/second.md'))).toContain(page);
+});
+
+test('a page that draws no item imports no file of the folder', async () => {
+	const code = await drawn('', '@for (const post of posts; key post.fileName) { <article class="wide">{post.title}</article> }');
+	expect(code).not.toContain('MarklessFile');
+	const other = "import { Card } from './card.tsui';\nexport default function Page({ Body }) @{\n\tconst post = Body;\n\t<Card><post /></Card>\n}";
+	expect(await expand(other, 'page.tsui')).toBeNull();
+});
+
+test('an item whose list the build cannot tell stays a tag, for the error that says so', async () => {
+	for (const body of ['\tconst Post = slug ? posts[0] : other;', '\tconst Post = pick(posts);', '\tlet Post = state(posts[0]);\n\tPost = other;'])
+		expect(await drawn(body, '<Post />')).toContain('<Post />');
+});
+
+test('an item of an empty folder draws nothing', async () => {
+	const code = `${IMPORT}export default function Page() @{\n\tconst posts = files<Post>('./empty');\n\t<main>@for (const Post of posts; key Post.fileName) { <Post /> }</main>\n}`;
+	expect((await expand(code, 'page.tsui'))!.code).toContain('{ <></> }');
+});
+
+const pageRefused = (markup: string) =>
+	refused(`${IMPORT}export default function Page() @{\n\tconst posts = files<Post>('./posts');\n\t<main>\n\t\t${markup}\n\t</main>\n}`, 'page.tsui');
+
+test.each([['<post />'], ['<post></post>']])('an item in a lowercase tag is refused at the tag: %s', async (tag) => {
+	const error = await pageRefused(`@for (const post of posts; key post.fileName) { ${tag} }`);
+	expect(error.message).toContain('MARKLESS_FILES_TAG_LOWERCASE');
+	expect(error.message).toContain('`<Post />`');
+	expect(error.loc).toMatchObject({ file: join(root, 'page.tsui'), line: 5 });
+});
+
+test.each([['<Post tone="calm" />', '`tone`'], ['<Post>words</Post>', 'children'], ['<Post {...posts} />', 'spread props']])(
+	'an item drawn with something it would lose is refused: %s',
+	async (tag, given) => {
+		const error = await pageRefused(`@for (const Post of posts; key Post.fileName) { ${tag} }`);
+		expect(error.message).toContain('MARKLESS_MARKDOWN_TAKES_NO_PROPS');
+		expect(error.message).toContain(`is given ${given}`);
+	},
+);

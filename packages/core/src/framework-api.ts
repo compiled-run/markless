@@ -134,10 +134,15 @@ export interface MarklessGeneratedFiles {}
 /** A folder next to the calling file (`./posts`), or a name from `package.json` `imports` or `tsconfig.json` `paths`. */
 export type FilesFolder = keyof MarklessGeneratedFiles | (string & {});
 
-/** One `.md` or `.mdx` file of a folder: the details at the top of the file, and its name. */
-export type FileItem<T extends object> = T & {
+/** One `.md` or `.mdx` file of a folder: the details at the top of the file, its name, and the file itself as a tag, `<Post />`. */
+export type FileItem<T extends object> = T & DrawnAsTag<keyof T> & {
 	/** The name of the file without its ending. */
 	readonly fileName: string;
+};
+
+// TypeScript only draws what can be called, and gives that the properties of a function; an item has none of them.
+type DrawnAsTag<Details extends PropertyKey> = { (props: {}): void } & {
+	readonly [Name in Exclude<'name' | 'length' | 'prototype' | 'arguments' | 'caller', Details>]?: never;
 };
 
 /**

@@ -11,15 +11,15 @@ export const entry: ErrorEntry = {
 	description:
 		'An imported Markdown file is given a prop or children, and has no place to show them.',
 	printed: [
-		'MARKLESS_MARKDOWN_TAKES_NO_PROPS: <<tag>> is drawn from <file> and is given <given>. A Markdown file takes no props or children, so none of it would show.',
+		'MARKLESS_MARKDOWN_TAKES_NO_PROPS: <<tag>> is drawn from <from> and is given <given>. A Markdown file takes no props or children, so none of it would show.',
 		'The text of a Markdown file has no place that reads a prop or shows children, so what is passed would be lost without a word.',
-		'Write <<tag> /> alone. Put what surrounds it beside it in this file, or import a component inside <file> and give the component its props there.',
+		'Write <<tag> /> alone. Put what surrounds it beside it in this file, or import a component inside the Markdown file and give the component its props there.',
 		'https://markless.dev/errors/MARKLESS_MARKDOWN_TAKES_NO_PROPS',
 	],
 	structured: true,
 	why: 'The text of a Markdown file has no place that reads a prop or shows children, so what is passed would be lost without a word.',
 	suggestion:
-		'Write <<tag> /> alone. Put what surrounds it beside it in this file, or import a component inside <file> and give the component its props there.',
+		'Write <<tag> /> alone. Put what surrounds it beside it in this file, or import a component inside the Markdown file and give the component its props there.',
 	guide: {
 		summary:
 			'An imported Markdown file is given a prop or children, and has no place to show them.',

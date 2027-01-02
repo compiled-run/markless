@@ -119,10 +119,53 @@ export default function Page() @{
   router's in an app that has one.
 - **The details do not change a page.** A Markdown page accepts them at the top and ignores them.
 
+## A post drawn from a folder
+
+```tsui
+const posts = files<Details>('./posts');
+@for (const Post of posts; key Post.fileName) {
+	<li><h2>{Post.title}</h2><Post /></li>
+}
+```
+
+```tsui
+const Post = posts.find((each) => each.fileName === params.name);
+if (!Post) http.response.status = 404;
+@if (Post) { <Post /> } @else { <p>No such post</p> }
+```
+
+- **An item is still plain data.** `<Post />` is the only thing that is special. The build writes a `@switch` on
+  `Post.fileName` in its place, with one `@case` for each file of the folder, each drawing that file as an imported post.
+  Nothing is looked up in a table while the app runs, and only the page that draws the posts imports them.
+- **The fact it stands on** is which `files()` list a value comes from. `itemTags` in the compiler follows it through the
+  analyzer's bindings and references: `@for`, `find`, `findLast`, `at`, `posts[0]`, `[...posts]`, `filter`, `slice`,
+  `sort`, `reverse`, `??`, a choice between two values, `state()`, `computed()`, and the exports of other files.
+- **When the build cannot tell the list,** the tag stops it with the error for a component picked at run time. That is an
+  item from a prop, from a function of your own, or from two folders.
+- **`<post />` in lower case** stops the build (`MARKLESS_FILES_TAG_LOWERCASE`) and says to write `<Post />`. The name is
+  looked up in the scope of the tag: an HTML element names no variable, a post does. A tag with attributes or children stays
+  the element, so `<article class="wide">…</article>` beside an item called `article` is fine.
+- **When no post matches,** `find` gives `undefined`, as on any array. `<Post />` then draws nothing. The type check asks
+  for the `@if`, and the page says itself that the post is missing.
+- **Props and children** stop the build, as on an imported post.
+- **Types.** `FileItem` can stand as a tag. A detail called `name` or `length` has the author's type; without one, both are
+  `undefined` and not the ones of a function.
+- **What reaches the browser.**
+
+  Measured on a built app with 40 posts of 600 words, 10 of them with a button that holds state:
+
+  | Page | Posts sent | Transferred |
+  |---|---|---|
+  | Titles only, with a button that shortens the list | 0 | 49 KB |
+  | One post, chosen by the address | 1 | 59 KB |
+  | Every post | 40 | 157 KB |
+  | One post, chosen by a button in the browser | 40 | 187 KB |
+
+  When the browser itself chooses, all posts are sent, as with any `@switch` on browser state. Loading a case when it is
+  chosen is a separate change to `@switch`. Until then a post is best chosen by its address.
+
 ## Later, each its own change
 
-- **The post as a component:** `<Post />` draws an item of the list, which stays one object, and `import Launch from './launch.mdx'` drawn as `<Launch />`, with
-  `frontmatter` and `md` as named imports.
 - **Images:** `files('./photos/*.jpg')`, where the ending gives the item's type: its address, width and height. `files`
   never changes a file: compressing, resizing and converting belong to a tool the project chooses. First test whether an
   existing Vite image plugin already applies to these files; only if it cannot do something people need, consider a

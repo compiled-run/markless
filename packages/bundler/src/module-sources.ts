@@ -17,6 +17,11 @@ export type ModuleSources = {
 	forget(context: object): void;
 };
 
+export type AuthoredSources = {
+	/** Like `textOf`, before the build writes the lists of folders into it. */
+	authoredTextOf(context: object, file: string): Promise<string | undefined>;
+};
+
 export type TextLoader = Pick<DevEnvironment['pluginContainer'], 'load'>;
 
 type SourceContext = {
@@ -46,7 +51,7 @@ export function createModuleSources(
 		moduleText(context: object, file: string): Promise<string | undefined>;
 		isListModule(file: string): boolean;
 	},
-): ModuleSources & { readonly plugin: Plugin } {
+): ModuleSources & AuthoredSources & { readonly plugin: Plugin } {
 	let insideVite = false;
 	const textsByEnvironment = new Map<object, Map<string, Promise<string | undefined>>>();
 	const buildLoaders = new WeakMap<BuildEnvironment, Promise<TextLoader>>();
@@ -112,6 +117,7 @@ export function createModuleSources(
 
 	return {
 		has,
+		authoredTextOf: authoredText,
 		async textOf(context, file) {
 			if (!written) return authoredText(context, file);
 			if (written.isListModule(file)) return written.moduleText(context, file);
