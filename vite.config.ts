@@ -198,6 +198,7 @@ const buildOrder: PackUserConfig[] = [
 			'editor-strict': './src/editor-strict.ts',
 			'content-mapper': './src/content-mapper/host.ts',
 			'source-files': './src/source-files.ts',
+			frontmatter: './src/frontmatter.ts',
 		},
 		// The markup types behind `./jsx-runtime`.
 		copy: [

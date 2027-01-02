@@ -45,6 +45,7 @@ import { type ChunkStylesheets, chunkStylesheets, settleLazyStylesheets } from '
 import { dropRepeatedStylesheetRules } from '../build/stylesheet-repeats.ts';
 import { prefetchChunkDynamicImports } from '../build/chunk-workers.ts';
 import { nativePackingPlugins } from '../build/native-packing.ts';
+import { callingModules, folderLists } from './folder-lists-plugin.ts';
 import { fileModulesPlugins, isViteAssetModule } from './tracked-files-plugin.ts';
 import { mixedVersionsPlugin } from '../mixed-versions.ts';
 import { DEPRECATED_NATIVE_PACKING_WARNING, nativePackingEnabled } from '../packing-option.ts';
@@ -148,6 +149,7 @@ type MarklessOutputOptions = OutputOptions | OutputOptions[] | undefined;
 type InternalMarklessRolldownOptions = MarklessRolldownOptions & {
 	lastSavedText?: (file: string) => string | undefined;
 	readSavedText?: (file: string) => Promise<string | undefined>;
+	withFolderLists?: (context: object, file: string, text: string) => Promise<string>;
 	chunkImportMap?: boolean;
 	documentStylesheets?: boolean;
 	emitResumeModules?: boolean;
@@ -215,8 +217,12 @@ export function markless(options: MarklessViteOptions = {}): Plugin[] {
 			return accepted?.timestamp === undefined ? undefined : accepted.sources[0];
 		},
 		readSavedText: (file) => bundledFile(file, 'text'),
+		withFolderLists: (context, file, text) => withFolderLists(context, file, text),
 	};
-	const sources = createModuleSources(buildTextLoader);
+	const folders = folderLists(() => sources);
+	const withFolderLists = async (context: object, file: string, text: string) =>
+		(await folders.lists.expand(context, file, text))?.code ?? text;
+	const sources = createModuleSources(buildTextLoader, { ...folders.lists, expand: withFolderLists });
 	rolldownOptions.sources = sources;
 	const prerender = buildSetting('PRERENDER') === '1';
 	const explicitPrerenderWake = buildSetting('PRERENDER_WAKE');
@@ -250,6 +256,8 @@ export function markless(options: MarklessViteOptions = {}): Plugin[] {
 			textOf: (environment: DevEnvironment, file: string) => sources.textOf({ environment }, file),
 			changed: sources.changed,
 		},
+		listingModules: (environment: DevEnvironment, file: string) =>
+			callingModules(folders.lists, environment, file),
 		invalidatePrerenderSnapshots: undefined as
 			| ((renderDataIds: readonly string[]) => void)
 			| undefined,
@@ -328,10 +336,10 @@ export function markless(options: MarklessViteOptions = {}): Plugin[] {
 			source,
 			await deriveBuiltPrerenderRecords({
 				entry: source,
-				serverPlugin: createMarklessRolldownPlugin({
-					environment: 'server',
-					options: serverOptions,
-				}),
+				serverPlugins: [
+					folders.plugin,
+					createMarklessRolldownPlugin({ environment: 'server', options: serverOptions }),
+				],
 			}),
 		);
 		return source;
@@ -674,14 +682,13 @@ export function markless(options: MarklessViteOptions = {}): Plugin[] {
 						resumeModuleUrl: rolldownOptions.productionResumeModuleUrls?.get(source),
 						prerenderWakeModuleUrl:
 							rolldownOptions.productionPrerenderWakeModuleUrls?.get(source),
-						serverPlugin: createMarklessRolldownPlugin({
-							environment: 'server',
-							options: {
-								...rolldownOptions,
-								rootDir: resolvedRoot,
-								dev: false,
-							},
-						}),
+						serverPlugins: [
+							folders.plugin,
+							createMarklessRolldownPlugin({
+								environment: 'server',
+								options: { ...rolldownOptions, rootDir: resolvedRoot, dev: false },
+							}),
+						],
 					});
 				}
 			},
@@ -754,9 +761,12 @@ export function markless(options: MarklessViteOptions = {}): Plugin[] {
 				) {
 					const path = parsePath(id).pathname;
 					const accepted = acceptedTsrxSources.get(path);
-					if (!accepted?.sources.includes(code))
+					const written = folders.lists.calls(path)
+						? (this.getCombinedSourcemap().sourcesContent?.[0] ?? code)
+						: code;
+					if (!accepted?.sources.includes(written))
 						acceptedTsrxSources.set(path, {
-							sources: [...(accepted?.sources ?? []), code],
+							sources: [...(accepted?.sources ?? []), written],
 							timestamp: accepted?.timestamp,
 						});
 				}
@@ -799,6 +809,7 @@ export function markless(options: MarklessViteOptions = {}): Plugin[] {
 		supportedVite(),
 		sources.plugin,
 		edits.plugin,
+		folders.plugin,
 		appPluginTimingsPlugin(),
 		noPreloadHelper(),
 		browserSourceMaps(),
