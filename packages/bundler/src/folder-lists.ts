@@ -306,7 +306,7 @@ const listModule = (folder: string) => join(folder, LIST_MODULE);
 
 function pathFrom(importer: string, file: string): string {
 	const path = relative(dirname(importer), file);
-	return path.startsWith('.') ? path : `./${path}`;
+	return isRelativeImport(path) ? path : `./${path}`;
 }
 
 function withoutFiles(code: string, { specifiers, source }: ImportDeclaration): string {

@@ -32,7 +32,8 @@ belong to file storage or a database, and a list from an API is an ordinary func
   refuses the call and says where to write it. The type stays at module level.
 - **One item is one object.** `posts.find(...) === post` is true for the same item anywhere on a page: in a row, in state,
   in another component or file. Each folder's list is one module that every caller imports, because generated code copies
-  what a file declares, and a copied item is another object.
+  what a file declares, and a copied item is another object. That module is named `markless-files.js` in the
+  listed folder, so the name is reserved there: a file of your own with it is not read.
 - **How a call is recognised.** Through the analyzer's import binding for `files` from `@markless/core`, renamed imports
   included. Never by the text of the call.
 - **The type is required.** `files('./posts')` without one is a type error.

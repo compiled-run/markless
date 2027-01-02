@@ -126,6 +126,13 @@ export const Count = () => @{ <p>{files<Post>('./posts/../posts').length}{files<
 	expect(expanded.split('\n')).toHaveLength(code.split('\n').length);
 });
 
+test('a folder whose name starts with a dot is listed like any other', async () => {
+	write('.drafts/one.md', '---\ntitle: One\n---\n');
+	const code = `${IMPORT}export const posts = files('./.drafts');`;
+	expect((await expand(code))!.code).toContain('from "./.drafts/markless-files.js"');
+	expect(await listIn(code)).toEqual([{ name: 'one', frontmatter: { title: 'One' } }]);
+});
+
 test('a folder without posts, and one without files, is an empty list', async () => {
 	expect(await listIn(`${IMPORT}export const posts = files('./no-posts');`)).toEqual([]);
 	expect(await listIn(`${IMPORT}export const posts = files('./empty/');`)).toEqual([]);
