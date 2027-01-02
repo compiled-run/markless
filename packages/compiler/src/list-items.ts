@@ -242,7 +242,7 @@ async function followCall(
 const listOnly = (of: Followed): Followed => (of === 'itself' || (isFound(of) && !of.item) ? of : undefined);
 
 const itemOf = (of: Followed, mayBeMissing: boolean): Followed =>
-	of === 'itself' ? of : isFound(of) && !of.item ? { list: of.list, item: true, mayBeMissing } : undefined;
+	of === 'itself' ? of : isFound(of) && !of.item ? { list: of.list, item: true, mayBeMissing: mayBeMissing || of.mayBeMissing } : undefined;
 
 /** What a value is that can be any of these: known only when every one of them is the same list, or an item of it. */
 function oneOf(values: readonly Followed[]): Followed {
