@@ -92,7 +92,7 @@ export function createFolderLists(host: FolderListsHost): FolderLists {
 	const callersOf = (folder: string) =>
 		[...callers].flatMap(([caller, folders]) => (folders.has(folder) ? [caller] : []));
 	const isListModule = (file: string) =>
-		basename(file) === LIST_MODULE && callersOf(dirname(file)).length > 0;
+		isListPath(file) && callersOf(dirname(file)).length > 0;
 
 	/** The tags of a module that draw an item of a folder's list, and the other files that say so. */
 	const drawnItems = async (
@@ -394,6 +394,9 @@ const isList = (value: FrontmatterValue): value is readonly FrontmatterValue[] =
 function linesOf(code: string, start: number, end: number): string {
 	return '\n'.repeat(code.slice(start, end).split('\n').length - 1);
 }
+
+/** Whether a path is one the build serves a folder's list at. */
+export const isListPath = (file: string): boolean => basename(file) === LIST_MODULE;
 
 const listModule = (folder: string) => join(folder, LIST_MODULE);
 

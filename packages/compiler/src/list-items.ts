@@ -93,10 +93,7 @@ async function followBinding(
 	if (!name || others.length > 0) return undefined;
 	const values = [await followDeclared(module, name, host, on)];
 	for (const { node, isWrite } of binding.references) {
-		if (!isWrite) {
-			for (const value of valuesPutIn(module, node)) values.push(await followPutIn(module, value, host, on));
-			continue;
-		}
+		if (!isWrite) continue;
 		const write = module.parentOf(node);
 		values.push(
 			write?.type === 'AssignmentExpression' && write.operator === '=' && write.left === node
@@ -104,11 +101,23 @@ async function followBinding(
 				: undefined,
 		);
 	}
+	for (const value of valuesPutIn(module, binding)) values.push(await followPutIn(module, value, host, on));
 	return oneOf(values);
 }
 
+/** What is put in the list a variable holds, by its own name or by another name for the same list. */
+function valuesPutIn(module: SourceFile, binding: Binding, seen = new Set<Binding>()): readonly Node[] {
+	if (seen.has(binding)) return [];
+	seen.add(binding);
+	return binding.references.flatMap(({ node }) => {
+		const holder = module.parentOf(node);
+		const other = holder?.type === 'VariableDeclarator' && holder.init === node ? module.bindingOf(holder.id) : null;
+		return other ? valuesPutIn(module, other, seen) : valuesPutInAt(module, node);
+	});
+}
+
 /** What `list[0] = value` and `list.push(value)` put in the list the name holds. */
-function valuesPutIn(module: SourceFile, name: Node): readonly Node[] {
+function valuesPutInAt(module: SourceFile, name: Node): readonly Node[] {
 	const member = module.parentOf(name);
 	if (member?.type !== 'MemberExpression' || member.object !== name) return [];
 	const use = module.parentOf(member);
@@ -121,6 +130,7 @@ function valuesPutIn(module: SourceFile, name: Node): readonly Node[] {
 async function followPutIn(module: SourceFile, value: Node, host: ListsHost, on: ReadonlySet<Binding>): Promise<Followed> {
 	if (value.type === 'SpreadElement') return follow(module, value.argument, host, on);
 	const found = await follow(module, value, host, on);
+	if (found === 'itself') return found;
 	return isFound(found) && found.item ? { ...found, item: false } : undefined;
 }
 
@@ -183,11 +193,10 @@ async function follow(module: SourceFile, node: Node, host: ListsHost, on: Reado
 				? undefined
 				: oneOf([await follow(module, node.left, host, on), await follow(module, node.right, host, on)]);
 		case 'ArrayExpression': {
-			const spread: Followed[] = [];
-			for (const each of node.elements)
-				spread.push(each?.type === 'SpreadElement' ? await follow(module, each.argument, host, on) : undefined);
-			const found = spread.length > 0 ? oneOf(spread) : undefined;
-			return isFound(found) && !found.item ? found : undefined;
+			if (node.elements.length === 0) return 'nothing';
+			const held: Followed[] = [];
+			for (const each of node.elements) held.push(each ? await followPutIn(module, each, host, on) : undefined);
+			return listOnly(oneOf(held));
 		}
 		case 'MemberExpression':
 			return node.computed && !is.StringLiteral(node.property)
@@ -219,21 +228,26 @@ async function followCall(
 		const values: Followed[] = [];
 		for (const each of returned)
 			if (each.type === 'ReturnStatement') values.push(each.argument ? await follow(module, each.argument, host, on) : 'nothing');
-		return values.length > 0 ? oneOf(values) : undefined;
+		// Without a `return` at its end the function can run past the others.
+		if (body.body.at(-1)?.type !== 'ReturnStatement') values.push('nothing');
+		return oneOf(values);
 	}
 	if (callee.type !== 'MemberExpression' || callee.computed || callee.property.type !== 'Identifier') return undefined;
 	const method = callee.property.name;
 	if (!SAME_LIST.has(method) && !ONE_ITEM.has(method)) return undefined;
 	const of = await follow(module, callee.object, host, on);
-	return SAME_LIST.has(method) ? (isFound(of) && !of.item ? of : undefined) : itemOf(of, true);
+	return SAME_LIST.has(method) ? listOnly(of) : itemOf(of, true);
 }
 
+const listOnly = (of: Followed): Followed => (of === 'itself' || (isFound(of) && !of.item) ? of : undefined);
+
 const itemOf = (of: Followed, mayBeMissing: boolean): Followed =>
-	isFound(of) && !of.item ? { list: of.list, item: true, mayBeMissing } : undefined;
+	of === 'itself' ? of : isFound(of) && !of.item ? { list: of.list, item: true, mayBeMissing } : undefined;
 
 /** What a value is that can be any of these: known only when every one of them is the same list, or an item of it. */
 function oneOf(values: readonly Followed[]): Followed {
 	const known = values.filter((each) => each !== 'itself');
+	if (values.length > 0 && known.length === 0) return 'itself';
 	const [first, ...rest] = known.filter(isFound);
 	if (!first || known.includes(undefined)) return undefined;
 	if (rest.some(({ list, item }) => list !== first.list || item !== first.item)) return undefined;

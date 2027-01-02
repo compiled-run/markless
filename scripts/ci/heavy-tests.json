@@ -184,7 +184,6 @@
 		"packages/router/test/vite/document-html-element-build.test.ts",
 		"packages/router/test/vite/document-navigation.test.ts",
 		"packages/router/test/vite/drag-data.test.ts",
-		"packages/router/test/vite/drawn-from-folder.test.ts",
 		"packages/router/test/vite/drawn-posts.test.ts",
 		"packages/router/test/vite/dynamic-import-preload.test.ts",
 		"packages/router/test/vite/early-press.test.ts",

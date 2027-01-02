@@ -1,0 +1,10 @@
+import { posts } from '../../posts.ts';
+import type { PageProps } from '@markless/router';
+export default function One({ params, http }: PageProps) @{
+	const Post = posts.find((each) => each.fileName === params.name);
+	if (!Post) http.response.status = 404;
+	<main>
+		<h1>{Post?.title ?? 'No such post'}</h1>
+		<Post />
+	</main>
+}

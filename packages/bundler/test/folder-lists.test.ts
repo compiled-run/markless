@@ -279,6 +279,10 @@ test.each([
 	['the result of find', '\tconst Post = posts.find((each) => each.fileName === slug);', '@if (Post) { <Post /> }', 'Post?'],
 	['a place in the list', '\tconst Post = posts[0]!;', '<Post />', 'Post?'],
 	['the first of a list', '\tconst [Post] = posts;', '<Post />', 'Post?'],
+	['a row of chosen items', '\tlet shown = state([]);', '<button onClick={() => { shown = [posts[2], ...posts.slice(0, 1)]; }}>x</button>@for (const Post of shown; key Post.fileName) { <Post /> }', 'Post'],
+	['a row of a list in state made from itself', '\tlet shown = state([...posts]);', '<button onClick={() => { shown = [...shown.slice(1), posts[0]!]; }}>x</button>@for (const Post of shown; key Post.fileName) { <Post /> }', 'Post'],
+	['a computed item that is not always returned', '\tconst Post = computed(() => { if (slug) return posts.find((each) => each.fileName === slug); });', '<Post />', 'Post?'],
+	['the first item, when a computed returns it', '\tconst Post = computed(() => { if (slug) { for (const each of posts) return each; } });', '<Post />', 'Post?'],
 	['an item held in state', '\tlet Post = state<(typeof posts)[number] | undefined>(undefined);', '<button onClick={() => { Post = posts[1]; }}>x</button><Post />', 'Post?'],
 ])('%s is drawn as a choice between the files of its folder', async (_name, body, markup, name) => {
 	const code = await drawn(body, markup);
@@ -315,9 +319,9 @@ test('files that export everything of each other end the search', async () => {
 
 test('a copy of the list that takes in other values is no longer that list', async () => {
 	const rows = '@for (const Post of shown; key Post.fileName) { <Post /> }';
-	for (const put of ['shown[0] = other;', 'shown.push(other);', 'shown.splice(0, 1, other);', 'shown.unshift(...others);'])
+	for (const put of ['shown[0] = other;', 'shown.push(other);', 'shown.splice(0, 1, other);', 'shown.unshift(...others);', 'const same = shown;\n\tsame[0] = other;'])
 		expect(await drawn(`\tconst shown = [...posts];\n\t${put}`, rows)).toContain('<Post />');
-	for (const put of ['shown[0] = posts[1];', 'shown.push(posts[1], ...posts);', 'shown.splice(0, 1);', 'shown.sort(byDate);'])
+	for (const put of ['shown[0] = posts[1];', 'shown.push(posts[1], ...posts);', 'shown.splice(0, 1);', 'shown.sort(byDate);', 'shown[0] = shown[1];', 'const same = shown;\n\tsame.push(posts[1]);'])
 		expect(await drawn(`\tconst shown = [...posts];\n\t${put}`, rows)).toContain('MarklessFile0');
 });
 
