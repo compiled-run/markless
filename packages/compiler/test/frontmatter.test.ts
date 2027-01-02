@@ -1,6 +1,6 @@
 import { isMap, isScalar } from 'yaml';
 import { expect, test } from 'vitest';
-import { readFrontmatter } from '../src/frontmatter.ts';
+import { detailNamed, readFrontmatter } from '../src/frontmatter.ts';
 
 test('values keep what was written: a date is text, a number a number', () => {
 	const source =
@@ -69,5 +69,39 @@ test('a block that is never closed is a problem on its first line, with the valu
 
 test('a name that points at nothing yet keeps the reader going', () => {
 	expect(readFrontmatter('---\ntitle: *\n---\n')!.problem).toBeDefined();
-	expect(readFrontmatter('---\ntitle: *gone\n---\n')).toBeDefined();
+	expect(readFrontmatter('---\ntitle: *gone\n---\n')!.problem).toBeDefined();
+});
+
+test.each([
+	['title: Hi\nby: *gone', '*gone'],
+	['by: &me { friend: *me }', '*me'],
+	['date: !!timestamp 2026-01-09', '2026-01-09'],
+	['tags: !!set { a, b }', '{ a, b }'],
+])('a value that is no text, number, list or group is a problem at its place: %s', (details, place) => {
+	const source = `---\n${details}\n---\n`;
+	const { problem, values } = readFrontmatter(source)!;
+	expect(source.slice(problem!.start, problem!.end)).toContain(place);
+	expect(values).toEqual({});
+});
+
+test('a name used for a value above it, and a plain tag, are read', () => {
+	const { values, problem } = readFrontmatter('---\nby: &me { name: Ada }\nseen: *me\nyear: !!str 2026\n---\n')!;
+	expect(problem).toBeUndefined();
+	expect(values).toEqual({ by: { name: 'Ada' }, seen: { name: 'Ada' }, year: '2026' });
+});
+
+test('the name of a detail is found where the file writes it, and nowhere deeper', () => {
+	const source = '---\nabout: { fileName: no }\n"title": One\n---\n';
+	const details = readFrontmatter(source)!;
+	const { start, end } = detailNamed(details, 'title')!;
+	expect(source.slice(start, end)).toBe('"title"');
+	expect(detailNamed(details, 'fileName')).toBeUndefined();
+});
+
+test('a name written as `*word` is the one it stands for', () => {
+	const source = '---\nfirst: &word title\n*word : One\n---\n';
+	const details = readFrontmatter(source)!;
+	expect(details.values).toEqual({ first: 'title', title: 'One' });
+	const { start, end } = detailNamed(details, 'title')!;
+	expect(source.slice(start, end)).toBe('*word');
 });

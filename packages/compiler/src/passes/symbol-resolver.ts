@@ -1740,8 +1740,9 @@ function referencedModuleImports(
 
 	const searchableSource = sourceWithoutStringOrCommentText(source);
 	return imports.filter(
-		({ localName }) =>
-			fileNames.some(({ name }) => name === localName) || sourceReferencesIdentifier(searchableSource, localName),
+		({ localName, tagOnly }) =>
+			!tagOnly &&
+			(fileNames.some(({ name }) => name === localName) || sourceReferencesIdentifier(searchableSource, localName)),
 	);
 }
 

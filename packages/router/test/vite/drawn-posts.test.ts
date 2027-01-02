@@ -152,6 +152,37 @@ const drawsPosts = (name: string, origin: () => string) => {
 			);
 		}));
 
+	test(`${name}: one import is the post as a tag and its details everywhere else`, () =>
+		visit(name, `${origin()}/named`, async (page) => {
+			expect(await text(page, 'main > h1')).toBe('Launch day');
+			expect(await text(page, '#called')).toBe('Apollo 12');
+			expect(await text(page, 'main > h2')).toBe('Plain words');
+			expect(await text(page, 'main > h3')).toBe('Launch day');
+			await page.click('#read');
+			await says(page, '#read', 'Second post');
+			expect(await text(page, '#words h1')).toBe('{braces} and a < b');
+			await page.click('#launch [data-counter]');
+			await says(page, '#launch [data-counter]', 'likes 1');
+			await page.click('#second [data-counter]');
+			await says(page, '#second [data-counter]', 'claps 1');
+			await page.click('#barrel [data-counter=claps]');
+			await says(page, '#barrel [data-counter=claps]', 'claps 1');
+			expect(await text(page, '#barrel [data-counter=likes]')).toBe('likes 0');
+		}));
+
+	test(`${name}: a post passed on by a component file, and its details in a computed, a prop and rows`, () =>
+		visit(name, `${origin()}/passed`, async (page) => {
+			expect(await text(page, 'main > h1')).toBe('Plain words');
+			await page.click('#line');
+			await says(page, '#line', 'Plain words x2');
+			expect(await text(page, '[data-card="Launch day, Second post"]')).toBe('Plain words');
+			expect(await text(page, '[data-row="2"]')).toContain('2 Second post');
+			await page.click('[data-row="2"] [data-counter]');
+			await says(page, '[data-row="2"] [data-counter]', 'claps 1');
+			await page.click('#launch [data-counter]');
+			await says(page, '#launch [data-counter]', 'likes 1');
+		}));
+
 	test(`${name}: a handler reads the details at the top of a post`, () =>
 		visit(name, `${origin()}/title`, async (page) => {
 			await page.click('#title');
@@ -212,6 +243,11 @@ describe('in a built app', () => {
 			'Launch day',
 			['The last words of the launch post.', 'two spaces stay', 'rockets', 'letter-spacing'],
 		],
+		[
+			'named-title',
+			'Launch day',
+			['The last words of the launch post.', 'two spaces stay', 'rockets', 'Apollo', 'letter-spacing'],
+		],
 		['plain-title', 'Plain words', ['The last words of the plain post.', 'letter-spacing']],
 	])(
 		'/%s, whose handler reads only the title, is sent none of the post',
@@ -229,6 +265,20 @@ describe('in a built app', () => {
 			for (const words of unread) expect(sent).not.toContain(words);
 		},
 	);
+
+	test('a page that only draws a post is sent none of its details', async () => {
+		const page = await browsers.get('chromium')!.newPage();
+		const bodies: Promise<string>[] = [];
+		page.on('response', (response) => bodies.push(response.text().catch(() => '')));
+		await page.goto(`${server.origin}/drawn`, { waitUntil: 'networkidle' });
+		await page.click('[data-counter]');
+		await says(page, '[data-counter]', 'likes 1');
+		await page.waitForLoadState('networkidle');
+		const sent = (await Promise.all(bodies)).join('\n');
+		await page.close();
+		expect(sent).toContain('The last words of the launch post.');
+		for (const words of ['Launch day', 'rockets', 'Apollo']) expect(sent).not.toContain(words);
+	});
 });
 
 describe('in development', () => {

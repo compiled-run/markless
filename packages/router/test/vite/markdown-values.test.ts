@@ -10,11 +10,11 @@ test.each([
 	],
 	[
 		"import Post, { frontmatter as details, md } from './a.mdx';",
-		'import Post from "./a.mdx"; import { frontmatter as details } from "./a.mdx.frontmatter.js"; import { md } from "./a.mdx.text.js";',
+		'import { default as Post, frontmatter as details } from "./a.mdx.frontmatter.js"; import { md } from "./a.mdx.text.js";',
 	],
 	[
 		"export { default as Post, md as text } from './a.mdx';",
-		'export { default as Post } from "./a.mdx"; export { md as text } from "./a.mdx.text.js";',
+		'export { default as Post } from "./a.mdx.frontmatter.js"; export { md as text } from "./a.mdx.text.js";',
 	],
 ])('%s', async (code, read) => {
 	expect(await readValuesApart(`${code}\nlater();`, '/app/posts.ts', found)).toBe(`${read}\nlater();`);
@@ -25,7 +25,6 @@ test('no line moves, and imports with nothing to read apart stay as written', as
 		'import { md } from "./a.mdx.text.js";\n\n\nlater();',
 	);
 	for (const code of [
-		"import Post from './a.mdx';",
 		"import * as post from './a.mdx';",
 		"import type { frontmatter } from './a.mdx';",
 		"import md from './a.mdx?raw';",

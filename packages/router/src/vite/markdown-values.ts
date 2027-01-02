@@ -1,12 +1,13 @@
-import { isMarkdownImport, sourceOfNamedImport } from '@markless/compiler/source-files';
+import { detailsOf, isMarkdownImport, sourceOfNamedImport } from '@markless/compiler/source-files';
 import type { Plugin } from 'vite';
 import { moduleExportName, parseModule } from '../../../bundler/src/parse-module.ts';
 
 const NAMES_MARKDOWN = /\.mdx?["']/;
 
 /**
- * A script that imports `frontmatter` or `md` of a Markdown file reads the module each lives in, as a component does,
- * so the file's component and its styles never follow a script that only reads a title.
+ * A script has a post's details under the name it gives the post, as a component does where it reads them. Each value of a
+ * Markdown file is read from the module it lives in, so the post itself never follows a script that only reads a title.
+ * A tag finds the post through the script's own source.
  */
 export function markdownValuesPlugin(): Plugin {
 	return {
@@ -31,7 +32,7 @@ export function markdownValuesPlugin(): Plugin {
 	};
 }
 
-/** `code` with each `frontmatter` and `md` imported or re-exported from a Markdown file read from its own module, on the same line. */
+/** `code` with each value imported or re-exported from a Markdown file read from its own module, on the same line. */
 export async function readValuesApart(
 	code: string,
 	id: string,
@@ -52,16 +53,20 @@ export async function readValuesApart(
 		let first = '';
 		for (const specifier of statement.specifiers) {
 			const text = code.slice(specifier.start, specifier.end);
-			if (specifier.type === 'ImportDefaultSpecifier' || specifier.type === 'ImportNamespaceSpecifier') {
-				first = first ? `${first}, ${text}` : text;
+			if (specifier.type === 'ImportNamespaceSpecifier') {
+				first = text;
 				continue;
 			}
-			const name = moduleExportName(
-				specifier.type === 'ImportSpecifier' ? specifier.imported : specifier.local,
-			);
-			const source = sourceOfNamedImport(from, name);
-			if (source === from) kept.push(text);
-			else apart.set(source, [...(apart.get(source) ?? []), text]);
+			const name =
+				specifier.type === 'ImportDefaultSpecifier'
+					? 'default'
+					: moduleExportName(
+							specifier.type === 'ImportSpecifier' ? specifier.imported : specifier.local,
+						);
+			const source: string = name === 'default' ? detailsOf(from) : sourceOfNamedImport(from, name);
+			const named = specifier.type === 'ImportDefaultSpecifier' ? `default as ${text}` : text;
+			if (source === from) kept.push(named);
+			else apart.set(source, [...(apart.get(source) ?? []), named]);
 		}
 		if (apart.size === 0 || !(await found(from))) continue;
 		const keyword = isImport ? 'import' : 'export';

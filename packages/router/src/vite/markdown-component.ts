@@ -176,7 +176,7 @@ function madeSource(part: Part, source: string, file: string): string {
 			throw new Error(
 				`Markless Router could not read the details at the top of ${file}:${lineAt(source, details.problem.start)}: ${details.problem.message}`,
 			);
-		return `export const frontmatter = ${JSON.stringify(details?.values ?? {})};`;
+		return `export const frontmatter = ${JSON.stringify(details?.values ?? {})};\nexport { frontmatter as default };`;
 	}
 	const route = parseRoute(source, file);
 	return part === 'styles' ? styleTexts(route).join('\n') : componentSource(route, file);

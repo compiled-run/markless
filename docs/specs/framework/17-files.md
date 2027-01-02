@@ -67,20 +67,26 @@ file, like page addresses. A relative folder is not suggested, because a type ca
 The same for `.md` and `.mdx`.
 
 ```tsui
-import Launch, { frontmatter, md } from '../writing/launch.mdx';
+import Launch from '../writing/launch.mdx';
 
 export default function Page() @{
-	<main><h1>{frontmatter.title}</h1><Launch /></main>
+	<main><h1>{Launch.title}</h1><Launch /></main>
 }
 ```
 
-- **What an import gives.** The default import is a component, `frontmatter` is the details at the top (`{}` when there
-  are none), and `md` is the text below them as written. The file can be anywhere in the project, and can also be a page.
+- **One import.** As a tag, `Launch` draws the post. Everywhere else it is the post's details, the values at the top of the
+  file (`{}` when there are none). The file can be anywhere in the project, and can also be a page.
+- **The build tells the two apart,** from the analyzer's record of each use of the name. Code never holds a function, so a
+  detail called `name` or `length` gives the author's value. It also means that `post={Launch}` passes the details, and
+  that a script has no component to call.
+- **Through a script.** `export { default as Launch } from './launch.mdx'` in a `.ts` file passes on both uses. From a `.tsui` file
+  only the tag can be passed on, as with any value such a file re-exports.
+- **For tools,** `{ frontmatter, md }` are named imports: the same details, and the text below them as written.
 - **How it is made.** The build turns the file into the source of a `.tsui` component beside it, and the compiler takes it
-  from there, so state, `@if`, `@for` and resuming need nothing of their own. `frontmatter` and `md` are modules apart.
+  from there, so state, `@if`, `@for` and resuming need nothing of their own. The details and `md` are modules apart.
 - **Styles, ids and headings** are the ones of the file's own page. A `<style>` in the file counts for the whole page.
-- **What reaches the browser.** A page is sent the component, `frontmatter` or `md` only when its own browser code reads
-  it. A handler that reads `frontmatter.title` is sent that title alone.
+- **What reaches the browser.** A page is sent the post, its details or `md` only when its own browser code uses it. A
+  handler that reads `Launch.title` is sent that title alone, and a page that only draws the post is sent no details.
 - **Props and children** on the component stop the build (`MARKLESS_MARKDOWN_TAKES_NO_PROPS`): the file has no place to
   show them.
 - **`?raw`, `?url`** and other queries mean what Vite says. A `.md` file that another plugin of the project turns into

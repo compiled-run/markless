@@ -2,8 +2,9 @@ import type { Node } from '@markless/yuku/yuku';
 import { getIdentifierName } from '../../ast/nodes.ts';
 import { importedModule } from '../../ast/tsrx.ts';
 import type { SemanticGraphDiagnostic, SemanticModuleImport } from '../../artifacts.ts';
-import { sourceOfNamedImport } from '../../source-files.ts';
+import { canNameComponent, detailsOf, isMarkdownImport, sourceOfNamedImport } from '../../source-files.ts';
 import { uiImportShapeDiagnostic } from './diagnostics.ts';
+import type { ModuleSemantics } from './shared-ast.ts';
 
 export type FrameworkApiName = 'state' | 'computed' | 'element' | 'shared' | 'storage';
 
@@ -96,6 +97,57 @@ export function collectModuleImports(
 	return imports;
 }
 
+/**
+ * `imports` with what code reads under a component's name told apart from its tag: a Markdown file's default import is its
+ * component as `<Launch />`, and its details as `Launch.title`. `tagTargets` are the imports the module holds in an object
+ * it takes tags from, and `passedOn` the ones it exports, which another module may use either way.
+ */
+export function importsByUse(
+	imports: ReadonlyArray<SemanticModuleImport>,
+	semantics: () => ModuleSemantics,
+	tagTargets: ReadonlySet<string>,
+	passedOn: ReadonlySet<string>,
+): ReadonlyArray<SemanticModuleImport> {
+	const usesOf = (name: string) => {
+		const module = semantics();
+		const uses = module.references.filter(
+			({ binding, inTypePosition }) =>
+				binding?.name === name && binding.scope === module.rootScope && !inTypePosition,
+		);
+		const tags = uses.filter(({ node }) => node.type === 'JSXIdentifier');
+		return { drawn: tags.length > 0, read: uses.length > tags.length };
+	};
+	return imports.flatMap((entry) => {
+		const isPost =
+			isMarkdownImport(entry.source) &&
+			(entry.kind === 'default' || entry.importedName === 'default');
+		// A library's components may be drawn and read under one name as well, as a list of posts from a script is.
+		if (entry.typeOnly || (!isPost && (canNameComponent(entry.source) || !/^[A-Z]/.test(entry.localName))))
+			return [entry];
+		const { drawn, read } = usesOf(entry.localName);
+		if (!read) return [entry];
+		const held = tagTargets.has(entry.localName) || passedOn.has(entry.localName);
+		if (!isPost) return [drawn && !held ? { ...entry, readAsValue: true as const } : entry];
+		const details: SemanticModuleImport = {
+			localName: entry.localName,
+			importedName: 'default',
+			source: detailsOf(entry.source),
+			kind: 'named',
+			readAsValue: true,
+		};
+		return drawn || held ? [details, { ...entry, tagOnly: true as const }] : [details];
+	});
+}
+
+/** The import a tag of this name draws. */
+export function drawnImport(
+	imports: ReadonlyArray<SemanticModuleImport>,
+	name: string | null,
+): SemanticModuleImport | undefined {
+	const named = imports.filter(({ localName }) => localName === name);
+	return named.find(({ tagOnly }) => tagOnly) ?? named[0];
+}
+
 export function collectUiImportShapeDiagnostics(input: {
 	readonly statements: ReadonlyArray<Node>;
 	readonly source: string;
@@ -157,10 +209,10 @@ export function collectUiImportShapeDiagnostics(input: {
  * anything runs, so carrying one emits a value import for a specifier the source
  * module may not export at all — a throw at module load rather than at first use.
  */
-export function valueModuleImports<T extends { readonly typeOnly?: boolean }>(
+export function valueModuleImports<T extends { readonly typeOnly?: boolean; readonly tagOnly?: true }>(
 	moduleImports: ReadonlyArray<T>,
 ): ReadonlyArray<T> {
-	return moduleImports.filter((moduleImport) => moduleImport.typeOnly !== true);
+	return moduleImports.filter((moduleImport) => moduleImport.typeOnly !== true && !moduleImport.tagOnly);
 }
 
 export function getFrameworkApiForCall(

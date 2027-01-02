@@ -1,3 +1,4 @@
+import { slicedFile } from '../constant-slices.ts';
 import { plannedCode } from './runtime-parts.ts';
 import type { Plugin } from 'rolldown';
 import { isAbsolute, relative } from 'pathe';
@@ -171,6 +172,7 @@ export function nativePackingPlugins(
 						eventSource ??
 						resolverVirtualModuleSourceFile(normalizeVirtualId(id)) ??
 						(isAbsolute(id) ? id.split('?')[0] : undefined);
+					const valueOf = slicedFile(id) ?? source;
 					// Full render data only a client render imports is no sibling of its source: a page that runs the source's handlers never loads it.
 					const clientRenderOnly =
 						isRenderDataSourceRequest(id) && !isServedRenderDataRequest(id);
@@ -196,7 +198,7 @@ export function nativePackingPlugins(
 						stylesheet: isStylesheet?.(id) ?? false,
 						reExportsOnly: isReExportDoor(info),
 						// What a Markdown file says can be long, and no page but those that read it may pay for it.
-						pageOwn: isPageOwnRuntime(id) || (!!source && isMadeOfMarkdown(source)),
+						pageOwn: isPageOwnRuntime(id) || (!!valueOf && isMadeOfMarkdown(valueOf)),
 					});
 					if (!source) continue;
 					if (MARKLESS_ROUTE_SOURCE_QUERY_RE.test(id)) routeSources.add(source);

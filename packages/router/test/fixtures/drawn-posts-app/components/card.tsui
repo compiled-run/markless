@@ -1,0 +1,9 @@
+import Launch from '../writing/launch.mdx';
+import Second from '../writing/second.mdx';
+
+export { Launch };
+export { default as Passed } from '../writing/second.mdx';
+
+export default function Card({ post }: { readonly post: { readonly title: string } }) @{
+	<p data-card={`${Launch.title}, ${Second.title}`}>{post.title}</p>
+}

@@ -1,3 +1,3 @@
-import { frontmatter } from './launch.mdx';
+import Launch from './launch.mdx';
 
-export const loud = frontmatter.title.toUpperCase();
+export const loud = Launch.title.toUpperCase();

@@ -41,6 +41,11 @@ export function sourceOfNamedImport(specifier: string, name: string): string {
 		: specifier;
 }
 
+/** The module that has a Markdown file's details as its default export, which is what code reads from the file's own default import. */
+export function detailsOf(specifier: string): string {
+	return `${specifier}${MARKDOWN_VALUE_ENDINGS.frontmatter}`;
+}
+
 /** The Markdown file whose value a module of `sourceOfNamedImport` holds, or nothing for any other specifier. */
 export function markdownFileOfValue(specifier: string): string | undefined {
 	const ending = Object.values(MARKDOWN_VALUE_ENDINGS).find((each) => specifier.endsWith(each));

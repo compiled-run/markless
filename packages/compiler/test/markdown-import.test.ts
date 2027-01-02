@@ -39,6 +39,32 @@ test('a Markdown file drawn with nothing, and a component given props, are fine'
 	expect(await drawn('<Launch tone="calm">words</Launch>', './launch.tsui')).toEqual([]);
 });
 
+const importsOf = async (body: string, head = "import Launch from './launch.mdx';") =>
+	(
+		await buildSemanticGraph({ filename: 'src/App.tsui', source: `${head}\n${body}` })
+	).moduleImports.map(({ localName, source, tagOnly }) => [localName, source, tagOnly ?? false]);
+const details = ['Launch', './launch.mdx.frontmatter.js', false];
+
+test('a post is its details where code reads it, and its component in a tag', async () => {
+	const app = (markup: string) => `export default function App() @{\n\t<main>${markup}</main>\n}`;
+	expect(await importsOf(app('{Launch.title}<Launch />'))).toEqual([
+		details,
+		['Launch', './launch.mdx', true],
+	]);
+	expect(await importsOf(app('{Launch.title}'))).toEqual([details]);
+	expect(await importsOf(app('<Launch />'))).toEqual([['Launch', './launch.mdx', false]]);
+	expect(
+		await importsOf(app('{Launch.title}'), "import { default as Launch } from './launch.mdx';"),
+	).toEqual([details]);
+	expect(await importsOf(app('{[{ title: 1 }].map((Launch) => Launch.title)}<Launch />'))).toEqual([
+		['Launch', './launch.mdx', false],
+	]);
+	expect(await importsOf(`export { Launch };\n${app('words')}`)).toEqual([
+		details,
+		['Launch', './launch.mdx', true],
+	]);
+});
+
 test('each named import of a Markdown file is read from a module of its own', async () => {
 	const { moduleImports } = await buildSemanticGraph({
 		filename: 'src/App.tsui',

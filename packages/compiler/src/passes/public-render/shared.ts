@@ -606,6 +606,7 @@ export function publicRenderValueImports(
 	const componentLocalNames = new Set(componentEdges.map((edge) => edge.childComponentName));
 	return valueModuleImports(moduleImports).filter(
 		(moduleImport) =>
+			moduleImport.readAsValue ||
 			!componentLocalNames.has(moduleImport.localName) ||
 			mentionsName(moduleScopeSource, moduleImport.localName),
 	);

@@ -48,6 +48,7 @@ import type {
 	SemanticBranchArm,
 } from '../../artifacts.ts';
 import {
+	drawnImport,
 	getFrameworkApiForCall,
 	getCallName,
 	isFrameworkApiName,
@@ -719,6 +720,16 @@ function exportedLocalNames(
 	];
 }
 
+/** The local names a module exports, under any name. */
+export const exportedImportNames = (statements: ReadonlyArray<ProgramStatement>): ReadonlySet<string> =>
+	new Set(
+		statements.flatMap((statement) =>
+			statement.type === 'ExportNamedDeclaration' && !statement.source
+				? exportedLocalNames(statement).flatMap(([, local]) => local ?? [])
+				: [],
+		),
+	);
+
 // `export { default as root } from './x.tsui'`, `import { Card } from './x.tsui'; export { Card }`, `export * as ns from './y.ts'` and `export * from './z.ts'`.
 // A linker follows these to reach the module that declares the component.
 function collectModuleReexports(
@@ -726,10 +737,11 @@ function collectModuleReexports(
 	moduleImports: WalkState['graph']['moduleImports'],
 ): ReadonlyArray<ModuleGraphInterfaceReexport> {
 	const reexports: ModuleGraphInterfaceReexport[] = [];
+	const valued = moduleImports.filter((entry) => !entry.typeOnly);
 	for (const statement of statements) {
 		if (statement.type === 'ExportNamedDeclaration' && !statement.source)
 			for (const [exportName, localName] of exportedLocalNames(statement)) {
-				const imported = moduleImports.find((entry) => entry.localName === localName && !entry.typeOnly);
+				const imported = drawnImport(valued, localName);
 				if (exportName && imported)
 					reexports.push({
 						exportName,
