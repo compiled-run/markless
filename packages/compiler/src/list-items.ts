@@ -31,6 +31,8 @@ type Followed = Found | 'nothing' | 'itself' | undefined;
 const CORE = '@markless/core';
 const SAME_LIST = new Set(['filter', 'slice', 'sort', 'toSorted', 'reverse', 'toReversed']);
 const ONE_ITEM = new Set(['find', 'findLast', 'at']);
+/** The methods that put values in a list, and the argument their values start at. */
+const PUTS_IN = new Map([['push', 0], ['unshift', 0], ['splice', 2], ['fill', 0]]);
 
 /** The tags of a module that draw an item of a list the host knows. */
 export async function itemTags(source: string, filename: string, host: ListsHost): Promise<ItemTag[]> {
@@ -91,7 +93,10 @@ async function followBinding(
 	if (!name || others.length > 0) return undefined;
 	const values = [await followDeclared(module, name, host, on)];
 	for (const { node, isWrite } of binding.references) {
-		if (!isWrite) continue;
+		if (!isWrite) {
+			for (const value of valuesPutIn(module, node)) values.push(await followPutIn(module, value, host, on));
+			continue;
+		}
 		const write = module.parentOf(node);
 		values.push(
 			write?.type === 'AssignmentExpression' && write.operator === '=' && write.left === node
@@ -100,6 +105,23 @@ async function followBinding(
 		);
 	}
 	return oneOf(values);
+}
+
+/** What `list[0] = value` and `list.push(value)` put in the list the name holds. */
+function valuesPutIn(module: SourceFile, name: Node): readonly Node[] {
+	const member = module.parentOf(name);
+	if (member?.type !== 'MemberExpression' || member.object !== name) return [];
+	const use = module.parentOf(member);
+	if (use?.type === 'AssignmentExpression' && use.left === member) return member.computed ? [use.right] : [];
+	if (use?.type !== 'CallExpression' || use.callee !== member || member.property.type !== 'Identifier') return [];
+	const from = member.computed ? undefined : PUTS_IN.get(member.property.name);
+	return from === undefined ? [] : use.arguments.slice(from, member.property.name === 'fill' ? 1 : undefined);
+}
+
+async function followPutIn(module: SourceFile, value: Node, host: ListsHost, on: ReadonlySet<Binding>): Promise<Followed> {
+	if (value.type === 'SpreadElement') return follow(module, value.argument, host, on);
+	const found = await follow(module, value, host, on);
+	return isFound(found) && found.item ? { ...found, item: false } : undefined;
 }
 
 async function followDeclared(module: SourceFile, name: Node, host: ListsHost, on: ReadonlySet<Binding>): Promise<Followed> {
@@ -122,18 +144,21 @@ async function followExport(
 	name: string,
 	host: ListsHost,
 	on: ReadonlySet<Binding>,
+	seen: Array<readonly [SourceFile, string]> = [],
 ): Promise<Followed> {
-	if (!module) return undefined;
+	// Files that export everything of each other lead back here.
+	if (!module || seen.some(([file, asked]) => file === module && asked === name)) return undefined;
+	seen.push([module, name]);
 	for (const each of module.exports) {
 		if (each.typeOnly || each.name !== name) continue;
 		if (each.local) return followBinding(module, each.local, host, on);
 		return each.kind === 'reExport' && each.specifier && each.fromName
-			? followExport(await host.imported(module, each.specifier), each.fromName, host, on)
+			? followExport(await host.imported(module, each.specifier), each.fromName, host, on, seen)
 			: undefined;
 	}
 	for (const { kind, specifier } of module.exports) {
 		if (kind !== 'star' || !specifier) continue;
-		const found = await followExport(await host.imported(module, specifier), name, host, on);
+		const found = await followExport(await host.imported(module, specifier), name, host, on, seen);
 		if (found) return found;
 	}
 	return undefined;

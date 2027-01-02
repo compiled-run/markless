@@ -304,6 +304,23 @@ test('a list is followed through other files, renamed and passed on', async () =
 	expect(lists.readersOf(join(root, 'posts/second.md'))).toContain(page);
 });
 
+test('files that export everything of each other end the search', async () => {
+	write('circles/one.ts', "export * from './two.ts';\nexport { b as a } from './two.ts';");
+	write('circles/two.ts', "export * from './one.ts';\nexport { a as b } from './one.ts';");
+	for (const name of ['posts', 'a'])
+		expect(
+			await expand(`import { ${name} } from './circles/one.ts';\nexport default function Page() @{\n\tconst Post = ${name}[0];\n\t<Post />\n}`, 'page.tsui'),
+		).toBeNull();
+});
+
+test('a copy of the list that takes in other values is no longer that list', async () => {
+	const rows = '@for (const Post of shown; key Post.fileName) { <Post /> }';
+	for (const put of ['shown[0] = other;', 'shown.push(other);', 'shown.splice(0, 1, other);', 'shown.unshift(...others);'])
+		expect(await drawn(`\tconst shown = [...posts];\n\t${put}`, rows)).toContain('<Post />');
+	for (const put of ['shown[0] = posts[1];', 'shown.push(posts[1], ...posts);', 'shown.splice(0, 1);', 'shown.sort(byDate);'])
+		expect(await drawn(`\tconst shown = [...posts];\n\t${put}`, rows)).toContain('MarklessFile0');
+});
+
 test('a page that draws no item imports no file of the folder', async () => {
 	const code = await drawn('', '@for (const post of posts; key post.fileName) { <article class="wide">{post.title}</article> }');
 	expect(code).not.toContain('MarklessFile');
