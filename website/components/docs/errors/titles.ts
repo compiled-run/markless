@@ -34,6 +34,7 @@ const PREFIXES: readonly (readonly [string, ErrorArea])[] = [
 	['ELEMENT_', 'state'],
 	['ELEMENT_NESTING', 'components'],
 	['ELEMENTS_', 'components'],
+	['MARKDOWN_', 'components'],
 	['SERIALIZE_', 'state'],
 	['CALL_WRITES', 'state'],
 	['UPDATE_MOMENT_', 'state'],
@@ -131,6 +132,7 @@ export function areaOf(code: string, stage: 'compile' | 'build' | 'runtime', gui
 /** Plain titles: a short sentence a reader can scan, leading with what went wrong. */
 export const TITLES: Readonly<Record<string, string>> = {
 	// Codes with a written guide.
+	MARKLESS_MARKDOWN_TAKES_NO_PROPS: 'A Markdown file is given props or children',
 	MARKLESS_MIXED_VERSIONS: 'Markless packages of different versions are installed',
 	MARKLESS_ROW_BEHAVIOR_INPUT_UNSUPPORTED: 'An attach argument reads its row in a way the browser cannot pass',
 	MARKLESS_GLOBAL_EVENT_UNKNOWN: 'onDocument or onWindow names an event that never gets there',

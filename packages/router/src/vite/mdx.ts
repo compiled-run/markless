@@ -28,6 +28,7 @@ import {
 } from '../../../bundler/src/source-module.ts';
 import { behaviorsSourceReference } from '../../../bundler/src/behaviors-source.ts';
 import { scalarPlanSourceReference } from '../../../bundler/src/scalar-plan-source.ts';
+import { STRING_EXPORT_QUERY } from '../../../bundler/src/virtual-ids.ts';
 import { servedRenderDataSourceReference } from '../../../bundler/src/served-render-data.ts';
 import { PREFETCH_ATTRIBUTE, prefetchAttributeValue } from '../link-attributes.ts';
 
@@ -57,7 +58,7 @@ export function mdxTransformPlugin(): Plugin {
 			order: 'pre',
 			filter: { id: /\.mdx(?:$|[?#])/ },
 			async handler(code, id) {
-				if (!isMdxFile(id)) {
+				if (!isMdxFile(id) || STRING_EXPORT_QUERY.test(id)) {
 					return;
 				}
 				const route = parseMdxRoute(code, id);
@@ -124,19 +125,27 @@ export async function transformMdxRoute(
 	return emitComposedMdxRoute(route, id);
 }
 
-type MdxRoute = {
+export type MdxRoute = {
 	readonly imports: ReadonlyArray<string>;
+	readonly importedComponents: ReadonlyMap<string, MdxImportedComponent>;
 	/** Each imported file, with the import lines that first name it. */
 	readonly specifiers: ReadonlyMap<string, string>;
 	readonly components: ReadonlyArray<MdxComponent>;
+	/** The page's content in order: runs of plain nodes, and the components between them. */
+	readonly blocks: ReadonlyArray<MdxBlock>;
 	readonly parts: ReadonlyArray<MdxPart>;
 };
 
-type MdxComponent = {
+export type MdxBlock =
+	| { readonly kind: 'static'; readonly nodes: readonly StaticHastNode[] }
+	| { readonly kind: 'component'; readonly componentIndex: number };
+
+export type MdxComponent = {
 	readonly localName: string;
 	readonly specifier: string;
 	readonly prefix: string;
 	readonly props: ReadonlyArray<MdxProp>;
+	readonly childNodes: readonly StaticHastNode[];
 	readonly childrenElementTags: ReadonlyArray<string>;
 };
 
@@ -284,11 +293,10 @@ function isMdxFile(id: string) {
 	return extname(decodePath(parseURL(id).pathname)) === '.mdx';
 }
 
-function parseMdxRoute(source: string, id: string): MdxRoute {
+export function parseMdxRoute(source: string, id: string): MdxRoute {
 	const imports: string[] = [];
 	const specifiers = new Map<string, string>();
 	const importedComponents = new Map<string, MdxImportedComponent>();
-	const components: MdxComponent[] = [];
 
 	const handle = mdxHandle(source, id);
 	let root: HastNode;
@@ -330,16 +338,31 @@ function parseMdxRoute(source: string, id: string): MdxRoute {
 		dropHandle(handle);
 	}
 
-	const parts = routePartsFromHast('children' in root ? root.children : [], {
-		components,
+	return mdxRoute('children' in root ? root.children : [], {
 		id,
+		imports,
 		importedComponents,
+		specifiers,
 	});
-
-	return { imports, specifiers, components, parts };
 }
 
-function mdxImportSpans(
+export function mdxRoute(
+	nodes: readonly HastNode[],
+	{
+		id,
+		...imported
+	}: Pick<MdxRoute, 'imports' | 'importedComponents' | 'specifiers'> & { readonly id: string },
+): MdxRoute {
+	const components: MdxComponent[] = [];
+	const blocks = routeBlocksFromHast(nodes, {
+		components,
+		id,
+		importedComponents: imported.importedComponents,
+	});
+	return { ...imported, components, blocks, parts: blocks.flatMap(routePart) };
+}
+
+export function mdxImportSpans(
 	source: string,
 	filename: string,
 	specifiers: MdxRoute['specifiers'],
@@ -478,9 +501,14 @@ type EstreeImportDefaultSpecifier = Extract<
 	};
 };
 
-export function routePartsFromHast(nodes: readonly HastNode[], context: RoutePartsContext): MdxPart[] {
-	const parts: MdxPart[] = [];
+function routeBlocksFromHast(nodes: readonly HastNode[], context: RoutePartsContext): MdxBlock[] {
+	const blocks: MdxBlock[] = [];
 	let staticNodes: HastNode[] = [];
+	const endStatic = () => {
+		if (staticNodes.length > 0)
+			blocks.push({ kind: 'static', nodes: normalizeStaticHastNodes(staticNodes, context) });
+		staticNodes = [];
+	};
 
 	for (const node of nodes) {
 		if (isMdxEsm(node)) {
@@ -488,20 +516,19 @@ export function routePartsFromHast(nodes: readonly HastNode[], context: RoutePar
 		}
 
 		if (isMdxJsxFlowElement(node) && !isIntrinsicElement(node, context)) {
-			appendHtmlPart(parts, staticNodes, context);
-			staticNodes = [];
-			parts.push(componentPart(node, context));
+			endStatic();
+			blocks.push(componentBlock(node, context));
 			continue;
 		}
 
 		staticNodes.push(node);
 	}
 
-	appendHtmlPart(parts, staticNodes, context);
-	return parts;
+	endStatic();
+	return blocks;
 }
 
-function componentPart(node: MdxJsxElementNode, context: RoutePartsContext): MdxPart {
+function componentBlock(node: MdxJsxElementNode, context: RoutePartsContext): MdxBlock {
 	const name = node.name;
 	const imported = name ? context.importedComponents.get(name) : undefined;
 	if (!imported) {
@@ -525,6 +552,7 @@ function componentPart(node: MdxJsxElementNode, context: RoutePartsContext): Mdx
 	context.components.push({
 		...imported,
 		prefix: protocolIslandSegment(componentIndex),
+		childNodes,
 		childrenElementTags: children ? hastElementTags(childNodes) : [],
 		props: children
 			? [
@@ -540,29 +568,28 @@ function componentPart(node: MdxJsxElementNode, context: RoutePartsContext): Mdx
 	return { kind: 'component', componentIndex };
 }
 
-function appendHtmlPart(parts: MdxPart[], nodes: readonly HastNode[], context: RoutePartsContext) {
-	if (nodes.length === 0) {
-		return;
-	}
-	const staticNodes = normalizeStaticHastNodes(nodes, context);
-	const html = toHtml({ type: 'root', children: staticNodes }, { allowDangerousHtml: true });
-	if (html) {
-		const elementTags = hastElementTags(staticNodes);
-		// Markdown comments join the page's comment walk, which is what every
-		// island's branch and boundary anchors index into.
-		const commentCount = hastCommentCount(staticNodes);
-		parts.push({
+function routePart(block: MdxBlock): MdxPart[] {
+	if (block.kind === 'component') return [block];
+	const { nodes } = block;
+	const html = toHtml({ type: 'root', children: [...nodes] }, { allowDangerousHtml: true });
+	if (!html) return [];
+	const elementTags = hastElementTags(nodes);
+	// Markdown comments join the page's comment walk, which is what every
+	// island's branch and boundary anchors index into.
+	const commentCount = hastCommentCount(nodes);
+	return [
+		{
 			kind: 'html',
 			html,
 			elementCount: elementTags.length,
 			...(commentCount > 0 ? { commentCount } : {}),
 			elementTags,
-		});
-	}
+		},
+	];
 }
 
 // Static output is root content: a hast root only ever holds non-root nodes.
-type StaticHastNode = Exclude<HastNode, { type: 'root' }>;
+export type StaticHastNode = Exclude<HastNode, { type: 'root' }>;
 
 function normalizeStaticHastNodes(
 	nodes: readonly HastNode[],

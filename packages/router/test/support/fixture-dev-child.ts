@@ -1,18 +1,21 @@
 import type { AddressInfo } from 'node:net';
 import { resolve } from 'pathe';
-import { createServer } from 'vite';
+import { createServer, type Plugin, type PluginOption } from 'vite';
 import { markless } from '@markless/bundler/vite';
 import { router } from '../../src/vite/index.ts';
 import { FIXTURE_DEV_READY, FIXTURE_DEV_REMOVED } from './fixture-dev.ts';
 
 const root = process.argv[2]!;
 const port = Number(process.argv[3]);
+const appPlugins: PluginOption[] = process.argv[5]
+	? Object.values((await import(process.argv[5])) as Record<string, () => Plugin>).map((make) => make())
+	: [];
 const server = await createServer({
 	root,
 	configFile: false,
 	logLevel: 'warn',
 	resolve: { alias: { '@': root }, tsconfigPaths: process.argv[4] === 'tsconfig-paths' },
-	plugins: [markless(), router()],
+	plugins: [markless(), router(), appPlugins],
 	// The fixture is copied outside the workspace; Nitro's dev entry and the packages stay inside it.
 	server: {
 		host: '127.0.0.1',

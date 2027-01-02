@@ -1,0 +1,5 @@
+import Reading from './reading.tsui';
+
+export default function Shelf() @{
+	<section id="shelf"><Reading /></section>
+}

@@ -1,0 +1,20 @@
+import { state } from '@markless/core';
+import Launch from '../writing/launch.mdx';
+import Second from '../writing/second.mdx';
+import Words from '../writing/words.md';
+import { First, Second as Passed } from '../writing/posts.ts';
+
+export default function Named() @{
+	let shown = state('nothing yet');
+	<main>
+		<h1>{Launch.title}</h1>
+		<p id="called">{Launch.name} {Launch.length}</p>
+		<h2>{Words.title}</h2>
+		<h3>{First.title}</h3>
+		<button id="read" type="button" onClick={() => (shown = Second.title)}>{shown}</button>
+		<section id="launch"><Launch /></section>
+		<section id="words"><Words /></section>
+		<section id="second"><Second /></section>
+		<section id="barrel"><First /><Passed /></section>
+	</main>
+}

@@ -62,6 +62,14 @@ export function constantSliceId(
 	return `${SLICE_PREFIX}${encodeURIComponent(file)}:${encodeURIComponent(exportName)}:${encodeURIComponent(JSON.stringify(path))}`;
 }
 
+/** The file a slice module holds a value of, or nothing for any other module. */
+export function slicedFile(id: string): string | undefined {
+	const named = normalizeVirtualId(id);
+	return named.startsWith(SLICE_PREFIX)
+		? decodeURIComponent(named.slice(SLICE_PREFIX.length).split(':')[0]!)
+		: undefined;
+}
+
 function sliceAt(value: unknown, path: ReadonlyArray<string | number>): unknown {
 	let current = value;
 	for (const segment of path) current = (current as Record<string | number, unknown>)[segment];

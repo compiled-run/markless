@@ -1,0 +1,7 @@
+import { state } from '@markless/core';
+import Launch from '../writing/launch.mdx';
+
+export default function NamedTitle() @{
+	let shown = state('nothing yet');
+	<main><button id="title" type="button" onClick={() => (shown = Launch.title)}>{shown}</button></main>
+}

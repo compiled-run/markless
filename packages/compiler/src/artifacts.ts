@@ -682,6 +682,10 @@ export type SemanticModuleImport = {
 	// type checker only, so no emitted module may carry it as a value import:
 	// the specifier need not have a runtime export behind it at all.
 	readonly typeOnly?: boolean;
+	/** Only a tag uses the name through this import: what code reads under it is another import. */
+	readonly tagOnly?: true;
+	/** A component that code reads as a value too, so its tag does not stand for every use of the name. */
+	readonly readAsValue?: true;
 };
 
 export type SemanticGraphBinding = {
@@ -1686,6 +1690,7 @@ export type SemanticGraphDiagnostic = CompilerDiagnostic & {
 		| 'MARKLESS_PARSE_ERROR'
 		| 'MARKLESS_BLOCK_SIBLING_NODES'
 		| 'MARKLESS_UI_IMPORT_SHAPE'
+		| 'MARKLESS_MARKDOWN_TAKES_NO_PROPS'
 		| 'MARKLESS_FRAMEWORK_IMPORT_REQUIRED'
 		| 'MARKLESS_FRAMEWORK_API_ALIAS_UNSUPPORTED'
 		| 'MARKLESS_DIRECT_EVAL_UNSUPPORTED'

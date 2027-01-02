@@ -46,6 +46,7 @@ import { dropRepeatedStylesheetRules } from '../build/stylesheet-repeats.ts';
 import { prefetchChunkDynamicImports } from '../build/chunk-workers.ts';
 import { nativePackingPlugins } from '../build/native-packing.ts';
 import { fileModulesPlugins, isViteAssetModule } from './tracked-files-plugin.ts';
+import { markdownValuesPlugin } from './markdown-values-plugin.ts';
 import { mixedVersionsPlugin } from '../mixed-versions.ts';
 import { DEPRECATED_NATIVE_PACKING_WARNING, nativePackingEnabled } from '../packing-option.ts';
 import {
@@ -804,6 +805,7 @@ export function markless(options: MarklessViteOptions = {}): Plugin[] {
 		browserSourceMaps(),
 		emptyClosedServer(),
 		...fileModulesPlugins(),
+		markdownValuesPlugin(),
 		mixedVersionsPlugin(),
 		browserNodeGuard(
 			() => brokenChildReads.length > 0,

@@ -41,7 +41,7 @@ import {
 } from '../../artifact-helpers/graph-paths.ts';
 import { collectExpressionReads, resolvedSymbolAt } from './collect-expressions.ts';
 import { collectObjectPatternAliases } from './collect-aliases.ts';
-import { getFrameworkApiForCall } from './imports.ts';
+import { drawnImport, getFrameworkApiForCall } from './imports.ts';
 import { constantPropValue } from './constant-props.ts';
 import { repeatRowBindsName } from './collect-repeat.ts';
 import { readsRowItem, readsRowKeyOnly, rowItemRead } from './row-item-read.ts';
@@ -881,7 +881,7 @@ function componentImportSource(
 ): Pick<SemanticComponentEdge, 'importSource' | 'importKind' | 'importedName' | 'importedMemberPath'> {
 	// Member tags resolve through their root identifier (`checkbox` in `checkbox.root`).
 	const localName = memberTagRootName(childComponentName);
-	const imported = state.graph.moduleImports.find((item) => item.localName === localName);
+	const imported = drawnImport(state.graph.moduleImports, localName);
 	const memberPath = memberTagPropertyPath(childComponentName);
 	return imported
 		? {

@@ -1,0 +1,13 @@
+import { state } from '@markless/core';
+
+export default function Counter({ label }: { readonly label: string }) @{
+	let count = state(0);
+	<>
+		<button type="button" data-counter={label} onClick={() => count++}>{label} {count}</button>
+		<style>
+			button {
+				color: rgb(1, 2, 3);
+			}
+		</style>
+	</>
+}

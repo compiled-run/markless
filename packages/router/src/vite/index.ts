@@ -88,6 +88,8 @@ import {
 import { FRAGMENT_STATE_SHAPE, type FragmentSwapModules } from './entries/fragment-entry.ts';
 import { htmlTransformPlugin } from './html-transform.ts';
 import { markdownPagesPlugin } from './markdown.ts';
+import { isMarkdownComponentFile, markdownComponentPlugins } from './markdown-component.ts';
+import { markdownValuesPlugin } from './markdown-values.ts';
 import { mdxTransformPlugin } from './mdx.ts';
 import { compactRoutePreloadData, routePreloadDecoderSource } from './route-preload-data.ts';
 import { discoverPageFiles, routeTypegenPlugin } from './route-typegen.ts';
@@ -262,6 +264,10 @@ const DEFAULT_WATCH_IGNORES = [
 	'**/dist/**',
 ] as const;
 
+/** The router's own table of pages, which asks for a Markdown file as a page. */
+const isPageTable = (id: string) =>
+	id.startsWith(`${VIRTUAL_ENTRY_DIR}/`) || id.startsWith('\0virtual:markless-route');
+
 const virtualEntryFiles = {
 	[ROUTE_DISCOVERY_ID]: 'route-discovery.ts',
 	[CLIENT_ENTRY_ID]: 'client-entry.ts',
@@ -303,6 +309,8 @@ export function router(options: MarklessRouterOptions = {}): PluginOption[] {
 			pageServerOnlyPropsPlugin(),
 			mdxTransformPlugin(),
 			markdownPagesPlugin(),
+			...markdownComponentPlugins(isPageTable),
+			markdownValuesPlugin(),
 			routeTypegenPlugin(),
 			anchorTransformPlugin(discoverPageFiles, throwIfBlocked),
 			htmlTransformPlugin(),
@@ -346,6 +354,8 @@ export function router(options: MarklessRouterOptions = {}): PluginOption[] {
 		pageServerOnlyPropsPlugin(),
 		mdxTransformPlugin(),
 		markdownPagesPlugin(),
+		...markdownComponentPlugins(isPageTable),
+		markdownValuesPlugin(),
 		routeTypegenPlugin(),
 		anchorTransformPlugin(discoverPageFiles, throwIfBlocked),
 		htmlTransformPlugin(),
@@ -409,19 +419,21 @@ function pageServerOnlyPropsPlugin(): Plugin {
 						};
 				  }
 				| undefined;
+			const isPage = (moduleId: string) =>
+				isPageModuleFile(normalizeRouteFileId(moduleId)) && !isMarkdownComponentFile(moduleId);
 			markless?.api.declareServerOnlyProps((moduleId) =>
-				isPageModuleFile(normalizeRouteFileId(moduleId))
+				isPage(moduleId)
 					? PAGE_SERVER_ONLY_PROPS
 					: undefined,
 			);
 			markless?.api.declarePageAddressProps?.((moduleId) =>
-				isPageModuleFile(normalizeRouteFileId(moduleId)) ? PAGE_ADDRESS_PROPS : undefined,
+				isPage(moduleId) ? PAGE_ADDRESS_PROPS : undefined,
 			);
 			markless?.api.declareRouteModules?.((moduleId) =>
-				isPageModuleFile(normalizeRouteFileId(moduleId)),
+				isPage(moduleId),
 			);
 			markless?.api.declareTitledDocumentPages?.(
-				(moduleId) => titledDocument && isPageModuleFile(normalizeRouteFileId(moduleId)),
+				(moduleId) => titledDocument && isPage(moduleId),
 			);
 			// The anchor transform lowers `prefetch={false}` on a component to this attribute; only an <a> acts on it.
 			markless?.api.declareElementOnlyAttributes?.([
@@ -1431,6 +1443,7 @@ function pageStylesheetSourcesPlugin(routePreloads: RoutePreloadState): Plugin {
 				const file = normalizeRouteFileId(relative(root, decodePath(id)));
 				if (
 					!isPageModuleFile(file) ||
+					isMarkdownComponentFile(file) ||
 					pageStylesheetHrefs(routePreloads, file).length === 0
 				)
 					return;
@@ -1622,7 +1635,7 @@ function bundledPageFiles(chunks: readonly OutputChunkLike[], root: string): Map
 			const pathname = decodePath(parseURL(id).pathname);
 			if (!isAbsolute(pathname)) continue;
 			const file = normalizeRouteFileId(relative(root, pathname));
-			if (isPageModuleFile(file)) files.set(file, [...(files.get(file) ?? []), id]);
+			if (isPageModuleFile(file) && !isMarkdownComponentFile(file)) files.set(file, [...(files.get(file) ?? []), id]);
 		}
 	return files;
 }
@@ -2675,7 +2688,7 @@ function routeFileForModuleId(
 	const pathname = decodePath(parseURL(moduleId).pathname);
 	if (!isAbsolute(pathname)) return undefined;
 	const routeFile = withoutLeadingSlash(normalize(relative(root, pathname)));
-	return ROUTE_SOURCE_FILE.test(routeFile) ? routeFile : undefined;
+	return ROUTE_SOURCE_FILE.test(routeFile) && !isMarkdownComponentFile(routeFile) ? routeFile : undefined;
 }
 
 function scopedVirtualEntryId(id: string, root: string | undefined): string {

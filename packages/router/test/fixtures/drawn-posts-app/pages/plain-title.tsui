@@ -1,0 +1,7 @@
+import { state } from '@markless/core';
+import { frontmatter } from '../writing/words.md';
+
+export default function PlainTitle() @{
+	let shown = state('nothing yet');
+	<main><button id="title" type="button" onClick={() => (shown = frontmatter.title)}>{shown}</button></main>
+}

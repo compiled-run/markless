@@ -33,6 +33,7 @@ import {
 	collectImportOrder,
 	collectImports,
 	collectModuleImports,
+	importsByUse,
 	collectUiImportShapeDiagnostics,
 	frameworkApiSources,
 	getFrameworkApiForCall,
@@ -117,6 +118,7 @@ import {
 } from './collect-expressions.ts';
 import { collectModuleScopeGraphCreation } from './collect-module-scope.ts';
 import {
+	markdownPropsDiagnostics,
 	bareArmInterpolationDiagnostic,
 	submoduleUnsupportedDiagnostic,
 } from './diagnostics.ts';
@@ -141,6 +143,7 @@ import { childContainerRepeatDiagnostics, containerRepeatComponents } from './co
 import { collectBranchSite } from './collect-branches.ts';
 import { armStatements, ifChainOf } from './if-chain.ts';
 import {
+	exportedImportNames,
 	collectModuleGraphInterface,
 	collectVariableDeclaration,
 } from './collect-state.ts';
@@ -243,6 +246,16 @@ export function buildSemanticGraphSync(input: SemanticGraphInput): SemanticGraph
 	if (input.documentTitle)
 		graph.diagnostics.push(...collectIgnoredPageTitles(state.semantic(), input.filename));
 	collectMemberTagTargets(program, state);
+	graph.moduleImports.splice(
+		0,
+		graph.moduleImports.length,
+		...importsByUse(
+			graph.moduleImports,
+			state.semantic,
+			new Set(state.memberTagTargets.values()),
+			exportedImportNames(statements),
+		),
+	);
 	for (const statement of statements) {
 		const declaration = declarationOf(statement);
 		if (declaration.type !== 'FunctionDeclaration' || getComponentFunction(statement)) continue;
@@ -338,6 +351,7 @@ export function buildSemanticGraphSync(input: SemanticGraphInput): SemanticGraph
 		state.currentStyleScopeClass = previousStyleScopeClass;
 	}
 
+	graph.diagnostics.push(...markdownPropsDiagnostics(graph.componentEdges));
 	graph.diagnostics.push(...collectRenderPropCallDiagnostics(state));
 	collectDirectSharedReferencesOutsideComponents(statements, state);
 	reportSharedCallSites(statements, state);

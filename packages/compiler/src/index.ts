@@ -70,6 +70,7 @@ export {
 	delegateChildRenderPlan,
 	delegateChildRendering,
 	delegateChildResolutionRequests,
+	drawsDelegateChildren,
 	delegateMaterializationScope,
 	linkDelegateChildren,
 	planDelegateChildren,

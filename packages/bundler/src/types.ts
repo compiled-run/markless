@@ -188,6 +188,8 @@ export interface TransformTsrxModuleResult {
 	compiledRecords?: ModuleCompiledRecords;
 	importOrder?: ReadonlyArray<{ readonly stylesheet: string } | { readonly specifier: string }>;
 	artifactChildren: ReadonlyArray<ArtifactChildCandidate>;
+	/** Whether a component drawn here is rendered by a module Markless did not compile. */
+	delegateChildren: boolean;
 	propFlow?: import('./prop-flow.ts').ModulePropFlow;
 	/** Imported constants a prop reads that this compile was not given. */
 	importedConstantRequests?: ReadonlyArray<{

@@ -1,0 +1,14 @@
+import { state } from '@markless/core';
+import { loud } from '../writing/loud.ts';
+import { launch, Second } from '../writing/posts.ts';
+import raw from '../writing/second.mdx?raw';
+
+export default function Through() @{
+	let shown = state('quiet');
+	<main>
+		<h1>{launch.title}</h1>
+		<section id="drawn"><Second /></section>
+		<button id="loud" type="button" onClick={() => (shown = loud)}>{shown}</button>
+		<pre id="raw">{raw}</pre>
+	</main>
+}

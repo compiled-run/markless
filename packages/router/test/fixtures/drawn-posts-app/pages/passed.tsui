@@ -1,0 +1,21 @@
+import { computed, state } from '@markless/core';
+import Card, { Launch, Passed } from '../components/card.tsui';
+import Second from '../writing/second.mdx';
+import Words from '../writing/words.md';
+
+export default function PassedOn() @{
+	let times = state(1);
+	const line = computed(() => `${Words.title} x${times}`);
+	const { title } = Words;
+	<main>
+		<h1>{title}</h1>
+		<button id="line" type="button" onClick={() => times++}>{line}</button>
+		<Card post={Words} />
+		<ul>
+			@for (const row of [1, 2]; key row) {
+				<li data-row={row}>{row} {Second.title}<Passed /></li>
+			}
+		</ul>
+		<section id="launch"><Launch /></section>
+	</main>
+}

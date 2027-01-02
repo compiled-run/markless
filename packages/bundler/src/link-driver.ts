@@ -195,9 +195,14 @@ export async function resolveImportedModuleInterfaces(
 	fallbackSource: (parent: string, specifier: string) => string,
 ): Promise<LinkedModuleChildResolution[]> {
 	const requests = linkedModuleImportRequests(parent, moduleImports);
-	return planLinkedModuleChildren(
+	const children = planLinkedModuleChildren(
 		requests,
 		await resolveModuleLinkRequests(context, requests, fallbackSource),
+	);
+	// A Markdown file that another plugin reads is that plugin's own module.
+	return children.filter(
+		({ specifier, source }) =>
+			TSRX_SOURCE_FILE.test(specifier) || TSRX_SOURCE_FILE.test(source),
 	);
 }
 
@@ -815,7 +820,7 @@ function buildDelegateSpecifierResolve(context: LinkResolveContext): DelegateSpe
 export function moduleLinkArtifact(
 	result: Pick<
 		TransformTsrxModuleResult,
-		'interfaceHash' | 'moduleGraphInterface' | 'moduleImports' | 'artifactChildren' | 'compiledRecords'
+		'interfaceHash' | 'moduleGraphInterface' | 'moduleImports' | 'delegateChildren' | 'compiledRecords'
 	>,
 ): MarklessModuleLinkArtifact {
 	return {
@@ -823,7 +828,7 @@ export function moduleLinkArtifact(
 		moduleGraphInterface: result.moduleGraphInterface,
 		moduleImports: result.moduleImports,
 		...(result.compiledRecords ? { compiledRecords: result.compiledRecords } : {}),
-		delegateChildren: delegateChildResolutionRequests(result.artifactChildren).length > 0,
+		delegateChildren: result.delegateChildren,
 	};
 }
 

@@ -26,7 +26,7 @@ import type {
 	SemanticModuleImport,
 	SymbolResolverModuleInput,
 } from '../../artifacts.ts';
-import { MARKLESS_SOURCE_ID } from '../../source-files.ts';
+import { canNameComponent, MARKLESS_SOURCE_ID } from '../../source-files.ts';
 import { componentEdgeHostSegment } from '../../component-edge-instance.ts';
 import { computeLinkedInterfaces } from './interface-link.ts';
 
@@ -40,14 +40,14 @@ export function moduleLinkResolutionKey(specifier: string, importer: string): st
 	return `${specifier}@${importer}`;
 }
 
-// The imports whose interfaces this module links: TSUI sources only, because a
+// The imports whose interfaces this module links: the ones that can name a compiled component, because a
 // plain module contributes no module-graph interface to link against.
 export function linkedModuleImportRequests(
 	parent: string,
 	moduleImports: ReadonlyArray<{ readonly source: string }>,
 ): ModuleLinkRequest[] {
 	return moduleImports
-		.filter((moduleImport) => MARKLESS_SOURCE_ID.test(moduleImport.source))
+		.filter((moduleImport) => canNameComponent(moduleImport.source))
 		.map((moduleImport) => ({ parent, specifier: moduleImport.source }));
 }
 

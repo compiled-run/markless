@@ -7,6 +7,7 @@ import { is } from '@markless/yuku/yuku/utils';
 import { sourceForModuleId } from './module-id.ts';
 import {
 	artifactChildCandidates,
+	drawsDelegateChildren,
 	collectTsrxModuleDiagnostics,
 	compileTsrxModule,
 	componentEdgeSymbolRoutes,
@@ -1261,6 +1262,7 @@ export async function transformTsrxModuleWithPrerenderWakeClosure(
 				)
 			: { source: styleImport + (await stripEmittedTypes(emittedSource, input.filename)), map: null };
 	const { source: code, map } = await orAuthoredError(input, compiled, strip());
+	const artifactChildren = artifactChildCandidates(compiled);
 	return {
 		code,
 		map,
@@ -1282,7 +1284,12 @@ export async function transformTsrxModuleWithPrerenderWakeClosure(
 		...(compiled.serverModuleReach.drawnInBrowser ? {} : { drawnInBrowser: false as const }),
 		stylesheetImports,
 		importOrder,
-		artifactChildren: artifactChildCandidates(compiled),
+		artifactChildren,
+		delegateChildren: drawsDelegateChildren(
+			artifactChildren,
+			input.importedModuleInterfaces,
+			input.linkPending === true,
+		),
 		propFlow: modulePropFlow(
 			compiled,
 			moduleDiagnostics(compiled),
