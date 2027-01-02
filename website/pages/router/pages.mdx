@@ -1058,15 +1058,15 @@ export default function Tour() @{
 	const shows = files<Show>('../shows');
 
 	<ul>
-		@for (const show of shows; key show.name) {
-			<li>{show.frontmatter.city}</li>
+		@for (const show of shows; key show.fileName) {
+			<li>{show.city}</li>
 		}
 	</ul>
 }
 ```
 
-- **`name`** is the file name without its ending, so `oslo`. The list is sorted by it.
-- **`frontmatter`** holds the details at the top of the file, typed as `Show`. A date is text.
+- **Each detail** at the top of a file is on its item: `show.city`, `show.date`. They are typed as `Show`, and a date is text.
+- **`show.fileName`** is the name of the file without its ending, so `oslo`. The list is sorted by it. It is the one name [a file cannot use itself](/errors/MARKLESS_FILES_OWN_FILE_NAME).
 - **To sort or filter,** use `.sort()` and `.filter()`, like on any [list](/concepts/lists). Copy it before you sort: `[...shows].sort(…)`.
 - **The words below the details stay out.** They are never sent to your visitors with the list.
 

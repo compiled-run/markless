@@ -5,6 +5,6 @@ export default function Tour() @{
 	const here = files<Show>('./shows');
 	<main>
 		<h1>{shows.length}</h1>
-		<ul>@for (const show of here; key show.name) { <li>{show.frontmatter.city}</li> }</ul>
+		<ul>@for (const show of here; key show.fileName) { <li>{show.city}</li> }</ul>
 	</main>
 }

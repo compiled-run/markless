@@ -11,44 +11,53 @@ export const entry: ErrorEntry = {
 	description: 'A folder has an .md and an .mdx file with the same name.',
 	printed: [
 		'MARKLESS_FILES_SAME_NAME: <first> and <second> have the same name.',
-		'The name of an item is the file name without its ending, so these two cannot be told apart.',
+		'The `fileName` of an item is the name of the file without its ending, so these two cannot be told apart.',
 		'Rename one of them, or delete the one you no longer need.',
 	],
 	structured: true,
-	why: 'The name of an item is the file name without its ending, so these two cannot be told apart.',
+	why: 'The `fileName` of an item is the name of the file without its ending, so these two cannot be told apart.',
 	suggestion: 'Rename one of them, or delete the one you no longer need.',
 	guide: {
 		summary: 'A folder has an .md and an .mdx file with the same name.',
 		what: [
 			{
 				id: 's0',
-				text: 'The name of each item in the list is the file name without its ending. So ',
+				text: 'The ',
 			},
 			{
 				id: 's1',
-				text: 'launch.md',
+				text: 'fileName',
 				code: true,
 			},
 			{
 				id: 's2',
-				text: ' and ',
+				text: ' of each item in the list is the name of the file without its ending. So ',
 			},
 			{
 				id: 's3',
-				text: 'launch.mdx',
+				text: 'launch.md',
 				code: true,
 			},
 			{
 				id: 's4',
-				text: ' in one folder would both be ',
+				text: ' and ',
 			},
 			{
 				id: 's5',
-				text: 'launch',
+				text: 'launch.mdx',
 				code: true,
 			},
 			{
 				id: 's6',
+				text: ' in one folder would both be ',
+			},
+			{
+				id: 's7',
+				text: 'launch',
+				code: true,
+			},
+			{
+				id: 's8',
 				text: ', and nothing could tell them apart.',
 			},
 		],

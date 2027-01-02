@@ -31,7 +31,7 @@ const SHOWS = {
 	'content/shows/turku.md': show('Turku', '2026-02-11'),
 };
 
-const rows = '<ul>@for (const show of shows; key show.name) { <li>{show.frontmatter.city}</li> }</ul>';
+const rows = '<ul>@for (const show of shows; key show.fileName) { <li>{show.city}</li> }</ul>';
 const folderPage = (folder: string) => `import { files } from '@markless/core';
 import type { Show } from '../shows.ts';
 export default function Tour() @{
@@ -53,7 +53,7 @@ export type Show = { city: string; date: string };
 export const shows = files<Show>('./content/shows');
 `,
 	'components/list.tsui': `import type { Show } from '../shows.ts';
-type Listed = readonly { readonly name: string; readonly frontmatter: Show }[];
+type Listed = readonly (Show & { readonly fileName: string })[];
 export function List({ shows }: { readonly shows: Listed }) @{
 	${rows}
 }
@@ -65,7 +65,7 @@ export default function Tour() @{
 	let word = state('');
 	<main>
 		<button onClick={() => { word = word ? '' : 'O'; }}>Only O</button>
-		<ul>@for (const show of shows.filter((each) => each.frontmatter.city.includes(word)); key show.name) { <li>{show.frontmatter.city}</li> }</ul>
+		<ul>@for (const show of shows.filter((each) => each.city.includes(word)); key show.fileName) { <li>{show.city}</li> }</ul>
 	</main>
 }
 `,
@@ -75,7 +75,7 @@ export default function Tour() @{
 	let few = state(false);
 	<main>
 		<button onClick={() => { few = !few; }}>Few</button>
-		<ul>@for (const show of few ? shows.slice(0, 1) : shows; key show.name) { <li>{show.frontmatter.city}</li> }</ul>
+		<ul>@for (const show of few ? shows.slice(0, 1) : shows; key show.fileName) { <li>{show.city}</li> }</ul>
 	</main>
 }
 `,
@@ -89,8 +89,8 @@ export default function Tour() @{
 `,
 	'pages/nearest.tsui': `import { files, state } from '@markless/core';
 import { shows as shared, type Show } from '../shows.ts';
-function startsWith(letter: string, shows: readonly { readonly frontmatter: Show }[]) {
-	return shows.find((show) => show.frontmatter.city.startsWith(letter));
+function startsWith(letter: string, shows: readonly Show[]) {
+	return shows.find((show) => show.city.startsWith(letter));
 }
 export default function Tour() @{
 	const shows = files<Show>('../content/shows');
@@ -98,8 +98,29 @@ export default function Tour() @{
 	let picked = state<(typeof shows)[number] | undefined>(undefined);
 	<main>
 		<button onClick={() => { letter = 'T'; }}>Turku</button>
-		<ul>@for (const show of shows; key show.name) { <li onClick={() => { picked = show; }}>{startsWith(letter, shows) === show ? 'here' : 'no'}</li> }</ul>
+		<ul>@for (const show of shows; key show.fileName) { <li onClick={() => { picked = show; }}>{startsWith(letter, shows) === show ? 'here' : 'no'}</li> }</ul>
 		<p>{picked === undefined ? 'none' : shows.indexOf(picked) + ' ' + shared.indexOf(picked)}</p>
+	</main>
+}
+`,
+	'content/people/first.md': '---\nname: Ada\nlength: 3\nid: a-1\nkey: k1\nconstructor: none\n---\n',
+	'content/people/second.md': '---\nname: Grace\nlength: 5\nid: g-2\nkey: k2\nconstructor: own\n---\n',
+	'components/person.tsui': `type Person = { name: string; length: number; id: string; key: string; constructor: string; fileName: string };
+export function Person({ person }: { readonly person: Person }) @{
+	<b>{person.fileName + ' ' + person.name + ' ' + person.length + ' ' + person.id + ' ' + person.key + ' ' + person.constructor}</b>
+}
+`,
+	'pages/people.tsui': `import { files, state } from '@markless/core';
+import { Person } from '../components/person.tsui';
+type Details = { name: string; length: number; id: string; key: string; constructor: string };
+export default function People() @{
+	const people = files<Details>('../content/people');
+	let shortest = state(0);
+	let picked = state(people[0]!);
+	<main>
+		<button onClick={() => { shortest = 4; picked = people[1]!; }}>Long names</button>
+		<ul>@for (const person of people.filter((each) => each.length > shortest); key person.id) { <li>{person.name + person.length}</li> }</ul>
+		<Person person={picked} />
 	</main>
 }
 `,
@@ -116,6 +137,17 @@ async function keepsOneObject(page: Page, origin: string) {
 	await expect.poll(() => rows.allTextContents()).toEqual(['no', 'no', 'here']);
 	await rows.nth(1).click();
 	await expect.poll(() => page.locator('p').textContent()).toBe('1 1');
+}
+
+/** A detail can have any name but `fileName`, also one that arrays, functions and objects have themselves. */
+async function readsEveryName(page: Page, origin: string) {
+	await page.goto(`${origin}/people`);
+	const rows = page.locator('main li');
+	expect(await rows.allTextContents()).toEqual(['Ada3', 'Grace5']);
+	expect(await page.locator('b').textContent()).toBe('first Ada 3 a-1 k1 none');
+	await page.getByRole('button').click();
+	await expect.poll(() => rows.allTextContents()).toEqual(['Grace5']);
+	await expect.poll(() => page.locator('b').textContent()).toBe('second Grace 5 g-2 k2 own');
 }
 
 async function app(files = FILES): Promise<string> {
@@ -158,6 +190,7 @@ test('a built app lists a folder, filters it in the browser and never sends the 
 	await expect.poll(() => cities.allTextContents()).toEqual(['Bergen']);
 
 	await keepsOneObject(page, server.origin);
+	await readsEveryName(page, server.origin);
 	for (const path of ['passed', 'package-name', 'tsconfig-name']) {
 		await page.goto(`${server.origin}/${path}`);
 		expect(await cities.allTextContents(), path).toEqual(all);
@@ -235,13 +268,14 @@ test.each(['/', '/shared'])('the dev server follows each change in the folder, a
 	await shows('Aarhus', 'Bergen', 'Oslo');
 });
 
-test('an item is one object in the dev server too', async () => {
+test('an item is one object and keeps every detail in the dev server too', async () => {
 	const root = await app();
 	const dev = await startFixtureDev(root, { tsconfigPaths: true });
 	cleanups.push(() => dev.close());
 	const page = await browser.newPage();
 	cleanups.push(() => page.close());
 	await keepsOneObject(page, dev.origin);
+	await readsEveryName(page, dev.origin);
 });
 
 const note = (title: string) => `---\ntitle: ${title}\n---\n\n# ${title} page\n`;
@@ -261,8 +295,8 @@ export default function Home() @{
 	const shows = files<Show>('../content/shows');
 	const later = files<Show>('../content/later');
 	<main>
-		<ul>@for (const note of notes; key note.name) { <li>{note.frontmatter.title}</li> }</ul>
-		<ol>@for (const show of [...shows, ...later]; key show.name) { <li>{show.frontmatter.city}</li> }</ol>
+		<ul>@for (const note of notes; key note.fileName) { <li>{note.title}</li> }</ul>
+		<ol>@for (const show of [...shows, ...later]; key show.fileName) { <li>{show.city}</li> }</ol>
 	</main>
 }
 `,

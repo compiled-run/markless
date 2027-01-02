@@ -223,7 +223,7 @@ export const entry: ErrorEntry = {
 					},
 					{
 						id: 'r15',
-						text: ' post.frontmatter.draft));',
+						text: ' post.draft));',
 						style: 'color:var(--ink);--shiki-dark:var(--ink)',
 					},
 				],

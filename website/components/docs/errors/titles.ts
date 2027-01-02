@@ -190,6 +190,7 @@ export const TITLES: Readonly<Record<string, string>> = {
 	MARKLESS_FILES_FOLDER_NOT_FOUND: 'The folder of files() does not exist',
 	MARKLESS_FILES_SAME_NAME: 'Two files in a files() folder have the same name',
 	MARKLESS_FILES_DETAILS_UNREADABLE: 'The details at the top of a file cannot be read',
+	MARKLESS_FILES_OWN_FILE_NAME: 'A file in a files() folder sets its own fileName',
 	MARKLESS_README_IN_PAGES: 'A README.md is in the pages folder',
 	MARKLESS_ELEMENT_HANDLE_REQUIRED: 'el gets something that is not element()',
 	MARKLESS_ELEMENT_HANDLE_RENDER_READ: 'The markup reads an element() handle',

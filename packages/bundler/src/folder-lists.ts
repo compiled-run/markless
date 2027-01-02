@@ -1,7 +1,7 @@
 // `files<Post>('./posts')` becomes an import of the folder's list, before anything reads the module that calls it.
 // One module holds each list: generated code copies what a file declares, and a copied item is not the same object.
 import { analyzeModule, type CompilerDiagnostic } from '@markless/compiler';
-import { type FrontmatterProblem, type FrontmatterValue, readFrontmatter } from '@markless/compiler/frontmatter';
+import { detailNamed, type FrontmatterProblem, type FrontmatterValue, readFrontmatter } from '@markless/compiler/frontmatter';
 import type { ImportDeclaration, Node, SourceFile } from '@markless/yuku/yuku';
 import { is } from '@markless/yuku/yuku/utils';
 import { basename, dirname, extname, isAbsolute, join, relative, resolve } from 'pathe';
@@ -266,10 +266,15 @@ async function readFolder(
 			texts.set(file, text);
 			problems.push(unreadableDetails(file, details.problem));
 		}
+		const taken = details && detailNamed(details, 'fileName');
+		if (taken) {
+			texts.set(file, text);
+			problems.push(ownFileName(file, taken));
+		}
 		byName.set(name, {
 			file,
 			name,
-			literal: `{name:${JSON.stringify(name)},frontmatter:${literalOf(details?.values ?? {})}}`,
+			literal: literalOf({ fileName: name, ...details?.values }),
 		});
 	}
 	return {
@@ -381,8 +386,18 @@ const sameName = (first: string, second: string) =>
 		code: 'MARKLESS_FILES_SAME_NAME',
 		title: 'Two files in a files() folder have the same name',
 		message: `${first} and ${second} have the same name.`,
-		why: 'The name of an item is the file name without its ending, so these two cannot be told apart.',
+		why: 'The `fileName` of an item is the name of the file without its ending, so these two cannot be told apart.',
 		suggestions: [{ message: 'Rename one of them, or delete the one you no longer need.' }],
+	});
+
+const ownFileName = (filename: string, place: { readonly start: number; readonly end: number }) =>
+	refusal({
+		code: 'MARKLESS_FILES_OWN_FILE_NAME',
+		title: 'A file in a files() folder sets its own fileName',
+		message: `The details at the top of ${basename(filename)} include \`fileName\`.`,
+		why: 'Markless puts the name of the file on each item as `fileName`, next to the details of the file. Every other name is free.',
+		primarySpan: { filename, ...place },
+		suggestions: [{ message: 'Give this detail another name, or delete the line if it repeats the name of the file.' }],
 	});
 
 const unreadableDetails = (filename: string, { message, start, end }: FrontmatterProblem) =>

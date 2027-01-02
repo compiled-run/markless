@@ -134,16 +134,14 @@ export interface MarklessGeneratedFiles {}
 /** A folder next to the calling file (`./posts`), or a name from `package.json` `imports` or `tsconfig.json` `paths`. */
 export type FilesFolder = keyof MarklessGeneratedFiles | (string & {});
 
-/** One `.md` or `.mdx` file of a folder. */
-export type FileItem<T extends object> = {
-	/** The file name without its ending. */
-	readonly name: string;
-	/** The details at the top of the file. */
-	readonly frontmatter: T;
+/** One `.md` or `.mdx` file of a folder: the details at the top of the file, and its name. */
+export type FileItem<T extends object> = T & {
+	/** The name of the file without its ending. */
+	readonly fileName: string;
 };
 
 /**
- * The `.md` and `.mdx` files directly in a folder of the project, sorted by name: `files<Post>('./posts')`.
+ * The `.md` and `.mdx` files directly in a folder of the project, sorted by file name: `files<Post>('./posts')`.
  * `Post` is the type of the details at the top of each file. The build reads the files, so nothing is read while the app runs.
  * Call it in a component, or at the top level of a `.ts` or `.tsui` file to share one list, with the folder written out as text.
  */

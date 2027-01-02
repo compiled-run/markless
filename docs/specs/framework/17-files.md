@@ -9,7 +9,7 @@ import { files } from '@markless/core';
 export type Show = { city: string; date: string };
 export default function Tour() @{
 	const shows = files<Show>('./shows');
-	<ul>@for (const show of shows; key show.name) { <li>{show.frontmatter.city}</li> }</ul>
+	<ul>@for (const show of shows; key show.fileName) { <li>{show.city}</li> }</ul>
 }
 ```
 
@@ -19,9 +19,11 @@ belong to file storage or a database, and a list from an API is an ordinary func
 
 ## Contract (first version)
 
-- **What it returns.** An array, one item for each `.md` and `.mdx` file directly in the folder, sorted by `name`.
-  Each item has `name` (the file name without its ending) and `frontmatter` (the details at the top of the file).
-  Filtering and sorting are `.filter()` and `.sort()`. There is no address on an item: a folder is not a page.
+- **What it returns.** An array, one item for each `.md` and `.mdx` file directly in the folder, sorted by `fileName`.
+  Every detail at the top of the file is a property of the item (`show.city`), and `fileName` is the name of the file
+  without its ending. An item is the author's type plus `fileName: string`, and holds nothing else of ours. Filtering and sorting are `.filter()` and `.sort()`. There is no address on an item: a folder is not a page.
+- **`fileName` is the one reserved name.** A file whose details include it fails the build, at that line. Every other name
+  is the author's, `name`, `length` and `id` included.
 - **Two files with one name** (`a.md` and `a.mdx`) fail the build, naming both.
 - **The folder** is one string literal: relative to the calling file (`./posts`), a `package.json` `imports` name
   (`#content/posts`), or a `tsconfig.json` `paths` name. Anything else, and a folder that does not exist, fails the build
@@ -52,7 +54,7 @@ Measured on 0.30.0, 300 made-up posts of 600 words, on a page whose button short
 | Name and title only, written by hand | 70 KB | no |
 
 1. **A post's text is never part of the list,** in the page or in any browser file. First version.
-2. **Only the frontmatter fields the browser's code can read are sent.** Not in the first version: every field is sent.
+2. **Only the details the browser's code can read are sent.** Not in the first version: every field is sent.
    Existing facts answer a part of it each, and no one of them says which fields of an item are read. The compiler knows
    which paths of a *prop* a component reads (`derivePaths`) and whether the browser reads a page prop at all
    (`server-only-props`); the bundler knows which fixed paths of an imported constant generated code reads
@@ -66,6 +68,9 @@ Measured on 0.30.0, 300 made-up posts of 600 words, on a page whose button short
 
 Measured with `files()` inside the component, same page and posts: 52 KB, and no post text in any response. That includes
 one field nothing on the page reads; the list is in the page's saved data and in the file the button loads.
+
+That was with the details under `frontmatter`. With the details on the item, both measured on a new set of 300 posts whose
+random words compress less: the page with the button went from 88.1 to 86.2 KB, the plain list stayed at 8.3 KB.
 
 ## Checking posts against the type
 
@@ -84,7 +89,7 @@ file, like page addresses. A relative folder is not suggested, because a type ca
 
 ## Later, each its own change
 
-- **The post as a component** on each item, and `import Launch from './launch.mdx'` drawn as `<Launch />`, with
+- **The post as a component:** `<Post />` draws an item of the list, which stays one object, and `import Launch from './launch.mdx'` drawn as `<Launch />`, with
   `frontmatter` and `md` as named imports.
 - **Images:** `files('./photos/*.jpg')`, where the ending gives the item's type: its address, width and height. `files`
   never changes a file: compressing, resizing and converting belong to a tool the project chooses. First test whether an

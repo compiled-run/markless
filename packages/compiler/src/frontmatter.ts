@@ -60,6 +60,18 @@ export function readFrontmatter(source: string): Frontmatter | undefined {
 	};
 }
 
+/** Where the file writes the name of a detail, as offsets in the file; undefined when it has no such detail. */
+export function detailNamed(
+	{ document: { contents }, start }: Frontmatter,
+	name: string,
+): { readonly start: number; readonly end: number } | undefined {
+	if (!isMap(contents)) return undefined;
+	for (const { key } of contents.items)
+		if (isScalar(key) && key.value === name && key.range)
+			return { start: start + key.range[0], end: start + key.range[1] };
+	return undefined;
+}
+
 function problemIn(document: Document.Parsed, start: number): FrontmatterProblem | undefined {
 	const [error] = document.errors;
 	if (error) return { message: error.message, start: start + error.pos[0], end: start + error.pos[1] };

@@ -854,7 +854,7 @@ export const guides: Readonly<Record<string, GuideSource>> = {
 		summary: 'files() is called in a handler, a computed, a loop or another function.',
 		what: 'The build reads the folder once and puts the finished list in the call. So the call has to be a plain line of a component, or a line outside every function in a `.ts` or `.tsui` file. This one is somewhere else, or `files` is used without calling it.',
 		how: 'Call `files()` in the component and give the list a name. Then use that name in the handler, the `computed()` or the loop.',
-		example: ['const posts = files<Post>(\'./posts\');', 'const drafts = computed(() => posts.filter((post) => post.frontmatter.draft));'],
+		example: ['const posts = files<Post>(\'./posts\');', 'const drafts = computed(() => posts.filter((post) => post.draft));'],
 	},
 	MARKLESS_FILES_FOLDER_NOT_TEXT: {
 		summary: 'The folder in files() is not one piece of text in quotes.',
@@ -869,7 +869,7 @@ export const guides: Readonly<Record<string, GuideSource>> = {
 	},
 	MARKLESS_FILES_SAME_NAME: {
 		summary: 'A folder has an .md and an .mdx file with the same name.',
-		what: 'The name of each item in the list is the file name without its ending. So `launch.md` and `launch.mdx` in one folder would both be `launch`, and nothing could tell them apart.',
+		what: 'The `fileName` of each item in the list is the name of the file without its ending. So `launch.md` and `launch.mdx` in one folder would both be `launch`, and nothing could tell them apart.',
 		how: 'Rename one of the two files, or delete the one you no longer need.',
 	},
 	MARKLESS_FILES_DETAILS_UNREADABLE: {
@@ -877,6 +877,12 @@ export const guides: Readonly<Record<string, GuideSource>> = {
 		what: 'The details are the lines between two lines of `---` at the top of a file, written in YAML. In the file the message names, they stop making sense at the marked place. Often a value holds a colon and a space, a bracket is not closed, or the second `---` is missing.',
 		how: 'Correct the marked line. Write one `name: value` on each line, and put a value with signs in it in quotes.',
 		example: ['---', 'title: "Launch day: what we learned"', '---'],
+	},
+	MARKLESS_FILES_OWN_FILE_NAME: {
+		summary: 'An .md or .mdx file in the folder has a detail called fileName.',
+		what: 'Each item in the list has the details from the top of its file, and `fileName`: the name of the file without its ending. The file in the message sets a `fileName` of its own, so there would be two. It is the only name you cannot use.',
+		how: 'Give the detail another name. If it only repeats the name of the file, delete the line and read `post.fileName`.',
+		example: ['---', 'title: Launch day', 'download: launch-photos.zip', '---'],
 	},
 	MARKLESS_README_IN_PAGES: {
 		summary: 'A README.md is in the pages folder, where every .md file is a page.',

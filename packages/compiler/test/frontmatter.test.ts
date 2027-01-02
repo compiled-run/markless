@@ -1,6 +1,6 @@
 import { isMap, isScalar } from 'yaml';
 import { expect, test } from 'vitest';
-import { readFrontmatter } from '../src/frontmatter.ts';
+import { detailNamed, readFrontmatter } from '../src/frontmatter.ts';
 
 test('values keep what was written: a date is text, a number a number', () => {
 	const source =
@@ -87,4 +87,12 @@ test('a name used for a value above it, and a plain tag, are read', () => {
 	const { values, problem } = readFrontmatter('---\nby: &me { name: Ada }\nseen: *me\nyear: !!str 2026\n---\n')!;
 	expect(problem).toBeUndefined();
 	expect(values).toEqual({ by: { name: 'Ada' }, seen: { name: 'Ada' }, year: '2026' });
+});
+
+test('the name of a detail is found where the file writes it, and nowhere deeper', () => {
+	const source = '---\nabout: { fileName: no }\n"title": One\n---\n';
+	const details = readFrontmatter(source)!;
+	const { start, end } = detailNamed(details, 'title')!;
+	expect(source.slice(start, end)).toBe('"title"');
+	expect(detailNamed(details, 'fileName')).toBeUndefined();
 });
