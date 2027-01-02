@@ -79,13 +79,25 @@ The TypeScript content mapper reads `.md` and `.mdx` files. For a file in a fold
 - a missing field, a wrong value or an unknown field is an error in that file, on the line of the field (on the opening
   `---` when a field is missing);
 - the folder and `T` come from the call itself. There is no setting to write;
-- `T` may be declared and exported in the calling file, or imported there. A `T` that cannot be reached from another file
-  is an error that says to export it.
+- `T` may be declared in the calling file, imported there, or written in place. In a `.tsui` file it needs no `export`: the
+  mapper hands it to the posts under a name no author sees. A `.ts` file is not mapped, so there a `T` that is neither
+  exported nor behind an exported list is an error that says to export it. A `T` declared inside a function is an error
+  that says to move it to the top of the file;
+- a file that sets its own `fileName` is an error at that name;
+- two calls that name one folder each check it;
+- names and short lists of values are suggested while the details are written, and renaming a field of `T` renames it in
+  the posts.
 
-For every other `.md` or `.mdx` file, `frontmatter` has the exact type of what the file says.
+For every other `.md` or `.mdx` file, `frontmatter` has the exact type of what the file says. In every one, pages included,
+`md` is a `string`, and the default export is a component without props that also has each detail, so after
+`import Launch from './launch.mdx'` both `<Launch />` and `Launch.title` are typed. A detail called `name` or `length` has
+the author's type, not the one every function has.
 
-Folders named through `package.json` or `tsconfig.json` are suggested inside the quotes. They come from a generated types
-file, like page addresses. A relative folder is not suggested, because a type cannot know which file it is used in.
+TypeScript asks the mapper about a project once, and again when a code file is saved, so a new call counts from its save.
+A project takes part when `.md` and `.mdx` are in the `contentMappers` entry and in `include`; the starters have both.
+
+Folders named through `package.json` or `tsconfig.json` are suggested inside the quotes. They come from the mapper, so no
+file is generated. A relative folder is not suggested, because a type cannot know which file it is used in.
 
 ## Later, each its own change
 

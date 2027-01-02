@@ -11,12 +11,10 @@ export function connect(
 	mapper: ContentMapper,
 	send: (bytes: Uint8Array) => void,
 ): (chunk: Uint8Array) => void {
-	let pending = new Uint8Array(0);
+	let pending: Uint8Array = new Uint8Array(0);
+	let answered = Promise.resolve();
 	return (chunk) => {
-		const joined = new Uint8Array(pending.length + chunk.length);
-		joined.set(pending);
-		joined.set(chunk, pending.length);
-		pending = joined;
+		pending = pending.length > 0 ? joined(pending, chunk) : chunk;
 		for (;;) {
 			const headerLength = headerEnd(pending);
 			if (headerLength < 0) return;
@@ -27,39 +25,63 @@ export function connect(
 			const message: unknown = JSON.parse(
 				decoder.decode(pending.subarray(bodyStart, bodyEnd)),
 			);
-			pending = pending.slice(bodyEnd);
+			pending = pending.subarray(bodyEnd);
 			const { id, method, params } = fields(message);
 			if (id === undefined || id === null) continue;
-			const body = encoder.encode(
-				JSON.stringify({ jsonrpc: '2.0', id, ...answer(mapper, method, fields(params)) }),
-			);
-			send(encoder.encode(`Content-Length: ${body.length}${HEADER_END}`));
-			send(body);
+			answered = answered.then(async () => {
+				const reply = await answer(mapper, method, fields(params));
+				const body = encoder.encode(
+					`{"jsonrpc":"2.0","id":${JSON.stringify(id)},${reply}}`,
+				);
+				send(joined(encoder.encode(`Content-Length: ${body.length}${HEADER_END}`), body));
+			});
 		}
 	};
 }
 
-function answer(mapper: ContentMapper, method: unknown, params: Fields): Fields {
+function joined(first: Uint8Array, second: Uint8Array): Uint8Array {
+	const both = new Uint8Array(first.length + second.length);
+	both.set(first);
+	both.set(second, first.length);
+	return both;
+}
+
+async function answer(mapper: ContentMapper, method: unknown, params: Fields): Promise<string> {
+	const result = (value: object | null) => `"result":${JSON.stringify(value)}`;
+	const failure = (code: number, message: string) =>
+		`"error":${JSON.stringify({ code, message })}`;
 	try {
 		switch (method) {
 			case 'initialize': {
 				const encodings = params.positionEncodings;
-				return { result: mapper.initialize(Array.isArray(encodings) ? encodings : []) };
+				return result(mapper.initialize(Array.isArray(encodings) ? encodings : []));
 			}
 			case 'openProject':
-				return { result: mapper.openProject(params.options) };
+				return result(
+					mapper.openProject({
+						handle: String(params.projectHandle),
+						configFile: String(params.configFileName ?? ''),
+						compilerOptions: params.compilerOptions,
+						options: params.options,
+					}),
+				);
 			case 'closeProject':
-				return { result: null };
+				mapper.closeProject(String(params.projectHandle));
+				return result(null);
 			case 'transform':
-				return {
-					result: mapper.transform(String(params.fileName), String(params.content)),
-				};
+				return `"result":${await mapper.answer(
+					String(params.fileName),
+					String(params.content),
+					String(params.projectHandle),
+				)}`;
 			default:
-				return { error: { code: -32601, message: `Unknown method ${String(method)}` } };
+				return failure(-32601, `Unknown method ${String(method)}`);
 		}
 	} catch (error) {
-		const message = error instanceof Error ? (error.stack ?? error.message) : String(error);
-		return { error: { code: -32603, message } };
+		return failure(
+			-32603,
+			error instanceof Error ? (error.stack ?? error.message) : String(error),
+		);
 	}
 }
 

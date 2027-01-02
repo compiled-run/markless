@@ -67,7 +67,10 @@ export type InitializeResult = {
 };
 
 export type OpenProjectResult = {
-	readonly configIdentity: '';
+	/** What a file's result depends on besides its own text. */
+	readonly configIdentity: string;
+	/** A change to one of these opens the project again. */
+	readonly watchedFiles: readonly string[];
 	readonly optionDiagnostics?: ReadonlyArray<{
 		readonly path: readonly string[];
 		readonly messageText: string;

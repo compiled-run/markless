@@ -483,7 +483,7 @@ test('creates a minimal Markless Router app with TSUI pages and Nitro-backed dep
 	await expect(readFile(join(appRoot, 'tsconfig.json'), 'utf-8')).resolves.not.toContain('tsx');
 	await expect(exists(join(appRoot, 'pages/index.tsx'))).resolves.toBe(false);
 	expect(tsconfig.contentMappers).toEqual([
-		{ package: '@markless/compiler', extensions: ['.tsui'] },
+		{ package: '@markless/compiler', extensions: ['.tsui', '.md', '.mdx'] },
 	]);
 	expect(tsconfig).not.toHaveProperty('tsrx');
 	// The content mapper hands TypeScript JSX; without a jsx setting every element is TS17004.
@@ -498,6 +498,8 @@ test('creates a minimal Markless Router app with TSUI pages and Nitro-backed dep
 		'.output/markless/types/routes.d.ts',
 		'**/*.ts',
 		'**/*.tsui',
+		'**/*.md',
+		'**/*.mdx',
 	]);
 	await expect(exists(join(appRoot, 'markless-router-env.d.ts'))).resolves.toBe(false);
 	expect(viteConfig).not.toContain('markless-router-env');
@@ -547,7 +549,7 @@ test('every starter type-checks every .ts and .tsui file, with the TypeScript 7 
 			include: string[];
 		};
 		expect(tsconfig.contentMappers, starter).toEqual([
-			{ package: '@markless/compiler', extensions: ['.tsui'] },
+			{ package: '@markless/compiler', extensions: ['.tsui', '.md', '.mdx'] },
 		]);
 		expect(tsconfig, starter).not.toHaveProperty('tsrx');
 		expect(tsconfig.compilerOptions.plugins, starter).toBeUndefined();
@@ -556,6 +558,8 @@ test('every starter type-checks every .ts and .tsui file, with the TypeScript 7 
 			'.output/markless/types/routes.d.ts',
 			'**/*.ts',
 			'**/*.tsui',
+			'**/*.md',
+			'**/*.mdx',
 		]);
 		const settings = JSON.parse(
 			await readFile(join(appRoot, '.vscode/settings.json'), 'utf-8'),
