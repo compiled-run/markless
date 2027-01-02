@@ -1,5 +1,5 @@
 import { resolve } from 'pathe';
-import type { Plugin } from 'rolldown';
+import type { RolldownPluginOption } from 'rolldown';
 import { buildSetting } from '../vite/build-settings.ts';
 import { evaluateModule } from './evaluate-module.ts';
 import { writeFiles } from './folder-files.ts';
@@ -21,7 +21,7 @@ export type BuiltPrerenderRecords = {
 
 export async function deriveBuiltPrerenderRecords(input: {
 	readonly entry: string;
-	readonly serverPlugin: Plugin;
+	readonly serverPlugins: RolldownPluginOption;
 }): Promise<BuiltPrerenderRecords> {
 	return withBuiltPrerenderPage(input, async (page) => {
 		const output = await renderSsrOutput(page, undefined, { prerender: true });
@@ -43,7 +43,7 @@ export async function emitPrerenderedPage(input: {
 	readonly outDir: string;
 	/** The built `index.html`. */
 	readonly html: string;
-	readonly serverPlugin: Plugin;
+	readonly serverPlugins: RolldownPluginOption;
 	readonly resumeModuleUrl?: string;
 	readonly prerenderWakeModuleUrl?: string;
 }): Promise<void> {
@@ -789,14 +789,14 @@ function assertCoverage(
 }
 
 export async function withBuiltPrerenderPage<T>(
-	input: { readonly entry: string; readonly serverPlugin: Plugin },
+	input: { readonly entry: string; readonly serverPlugins: RolldownPluginOption },
 	read: (page: SsrRenderable) => Promise<T>,
 ): Promise<T> {
 	const { rolldown } = await import('rolldown');
 	const build = await rolldown({
 		input: { prerender: input.entry },
 		plugins: [
-			input.serverPlugin,
+			input.serverPlugins,
 			{
 				name: 'markless:prerender-in-one-chunk',
 				// The server plugin asks for its own chunks, so this has to come after it.

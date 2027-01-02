@@ -1036,6 +1036,50 @@ Use `.md` for a page that is only words. It is plain Markdown, so `{braces}`, `a
 
 A `README.md` in `pages` [stops the build](/errors/MARKLESS_README_IN_PAGES), so a note to yourself never becomes a page. Keep it in another folder.
 
+## List the files of a folder
+
+Keep your band's shows as one `.md` file each, and **`files()` gives you the list**. A new file is a new show on the page.
+
+```md title="shows/oslo.md"
+---
+city: Oslo
+date: 2026-03-01
+---
+
+Doors open at eight.
+```
+
+```tsui title="pages/tour.tsui"
+import { files } from '@markless/core';
+
+export type Show = { city: string; date: string };
+
+export default function Tour() @{
+	const shows = files<Show>('../shows');
+
+	<ul>
+		@for (const show of shows; key show.fileName) {
+			<li>{show.city}</li>
+		}
+	</ul>
+}
+```
+
+- **Each detail** at the top of a file is on its item: `show.city`, `show.date`. They are typed as `Show`, and a date is text.
+- **`show.fileName`** is the name of the file without its ending, so `oslo`. The list is sorted by it. It is the one name [a file cannot use itself](/errors/MARKLESS_FILES_OWN_FILE_NAME).
+- **To sort or filter,** use `.sort()` and `.filter()`, like on any [list](/concepts/lists). Copy it before you sort: `[...shows].sort(…)`.
+- **The words below the details stay out.** They are never sent to your visitors with the list.
+
+The folder holds `.md` and `.mdx` files, and its path starts from the file you are in. To use one list on several pages, write the call in a `.ts` file, outside any function, and export it.
+
+<Collapsible sprite="bulb" summary="When are the files read?">
+
+While your app is built. The list is written into the app, so it works on a host that has no folder of files, and a call in a component costs nothing each time it is drawn. It also means that a file added to the folder shows up after the next build. While you develop, the page follows each change.
+
+That is why the folder must be [written out in quotes](/errors/MARKLESS_FILES_FOLDER_NOT_TEXT), and why the call cannot be [inside a handler or a loop](/errors/MARKLESS_FILES_CALL_PLACE). For things that visitors add or change, use [a server](/router/api-routes).
+
+</Collapsible>
+
 <Collapsible sprite="bulb" summary="Which file wins when two fit?">
 
 The more exact file wins. A plain name beats square brackets, and square brackets beat three dots:

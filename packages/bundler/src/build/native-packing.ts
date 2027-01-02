@@ -1,4 +1,5 @@
 import { slicedFile } from '../constant-slices.ts';
+import { isListPath } from '../folder-lists.ts';
 import { plannedCode } from './runtime-parts.ts';
 import type { Plugin } from 'rolldown';
 import { isAbsolute, relative } from 'pathe';
@@ -147,6 +148,7 @@ export function nativePackingPlugins(
 						pageOwn?: boolean;
 					}
 				>();
+				const markdown = new Set<string>();
 				const routes = new Map<string, string[]>();
 				const routeSources = new Set<string>();
 				const entrySources = new Set<string>();
@@ -197,9 +199,9 @@ export function nativePackingPlugins(
 						authored: isAuthoredLazyImport(id),
 						stylesheet: isStylesheet?.(id) ?? false,
 						reExportsOnly: isReExportDoor(info),
-						// What a Markdown file says can be long, and no page but those that read it may pay for it.
-						pageOwn: isPageOwnRuntime(id) || (!!valueOf && isMadeOfMarkdown(valueOf)),
+						pageOwn: isPageOwnRuntime(id),
 					});
+					if (valueOf && (isMadeOfMarkdown(valueOf) || isListPath(valueOf))) markdown.add(id);
 					if (!source) continue;
 					if (MARKLESS_ROUTE_SOURCE_QUERY_RE.test(id)) routeSources.add(source);
 					if (info.isEntry) {
@@ -207,6 +209,9 @@ export function nativePackingPlugins(
 						entryIds.add(id);
 					}
 				}
+				// What Markdown files say can be long, and no page but those that read it may pay for it: a file that loads it
+				// would bring it along wherever it lands.
+				for (const id of withImporters(markdown, modules)) modules.get(id)!.pageOwn = true;
 				// A direct-DOM mount never takes render()'s other paths or the runtime loaders app modules install, so
 				// that framework code stays out of the startup packs and loads only if something does reach it.
 				const renderFallbacks = new Set<string>();
@@ -425,6 +430,20 @@ export function nativePackingPlugins(
 		packTopLevelPlugin(),
 		shortExportNamesPlugin(() => facades.api.removedChunks()),
 	];
+}
+
+/** The modules, and every module that loads one of them with itself. */
+function withImporters(
+	ids: ReadonlySet<string>,
+	modules: ReadonlyMap<string, { readonly dependencies: readonly string[] }>,
+): ReadonlySet<string> {
+	const reached = new Set(ids);
+	if (ids.size === 0) return reached;
+	const importers = new Map<string, string[]>();
+	for (const [id, { dependencies }] of modules)
+		for (const dependency of dependencies) importers.set(dependency, [...(importers.get(dependency) ?? []), id]);
+	for (const id of reached) for (const importer of importers.get(id) ?? []) reached.add(importer);
+	return reached;
 }
 
 // Vite records the source path of each file it emits; a Vite asset module it inlined or served from public/ has none.

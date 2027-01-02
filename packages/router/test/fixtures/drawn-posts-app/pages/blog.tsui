@@ -1,0 +1,13 @@
+import { files } from '@markless/core';
+type Details = { title: string; date: string };
+export default function Blog() @{
+	const posts = files<Details>('../posts');
+	<main>
+		@for (const Post of [...posts].sort((a, b) => a.date.localeCompare(b.date)); key Post.fileName) {
+			<article>
+				<h2>{Post.title}</h2>
+				<Post />
+			</article>
+		}
+	</main>
+}

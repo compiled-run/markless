@@ -1,0 +1,10 @@
+import { files } from '@markless/core';
+import { type Show, shows } from './shows.ts';
+
+export default function Tour() @{
+	const here = files<Show>('./shows');
+	<main>
+		<h1>{shows.length}</h1>
+		<ul>@for (const show of here; key show.fileName) { <li>{show.city}</li> }</ul>
+	</main>
+}

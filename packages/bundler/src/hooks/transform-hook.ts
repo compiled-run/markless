@@ -122,7 +122,8 @@ async function savedText(
 	const read = pluginContext.getCombinedSourcemap().sourcesContent?.[0] ?? code;
 	if (read === saved) return code;
 	const current = await ctx.internalOptions.readSavedText?.(pathname(id));
-	return current === undefined || current === read ? code : current;
+	if (current === undefined || current === read) return code;
+	return (await ctx.internalOptions.withFolderLists?.(pluginContext, pathname(id), current)) ?? current;
 }
 
 async function compileSource(

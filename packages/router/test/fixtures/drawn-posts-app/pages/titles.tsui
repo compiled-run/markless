@@ -1,0 +1,9 @@
+import { state } from '@markless/core';
+import { posts } from '../posts.ts';
+export default function Titles() @{
+	let word = state('');
+	<main>
+		<button id="few" type="button" onClick={() => { word = 'Sec'; }}>few</button>
+		<ul>@for (const post of posts.filter((each) => each.title.includes(word)); key post.fileName) { <li>{post.title}</li> }</ul>
+	</main>
+}

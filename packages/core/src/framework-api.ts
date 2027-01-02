@@ -128,6 +128,38 @@ export function storage(...args: [fallback: string] | [key: string, fallback: st
 	return frameworkApi<string>('storage', ...args);
 }
 
+/** The type check adds a key for each folder a `package.json` or `tsconfig.json` name leads to. */
+export interface MarklessGeneratedFiles {}
+
+/** A folder next to the calling file (`./posts`), or a name from `package.json` `imports` or `tsconfig.json` `paths`. */
+export type FilesFolder = keyof MarklessGeneratedFiles | (string & {});
+
+/** One `.md` or `.mdx` file of a folder: the details at the top of the file, its name, and the file itself as a tag, `<Post />`. */
+export type FileItem<T extends object> = T & DrawnAsTag<keyof T> & {
+	/** The name of the file without its ending. */
+	readonly fileName: string;
+};
+
+// TypeScript only draws what can be called, and gives that the properties of a function; an item has none of them.
+type DrawnAsTag<Details extends PropertyKey> = { (props: {}): void } & {
+	readonly [Name in Exclude<'name' | 'length' | 'prototype' | 'arguments' | 'caller', Details>]?: never;
+};
+
+/**
+ * The `.md` and `.mdx` files directly in a folder of the project, sorted by file name: `files<Post>('./posts')`.
+ * `Post` is the type of the details at the top of each file. The build reads the files, so nothing is read while the app runs.
+ * Call it in a component, or at the top level of a `.ts` or `.tsui` file to share one list, with the folder written out as text.
+ */
+export function files<T extends object = never>(
+	folder: [T] extends [never]
+		? { readonly 'Write the type of the details at the top of each file': "files<Post>('./posts')" }
+		: FilesFolder,
+): ReadonlyArray<FileItem<NoInfer<T>>> {
+	throw new Error(
+		`files(${JSON.stringify(folder)}) was not read by the build. Call it in a component, or at the top level of a .ts or .tsui file.`,
+	);
+}
+
 function frameworkApi<T>(name: string, ..._args: unknown[]): T {
 	throw new FrameworkApiRuntimeError(name as FrameworkApiName);
 }

@@ -1,0 +1,11 @@
+import { computed, state } from '@markless/core';
+import { posts } from '../posts.ts';
+export default function Filtered() @{
+	let word = state('');
+	const shown = computed(() => posts.filter((each) => each.title.includes(word)));
+	<main>
+		<button id="few" type="button" onClick={() => { word = 'Sec'; }}>few</button>
+		<button id="all" type="button" onClick={() => { word = ''; }}>all</button>
+		<ul>@for (const Post of shown; key Post.fileName) { <li data-row={Post.fileName}><h2>{Post.title}</h2><Post /></li> }</ul>
+	</main>
+}

@@ -64,6 +64,23 @@ export async function listFiles(folder: string, patterns?: readonly string[]): P
 		.sort();
 }
 
+/** Whether there is a folder, an empty one included, which no listing tells from none. */
+export async function folderExists(folder: string): Promise<boolean> {
+	const read = run(`import ${JSON.stringify(folder)};`, [
+		{
+			name: 'markless:folder',
+			resolveId: (id) => (id === folder ? id : null),
+			transform: (_text, id) =>
+				id === folder ? { code: 'export {};', map: null, moduleType: 'js' } : null,
+		},
+	]);
+	return read.then(
+		() => false,
+		// The system refuses to read a folder; its numbers 2, 3 and 20 say that the path leads nowhere.
+		(error: unknown) => /\(os error (?!(?:2|3|20)\))/.test(String(error)),
+	);
+}
+
 /** The text of each file there is, by the path it was asked for. */
 export async function readTextFiles(files: readonly string[]): Promise<Map<string, string>> {
 	const wanted = new Set(files.map((file) => resolve(file)));

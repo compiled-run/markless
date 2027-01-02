@@ -56,6 +56,12 @@ const looks = (page: Page, selector: string, property: 'color' | 'letterSpacing'
 		)
 		.toBe(value);
 
+const press = async (page: Page, within: string, label: string) => {
+	const button = page.locator(`${within} [data-counter="${label}"]`);
+	await button.click();
+	await expect.poll(() => button.textContent(), { timeout: 20_000 }).toBe(`${label} 1`);
+};
+
 beforeAll(async () => {
 	browsers.set('chromium', await launchBrowser(chromium));
 	browsers.set('webkit', await launchBrowser(webkit));
@@ -224,6 +230,59 @@ const drawsPosts = (name: string, origin: () => string) => {
 		}));
 };
 
+const drawsItems = (name: string, origin: () => string) => {
+	test(`${name}: every post of a folder, each under its own title and with its own state`, () =>
+		visit(name, `${origin()}/blog`, async (page) => {
+			expect(await page.locator('h2').allTextContents()).toEqual(['Second', 'Plain', 'Launch']);
+			const text = (await page.locator('main').textContent())!;
+			expect(text).toMatch(/Second\s*WORDS OF THE SECOND\.[^]*Plain\s*WORDS OF THE \{PLAIN\} ONE\.[^]*Launch\s*WORDS OF THE LAUNCH\./);
+			await press(page, 'main', 'Launch');
+			await press(page, 'main', 'Second');
+		}));
+
+	test(`${name}: one post for each address, and a page that says when there is none`, async () => {
+		await visit(name, `${origin()}/post/launch`, async (page) => {
+			expect(await page.locator('h1').textContent()).toBe('Launch');
+			expect(await page.locator('main').textContent()).toContain('WORDS OF THE LAUNCH.');
+			expect(await page.locator('main').textContent()).not.toContain('WORDS OF THE SECOND.');
+			await press(page, 'main', 'Launch');
+		});
+		expect((await fetch(`${origin()}/post/nothing`)).status).toBe(404);
+		await visit(name, `${origin()}/post/nothing`, async (page) => {
+			expect((await page.locator('main').textContent())!.trim()).toBe('No such post');
+		});
+	});
+
+	test(`${name}: a list the page filters keeps drawing the right posts`, () =>
+		visit(name, `${origin()}/filtered`, async (page) => {
+			expect(await page.locator('[data-row]').count()).toBe(3);
+			await press(page, '[data-row=second]', 'Second');
+			await page.click('#few');
+			await expect.poll(() => page.locator('[data-row]').count(), { timeout: 20_000 }).toBe(1);
+			expect(await page.locator('[data-row=second]').textContent()).toContain('WORDS OF THE SECOND.');
+			expect(await page.locator('[data-counter="Second"]').textContent()).toBe('Second 1');
+			await page.click('#all');
+			await expect.poll(() => page.locator('[data-row]').count()).toBe(3);
+			expect(await page.locator('[data-row=launch]').textContent()).toContain('WORDS OF THE LAUNCH.');
+			await press(page, '[data-row=launch]', 'Launch');
+		}));
+
+	test(`${name}: a post picked by a press`, () =>
+		visit(name, `${origin()}/picked`, async (page) => {
+			expect(await page.locator('#shown').textContent()).toBe('none');
+			for (const [file, title, words] of [
+				['launch', 'Launch', 'WORDS OF THE LAUNCH.'],
+				['plain', 'Plain', 'WORDS OF THE {PLAIN} ONE.'],
+				['second', 'Second', 'WORDS OF THE SECOND.'],
+			]) {
+				await page.click(`[data-pick=${file}]`);
+				await expect.poll(() => page.locator('#shown h1').textContent(), { timeout: 20_000 }).toBe(title);
+				await expect.poll(() => page.locator('#shown').textContent()).toContain(words);
+			}
+			await press(page, '#shown', 'Second');
+		}));
+};
+
 describe('in a built app', () => {
 	let server: BuiltServer;
 	beforeAll(async () => {
@@ -235,7 +294,25 @@ describe('in a built app', () => {
 	});
 	afterAll(() => server?.close());
 
-	for (const name of ['chromium', 'webkit']) drawsPosts(name, () => server.origin);
+	for (const name of ['chromium', 'webkit']) {
+		drawsPosts(name, () => server.origin);
+		drawsItems(name, () => server.origin);
+	}
+
+	test.each([
+		['titles', '#few', []],
+		['post/second', '[data-counter="Second"]', ['WORDS OF THE SECOND.']],
+	])('/%s is sent the text of no post it does not draw', async (address, button, shown) => {
+		const page = await browsers.get('chromium')!.newPage();
+		const bodies: Promise<string>[] = [];
+		page.on('response', (response) => bodies.push(response.text().catch(() => '')));
+		await page.goto(`${server.origin}/${address}`, { waitUntil: 'networkidle' });
+		await page.click(button);
+		await page.waitForLoadState('networkidle');
+		const sent = (await Promise.all(bodies)).join('\n');
+		await page.close();
+		expect([...new Set(sent.match(/WORDS OF THE [^.]*\./g) ?? [])]).toEqual(shown);
+	});
 
 	test.each([
 		[
@@ -291,6 +368,17 @@ describe('in development', () => {
 	afterAll(() => dev?.close());
 
 	for (const name of ['chromium', 'webkit']) drawsPosts(name, () => dev.origin);
+	drawsItems('chromium', () => dev.origin);
+
+	test('a post added to the folder is drawn by the pages that list it', () =>
+		visit('chromium', `${dev.origin}/blog`, async (page) => {
+			const file = join(root, 'posts/third.mdx');
+			await writeFile(file, '---\ntitle: Third\ndate: 2026-04-01\n---\n\nWORDS OF THE THIRD.\n');
+			dev.added(file);
+			await expect
+				.poll(() => page.locator('main').textContent(), { timeout: 20_000 })
+				.toContain('WORDS OF THE THIRD.');
+		}));
 
 	test('saving a post updates the page that draws it', () =>
 		visit('chromium', `${dev.origin}/`, async (page) => {

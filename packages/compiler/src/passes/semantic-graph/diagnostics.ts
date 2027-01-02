@@ -58,18 +58,30 @@ export function markdownPropsDiagnostics(
 			...(edge.children.childCount > 0 ? ['children'] : []),
 		];
 		if (given.length === 0) return [];
-		const tag = edge.childComponentName;
-		return [
-			semanticGraphDiagnostic({
-				code: 'MARKLESS_MARKDOWN_TAKES_NO_PROPS',
-				title: `<${tag}> is a Markdown file, which takes no props or children`,
-				message: `<${tag}> is drawn from ${file} and is given ${given.join(', ')}. A Markdown file takes no props or children, so none of it would show.`,
-				why: 'The text of a Markdown file has no place that reads a prop or shows children, so what is passed would be lost without a word.',
-				span: edge.sourceSpan,
-				suggestion: `Write <${tag} /> alone. Put what surrounds it beside it in this file, or import a component inside ${file} and give the component its props there.`,
-				docsUrl: 'https://markless.dev/errors/MARKLESS_MARKDOWN_TAKES_NO_PROPS',
-			}),
-		];
+		return [markdownGivenDiagnostic({ tag: edge.childComponentName, from: file, given, span: edge.sourceSpan })];
+	});
+}
+
+/** A tag that draws a Markdown file, or one of a folder's, and is given something the file has no place for. */
+export function markdownGivenDiagnostic({
+	tag,
+	from,
+	given,
+	span,
+}: {
+	readonly tag: string;
+	readonly from: string;
+	readonly given: readonly string[];
+	readonly span: SourceSpan;
+}): SemanticGraphDiagnostic {
+	return semanticGraphDiagnostic({
+		code: 'MARKLESS_MARKDOWN_TAKES_NO_PROPS',
+		title: `<${tag}> is a Markdown file, which takes no props or children`,
+		message: `<${tag}> is drawn from ${from} and is given ${given.join(', ')}. A Markdown file takes no props or children, so none of it would show.`,
+		why: 'The text of a Markdown file has no place that reads a prop or shows children, so what is passed would be lost without a word.',
+		span,
+		suggestion: `Write <${tag} /> alone. Put what surrounds it beside it in this file, or import a component inside the Markdown file and give the component its props there.`,
+		docsUrl: 'https://markless.dev/errors/MARKLESS_MARKDOWN_TAKES_NO_PROPS',
 	});
 }
 

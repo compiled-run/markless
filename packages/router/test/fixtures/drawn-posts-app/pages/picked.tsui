@@ -1,0 +1,11 @@
+import { state } from '@markless/core';
+import { posts } from '../posts.ts';
+export default function Picked() @{
+	let Post = state<(typeof posts)[number] | undefined>(undefined);
+	<main>
+		@for (const each of posts; key each.fileName) {
+			<button type="button" data-pick={each.fileName} onClick={() => { Post = each; }}>{each.title}</button>
+		}
+		<section id="shown">@if (Post) { <><h1>{Post.title}</h1> <Post /></> } @else { <p>none</p> }</section>
+	</main>
+}

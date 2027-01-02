@@ -17,6 +17,11 @@ export type ModuleSources = {
 	forget(context: object): void;
 };
 
+export type AuthoredSources = {
+	/** Like `textOf`, before the build writes the lists of folders into it. */
+	authoredTextOf(context: object, file: string): Promise<string | undefined>;
+};
+
 export type TextLoader = Pick<DevEnvironment['pluginContainer'], 'load'>;
 
 type SourceContext = {
@@ -39,7 +44,14 @@ const OUTSIDE_VITE = {};
 /** Asks the Vite build or dev server its plugin is part of; without one, Rolldown reads each file by path. */
 export function createModuleSources(
 	openBuildLoader?: (environment: BuildEnvironment) => Promise<TextLoader>,
-): ModuleSources & { readonly plugin: Plugin } {
+	written?: {
+		/** What a module's text stands for where the build writes part of it. */
+		expand(context: object, file: string, text: string): Promise<string>;
+		/** The text of a module the build writes whole. */
+		moduleText(context: object, file: string): Promise<string | undefined>;
+		isListModule(file: string): boolean;
+	},
+): ModuleSources & AuthoredSources & { readonly plugin: Plugin } {
 	let insideVite = false;
 	const textsByEnvironment = new Map<object, Map<string, Promise<string | undefined>>>();
 	const buildLoaders = new WeakMap<BuildEnvironment, Promise<TextLoader>>();
@@ -68,6 +80,7 @@ export function createModuleSources(
 		};
 	};
 	const has = async (context: SourceContext, file: string): Promise<boolean> => {
+		if (written?.isListModule(file)) return true;
 		const bundler = bundlerOf(context);
 		if (!bundler) return (await bundledFile(file, 'base64')) !== undefined;
 		// A linked package resolves to where it really is, a folder to its index file; dev adds `?v=` to a package's file.
@@ -87,21 +100,29 @@ export function createModuleSources(
 		for (const texts of textsByEnvironment.values()) texts.delete(file);
 	};
 
+	const authoredText = (context: object, file: string) => {
+		const environment = environmentOf(context);
+		let texts = textsByEnvironment.get(environment);
+		if (!texts) textsByEnvironment.set(environment, (texts = new Map()));
+		const known = texts.get(file);
+		if (known) return known;
+		const text = read(context, file).catch(async (error) => {
+			if (texts.get(file) === text) texts.delete(file);
+			if (!(await has(context, file))) return undefined;
+			throw error;
+		});
+		texts.set(file, text);
+		return text;
+	};
+
 	return {
 		has,
-		textOf(context, file) {
-			const environment = environmentOf(context);
-			let texts = textsByEnvironment.get(environment);
-			if (!texts) textsByEnvironment.set(environment, (texts = new Map()));
-			const known = texts.get(file);
-			if (known) return known;
-			const text = read(context, file).catch(async (error) => {
-				if (texts.get(file) === text) texts.delete(file);
-				if (!(await has(context, file))) return undefined;
-				throw error;
-			});
-			texts.set(file, text);
-			return text;
+		authoredTextOf: authoredText,
+		async textOf(context, file) {
+			if (!written) return authoredText(context, file);
+			if (written.isListModule(file)) return written.moduleText(context, file);
+			const text = await authoredText(context, file);
+			return text === undefined ? text : written.expand(context, file, text);
 		},
 		changed,
 		forget(context) {
