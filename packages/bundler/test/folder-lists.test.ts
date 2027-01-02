@@ -212,6 +212,23 @@ test.each([['fileName: own'], ['"fileName": own'], ['fileName:']])('a file that 
 	expect(error.loc).toMatchObject({ file: join(root, 'taken/launch.md'), line: 3, column: 1 });
 });
 
+test('a name that stands for fileName is refused where the file writes it', async () => {
+	write('stands/launch.md', '---\nword: &word fileName\n*word : forged\n---\n');
+	const error = await refused(`${IMPORT}export const posts = files<Post>('./stands');`);
+	expect(error.message).toContain('MARKLESS_FILES_OWN_FILE_NAME');
+	expect(error.loc).toMatchObject({ file: join(root, 'stands/launch.md'), line: 3, column: 1 });
+});
+
+test.each([
+	['alone', 'parts: &parts [*parts]\n'],
+	['beside a line that does not parse', 'parts: &parts [*parts]\ntags: [a\n'],
+])('a value that holds itself is refused in the post: %s', async (_name, details) => {
+	write('circle/one.md', `---\n${details}---\n`);
+	const error = await refused(`${IMPORT}export const posts = files<Post>('./circle');`);
+	expect(error.message).toContain('MARKLESS_FILES_DETAILS_UNREADABLE');
+	expect(error.loc?.file).toBe(join(root, 'circle/one.md'));
+});
+
 test('details that cannot be read are refused at their place in the post', async () => {
 	const error = await refused(`${IMPORT}export const posts = files<Post>('./broken');`);
 	expect(error.message).toContain('MARKLESS_FILES_DETAILS_UNREADABLE');

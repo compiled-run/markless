@@ -79,8 +79,9 @@ test.each([
 	['tags: !!set { a, b }', '{ a, b }'],
 ])('a value that is no text, number, list or group is a problem at its place: %s', (details, place) => {
 	const source = `---\n${details}\n---\n`;
-	const { problem } = readFrontmatter(source)!;
+	const { problem, values } = readFrontmatter(source)!;
 	expect(source.slice(problem!.start, problem!.end)).toContain(place);
+	expect(values).toEqual({});
 });
 
 test('a name used for a value above it, and a plain tag, are read', () => {
@@ -95,4 +96,12 @@ test('the name of a detail is found where the file writes it, and nowhere deeper
 	const { start, end } = detailNamed(details, 'title')!;
 	expect(source.slice(start, end)).toBe('"title"');
 	expect(detailNamed(details, 'fileName')).toBeUndefined();
+});
+
+test('a name written as `*word` is the one it stands for', () => {
+	const source = '---\nfirst: &word title\n*word : One\n---\n';
+	const details = readFrontmatter(source)!;
+	expect(details.values).toEqual({ first: 'title', title: 'One' });
+	const { start, end } = detailNamed(details, 'title')!;
+	expect(source.slice(start, end)).toBe('*word');
 });

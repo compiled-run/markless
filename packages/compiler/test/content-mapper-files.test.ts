@@ -279,6 +279,8 @@ export const hidden = files<Hidden>('./hidden');
 		'either/b.md': post('kind: b', 'length: 3'),
 		'either/c.md': post('kind: b', 'length: x'),
 		'hidden/a.md': post('title: A', 'name: Ann'),
+		'people/e.md': post('name: &word length', '*word : 3'),
+		'people/f.md': post('name: &word length', '*word : x'),
 		'hidden/b.md': post('title: B', 'name: Bo', 'nmae: Bo'),
 		'about.md': post('fileName: free here'),
 	});
@@ -288,6 +290,7 @@ export const hidden = files<Hidden>('./hidden');
 		'people/b.md(2,1)',
 		'people/c.md(3,1)',
 		'people/d.md(4,1)',
+		'people/f.md(3,1)',
 	]);
 });
 
@@ -379,9 +382,10 @@ void files<Post>('./posts');
 				'posts/a.md': post('title: "no end', 'date: x'),
 				'posts/b.md': '---\ntitle: never closed\n',
 				'posts/c.md': post('title: Half', 'dat'),
+				'posts/d.md': post('title: Loop', 'date: &all { again: *all }'),
 			}),
 		),
-	).toEqual(['posts/a.md(4,1)', 'posts/b.md(1,1)', 'posts/c.md(3,1)']);
+	).toEqual(['posts/a.md(4,1)', 'posts/b.md(1,1)', 'posts/c.md(3,1)', 'posts/d.md(3,21)']);
 });
 
 test('a type with its own mistake is reported where it is written and nowhere else', () => {

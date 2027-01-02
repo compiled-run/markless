@@ -1,6 +1,6 @@
 import { isIdentifierName } from '@markless/yuku/yuku/utils';
 import { dirname, relative, resolve } from 'pathe';
-import { isAlias, isMap, isScalar, isSeq, type ParsedNode, type YAMLMap } from 'yaml';
+import { type Alias, isAlias, isMap, isScalar, isSeq, type ParsedNode, type YAMLMap } from 'yaml';
 import { detailNamed, readFrontmatter, type Frontmatter } from '../frontmatter.ts';
 import { hiddenTypeMessage, type CalledType } from './files-calls.ts';
 import type { FolderCall } from './project.ts';
@@ -178,7 +178,11 @@ function addMap(
 	let at = start;
 	for (const { key, value } of map.items) {
 		const [keyStart, keyEnd] = key.range;
-		for (const { name, start: from, end: to, isHalfTyped } of namesIn(code.source, key, base)) {
+		for (const { name, start: from, end: to, isHalfTyped } of namesIn(
+			code.source,
+			key,
+			frontmatter,
+		)) {
 			code.addBlank(at, from);
 			code.add(' ');
 			addKey(code, name, from, to);
@@ -197,7 +201,12 @@ function addMap(
 type WrittenName = { name: string; start: number; end: number; isHalfTyped: boolean };
 
 /** YAML reads a name without its `:` and the field on the next line as one long name. */
-function namesIn(source: string, key: ParsedNode, base: number): WrittenName[] {
+function namesIn(
+	source: string,
+	key: ParsedNode,
+	{ start: base, document }: Frontmatter,
+): WrittenName[] {
+	const named = isAlias(key) ? key.resolve(document) : key;
 	const start = base + key.range[0];
 	const end = base + key.range[1];
 	const text = source.slice(start, end);
@@ -205,7 +214,7 @@ function namesIn(source: string, key: ParsedNode, base: number): WrittenName[] {
 	if (lines.length < 2)
 		return [
 			{
-				name: isScalar(key) ? String(key.value) : String(key),
+				name: isScalar(named) ? String(named.value) : String(key),
 				start,
 				end,
 				isHalfTyped: false,
@@ -242,9 +251,7 @@ function addValue(code: MappedCode, node: ParsedNode, frontmatter: Frontmatter):
 		code.add(']');
 		return;
 	}
-	const value: unknown = isAlias(node)
-		? node.resolve(frontmatter.document)?.toJS(frontmatter.document)
-		: node.value;
+	const value: unknown = isAlias(node) ? standsFor(node, frontmatter) : node.value;
 	if (typeof value === 'string') {
 		const quoted = JSON.stringify(value);
 		const at = code.source.slice(start, end).indexOf(value);
@@ -258,6 +265,10 @@ function addValue(code: MappedCode, node: ParsedNode, frontmatter: Frontmatter):
 	}
 	code.map(literal(value), start, end, SpanKind.Atom);
 }
+
+/** Null in details that cannot be read, for there an alias can hold itself. */
+const standsFor = (alias: Alias.Parsed, { document, problem }: Frontmatter): unknown =>
+	problem ? null : alias.resolve(document)?.toJS(document);
 
 /** A value `JSON` has no text for, such as `.nan`, is written as the number it is. */
 const literal = (value: unknown): string =>
