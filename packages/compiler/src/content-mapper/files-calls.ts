@@ -135,7 +135,11 @@ function exportedList(module: AnalyzedModule, call: CallExpression): CalledType 
 	if (!name) return undefined;
 	return {
 		imports: [{ specifier: null, name }],
-		parts: ['(typeof ', 0, ")[number]['frontmatter']"],
+		parts: [
+			'typeof ',
+			0,
+			` extends ReadonlyArray<import('${CORE}').FileItem<infer Details>> ? Details : never`,
+		],
 	};
 }
 

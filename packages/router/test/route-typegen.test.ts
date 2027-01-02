@@ -14,18 +14,23 @@ import {
 
 const { mkdir, mkdtemp, readdir, readFile, rm, writeFile } = fs;
 
-test('discovers TSUI and MDX page files below pages/', async () => {
+test('discovers TSUI, MDX and Markdown page files below pages/', async () => {
 	const root = await mkdtemp(join(tmpdir(), 'markless-page-files-'));
 	try {
 		expect(await discoverPageFiles(root)).toEqual([]);
 		await mkdir(join(root, 'pages/docs'), { recursive: true });
-		for (const file of ['index.tsui', 'about.mdx', 'ignored.tsx', 'docs/[...slug].mdx'])
+		for (const file of ['index.tsui', 'about.mdx', 'plain.md', 'ignored.tsx', 'ignored.txt', 'docs/[...slug].mdx'])
 			await writeFile(join(root, 'pages', file), '');
 		expect(await discoverPageFiles(root)).toEqual([
 			'/pages/about.mdx',
 			'/pages/docs/[...slug].mdx',
 			'/pages/index.tsui',
+			'/pages/plain.md',
 		]);
+		await writeFile(join(root, 'pages/docs/ReadMe.MD'), '');
+		await expect(discoverPageFiles(root)).rejects.toThrow(
+			'MARKLESS_README_IN_PAGES: pages/docs/ReadMe.MD would be a page of your site at /docs/ReadMe,',
+		);
 	} finally {
 		await rm(root, { recursive: true, force: true });
 	}

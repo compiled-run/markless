@@ -87,6 +87,7 @@ import {
 } from './client-assets-manifest.ts';
 import { FRAGMENT_STATE_SHAPE, type FragmentSwapModules } from './entries/fragment-entry.ts';
 import { htmlTransformPlugin } from './html-transform.ts';
+import { markdownPagesPlugin } from './markdown.ts';
 import { mdxTransformPlugin } from './mdx.ts';
 import { compactRoutePreloadData, routePreloadDecoderSource } from './route-preload-data.ts';
 import { discoverPageFiles, routeTypegenPlugin } from './route-typegen.ts';
@@ -301,6 +302,7 @@ export function router(options: MarklessRouterOptions = {}): PluginOption[] {
 		return markFrameworkPlugins([
 			pageServerOnlyPropsPlugin(),
 			mdxTransformPlugin(),
+			markdownPagesPlugin(),
 			routeTypegenPlugin(),
 			anchorTransformPlugin(discoverPageFiles, throwIfBlocked),
 			htmlTransformPlugin(),
@@ -343,6 +345,7 @@ export function router(options: MarklessRouterOptions = {}): PluginOption[] {
 		devPageForUrlPlugin(options),
 		pageServerOnlyPropsPlugin(),
 		mdxTransformPlugin(),
+		markdownPagesPlugin(),
 		routeTypegenPlugin(),
 		anchorTransformPlugin(discoverPageFiles, throwIfBlocked),
 		htmlTransformPlugin(),
@@ -484,7 +487,7 @@ async function devPageForUrl(
 // Dev module requests for authored source files: Vite's glob imports (the
 // resume entry's page-module table) emit ROOT-RELATIVE URLs like
 // `/pages/r/[repo]/index.tsui?import&markless-resume`. The dev server does
-// not treat the unknown .tsui/.mdx extension at that shape as a module
+// not treat the unknown .tsui/.mdx/.md extension at that shape as a module
 // request, so the request falls through to the nitro route handler and 404s
 // — which kills the FIRST full-resume wake of every dev interaction. The
 // /@fs/<absolute> form is served (and resolves to the same module-graph
@@ -506,7 +509,8 @@ function devSourceModuleRequestPlugin(): Plugin {
 				if (
 					root !== '' &&
 					PAGE_ENDING.test(pathname) &&
-					/(?:^|&)(?:import(?:=|&|$)|markless-)/.test(query)
+					// An .md file imported any other way belongs to Vite or another plugin.
+					(pathname.endsWith('.md') ? /(?:^|&)markless-/ : /(?:^|&)(?:import(?:=|&|$)|markless-)/).test(query)
 				) {
 					const file = join(root, decodePath(pathname));
 					try {
@@ -1255,9 +1259,12 @@ function virtualModulesPlugin(
 
 	return {
 		name: 'markless-router:routes',
-		config() {
+		async config({ root = '.', build }, { command }) {
+			const mayGainPages = command === 'serve' || Boolean(build?.watch);
+			const mdPages = mayGainPages || (await listFiles(join(root, 'pages'), ['/**/*.md'])).length > 0;
 			return {
 				define: {
+					__MARKLESS_ROUTER_MD_PAGES__: JSON.stringify(mdPages),
 					__MARKLESS_ROUTER_LINK_INTENT__: JSON.stringify(linkIntentEnabled(options)),
 					__MARKLESS_PAGE_SAVES__: 'true',
 				},

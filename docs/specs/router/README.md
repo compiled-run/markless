@@ -5,7 +5,7 @@ Status: Draft
 Markless Router is the routing layer of Markless. Its authoring contract is
 Markless-first:
 
-- UI route modules are `.tsui` or `.mdx`.
+- UI route modules are `.tsui`, `.mdx` or `.md`; an `.md` page is plain Markdown (see `routing.md`).
 - `.tsx` and `.jsx` route modules are not supported.
 - Public imports use Markless names: `@markless/router` or curated `@markless/core/router`
   re-exports.

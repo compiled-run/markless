@@ -50,7 +50,7 @@ export function pageHint(address: string, files: readonly string[]): string | un
 		const page = `${file.slice(0, -extname(file).length)}.tsui`;
 		const route = onlyRoute(page);
 		if (route && matchRouteManifest(pathname, { routes: [route], statusPages: {} }))
-			return `\`${file}\` is not a page. Pages end in \`.tsui\` or \`.mdx\`; rename it to \`${page}\`.`;
+			return `\`${file}\` is not a page. Pages end in \`.tsui\`, \`.mdx\` or \`.md\`; rename it to \`${page}\`.`;
 	}
 	return undefined;
 }

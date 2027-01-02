@@ -1,7 +1,7 @@
 import { isIdentifierName } from '@markless/yuku/yuku/utils';
 import { dirname, relative, resolve } from 'pathe';
 import { isAlias, isMap, isScalar, isSeq, type ParsedNode, type YAMLMap } from 'yaml';
-import { readFrontmatter, type Frontmatter } from '../frontmatter.ts';
+import { detailNamed, readFrontmatter, type Frontmatter } from '../frontmatter.ts';
 import { hiddenTypeMessage, type CalledType } from './files-calls.ts';
 import type { FolderCall } from './project.ts';
 import {
@@ -22,7 +22,13 @@ const FEATURES =
 	SpanFeature.DocumentHighlights |
 	SpanFeature.Rename;
 
-export type MarkdownCodes = { readonly unreadable: number; readonly hiddenType: number };
+const FILE_NAME = 'fileName';
+
+export type MarkdownCodes = {
+	readonly unreadable: number;
+	readonly hiddenType: number;
+	readonly ownFileName: number;
+};
 
 /** A Markdown file as TypeScript sees it: its details as a value, checked against the type of each call that lists it. */
 export function mapMarkdown(
@@ -45,6 +51,15 @@ export function mapMarkdown(
 			messageText: message,
 		});
 	}
+	const ownFileName =
+		frontmatter && calls.length > 0 ? detailNamed(frontmatter, FILE_NAME) : undefined;
+	if (ownFileName)
+		diagnostics.push({
+			start: ownFileName.start,
+			length: ownFileName.end - ownFileName.start,
+			code: codes.ownFileName,
+			messageText: `Markless puts the name of the file on each item as \`${FILE_NAME}\`. Give this detail another name, or delete the line.`,
+		});
 	const hidden = calls.find((call) => call.hidden && !call.caller.endsWith('.tsui'));
 	if (hidden?.hidden)
 		diagnostics.push({
@@ -78,7 +93,12 @@ export function mapMarkdown(
 	addDetails(code, 'export const frontmatter', source, frontmatter, first);
 	for (const [index, type] of others.entries())
 		addDetails(code, `const $${index}`, source, frontmatter, type);
-	code.add('export declare const md: string;\n');
+	code.add(
+		`export declare const md: string;
+declare const post: { (props: {}): import('@markless/compiler/jsx-runtime').JSX.Element } & typeof frontmatter;
+export default post;
+`,
+	);
 	if (folderNames.length > 0) {
 		const names = folderNames.map((name) => `readonly ${JSON.stringify(name)}: true;`);
 		code.add(
@@ -93,7 +113,9 @@ export function mapMarkdown(
 		diagnosticDirectives: {
 			unusedExpectDirectiveDiagnostics: [],
 			// A mistake in the details themselves is shown once, by its own message.
-			directives: frontmatter?.problem ? code.everywhere() : code.unwritten(),
+			directives: frontmatter?.problem
+				? code.everywhere()
+				: code.unwritten(ownFileName?.start),
 		},
 	};
 }
@@ -276,11 +298,12 @@ class MappedCode {
 			this.map(blank, start + index, start + index + blank.length, SpanKind.Verbatim);
 	}
 
-	/** Every stretch no part of the file stands for; TypeScript's messages about it would only confuse. */
-	unwritten(): DiagnosticDirective[] {
+	/** Every stretch no part of the file stands for, and the name at `reported`; TypeScript's messages about them would only confuse. */
+	unwritten(reported: number | undefined): DiagnosticDirective[] {
 		const directives: DiagnosticDirective[] = [];
 		let at = 0;
-		for (const [start, length] of [...this.mappings, [this.text.length, 0] as const]) {
+		const shown = this.mappings.filter(([, , from]) => from !== reported);
+		for (const [start, length] of [...shown, [this.text.length, 0] as const]) {
 			if (start > at) directives.push([0, 0, at, start, IGNORE_ERRORS]);
 			at = start + length;
 		}

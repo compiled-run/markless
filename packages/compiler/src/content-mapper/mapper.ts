@@ -21,6 +21,7 @@ const USAGE_ERROR = 771001;
 const INVALID_OPTIONS = 771003;
 const UNREADABLE_DETAILS = 771004;
 const HIDDEN_TYPE = 771005;
+const OWN_FILE_NAME = 771006;
 
 /** Turns page files into the TypeScript that TypeScript 7.1 checks in their place. */
 export class ContentMapper {
@@ -148,6 +149,7 @@ function transformMarkdown(
 	return mapMarkdown(file, source, shown, project?.named.get(file) ?? [], {
 		unreadable: UNREADABLE_DETAILS,
 		hiddenType: HIDDEN_TYPE,
+		ownFileName: OWN_FILE_NAME,
 	});
 }
 

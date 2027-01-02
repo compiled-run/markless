@@ -101,53 +101,7 @@ export const entry: ErrorEntry = {
 				],
 			},
 		],
-		before: [
-			{
-				id: 'l0',
-				runs: [
-					{
-						id: 'r0',
-						text: '---',
-						style: 'color:#d73a49;--shiki-dark:var(--syntax-kw)',
-					},
-				],
-			},
-			{
-				id: 'l1',
-				runs: [
-					{
-						id: 'r0',
-						text: 'title',
-						style: 'color:#6f42c1;--shiki-dark:var(--syntax-fn)',
-					},
-					{
-						id: 'r1',
-						text: ': Launch ',
-						style: 'color:var(--ink);--shiki-dark:var(--ink)',
-					},
-					{
-						id: 'r2',
-						text: 'day',
-						style: 'color:#6f42c1;--shiki-dark:var(--syntax-fn)',
-					},
-					{
-						id: 'r3',
-						text: ': what we learned',
-						style: 'color:var(--ink);--shiki-dark:var(--ink)',
-					},
-				],
-			},
-			{
-				id: 'l2',
-				runs: [
-					{
-						id: 'r0',
-						text: '---',
-						style: 'color:#d73a49;--shiki-dark:var(--syntax-kw)',
-					},
-				],
-			},
-		],
+		before: [],
 	},
 	sources: [
 		{

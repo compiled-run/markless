@@ -25,20 +25,33 @@ function errorsIn(body: string, generated = ''): string[] {
 	return messages(diagnostics.filter(({ fileName }) => fileName === call));
 }
 
-test('each item has its name and the details typed as written', () => {
+test('each item has the details typed as written, and the name of its file', () => {
 	expect(
 		errorsIn(
-			"const [post] = files<Post>('./posts');\nconst name: string = post!.name;\nconst title: string = post!.frontmatter.title;\nvoid name; void title;",
+			"const [post] = files<Post>('./posts');\nconst fileName: string = post!.fileName;\nconst title: string = post!.title;\nvoid fileName; void title;",
 		),
 	).toEqual([]);
-	expect(errorsIn("void files<Post>('./posts')[0]!.frontmatter.titel;").join()).toContain('titel');
+	expect(errorsIn("void files<Post>('./posts')[0]!.titel;").join()).toContain('titel');
+	expect(errorsIn("void files<Post>('./posts')[0]!.frontmatter;").join()).toContain('frontmatter');
+	expect(errorsIn("void files<Post>('./posts')[0]!.name;").join()).toContain('name');
 	expect(errorsIn("files<Post>('./posts').sort();").join()).toContain('sort');
 });
 
 test('an interface is a type too', () => {
 	expect(
-		errorsIn("interface Note { title: string }\nvoid files<Note>('./notes')[0]?.frontmatter.title;"),
+		errorsIn("interface Note { title: string }\nvoid files<Note>('./notes')[0]?.title;"),
 	).toEqual([]);
+});
+
+test('a name the author uses keeps its own type', () => {
+	expect(
+		errorsIn(
+			"type Person = { name: string; length: number; id: 7 };\nconst [person] = files<Person>('./people');\nconst name: string = person!.name;\nconst length: number = person!.length;\nconst id: 7 = person!.id;\nvoid name; void length; void id;",
+		),
+	).toEqual([]);
+	expect(
+		errorsIn("const name: string = files<{ name: number }>('./people')[0]!.name;\nvoid name;").length,
+	).toBe(1);
 });
 
 test('a call without a type is an error that says to write it', () => {
@@ -50,7 +63,7 @@ test('a call without a type is an error that says to write it', () => {
 test('a type on the variable does not stand in for the one on the call', () => {
 	expect(
 		errorsIn(
-			"const posts: readonly { readonly name: string; readonly frontmatter: Post }[] = files('./posts');\nvoid posts;",
+			"const posts: readonly (Post & { readonly fileName: string })[] = files('./posts');\nvoid posts;",
 		).length,
 	).toBeGreaterThan(0);
 });

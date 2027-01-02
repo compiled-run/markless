@@ -9,7 +9,7 @@ import { files } from '@markless/core';
 export type Show = { city: string; date: string };
 export default function Tour() @{
 	const shows = files<Show>('./shows');
-	<ul>@for (const show of shows; key show.name) { <li>{show.frontmatter.city}</li> }</ul>
+	<ul>@for (const show of shows; key show.fileName) { <li>{show.city}</li> }</ul>
 }
 ```
 
@@ -19,9 +19,11 @@ belong to file storage or a database, and a list from an API is an ordinary func
 
 ## Contract (first version)
 
-- **What it returns.** An array, one item for each `.md` and `.mdx` file directly in the folder, sorted by `name`.
-  Each item has `name` (the file name without its ending) and `frontmatter` (the details at the top of the file).
-  Filtering and sorting are `.filter()` and `.sort()`. There is no address on an item: a folder is not a page.
+- **What it returns.** An array, one item for each `.md` and `.mdx` file directly in the folder, sorted by `fileName`.
+  Every detail at the top of the file is a property of the item (`show.city`), and `fileName` is the name of the file
+  without its ending. An item is the author's type plus `fileName: string`, and holds nothing else of ours. Filtering and sorting are `.filter()` and `.sort()`. There is no address on an item: a folder is not a page.
+- **`fileName` is the one reserved name.** A file whose details include it fails the build, at that line. Every other name
+  is the author's, `name`, `length` and `id` included.
 - **Two files with one name** (`a.md` and `a.mdx`) fail the build, naming both.
 - **The folder** is one string literal: relative to the calling file (`./posts`), a `package.json` `imports` name
   (`#content/posts`), or a `tsconfig.json` `paths` name. Anything else, and a folder that does not exist, fails the build
@@ -30,6 +32,10 @@ belong to file storage or a database, and a list from an API is an ordinary func
   one list between files. The list is fixed at build time either way: a call inside a component makes nothing per render
   and is not state. Anywhere else (a handler, a `computed`, a loop, a block, another function, a `.js` file) the build
   refuses the call and says where to write it. The type stays at module level.
+- **One item is one object.** `posts.find(...) === post` is true for the same item anywhere on a page: in a row, in state,
+  in another component or file. Each folder's list is one module that every caller imports, because generated code copies
+  what a file declares, and a copied item is another object. That module is named `markless-files.js` in the
+  listed folder, so the name is reserved there: a file of your own with it is not read.
 - **How a call is recognised.** Through the analyzer's import binding for `files` from `@markless/core`, renamed imports
   included. Never by the text of the call.
 - **The type is required.** `files('./posts')` without one is a type error.
@@ -48,7 +54,7 @@ Measured on 0.30.0, 300 made-up posts of 600 words, on a page whose button short
 | Name and title only, written by hand | 70 KB | no |
 
 1. **A post's text is never part of the list,** in the page or in any browser file. First version.
-2. **Only the frontmatter fields the browser's code can read are sent.** Not in the first version: every field is sent.
+2. **Only the details the browser's code can read are sent.** Not in the first version: every field is sent.
    Existing facts answer a part of it each, and no one of them says which fields of an item are read. The compiler knows
    which paths of a *prop* a component reads (`derivePaths`) and whether the browser reads a page prop at all
    (`server-only-props`); the bundler knows which fixed paths of an imported constant generated code reads
@@ -60,8 +66,11 @@ Measured on 0.30.0, 300 made-up posts of 600 words, on a page whose button short
    list, and answers "all" when an item goes anywhere else. It has to be settled for the whole app before the module with
    the list and the page's saved data are written. It belongs in the analyzer, next to the prop paths.
 
-Measured with `files()` inside the component, same page and posts: 51 KB, and no post text in any response. That includes
+Measured with `files()` inside the component, same page and posts: 52 KB, and no post text in any response. That includes
 one field nothing on the page reads; the list is in the page's saved data and in the file the button loads.
+
+That was with the details under `frontmatter`. With the details on the item, both measured on a new set of 300 posts whose
+random words compress less: the page with the button went from 88.1 to 86.2 KB, the plain list stayed at 8.3 KB.
 
 ## Checking posts against the type
 
@@ -74,11 +83,15 @@ The TypeScript content mapper reads `.md` and `.mdx` files. For a file in a fold
   mapper hands it to the posts under a name no author sees. A `.ts` file is not mapped, so there a `T` that is neither
   exported nor behind an exported list is an error that says to export it. A `T` declared inside a function is an error
   that says to move it to the top of the file;
+- a file that sets its own `fileName` is an error at that name;
 - two calls that name one folder each check it;
 - names and short lists of values are suggested while the details are written, and renaming a field of `T` renames it in
   the posts.
 
-For every other `.md` or `.mdx` file, `frontmatter` has the exact type of what the file says, and `md` is a `string`.
+For every other `.md` or `.mdx` file, `frontmatter` has the exact type of what the file says. In every one, pages included,
+`md` is a `string`, and the default export is a component without props that also has each detail, so after
+`import Launch from './launch.mdx'` both `<Launch />` and `Launch.title` are typed. A detail called `name` or `length` has
+the author's type, not the one every function has.
 
 TypeScript asks the mapper about a project once, and again when a code file is saved, so a new call counts from its save.
 A project takes part when `.md` and `.mdx` are in the `contentMappers` entry and in `include`; the starters have both.
@@ -88,7 +101,7 @@ file is generated. A relative folder is not suggested, because a type cannot kno
 
 ## Later, each its own change
 
-- **The post as a component** on each item, and `import Launch from './launch.mdx'` drawn as `<Launch />`, with
+- **The post as a component:** `<Post />` draws an item of the list, which stays one object, and `import Launch from './launch.mdx'` drawn as `<Launch />`, with
   `frontmatter` and `md` as named imports.
 - **Images:** `files('./photos/*.jpg')`, where the ending gives the item's type: its address, width and height. `files`
   never changes a file: compressing, resizing and converting belong to a tool the project chooses. First test whether an
@@ -104,3 +117,4 @@ file is generated. A relative folder is not suggested, because a type cannot kno
 - A built app where the browser filters the list: no post text in any response.
 - A built app without `files`: same bytes as before.
 - Relative, `package.json` and `tsconfig.json` folders give the same list.
+- An item compared with `===` in a row, after a state change, in dev and in a built app.

@@ -34,24 +34,26 @@ const newLists = () =>
 	});
 const expand = (code: string, file = 'posts.ts') => newLists().expand({}, join(root, file), code);
 
-/** What the one list in a module holds, by running the module. */
-async function listIn(code: string, file?: string): Promise<unknown> {
-	const expanded = await expand(code, file);
-	const script = expanded!.code.replace(/^type .*$/gm, '');
-	return (await import(`data:text/javascript,${encodeURIComponent(script)}`)).posts;
+const inline = (code: string) => `data:text/javascript,${encodeURIComponent(code)}`;
+
+/** What the one list in a module holds, by running the module with the module of its list. */
+async function listIn(code: string, file = 'posts.ts'): Promise<unknown> {
+	const lists = newLists();
+	const expanded = (await lists.expand({}, join(root, file), code))!;
+	const list = inline((await lists.moduleText({}, join(expanded.folders[0]!, 'markless-files.js')))!);
+	const script = expanded.code.replace(/^type .*$/gm, '').replace(/"[^"]*markless-files\.js"/, JSON.stringify(list));
+	return (await import(inline(script))).posts;
 }
 
 const IMPORT = "import { files } from '@markless/core';\n";
 
 test('a folder becomes a list sorted by name, with the details and without the text', async () => {
-	const list = (await listIn(`${IMPORT}export const posts = files('./posts');`)) as Array<{
-		name: string;
-		frontmatter: object;
-	}>;
-	expect(list.map(({ name }) => name)).toEqual(['first', 'first-again', 'second']);
-	expect(list[2]).toEqual({ name: 'second', frontmatter: { title: 'Second', date: '2026-02-01' } });
-	expect(list[1]!.frontmatter).toEqual({});
-	expect(Object.entries(list[0]!.frontmatter)).toEqual([
+	const list = (await listIn(`${IMPORT}export const posts = files('./posts');`)) as Array<{ fileName: string }>;
+	expect(list.map(({ fileName }) => fileName)).toEqual(['first', 'first-again', 'second']);
+	expect(list[2]).toEqual({ fileName: 'second', title: 'Second', date: '2026-02-01' });
+	expect(list[1]).toEqual({ fileName: 'first-again' });
+	expect(Object.entries(list[0]!)).toEqual([
+		['fileName', 'first'],
 		['title', 'First'],
 		['__proto__', 'odd'],
 		['score', Infinity],
@@ -59,14 +61,19 @@ test('a folder becomes a list sorted by name, with the details and without the t
 	expect(JSON.stringify(list)).not.toContain('BODY');
 });
 
+test('a number without an end is that number beside a variable named Infinity', async () => {
+	const list = (await listIn(`${IMPORT}const Infinity = 5;\nexport const posts = files('./posts');`)) as Array<{ score?: number }>;
+	expect(list[0]!.score).toBe(Number.POSITIVE_INFINITY);
+});
+
 test.each([
 	['another name', "import { files as read } from '@markless/core';\nexport const posts = read<Post>('./posts');"],
 	['beside other imports', "import { files, state } from '@markless/core';\nexport const posts = files<Post>('./posts');\nexport { state };"],
 	['the whole package', "import * as core from '@markless/core';\nexport const posts = core.files<Post>('./posts');"],
-	['in brackets and filtered', `${IMPORT}export const posts = (files)<Post>('./posts').filter((post) => post.name);`],
+	['in brackets and filtered', `${IMPORT}export const posts = (files)<Post>('./posts').filter((post) => post.fileName);`],
 ])('a call is found through its import: %s', async (_name, code) => {
 	const expanded = await expand(`${code}\ntype Post = { title: string };`);
-	expect(expanded!.code).toContain('{name:"second",frontmatter:{"title":"Second"');
+	expect(expanded!.code).toContain('export const posts = __marklessFiles0');
 	expect(expanded!.code).not.toMatch(/files<|read<|\bfiles as\b|\{ files/);
 	if (code.includes('state')) expect(expanded!.code).toContain("import { state } from '@markless/core';");
 });
@@ -99,31 +106,40 @@ export default function Page() @{
 	expect(expanded!.code).toContain('let few = state(false)');
 });
 
-test('a call in a component makes its list once for the file, after everything written there', async () => {
+test('every call for one folder reads the one list its module holds', async () => {
 	const code = `${IMPORT}export default function Page() @{
 	const posts = files<Post>('./posts');
 	const __marklessFiles1 = posts;
-	<ul>@for (const post of posts; key post.name) { <li>{post.frontmatter.title}</li> }</ul>
+	<ul>@for (const post of posts; key post.fileName) { <li>{post.title}</li> }</ul>
 }
 export const Count = () => @{ <p>{files<Post>('./posts/../posts').length}{files<Post>('./no-posts').length}</p> };
 `;
 	const { code: expanded } = (await expand(code, 'page.tsui'))!;
+	expect(expanded).toContain('import { list as __marklessFiles0 } from "./posts/markless-files.js";');
+	expect(expanded).toContain('import { list as __marklessFiles1_ } from "./no-posts/markless-files.js";');
 	expect(expanded).toContain('\tconst posts = __marklessFiles0;\n');
 	expect(expanded).toContain('<p>{__marklessFiles0.length}{__marklessFiles1_.length}</p>');
-	expect(expanded.split('\n').slice(-2)).toEqual([
-		expect.stringMatching(/^const __marklessFiles0 = \[\{name:"first"/),
-		'const __marklessFiles1_ = [];',
-	]);
+	expect(expanded.split('\n')).toHaveLength(code.split('\n').length);
 });
 
-test('a call alone on a line does not index into the line above it', async () => {
-	const expanded = await expand(`${IMPORT}const a = [1]\nfiles('./posts').forEach(String)\nexport { a }`);
-	expect(expanded!.code).toContain('\n;[');
+test('a folder whose name starts with a dot is listed like any other', async () => {
+	write('.drafts/one.md', '---\ntitle: One\n---\n');
+	const code = `${IMPORT}export const posts = files('./.drafts');`;
+	expect((await expand(code))!.code).toContain('from "./.drafts/markless-files.js"');
+	expect(await listIn(code)).toEqual([{ fileName: 'one', title: 'One' }]);
 });
 
 test('a folder without posts, and one without files, is an empty list', async () => {
 	expect(await listIn(`${IMPORT}export const posts = files('./no-posts');`)).toEqual([]);
 	expect(await listIn(`${IMPORT}export const posts = files('./empty/');`)).toEqual([]);
+});
+
+test('a file is no folder, readable text or not', async () => {
+	writeFileSync(join(root, 'picture'), new Uint8Array([0xff, 0xfe, 0xc0]));
+	for (const file of ['picture', 'posts/picture.txt'])
+		expect((await refused(`${IMPORT}export const posts = files<Post>('./${file}');`)).message).toContain(
+			'MARKLESS_FILES_FOLDER_NOT_FOUND',
+		);
 });
 
 test('a name from package.json or tsconfig.json leads to the same list', async () => {
@@ -181,6 +197,21 @@ test('an .md and an .mdx file with one name are refused, naming both', async () 
 	expect(error.message).toContain(join(root, 'twins/launch.mdx'));
 });
 
+test('a detail can have any name but fileName', async () => {
+	write('people/ada.md', '---\nname: Ada\nlength: 3\nid: 7\nfilename: small\nabout: { fileName: deeper }\n---\n');
+	expect(await listIn(`${IMPORT}export const posts = files('./people');`)).toEqual([
+		{ fileName: 'ada', name: 'Ada', length: 3, id: 7, filename: 'small', about: { fileName: 'deeper' } },
+	]);
+});
+
+test.each([['fileName: own'], ['"fileName": own'], ['fileName:']])('a file that sets its own fileName is refused at that line: %s', async (line) => {
+	write('taken/launch.md', `---\ntitle: Launch\n${line}\n---\n`);
+	const error = await refused(`${IMPORT}export const posts = files<Post>('./taken');`);
+	expect(error.message).toContain('MARKLESS_FILES_OWN_FILE_NAME');
+	expect(error.message).toContain('launch.md');
+	expect(error.loc).toMatchObject({ file: join(root, 'taken/launch.md'), line: 3, column: 1 });
+});
+
 test('details that cannot be read are refused at their place in the post', async () => {
 	const error = await refused(`${IMPORT}export const posts = files<Post>('./broken');`);
 	expect(error.message).toContain('MARKLESS_FILES_DETAILS_UNREADABLE');
@@ -190,15 +221,23 @@ test('details that cannot be read are refused at their place in the post', async
 test('a changed folder is read again, and says who lists it', async () => {
 	const lists = newLists();
 	const file = join(root, 'live.ts');
+	const module = join(root, 'live/markless-files.js');
 	const code = `${IMPORT}export const posts = files<Post>('./live');`;
 	write('live/one.md', '---\ntitle: One\n---\n');
+	expect(lists.isListModule(module)).toBe(false);
 	expect((await lists.expand({}, file, code))!.listed).toEqual([join(root, 'live/one.md')]);
 	write('live/two.md', '---\ntitle: Two\n---\n');
-	expect(lists.callersOf(join(root, 'live/two.md'))).toEqual([file]);
-	expect(lists.callersOf(join(root, 'live/deeper/two.md'))).toEqual([]);
-	expect(lists.callersOf(join(root, 'live/two.txt'))).toEqual([]);
+	expect(lists.readersOf(join(root, 'live/two.md'))).toEqual([module, file]);
+	expect(lists.readersOf(join(root, 'live/deeper/two.md'))).toEqual([]);
+	expect(lists.readersOf(join(root, 'live/two.txt'))).toEqual([]);
 	lists.changed(join(root, 'live/two.md'));
-	expect((await lists.expand({}, file, code))!.code).toContain('"Two"');
-	await lists.expand({}, file, 'export {}; // files @markless/core');
-	expect(lists.callersOf(join(root, 'live/two.md'))).toEqual([]);
+	expect(await lists.moduleText({}, module)).toContain('"Two"');
+	for (const without of ['export {}; // files @markless/core', 'export {};']) {
+		await lists.expand({}, file, code);
+		expect(lists.calls(file)).toBe(true);
+		await lists.expand({}, file, without);
+		expect(lists.readersOf(join(root, 'live/two.md'))).toEqual([]);
+		expect(lists.calls(file)).toBe(false);
+		expect(await lists.moduleText({}, module)).toBeUndefined();
+	}
 });

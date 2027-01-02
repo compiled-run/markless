@@ -1,6 +1,6 @@
 import { mkdir, mkdtemp, readdir, readFile, realpath, rm, symlink, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
-import { chromium, type Browser } from '@playwright/test';
+import { chromium, type Browser, type Page } from '@playwright/test';
 import { dirname, join, resolve } from 'pathe';
 import { afterAll, afterEach, beforeAll, expect, test, vi } from 'vitest';
 import { launchBrowser } from '../../../../scripts/test-utils/browser.ts';
@@ -31,7 +31,7 @@ const SHOWS = {
 	'content/shows/turku.md': show('Turku', '2026-02-11'),
 };
 
-const rows = '<ul>@for (const show of shows; key show.name) { <li>{show.frontmatter.city}</li> }</ul>';
+const rows = '<ul>@for (const show of shows; key show.fileName) { <li>{show.city}</li> }</ul>';
 const folderPage = (folder: string) => `import { files } from '@markless/core';
 import type { Show } from '../shows.ts';
 export default function Tour() @{
@@ -53,7 +53,7 @@ export type Show = { city: string; date: string };
 export const shows = files<Show>('./content/shows');
 `,
 	'components/list.tsui': `import type { Show } from '../shows.ts';
-type Listed = readonly { readonly name: string; readonly frontmatter: Show }[];
+type Listed = readonly (Show & { readonly fileName: string })[];
 export function List({ shows }: { readonly shows: Listed }) @{
 	${rows}
 }
@@ -65,7 +65,7 @@ export default function Tour() @{
 	let word = state('');
 	<main>
 		<button onClick={() => { word = word ? '' : 'O'; }}>Only O</button>
-		<ul>@for (const show of shows.filter((each) => each.frontmatter.city.includes(word)); key show.name) { <li>{show.frontmatter.city}</li> }</ul>
+		<ul>@for (const show of shows.filter((each) => each.city.includes(word)); key show.fileName) { <li>{show.city}</li> }</ul>
 	</main>
 }
 `,
@@ -75,7 +75,7 @@ export default function Tour() @{
 	let few = state(false);
 	<main>
 		<button onClick={() => { few = !few; }}>Few</button>
-		<ul>@for (const show of few ? shows.slice(0, 1) : shows; key show.name) { <li>{show.frontmatter.city}</li> }</ul>
+		<ul>@for (const show of few ? shows.slice(0, 1) : shows; key show.fileName) { <li>{show.city}</li> }</ul>
 	</main>
 }
 `,
@@ -87,9 +87,68 @@ export default function Tour() @{
 	<main><List shows={shows} /></main>
 }
 `,
+	'pages/nearest.tsui': `import { files, state } from '@markless/core';
+import { shows as shared, type Show } from '../shows.ts';
+function startsWith(letter: string, shows: readonly Show[]) {
+	return shows.find((show) => show.city.startsWith(letter));
+}
+export default function Tour() @{
+	const shows = files<Show>('../content/shows');
+	let letter = state('B');
+	let picked = state<(typeof shows)[number] | undefined>(undefined);
+	<main>
+		<button onClick={() => { letter = 'T'; }}>Turku</button>
+		<ul>@for (const show of shows; key show.fileName) { <li onClick={() => { picked = show; }}>{startsWith(letter, shows) === show ? 'here' : 'no'}</li> }</ul>
+		<p>{picked === undefined ? 'none' : shows.indexOf(picked) + ' ' + shared.indexOf(picked)}</p>
+	</main>
+}
+`,
+	'content/people/first.md': '---\nname: Ada\nlength: 3\nid: a-1\nkey: k1\nconstructor: none\n---\n',
+	'content/people/second.md': '---\nname: Grace\nlength: 5\nid: g-2\nkey: k2\nconstructor: own\n---\n',
+	'components/person.tsui': `type Person = { name: string; length: number; id: string; key: string; constructor: string; fileName: string };
+export function Person({ person }: { readonly person: Person }) @{
+	<b>{person.fileName + ' ' + person.name + ' ' + person.length + ' ' + person.id + ' ' + person.key + ' ' + person.constructor}</b>
+}
+`,
+	'pages/people.tsui': `import { files, state } from '@markless/core';
+import { Person } from '../components/person.tsui';
+type Details = { name: string; length: number; id: string; key: string; constructor: string };
+export default function People() @{
+	const people = files<Details>('../content/people');
+	let shortest = state(0);
+	let picked = state(people[0]!);
+	<main>
+		<button onClick={() => { shortest = 4; picked = people[1]!; }}>Long names</button>
+		<ul>@for (const person of people.filter((each) => each.length > shortest); key person.id) { <li>{person.name + person.length}</li> }</ul>
+		<Person person={picked} />
+	</main>
+}
+`,
 	'pages/package-name.tsui': folderPage('#content/shows'),
 	'pages/tsconfig-name.tsui': folderPage('@shows/shows'),
 };
+
+/** An item is one object wherever the page reads it: in the list, in a row, in state and through another file. */
+async function keepsOneObject(page: Page, origin: string) {
+	await page.goto(`${origin}/nearest`);
+	const rows = page.locator('main li');
+	expect(await rows.allTextContents()).toEqual(['here', 'no', 'no']);
+	await page.getByRole('button').click();
+	await expect.poll(() => rows.allTextContents()).toEqual(['no', 'no', 'here']);
+	await rows.nth(1).click();
+	await expect.poll(() => page.locator('p').textContent()).toBe('1 1');
+}
+
+/** A detail can have any name but `fileName`, also one that arrays, functions and objects have themselves. */
+async function readsEveryName(page: Page, origin: string) {
+	await page.goto(`${origin}/people`);
+	const rows = page.locator('main li');
+	expect(await rows.allTextContents()).toEqual(['Ada3', 'Grace5']);
+	expect(await page.locator('b').textContent()).toBe('first Ada 3 a-1 k1 none');
+	await page.getByRole('button').click();
+	await expect.poll(() => rows.allTextContents()).toEqual(['Grace5']);
+	await expect.poll(() => page.locator('b').textContent()).toBe('second Grace 5 g-2 k2 own');
+}
 
 async function app(files = FILES): Promise<string> {
 	const root = await realpath(await mkdtemp(join(tmpdir(), 'markless-files-')));
@@ -130,6 +189,8 @@ test('a built app lists a folder, filters it in the browser and never sends the 
 	await page.getByRole('button').click();
 	await expect.poll(() => cities.allTextContents()).toEqual(['Bergen']);
 
+	await keepsOneObject(page, server.origin);
+	await readsEveryName(page, server.origin);
 	for (const path of ['passed', 'package-name', 'tsconfig-name']) {
 		await page.goto(`${server.origin}/${path}`);
 		expect(await cities.allTextContents(), path).toEqual(all);
@@ -183,14 +244,113 @@ test.each(['/', '/shared'])('the dev server follows each change in the folder, a
 	await dev.removed(join(root, 'content/shows/turku.md'));
 	await shows('Aarhus', 'Bergen', 'Oslo twice');
 
+	// The fix is saved while the page that shows the error is loading, before it can hear of any save.
+	let connect = () => {};
+	const held = new Promise<void>((done) => (connect = done));
+	await page.route('**/@vite/client', async (route) => {
+		await held;
+		await route.continue();
+	});
+	const loading = page.waitForRequest('**/@vite/client');
 	await save('content/shows/oslo.md', '---\ncity: [Oslo\n---\n', dev.changed);
-	await expect.poll(() => dev.output(), { timeout: 20_000 }).toContain('MARKLESS_FILES_DETAILS_UNREADABLE');
+	await loading;
+	expect(dev.output()).toContain('MARKLESS_FILES_DETAILS_UNREADABLE');
 	await save('content/shows/oslo.md', show('Oslo', '2026-03-01'), dev.changed);
-	await page.goto(dev.origin + path);
+	await expect
+		.poll(async () => (await fetch(dev.origin + path, { headers: { accept: 'text/html' } })).text(), { timeout: 20_000 })
+		.toContain('<li>Oslo<');
+	connect();
 	await shows('Aarhus', 'Bergen', 'Oslo');
 	// A file deeper down or of another kind is not part of the list.
 	await mkdir(join(root, 'content/shows/old'));
 	await save('content/shows/old/lund.md', show('Lund', '2025-01-01'), dev.added);
 	await save('content/shows/notes.txt', 'Lund', dev.added);
 	await shows('Aarhus', 'Bergen', 'Oslo');
+});
+
+test('an item is one object and keeps every detail in the dev server too', async () => {
+	const root = await app();
+	const dev = await startFixtureDev(root, { tsconfigPaths: true });
+	cleanups.push(() => dev.close());
+	const page = await browser.newPage();
+	cleanups.push(() => page.close());
+	await keepsOneObject(page, dev.origin);
+	await readsEveryName(page, dev.origin);
+});
+
+const note = (title: string) => `---\ntitle: ${title}\n---\n\n# ${title} page\n`;
+const PAGES_AND_FOLDERS: Record<string, string> = {
+	'content/shows/oslo.md': show('Oslo', '2026-03-01'),
+	'content/later/.keep': '',
+	'pages/notes/one.md': note('One'),
+	'pages/notes/two.mdx': note('Two'),
+	'notes.ts': `import { files } from '@markless/core';
+type Note = { title: string };
+export const notes = files<Note>('./pages/notes');
+`,
+	'pages/index.tsui': `import { files } from '@markless/core';
+import { notes } from '../notes.ts';
+type Show = { city: string };
+export default function Home() @{
+	const shows = files<Show>('../content/shows');
+	const later = files<Show>('../content/later');
+	<main>
+		<ul>@for (const note of notes; key note.fileName) { <li>{note.title}</li> }</ul>
+		<ol>@for (const show of [...shows, ...later]; key show.fileName) { <li>{show.city}</li> }</ol>
+	</main>
+}
+`,
+};
+
+test('a built app lists a folder of .md pages and serves each page, beside a folder that is no page', async () => {
+	const root = await app(PAGES_AND_FOLDERS);
+	await buildFixture({ root });
+	const server = await startBuiltServer(join(root, '.output/server/index.mjs'));
+	cleanups.push(() => server.close());
+	const page = await browser.newPage();
+	cleanups.push(() => page.close());
+	await page.goto(server.origin);
+	expect(await page.locator('main li').allTextContents()).toEqual(['One', 'Two', 'Oslo']);
+	for (const [name, title] of [['one', 'One'], ['two', 'Two']]) {
+		await page.goto(`${server.origin}/notes/${name}`);
+		expect(await page.locator('h1').textContent()).toBe(`${title} page`);
+	}
+	const posts = await fetch(`${server.origin}/content/shows/oslo`, { headers: { accept: 'text/html' } });
+	expect(posts.status).toBe(404);
+});
+
+test('an edit of a listed page reaches the page itself and the open page that lists it', async () => {
+	const root = await app(PAGES_AND_FOLDERS);
+	const dev = await startFixtureDev(root);
+	cleanups.push(() => dev.close());
+	const open = async (path: string) => {
+		const page = await browser.newPage();
+		cleanups.push(() => page.close());
+		await page.goto(dev.origin + path);
+		return page;
+	};
+	const home = await open('/');
+	const one = await open('/notes/one');
+	const two = await open('/notes/two');
+	const lists = (...titles: string[]) =>
+		expect.poll(() => home.locator('main li').allTextContents(), { timeout: 20_000, message: dev.output() }).toEqual(titles);
+	const heads = (page: typeof home, text: string) =>
+		expect.poll(() => page.locator('h1').textContent(), { timeout: 20_000, message: dev.output() }).toBe(text);
+	await lists('One', 'Two', 'Oslo');
+	await heads(one, 'One page');
+	await heads(two, 'Two page');
+
+	await writeFile(join(root, 'pages/notes/one.md'), note('First'));
+	dev.changed(join(root, 'pages/notes/one.md'));
+	await lists('First', 'Two', 'Oslo');
+	await heads(one, 'First page');
+
+	await writeFile(join(root, 'pages/notes/two.mdx'), note('Second'));
+	dev.changed(join(root, 'pages/notes/two.mdx'));
+	await lists('First', 'Second', 'Oslo');
+	await heads(two, 'Second page');
+
+	await writeFile(join(root, 'content/later/turku.md'), show('Turku', '2026-05-01'));
+	dev.added(join(root, 'content/later/turku.md'));
+	await lists('First', 'Second', 'Oslo', 'Turku');
 });

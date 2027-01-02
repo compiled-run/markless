@@ -107,63 +107,7 @@ export const entry: ErrorEntry = {
 				],
 			},
 		],
-		before: [
-			{
-				id: 'l0',
-				runs: [
-					{
-						id: 'r0',
-						text: 'const',
-						style: 'color:#d73a49;--shiki-dark:var(--syntax-kw)',
-					},
-					{
-						id: 'r1',
-						text: ' ',
-						style: 'color:var(--ink);--shiki-dark:var(--ink)',
-					},
-					{
-						id: 'r2',
-						text: 'posts',
-						style: 'color:#005cc5;--shiki-dark:var(--syntax-num)',
-					},
-					{
-						id: 'r3',
-						text: ' ',
-						style: 'color:var(--ink);--shiki-dark:var(--ink)',
-					},
-					{
-						id: 'r4',
-						text: '=',
-						style: 'color:#d73a49;--shiki-dark:var(--syntax-kw)',
-					},
-					{
-						id: 'r5',
-						text: ' ',
-						style: 'color:var(--ink);--shiki-dark:var(--ink)',
-					},
-					{
-						id: 'r6',
-						text: 'files',
-						style: 'color:#6f42c1;--shiki-dark:var(--syntax-fn)',
-					},
-					{
-						id: 'r7',
-						text: '<',
-						style: 'color:var(--ink);--shiki-dark:var(--ink)',
-					},
-					{
-						id: 'r8',
-						text: 'Post',
-						style: 'color:#6f42c1;--shiki-dark:var(--syntax-fn)',
-					},
-					{
-						id: 'r9',
-						text: '>(folder);',
-						style: 'color:var(--ink);--shiki-dark:var(--ink)',
-					},
-				],
-			},
-		],
+		before: [],
 	},
 	sources: [
 		{

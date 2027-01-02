@@ -106,7 +106,7 @@ export type { Inner as Outer };
 `,
 		'a.ts': `import { files as list } from '@markless/core';
 import type { Entry as Mine } from './types.ts';
-export const renamed = list<Mine>('./renamed').filter((item) => item.name !== 'x');
+export const renamed = list<Mine>('./renamed').filter((item) => item.fileName !== 'x');
 `,
 		'b.ts': `import { files } from '@markless/core';
 import * as core from '@markless/core';
@@ -126,7 +126,7 @@ interface Recipe { title: string }
 type Drink = { title: string };
 export default function Page() @{
 	const recipes = files<Recipe>('./recipes');
-	const drinks = files<Drink>('./drinks').filter((drink) => drink.name !== 'tea');
+	const drinks = files<Drink>('./drinks').filter((drink) => drink.fileName !== 'tea');
 
 	<p>{recipes.length + drinks.length}</p>
 }
@@ -167,7 +167,7 @@ test('a type that is not exported is one error that says to export it', () => {
 		check({
 			'lib/notes.ts': `import { files } from '@markless/core';
 type Note = { title: string };
-export const names = files<Note>('../notes').map((note) => note.name);
+export const names = files<Note>('../notes').map((note) => note.fileName);
 `,
 			'notes/a.md': post('title: 1'),
 			'notes/b.md': post('title: 2'),
@@ -260,6 +260,114 @@ export const missing = none.title;
 	expect(placesOf(errors)).toEqual(['use.ts(5,14)', 'use.ts(6,29)']);
 });
 
+test('a detail may have any name but fileName, and is checked as the type writes it', () => {
+	const errors = check({
+		'people.ts': `import { files } from '@markless/core';
+export type Person = { name: string; length: number; id?: 7 };
+export const people = files<Person>('./people');
+export const [name, length]: [string, number] = [people[0]!.name, people[0]!.length];
+export type Either = { kind: 'a'; name: string } | { kind: 'b'; length: number };
+export const either = files<Either>('./either');
+type Hidden = { title: string; name: string };
+export const hidden = files<Hidden>('./hidden');
+`,
+		'people/a.md': post('name: Ann', 'length: 3', 'id: 7'),
+		'people/b.md': post('name: 4', 'length: 3'),
+		'people/c.md': post('name: Cy', 'length: long'),
+		'people/d.md': post('name: Di', 'length: 3', 'id: 8'),
+		'either/a.md': post('kind: a', 'name: Ann'),
+		'either/b.md': post('kind: b', 'length: 3'),
+		'either/c.md': post('kind: b', 'length: x'),
+		'hidden/a.md': post('title: A', 'name: Ann'),
+		'hidden/b.md': post('title: B', 'name: Bo', 'nmae: Bo'),
+		'about.md': post('fileName: free here'),
+	});
+	expect(placesOf(errors)).toEqual([
+		'either/c.md(3,1)',
+		'hidden/b.md(4,1)',
+		'people/b.md(2,1)',
+		'people/c.md(3,1)',
+		'people/d.md(4,1)',
+	]);
+});
+
+test('a listed file that sets its own fileName is told so once, whatever the type says', () => {
+	expect(
+		check({
+			'posts.ts': `import { files } from '@markless/core';
+void files<{ title: string }>('./posts');
+void files<{ title: string; fileName?: string }>('./others');
+`,
+			'posts/a.md': post('title: A', 'fileName: b'),
+			'others/a.md': post('title: A', "'fileName': b"),
+			'posts/b.md': post('title: B', 'author:', '  fileName: c'),
+		}),
+	).toEqual(
+		['others', 'posts'].map(
+			(folder) =>
+				`${folder}/a.md(3,1): error TSUI771006: Markless puts the name of the file on each item as \`fileName\`. Give this detail another name, or delete the line.`,
+		),
+	);
+});
+
+test('the default import of a Markdown file is a component that has the details', () => {
+	const errors = check({
+		'posts.ts': `import { files } from '@markless/core';
+export type Post = { title: string; name: string; length: number; status?: 'draft' | 'live' };
+export const posts = files<Post>('./posts');
+`,
+		'posts/launch.mdx': post('title: Launch', 'name: Ann', 'length: 3', 'status: live'),
+		'plain.md': '# Plain\n',
+		'pages/about.mdx': post('title: About', 'size: 3'),
+		'pages/index.tsui': `import Launch, { frontmatter, md } from '../posts/launch.mdx';
+import Plain from '../plain.md';
+import About from './about.mdx';
+import type { Post } from '../posts.ts';
+
+function Card({ post }: { post: Post }) @{
+	<p>{post.title}</p>
+}
+export default function Page() @{
+	const name: string = Launch.name;
+	const length: number = Launch.length;
+	const size: number = About.size;
+	const all: { title: string } = frontmatter;
+
+	<main title={Launch.title} id={md}>
+		<Launch />
+		<Plain />
+		<About />
+		<Card post={Launch} />
+		<p>{name + length + size + all.title}</p>
+	</main>
+}
+`,
+		'wrong.tsui': `import Launch from './posts/launch.mdx';
+import Plain from './plain.md';
+
+export default function Page() @{
+	const name: number = Launch.name;
+	const length: string = Launch.length;
+
+	<main>
+		<Launch title="x" />
+		<Plain />
+		<p>{Launch.titel}</p>
+		<p>{Plain.title}</p>
+		<p>{name + length}</p>
+	</main>
+}
+`,
+	});
+	expect(placesOf(errors)).toEqual([
+		'wrong.tsui(5,8)',
+		'wrong.tsui(6,8)',
+		'wrong.tsui(9,11)',
+		'wrong.tsui(11,14)',
+		'wrong.tsui(12,13)',
+	]);
+});
+
 test('details that cannot be read are one error at their place', () => {
 	expect(
 		placesOf(
@@ -340,6 +448,19 @@ export const posts = files<Post>('./posts');
 		server.show(path('posts.ts'), posts);
 		server.show(path('posts/a.md'), post('title: A', 'date: x'));
 		expect(await errorsIn('posts/a.md')).toEqual([]);
+	});
+
+	test('a post that sets its own fileName has one message, at that name', async () => {
+		server.show(path('posts/a.md'), post('title: A', 'date: x', 'fileName: b'));
+		expect(await errorsIn('posts/a.md')).toEqual([
+			'4,1 Markless puts the name of the file on each item as `fileName`. Give this detail another name, or delete the line.',
+		]);
+		server.show(path('posts/a.md'), post('title: 1', 'date: x', 'fileName: b'));
+		expect((await errorsIn('posts/a.md')).map((error) => error.slice(0, 4)).sort()).toEqual([
+			'2,1 ',
+			'4,1 ',
+		]);
+		server.show(path('posts/a.md'), post('title: A', 'date: x'));
 	});
 
 	test('a saved call checks its folder, and a new post in it is checked at once', async () => {

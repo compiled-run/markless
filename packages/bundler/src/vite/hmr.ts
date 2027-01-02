@@ -607,6 +607,7 @@ export function createViteHmr(options: ViteHmrOptions) {
 			if (scope !== 'server') continue;
 			pending.push(
 				...(target.moduleGraph?.getModulesByFile?.(parsePath(file).pathname) ?? []),
+				...(options.listingModules?.(target, file) ?? []),
 			);
 		}
 		if (pending.length === 0) return 'all';

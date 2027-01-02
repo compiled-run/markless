@@ -76,6 +76,7 @@ test('can disable Nitro for route-only fixtures and apps', () => {
 	expect(names).toEqual([
 		'markless-router:page-server-only-props',
 		'markless-router:mdx',
+		'markless-router:markdown-pages',
 		'markless-router:typegen',
 		'markless-router:anchors',
 		'markless-router:html',
