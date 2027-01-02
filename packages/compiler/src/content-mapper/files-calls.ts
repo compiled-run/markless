@@ -1,7 +1,7 @@
 import type { Binding, CallExpression, Node, TSType } from '@markless/yuku/yuku';
 import { is } from '@markless/yuku/yuku/utils';
 import { memberKey } from '../ast/nodes.ts';
-import { analyzeModule, type AnalyzedModule } from '../js-ast.ts';
+import { analyzeModule, findAll, type AnalyzedModule } from '../js-ast.ts';
 import { isMarklessSourceFile } from '../source-files.ts';
 
 const CORE = '@markless/core';
@@ -17,8 +17,8 @@ export type TypeImport = {
 /** The type of a `files<Post>()` call as another file can write it. */
 export type CalledType = {
 	readonly imports: readonly TypeImport[];
-	/** The text of the type, with a number for each name that `imports` holds at that place. */
-	readonly parts: ReadonlyArray<string | number>;
+	/** The text of the type, with a number for each name that `imports` holds, and the file each `import('./post.ts')` in it names. */
+	readonly parts: ReadonlyArray<string | number | { readonly specifier: string }>;
 };
 
 export type FilesCall = {
@@ -78,9 +78,19 @@ function calledType(
 ): Pick<FilesCall, 'type' | 'hidden' | 'exposed'> {
 	const inside = (node: Node) => node.start >= type.start && node.end <= type.end;
 	const imports = new Map<Binding, TypeImport>();
-	const parts: Array<string | number> = [];
+	const parts: Array<CalledType['parts'][number]> = [];
 	const exposed = new Set<string>();
 	let at = type.start;
+	const files = findAll(type, 'TSImportType').flatMap((node) =>
+		is.TSImportType(node) ? [node.source] : [],
+	);
+	const addFilesBefore = (end: number) => {
+		for (let file = files[0]; file && file.start < end; file = files[0]) {
+			files.shift();
+			parts.push(module.source.slice(at, file.start), { specifier: file.value });
+			at = file.end;
+		}
+	};
 	for (const { node, binding } of module.references) {
 		if (!binding || !inside(node) || binding.declarations.every(inside)) continue;
 		const isAtTopLevel = binding.scope === module.rootScope;
@@ -100,9 +110,11 @@ function calledType(
 			};
 		}
 		imports.set(binding, found);
+		addFilesBefore(node.start);
 		parts.push(module.source.slice(at, node.start), [...imports.keys()].indexOf(binding));
 		at = node.end;
 	}
+	addFilesBefore(type.end);
 	parts.push(module.source.slice(at, type.end));
 	return { type: { imports: [...imports.values()], parts }, exposed: [...exposed] };
 }

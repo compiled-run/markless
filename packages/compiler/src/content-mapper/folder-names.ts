@@ -25,9 +25,10 @@ export function packageNames(manifest: unknown, folder: string): FolderName[] {
 function targetOf(value: unknown): string | undefined {
 	if (typeof value === 'string') return value;
 	if (Array.isArray(value)) return value.map(targetOf).find((target) => target !== undefined);
-	for (const [condition, target] of entriesOf(value))
-		if (condition === 'import' || condition === 'default') return targetOf(target);
-	return undefined;
+	return entriesOf(value)
+		.filter(([condition]) => condition === 'import' || condition === 'default')
+		.map(([, target]) => targetOf(target))
+		.find((target) => target !== undefined);
 }
 
 /** The `paths` TypeScript hands over with the project's other settings. */
@@ -43,44 +44,35 @@ export function pathNames(compilerOptions: unknown, project: string): FolderName
 	);
 }
 
+// As the build does: a name is resolved for the files of the folder, so one without a `*` leads to no folder.
+const FILES = '/*.md';
+
 /** The folders a name can lead to, the most exact match first. */
 export function foldersNamed(folder: string, names: readonly FolderName[]): string[] {
 	return names
 		.flatMap(({ name, target }) => {
-			const star = between(folder, name);
-			return star === undefined
-				? []
-				: [
-						{
-							length: name.includes('*') ? name.indexOf('*') : Infinity,
-							path: target.replace('*', () => star),
-						},
-					];
+			const path = mapped(withoutSlash(folder), name, target);
+			return path === undefined ? [] : [{ length: name.indexOf('*'), path }];
 		})
-		.sort((left, right) => (left.length === right.length ? 0 : right.length - left.length))
+		.sort((left, right) => right.length - left.length)
 		.map(({ path }) => resolve(path));
 }
 
 /** What a folder is called, by every name that leads to it. */
-export function namesOf(folder: string, names: readonly FolderName[]): string[] {
-	return names.flatMap(({ name, target }) => {
-		const star = between(folder, target);
-		return star === undefined || (star === '' && target.includes('*'))
-			? []
-			: [name.replace('*', () => star)];
-	});
-}
+export const namesOf = (folder: string, names: readonly FolderName[]): string[] =>
+	names.flatMap(({ name, target }) => mapped(folder, target, name) ?? []);
 
-/** The text `*` stands for when `value` fits `pattern`; empty for a pattern without one. */
-function between(value: string, pattern: string): string | undefined {
-	const at = pattern.indexOf('*');
-	if (at < 0) return withoutSlash(value) === withoutSlash(pattern) ? '' : undefined;
-	const [before, after] = [pattern.slice(0, at), pattern.slice(at + 1)];
-	return value.length >= before.length + after.length &&
-		value.startsWith(before) &&
-		value.endsWith(after)
-		? value.slice(before.length, value.length - after.length)
-		: undefined;
+/** Where `folder` leads when `from` stands for `to`; both hold one `*`. */
+function mapped(folder: string, from: string, to: string): string | undefined {
+	const files = folder + FILES;
+	const at = from.indexOf('*');
+	if (at < 0 || !to.includes('*')) return undefined;
+	const [before, after] = [from.slice(0, at), from.slice(at + 1)];
+	if (files.length < before.length + after.length) return undefined;
+	if (!files.startsWith(before) || !files.endsWith(after)) return undefined;
+	const star = files.slice(before.length, files.length - after.length);
+	const found = to.replace('*', () => star);
+	return found.endsWith(FILES) ? found.slice(0, -FILES.length) : undefined;
 }
 
 const withoutSlash = (path: string): string => (path.endsWith('/') ? path.slice(0, -1) : path);

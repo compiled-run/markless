@@ -1,4 +1,4 @@
-import { dirname, join, resolve } from 'pathe';
+import { dirname, join, matchesGlob, relative, resolve } from 'pathe';
 import type { Node } from '@markless/yuku/yuku';
 import { analyzeModule } from '../js-ast.ts';
 import { filesCalls, type FilesCall } from './files-calls.ts';
@@ -68,14 +68,18 @@ export class ProjectReader {
 	open(configFile: string, compilerOptions: unknown): OpenedProject {
 		const root = dirname(configFile);
 		const config = configFile ? this.#config(configFile) : undefined;
-		if (!config?.readsMarkdown) return emptyProject(config?.files ?? []);
-		const skipped = new Set(config.excluded);
+		if (!config || config.endings.length === 0) return emptyProject(config?.files ?? []);
 		const outDir = fieldOf(compilerOptions, 'outDir');
-		if (typeof outDir === 'string') skipped.add(resolve(root, outDir));
+		const skips = skipping(
+			typeof outDir === 'string'
+				? [...config.excluded, resolve(root, outDir)]
+				: config.excluded,
+			root,
+		);
 		const markdown = new Map<string, string>();
 		const code: string[] = [];
 		const manifests = new Map<string, readonly FolderName[]>();
-		this.#walk(root, skipped, markdown, code, manifests);
+		this.#walk(root, { skips, endings: config.endings }, markdown, code, manifests);
 		// `tsc --watch` checks the whole project again after a change to a watched file, so it watches fewer.
 		const isWatch = fieldOf(compilerOptions, 'watch') === true;
 		if (markdown.size === 0) return emptyProject([...config.files, ...(isWatch ? [] : code)]);
@@ -119,6 +123,10 @@ export class ProjectReader {
 			identity: JSON.stringify([
 				[...byFolder].map(([folder, { identity }]) => [folder, identity]),
 				[...named],
+				// One file of a folder says that its type is out of reach, so it matters which one that is.
+				first.filter((file) =>
+					byFolder.get(dirname(file))?.calls.some(({ hidden }) => hidden),
+				),
 			]),
 			watched: [
 				...config.files,
@@ -167,7 +175,10 @@ export class ProjectReader {
 
 	#walk(
 		folder: string,
-		skipped: ReadonlySet<string>,
+		read: {
+			readonly skips: (path: string) => boolean;
+			readonly endings: readonly string[];
+		},
 		markdown: Map<string, string>,
 		code: string[],
 		manifests: Map<string, readonly FolderName[]>,
@@ -175,12 +186,14 @@ export class ProjectReader {
 		const found = this.#folder(folder);
 		const start = folder.endsWith('/') ? folder : `${folder}/`;
 		if (found.hasManifest) this.#addManifest(folder, manifests);
-		for (const name of found.code) if (!skipped.has(start + name)) code.push(start + name);
-		const first = found.markdown.find((name) => !skipped.has(start + name));
+		for (const name of found.code) if (!read.skips(start + name)) code.push(start + name);
+		const first = found.markdown.find(
+			(name) => endsIn(name, read.endings) && !read.skips(start + name),
+		);
 		if (first !== undefined) markdown.set(folder, first);
 		for (const name of found.folders)
-			if (!skipped.has(start + name))
-				this.#walk(start + name, skipped, markdown, code, manifests);
+			if (!read.skips(start + name))
+				this.#walk(start + name, read, markdown, code, manifests);
 	}
 
 	#text(file: string): string | undefined {
@@ -200,7 +213,8 @@ export class ProjectReader {
 
 	/** What the project's own settings say that TypeScript does not pass on. */
 	#config(configFile: string): {
-		readsMarkdown: boolean;
+		/** The Markdown endings the project hands to this mapper. */
+		endings: readonly string[];
 		excluded: readonly string[];
 		files: readonly string[];
 	} {
@@ -228,15 +242,14 @@ export class ProjectReader {
 		const excluded = find(configFile, 'exclude');
 		const list = (value: unknown): unknown[] => (Array.isArray(value) ? value : []);
 		return {
-			readsMarkdown:
-				mappers === undefined ||
-				list(mappers).some(
-					(mapper) =>
-						fieldOf(mapper, 'package') === '@markless/compiler' &&
-						list(fieldOf(mapper, 'extensions')).some((ending) =>
-							isMarkdown(String(ending)),
-						),
-				),
+			endings:
+				mappers === undefined
+					? MARKDOWN_ENDINGS
+					: list(mappers)
+							.filter((mapper) => fieldOf(mapper, 'package') === '@markless/compiler')
+							.flatMap((mapper) => list(fieldOf(mapper, 'extensions')))
+							.map(String)
+							.filter(isMarkdown),
 			excluded: list(excluded?.value)
 				.filter((path) => typeof path === 'string')
 				.map((path) => resolve(excluded!.folder, path)),
@@ -249,6 +262,16 @@ const identityOf = (calls: readonly FolderCall[]): string =>
 	JSON.stringify(
 		calls.map(({ caller, type, hidden }) => [caller, type, hidden?.name, hidden?.isAtTopLevel]),
 	);
+
+/** Whether the project leaves a path out; `tests/**` names paths, `dist` is one. */
+function skipping(excluded: readonly string[], root: string): (path: string) => boolean {
+	const isPattern = (path: string) => path.includes('*') || path.includes('?');
+	const skipped = new Set(excluded.filter((path) => !isPattern(path)));
+	const patterns = excluded.filter(isPattern).map((path) => relative(root, path));
+	return (path) =>
+		skipped.has(path) ||
+		(patterns.length > 0 && matchesGlob(path.slice(root.length + 1), patterns));
+}
 
 function emptyProject(watched: readonly string[]): OpenedProject {
 	return {

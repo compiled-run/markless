@@ -75,7 +75,12 @@ export function mapMarkdown(
 			specifier: importedFrom(fileName, caller, specifier),
 			name,
 		}));
-		const reached = { ...type, imports };
+		const parts = type.parts.map((part) =>
+			typeof part === 'object'
+				? { specifier: importedFrom(fileName, caller, part.specifier) }
+				: part,
+		);
+		const reached = { imports, parts };
 		types.set(JSON.stringify(reached), reached);
 	}
 	const code = new MappedCode(source, types.size > 0);
@@ -87,7 +92,14 @@ export function mapMarkdown(
 					: `{ ${exportName(name)} as $${call}_${index} }`;
 			code.add(`import type ${what} from ${JSON.stringify(specifier)};\n`);
 		}
-		return parts.map((part) => (typeof part === 'number' ? `$${call}_${part}` : part)).join('');
+		return parts
+			.map((part) => {
+				if (typeof part === 'string') return part;
+				return typeof part === 'number'
+					? `$${call}_${part}`
+					: JSON.stringify(part.specifier);
+			})
+			.join('');
 	});
 	const [first, ...others] = written;
 	addDetails(code, 'export const frontmatter', source, frontmatter, first);
@@ -134,7 +146,7 @@ function importedFrom(file: string, caller: string, specifier: string | null): s
 
 function relativePath(from: string, to: string): string {
 	const path = relative(dirname(from), to);
-	return path.startsWith('.') ? path : `./${path}`;
+	return path.startsWith('../') ? path : `./${path}`;
 }
 
 const exportName = (name: string): string => (isIdentifierName(name) ? name : JSON.stringify(name));
@@ -204,17 +216,18 @@ type WrittenName = { name: string; start: number; end: number; isHalfTyped: bool
 function namesIn(
 	source: string,
 	key: ParsedNode,
-	{ start: base, document }: Frontmatter,
+	{ start: base, document, problem }: Frontmatter,
 ): WrittenName[] {
 	const named = isAlias(key) ? key.resolve(document) : key;
 	const start = base + key.range[0];
 	const end = base + key.range[1];
 	const text = source.slice(start, end);
-	const lines = isScalar(key) && key.type === 'PLAIN' ? [...text.matchAll(/\S[^\r\n]*/g)] : [];
+	const isHalfTyped = problem && isScalar(key) && key.type === 'PLAIN';
+	const lines = isHalfTyped ? [...text.matchAll(/\S[^\r\n]*/g)] : [];
 	if (lines.length < 2)
 		return [
 			{
-				name: isScalar(named) ? String(named.value) : String(key),
+				name: isScalar(named) ? String(named.value ?? '') : String(key),
 				start,
 				end,
 				isHalfTyped: false,
@@ -271,10 +284,15 @@ const standsFor = (alias: Alias.Parsed, { document, problem }: Frontmatter): unk
 	problem ? null : alias.resolve(document)?.toJS(document);
 
 /** A value `JSON` has no text for, such as `.nan`, is written as the number it is. */
-const literal = (value: unknown): string =>
-	typeof value === 'number' && !Number.isFinite(value)
-		? String(value)
-		: (JSON.stringify(value) ?? 'null');
+function literal(value: unknown): string {
+	if (typeof value === 'number') return String(value);
+	if (Array.isArray(value)) return `[${value.map(literal).join(', ')}]`;
+	if (typeof value !== 'object' || value === null) return JSON.stringify(value) ?? 'null';
+	const fields = Object.entries(value).map(
+		([name, field]) => `${JSON.stringify(name)}: ${literal(field)}`,
+	);
+	return `{ ${fields.join(', ')} }`;
+}
 
 /** Generated code, and which parts of it stand for which parts of the file. */
 class MappedCode {

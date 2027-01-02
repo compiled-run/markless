@@ -218,7 +218,10 @@ test('a folder named through package.json or tsconfig.json is checked', () => {
 		{
 			'package.json': JSON.stringify({
 				name: 'app',
-				imports: { '#news': './content/news', '#content/*': { default: './content/*' } },
+				imports: {
+					'#news/*': './content/news/*',
+					'#content/*': { import: { types: './none/*' }, default: './content/*' },
+				},
 			}),
 			'src/lists.ts': `import { files } from '@markless/core';
 export type Entry = { title: string };
@@ -279,6 +282,19 @@ export const hidden = files<Hidden>('./hidden');
 		'either/b.md': post('kind: b', 'length: 3'),
 		'either/c.md': post('kind: b', 'length: x'),
 		'hidden/a.md': post('title: A', 'name: Ann'),
+		'odd.ts': `import { files } from '@markless/core';
+void files<import('./.types/odd.ts').Odd & { many: number[] }>('./odd');
+`,
+		'.types/odd.ts': `export type Odd = { '': string; 'two lines': string; base?: number[] };\n`,
+		'odd/a.md': post(
+			'null: x',
+			'? two',
+			'  lines',
+			': y',
+			'base: &all [.inf, .nan, 1]',
+			'many: *all',
+		),
+		'odd/b.md': post('null: x', 'two lines: 3', 'many: [1]'),
 		'people/e.md': post('name: &word length', '*word : 3'),
 		'people/f.md': post('name: &word length', '*word : x'),
 		'hidden/b.md': post('title: B', 'name: Bo', 'nmae: Bo'),
@@ -287,6 +303,7 @@ export const hidden = files<Hidden>('./hidden');
 	expect(placesOf(errors)).toEqual([
 		'either/c.md(3,1)',
 		'hidden/b.md(4,1)',
+		'odd/b.md(3,1)',
 		'people/b.md(2,1)',
 		'people/c.md(3,1)',
 		'people/d.md(4,1)',

@@ -53,7 +53,7 @@ export class ContentMapper {
 		readonly compilerOptions: unknown;
 		readonly options: unknown;
 	}): OpenProjectResult {
-		const project = this.#reader.open(normalize(configFile), compilerOptions);
+		const project = this.#reader.open(configFile && normalize(configFile), compilerOptions);
 		this.#projects.set(handle, project);
 		const names = options && typeof options === 'object' ? Object.keys(options) : [];
 		return {

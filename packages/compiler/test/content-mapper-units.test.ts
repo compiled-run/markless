@@ -197,6 +197,49 @@ test('a project is searched again by reading only the files that changed', () =>
 	expect(open({ watch: true }).watchedFiles).not.toContain('/app/other.ts');
 });
 
+test('a project without a settings file is not searched', () => {
+	const { mapper } = projectOf({ '/app/posts.ts': call, '/app/posts/a.md': '' });
+	expect(
+		mapper.openProject({ ...project, configFile: '', options: undefined }).watchedFiles,
+	).toEqual([]);
+});
+
+test('a call in a file the settings leave out with a pattern counts for nothing', () => {
+	const { open, reads } = projectOf({
+		'/app/tsconfig.json': withMarkdown.replace(
+			'{',
+			'{ "exclude": ["tests/**", "**/*.test.ts"],',
+		),
+		'/app/tests/a.ts': call,
+		'/app/lib/deep/b.test.ts': call,
+		'/app/lib/c.ts': 'export {};\n',
+		'/app/posts/a.md': '',
+	});
+	open();
+	expect(reads).toContain('/app/lib/c.ts');
+	expect(reads).not.toContain('/app/tests/a.ts');
+	expect(reads).not.toContain('/app/lib/deep/b.test.ts');
+});
+
+test('the file that says a type is out of reach is one the project reads, and a new one when that goes', async () => {
+	const files: Record<string, string> = {
+		'/app/tsconfig.json': withMarkdown,
+		'/app/lists.ts': `type Post = { title: string };\n${call.replace('{ title: string }', 'Post')}`,
+		'/app/posts/0.mdx': '',
+		'/app/posts/a.md': '',
+		'/app/posts/b.md': '',
+	};
+	const { open, mapper } = projectOf(files);
+	const told = async (file: string) =>
+		(await mapper.transform(file, files[file]!, 'a')).diagnostics?.length;
+	const first = open();
+	expect(await told('/app/posts/a.md')).toBe(1);
+	expect(await told('/app/posts/b.md')).toBe(0);
+	delete files['/app/posts/a.md'];
+	expect(open().configIdentity).not.toBe(first.configIdentity);
+	expect(await told('/app/posts/b.md')).toBe(1);
+});
+
 test('the code of a project without a Markdown file is watched for its first folder', () => {
 	const { open } = projectOf({ '/app/tsconfig.json': withMarkdown, '/app/lists.ts': call });
 	expect(open().watchedFiles).toEqual(['/app/tsconfig.json', '/app/lists.ts']);
