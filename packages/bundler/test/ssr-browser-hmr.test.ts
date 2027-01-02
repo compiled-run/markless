@@ -179,6 +179,47 @@ describe('SSR browser HMR', () => {
 		}
 	});
 
+	test('saving a page that lists a folder without changing it reloads nothing', async () => {
+		const fixture = await createSsrFixture();
+		const source = fixture.source
+			.replace('{ state }', '{ files, state }')
+			.replace('\tlet count', "\tconst notes = files<{ title: string }>('./notes');\n\tlet count")
+			.replace('<span>hello</span>', '<span>{notes.length}</span>');
+		await mkdir(join(fixture.root, 'src/notes'));
+		await writeFile(join(fixture.root, 'src/notes/one.md'), '---\ntitle: One\n---\n');
+		await writeFile(fixture.entry, source);
+		let passes = 0;
+		const server = await startServer({
+			configFile: false,
+			mode: 'ssr',
+			root: fixture.root,
+			environments: { ssr: { build: { rolldownOptions: { input: fixture.entry } } } },
+			plugins: [
+				markless(),
+				fixtureSsrHost(),
+				{ name: 'count-passes', enforce: 'post', hotUpdate: () => void passes++ },
+			],
+			resolve: { alias: marklessSourceAliases(root) },
+			server: { hmr: true, middlewareMode: true, ws: false, watch: null },
+		});
+		const environments = Object.keys(server.environments).length;
+		const save = async (text: string) => {
+			const before = passes;
+			await editFile(server, fixture.entry, text);
+			await vi.waitFor(() => expect(passes).toBe(before + environments), { timeout: 10_000 });
+		};
+		const send = vi.spyOn(server.environments.client.hot, 'send');
+		expect(await requestHtml(server)).toContain('<span>1</span>');
+		const first = fullReloadCount(send, fixture.root);
+		await save(source);
+		expect(fullReloadCount(send, fixture.root)).toBe(first);
+		await save(source.replace('count++', 'count += 2'));
+		expect(fullReloadCount(send, fixture.root)).toBe(first + 1);
+		expect(await requestHtml(server)).toContain('<span>1</span>');
+		await save(source.replace('count++', 'count += 2'));
+		expect(fullReloadCount(send, fixture.root)).toBe(first + 1);
+	});
+
 	test('a new .tsui file nothing loaded imports sends no reload and no error', async () => {
 		const fixture = await createSsrFixture();
 		const hookedFiles: string[] = [];

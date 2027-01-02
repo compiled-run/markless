@@ -56,7 +56,7 @@ async function settleContext(page: Parameters<typeof deriveArmFillPlan>[0]) {
 // derivations is the reproducibility proof the checkpoint reports.
 function liveFeedEmissions() {
 	cached ??= withBuiltPrerenderPage(
-		{ entry: liveFeed, serverPlugin: serverPlugin() },
+		{ entry: liveFeed, serverPlugins: serverPlugin() },
 		async (page) => {
 			const context = await settleContext(page);
 			const first = await deriveArmFillPlan(page, context);
@@ -180,7 +180,7 @@ let capturedContextCache: Promise<Awaited<ReturnType<typeof settleContext>>> | u
 
 function capturedContext() {
 	capturedContextCache ??= withBuiltPrerenderPage(
-		{ entry: liveFeed, serverPlugin: serverPlugin() },
+		{ entry: liveFeed, serverPlugins: serverPlugin() },
 		(page) => settleContext(page),
 	);
 	return capturedContextCache;
@@ -192,7 +192,7 @@ let capturedCache: Promise<ReadonlyArray<unknown>> | undefined;
 // against a mutated fixture without another server build.
 function capturedProbes() {
 	capturedCache ??= withBuiltPrerenderPage(
-		{ entry: liveFeed, serverPlugin: serverPlugin() },
+		{ entry: liveFeed, serverPlugins: serverPlugin() },
 		async (page) =>
 			Promise.all(
 				[1_000_003, 8_000_017].map(async (tag) => ({
